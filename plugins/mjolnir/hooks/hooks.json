@@ -2,6 +2,18 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/handback.py", "pre"],
+            "timeout": 10,
+            "statusMessage": "Keeping a shipped agent's report in the store"
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -184,6 +196,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "release"],
             "timeout": 10,
             "statusMessage": "Giving back every place this subagent held"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/handback.py", "stop"],
+            "timeout": 10,
+            "statusMessage": "Keeping a shipped agent's report in the store"
           },
           {
             "type": "command",

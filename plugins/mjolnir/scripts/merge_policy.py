@@ -602,12 +602,35 @@ def ended_on(payload: reader.Block) -> reader.Block:
     final = _final_entry(payload)
     if final is None:
         stated = payload.get("last_assistant_message")
-        return answered(stated) if isinstance(stated, str) else {}
+        return (answered(stated) or kept_answer(stated)) if isinstance(stated, str) else {}
     for text in reversed(final):
         read = answered(text)
         if read:
             return read
+    for text in reversed(final):
+        read = kept_answer(text)
+        if read:
+            return read
     return {}
+
+
+def kept_answer(text: str) -> reader.Block:
+    """The use and digest of the report a short ending names as kept, where it still holds (§ 45).
+
+    ⛔ A critic's report is kept by the hand-back hook and the ending names the kept file, so the
+    record is read off that file -- and only where it answers the digest recorded when it was
+    kept, so a file edited since admits nothing.
+    """
+    import handback  # noqa: PLC0415
+
+    named = handback.kept_named(text)
+    if named is None or not handback.has_record(named) or handback.verify(named) is not None:
+        return {}
+    try:
+        with open(named, encoding="utf-8") as handle:
+            return answered(handle.read())
+    except OSError:
+        return {}
 
 
 def answered(text: str) -> reader.Block:
@@ -1286,6 +1309,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              "last_assistant_message": "I found nothing worth a JSON document."})
         check_that("an answer that is no findings document records no use and no digest",
                    prose.get("use") is None and prose.get("claims") is None, str(prose))
+        import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
+
+        kept_at, kept_digest = handback.keep(os.path.join(scratch, "store"), "repo", "agent-k",
+                                             CRITIC_TYPE, answer_doc)
+        short = f"The report is kept.\nkept: {kept_at}\ndigest: {kept_digest}\nfindings: 1"
+        named_kept = kept_record({"agent_type": CRITIC_TYPE, "agent_id": "agent-k", "cwd": repo,
+                                  "last_assistant_message": short})
+        check_that("⛔ an ending that names its report kept by the hand-back hook is read off "
+                   "the kept file",
+                   named_kept.get("use") == QA_USE
+                   and named_kept.get("claims") == from_payload.get("claims"), str(named_kept))
+        with open(kept_at, "w", encoding="utf-8") as out:
+            json.dump(reworded, out)
+        check_that("and a kept file edited since its hand-back admits nothing",
+                   kept_answer(short) == {}, str(kept_answer(short)))
         handed_back = os.path.join(scratch, "handed-back.jsonl")
         with open(handed_back, "w", encoding="utf-8") as out:
             tool_lines: list[reader.Value] = [

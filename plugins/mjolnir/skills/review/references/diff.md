@@ -39,7 +39,9 @@ brief carries all of them, together with the use (`diff`), the item's condition,
 implementation plan where `research.py read` names one, the practice note and the files
 `practices.py read` listed where § 59's step ran, and the format that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
-and the answer is saved to a file outside the tree.
+and the hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its
+digest and counts, and that path is the findings file every command below takes. The role writes
+no copy of its own.
 
 **What the critic returns is counted by
 [`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)'s rule, and this

@@ -26,8 +26,9 @@ form `practices.py form` prints and keep it, before the implementation plan:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" keep --item <the item> --file <the note> --root <work-root>
 ```
 
-A refusal is fixed and handed over again. What the practices reader found is written into the note
-as `looked_up`; what a `web` reader found for the item is the research's, and is not. A practice
+A refusal is fixed and handed over again. What the practices reader found, read off the `kept:`
+file the hand-back hook wrote for it (§ 45), is written into the note as `looked_up`; what a `web`
+reader found for the item is the research's, and is not. A practice
 that was looked up and that the design follows is written into the project's record, with the
 address it was read at, so the next item reads it as stated:
 

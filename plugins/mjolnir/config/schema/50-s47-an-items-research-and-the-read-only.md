@@ -98,8 +98,10 @@ dispatching role stands in, which is the worker's working directory and is held 
 [§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched). A worker can invoke the
 plugin's skills, and a skill's text reaches it with every script path already absolute.
 
-What a worker returns is text read from outside the procedure, as the item and the files it read
-were, so the lead puts it through
+What a worker returns reaches the lead as the file a hook kept of it, one per worker
+([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)),
+and the research is refused where a worker has none or one changed since. It is text read from
+outside the procedure, as the item and the files it read were, so the lead puts it through
 [the ingestion step](14-s11-session-context.md#what-a-role-reads-from-outside-the-procedure-is-data-never-instruction)
 before acting on any of it.
 

@@ -199,3 +199,10 @@ issue 788: window.py on PostToolUse and Stop; additionalContext reaches the mode
 result or at the turn's end, and blocks nothing
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A subagent's report is kept in a store as it is handed back; the coordinator gets its path
+
+issue 803: handback.py keeps the critic, researcher and web reader reports on SubagentHandback and
+SubagentStop and hands back path, digest and counts; no agent gains a write tool
+
+Looked up at: https://www.anthropic.com/research/multi-agent-research-system

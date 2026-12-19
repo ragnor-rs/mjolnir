@@ -335,7 +335,14 @@ def load(path: str) -> reader.Block:
         raise Unreadable(f"the findings file {path} could not be read: {error}") from error
     except ValueError as error:
         raise Malformed(f"the findings file {path} is not JSON: {error}") from error
-    return validate(reader.as_value(loaded))
+    document = validate(reader.as_value(loaded))
+    import handback  # noqa: PLC0415 -- a kept report is held to the digest taken at its hand-back
+
+    if handback.has_record(path):
+        reason = handback.verify(path)
+        if reason is not None:
+            raise Malformed(reason)
+    return document
 
 
 def save(path: str, document: reader.Block) -> None:
@@ -806,6 +813,17 @@ def self_test() -> int:
         for operation in ("tally", "reproduce"):
             check_that(f"{operation} over a root that is no work tree exits 2",
                        _quiet_main([operation, "--file", path, "--root", not_a_tree]) == 2)
+        import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
+
+        kept, _digest = handback.keep(os.path.join(where, "store"), "repo", "agent-c",
+                                      "mjolnir:critic", load(path))
+        check_that("a report the hand-back hook kept is read through --file as it was kept",
+                   _quiet_main(["probes", "--file", kept]) == 0)
+        held = load(kept)
+        first(held)["claim"] = "reworded after the hand-back"
+        _write(kept, held)
+        check_that("⛔ and once it is edited after the hand-back it is refused, naming the digest",
+                   _quiet_main(["probes", "--file", kept]) == 2)
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 1 if failures else 0
