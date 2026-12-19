@@ -178,6 +178,21 @@ blank line now sets each group apart
 
 Given on: issue 773
 
+## A change's landing on a branch is read as the tip's committer time, which a GitHub merge sets
+
+issue 770: plan_first reads the latest landing on the branch a plan step's value lands on, against
+when the plan was stated; squash, rebase and merge commits each carry the merge time
+
+Looked up at:
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges
+
+## A line between tool calls carries a finding or what is next, never a step that went as expected
+
+issue 784: the register table's row for text written before the reply, carried to every session by
+the rules hook
+
+Looked up at: https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide.md
+
 ## A rules file loaded whole counts with its @ imports; one scoped by paths frontmatter does not
 
 issue 787: the always-loaded total counting CLAUDE.md, AGENTS.md and .claude/rules files

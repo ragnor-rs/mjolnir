@@ -110,6 +110,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import json
 import os
 import sys
@@ -922,14 +923,29 @@ class RetiredPlan(TypedDict):
     retired: Retirement
 
 
-class Plan(TypedDict):
-    """The plan as the person stated it: their steps in their order, and when."""
+class Confirmation(TypedDict):
+    """When the person said a plan still stands, and when the carrier recorded it."""
 
+    said: str
+    recorded: str
+
+
+class _PlanBase(TypedDict):
     steps: list[str]
     stated: str
     recorded: str
     branch: str
     replaced: Optional[ReplacedPlan]
+
+
+class Plan(_PlanBase, total=False):
+    """The plan as the person stated it: their steps in their order, and when.
+
+    `confirmed` is present only where the person said, after landings since it was stated, that
+    the plan still stands (§ 24); a plan recorded later carries none.
+    """
+
+    confirmed: Confirmation
 
 
 class PlanReading(TypedDict):
@@ -1017,13 +1033,20 @@ def _read_plan_record(
                       "recorded": recorded if isinstance(recorded, str) else "",
                       "branch": branch if isinstance(branch, str) else "",
                       "replaced": replaced, "retired": retired}, None
-    return {
+    plan: Plan = {
         "steps": [str(one) for one in steps],
         "stated": stated,
         "recorded": recorded if isinstance(recorded, str) else "",
         "branch": branch if isinstance(branch, str) else "",
         "replaced": replaced,
-    }, None, None
+    }
+    # A confirmation that is not two texts is read as none, so the start asks again rather
+    # than taking a broken record for the person's word (§ 24).
+    confirmed = config.as_block(held.get("confirmed"))
+    said, stamped = confirmed.get("said"), confirmed.get("recorded")
+    if isinstance(said, str) and isinstance(stamped, str):
+        plan["confirmed"] = {"said": said, "recorded": stamped}
+    return plan, None, None
 
 
 def _read_plan_file(path: str) -> tuple[Optional[Plan], Optional[str]]:
@@ -1209,6 +1232,56 @@ def retire_plan(where: str, said: str, word: str, now: str) -> PlanRetired:
     after = read_plan(where)
     return {"path": path, "retired": record,
             "now_shows": after["stated_on"] if after["from_checkout"] else None}
+
+
+def zoned_time(text: str) -> Optional[datetime.datetime]:
+    """`text` as an ISO 8601 time carrying its zone, or None: a date alone, a time with no zone
+    and free words are not a time a landing can be compared with (§ 24)."""
+    written = text.strip()
+    # ⚠️ A trailing `Z` is spelled out, since `fromisoformat` takes it only from Python 3.11.
+    written = written[:-1] + "+00:00" if written.endswith(("Z", "z")) else written
+    try:
+        parsed = datetime.datetime.fromisoformat(written)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else None
+
+
+def confirm_plan(where: str, said: str, now: str) -> Plan:
+    """Record beside the branch's own plan that the person said it still stands, and when.
+
+    ⛔ The plan's steps, statement and history are left as they were: the confirmation is what
+    the start reads against later landings, never a restatement (§ 24). Refused, writing
+    nothing, as a retire is: no plan, a retired one, an unreadable file, a tree that only shows
+    the main checkout's plan -- and a `said` that is not a time with its zone.
+    """
+    if zoned_time(said) is None:
+        raise ValueError(f"`said` must be an ISO 8601 time with its zone, and {said!r} is not")
+    shared = _git(where, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    branch = _branch_of(where)
+    if not shared or not branch:
+        raise ValueError(
+            f"git could not place a repository and a branch at {where!r}, so there is no plan "
+            "to confirm"
+        )
+    path = _plan_file(shared, branch)
+    if not os.path.exists(path):
+        shown = read_plan(where)
+        if shown["from_checkout"] and shown["plan"] is not None:
+            raise ValueError(
+                f"no plan is recorded on `{branch}`: this tree shows the plan stated on "
+                f"`{shown['stated_on']}` in the main checkout, and it is confirmed from there."
+            )
+        raise ValueError(f"no plan is recorded on `{branch}`, so there is nothing to confirm.")
+    with _plan_lock(path):
+        plan, retired, unread = _read_plan_record(path)
+        if unread is not None:
+            raise ValueError(f"{unread}. ⛔ Unread, not confirmed: the file is left as it was.")
+        if retired is not None or plan is None:
+            raise ValueError(f"no plan is recorded on `{branch}`, so there is nothing to confirm.")
+        plan["confirmed"] = {"said": said.strip(), "recorded": now}
+        _write_plan_file(path, plan)
+    return plan
 
 
 def memory(configuration: _Reads, standing_in: str) -> Memory:
@@ -3035,6 +3108,77 @@ def self_test() -> int:
         check("⛔ `plan` with no step is still refused", status != 0)
 
     print()
+    print("a plan the person said still stands, confirmed beside it (§ 24, #770)")
+
+    def confirm_cli(where: str, *extra: str) -> tuple[int, str]:
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                status = main(["confirm-plan", "--standing-in", where, *extra])
+            except SystemExit as exc:
+                status = exc.code if isinstance(exc.code, int) else 2
+        return status, said.getvalue()
+
+    at = ["--said", "2026-12-19T10:00:00+00:00"]
+    with tempfile.TemporaryDirectory() as scratch:
+        main_dir = os.path.join(scratch, "checkout")
+        tree_dir = os.path.join(scratch, "tree")
+        for args in (["init", "--quiet", "-b", "main", main_dir],
+                     ["-C", main_dir, "-c", "user.email=t@t", "-c", "user.name=t",
+                      "commit", "--quiet", "--allow-empty", "-m", "start"],
+                     ["-C", main_dir, "worktree", "add", "--quiet", "-b", "item", tree_dir]):
+            subprocess.run(["git", *args], capture_output=True, check=False)
+        status, said = confirm_cli(main_dir, *at)
+        check("⛔ a confirm on a branch with no plan is refused and creates no file",
+              status != 0 and file_bytes(main_dir) is None and "no plan is recorded" in said,
+              f"{status}: {said}")
+        first_plan = record_plan(main_dir, ["work 0.2.0"], "2026-12-14T20:14:48.465Z",
+                                 "r")["plan"]
+        assert first_plan is not None
+        before = file_bytes(main_dir)
+        status, said = confirm_cli(main_dir, "--said", "2026-12-19 10:00")
+        check("⛔ a confirm whose `said` carries no zone is refused and leaves the file",
+              status != 0 and file_bytes(main_dir) == before and "zone" in said, said)
+        status, said = confirm_cli(tree_dir, *at)
+        check("⛔ a confirm from a tree only showing the main checkout's plan is refused",
+              status != 0 and "main checkout" in said and file_bytes(main_dir) == before, said)
+        status, said = confirm_cli(main_dir, *at)
+        confirmed_plan = read_plan(main_dir)["plan"]
+        fields = ("steps", "stated", "recorded", "branch", "replaced")
+        kept_whole = confirmed_plan is not None and all(
+            confirmed_plan.get(key) == first_plan.get(key) for key in fields)
+        confirmation = confirmed_plan.get("confirmed") if confirmed_plan is not None else None
+        check("⛔ a confirm keeps the plan's steps, statement and record, and adds when the person "
+              "said it stands",
+              status == 0 and kept_whole and confirmation is not None
+              and confirmation["said"] == "2026-12-19T10:00:00+00:00",
+              f"{status}: {said} {confirmed_plan}")
+        check("and the tree reading the checkout's plan reads the confirmation too",
+              read_plan(tree_dir)["plan"] == confirmed_plan)
+        load_text = "\n".join(load.brief_lines(
+            [], {"values": [], "unread": ["none planned"], "why": []},
+            load.plan_reading(main_dir), None))
+        check("a load shows the confirmation next to the plan's date",
+              "2026-12-14T20:14:48.465Z (you said it still stands 2026-12-19T10:00:00+00:00)"
+              in load_text, load_text)
+        later_plan = record_plan(main_dir, ["work 0.3.0"], "2026-12-20T09:00:00+00:00",
+                                 "r2")["plan"]
+        later_read = read_plan(main_dir)["plan"]
+        check("⛔ a plan recorded later carries no confirmation",
+              later_plan is not None and "confirmed" not in later_plan
+              and later_read is not None and "confirmed" not in later_read)
+        located = str(plan_path(main_dir))
+        with open(located, encoding="utf-8") as handle:
+            raw_plan: object = json.load(handle)
+        torn_plan = dict(config.as_block(config.as_value(raw_plan)))
+        torn_plan["confirmed"] = {"said": "2026-12-21T09:00:00+00:00"}
+        with open(located, "w", encoding="utf-8") as handle:
+            json.dump(torn_plan, handle)
+        broken_read = read_plan(main_dir)["plan"]
+        check("⛔ a confirmation without its two texts is read as none, so the start asks again",
+              broken_read is not None and "confirmed" not in broken_read)
+
+    print()
     check(
         "this run executed assertions rather than reporting a green nothing",
         ran > 1,
@@ -3145,6 +3289,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     retiring.add_argument("--word", required=True, help="the person's own words, verbatim")
 
+    # The person's word that a plan still stands, given where a start asked over landings made
+    # since it was stated (§ 24): the plan is kept as it was, with when they said so beside it.
+    confirming = sub.add_parser(
+        "confirm-plan", help="record that the branch's plan still stands, on the person's word"
+    )
+    confirming.add_argument("--standing-in", default=".")
+    confirming.add_argument(
+        "--said", required=True,
+        help="when the person said the plan stands, ISO 8601 with its zone -- never the save time",
+    )
+
     writing = sub.add_parser(
         "remember", help="admit one entry and append its index line under a lock"
     )
@@ -3168,8 +3323,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(entry_form(), indent=2, ensure_ascii=False))
         return 0
     if args.what == "plan":
-        import datetime  # noqa: PLC0415 -- only the plan's stamp needs a clock
-
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         try:
             recorded = record_plan(args.standing_in, args.steps or [], args.stated or "", now)
@@ -3179,8 +3332,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(recorded, indent=2, ensure_ascii=False))
         return 0
     if args.what == "retire-plan":
-        import datetime  # noqa: PLC0415 -- only the retirement's stamp needs a clock
-
         now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         try:
             dropped = retire_plan(args.standing_in, args.said or "", args.word or "", now)
@@ -3188,6 +3339,15 @@ def main(argv: list[str] | None = None) -> int:
             print(exc, file=sys.stderr)
             return 2
         print(json.dumps(dropped, indent=2, ensure_ascii=False))
+        return 0
+    if args.what == "confirm-plan":
+        now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+        try:
+            kept = confirm_plan(args.standing_in, args.said or "", now)
+        except (ValueError, OSError) as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        print(json.dumps(kept, indent=2, ensure_ascii=False))
         return 0
 
     if args.what in ("check", "recall"):
