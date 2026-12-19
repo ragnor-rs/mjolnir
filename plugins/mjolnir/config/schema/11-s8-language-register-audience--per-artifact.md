@@ -245,9 +245,9 @@ whether a referent is identified, not a judgement of the prose around it.
 it rests on is a line or list item of its own, and facts of several kinds are grouped: each kind
 labelled once on its own line, its facts list items under it, a blank line between groups, and no
 label repeated on a fact's line. A title an option carries is not repeated in the text, and a fact
-the choice does not turn on is left out. A carrier builds a question so and a role puts it with its
-lines kept. Measured: a start ran a plan, a held item and two blocked ones into one paragraph, and
-a merge ask put four lines each opening `Decision:` with no group set apart. Each carrier's
+the choice does not turn on is left out, for the reply if anywhere. A carrier builds a question so
+and a role puts it with its lines kept. Measured: a start ran a plan, a held item and two blocked
+ones, all titled, into one paragraph, and a merge ask put four lines each opening `Decision:`. Each carrier's
 self-test holds its own question to it; a runtime hook was declined, since a false match would
 refuse a live question the person is waiting on.
 

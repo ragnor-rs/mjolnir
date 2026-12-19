@@ -1419,7 +1419,7 @@ def _holds_grouped(question: HeldQuestioner) -> bool:
     """The plan's steps and a step's held items are two groups: the heading labels its items once,
     each a list item under it, and a blank line sets it apart from the steps (§ 8, grouped).
 
-    Measured on this toolkit: a merge ask ran four `Decision:` lines into the facts around them,
+    Measured on this toolkit: a start ran its plan, a held item and two blocked ones into one run,
     no group set apart from the next.
     """
     held = (_HELD_HEADING, [("5", "held"), ("6", "the ordering does not offer it")])

@@ -802,6 +802,19 @@ def self_test() -> int:
                    reader.as_text(not_run["question"])
                    and "1 of 3 step(s) were not exercised" in reader.as_text(not_run["question"]),
                    f"{not_run}")
+        unexercised = reader.as_text(not_run["question"])
+
+        def summary_apart(text: str) -> bool:
+            """The not-exercised summary is a group of its own, a blank line before it (§ 8)."""
+            lines = text.split("\n")
+            at = next((n for n, line in enumerate(lines) if "were not exercised" in line), 0)
+            return at > 0 and lines[at - 1] == ""
+
+        check_that("⛔ the not-exercised summary is set apart from the steps by a blank line",
+                   summary_apart(unexercised), unexercised)
+        check_that("⛔ a summary run onto the last step is caught",
+                   not summary_apart(unexercised.replace("\n\n1 of 3", "\n1 of 3", 1)),
+                   unexercised)
 
         for name, planted_record, fragment in (
             ("a write with no restoration", record(steps=steps_with(1, restored=None)),
