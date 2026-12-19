@@ -10,7 +10,3 @@ Where `file_window.py compare` exits anything but 0:
   The window is unmeasured, and the reply says that rather than that it was met.
 - **It exits 2** ⇒ a reading could not be taken. **Nothing is written on it**: a search that
   failed is not a tracker without one, and the stop names what the command reported.
-
-The comparison cannot see an item reworded in place: the readings are of which items exist. It
-narrows the race without closing it — an item created between the last comparison and the create
-is seen by neither.

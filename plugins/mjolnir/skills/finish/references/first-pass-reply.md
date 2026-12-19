@@ -1,14 +1,4 @@
-# Finish: the first pass's hand-over and reply, step 6
-
-The first pass ends at step 6, and this role enters the reviewing role itself, on the leg
-[`§ The loop`](../../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
-states — not only on a red: the hand-over is on the change being *open and unreviewed at its head*.
-Where the project maps no reviewing role, that section's absent-leg rule applies and this pass goes
-on into step 7 — read from `carriers`, never from finding no review on the change, since a review
-nobody has done yet and a role nobody installed are the same silence. Run as a leg of
-[`§ 50`](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it)'s
-pipeline, it returns the change and its head to the pipeline, which enters the reviewing role. The
-second pass, and its merge ask, is the session holding the claim's.
+# Finish: the first pass's reply, step 6
 
 A first pass that hands over replies before it does; step 11 is every other pass's, at a stop or
 after the merge. Steps 3, 4 and 6 owe the person a fact that nothing else will print, and the next

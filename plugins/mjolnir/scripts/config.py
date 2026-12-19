@@ -10178,12 +10178,16 @@ def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
 
 
 def _a_reseed(block: Block, where: str) -> None:
-    """`budget.reseed`, where stated: text naming where the person's ruling is recorded."""
+    """`budget.reseed`, where stated: retired text, still accepted and read by nothing.
+
+    ⛔ A budget is a recommendation and nothing refuses a size (§ 38), so a re-seed admits
+    nothing; a configuration that states one keeps loading rather than being refused for it.
+    """
     if "reseed" in block and (not isinstance(block["reseed"], str) or not block["reseed"].strip()):
         raise ConfigError(
             f"{where}.reseed",
-            f"must be non-empty text naming where the person's ruling on the re-seed is recorded "
-            f"({BUDGET_SECTION}). Leave it out where no re-seed was ruled.",
+            f"is retired and read by nothing ({BUDGET_SECTION}); where stated it must be "
+            f"non-empty text. Leave it out.",
         )
 
 

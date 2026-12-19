@@ -208,8 +208,7 @@ role adds which entry to read:
 - A commit this role would make where its own staging entry is absent is a stop. The reader refuses
   that configuration, so meeting it here means the entry was never read; say so, and choose no mode.
 - What the branch admits is asked last, with the staged paths and the branch the commit lands
-  on — the branch an exempt verdict names, where the exempt reading below gives one. The
-  verdicts are
+  on — the exempt verdict's destination below, where there is one. The verdicts are
   [`§ 6 → What a commit may contain on a given branch`](../../config/schema/09-s6-commit-behaviour.md#what-a-commit-may-contain-on-a-given-branch)'s,
   and the reply names every path left out:
 
@@ -222,11 +221,15 @@ role adds which entry to read:
   committed first and pushed only where `push` is true. Its `local` paths are committed after
   them and never pushed. The reply names every commit left unpushed, with its paths.
 
+This is the one role that acts on an exempt change
+([`§ 30`](../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and only
+where step 3 established that there is no work item in hand.
+
 A session holding an item does not ask whether its change is exempt: that change is in the loop
 because the item exists, and the verdict would instead name a branch off the one the claim was
 taken on. Under a project carrying a documentation class with a stated destination, two `docs/`
-paths staged mid-item answered `exempt` onto that branch. The question is step 3's first row, not
-the diff.
+paths staged mid-item answered `exempt` onto that branch. The question for this step is step 3's
+first row, not the diff.
 
 ⛔ Read [`references/exempt.md`](references/exempt.md) when step 3 established no work item in
 hand, once the staged paths are known and before the commit.
@@ -270,8 +273,9 @@ belongs on the change itself by
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads). A save never writes a
 verdict another role's gate reads, which is the acting this role does not do.
 
-⛔ Read [`references/plan.md`](references/plan.md) when the person has stated a plan for the next
-session, or given their word dropping one — whether or not an artifact store is carried.
+⛔ Read [`references/plan.md`](references/plan.md) when any plan for the next session is in play —
+one the person stated, one this session inferred, a recorded one that looks stale, or the person's
+word dropping one — whether or not an artifact store is carried.
 
 ## 8. The reply
 

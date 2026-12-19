@@ -1967,9 +1967,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "And its ceiling in estimated tokens? Its size today (§ 38).",
     ),
     "documents.budget.reseed": skip(
-        "A re-seed is the person's ruling on one change that cannot pass a ratchet that only "
-        "shrinks, written by that change and naming where the ruling is recorded (§ 38). A "
-        "first configuration has no base to re-seed against, so setup writes none.",
+        "Retired: a budget is a recommendation and nothing refuses a size, so there is "
+        "nothing to re-seed. A stated value is still accepted and read by nothing (§ 38); "
+        "setup writes none.",
     ),
     "documents.budget.always_loaded.frontmatter": ask(
         "The text every session is handed before any work is held to a total -- a "
@@ -5642,16 +5642,12 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
             "restore the quoted sentence, or update the quote in "
             "`documents.quoted` to what the document now says",
         "a document keeps its budget":
-            "offset the growth in the file the message names, by tightening its text or "
-            "moving a part only some readers need into a file read where its condition "
-            "holds, or remove the entry it says is no longer needed from "
-            "`documents.budget.baseline`",
-        "the budget only shrinks":
-            "put the key the message names back to its value at the base, or take "
-            "the entry out of a first budget",
-        "a re-seed is asked only with its offset and why":
-            "offset the growth instead of asking, or name in the ask the offset that was "
-            "tried and why it could not hold the ceiling",
+            "narrow the class `files` that match the file twice, add a governed document "
+            "to a class's `files`, or make the file or command the message names readable; "
+            "a size is never this check's red",
+        "the budget's base is read":
+            "fetch the integration branch so the merge base and the configuration at it "
+            "can be read",
     },
     "host.checks": {
         "every entry names a workflow the host defines":

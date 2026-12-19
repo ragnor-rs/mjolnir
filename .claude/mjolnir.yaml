@@ -1695,9 +1695,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/collect-sections.md"
-      may_name:
-        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
-        - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/dispatch.md"
       may_name:
@@ -1714,7 +1712,7 @@ documents:
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/live-data-plan.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/live-data.md"
       may_name:
@@ -1867,6 +1865,7 @@ documents:
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
+        - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/skills/finish/references/branch-deletion.md"
@@ -1905,9 +1904,7 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
-      may_name:
-        - "plugins/mjolnir/config/schema/03-the-loop.md"
-        - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
+      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/item-move.md"
       may_name:
@@ -2200,6 +2197,7 @@ documents:
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/skills/review/references/diff.md"
@@ -2257,7 +2255,6 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
-        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/person-route.md"
@@ -2313,6 +2310,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
         - "plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md"
+        - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/skills/save/references/exempt.md"
         - "plugins/mjolnir/skills/save/references/plan.md"
@@ -2368,6 +2366,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md"
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
         - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
@@ -3312,13 +3311,14 @@ documents:
   copied_words: 12
   # The size budget (§ 38 → A document's size). The targets are the person's (ruling 79): a
   # SKILL.md body or an agent file at Anthropic's guidance for a skill body, any `##` or `###` unit
-  # at the smaller figure below, and every other document held by its units alone. The baseline
-  # names what is over its target.
+  # at the smaller figure below, and every other document read by its units alone. The baseline
+  # records what is over its target. ⛔ Every figure here is recommended and none refuses a change
+  # (ruling 92): no instruction is cut to meet one.
   #
   # ⚠️ The always-loaded ceiling is the total as the host's run reads it, in a checkout. The hook
   # adds a sentence naming the tree to a session standing in one, so a run inside a worktree reads
-  # a few tokens more than this ceiling. The host's run is the gate. Its target is 100 tokens per
-  # skill or agent description plus the hook's tables, the person's figure.
+  # a few tokens more than this ceiling. Its target is 100 tokens per skill or agent description
+  # plus the hook's tables, the person's figure.
   budget:
     chars_per_token: 4
     classes:
@@ -3338,7 +3338,6 @@ documents:
         files: ["*.md", "docs/**/*.md", "plugins/*/*.md", "plugins/*/config/*.md", "plugins/*/config/schema/*.md", "plugins/*/skills/*/references/*.md"]
         unit_lines: 200
         unit_tokens: 2000
-    reseed: "docs/divergences-and-rulings.md, ruling 80"
     baseline:
       - {file: "docs/configuration-surface.md", unit: "the-axes-and-why-each-is-independent", lines: 236, tokens: 4827}
       - {file: "docs/configuration-surface.md", unit: "what-building-the-issue-implementation-established", lines: 56, tokens: 2168}

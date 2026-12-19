@@ -1,32 +1,34 @@
 # Finish: what the reply carries, step 11
 
-The reply of every pass that does not hand over at step 6 — a later pass, or a first pass going on
-into step 7 — at a stop or after the merge, and not a no-change pass, carries what it reached of:
+This is the reply of every pass that does not hand over at step 6 — a later pass, or a first pass
+going on into step 7 — at a stop or after the merge, and not a no-change pass. The reply carries:
 
-- the three read-back facts — the merge, the item's move, the release — each as read, not as
-  attempted: for the merge **both** reads, the change's state and whether the branch ref is gone;
-  for the release, that the tree was left before it was removed, or that no exit was available and
-  the tree is reported rather than released;
+- the three read-back facts: the merge, the item's move, the release — each with what was read
+  rather than what was attempted, and for the merge **both** reads: the change's state and whether
+  the branch ref is gone; and for the release, that the tree was left before it was removed, or
+  that no exit was available and the tree is therefore reported rather than released;
 - found work with its fixing commits, by
   [`§ Nothing is deferred`](../../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;
-- **every check the project's done list carries**, by name, with its verdict, who answered it and —
-  for one carrying a command — the command and the tree it ran in; a check that could not be
+- **every check the project's done list carries**, by name, with its verdict, who answered it and
+  — for one carrying a command — the command and the tree it ran in; every check that could not be
   answered said as unanswered, and an empty list said as empty rather than passed over;
-- which of step 8's establishments held and what each found — the dependents, the base, the tree,
-  whether the tracker answered, and what the merge closes against what was meant;
-- **how the merge ask was answered**, where that was recorded, and what the reviewing role's record
-  said was read and not read — the depth quoted, not summarised; a reading nothing could take named
-  with what stopped it; that this pass wrote that record itself where no reviewing role is mapped;
-  an ask nothing answered reported as unanswered and the change as still open;
-- that this was the only verification question put to a person, said plainly, with any ask another
-  section owned that this pass also made, named with its section;
-- the merge method, read rather than inferred, with what the host permits; and which of the three
-  `delete_branch` arms applied;
-- any port fallback taken, and any sibling change holding the item where it is;
-- where the project asks for batch QA, what `qa_batch.py decide` read — the batch and why it is
-  open, the ask put whole, the batch named as waiting, or that it went unread — and every item still
-  owed a follow-up, with what was done about it;
+- which of step 8's pre-merge establishments held, and what each found — the dependents, the base,
+  the tree, whether the tracker answered, and what the merge closes against what was meant;
+- **how the merge ask was answered**, where that answer was recorded, and what the reviewing role's
+  record said was read and not read — the depth quoted rather than summarised, a reading nothing
+  could take named with what stopped it, and the fact that this pass wrote that record itself where
+  the project maps no reviewing role; an ask nothing answered is reported as unanswered and the
+  change as still open;
+- that this was the only verification question put to a person, said plainly, together with any
+  ask another section owned that this pass also made, named with its section;
+- the method the merge was performed with and that it was read rather than inferred, with what the
+  host was found to permit; and which of the three `delete_branch` arms applied;
+- which port fallback was taken, where one was, and any sibling change that is holding the item
+  where it is;
+- where the project asks for batch QA, what `qa_batch.py decide` read: the batch and why it is
+  open, the ask put whole, the batch named as waiting, or that it went unread; and every item
+  still owed a follow-up, with what was done about it;
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
 - anything needing the person running this, asked with the options. The pass is not finished while

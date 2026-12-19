@@ -117,24 +117,10 @@ LIST = "list"
 
 COMPUTED, FORBIDDING, QUOTING = "computed", "forbidding", "quoting"
 
-# ⛔ What a size red names as the way back under, and the only route it names: § 38 has a change
-# offset its growth in the same file, and a re-seed is the person's, asked for only after that.
-OFFSET = ("Offset the growth in the same file: tighten its text, or move a part only some "
-          "readers need into a file read where its condition holds (§ 38).")
 # An `@` import in a rules file, and a code span it is never read inside (§ 38): the harness
 # resolves the path relative to the importing file and skips spans and fenced blocks.
 IMPORT = re.compile(r"(?<![\w`@])@((?:\.{1,2}/)?[\w\-]+(?:[./][\w\-]+)*)")
 CODE_SPAN = re.compile(r"`[^`\n]*`")
-# What reads a paragraph as asking for a re-seed, and what that paragraph must then name.
-RESEED = re.compile(r"\bre-?seed", re.I)
-ASKED = re.compile(r"\b(ask|offer)", re.I)
-OFFSET_NAMED = re.compile(r"\boffset", re.I)
-WHY = re.compile(r"\bwhy\b", re.I)
-# A re-seed put as the alternative to the offset, inside one sentence or table cell: § 38's
-# "never as an option beside it", which naming both words and a why does not answer.
-BESIDE = re.compile(r"offset[^.|]*\bor\b[^.|]*\bre-?seed|\bre-?seed[^.|]*\bor\b[^.|]*offset",
-                    re.I)
-LIST_ITEM = re.compile(r"^[ \t]*([-*+]|[0-9]+[.)])[ \t]")
 
 # A markdown inline link or image destination. The fragment is dropped: an
 # anchor is a position inside the target and the edge is to the file.
@@ -1656,146 +1642,108 @@ def _loaded(subject: Subject) -> tuple[int, list[str]]:
     return total, parts
 
 
-def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
-    """Every budgeted file and unit within its ceiling, or within its target where none."""
+def _sizes_read(subject: Subject) -> list[tuple[bool, str]]:
+    """Each budget finding, `True` where it is a red and `False` where it is a recommendation.
+
+    ⛔ A size above a target or a ceiling is recommended and never refused, so a target can
+    never force an instruction out of a document (§ 38). What stays red is not a size: input
+    that could not be read, a file two classes match, a governed document no class holds.
+    """
     if subject.budget is None:
         return []
     try:
         measured = _budgeted(subject)
     except Unreadable as exc:
-        return [f"the budget could not be read: {exc}. ⛔ Never read as within budget (§ 38)."]
-    problems: list[str] = []
+        return [(True, f"the budget could not be read: {exc}. ⛔ Never read as within "
+                       "budget (§ 38).")]
+    problems: list[tuple[bool, str]] = []
     entries = _entries(subject.budget)
     claimed: dict[tuple[str, str | None], int] = {}
     for path, unit, _size, _target in measured:
         claimed[(path, unit)] = claimed.get((path, unit), 0) + 1
     for path in sorted({path for (path, _unit), count in claimed.items() if count > 1}):
-        problems.append(f"{path} is matched by more than one class, so which target holds it "
-                        "is the order they are written in. Narrow a class's `files`.")
+        problems.append((True, f"{path} is matched by more than one class, so which target "
+                         "holds it is the order they are written in. Narrow a class's "
+                         "`files`."))
     for path, unit, size, target in measured:
         entry = entries.get((path, unit))
         name = _named(path, unit)
         if entry is None:
             if _over(size, target):
-                problems.append(f"{name} is {_shown(size)}, above its target of "
-                                f"{_shown(target)}, and the baseline names no ceiling for it. "
-                                + OFFSET)
+                problems.append((False, f"{name} is {_shown(size)}, above its target of "
+                                 f"{_shown(target)}, and the baseline names no ceiling for "
+                                 "it."))
             continue
         ceiling = _sizes(entry, "lines", "tokens")
         if _over(size, ceiling):
-            problems.append(f"{name} is {_shown(size)}, above its ceiling of {_shown(ceiling)} "
-                            f"(target {_shown(target)}). " + OFFSET)
+            problems.append((False, f"{name} is {_shown(size)}, above its ceiling of "
+                             f"{_shown(ceiling)} (target {_shown(target)})."))
         elif not _over(size, target):
-            problems.append(f"{name} is {_shown(size)}, within its target of {_shown(target)}, "
-                            "so its entry comes off the baseline in this change.")
+            problems.append((False, f"{name} is {_shown(size)}, within its target of "
+                             f"{_shown(target)}, so its entry can come off the baseline."))
     held = {(path, unit) for path, unit, _size, _target in measured}
     globs = [_texts(one.get("files")) for one in _blocks(_block(subject.budget).get("classes"))]
     # ⛔ A budget stating no class holds the always-loaded total alone, so no document is
     # reported for want of one (§ 38).
     for path in (subject.set_now if "classes" in _block(subject.budget) else []):
         if not any(governed(path, files) for files in globs):
-            problems.append(f"{path} is a governed document and no class of the budget holds it, "
-                            "so it has no target. Add it to a class's `files`.")
+            problems.append((True, f"{path} is a governed document and no class of the budget "
+                             "holds it, so it has no target. Add it to a class's `files`."))
     for key in sorted(entries, key=_in_order):
         if key not in held:
-            problems.append(f"the baseline names {_named(*key)}, which no class holds to a "
-                            "target: the file or the heading is gone, or its class states no "
-                            "target of that kind. Remove the entry.")
+            problems.append((False, f"the baseline names {_named(*key)}, which no class holds "
+                             "to a target: the file or the heading is gone, or its class "
+                             "states no target of that kind. The entry can be removed."))
     loaded = _block(subject.budget).get("always_loaded")
     if loaded is not None:
         try:
             total, parts = _loaded(subject)
         except Unreadable as exc:
-            return problems + [f"the always-loaded total could not be read: {exc}. ⛔ Never "
-                               "read as within budget (§ 38)."]
+            return problems + [(True, f"the always-loaded total could not be read: {exc}. "
+                                "⛔ Never read as within budget (§ 38).")]
         per_token = _block(subject.budget).get("chars_per_token")
         tokens = total // per_token if isinstance(per_token, int) else total
         loaded_ceiling = _block(loaded).get("tokens")
         if isinstance(loaded_ceiling, int) and tokens > loaded_ceiling:
-            problems.append(f"the always-loaded total is {tokens} tokens, above its ceiling of "
-                            f"{loaded_ceiling}; it is made up of " + ", ".join(parts)
-                            + " characters." + "".join(
-                                f" {said}." for said in _to_move(subject,
-                                                                 tokens - loaded_ceiling)))
+            problems.append((False, f"the always-loaded total is {tokens} tokens, above its "
+                             f"ceiling of {loaded_ceiling}; it is made up of "
+                             + ", ".join(parts) + " characters." + "".join(
+                                 f" {said}." for said in _to_move(subject,
+                                                                  tokens - loaded_ceiling))))
     return problems
 
 
-def check_a_reseed_is_asked_only_with_its_offset_and_why(subject: Subject) -> list[str]:
-    """A paragraph asking for a re-seed names the offset tried and why it could not hold (§ 38).
 
-    ⚠️ A text match, read one paragraph at a time outside fences, a list item and a table row
-    each being a paragraph of its own: one naming a re-seed and an ask is held to naming
-    `offset` and `why`, and to no sentence joining the two with an `or`.
-    An ask for a raise that never says re-seed is not read, and neither is whether the offset it
-    names was really tried — both a reviewer's.
+def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
+    """The budget's reds, none of them a size: unreadable input, a file two classes match,
+    a governed document no class holds (§ 38)."""
+    return [said for red, said in _sizes_read(subject) if red]
+
+
+def _base_read(subject: Subject) -> list[tuple[bool, str]]:
+    """The budget against the base: `True` for a base that could not be read, the one red,
+    and `False` for each value raised, entry added or glob narrowed, which is recommended.
+
+    ⛔ A budget is a recommendation (§ 38), so growing it against the base refuses nothing;
+    the run says what grew, so a reviewer reads it in the change.
     """
-    if subject.budget is None:
-        return []
-    problems: list[str] = []
-    for path in subject.set_now:
-        text = subject.read(path)
-        if isinstance(text, Exception):
-            continue
-        for number, paragraph in _paragraphs(text):
-            if not (RESEED.search(paragraph) and ASKED.search(paragraph)):
-                continue
-            if BESIDE.search(paragraph):
-                problems.append(f"{path}:{number}: offers a re-seed as an option beside the "
-                                "offset. A re-seed is asked for only after the offset was tried "
-                                "(§ 38).")
-            elif not (OFFSET_NAMED.search(paragraph) and WHY.search(paragraph)):
-                problems.append(f"{path}:{number}: asks for a re-seed without naming the offset "
-                                "tried in the same file and why it could not hold the ceiling. "
-                                "Offset the growth first, and name both in the ask (§ 38).")
-    return problems
-
-
-def _paragraphs(text: str) -> list[tuple[int, str]]:
-    """Each paragraph outside a fence with its first line, a table row standing alone.
-
-    A list item opens a paragraph of its own: measured, a list read whole put one item's ask
-    beside another item's words, so a bullet describing the check reddened on it.
-    """
-    inside, _open_at = fences(text)
-    found: list[tuple[int, str]] = []
-    start = 0
-    held: list[str] = []
-    for number, line in enumerate(text.splitlines() + [""], 1):
-        row = line.lstrip().startswith("|")
-        if held and LIST_ITEM.match(line):
-            found.append((start, " ".join(held)))
-            start, held = 0, []
-        if number in inside or not line.strip() or row:
-            if held:
-                found.append((start, " ".join(held)))
-            start, held = 0, []
-            if row and number not in inside:
-                found.append((number, line))
-            continue
-        if not held:
-            start = number
-        held.append(line)
-    return found
-
-
-def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
-    """No entry added and nothing raised against the base, and a seed over unchanged files."""
     if subject.budget is None:
         return []
     base = subject.base
     if base["unread"] is not None:
-        return [f"the base could not be read: {base['unread']}. ⛔ So whether this change "
-                "raises a ceiling is unread, which is never read as it raising none (§ 38)."]
+        return [(True, f"the base could not be read: {base['unread']}. ⛔ So what this "
+                       "change does to the budget is unread, which is never read as it "
+                       "changing nothing (§ 38).")]
     now = _block(subject.budget)
     then = base["budget"]
-    problems: list[str] = []
+    found: list[str] = []
     if then is None:
         for path, unit in _entries(now):
             before = base["texts"].get(path)
             text = subject.read(path)
             if before is None or isinstance(text, Exception):
-                problems.append(f"the seed names {_named(path, unit)}, which is not at the "
-                                f"base {base['name']}, so its size could be this change's.")
+                found.append(f"the seed names {_named(path, unit)}, which is not at the "
+                             f"base {base['name']}, so its size could be this change's.")
                 continue
             if unit is None:
                 same = split_front(before)[1] == split_front(text)[1]
@@ -1803,44 +1751,27 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
                 same = units(split_front(before)[1]).get(unit) == \
                     units(split_front(text)[1]).get(unit)
             if not same:
-                problems.append(f"the seed names {_named(path, unit)}, which this change edits, "
-                                "so it could be over because of the change. A first budget "
-                                "names only what the change leaves as the base has it.")
-        return problems
+                found.append(f"the seed names {_named(path, unit)}, which this change edits, "
+                             "so its size could be this change's.")
+        return [(False, said) for said in found]
 
     def raised(key: str, was: Value, is_: Value) -> None:
         if isinstance(was, int) and (not isinstance(is_, int) or is_ > was):
-            problems.append(f"`{key}` is {is_!r} where the base {base['name']} states {was!r}: "
-                            "a budget only shrinks once stated.")
+            found.append(f"`{key}` is {is_!r} where the base {base['name']} states {was!r}.")
 
     def narrowed(key: str, was: list[str], is_: list[str]) -> None:
         for gone in [one for one in was if one not in is_]:
-            problems.append(f"`{key}` no longer carries {gone!r}, which the base {base['name']} "
-                            "states: what it held is taken off the budget.")
+            found.append(f"`{key}` no longer carries {gone!r}, which the base {base['name']} "
+                         "states: what it held is taken off the budget.")
 
     raised("documents.budget.chars_per_token", then.get("chars_per_token"),
            now.get("chars_per_token"))
-    # ⛔ A re-seed the person ruled admits the baseline as this change states it, once: the value
-    # is new against the base, so the next change, whose base carries it, is held again (§ 38).
-    # A value differing only by spacing or case is the same ruling, and a value the base carries
-    # and this change drops is a narrowing, as a dropped glob is.
-    def ruling(value: Value) -> str:
-        return " ".join(value.split()).casefold() if isinstance(value, str) else ""
-
-    reseed, was_reseed = ruling(now.get("reseed")), ruling(then.get("reseed"))
-    if was_reseed and not reseed:
-        problems.append(f"`documents.budget.reseed` is gone where the base {base['name']} states "
-                        f"{then.get('reseed')!r}: a re-seed once made stays stated, so the same "
-                        "ruling cannot be made again by dropping it and writing it back.")
-    reseeded = bool(reseed) and reseed != was_reseed
-    if reseeded:
-        problems.extend(_reseed_above_its_sizes(subject))
-    at_base = {} if reseeded else _entries(then)
-    for key, entry in ([] if reseeded else _entries(now).items()):
+    at_base = _entries(then)
+    for key, entry in _entries(now).items():
         was = at_base.get(key)
         if was is None:
-            problems.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
-                            "does not carry: once seeded, the baseline only shrinks.")
+            found.append(f"the baseline adds {_named(*key)}, which the base {base['name']} "
+                         "does not carry.")
             continue
         for size in ("lines", "tokens"):
             raised(f"documents.budget.baseline {_named(*key)} {size}", was.get(size),
@@ -1849,8 +1780,8 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
     for held in _blocks(then.get("classes")):
         name = _text(held.get("name"))
         if name not in classes:
-            problems.append(f"the class {name!r} the base {base['name']} states is gone, which "
-                            "takes its files off every target.")
+            found.append(f"the class {name!r} the base {base['name']} states is gone, which "
+                         "takes its files off every target.")
             continue
         for size in ("lines", "tokens", "unit_lines", "unit_tokens"):
             raised(f"documents.budget.classes {name!r} {size}", held.get(size),
@@ -1859,9 +1790,7 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
                  _texts(classes[name].get("files")))
     if then.get("always_loaded") is not None:
         was_loaded, is_loaded = _block(then.get("always_loaded")), _block(now.get("always_loaded"))
-        # The ceiling is the always-loaded total's baseline, so a re-seed admits it too; the
-        # target is a target, and stays held.
-        for size in (("target",) if reseeded else ("tokens", "target")):
+        for size in ("tokens", "target"):
             raised(f"documents.budget.always_loaded.{size}", was_loaded.get(size),
                    is_loaded.get(size))
         narrowed("documents.budget.always_loaded.frontmatter",
@@ -1871,46 +1800,19 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
         narrowed("documents.budget.always_loaded.commands",
                  [_text(entry.get("command")) for entry in _blocks(was_loaded.get("commands"))],
                  [_text(entry.get("command")) for entry in _blocks(is_loaded.get("commands"))])
-    return problems
+    return [(False, said) for said in found]
 
 
-def _reseed_above_its_sizes(subject: Subject) -> list[str]:
-    """Every ceiling a re-seed states above the size it is the ceiling of (§ 38).
+def check_the_budgets_base_is_read(subject: Subject) -> list[str]:
+    """The budget at the base read, so what a change does to it is never read as nothing
+    (§ 38)."""
+    return [said for red, said in _base_read(subject) if red]
 
-    ⛔ A re-seed states the baseline and the always-loaded ceiling at the sizes the change leaves,
-    so a ceiling above its size is headroom the ruling did not grant, read here rather than
-    trusted. A ceiling below its size is the run's other red, a file above its ceiling.
-    """
-    budget = _block(subject.budget)
-    try:
-        measured = {(path, unit): size for path, unit, size, _target in _budgeted(subject)}
-    except Unreadable as unread:
-        return [f"the re-seed's sizes could not be read: {unread}. ⛔ Never read as within them."]
-    problems: list[str] = []
-    for (path, unit), entry in _entries(budget).items():
-        size = measured.get((path, unit))
-        if size is None:
-            continue
-        for name, now_size in zip(("lines", "tokens"), size):
-            stated = entry.get(name)
-            if isinstance(stated, int) and stated > now_size:
-                problems.append(f"the re-seed states {_named(path, unit)} at {stated} {name}, "
-                                f"above its size of {now_size}: a re-seed states each ceiling at "
-                                "the size the change leaves.")
-    loaded = _block(budget.get("always_loaded"))
-    ceiling = loaded.get("tokens")
-    per_token = budget.get("chars_per_token")
-    if isinstance(ceiling, int) and isinstance(per_token, int) and per_token > 0 \
-            and budget.get("always_loaded") is not None:
-        try:
-            total = _loaded(subject)[0] // per_token
-        except Unreadable as unread:
-            return problems + [f"the re-seed's always-loaded total could not be read: {unread}."]
-        if ceiling > total:
-            problems.append(f"the re-seed states the always-loaded ceiling at {ceiling} tokens, "
-                            f"above the total of {total}: a re-seed states it at the total the "
-                            "change leaves.")
-    return problems
+
+def budget_recommendations(subject: Subject) -> list[str]:
+    """Every size above its target or ceiling, every entry that can come off, and what the
+    change grew against the base: printed, and never a problem (§ 38)."""
+    return [said for red, said in _sizes_read(subject) + _base_read(subject) if not red]
 
 
 def budget_report(subject: Subject) -> list[str]:
@@ -1971,8 +1873,9 @@ def footprint(subject: Subject) -> list[str]:
 BUDGET_FUNCTIONS = (
     "split_front", "size_of", "units", "_sizes", "_over", "_shown", "_named", "_in_order",
     "_entries", "_budgeted", "_on_a_match", "_imports", "_rule", "_rules", "_sections",
-    "_to_move", "_loaded", "check_a_document_keeps_its_budget",
-    "check_the_budget_only_shrinks", "budget_report", "footprint", "read_budget",
+    "_to_move", "_loaded", "_sizes_read", "_base_read", "check_a_document_keeps_its_budget",
+    "check_the_budgets_base_is_read", "budget_recommendations", "budget_report", "footprint",
+    "read_budget",
     "read_budget_inputs", "hold_budget", "budget_only",
 )
 NOT_SIZES = frozenset({"UNIT_LEVELS", "UNIT_LEVELS_TOP", "headings"})
@@ -2040,9 +1943,7 @@ CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
     ("a quoted sentence is still in its document", QUOTING,
      check_a_quoted_sentence_is_still_in_its_document),
     ("a document keeps its budget", COMPUTED, check_a_document_keeps_its_budget),
-    ("the budget only shrinks", COMPUTED, check_the_budget_only_shrinks),
-    ("a re-seed is asked only with its offset and why", FORBIDDING,
-     check_a_reseed_is_asked_only_with_its_offset_and_why),
+    ("the budget's base is read", COMPUTED, check_the_budgets_base_is_read),
 ]
 
 
@@ -2293,6 +2194,12 @@ def hold(subject: Subject) -> int:
         print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
         for line in budget_report(subject):
             print(f"          {line}")
+        recommended = budget_recommendations(subject)
+        if recommended:
+            print("\n  size  recommended, and never refused: a size is not worth an "
+                  "instruction (§ 38):")
+            for line in recommended:
+                print(f"  warn  {line}")
         # A budget stating no class holds no document to a size, so their footprint is
         # printed as with no budget (§ 38).
         if "classes" not in _block(subject.budget):
@@ -2328,7 +2235,7 @@ def hold(subject: Subject) -> int:
         "every relative link reaches a file and a heading the index holds"
         + (f" or {len(subject.exempt)} exempt glob(s) cover" if subject.exempt else ""),
         "no forbidden name appears",
-        ("every budgeted file and unit is within its ceiling or its target"
+        ("no size is refused, and every size above a target is printed as recommended"
          if subject.budget is not None else "no size is held"),
         "and every one keeps its own blocks"
         + (
@@ -2347,7 +2254,7 @@ def hold(subject: Subject) -> int:
 
 
 # The checks a project governing no document still runs where it states a budget (§ 38).
-BUDGET_CHECKS = ("a document keeps its budget", "the budget only shrinks")
+BUDGET_CHECKS = ("a document keeps its budget", "the budget's base is read")
 
 
 def budget_only(facet: Block) -> bool:
@@ -2371,13 +2278,15 @@ def hold_budget(subject: Subject) -> int:
     print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
     for line in budget_report(subject):
         print(f"          {line}")
+    for line in budget_recommendations(subject):
+        print(f"  warn  {line}")
     if problems:
         print(f"\n{len(problems)} problem(s):\n")
         for problem in problems:
             print(f"  - {problem}")
         return 1
-    print("\nno document is governed (`documents.carrier: none`); the always-loaded total is "
-          "within its ceiling.")
+    print("\nno document is governed (`documents.carrier: none`); the always-loaded total "
+          "was read, and a size above its ceiling is recommended, never refused.")
     return 0
 
 
@@ -3125,37 +3034,11 @@ def _with_a_budget(subject: Subject) -> Subject:
     return subject
 
 
-def _plant_a_unit_grown_past_its_ceiling(subject: Subject) -> Subject:
-    _with_a_budget(subject)
-    _add(subject, "docs/a-document.md", "four\n")
-    return subject
-
-
 def _plant_a_ceiling_raised_against_the_base(subject: Subject) -> Subject:
     _with_a_budget(subject)
     for entry in _blocks(_block(subject.budget).get("baseline")):
         if entry.get("file") == "docs/a-document.md" and entry.get("unit") is None:
             entry["lines"] = 10
-    return subject
-
-
-AN_ASK = "\nAsk the person for a re-seed of the ceiling.\n"
-AN_ASK_BESIDE = "\nOffset the growth, or offer a re-seed and say why.\n"
-AN_ASK_JUSTIFIED = ("\nAsk for a re-seed only once the offset failed, naming the file and why "
-                    "it could not hold.\n")
-
-
-def _plant_a_reseed_asked_with_no_offset_and_no_why(subject: Subject) -> Subject:
-    """A role's text putting a re-seed to the person, with no offset and no why."""
-    _with_a_budget(subject)
-    _add(subject, "carriers/a-role/CARRIER.md", AN_ASK)
-    return subject
-
-
-def _plant_a_reseed_offered_beside_the_offset(subject: Subject) -> Subject:
-    """A role's text putting a re-seed as the offset's alternative, a why named beside it."""
-    _with_a_budget(subject)
-    _add(subject, "carriers/a-role/CARRIER.md", AN_ASK_BESIDE)
     return subject
 
 
@@ -3167,8 +3050,25 @@ def _listed(block: Block | None, key: str) -> list[Value]:
     return value
 
 
+def _budget_reds(subject: Subject) -> list[str]:
+    return check_a_document_keeps_its_budget(subject) + check_the_budgets_base_is_read(subject)
+
+
 def _budget_messages(subject: Subject) -> list[str]:
-    return check_a_document_keeps_its_budget(subject) + check_the_budget_only_shrinks(subject)
+    """Every budget finding, red or recommended."""
+    return _budget_reds(subject) + budget_recommendations(subject)
+
+
+def _plant_a_file_two_classes_match(subject: Subject) -> Subject:
+    _with_a_budget(subject)
+    _blocks(_block(subject.budget).get("classes"))[1]["files"] = ["docs/**/*.md", "carriers/**"]
+    return subject
+
+
+def _plant_a_budget_base_unread(subject: Subject) -> Subject:
+    _with_a_budget(subject)
+    subject.base["unread"] = "no merge base against `main` could be found"
+    return subject
 
 
 def _numbers(node: ast.AST) -> list[str]:
@@ -3223,26 +3123,40 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           "write the ceiling as 5 lines / 8 tokens" in report, report[:300])
 
     def reads(label: str, planted: Subject, *wanted: str) -> None:
-        found = _budget_messages(planted)
+        """A size finding: printed as recommended, and the run's reds hold none of it."""
+        found = budget_recommendations(planted)
         hit = [one for one in found if all(part in one for part in wanted)]
-        check(label, bool(hit), f"wanted {wanted!r} in {found!r}")
+        reds = _budget_reds(planted)
+        check(label, bool(hit) and reds == [],
+              f"wanted {wanted!r} recommended in {found!r}, reds {reds!r}")
+
+    def reads_red(label: str, planted: Subject, *wanted: str) -> None:
+        """A finding that is not a size: a red."""
+        found = _budget_reds(planted)
+        hit = [one for one in found if all(part in one for part in wanted)]
+        check(label, bool(hit), f"wanted {wanted!r} red in {found!r}")
 
     grown = _with_a_budget(_a_subject())
     _add(grown, "docs/a-document.md", "four\n")
-    reads("a budgeted file grown above its ceiling names its size, ceiling and target",
+    reads("a budgeted file grown above its ceiling is recommended with its size, ceiling "
+          "and target, and refused nowhere",
           grown, "docs/a-document.md is 10 lines", "ceiling of 9 lines", "target 4 lines")
-    reads("and it names the offset in the same file as the way back under", grown,
-          "ceiling of 9 lines", "Offset the growth in the same file", "tighten its text",
-          "a file read where its condition holds")
-    check("and it names no re-seed as a route",
-          not any(RESEED.search(one) for one in _budget_messages(grown)),
-          f"{_budget_messages(grown)}")
+    check("and it asks for no cut: the recommendation names no offset and no re-seed",
+          not any("offset" in one.lower() or "seed" in one.lower()
+                  for one in _budget_messages(grown)), f"{_budget_messages(grown)}")
+    printed = io.StringIO()
+    with contextlib.redirect_stdout(printed):
+        status = hold(grown)
+    check("a body over its target and over its ceiling leaves the whole run green and "
+          "prints the recommendation naming the file, its size and the target",
+          status == 0 and "warn  docs/a-document.md is 10 lines" in printed.getvalue()
+          and "target 4 lines" in printed.getvalue(), printed.getvalue()[-1500:])
 
-    # A unit of two lines added to a file at its ceiling of 9 lines: unoffset it reddens, and
-    # with two lines taken out of the file's opening it is green, the baseline as it was.
+    # A unit of two lines added to a file at its ceiling of 9 lines is recommended, and with two
+    # lines taken out of the file's opening nothing is printed, the baseline as it was.
     unoffset = _with_a_budget(_a_subject())
     _add(unoffset, "docs/a-document.md", "### Another\nx\n")
-    reads("a growth not offset in the file reddens it", unoffset,
+    reads("a growth not offset in the file is recommended", unoffset,
           "docs/a-document.md is 11 lines", "ceiling of 9 lines")
     offset = _with_a_budget(_a_subject())
     offset.text["docs/a-document.md"] = _written(offset, "docs/a-document.md").replace(
@@ -3251,46 +3165,13 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           _budget_messages(offset) == [] and offset.budget == _a_budget(),
           f"{_budget_messages(offset)}")
 
-    asking = {name: held for name, _kind, held in CHECKS}[
-        "a re-seed is asked only with its offset and why"]
-
-    def asks(text: str, budgeted: bool = True) -> list[str]:
-        planted = _with_a_budget(_a_subject()) if budgeted else _a_subject()
-        _add(planted, "carriers/a-role/CARRIER.md", text)
-        return asking(planted)
-
-    def reddens(label: str, text: str) -> None:
-        check(label, asks(text) != [], f"{asks(text)}")
-
-    def stays_green(label: str, text: str, budgeted: bool = True) -> None:
-        check(label, asks(text, budgeted) == [], f"{asks(text, budgeted)}")
-
-    check("an ask for a re-seed with no offset and no why names the document and line",
-          any(one.startswith("carriers/a-role/CARRIER.md:") for one in asks(AN_ASK)),
-          f"{asks(AN_ASK)}")
-    reddens("an ask naming the offset but no why is red", "\nOffer a re-seed beside the offset.\n")
-    check("a re-seed offered as the offset's alternative is red though it says why",
-          any("beside the offset" in one for one in asks(AN_ASK_BESIDE)), f"{asks(AN_ASK_BESIDE)}")
-    stays_green("an ask after the offset, naming it and why, is green", AN_ASK_JUSTIFIED)
-    stays_green("and a table cell ends the clause the alternative is read in",
-          "\n| a | b |\n|---|---|\n| ask for a re-seed after the offset, saying why | or not |\n")
-    reddens("a table row asking for one is read as a paragraph of its own",
-        "\n| a | b |\n|---|---|\n| ask for a reseed | now |\n")
-    stays_green("an ask shown inside a fence is not read", "\n```\n" + AN_ASK + "```\n")
-    reddens("a list item is a paragraph of its own, so another item's words do not answer it",
-        "\n- Offset first, and say why.\n- Offer a re-seed.\n")
-    stays_green("and an item's ask is not read against the item beside it",
-          "\n- An ask goes to the person.\n- A re-seed is the person's ruling.\n")
-    stays_green("a re-seed named with no ask is not read", "\nA re-seed is the person's ruling.\n")
-    stays_green("and a project stating no budget is held to nothing here", AN_ASK, budgeted=False)
-
     shrank = _with_a_budget(_a_subject())
     shrank.text["docs/a-document.md"] = (
         "# The document\n" + _SECTION.replace("three\n", "three\nfour\n")
     )
-    reads("a unit grown above its ceiling reddens where the file as a whole shrank",
+    reads("a unit grown above its ceiling is recommended where the file as a whole shrank",
           shrank, "docs/a-document.md#a-long-section is 6 lines", "ceiling of 5 lines")
-    check("and the file itself is not what reddened",
+    check("and the file itself is not what is recommended",
           not any(one.startswith("docs/a-document.md is") for one in _budget_messages(shrank)),
           f"{_budget_messages(shrank)}")
 
@@ -3298,7 +3179,7 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     unlisted.text["docs/a-document.md"] = (
         "# The document\n### Another\na\nb\nc\n" + _SECTION
     )
-    reads("an unlisted unit above its target reddens", unlisted,
+    reads("an unlisted unit above its target is recommended", unlisted,
           "docs/a-document.md#another is 5 lines", "names no ceiling")
 
     new = _with_a_budget(_a_subject())
@@ -3317,7 +3198,7 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     commanded = _with_a_budget(_a_subject())
     _block(_block(commanded.budget).get("always_loaded"))["commands"] = [{"command": "a-hook"}]
     commanded.printed["a-hook"] = Unreadable("it exited 2")
-    reads("a command that could not run is unread, never a total of nothing", commanded,
+    reads_red("a command that could not run is unread, never a total of nothing", commanded,
           "always-loaded total could not be read", "a-hook")
 
     # The rules files the harness loads whole (§ 38): counted by their whole text.
@@ -3354,7 +3235,8 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     big_section = "## A big section\n\n" + "a line of rules text\n" * 40
     small_section = "## A small section\n\nshort\n"
     grown_rules = ruled(("CLAUDE.md", "# Rules\n\n" + small_section + big_section))
-    reads("a CLAUDE.md grown above the ceiling reddens, naming the file, its size and its units",
+    reads("a CLAUDE.md grown above the ceiling is recommended, naming the file, its size and "
+          "its units",
           grown_rules, "always-loaded total is", "ceiling of 10", "CLAUDE.md is",
           "its largest `##` units: a-big-section", "files read on demand")
     check("and the units it names are the fewest that cover the excess, the largest first",
@@ -3401,18 +3283,19 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
 
     held_status, held_said = ungoverned("# Rules\n\nshort\n")
     grown_status, grown_said = ungoverned("# Rules\n\n" + big_section)
-    check("under `carrier: none` a stated ceiling is held: within it the run is green",
+    check("under `carrier: none` a stated ceiling is read: within it the run is green",
           held_status == 0 and budget_only({"carrier": "none", "budget": {}}), held_said)
-    check("and planted growth of its CLAUDE.md reddens it, naming the file",
-          grown_status == 1 and "CLAUDE.md is" in grown_said
+    check("and planted growth of its CLAUDE.md is recommended, naming the file, the run green",
+          grown_status == 0 and "warn  the always-loaded total is" in grown_said
+          and "CLAUDE.md is" in grown_said
           and "above its ceiling of 10" in grown_said, grown_said)
     check("a facet under `none` stating no budget is not held alone",
           not budget_only({"carrier": "none"}), "budget_only read a facet with no budget")
 
     fallen = _with_a_budget(_a_subject())
     fallen.text["docs/a-document.md"] = "# The document\n\n## A long section\n\none\n"
-    reads("a baselined unit that falls to its target comes off the baseline", fallen,
-          "docs/a-document.md#a-long-section is", "comes off the baseline")
+    reads("a baselined unit that falls to its target is recommended off the baseline", fallen,
+          "docs/a-document.md#a-long-section is", "can come off the baseline")
 
     gone = _with_a_budget(_a_subject())
     _listed(gone.budget, "baseline").append(
@@ -3421,17 +3304,17 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     _listed(gone.base["budget"], "baseline").append(
         {"file": "docs/a-document.md", "unit": "a-heading-nobody-wrote", "lines": 9,
          "tokens": 9})
-    reads("an entry naming a heading that is gone is reported", gone,
-          "docs/a-document.md#a-heading-nobody-wrote", "Remove the entry")
+    reads("an entry naming a heading that is gone is recommended for removal", gone,
+          "docs/a-document.md#a-heading-nobody-wrote", "The entry can be removed")
 
     unheld = _with_a_budget(_a_subject())
     _blocks(_block(unheld.budget).get("classes"))[1]["files"] = ["docs/**/*.md"]
-    reads("a governed document no class holds is reported", unheld,
+    reads_red("a governed document no class holds is a red, not a size", unheld,
           "README.md is a governed document and no class of the budget holds it")
 
     twice = _with_a_budget(_a_subject())
     _blocks(_block(twice.budget).get("classes"))[1]["files"] = ["docs/**/*.md", "carriers/**"]
-    reads("a file two classes match is reported", twice,
+    reads_red("a file two classes match is a red, not a size", twice,
           "carriers/a-role/CARRIER.md is matched by more than one class")
 
     raised = _plant_a_ceiling_raised_against_the_base(_a_subject())
@@ -3466,63 +3349,9 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     reads("and so is a class's glob", unclassed,
           "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
 
-    reseeded = _with_a_budget(_a_subject())
-    _block(reseeded.budget)["reseed"] = "ruling 80"
-    _listed(reseeded.budget, "baseline").append(
-        {"file": "carriers/a-role/CARRIER.md", "lines": 9, "tokens": 99})
-    check("a re-seed the base does not carry admits an added entry",
-          not any("the baseline adds" in one for one in _budget_messages(reseeded)),
-          f"{_budget_messages(reseeded)}")
-    reraised = _plant_a_ceiling_raised_against_the_base(_a_subject())
-    _block(reraised.budget)["reseed"] = "ruling 80"
-    check("and a raised ceiling",
-          not any("a budget only shrinks" in one for one in _budget_messages(reraised)),
-          f"{_budget_messages(reraised)}")
-    again = _plant_a_ceiling_raised_against_the_base(_a_subject())
-    _block(again.budget)["reseed"] = "ruling 80"
-    _block(again.base["budget"])["reseed"] = "ruling 80"
-    reads("a re-seed the base already carries admits nothing", again,
-          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
-    loosed = _with_a_budget(_a_subject())
-    _block(loosed.budget)["reseed"] = "ruling 80"
-    _block(_block(loosed.budget).get("always_loaded"))["tokens"] = 11
-    check("and the always-loaded ceiling",
-          not any("always_loaded.tokens" in one for one in _budget_messages(loosed)),
-          f"{_budget_messages(loosed)}")
-    aimed_again = _with_a_budget(_a_subject())
-    _block(aimed_again.budget)["reseed"] = "ruling 80"
-    _block(_block(aimed_again.budget).get("always_loaded"))["target"] = 9
-    reads("and a re-seed still holds the always-loaded target", aimed_again,
-          "documents.budget.always_loaded.target")
-    respaced = _plant_a_ceiling_raised_against_the_base(_a_subject())
-    _block(respaced.budget)["reseed"] = "Ruling  80 "
-    _block(respaced.base["budget"])["reseed"] = "ruling 80"
-    reads("a value differing only by spacing or case is not a new re-seed", respaced,
-          "documents.budget.baseline docs/a-document.md lines", "a-base states 9")
-    dropped = _with_a_budget(_a_subject())
-    _block(dropped.base["budget"])["reseed"] = "ruling 80"
-    reads("a re-seed the base states and this change drops is refused", dropped,
-          "`documents.budget.reseed` is gone")
-    headroom = _with_a_budget(_a_subject())
-    _block(headroom.budget)["reseed"] = "ruling 80"
-    for entry in _blocks(_block(headroom.budget).get("baseline")):
-        entry["lines"] = 1000
-    reads("a re-seed stating a ceiling above its size is refused", headroom,
-          "the re-seed states docs/a-document.md", "above its size")
-    roomy = _with_a_budget(_a_subject())
-    _block(roomy.budget)["reseed"] = "ruling 80"
-    _block(_block(roomy.budget).get("always_loaded"))["tokens"] = 1000
-    reads("and so is an always-loaded ceiling above the total", roomy,
-          "always-loaded ceiling at 1000 tokens", "above the total")
-    held = _with_a_budget(_a_subject())
-    _block(held.budget)["reseed"] = "ruling 80"
-    _blocks(_block(held.budget).get("classes"))[0]["unit_tokens"] = 11
-    reads("and a re-seed still holds a class's target", held,
-          "documents.budget.classes 'carrier' unit_tokens")
-
     unread = _with_a_budget(_a_subject())
     unread.base["unread"] = "no merge base against `main` could be found"
-    reads("a base that could not be read is never read as raising nothing", unread,
+    reads_red("a base that could not be read is never read as changing nothing", unread,
           "the base could not be read", "no merge base")
 
     seed = _with_a_budget(_a_subject())
@@ -3533,18 +3362,18 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     edited.base["budget"] = None
     edited.base["texts"]["docs/a-document.md"] = _written(
         edited, "docs/a-document.md").replace("one\n", "")
-    reads("a seed naming a unit the change edits is refused", edited,
+    reads("a seed naming a unit the change edits is recommended", edited,
           "the seed names docs/a-document.md#a-long-section, which this change edits")
     reads("and so is one naming the file", edited,
           "the seed names docs/a-document.md, which this change edits")
     absent = _with_a_budget(_a_subject())
     absent.base["budget"] = None
     absent.base["texts"] = {}
-    reads("a seed naming a file the base does not carry is refused", absent,
+    reads("a seed naming a file the base does not carry is recommended", absent,
           "the seed names docs/a-document.md", "is not at the base")
 
     plain = _a_subject()
-    check("no budget refuses nothing", _budget_messages(plain) == [],
+    check("no budget states nothing", _budget_messages(plain) == [],
           f"{_budget_messages(plain)}")
     check("and prints the footprint",
           any(line.startswith("docs/a-document.md: 3 lines") for line in footprint(plain)),
@@ -3624,9 +3453,8 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
             check("a base whose configuration states no budget is read as a seed",
                   seeded.base["unread"] is None and seeded.base["budget"] is None,
                   f"{seeded.base}")
-            check("and a seed over a file the change leaves alone is green",
-                  check_the_budget_only_shrinks(seeded) == [],
-                  f"{check_the_budget_only_shrinks(seeded)}")
+            check("and a seed over a file the change leaves alone is green, nothing recommended",
+                  _budget_messages(seeded) == [], f"{_budget_messages(seeded)}")
             os.makedirs(os.path.join(root, ".claude"))
             with open(os.path.join(root, reader.CONFIG_PATH), "w", encoding="utf-8") as out:
                 out.write("documents:\n  budget:\n    chars_per_token: 4\n    classes: []\n"
@@ -3643,9 +3471,10 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
             check("the configuration at the merge base is what the budget is compared with",
                   _blocks(_block(stated.base["budget"]).get("baseline"))[0].get("tokens") == 50,
                   f"{stated.base}")
-            found = check_the_budget_only_shrinks(stated)
-            check("and a ceiling above the base's is refused through git",
-                  any("docs/a-document.md tokens" in one for one in found), f"{found}")
+            found = budget_recommendations(stated)
+            check("and a ceiling above the base's is recommended through git, never refused",
+                  any("docs/a-document.md tokens" in one for one in found)
+                  and check_the_budgets_base_is_read(stated) == [], f"{found}")
 
             # A rendered copy, reading its own `STATED` at the base.
             copy_path = os.path.join(root, "toolkit", "documents.py")
@@ -3665,8 +3494,10 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
                 out.write(render({"root": ".", "facet": facet}))
             ran = subprocess.run([sys.executable, copy_path], cwd=root, capture_output=True,
                                  text=True, check=False)
-            check("a rendered copy reads its own facet at the base and refuses the raise",
-                  ran.returncode == 1 and "docs/a-document.md tokens" in ran.stdout,
+            check("a rendered copy reads its own facet at the base and prints the raise as "
+                  "recommended, the run green",
+                  ran.returncode == 0 and "warn  `documents.budget.baseline docs/a-document.md "
+                  "tokens`" in ran.stdout,
                   f"exit {ran.returncode}: {ran.stdout[-400:]}{ran.stderr[-400:]}")
     finally:
         if was is None:
@@ -3676,14 +3507,10 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
 
 
 VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
-    ("a document keeps its budget", "a unit grown past its ceiling",
-     _plant_a_unit_grown_past_its_ceiling),
-    ("the budget only shrinks", "a ceiling raised against the base",
-     _plant_a_ceiling_raised_against_the_base),
-    ("a re-seed is asked only with its offset and why", "a re-seed asked with no offset or why",
-     _plant_a_reseed_asked_with_no_offset_and_no_why),
-    ("a re-seed is asked only with its offset and why", "a re-seed offered beside the offset",
-     _plant_a_reseed_offered_beside_the_offset),
+    ("a document keeps its budget", "a file two classes match",
+     _plant_a_file_two_classes_match),
+    ("the budget's base is read", "a budget base that could not be read",
+     _plant_a_budget_base_unread),
     ("every governed document has a row", "a governed document no row declares",
      _plant_a_governed_document_with_no_row),
     ("every governed document has a row", "a row whose document is not there",

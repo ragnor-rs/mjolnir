@@ -134,9 +134,3 @@ read the tree's own status back.
 
 ⛔ **Hand any reviewer the change's head as the host reports it**, not the sha this session
 remembers: a reader given a stale head reports text that has since been retracted as live.
-
-The reply carries, from this step: the critic's findings as `tally` read them — how many counted,
-and each unreproduced or stale one with why; where § 59's step ran, whether the practice note was
-read back or none was kept, the documents the design was read against, every departure found, and
-every rule recorded from a correction; and whether the kept implementation plan was read back or
-none was kept, with every step the change departs from.
