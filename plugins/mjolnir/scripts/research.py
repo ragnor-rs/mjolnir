@@ -704,7 +704,7 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
             except (Unreadable, ValueError):
                 continue
             worker = _block(loaded).get("worker")
-            if handback.record_of(path).get("tree") != tree:
+            if not isinstance(tree, str) or handback.record_of(path).get("tree") != tree:
                 continue
             if isinstance(worker, str) and worker in ids \
                     and (worker not in found or found[worker] is not None):
