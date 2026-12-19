@@ -109,9 +109,11 @@ status alone.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
+from collections.abc import Iterator
 from typing import Callable, Optional, Protocol, TypedDict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -910,11 +912,13 @@ class ReplacedPlan(TypedDict):
 
 
 class RetiredPlan(TypedDict):
-    """A branch's plan file after a retire: the plan as it stood, and the retirement."""
+    """A branch's plan file after a retire: the plan as it stood, whole, and the retirement."""
 
     steps: list[str]
     stated: str
+    recorded: str
     branch: str
+    replaced: Optional[ReplacedPlan]
     retired: Retirement
 
 
@@ -994,16 +998,6 @@ def _read_plan_record(
             f"the plan at {path} does not carry `steps` as a list of text and `stated` as text"
         )
     branch = held.get("branch")
-    if "retired" in held:
-        retired = _retirement(held.get("retired"))
-        if retired is None:
-            return None, None, (
-                f"the plan at {path} carries `retired` without `said`, `recorded` and `word` "
-                "as text"
-            )
-        return None, {"steps": [str(one) for one in steps], "stated": stated,
-                      "branch": branch if isinstance(branch, str) else "",
-                      "retired": retired}, None
     recorded = held.get("recorded")
     earlier = config.as_block(held.get("replaced"))
     earlier_steps = earlier.get("steps")
@@ -1012,6 +1006,17 @@ def _read_plan_record(
     if isinstance(earlier_steps, list) and isinstance(earlier_stated, str):
         replaced = {"steps": [str(one) for one in earlier_steps], "stated": earlier_stated,
                     "retired": _retirement(earlier.get("retired"))}
+    if "retired" in held:
+        retired = _retirement(held.get("retired"))
+        if retired is None:
+            return None, None, (
+                f"the plan at {path} carries `retired` without `said`, `recorded` and `word` "
+                "as text"
+            )
+        return None, {"steps": [str(one) for one in steps], "stated": stated,
+                      "recorded": recorded if isinstance(recorded, str) else "",
+                      "branch": branch if isinstance(branch, str) else "",
+                      "replaced": replaced, "retired": retired}, None
     return {
         "steps": [str(one) for one in steps],
         "stated": stated,
@@ -1088,24 +1093,45 @@ def record_plan(where: str, steps: list[str], stated: str, now: str) -> PlanRead
             "nowhere to go"
         )
     path = _plan_file(shared, branch)
-    earlier, retired, _unread = _read_plan_record(path)
-    replaced: Optional[ReplacedPlan] = None
-    if earlier:
-        replaced = {"steps": earlier["steps"], "stated": earlier["stated"], "retired": None}
-    elif retired:
-        # A retired plan is still the plan this one replaced: its history goes on.
-        replaced = {"steps": retired["steps"], "stated": retired["stated"],
-                    "retired": retired["retired"]}
-    plan: Plan = {
-        "steps": words,
-        "stated": stated.strip(),
-        "recorded": now,
-        "branch": branch,
-        "replaced": replaced,
-    }
-    _write_plan_file(path, plan)
+    with _plan_lock(path):
+        earlier, retired, _unread = _read_plan_record(path)
+        replaced: Optional[ReplacedPlan] = None
+        if earlier:
+            replaced = {"steps": earlier["steps"], "stated": earlier["stated"], "retired": None}
+        elif retired:
+            # A retired plan is still the plan this one replaced: its history goes on.
+            replaced = {"steps": retired["steps"], "stated": retired["stated"],
+                        "retired": retired["retired"]}
+        plan: Plan = {
+            "steps": words,
+            "stated": stated.strip(),
+            "recorded": now,
+            "branch": branch,
+            "replaced": replaced,
+        }
+        _write_plan_file(path, plan)
     return {"path": path, "plan": plan, "stated_on": branch, "from_checkout": False,
             "unestablished": None}
+
+
+@contextlib.contextmanager
+def _plan_lock(path: str) -> Iterator[None]:
+    """Hold an exclusive lock on the branch's plan across a read and the write it decides.
+
+    ⚠️ Where the platform has no `fcntl` the write still happens unlocked, as the index's
+    append does; every runner this is held on is POSIX.
+    """
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lock = _locking()
+    handle = open(path + ".lock", "a", encoding="utf-8")
+    try:
+        if lock is not None:
+            lock[0](handle.fileno(), lock[1])
+        yield
+    finally:
+        if lock is not None:
+            lock[0](handle.fileno(), lock[2])
+        handle.close()
 
 
 def _write_plan_file(path: str, held: Plan | RetiredPlan) -> None:
@@ -1150,28 +1176,36 @@ def retire_plan(where: str, said: str, word: str, now: str) -> PlanRetired:
             "to retire"
         )
     path = _plan_file(shared, branch)
-    plan, retired, unread = _read_plan_record(path)
-    if unread is not None:
-        raise ValueError(f"{unread}. ⛔ Unread, not retired: the file is left as it was.")
-    if retired is not None:
-        raise ValueError(
-            f"the plan on `{branch}` was already retired, said {retired['retired']['said']} "
-            f"on the word \"{retired['retired']['word']}\"; there is nothing to retire."
-        )
-    if plan is None:
+    if not os.path.exists(path):
+        # Refused before any lock, which would itself be a file on a branch with no plan.
         shown = read_plan(where)
         if shown["from_checkout"] and shown["plan"] is not None:
             raise ValueError(
                 f"no plan is recorded on `{branch}`: this tree shows the plan stated on "
-                f"`{shown['stated_on']}` in the main checkout, and a retire of it is run from "
-                "the main checkout."
+                f"`{shown['stated_on']}` in the main checkout, and a retire of it is run "
+                "from the main checkout."
             )
         raise ValueError(f"no plan is recorded on `{branch}`, so there is nothing to retire.")
-    record: RetiredPlan = {
-        "steps": plan["steps"], "stated": plan["stated"], "branch": branch,
-        "retired": {"said": said.strip(), "recorded": now, "word": word.strip()},
-    }
-    _write_plan_file(path, record)
+    # ⛔ The read and the write under one lock, so a plan another session records on this
+    # branch between them is never overwritten by a retirement of the plan before it.
+    with _plan_lock(path):
+        plan, retired, unread = _read_plan_record(path)
+        if unread is not None:
+            raise ValueError(f"{unread}. ⛔ Unread, not retired: the file is left as it was.")
+        if retired is not None:
+            raise ValueError(
+                f"the plan on `{branch}` was already retired, said "
+                f"{retired['retired']['said']} on the word \"{retired['retired']['word']}\"; "
+                "there is nothing to retire."
+            )
+        if plan is None:
+            raise ValueError(f"no plan is recorded on `{branch}`, so there is nothing to retire.")
+        record: RetiredPlan = {
+            "steps": plan["steps"], "stated": plan["stated"], "recorded": plan["recorded"],
+            "branch": branch, "replaced": plan["replaced"],
+            "retired": {"said": said.strip(), "recorded": now, "word": word.strip()},
+        }
+        _write_plan_file(path, record)
     after = read_plan(where)
     return {"path": path, "retired": record,
             "now_shows": after["stated_on"] if after["from_checkout"] else None}
@@ -2865,13 +2899,25 @@ def self_test() -> int:
         status, said = retire_cli(main_dir, *word)
         check("⛔ a retire on a branch with no plan file is refused and creates no file",
               status != 0 and file_bytes(main_dir) is None
+              and not os.path.exists(os.path.dirname(str(plan_path(main_dir))))
               and "no plan is recorded on `main`" in said, f"{status}: {said}")
-        status, said = retire_cli(main_dir, "--word", "drop it")
-        check("⛔ a retire with no `--said` is refused", status != 0)
-        status, said = retire_cli(main_dir, "--said", "2026-12-19T09:00:00+00:00")
-        check("⛔ a retire with no `--word` is refused", status != 0)
-
+        # The plan retired below replaced an earlier one, so the retirement has history to keep.
+        record_plan(main_dir, ["the first step"], "2026-12-13T08:00:00+00:00", "w")
         record_plan(main_dir, ["the project's step"], "2026-12-14T20:00:00+00:00", "x")
+        before = file_bytes(main_dir)
+        status, said = retire_cli(main_dir, "--word", "drop it")
+        check("⛔ a retire with no `--said`, over a recorded plan, is refused and writes nothing",
+              status != 0 and file_bytes(main_dir) == before, said)
+        status, said = retire_cli(main_dir, "--said", "2026-12-19T09:00:00+00:00")
+        check("⛔ a retire with no `--word`, over a recorded plan, is refused and writes nothing",
+              status != 0 and file_bytes(main_dir) == before, said)
+        try:
+            retire_plan(main_dir, "2026-12-19T09:00:00+00:00", "  ", "now")
+            blank_word = False
+        except ValueError:
+            blank_word = True
+        check("⛔ and so is a blank word, below argparse", blank_word
+              and file_bytes(main_dir) == before)
         status, said = retire_cli(tree_dir, *word)
         shown = read_plan(tree_dir)
         check("⛔ a tree showing only the main checkout's plan is refused, naming that branch, "
@@ -2901,6 +2947,10 @@ def self_test() -> int:
               and kept_retired.get("said") == "2026-12-19T09:00:00+00:00"
               and kept_retired.get("word") == "drop that plan, it is outdated"
               and bool(kept_retired.get("recorded")), repr(kept_record))
+        check("⛔ and keeps the plan whole: its own stamp and the plan it had replaced",
+              kept_record.get("recorded") == "x"
+              and config.as_block(kept_record.get("replaced")).get("steps")
+              == ["the first step"], repr(kept_record))
         started = plan_first.decide(main_dir, None)
         loaded = load.plan_reading(main_dir)
         check("⛔ the start then reads no plan, and the load says none was recorded, never unread",
@@ -2924,9 +2974,40 @@ def self_test() -> int:
               and earlier["stated"] == "2026-12-14T20:00:00+00:00"
               and earlier["retired"] is not None
               and earlier["retired"]["word"] == "drop that plan, it is outdated", repr(again))
+        # The load names that retirement; a plan naming no item is never spent, so no
+        # tracker is read here.
+        shown_again = " ".join(load.plan_reading(main_dir, finished=lambda _item: None,
+                                                 values=[])["report"])
+        check("⛔ the load names the replaced plan's retirement: when, and on whose word",
+              "retired 2026-12-19T09:00:00+00:00 on the person's word "
+              "\"drop that plan, it is outdated\"" in shown_again, shown_again)
 
         record_plan(tree_dir, ["the item's step"], "2026-12-19T11:00:00+00:00", "z")
-        dropped = retire_plan(tree_dir, "2026-12-19T12:00:00+00:00", "drop the item's plan", "w")
+        # ⛔ The retire waits on the branch's lock: a retire that read and wrote around it would
+        # overwrite a plan another session recorded in between. Held here from outside, the
+        # retire must still be waiting after half a second, and finish once it is let go.
+        import threading  # noqa: PLC0415 -- the one arm that needs a second writer
+        import time  # noqa: PLC0415
+
+        lock = _locking()
+        tree_plan = str(plan_path(tree_dir))
+        outcome: list[PlanRetired] = []
+        if lock is not None:
+            with open(tree_plan + ".lock", "a", encoding="utf-8") as held_lock:
+                lock[0](held_lock.fileno(), lock[1])
+                waiting = threading.Thread(target=lambda: outcome.append(retire_plan(
+                    tree_dir, "2026-12-19T12:00:00+00:00", "drop the item's plan", "w")))
+                waiting.start()
+                time.sleep(0.5)
+                blocked = waiting.is_alive() and not outcome
+                lock[0](held_lock.fileno(), lock[2])
+            waiting.join(10)
+            check("⛔ a retire waits while the branch's plan is locked, then goes on",
+                  blocked and len(outcome) == 1, f"blocked={blocked} outcome={outcome}")
+        else:
+            outcome.append(retire_plan(tree_dir, "2026-12-19T12:00:00+00:00",
+                                       "drop the item's plan", "w"))
+        dropped = outcome[0]
         in_tree = read_plan(tree_dir)
         check("⛔ a tree whose own plan was retired reads the main checkout's plan again, and "
               "the retire names that branch",
