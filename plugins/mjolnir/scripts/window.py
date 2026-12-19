@@ -331,11 +331,19 @@ def sizes_written(source: str) -> list[str]:
 
 
 def outside_the_suite(source: str) -> str:
-    """The script with its suite blanked out, line numbers kept: the code a size is refused in."""
-    head, marker, rest = source.partition("# ---- The suite.")
-    suite, end, tail = rest.partition("# ---- End of the suite.")
-    blank = "\n" * (marker + suite + end).count("\n")
-    return head + blank + tail
+    """The script with its suite blanked out, line numbers kept: the code a size is refused in.
+
+    ⛔ The markers are read only where a line starts with them, so the suite's own mention of
+    them, inside a string or a call, does not cut the source mid-literal.
+    """
+    import re  # noqa: PLC0415
+
+    start = re.search(r"^# ---- The suite\.", source, re.MULTILINE)
+    end = re.search(r"^# ---- End of the suite\..*$", source, re.MULTILINE)
+    if start is None or end is None or end.start() < start.start():
+        return source
+    cut = source[start.start():end.end()]
+    return source[:start.start()] + "\n" * cut.count("\n") + source[end.end():]
 
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
@@ -382,8 +390,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                            cache_creation_input_tokens=0), '{"type":"assist')
     torn_first = _transcript(where, '{"type":"assist', _record(
         "m", input_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0))
-    no_usage = _transcript(where, json.dumps({"type": "assistant",
-                                              "message": {"model": "m", "usage": None}}))
+    null_usage: dict[str, object] = {"model": "m", "usage": None}
+    null_record: dict[str, object] = {"type": "assistant", "message": null_usage}
+    no_usage = _transcript(where, json.dumps(null_record))
     part_missing = _transcript(where, _record("m", input_tokens=5, cache_read_input_tokens=0))
     undecodable = where / "bad.jsonl"
     undecodable.write_bytes(b"\xff\xfe\n")
