@@ -42,7 +42,7 @@ a target, which
 configuration rather than a gap, and never an invitation to improvise a reading. The reply says
 which of its two shapes the project is in, with the project's own reason.
 
-The starting role reports what the shell holds, once per item.
+The starting role reports what the shell holds, once per item, and it is not re-read here.
 
 ## 2. The item, and the criteria read per criterion
 

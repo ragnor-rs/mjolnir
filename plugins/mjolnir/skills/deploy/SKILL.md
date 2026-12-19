@@ -111,8 +111,22 @@ this step runs it.
   [`§ 10`](../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule decides what a verdict
   taken here is about. Several sessions may share one checkout, so a preflight that staged
   anything would be staging somebody else's work.
-- ⛔ Read [`references/tree-condition.md`](references/tree-condition.md) when the entry states a
-  `tree`. A target stating none is reported so, never as conditions met.
+- **And held to what the entry's `tree` states**, which is
+  [`§ 33 → What the tree must be`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)
+  and is read by its own carrier:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_tree.py" --target "<the entry's name>" \
+    --at-commit "<the commit this invocation names>"
+  ```
+
+  `--at-commit` is passed only where the invocation names a commit, and is never filled in
+  with the tree's own. Exit 1 is a **stop before the go**, every condition not met named with what
+  the tree held; exit 4 lets the deploy run and holds every advance, which step 5 shows and step 8
+  reads again; exit 3 is a target stating no condition, reported as that and never as conditions
+  met; exit 2 is a configuration that could not answer, and a stop before the go naming it.
+  ⛔ **Nothing is fetched or pulled to meet a condition** — that is the project's own command,
+  run before the deploy is asked for.
 - **The commit this deploy serves is established, written whole**: the one the invocation names,
   where it names one, and otherwise read where the act itself reads it — the commit the entry's
   `ref` names on the host for a `dispatch` or a `by_hand` target, and the commit the code root is
@@ -122,8 +136,24 @@ this step runs it.
 - **A command target may contend on something the project declared exclusive**
   ([`§ 10`](../../config/schema/13-s10-branch-model.md#exclusive-resources)). A refusal there is not a failure: the
   deploy is retried once one frees, and the reply says it waited.
-- ⛔ Read [`references/live-data-plan.md`](references/live-data-plan.md) when the entry carries a
-  live data step. A target carrying none skips step 5a.
+- **Where the entry carries a live data step, its own plan is taken here** — read-only, by
+  § 35's own carrier, because establishing what is about to be invoked reaches those commands as it
+  reaches the entry's:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/live_data.py" plan --target "<the entry's name>" \
+    --choose "<a choice's name>=<a value>" [--grouping-value "<the grouping's own value>"]
+  ```
+
+  `--choose` is exactly what this step was handed above, and every call to the carrier below takes
+  the same flags: a step whose side is a choice is resolved by them, and a reading taken under one
+  selection licenses no write handed another
+  ([`§ 35`](../../config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-side-chosen-for-one-run-and-the-go-that-names-it)).
+
+  It runs none of them. It exits 3 where this target writes no live data, the ordinary case: the
+  deploy is what § 33 states, step 5a does not run, and the reply says the target states no step,
+  not that the step found nothing to do. A step the configuration could not be read for is a
+  **stop before the go**, named with the key.
 
 ## 4. The batch, what the item side of it is, and what the changes owe
 

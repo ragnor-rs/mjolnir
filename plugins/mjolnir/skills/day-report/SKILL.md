@@ -253,8 +253,13 @@ entry states, per §2's rounding.
   evening on something else, and the likeliest something else is this skill. Re-run with
   `--skip-session <8-char-id>` for any that are not this project's work.
 - ⛔ Read [`references/chat.md`](references/chat.md) when `day_log.streams` carries `chat`.
-- ⛔ Read [`references/split-day.md`](references/split-day.md) when the day was split between this
-  project and other work.
+- **On a day split with other work the blocks are too long.** The 15-minute idle bridge does not
+  know the context switched, so one block can span an hour spent elsewhere — and two logs must
+  never both count the same minutes. ⛔ **This project's evidence is the only input: never open
+  another project's report, run its tooling, or name it anywhere in the reply.** Say in the reply
+  that the blocks look inflated and let the person who worked the day set the number. A split
+  derived from the other log is unstable: under the same rule it has produced two figures nearly
+  twice apart for the same day.
 - **Driving the product by hand is work**, not usage. A smoke run through a dev or staging bot is
   a gate being executed, and git never sees it. A run through the *production* one is being a
   user — configure that chat into `evidence.chat.exclude`.

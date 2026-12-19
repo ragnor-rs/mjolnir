@@ -330,6 +330,8 @@ So the answer goes where the next role and a hook can reach it — which an arti
 every tree, or one this project does not commit, is not: by
 [`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe) such a store is for this
 role's own working papers, and a record a gate must read belongs on the change itself.
+Whichever carrier is used, the answer is written as an answer, because a state with two readings
+records nothing.
 
 ⛔ Read [`references/uninspected.md`](references/uninspected.md) when the change is in a host state
 meaning *not yet inspected*, or this pass would take it out of one.

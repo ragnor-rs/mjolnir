@@ -279,6 +279,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fit.py" decide
 
 ## 4. Type, template, and the body
 
+⛔ Read [`references/relations.md`](references/relations.md) whenever another item may be related
+to this one — before judging whether it blocks, is blocked by or is merely sequenced with this
+item, and before anything about it is written into the body or the tracker.
+
 **The type** comes from [`§ 4.1`](../../config/schema/07-s4-work-item-facets.md#41-type)'s carrier, whichever that is —
 native on one tracker, a label on another, absent on a third. Ask for "the type" and let the
 reader's output say what answers it.
@@ -377,10 +381,6 @@ a capability is absent: the labels, the assignee, and the relations below.
 ⛔ Read [`references/classification.md`](references/classification.md) where the project states a
 classification set
 ([`§ 4.9`](../../config/schema/07-s4-work-item-facets.md#49-classification--the-closed-set-of-labels-an-item-is-filed-under)).
-
-⛔ Read [`references/relations.md`](references/relations.md) whenever another item may be related
-to this one — before judging whether it blocks, is blocked by or is merely sequenced with this
-item, and before anything about it is written into the body or the tracker.
 
 ⛔ Read [`references/relation.md`](references/relation.md) when a related item blocks nothing, such
 as an umbrella 2c relates the item to.

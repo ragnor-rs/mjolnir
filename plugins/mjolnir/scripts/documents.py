@@ -3065,6 +3065,12 @@ def _plant_a_file_two_classes_match(subject: Subject) -> Subject:
     return subject
 
 
+def _plant_a_budgeted_file_that_cannot_be_read(subject: Subject) -> Subject:
+    _with_a_budget(subject)
+    subject.text["docs/a-document.md"] = FileNotFoundError("no such file")
+    return subject
+
+
 def _plant_a_budget_base_unread(subject: Subject) -> Subject:
     _with_a_budget(subject)
     subject.base["unread"] = "no merge base against `main` could be found"
@@ -3147,10 +3153,15 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     printed = io.StringIO()
     with contextlib.redirect_stdout(printed):
         status = hold(grown)
+    warned = [line for line in printed.getvalue().splitlines()
+              if line.startswith("  warn  docs/a-document.md is 10 lines")]
     check("a body over its target and over its ceiling leaves the whole run green and "
           "prints the recommendation naming the file, its size and the target",
-          status == 0 and "warn  docs/a-document.md is 10 lines" in printed.getvalue()
-          and "target 4 lines" in printed.getvalue(), printed.getvalue()[-1500:])
+          status == 0 and any("(target 4 lines" in line for line in warned),
+          printed.getvalue()[-1500:])
+    unreadable = _plant_a_budgeted_file_that_cannot_be_read(_a_subject())
+    reads_red("a budgeted file that could not be read is red, never read as within budget",
+              unreadable, "the budget could not be read", "Never read as within budget")
 
     # A unit of two lines added to a file at its ceiling of 9 lines is recommended, and with two
     # lines taken out of the file's opening nothing is printed, the baseline as it was.
@@ -3346,8 +3357,14 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
           "always_loaded.frontmatter` no longer carries 'carriers/*/CARRIER.md'")
     unclassed = _with_a_budget(_a_subject())
     _blocks(_block(unclassed.budget).get("classes"))[0]["files"] = ["nothing/*.md"]
-    reads("and so is a class's glob", unclassed,
-          "classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'")
+    # ⚠️ A dropped class glob is recommended, and the file it held is then a governed document no
+    # class holds, which stays red: both are read, neither in place of the other.
+    unclassed_said = budget_recommendations(unclassed)
+    check("and so is a class's glob, the file it leaves unheld read as red",
+          any("classes 'carrier' files` no longer carries 'carriers/*/CARRIER.md'" in one
+              for one in unclassed_said)
+          and any("no class of the budget holds it" in one for one in _budget_reds(unclassed)),
+          f"{unclassed_said} {_budget_reds(unclassed)}")
 
     unread = _with_a_budget(_a_subject())
     unread.base["unread"] = "no merge base against `main` could be found"
@@ -3509,6 +3526,8 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
 VIOLATIONS: list[tuple[str, str, Callable[[Subject], Subject]]] = [
     ("a document keeps its budget", "a file two classes match",
      _plant_a_file_two_classes_match),
+    ("a document keeps its budget", "a budgeted file that could not be read",
+     _plant_a_budgeted_file_that_cannot_be_read),
     ("the budget's base is read", "a budget base that could not be read",
      _plant_a_budget_base_unread),
     ("every governed document has a row", "a governed document no row declares",

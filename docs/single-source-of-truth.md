@@ -4064,8 +4064,8 @@ text ([`schema.md
   That is an edit to the configuration a reviewer reads in the diff
   ([`schema.md § 38 → A document's size`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)).
 - **Whether a size is the right size.** A token is an estimate, characters divided by the
-  configured ratio, and a target is the project's judgement; the check reads a file against the number
-  and says nothing about whether the number is well chosen.
+  configured ratio, and a target is the project's judgement; the check reads a file against the
+  number and says nothing about whether the number is well chosen.
 - **Whether a document under its target lost an instruction to get there.** A size is
   recommended and never refused, so nothing pushes a cut; whether a shortened document still
   carries every rule it carried is a reviewer's reading of the diff, not this check's.

@@ -1920,14 +1920,15 @@ ANSWERED_BY: dict[str, Answer] = {
         "(§ 38).",
     ),
     "documents.budget.chars_per_token": ask(
-        "Sizes are held by a budget: the always-loaded total always, and, where "
-        "documents are governed, each skill, document or section a change grows past "
-        "what you state. How many characters does one estimated token stand for? Four "
+        "Sizes are read against a budget and recommended, never refused: the "
+        "always-loaded total always, and, where documents are governed, each skill, "
+        "document or section above what you state. How many characters does one "
+        "estimated token stand for? Four "
         "is the usual estimate for English prose (§ 38).",
     ),
     "documents.budget.classes.name": ask(
         "Which kinds of file are held to a size -- skill bodies, agent files, "
-        "documents? Name each as a class: what is it called? ⛔ Unique: the ratchet "
+        "documents? Name each as a class: what is it called? ⛔ Unique: the run "
         "matches a class to its base by its name (§ 38).",
     ),
     "documents.budget.classes.files": ask(
@@ -1951,9 +1952,9 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "documents.budget.baseline.file": ask(
         "Which files and sections are over their target today? Each is listed with a "
-        "ceiling at its size, and may only shrink; `[]` where none is. ⛔ A first "
-        "budget may name only files the same change leaves unchanged. Which file is "
-        "over its target, relative to the code root (§ 38)?",
+        "recommended ceiling at its size, which the run reports progress against and "
+        "never refuses; `[]` where none is. Which file is over its target, relative to "
+        "the code root (§ 38)?",
     ),
     "documents.budget.baseline.unit": ask(
         "Is it one section of that file rather than the whole of it? Name the "
@@ -1995,8 +1996,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "hook? Omit it where it reads nothing (§ 38).",
     ),
     "documents.budget.always_loaded.tokens": ask(
-        "What is its ceiling in estimated tokens? The total today. It may only "
-        "shrink (§ 38).",
+        "What is its ceiling in estimated tokens? The total today. A total above it "
+        "is recommended and never refused (§ 38).",
     ),
     "documents.budget.always_loaded.target": ask(
         "And the total you are aiming for? It is printed beside the total and never "

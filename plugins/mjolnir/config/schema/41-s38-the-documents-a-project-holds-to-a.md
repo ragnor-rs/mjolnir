@@ -20,7 +20,7 @@ documents:
   budget:                          # optional: absent refuses no size, and the run prints the footprint
     chars_per_token: 4             # the characters one estimated token stands for
     classes: []                    # one entry per class of file held to a target; refused under none
-    baseline: []                   # each file and unit over its target, with its recorded size; refused under none
+    baseline: []                   # each file and unit over its target, a recommended ceiling at its size; refused under none
     reseed: "…"                    # retired: accepted and read by nothing
     always_loaded:                 # required where no class is stated
       frontmatter: []              # globs whose leading frontmatter every session is handed
@@ -270,8 +270,9 @@ which is never *matches nothing*.
 
 A file that grows is read against a budget, as a computed check, where a project states `budget`,
 and the run prints every size above it as recommended. A footprint printed on every run with no
-target beside it said nothing about which file had grown past what the project wants. ⛔ **Every size is the configuration's, and the check carries none.** A number
-written in the check would be a judgement copied out of the place a project states it.
+target beside it said nothing about which file had grown past what the project wants.
+⛔ **Every size is the configuration's, and the check carries none.** A number written in the check
+would be a judgement copied out of the place a project states it.
 
 The budget is on **files**, read from the tree, where every value is readable. The window a session
 spends is held to its own threshold, which [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
@@ -289,10 +290,10 @@ file, `unit_lines` and `unit_tokens` for any one unit in it. A target omitted ho
 kind, and a class states at least one. A file two classes match is a red, since which target holds
 it would otherwise be the order the classes are written in.
 
-The **baseline** names each file and each unit over its target, with the size it was recorded at.
-Everything the baseline does not name is read against the target itself, a new file included, so
-the configuration names the files over it rather than every file. A unit is read where its file
-is read against a unit target, whether or not the file as a whole shrank.
+The **baseline** names each file and each unit over its target, with a ceiling at its recorded size.
+Everything the baseline does not name is read against the target itself, a new file included, so the
+configuration names the files over it rather than every file. A unit is read where its file is read
+against a unit target, whether or not the file as a whole shrank.
 
 ⛔ **A size is recommended and never refused.** A target and a ceiling are the project's
 recommendation, and no change is refused for a size above either, so a target can never force an
@@ -334,11 +335,11 @@ recommended, so a reviewer reads a raised value in the run beside the diff. A ba
 change's own head compares the budget with itself, which is a run on the integration branch after
 a merge rather than a change.
 
-**The baseline is a record of sizes, not a set of ceilings.** An entry names a file or a unit over
-its target and the size it was recorded at; the run prints how far each still is from its target,
-and the lower value to record where the size fell, so a change that shrinks a file shows its
-progress in the build log. `reseed` is retired: nothing refuses a size, so nothing is re-seeded,
-and a stated value is accepted and read by nothing.
+**A baseline entry's ceiling is recommended, never a limit.** An entry names a file or a unit over
+its target with a ceiling at the size it was recorded at; the run prints how far each still is from
+its target, and the lower ceiling to write where the size fell, so a change that shrinks a file
+shows its progress in the build log. `reseed` is retired: nothing refuses a size, so nothing is
+re-seeded, and a stated value is accepted and read by nothing.
 
 What the check deliberately does not hold is stated once, with the carrier's other limits, in
 [`single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
@@ -437,9 +438,9 @@ wherever this facet is carried
 A project whose prose nothing holds states `carrier: none` with its reason, and gets no check of
 its documents. ⛔ **Its `budget` is still read**, stating no class and no baseline, since no file
 is governed for one to hold: the run reads the always-loaded total and recommends against its
-ceiling exactly as under `list`, and the install step writes its gate. Under `list` a budget may state no class
-either, holding that total alone: its governed documents are then held to no size, as with no
-budget, and the run prints their footprint beside the total.
+ceiling exactly as under `list`, and the install step writes its gate. Under `list` a budget may
+state no class either, holding that total alone: its governed documents are then held to no size,
+as with no budget, and the run prints their footprint beside the total.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
 are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that
