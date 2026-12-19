@@ -44,11 +44,9 @@ anything on a project that keeps no ordering, where § 5 refuses the same gap in
 The ordering answers which item is most takeable. It cannot answer what the person said the session
 is for. [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session) records that plan as free text in the
 person's words, and a plan may name an item, a set of items, or work that is no item at all, such as
-a release. Before this subsection only the restoring role read the plan. A start with nothing named
-read the ordering alone and claimed its first free candidate, even where the recorded plan named
-other work. That was measured on 2026-12-11 (#595): the plan named a set of items and then a
-release, and the start claimed an item outside the set, cut its tree, and had to give the claim
-back.
+a release. A start that read the ordering alone claimed its first free candidate over a plan naming
+other work, measured on 2026-12-11 (#595): the plan named a set of items and then a release, and
+the start claimed an item outside the set and had to give the claim back.
 
 ⛔ **A start with nothing named reads the recorded plan before it reads the ordering**, through the
 same reading the restoring role uses. A tree whose branch has no plan reads the main checkout's, as
@@ -60,12 +58,11 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
 | No plan is recorded, a retired one counting as none, or the plan is spent | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded, or names the spent plan with its date and branch and each item with its status |
 | The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
-| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
+| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, asking first whether the plan stands where a change landed since it, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 
 ⛔ **A claimed candidate is never offered or taken.** Its claim is read as step 4 of the start
 reads it, held meaning taken and not landed. A claim that could not be read drops the candidate as
-unread, never as free. This was measured on 2026-12-15 (#713): the question offered an item another
-session had claimed an hour earlier.
+unread, never as free. Measured on 2026-12-15 (#713): it offered an item claimed an hour earlier.
 
 The plan's **current step** is the first step that names an item the ordering offers, claimed or
 not, or a value of the ordering record's grouping (§ 40): its `sequence` under `order: stated`, the
@@ -80,8 +77,11 @@ their statuses, or its value with the reading. A step naming items and a value k
 reading. ⛔ **A plan whose every step naming work is finished is spent**, and a spent plan is
 read as no plan by the rule and through the one function [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
 states, a step naming no work after the last finished one keeping it current. ⛔ **A current step
-naming one
-grouping value and no item has already answered which work**, so the start asks nothing. It takes
+naming one grouping value and no item has already answered which work where the plan was stated
+after the latest landing where that value's work lands**, as § 24 defines it, so the start asks
+nothing. Where a change landed since, or either time is unread, it first asks whether the plan
+still stands, offering that item, retiring the plan, or an item the person names (#770: a plan 57
+landings old chose the work). It takes
 the first free candidate the tracker places short of terminal in that value and the readiness list
 below admits, quotes the step in its reply, and tries the next such candidate where the gate stops
 one. An item a `carrier_routes` entry matches (§ 7), on a label or on the type read off the item, is
@@ -102,16 +102,14 @@ offers up to four answers: take the item a step of the plan names, take the orde
 candidate, take an item the person names, or do other work the plan names, in which case nothing is
 claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
 ⛔ **The ordering's first candidate is the first one the readiness list admits**, read through the
-same walk the restoring role's opening takes, not the ordering's raw first line. The ordering
-offers and does not gate, so its first line can be an item the gate would stop. Each candidate
+same walk the restoring role's opening takes, not the ordering's raw first line. Each candidate
 passed over on the way is named with what stopped it. The plan's item is read against the same
 list: one the list would stop is offered, not recommended, with what stops it. A candidate whose
 standing could not be read, or where no list could be read at all, is offered saying it was not
 gated and why, and a plan item recommended that way reads as unchecked.
 ⛔ Every candidate the question offers, every item it names and every step of the plan it shows
-names its work by number and title, or says the title is unread, by
-[§ 8](11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
-the person chooses from this question, so it is where a bare number costs them a lookup.
+names its work by number and title, or says the title is unread, by § 8: the person chooses from
+this question.
 
 The plan's item is the first identifier a step names that the ordering offers, and it is the
 recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
