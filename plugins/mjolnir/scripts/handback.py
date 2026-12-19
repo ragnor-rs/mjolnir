@@ -75,20 +75,28 @@ class HandbackError(Exception):
 
 
 def document_in(text: object) -> Block | None:
-    """The one JSON document a report carries, where it carries findings; None otherwise."""
+    """The first JSON document a report carries findings in; None where it carries none.
+
+    ⛔ Decoded from each `{` in turn rather than sliced from the first to the last, so prose
+    around the document -- a brace in a sentence before it included -- does not hide it.
+    """
     import config as reader  # noqa: PLC0415 -- the path is set at import time
 
     if not isinstance(text, str):
         return None
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
-        return None
-    try:
-        loaded: object = json.loads(text[start:end + 1])
-    except ValueError:
-        return None
-    document = reader.as_block(reader.as_value(loaded))
-    return document if isinstance(document.get("findings"), list) else None
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start >= 0:
+        try:
+            loaded, _end = decoder.raw_decode(text, start)
+        except ValueError:
+            start = text.find("{", start + 1)
+            continue
+        document = reader.as_block(reader.as_value(loaded))
+        if isinstance(loaded, dict) and isinstance(document.get("findings"), list):
+            return document
+        start = text.find("{", start + 1)
+    return None
 
 
 def digest_of(document: Block) -> str:
@@ -116,8 +124,12 @@ def _write(path: str, value: object) -> None:
 
 
 def keep(store: str, repository: str, agent: str, agent_type: str,
-         document: Block) -> tuple[str, str]:
-    """Keep `document` for this dispatch; the path and the digest recorded beside it."""
+         document: Block, tree: str | None = None) -> tuple[str, str]:
+    """Keep `document` for this dispatch; the path and the digest recorded beside it.
+
+    `tree` is the work tree the agent ran in, recorded so a reader can hold a report to the item
+    whose tree it came from: worker ids repeat across items, trees do not.
+    """
     import config as reader  # noqa: PLC0415
     import critic  # noqa: PLC0415 -- the one pattern a dispatch's id is read against
 
@@ -133,7 +145,7 @@ def keep(store: str, repository: str, agent: str, agent_type: str,
     digest = digest_of(document)
     _write(path, document)
     _write(record_path, {"agent_id": agent, "agent_type": agent_type, "digest": digest,
-                         "kept": path, "at": datetime.datetime.now(datetime.timezone.utc)
+                         "kept": path, "tree": tree, "at": datetime.datetime.now(datetime.timezone.utc)
                          .strftime("%Y-%m-%dT%H:%M:%SZ")})
     return path, digest
 
@@ -157,6 +169,18 @@ def verify(path: str) -> str | None:
                 f"handed back ({recorded} recorded, {now} now): it was edited after the hand-back "
                 f"({CITATION}).")
     return None
+
+
+def record_of(path: str) -> Block:
+    """The record kept beside a kept report; empty where there is none or it does not read."""
+    import config as reader  # noqa: PLC0415
+
+    try:
+        with open(path[:-len(".json")] + RECORD, encoding="utf-8") as handle:
+            held: object = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return reader.as_block(reader.as_value(held))
 
 
 def has_record(path: str) -> bool:
@@ -206,6 +230,8 @@ def reply_lines(path: str, digest: str, document: Block, limit: int | None) -> s
     text = "\n".join(lines)
     if limit is not None and len(text) > limit:
         text = "\n".join(lines[1:3])
+    if limit is not None and len(text) > limit:
+        text = lines[1][:limit]
     return text
 
 
@@ -224,6 +250,16 @@ def reply_carries_report(reply: str, document: Block) -> bool:
 
 
 Store = Callable[[str | None], tuple[str, str]]
+
+
+def tree_of(cwd: str | None) -> str | None:
+    """The work tree `cwd` is in, or None where it is in none."""
+    import ledger  # noqa: PLC0415
+
+    try:
+        return ledger.top(cwd or os.getcwd())
+    except Exception:  # noqa: BLE001 -- no tree is an answer, not a failure
+        return None
 
 
 def store_of(cwd: str | None) -> tuple[str, str]:
@@ -256,7 +292,7 @@ def pre_answer(payload: Block, store: Store | None = None,
     cwd = payload.get("cwd")
     where = cwd if isinstance(cwd, str) else None
     home, repository = (store or store_of)(where)
-    path, digest = keep(home, repository, ours[1], ours[0], document)
+    path, digest = keep(home, repository, ours[1], ours[0], document, tree_of(where))
     replaced: Block = dict(tool_input)
     replaced["message"] = reply_lines(path, digest, document, (limit or limit_of)(where))
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
@@ -276,7 +312,10 @@ def stop_answer(payload: Block, store: Store | None = None,
     cwd = payload.get("cwd")
     where = cwd if isinstance(cwd, str) else None
     home, repository = (store or store_of)(where)
-    path, digest = keep(home, repository, ours[1], ours[0], document)
+    if has_record(kept_path(home, repository, ours[1])):
+        # Already kept and replaced at the hand-back: the dispatch is done, and not blocked.
+        return {}
+    path, digest = keep(home, repository, ours[1], ours[0], document, tree_of(where))
     lines = reply_lines(path, digest, document, (limit or limit_of)(where))
     return {"decision": "block",
             "reason": "Your report is kept in the store; do not repeat it. End now with exactly "
@@ -433,17 +472,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("another agent's hand-back is not this hook's",
           pre_answer({**payload("ag4"), "agent_type": "Explore"}, store=store,
                      limit=unbounded) == {})
+    one_finding: dict[str, object] = {"what": "a fact", "where": "a.py:1"}
+    worker_findings: dict[str, object] = {"worker": "w1", "findings": [one_finding],
+                                          "unestablished": [], "outside": []}
     stop: Block = {"hook_event_name": "SubagentStop", "agent_id": "ag5",
                    "agent_type": "mjolnir:researcher", "cwd": "/nowhere",
                    "stop_hook_active": False,
-                   "last_assistant_message": json.dumps(
-                       {"worker": "w1", "findings": [{"what": "a fact", "where": "a.py:1"}],
-                        "unestablished": [], "outside": []})}
+                   "last_assistant_message": json.dumps(worker_findings)}
     blocked = stop_answer(stop, store=store, limit=unbounded)
     check("⛔ outside auto mode, a final message carrying the report is kept and the stop blocked "
           "once with the lines to end on",
           blocked.get("decision") == "block" and "kept: " in str(blocked.get("reason"))
           and "worker: w1" in str(blocked.get("reason")), repr(blocked))
+    check("⛔ a stop after the hand-back arm already kept this dispatch's report is not blocked",
+          stop_answer({**stop, "agent_id": "ag1", "agent_type": "mjolnir:critic",
+                       "last_assistant_message": message}, store=store, limit=unbounded) == {})
+    braced = "Each probe is a {command, expect_exit} pair.\n" + json.dumps(report)
+    check("⛔ a brace in the prose before the document does not hide it",
+          document_in(braced) == report)
+    tight = reply_lines("/s/k.json", "d" * 64, report, 5)
+    check("a bound shorter than the path is still held", len(tight) <= 5, repr(tight))
     check("and a stop already continued is never blocked again",
           stop_answer({**stop, "stop_hook_active": True}, store=store, limit=unbounded) == {})
     cut = reply_lines("/s/k.json", "d" * 64, report, 40)

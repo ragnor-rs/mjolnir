@@ -4224,6 +4224,15 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   Whether a finding is right is a reading. What a script can hold is that the tool list reads
   only, that nothing carries a fix, and that a counted finding stands on an exit status taken at
   the state being judged.
+- **The report is kept by a hook as it is handed back, and the role receives its path**, at
+  [`schema.md § 45 → A critic's report is kept as it is handed back`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)
+  (#803). On PR 797 the critic's nine findings came back as about 15 KB of JSON in its final
+  message, and the session then copied them into a file by hand: tokens spent in the coordinator's
+  window and a second copy free to differ. Multi-agent systems pass a reference instead
+  (<https://www.anthropic.com/research/multi-agent-research-system>, "Subagent output to a
+  filesystem"). A hook catches the report rather than a write tool, because a writing critic would
+  undo the containment above. Every report crosses `SubagentHandback` in auto mode or the
+  subagent's stop otherwise (<https://code.claude.com/docs/en/hooks>).
 
 ## The test a criterion is read by: written where the implementation cannot be seen
 

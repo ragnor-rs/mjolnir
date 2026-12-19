@@ -678,7 +678,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
     """Each worker id with no kept hand-back since the plan, or whose kept report changed since.
 
     ⛔ A worker's findings are kept by the hand-back hook (§ 45), so research a role assembles
-    is held to them: only reports kept after the plan count, since worker ids repeat across items.
+    is held to them: only reports kept after the plan, from the tree the plan names, count, since
+    worker ids repeat across items and trees do not.
     """
     import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
 
@@ -690,6 +691,7 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
                     f"({error})"]
         handbacks = os.path.join(store, handback.SUBDIR, repository)
     since = os.path.getmtime(os.path.join(directory, FILES["plan"]))
+    tree = _block(json.loads(_read_text(os.path.join(directory, FILES["plan"])))).get("tree")
     found: dict[str, str | None] = {}
     with contextlib.suppress(OSError):
         for name in sorted(os.listdir(handbacks)):
@@ -702,6 +704,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
             except (Unreadable, ValueError):
                 continue
             worker = _block(loaded).get("worker")
+            if handback.record_of(path).get("tree") != tree:
+                continue
             if isinstance(worker, str) and worker in ids \
                     and (worker not in found or found[worker] is not None):
                 found[worker] = handback.verify(path) if handback.has_record(path) \
@@ -1276,13 +1280,21 @@ def self_test() -> int:
                              "w1: no kept hand-back")
         check_that("⛔ research from a worker whose findings the hand-back hook never kept is "
                    "refused", ok, detail)
-        findings: dict[str, object] = {"worker": "w1", "findings": [{"what": "it",
-                                                                     "where": "a.txt:1"}],
-                                       "unestablished": [], "outside": []}
+        one_finding: dict[str, reader.Value] = {"what": "it", "where": "a.txt:1"}
+        findings: dict[str, reader.Value] = {"worker": "w1", "findings": [one_finding],
+                                             "unestablished": [], "outside": []}
+        elsewhere, _digest = handback.keep(os.path.join(where, "hb"), "repo", "agent-other",
+                                           "mjolnir:researcher", findings, "/another/tree")
+        ok, detail = refused(lambda: write(directory, root, "7", "research",
+                                           "## w1\nfound it at a.txt:1",
+                                           handbacks=os.path.dirname(elsewhere)),
+                             "w1: no kept hand-back")
+        check_that("⛔ and so is research leaning on a w1 another item's tree kept", ok, detail)
+        os.remove(elsewhere)
         kept, _digest = handback.keep(os.path.join(where, "hb"), "repo", "agent-w1",
-                                      "mjolnir:researcher", findings)
+                                      "mjolnir:researcher", findings, root)
         handbacks = os.path.dirname(kept)
-        edited = dict(findings)
+        edited: dict[str, reader.Value] = dict(findings)
         edited["findings"] = []
         with open(kept, "w", encoding="utf-8") as handle:
             json.dump(edited, handle)
@@ -1292,7 +1304,7 @@ def self_test() -> int:
         check_that("⛔ and so is research from kept findings edited since their hand-back", ok,
                    detail)
         handback.keep(os.path.join(where, "hb"), "repo", "agent-w1", "mjolnir:researcher",
-                      findings)
+                      findings, root)
         write(directory, root, "7", "research", "## w1\nfound it at a.txt:1", handbacks=handbacks)
         check_that("the read is open before the implementation plan",
                    read(directory, root, "7").get("holds") is False)

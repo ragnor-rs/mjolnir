@@ -635,12 +635,13 @@ def kept_answer(text: str) -> reader.Block:
 
 def answered(text: str) -> reader.Block:
     """The critic's use and a digest of what it wrote, read off its final answer; empty if none."""
-    start, end = text.find("{"), text.rfind("}")
-    if start < 0 or end <= start:
+    import handback  # noqa: PLC0415 -- the one reading of a document out of a report's text
+
+    found = handback.document_in(text)
+    if found is None:
         return {}
     try:
-        loaded: object = json.loads(text[start:end + 1])
-        document = critic.validate(reader.as_value(loaded))
+        document = critic.validate(found)
     except (ValueError, critic.Malformed):
         return {}
     return {"use": document.get("use"), "claims": critic.claims_digest(document)}

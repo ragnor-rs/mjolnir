@@ -103,6 +103,6 @@ states for every approval: a push landing between the guard's read and the host'
 says whether they admit the change, and writes nothing. `admit` takes them again and writes the
 record where they admit. `critic-ran` is the `SubagentStop` hook, which never stops a subagent:
 whatever it cannot read, it records nothing. An ending that names its report kept by § 45's
-hand-back is read off the kept file, and only while that file answers its recorded digest. `form` prints the format. Whether a tier is a wise one
-is the project's, stated by stating it. Whether the readings in the bundle exercise their criteria
+hand-back is read off the kept file, and only while that file answers its recorded digest. `form`
+prints the format. Whether a tier is a wise one is the project's, stated by stating it. Whether the readings in the bundle exercise their criteria
 is the QA critic's. The carrier holds the readings, the fall-back and the record.
