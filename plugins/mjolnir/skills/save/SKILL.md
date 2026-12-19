@@ -33,19 +33,18 @@ boundaries, and step 7 is where this role acts on it.
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets session commit branch_model statuses tracker context memory language
 ```
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
-The facets this role reads: the thirds this project runs and what each reads, this role's own
-staging entry and the trailer rule its commit runs under, the branch model that decides which tree
-every step addresses and what a dirty one means, every status word and who its writer is, the
-tracker port's capabilities and fallbacks, where an artifact crossing a role boundary lives and
-whether it is committed, where the memory store is and which working directory may write it, and
-the language and register of the artifact and this reply.
+The facets the command names: the thirds this project runs, this role's staging entry and the
+trailer rule its commit runs under, the branch model that decides which tree every step addresses
+and what a dirty one means, every status word and its writer, the tracker port, where an artifact
+crossing a role boundary lives, where the memory store is and which directory may write it, and
+the language of the artifact and this reply.
 
 The `unavailable` entries that change what this role does: a third whose mechanism is absent, a
 facet with no carrier, an artifact store that is not carried.
@@ -84,7 +83,7 @@ field nothing established is one step 7 forbids filling by invention:
 | the code root | one of several where [`§ 1`](../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s collection carries several, read off the item and never off the branch |
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>" --facets roots
 ```
 
 Where the project carries one root, that is the root it has, whatever an item carries; where the

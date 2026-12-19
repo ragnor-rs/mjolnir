@@ -6,7 +6,7 @@ this role matching a carrier for itself —
 [`§ 4.7`](../../../config/schema/07-s4-work-item-facets.md#47-code-root) states the mapping.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>" --facets roots
 ```
 
 The values handed over are whichever the facet's carrier holds — every label on the item, the

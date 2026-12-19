@@ -29,7 +29,7 @@ The record states the order that is true **now**; everything about the pass itse
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets ordering work_item tracker carriers
 ```
 
 The shared opening and reply rules are

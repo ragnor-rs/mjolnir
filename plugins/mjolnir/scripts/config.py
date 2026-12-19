@@ -4748,7 +4748,8 @@ class Config:
             facet = path.rpartition(".")[2]
             if path.startswith("work_item.") and self.get(f"{path}.carrier") == "none":
                 reason = self.get(f"{path}.absent_reason")
-                out.append(f"No {facet} is carried: {' '.join(str(reason).split())}")
+                out.append(f"No {facet} is carried (`{path}.carrier: none`): "
+                           f"{' '.join(str(reason).split())}")
         # ⛔ The collection form's absent entries, which the loop above cannot
         # reach: it compares the one absolute path `work_item.grouping.carrier`,
         # and the collection form's distinguishing feature is not having it. ⚠️
@@ -4781,8 +4782,8 @@ class Config:
             )
         if not self.get("statuses"):
             out.append(
-                "No status is configured, so the procedure never asks the port "
-                "to advance an item and reports no missing state as a fault."
+                "No status is configured (`statuses: []`), so the procedure never "
+                "asks the port to advance an item and reports no missing state as a fault."
             )
         # § 32, and the stated absence of a list rather than of a carrier, for the
         # reason § 20's is: the behaviour with `[]` is the behaviour before the
@@ -4825,10 +4826,11 @@ class Config:
                     "batched or advanced for it (§ 33)."
                 )
         if not self.get("readiness"):
-            out.append("The readiness gate is empty, so there is nothing to gate.")
+            out.append("The readiness gate is empty (`readiness: []`), so there is nothing "
+                       "to gate.")
         if not self.get("done"):
             out.append(
-                "The done list is empty, so what finished means here is the "
+                "The done list is empty (`done: []`), so what finished means here is the "
                 "merge and whatever the host already runs, and no further check "
                 "is asked for. That is a stated configuration (§ 13)."
             )
@@ -5060,7 +5062,8 @@ class Config:
         for where, root in roots:
             if not root.get("host.checks"):
                 out.append(
-                    f"{where}The host runs no checks, so every verdict is local and "
+                    f"{where}The host runs no checks (`host.checks: []`), so every "
+                    "verdict is local and "
                     "`done`'s `gate_green` reads `checks_local` for its source "
                     "(§ 17). An empty check list reads as no answer, never as green."
                 )
@@ -5117,7 +5120,8 @@ class Config:
             missing = [t for t in every if t not in parts]
             if missing:
                 out.append(
-                    "The bookkeeping role runs " + ", ".join(parts) + " here and "
+                    "The bookkeeping role runs " + ", ".join(parts) + " here "
+                    "(`session.parts`) and "
                     "not " + ", ".join(missing) + ", which is a configuration of "
                     "that role rather than a third of it going wrong (§ 23)."
                 )
@@ -5295,7 +5299,7 @@ class Config:
             if status.get("writer") == "never":
                 out.append(
                     f"The `{role}` status may not be written by the procedure "
-                    "(`writer: never`): the credential acts as a person's own "
+                    "(`statuses` states `writer: never`):the credential acts as a person's own "
                     "account, so the move is reported instead of made."
                 )
         # § 32, and the loop above is why this one exists rather than being read
@@ -5314,7 +5318,8 @@ class Config:
             writer, to_role = entry.get("writer"), entry.get("to_role")
             out.append(
                 f"The step back to `{to_role}` on `{entry.get('trigger')}` may "
-                f"not be written by the procedure (`writer: {writer}`), whatever "
+                f"not be written by the procedure (`reversals` states `writer: {writer}`), "
+                "whatever "
                 "that status's forward writer is: the move is reported for "
                 f"`{writer}` to make rather than made (§ 32)."
             )
@@ -5427,6 +5432,68 @@ class Config:
         # § 2 → Which way history moves: the reader says what the landing method
         # admits, so the third method is stated rather than silently allowed.
         out["history"] = history_direction(_get(self.data, "host.landing.method"))
+        return out
+
+    def declared_facets(self) -> list[str]:
+        """Every facet a role may ask the reader for by name (§ 7).
+
+        The keys the surface states at the left margin of its fences, read off the
+        surface and never off the project's file: a key the file carries and the
+        surface declares nowhere is no facet, and a declared facet the file leaves
+        out is one all the same. ⚠️ Not `facts["declared"]`'s top-level names, which
+        carry the keys of list entries (`check`, `role`, `writer`) as though they
+        stood at the top.
+        """
+        with open_surface(self.surface) as handle:
+            surface_text = handle.read()
+        names: set[str] = set()
+        for _heading, block in _fences(surface_text):
+            for line in block.splitlines():
+                found = _MARGIN_KEY.match(line)
+                if found:
+                    names.add(found.group(1))
+        return sorted(names)
+
+    def scoped(self, asked: Sequence[str]) -> Block:
+        """The report `to_dict` prints, narrowed to the facets a role reads (§ 7).
+
+        ⛔ Narrows the output and nothing else: the configuration was resolved and
+        validated whole before this runs, so a configuration refused for a facet
+        outside `asked` is refused all the same. ⛔ A facet left out is named under
+        `not_requested`, so a role reaching for it reads *not requested* and never a
+        stated absence. An `unavailable` entry naming no declared facet is kept in
+        every scope rather than dropped: one a role needed would otherwise vanish.
+        """
+        declared = self.declared_facets()
+        unknown = [name for name in asked if name not in declared]
+        if unknown:
+            raise ConfigError(
+                FACETS_ARGUMENT,
+                "names " + ", ".join(f"`{name}`" for name in unknown)
+                + ", which the surface declares as no facet. The facets are: "
+                + ", ".join(declared) + " (§ 7).",
+            )
+        wanted = [name for at, name in enumerate(asked) if name not in asked[:at]]
+        whole = self.to_dict()
+        out: Block = {
+            key: whole[key]
+            for key in ("skills_root", "config_path", "surface_path", "code_root", "code_roots")
+            if key in whole
+        }
+        out["facets"] = list[Value](wanted)
+        shown = _must_block(whole["config"])
+        out["config"] = {name: shown[name] for name in wanted if name in shown}
+        if GROUPING_KEY.split(".")[0] in wanted:
+            out["groupings"] = whole["groupings"]
+        kept: list[Value] = []
+        for entry in _must_list(whole["unavailable"]):
+            named = facets_named(str(entry)) & set(declared)
+            if not named or named & set(wanted):
+                kept.append(entry)
+        out["unavailable"] = kept
+        if "host" in wanted:
+            out["history"] = whole["history"]
+        out[NOT_REQUESTED] = list[Value](name for name in declared if name not in wanted)
         return out
 
 
@@ -5582,6 +5649,69 @@ ASSIGNEE_CHECK = "assignee_matches_role"
 # be free to disagree with the path a refusal names.
 GROUPING_KEY = "work_item.grouping"
 ONE_GROUPING = GROUPING_KEY.rpartition(".")[2]
+
+# § 7: the argument a role names its facets on, and the key the scoped report
+# names every other facet under, so one left out reads as not requested.
+FACETS_ARGUMENT = "--facets"
+NOT_REQUESTED = "not_requested"
+_QUOTED_KEY = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)")
+_MARGIN_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
+
+
+def facets_named(entry: str) -> set[str]:
+    """The leading name of every backticked span in an `unavailable` entry.
+
+    ⚠️ Every name, not only facets: the caller intersects with the declared ones.
+    An entry is about each facet whose key it quotes -- the empty host-checks line
+    quotes `host.checks`, `done` and `checks_local`, and each of the three reads it.
+    """
+    return {found.group(1) for found in _QUOTED_KEY.finditer(entry)}
+
+
+# § 7: the reader's flags that ask no question and print the whole report of the
+# configuration, or of one root of it. A call carrying none but these is unscoped.
+WHOLE_REPORT_FLAGS = frozenset({"--skills-root", "--no-check-paths", "--root", "--root-for"})
+_READER_CALL = re.compile(r"python3\s+\S*scripts/config\.py[\"']?(?:\s|$)")
+_FLAG = re.compile(r"(?:^|\s)(--[a-z][a-z-]*)")
+
+
+def unscoped_reader_openings(plugin_root: str) -> list[str]:
+    """Every shipped skill text running the configuration reader for its whole report (§ 7).
+
+    ⛔ A role asks for the facets it reads, or asks a question; a call carrying no
+    `--facets` and only `WHOLE_REPORT_FLAGS` prints the whole resolved configuration,
+    or a whole root's, which is the person's view and never a role's. A command
+    continued with a trailing backslash is read whole. Skill bodies and their
+    references are both swept.
+    """
+    found: list[str] = []
+    skills = os.path.join(plugin_root, "skills")
+    texts: list[str] = []
+    for name in sorted(os.listdir(skills)):
+        texts.append(os.path.join(skills, name, SKILL_FILE))
+        references = os.path.join(skills, name, "references")
+        if os.path.isdir(references):
+            texts += [os.path.join(references, one) for one in sorted(os.listdir(references))
+                      if one.endswith(".md")]
+    for text in texts:
+        if not os.path.isfile(text):
+            continue
+        with open(text, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        for at, line in enumerate(lines):
+            if not _READER_CALL.search(line):
+                continue
+            command, following = line, at
+            while command.rstrip().endswith("\\") and following + 1 < len(lines):
+                following += 1
+                command = command.rstrip()[:-1] + " " + lines[following]
+            call = _READER_CALL.search(command)
+            if call is None:
+                continue
+            flags = {flag.group(1) for flag in _FLAG.finditer(command[call.end() - 1:])}
+            if FACETS_ARGUMENT not in flags and flags <= WHOLE_REPORT_FLAGS:
+                found.append(f"{os.path.relpath(text, plugin_root)}:{at + 1}")
+    return found
 
 
 def grouping_at(name: Value) -> str:
@@ -19010,6 +19140,131 @@ def self_test() -> int:
         if config.get("work_item.estimate.carrier") == "none"
     ]
     check("a deliberately absent facet loads silently", bool(silent))
+
+    # --- § 7: the report scoped to the facets a role reads (issue 790) ---------
+    # Every `unavailable` entry quotes a facet's key, or scoping could not place it:
+    # a planted entry quoting none is caught, then every example is held to it.
+    scope_example = loaded.get("none.yaml") or next(iter(loaded.values()))
+    scope_declared = set(scope_example.declared_facets())
+    check("an `unavailable` entry quoting no facet's key is caught as unplaced",
+          not facets_named("Nothing is stated here.") & scope_declared
+          and facets_named("No runner (`host.runner` is absent).") & scope_declared
+          == {"host"})
+    unplaced = [
+        f"{name}: {entry}"
+        for name, example in loaded.items()
+        for entry in _must_list(example.to_dict()["unavailable"])
+        if not facets_named(str(entry)) & set(example.declared_facets())
+    ]
+    check("every example's `unavailable` entry quotes the key of a facet it is about",
+          not unplaced, "; ".join(unplaced))
+    check("list-entry keys the surface carries are not offered as facets",
+          not {"check", "role", "writer", "yields"} & scope_declared,
+          repr(sorted(scope_declared)))
+    check("the facets are the surface's, whatever one project's file writes or leaves out",
+          all(set(example.declared_facets()) == scope_declared for example in loaded.values())
+          and "carrier_routes" in scope_declared)
+    try:
+        scope_example.scoped(["tracker", "no_such_facet"])
+        check("a facet the surface does not declare is refused", False, "no refusal")
+    except ConfigError as error:
+        check("a facet the surface does not declare is refused, naming it",
+              "`no_such_facet`" in str(error) and "`tracker`" not in str(error),
+              str(error))
+    tracker_only = scope_example.scoped(["tracker"])
+    tracker_unavailable = [str(e) for e in _must_list(tracker_only["unavailable"])]
+    check("a scoped report carries the facet asked for, and no other",
+          list(_must_block(tracker_only["config"])) == ["tracker"]
+          and tracker_only["facets"] == ["tracker"], repr(tracker_only["config"]))
+    check("a facet not asked for is named under `not_requested`, never left to read "
+          "as absent",
+          "work_item" in _must_list(tracker_only[NOT_REQUESTED])
+          and "tracker" not in _must_list(tracker_only[NOT_REQUESTED]))
+    check("and no `unavailable` entry about only an unrequested facet is kept",
+          all(not facets_named(e) & scope_declared
+              or "tracker" in facets_named(e) for e in tracker_unavailable),
+          repr(tracker_unavailable))
+    check("`groupings` and `history` ride with the facets they are read from",
+          "groupings" not in tracker_only and "history" not in tracker_only
+          and {"groupings", "history"}
+          <= set(scope_example.scoped(["work_item", "host"])))
+    whole_unavailable = _must_list(scope_example.to_dict()["unavailable"])
+    every_facet = scope_example.scoped(sorted(scope_declared))
+    check("asking for every facet keeps every `unavailable` entry",
+          every_facet["unavailable"] == whole_unavailable
+          and every_facet[NOT_REQUESTED] == [])
+    with tempfile.TemporaryDirectory() as scope_dir:
+        os.makedirs(os.path.join(scope_dir, ".claude"))
+        with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
+            scope_text = handle.read()
+        scope_file = os.path.join(scope_dir, ".claude", "mjolnir.yaml")
+
+        def scoped_exit(text: str) -> int:
+            with open(scope_file, "w", encoding="utf-8") as handle:
+                handle.write(text)
+            with contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                return main(["--skills-root", scope_dir, "--no-check-paths",
+                             FACETS_ARGUMENT, "tracker"])
+
+        check("the example the refusal is planted in reads `critics: 1`",
+              "\ncritics: 1\n" in scope_text)
+        check("a configuration the reader accepts is printed scoped",
+              scoped_exit(scope_text) == 0)
+        check("a configuration refused for a facet outside the scope is refused under it",
+              scoped_exit(scope_text.replace("\ncritics: 1\n", "\ncritics: many\n")) == 1)
+        with open(scope_file, "w", encoding="utf-8") as handle:
+            handle.write(scope_text + "zzz_undeclared: 1\n")
+        try:
+            load(scope_dir, check_paths=False).scoped(["zzz_undeclared"])
+            check("a top-level key the file carries and the surface does not declare is "
+                  "refused as a facet", False, "no refusal")
+        except ConfigError as error:
+            check("a top-level key the file carries and the surface does not declare is "
+                  "refused as a facet", "`zzz_undeclared`" in str(error), str(error))
+        with open(scope_file, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(line for line in scope_text.splitlines()
+                                   if not line.startswith("carrier_routes:")) + "\n")
+        check("a declared facet the file leaves out can still be asked for",
+              load(scope_dir, check_paths=False).scoped(["carrier_routes"])["facets"]
+              == ["carrier_routes"])
+    with tempfile.TemporaryDirectory() as sweep_root:
+        planted_skill = os.path.join(sweep_root, "skills", "a-role", SKILL_FILE)
+        os.makedirs(os.path.dirname(planted_skill))
+        with open(planted_skill, "w", encoding="utf-8") as handle:
+            handle.write('```bash\npython3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"\n```\n')
+        check("a planted skill opening on the bare reader is found",
+              unscoped_reader_openings(sweep_root) == [
+                  os.path.join("skills", "a-role", SKILL_FILE) + ":2"],
+              repr(unscoped_reader_openings(sweep_root)))
+        planted_reference = os.path.join(sweep_root, "skills", "a-role", "references", "r.md")
+        os.makedirs(os.path.dirname(planted_reference))
+        for planted in (
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --skills-root . --no-check-paths\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<the item>"\n',
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/config.py --root web\n",
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" \\\n  --root-for "<the item>"\n',
+        ):
+            with open(planted_skill, "w", encoding="utf-8") as handle:
+                handle.write("# a role\n")
+            with open(planted_reference, "w", encoding="utf-8") as handle:
+                handle.write(planted)
+            check(f"a reference printing the whole report is found: {planted.strip()!r}",
+                  unscoped_reader_openings(sweep_root) == [
+                      os.path.join("skills", "a-role", "references", "r.md") + ":1"],
+                  repr(unscoped_reader_openings(sweep_root)))
+        for planted in (
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets tracker\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" \\\n  --root-for "<x>" --facets roots\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --commitment\n',
+        ):
+            with open(planted_reference, "w", encoding="utf-8") as handle:
+                handle.write(planted)
+            check(f"and a call naming its facets or asking a question is not: {planted.strip()!r}",
+                  unscoped_reader_openings(sweep_root) == [])
+    check("no shipped skill opens on the bare reader",
+          unscoped_reader_openings(PLUGIN_ROOT) == [],
+          "; ".join(unscoped_reader_openings(PLUGIN_ROOT)))
 
     # § 23's report arms, each held by the example that takes it: one example
     # runs the commit third alone and one maps no bookkeeping role at all. ⛔ The
@@ -33100,6 +33355,7 @@ class _Arguments:
     no_check_paths: bool
     root: str | None
     root_for: list[str] | None
+    facets: list[str] | None
     person_for: str | None
     route_for: list[str] | None
     classification_for: list[str] | None
@@ -33159,6 +33415,17 @@ def main(argv: list[str]) -> int:
         help="what the item carries on § 4.7's carrier -- every label on it, the "
         "named field's value, or its title -- resolved to the one root it "
         "names. A root named by none of them, or by two, is a stop",
+    )
+    parser.add_argument(
+        FACETS_ARGUMENT,
+        nargs="+",
+        metavar="FACET",
+        help="the facets a role reads, by their top-level key (§ 7). Prints the "
+        "identity fields, those facets resolved, the `unavailable` entries about "
+        f"them, and every other facet under `{NOT_REQUESTED}`. The configuration "
+        "is still resolved and validated whole. A name the surface declares as no "
+        "facet is a stop. Omitted, the whole configuration is printed, which is a "
+        "person's view and never a role's opening",
     )
     parser.add_argument(
         "--person-for",
@@ -33537,6 +33804,17 @@ def main(argv: list[str]) -> int:
                 "alone would answer about a change this run cannot see. Pass "
                 "`--exempt-for` with the change's files.",
             )
+        # ⛔ After every question and after the root narrowing: a scope narrows the
+        # report a role opens on, so beside a question it would narrow nothing and
+        # is refused rather than silently dropped (§ 7).
+        if args.facets is not None:
+            if answer is not None:
+                raise ConfigError(
+                    FACETS_ARGUMENT,
+                    "narrows the report a role opens on, and a question prints its "
+                    "own answer instead. Ask the question without it (§ 7).",
+                )
+            answer = config.scoped(args.facets)
     except ConfigError as error:
         print(str(error), file=sys.stderr)
         return 1

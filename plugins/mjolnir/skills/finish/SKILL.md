@@ -28,7 +28,7 @@ reviewing role, and step 8 still puts that leg's question.
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets commit branch_model host done merge tracker language carriers
 ```
 
 The shared opening and reply rules are

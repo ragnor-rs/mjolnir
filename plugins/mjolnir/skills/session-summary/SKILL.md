@@ -22,7 +22,7 @@ subsection *What every role does before it acts, and how it reports*. Read the c
 by running the shared reader:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets language
 ```
 
 ## 1. Who the summary is for
