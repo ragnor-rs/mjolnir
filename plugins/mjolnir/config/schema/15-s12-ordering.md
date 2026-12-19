@@ -58,7 +58,7 @@ readiness gate, so a start that stops at any of them leaves no ref, no assignee 
 | Case | What the start does |
 |---|---|
 | An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
-| No plan is recorded, a retired one counting as none | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded |
+| No plan is recorded, a retired one counting as none, or the plan is spent | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded, or names the spent plan with its date and branch and each item with its status |
 | The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
 | A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
 
@@ -73,7 +73,11 @@ tracker's open values otherwise, each matched as a whole word. ⛔ **A step whos
 done is finished and passed over**, where it names no grouping value. Done is the item standing at
 the terminal role (§ 4.2), read through the port and never by a status word, so a project whose last
 status is named otherwise reads the same. A step with any item not done, or not read, is not
-finished. ⛔ **A current step naming one
+finished. ⛔ **A plan whose every step naming work is finished is spent**, and a spent plan is
+read as no plan by the rule and through the one function
+[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
+states, a step naming no work after the last finished one keeping it current. ⛔ **A current step
+naming one
 grouping value and no item has already answered which work**, so the start asks nothing. It takes
 the first free candidate the tracker places short of terminal in that value and the readiness list
 below admits, quotes the step in its reply, and tries the next such candidate where the gate stops
