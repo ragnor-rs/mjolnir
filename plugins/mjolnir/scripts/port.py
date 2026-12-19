@@ -4887,7 +4887,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 "value": args[0] if args else None,
                 "released": bool(args) and args[0] == "a closed value"}
 
-    reading = Port(
+    released_port = Port(
         _with_grouping(
             [{"name": "a status", "role": a_role, "writer": DEPLOY}],
             {a_grouping: {CLOSED_BY: NEVER}},
@@ -4896,25 +4896,25 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         adapter=Adapter({READ_RELEASED: _reads_mark}),
         stated=stated,
     )
-    closed_value = reading.released_in(a_grouping, "a closed value")
-    open_value = reading.released_in(a_grouping, "an open value")
+    released_closed = released_port.released_in(a_grouping, "a closed value")
+    released_open = released_port.released_in(a_grouping, "an open value")
     check(
         f"`{READ_RELEASED}` hands the block and the value over, whoever closes the "
         "grouping: a planted closed value reads released and an open one does not",
-        closed_value.performed and open_value.performed
-        and _record(closed_value.result).get("released") is True
-        and _record(open_value.result).get("released") is False
-        and _record(closed_value.result).get("grouping") == a_grouping
-        and closed_value.grouping == a_grouping,
-        f"got {str(closed_value)!r} and {str(open_value)!r}",
+        released_closed.performed and released_open.performed
+        and _record(released_closed.result).get("released") is True
+        and _record(released_open.result).get("released") is False
+        and _record(released_closed.result).get("grouping") == a_grouping
+        and released_closed.grouping == a_grouping,
+        f"got {str(released_closed)!r} and {str(released_open)!r}",
     )
-    unasked = _refused(lambda: reading.released_in(a_grouping))
+    released_unasked = _refused(lambda: released_port.released_in(a_grouping))
     check(
         f"`{READ_RELEASED}` asked with no value is refused, naming § 4.8's `current`",
-        unasked == f"{config.GROUPING_KEY}.{CURRENT}",
+        released_unasked == f"{config.GROUPING_KEY}.{CURRENT}",
         f"reported {unasked!r}",
     )
-    unreadable = Port(
+    released_absent = Port(
         _with_grouping(
             [{"name": "a status", "role": a_role, "writer": DEPLOY}],
             {a_grouping: {CLOSED_BY: NEVER}},
@@ -4925,9 +4925,11 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     ).released_in(a_grouping, "a closed value")
     check(
         f"a tracker with no `{READ_RELEASED}` comes back with § 3's fallback",
-        not unreadable.performed and not unreadable.refused and not unreadable.failed
-        and unreadable.detail == stated[READ_RELEASED],
-        f"got {str(unreadable)!r}",
+        not released_absent.performed
+        and not released_absent.refused
+        and not released_absent.failed
+        and released_absent.detail == stated[READ_RELEASED],
+        f"got {str(released_absent)!r}",
     )
     # Every installed implementation, read off the registry rather than a list
     # here, listed as answering the reading or taking the fallback. ⚠️ A listing

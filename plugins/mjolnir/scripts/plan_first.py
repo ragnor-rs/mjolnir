@@ -376,7 +376,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  titles: Optional[Titler] = None, key: Optional[str] = None,
                  held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None,
                  values: Sequence[str] = (), released: Optional[Released] = None,
-                 offered: Optional[Sequence[str]] = None) -> Question:
+                 ordered: Optional[Sequence[str]] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -403,7 +403,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     item, place, unchecked, missing = recommend(plan["steps"], candidates, finished)
     if held is not None:
         item, missing = None, []
-    done_steps = finished_steps(plan["steps"], finished, naming, values, released, offered)
+    done_steps = finished_steps(plan["steps"], finished, naming, values, released, ordered)
     first: Optional[str] = None
     first_unchecked: Optional[str] = None
     passed_over: list[str] = []
@@ -1029,7 +1029,7 @@ def decide(
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
                             read, named_work.project_key(root), values=values, released=shipped,
-                            offered=candidates)
+                            ordered=candidates)
     blank["question"] = question
     confined_to: Optional[str] = None
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
@@ -1088,7 +1088,7 @@ def decide(
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
                                 read, named_work.project_key(root), held=(heading, items),
-                                values=values, released=shipped, offered=candidates)
+                                values=values, released=shipped, ordered=candidates)
         confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
@@ -1573,8 +1573,8 @@ SpentReading = Callable[[list[str], list[str], Optional[Finished]],
                         Optional[list[tuple[str, str]]]]
 
 
-def _never_spent(steps: list[str], values: list[str],
-                 finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
+def _never_spent(steps: list[str], values: list[str], finished: Optional[Finished],
+                 released: Optional[Released] = None) -> Optional[list[tuple[str, str]]]:
     """The planted violation's reading: no plan is ever spent."""
     return None
 
@@ -2158,11 +2158,12 @@ def self_test() -> int:
                        ) -> tuple[Optional[int], list[str], list[str]]:
             return reads_items(steps, values, offered, finished)
 
-        globals()["current_step"] = items_only
+        this_module = sys.modules[__name__]
+        setattr(this_module, "current_step", items_only)  # noqa: B010 -- put back below
         try:
             ignored = _holds_released_passed(released_from(_Marks(), "grouping"))
         finally:
-            globals()["current_step"] = reads_items
+            setattr(this_module, "current_step", reads_items)  # noqa: B010
         suite.ok("a `current_step` reading only a step's items, the value's release ignored, is "
                  "caught", not ignored, "the released check held a step whose value is released")
 
