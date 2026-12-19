@@ -3167,10 +3167,10 @@ def self_test() -> int:
         located = str(plan_path(main_dir))
         with open(located, encoding="utf-8") as handle:
             raw_plan: object = json.load(handle)
-        broken = dict(config.as_block(config.as_value(raw_plan)))
-        broken["confirmed"] = {"said": "2026-12-21T09:00:00+00:00"}
+        torn_plan = dict(config.as_block(config.as_value(raw_plan)))
+        torn_plan["confirmed"] = {"said": "2026-12-21T09:00:00+00:00"}
         with open(located, "w", encoding="utf-8") as handle:
-            json.dump(broken, handle)
+            json.dump(torn_plan, handle)
         broken_read = read_plan(main_dir)["plan"]
         check("⛔ a confirmation without its two texts is read as none, so the start asks again",
               broken_read is not None and "confirmed" not in broken_read)
