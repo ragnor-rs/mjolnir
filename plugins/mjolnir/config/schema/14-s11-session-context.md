@@ -18,7 +18,8 @@ spending it is the loop's business, not the harness's. The measurements are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends),
 and the threshold a project states is read while the window fills, below.
 
-Its rules bind everywhere and have no setting; one store is a project's fact.
+Its rules bind everywhere and have no setting; two facts are a project's: one store, and the
+threshold the window is held to.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.

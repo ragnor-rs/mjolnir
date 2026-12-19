@@ -301,7 +301,7 @@ confirmation that is not two texts is read as none.
 ### The window's own reading
 
 A resume into a nearly full window is a different starting position from a resume into an empty
-one, and the report says which. It is the one live reading of the window the harness offers, it
+one, and the report says which. It is the one reading the harness hands a session unasked, it
 arrives on the event that opens a session, and
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)
 records why this reading arrives only on a resume; the window read while it fills is

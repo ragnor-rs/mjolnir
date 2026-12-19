@@ -10,11 +10,18 @@ absent case, the reading and what is said past the threshold. This script is its
             run `/compact` or open a new session -- once per crossing
 
 ⛔ **No size is written below.** The threshold is the project's `context.window.save_at`, read
-through the shared reader; the self-test reddens on a numeric literal compared as a size here.
+through the shared reader; the self-test reddens on any numeric literal of four digits or more
+outside the suite, compared, bound to a name or written as a fallback.
 
-⛔ **A reading that could not be taken is said as unread, never as a small window**: a missing or
-unreadable transcript, a record that does not parse, a transcript with no real request. It is said
-once per session, so a broken path does not repeat on every call.
+⛔ **A reading that could not be taken is said as unread, never as a small window**: a missing,
+unreadable or undecodable transcript, a line after the latest request that does not parse, a usage
+that is no object or lacks a part, a transcript with no real request. It is said once per session,
+so a broken path does not repeat on every call. A configuration that does not resolve is said once
+per session too, in the reader's own sentence (§ 19), never read as one stating no threshold.
+
+⛔ **A subagent's call is answered with nothing.** Its payload carries the parent's session, so a
+crossing told there would land in an agent that cannot save, and take the parent's once-per-crossing
+marker; the parent is told on its own next call or stop.
 
 Usage:
     window.py hook             a hook payload on stdin
@@ -71,53 +78,70 @@ def read_transcript(path: str | None) -> Reading:
 
     ⛔ The latest assistant record whose model is not `<synthetic>` and that carries usage: a
     synthetic record carries zero and is no request, so reading it would report an empty window.
-    A record whose usage does not parse is unread, never zero.
+    A usage that is no object, or lacks one of its parts, is unread, never zero. A line after
+    that record that does not parse may be a later request, so it makes the reading unread; one
+    before it is superseded by it.
     """
     import config as reader  # noqa: PLC0415 -- the path is set at import time
 
     if not path:
         return _unread("the event named no transcript")
-    latest: Block | None = None
+    latest: Value = None
+    found = False
+    torn = 0
     try:
         with open(path, encoding="utf-8") as handle:
-            for line in handle:
+            for number, line in enumerate(handle, start=1):
+                if not line.strip():
+                    continue
                 try:
                     loaded: object = json.loads(line)
                 except ValueError:
+                    torn = number
                     continue
                 record = reader.as_block(reader.as_value(loaded))
                 message = reader.as_block(record.get("message"))
                 if record.get("type") != "assistant" or message.get("model") == SYNTHETIC:
                     continue
                 if "usage" in message:
-                    latest = reader.as_block(message.get("usage"))
-    except OSError as error:
+                    latest, found, torn = message.get("usage"), True, 0
+    except (OSError, UnicodeDecodeError) as error:
         return _unread(f"the transcript at {path} could not be read ({type(error).__name__})")
-    if latest is None:
+    if torn:
+        return _unread(f"line {torn} of the transcript at {path}, after its latest request, "
+                       "does not parse")
+    if not found:
         return _unread(f"the transcript at {path} carries no real request yet")
+    if not isinstance(latest, dict):
+        return _unread(f"the latest request's usage is {latest!r}, not an object")
+    usage = reader.as_block(latest)
     total = 0
     for part in USAGE_PARTS:
-        value = latest.get(part, 0)
+        value = usage.get(part)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             return _unread(f"the latest request's `{part}` is {value!r}, not a token count")
         total += value
     return {"tokens": total, "why": None}
 
 
-def threshold_of(cwd: str | None) -> int | None:
-    """The project's `context.window.save_at`, or None where it states none or reads nothing.
+def threshold_of(cwd: str | None) -> tuple[int | None, str]:
+    """The project's `context.window.save_at`, and the reader's stop where none resolved.
 
-    ⛔ Through the shared reader, which refuses a value that is no positive count: a configuration
-    that does not resolve has agreed to nothing this hook could be saying, so it stays silent.
+    ⛔ Through the shared reader, which refuses a value that is no positive count, and through
+    `read_or_why`, as every guard reads it: absent and unreadable are two answers (§ 7). An
+    unconfigured project, or one stating no threshold, answers `(None, "")`; a configuration that
+    does not resolve answers `(None, <the reader's stop>)`, which the hook says once.
     """
     try:
         import config as reader  # noqa: PLC0415 -- the path is set at import time
 
-        loaded = reader.load(reader.hook_root(cwd), check_paths=False)
-    except Exception:  # noqa: BLE001 -- an unresolved configuration answers nothing
-        return None
+        loaded, stop = reader.read_or_why(reader.hook_root(cwd))
+    except Exception:  # noqa: BLE001 -- an unreachable reader explains nothing
+        return None, ""
+    if loaded is None:
+        return None, (f" {reader.REFUSAL_PREFACE} {stop}" if stop else "")
     stated = loaded.get(KEY)
-    return stated if isinstance(stated, int) and not isinstance(stated, bool) else None
+    return (stated if isinstance(stated, int) and not isinstance(stated, bool) else None), ""
 
 
 def _marker(session: str, name: str) -> Path | None:
@@ -180,7 +204,18 @@ def _answer(event: str, to_session: str, to_person: str | None) -> Block:
     return answer
 
 
-def window_answer(payload: Block, *, threshold: Callable[[str | None], int | None] | None = None,
+def _inert(session: str, stop: str) -> Block:
+    """The reader's own once-per-session answer where the configuration did not resolve (§ 19)."""
+    try:
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        return reader.inert_report(session, stop)
+    except Exception:  # noqa: BLE001 -- an unreachable reader answers nothing
+        return {}
+
+
+def window_answer(payload: Block, *,
+                  threshold: Callable[[str | None], tuple[int | None, str]] | None = None,
                   transcript: Callable[[str | None], Reading] | None = None) -> Block:
     """The answer for one `PostToolUse` or `Stop` payload, empty where nothing is to be said."""
     event = str(payload.get("hook_event_name") or "")
@@ -188,13 +223,15 @@ def window_answer(payload: Block, *, threshold: Callable[[str | None], int | Non
         return {}
     if event == "Stop" and payload.get("stop_hook_active") is True:
         return {}
-    cwd = payload.get("cwd")
-    limit = (threshold or threshold_of)(cwd if isinstance(cwd, str) else None)
-    if limit is None:
+    if str(payload.get("agent_id") or "").strip():
         return {}
+    session = str(payload.get("session_id") or "")
+    cwd = payload.get("cwd")
+    limit, stop = (threshold or threshold_of)(cwd if isinstance(cwd, str) else None)
+    if limit is None:
+        return _inert(session, stop) if stop else {}
     named = payload.get("transcript_path")
     reading = (transcript or read_transcript)(named if isinstance(named, str) else None)
-    session = str(payload.get("session_id") or "")
     if reading["tokens"] is None:
         if not said_unread_once(session):
             return {}
@@ -214,6 +251,34 @@ def window_answer(payload: Block, *, threshold: Callable[[str | None], int | Non
         f"session. No hook can compact the window itself ({CITATION}).",
         f"This session's window is {tokens} tokens, past the {limit} this project states. Once "
         "the session has saved, run /compact or open a new session.")
+
+
+def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
+    """Answer one payload. ⛔ Fails open and says nothing: a session is never interrupted here."""
+    out = out if out is not None else sys.stdout
+    try:
+        import config as reader  # noqa: PLC0415
+
+        payload: object = json.load(stream)
+        answered = answer(reader.as_block(reader.as_value(payload)))
+    except Exception:  # noqa: BLE001 -- a session must not be interrupted by this
+        return 0
+    if answered:
+        print(json.dumps(answered), file=out)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if argv == ["hook"]:
+        return hook(sys.stdin, window_answer)
+    if len(argv) == 3 and argv[:2] == ["read", "--transcript"]:
+        reading = read_transcript(argv[2])
+        print(json.dumps(reading))
+        return 0 if reading["tokens"] is not None else 1
+    print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
+    return 2
 
 
 # ---- The suite. Each case is held by a check that is first shown a planted violation. ----
@@ -238,8 +303,8 @@ def _payload(event: str, transcript: str | None, session: str = "s") -> Block:
     return payload
 
 
-def _stated(limit: int | None) -> Callable[[str | None], int | None]:
-    return lambda _cwd: limit
+def _stated(limit: int | None, stop: str = "") -> Callable[[str | None], tuple[int | None, str]]:
+    return lambda _cwd: (limit, stop)
 
 
 def _said(answer: Block) -> str:
@@ -252,15 +317,25 @@ def _said(answer: Block) -> str:
 
 
 def sizes_written(source: str) -> list[str]:
-    """Every numeric literal of four digits or more compared in `source`, by line: a size."""
+    """Every numeric literal of four digits or more in `source`, by line: a size, however used.
+
+    ⛔ Not only a compared one: a size bound to a name and compared through it, or written as a
+    fallback where the key is absent, is the same hardcoded threshold.
+    """
     found: list[str] = []
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Compare):
-            for side in (node.left, *node.comparators):
-                if (isinstance(side, ast.Constant) and isinstance(side.value, int)
-                        and not isinstance(side.value, bool) and abs(side.value) >= 1000):
-                    found.append(f"line {node.lineno}: {side.value}")
+        if (isinstance(node, ast.Constant) and isinstance(node.value, (int, float))
+                and not isinstance(node.value, bool) and abs(node.value) >= 1000):
+            found.append(f"line {node.lineno}: {node.value}")
     return found
+
+
+def outside_the_suite(source: str) -> str:
+    """The script with its suite blanked out, line numbers kept: the code a size is refused in."""
+    head, marker, rest = source.partition("# ---- The suite.")
+    suite, end, tail = rest.partition("# ---- End of the suite.")
+    blank = "\n" * (marker + suite + end).count("\n")
+    return head + blank + tail
 
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
@@ -303,6 +378,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 cache_creation_input_tokens=0))
     only_synthetic = _transcript(where, _record(SYNTHETIC, input_tokens=0))
     torn = _transcript(where, "{ not json", _record("m", input_tokens="many"))
+    torn_last = _transcript(where, _record("m", input_tokens=5, cache_read_input_tokens=0,
+                                           cache_creation_input_tokens=0), '{"type":"assist')
+    torn_first = _transcript(where, '{"type":"assist', _record(
+        "m", input_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0))
+    no_usage = _transcript(where, json.dumps({"type": "assistant",
+                                              "message": {"model": "m", "usage": None}}))
+    part_missing = _transcript(where, _record("m", input_tokens=5, cache_read_input_tokens=0))
+    undecodable = where / "bad.jsonl"
+    undecodable.write_bytes(b"\xff\xfe\n")
     limit = _stated(400000)
 
     print("planted violations:")
@@ -330,6 +414,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     planted = "def f(tokens):\n    return tokens > 400000\n"
     check("⛔ a numeric literal compared as the threshold inside the script is caught",
           sizes_written(planted) == ["line 2: 400000"], repr(sizes_written(planted)))
+    named_size = "LIMIT = 400000\ndef f(t):\n    return t > LIMIT\n"
+    fallback = "def g(x):\n    return x if x else 4e5\n"
+    check("⛔ and so is one bound to a name, or written as a float fallback",
+          sizes_written(named_size) == ["line 1: 400000"]
+          and sizes_written(fallback) == ["line 2: 400000.0"],
+          repr((sizes_written(named_size), sizes_written(fallback))))
+    late = "x = 1\n# ---- The suite.\ny = 400000\n# ---- End of the suite.\nz = 400000\n"
+    check("a literal after the suite, where `hook` and `main` could sit, is scanned",
+          sizes_written(outside_the_suite(late)) == ["line 5: 400000"],
+          repr(sizes_written(outside_the_suite(late))))
     arm: dict[str, object] = {"args": ["x/window.py", "hook"]}
     entry: dict[str, object] = {"hooks": [arm]}
     only_post: dict[str, object] = {"hooks": {"PostToolUse": [entry]}}
@@ -364,6 +458,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           read_transcript(only_synthetic)["tokens"] is None)
     check("a usage that is no count is unread, never zero",
           read_transcript(torn)["tokens"] is None, repr(read_transcript(torn)))
+    check("a usage that is null, or lacks a part, is unread, never zero or a partial sum",
+          read_transcript(no_usage)["tokens"] is None
+          and read_transcript(part_missing)["tokens"] is None,
+          repr((read_transcript(no_usage), read_transcript(part_missing))))
+    check("a line after the latest request that does not parse makes the reading unread",
+          read_transcript(torn_last)["tokens"] is None, repr(read_transcript(torn_last)))
+    check("and one before it is superseded by it",
+          read_transcript(torn_first) == {"tokens": 5, "why": None},
+          repr(read_transcript(torn_first)))
+    check("a transcript that is not UTF-8 is unread, not an exception",
+          read_transcript(str(undecodable))["tokens"] is None)
     gone = window_answer(_payload("PostToolUse", str(where / "gone.jsonl"), "d"), threshold=limit)
     check("⛔ a missing transcript is said unread, never below the threshold",
           "unread" in _said(gone) and "Not a small window" in _said(gone), repr(gone))
@@ -376,9 +481,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           window_answer(_payload("PostToolUse", above, "f"), threshold=_stated(None)) == {})
     check("an event that is neither is answered with nothing",
           window_answer(_payload("SessionStart", above, "g"), threshold=limit) == {})
-    own = Path(__file__).read_text(encoding="utf-8")
-    check("⛔ the script compares no size of its own", sizes_written(
-        own.split("# ---- The suite.")[0]) == [], repr(sizes_written(own)))
+    unresolved = window_answer(_payload("PostToolUse", above, "i"),
+                               threshold=_stated(None, " The reader refused: planted."))
+    check("⛔ a configuration that does not resolve is said once, in the reader's sentence",
+          "could not be read" in str(unresolved.get("systemMessage"))
+          and "planted" in str(unresolved.get("systemMessage")), repr(unresolved))
+    check("and not again in that session",
+          window_answer(_payload("PostToolUse", above, "i"),
+                        threshold=_stated(None, " The reader refused: planted.")) == {})
+    check("⛔ a subagent's call is answered with nothing, and leaves the crossing to the parent",
+          window_answer({**_payload("PostToolUse", above, "j"), "agent_id": "sub1"},
+                        threshold=limit) == {}
+          and "save is owed" in _said(window_answer(_payload("PostToolUse", above, "j"),
+                                                    threshold=limit)))
+    own = outside_the_suite(Path(__file__).read_text(encoding="utf-8"))
+    check("⛔ the script writes no size of its own, outside the suite", sizes_written(own) == [],
+          repr(sizes_written(own)))
     problems = check_the_carrier_still_calls_this(CARRIER.read_text(encoding="utf-8"))
     check("the hook file registers `window.py hook` on PostToolUse and on Stop", not problems,
           "; ".join(problems))
@@ -395,32 +513,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     return 0
 
 
-def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
-    """Answer one payload. ⛔ Fails open and says nothing: a session is never interrupted here."""
-    out = out if out is not None else sys.stdout
-    try:
-        import config as reader  # noqa: PLC0415
-
-        payload: object = json.load(stream)
-        answered = answer(reader.as_block(reader.as_value(payload)))
-    except Exception:  # noqa: BLE001 -- a session must not be interrupted by this
-        return 0
-    if answered:
-        print(json.dumps(answered), file=out)
-    return 0
-
-
-def main(argv: list[str]) -> int:
-    if "--self-test" in argv:
-        return self_test()
-    if argv == ["hook"]:
-        return hook(sys.stdin, window_answer)
-    if len(argv) == 3 and argv[:2] == ["read", "--transcript"]:
-        reading = read_transcript(argv[2])
-        print(json.dumps(reading))
-        return 0 if reading["tokens"] is not None else 1
-    print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
-    return 2
+# ---- End of the suite. ----
 
 
 if __name__ == "__main__":
