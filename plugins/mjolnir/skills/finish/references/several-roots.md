@@ -12,7 +12,7 @@ same mapping the starting role ran. Here rather than in step 1, because the item
 answer; and before step 3, because the commit is the first act that addresses a repository:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>" --facets roots host
 ```
 
 An item that names no root is a stop and the first root is not the answer. The branch is not the

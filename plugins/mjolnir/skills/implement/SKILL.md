@@ -40,7 +40,7 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets branch_model tracker language test_tiers carriers
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets branch_model tracker language test_tiers carriers contract executed
 ```
 
 The shared opening and reply rules are
@@ -63,8 +63,8 @@ the arguments `levels.py dispatch --agent <its name> --model "<this session's mo
 exit 5 asked first, and each `unapplied` and `report` line goes in the reply
 ([§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
 
-The facets the command names: the branch model that decides which tree every edit lands in, the
-tracker port, the language of the reply and of what this pass writes, the tiers the project's
+Among the facets the command names: the branch model that decides which tree every edit lands in,
+the tracker port, the language of the reply and of what this pass writes, the tiers the project's
 build can run, and which roles it maps — which step 7 reads for a leg after this one.
 
 Throughout, `<code-root>` is the repository the item belongs to and `<work-root>` the tree the work

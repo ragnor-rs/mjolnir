@@ -79,7 +79,7 @@ field nothing established is one step 7 forbids filling by invention:
 | the code root | one of several where [`§ 1`](../../config/schema/04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s collection carries several, read off the item and never off the branch |
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>" --facets roots
 ```
 
 Where the project carries one root, that is the root it has, whatever an item carries; where the

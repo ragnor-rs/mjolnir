@@ -5432,14 +5432,21 @@ class Config:
     def declared_facets(self) -> list[str]:
         """Every facet a role may ask the reader for by name (§ 7).
 
-        The resolved configuration's own top-level keys, with the top-level name of
-        every key the surface gives a default, a list vocabulary or a requiredness.
-        ⚠️ Not `facts["declared"]`'s top-level names, which carry the keys of list
-        entries (`check`, `role`, `writer`) as though they stood at the top.
+        The keys the surface states at the left margin of its fences, read off the
+        surface and never off the project's file: a key the file carries and the
+        surface declares nowhere is no facet, and a declared facet the file leaves
+        out is one all the same. ⚠️ Not `facts["declared"]`'s top-level names, which
+        carry the keys of list entries (`check`, `role`, `writer`) as though they
+        stood at the top.
         """
-        names = set(self.data)
-        stated = [*self.facts["defaults"], *self.facts["lists"], *self.facts["required"]]
-        names |= {path.split(".")[0] for path in stated}
+        with open_surface(self.surface) as handle:
+            surface_text = handle.read()
+        names: set[str] = set()
+        for _heading, block in _fences(surface_text):
+            for line in block.splitlines():
+                found = _MARGIN_KEY.match(line)
+                if found:
+                    names.add(found.group(1))
         return sorted(names)
 
     def scoped(self, asked: Sequence[str]) -> Block:
@@ -5643,6 +5650,7 @@ ONE_GROUPING = GROUPING_KEY.rpartition(".")[2]
 FACETS_ARGUMENT = "--facets"
 NOT_REQUESTED = "not_requested"
 _QUOTED_KEY = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*)")
+_MARGIN_KEY = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
 
 
 def facets_named(entry: str) -> set[str]:
@@ -5655,22 +5663,49 @@ def facets_named(entry: str) -> set[str]:
     return {found.group(1) for found in _QUOTED_KEY.finditer(entry)}
 
 
-def unscoped_reader_openings(plugin_root: str) -> list[str]:
-    """Every shipped skill line running the configuration reader with no argument (§ 7).
+# § 7: the reader's flags that ask no question and print the whole report of the
+# configuration, or of one root of it. A call carrying none but these is unscoped.
+WHOLE_REPORT_FLAGS = frozenset({"--skills-root", "--no-check-paths", "--root", "--root-for"})
+_READER_CALL = re.compile(r"python3\s+\S*scripts/config\.py[\"']?(?:\s|$)")
+_FLAG = re.compile(r"(?:^|\s)(--[a-z][a-z-]*)")
 
-    ⛔ A role asks for the facets it reads; the bare reader prints the whole resolved
-    configuration, which is the person's view and never a role's opening.
+
+def unscoped_reader_openings(plugin_root: str) -> list[str]:
+    """Every shipped skill text running the configuration reader for its whole report (§ 7).
+
+    ⛔ A role asks for the facets it reads, or asks a question; a call carrying no
+    `--facets` and only `WHOLE_REPORT_FLAGS` prints the whole resolved configuration,
+    or a whole root's, which is the person's view and never a role's. A command
+    continued with a trailing backslash is read whole. Skill bodies and their
+    references are both swept.
     """
     found: list[str] = []
     skills = os.path.join(plugin_root, "skills")
+    texts: list[str] = []
     for name in sorted(os.listdir(skills)):
-        skill = os.path.join(skills, name, SKILL_FILE)
-        if not os.path.isfile(skill):
+        texts.append(os.path.join(skills, name, SKILL_FILE))
+        references = os.path.join(skills, name, "references")
+        if os.path.isdir(references):
+            texts += [os.path.join(references, one) for one in sorted(os.listdir(references))
+                      if one.endswith(".md")]
+    for text in texts:
+        if not os.path.isfile(text):
             continue
-        with open(skill, encoding="utf-8") as handle:
-            for number, line in enumerate(handle, start=1):
-                if line.rstrip().endswith('/scripts/config.py"'):
-                    found.append(f"{os.path.relpath(skill, plugin_root)}:{number}")
+        with open(text, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+        for at, line in enumerate(lines):
+            if not _READER_CALL.search(line):
+                continue
+            command, following = line, at
+            while command.rstrip().endswith("\\") and following + 1 < len(lines):
+                following += 1
+                command = command.rstrip()[:-1] + " " + lines[following]
+            call = _READER_CALL.search(command)
+            if call is None:
+                continue
+            flags = {flag.group(1) for flag in _FLAG.finditer(command[call.end() - 1:])}
+            if FACETS_ARGUMENT not in flags and flags <= WHOLE_REPORT_FLAGS:
+                found.append(f"{os.path.relpath(text, plugin_root)}:{at + 1}")
     return found
 
 
@@ -19109,6 +19144,9 @@ def self_test() -> int:
     check("list-entry keys the surface carries are not offered as facets",
           not {"check", "role", "writer", "yields"} & scope_declared,
           repr(sorted(scope_declared)))
+    check("the facets are the surface's, whatever one project's file writes or leaves out",
+          all(set(example.declared_facets()) == scope_declared for example in loaded.values())
+          and "carrier_routes" in scope_declared)
     try:
         scope_example.scoped(["tracker", "no_such_facet"])
         check("a facet the surface does not declare is refused", False, "no refusal")
@@ -19158,6 +19196,21 @@ def self_test() -> int:
               scoped_exit(scope_text) == 0)
         check("a configuration refused for a facet outside the scope is refused under it",
               scoped_exit(scope_text.replace("\ncritics: 1\n", "\ncritics: many\n")) == 1)
+        with open(scope_file, "w", encoding="utf-8") as handle:
+            handle.write(scope_text + "zzz_undeclared: 1\n")
+        try:
+            load(scope_dir, check_paths=False).scoped(["zzz_undeclared"])
+            check("a top-level key the file carries and the surface does not declare is "
+                  "refused as a facet", False, "no refusal")
+        except ConfigError as error:
+            check("a top-level key the file carries and the surface does not declare is "
+                  "refused as a facet", "`zzz_undeclared`" in str(error), str(error))
+        with open(scope_file, "w", encoding="utf-8") as handle:
+            handle.write("\n".join(line for line in scope_text.splitlines()
+                                   if not line.startswith("carrier_routes:")) + "\n")
+        check("a declared facet the file leaves out can still be asked for",
+              load(scope_dir, check_paths=False).scoped(["carrier_routes"])["facets"]
+              == ["carrier_routes"])
     with tempfile.TemporaryDirectory() as sweep_root:
         planted_skill = os.path.join(sweep_root, "skills", "a-role", SKILL_FILE)
         os.makedirs(os.path.dirname(planted_skill))
@@ -19167,10 +19220,31 @@ def self_test() -> int:
               unscoped_reader_openings(sweep_root) == [
                   os.path.join("skills", "a-role", SKILL_FILE) + ":2"],
               repr(unscoped_reader_openings(sweep_root)))
-        with open(planted_skill, "w", encoding="utf-8") as handle:
-            handle.write('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets tracker\n')
-        check("and the same opening naming its facets is not",
-              unscoped_reader_openings(sweep_root) == [])
+        planted_reference = os.path.join(sweep_root, "skills", "a-role", "references", "r.md")
+        os.makedirs(os.path.dirname(planted_reference))
+        for planted in (
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --skills-root . --no-check-paths\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<the item>"\n',
+            "python3 ${CLAUDE_PLUGIN_ROOT}/scripts/config.py --root web\n",
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" \\\n  --root-for "<the item>"\n',
+        ):
+            with open(planted_skill, "w", encoding="utf-8") as handle:
+                handle.write("# a role\n")
+            with open(planted_reference, "w", encoding="utf-8") as handle:
+                handle.write(planted)
+            check(f"a reference printing the whole report is found: {planted.strip()!r}",
+                  unscoped_reader_openings(sweep_root) == [
+                      os.path.join("skills", "a-role", "references", "r.md") + ":1"],
+                  repr(unscoped_reader_openings(sweep_root)))
+        for planted in (
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets tracker\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" \\\n  --root-for "<x>" --facets roots\n',
+            'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --commitment\n',
+        ):
+            with open(planted_reference, "w", encoding="utf-8") as handle:
+                handle.write(planted)
+            check(f"and a call naming its facets or asking a question is not: {planted.strip()!r}",
+                  unscoped_reader_openings(sweep_root) == [])
     check("no shipped skill opens on the bare reader",
           unscoped_reader_openings(PLUGIN_ROOT) == [],
           "; ".join(unscoped_reader_openings(PLUGIN_ROOT)))
