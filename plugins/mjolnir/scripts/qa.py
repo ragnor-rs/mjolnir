@@ -116,8 +116,9 @@ FORM: reader.Block = {
         "settled": "[{id, answer, record, by, taken, finding?, head?, pass?}]: the person's "
                    "answers, s1, s2, ..., written by `settle` and handed to every QA critic by "
                    "`read`; one given before the first edit is kept before any reading is taken, "
-                   "and one given against a finding a refused pass counted carries that finding, "
-                   "the head and the pass's digest, and is honoured by `confirm` over that pass",
+                   "and one given against a finding the last refused pass counted carries that "
+                   "finding, the head and that pass's digest, and clears that finding on that "
+                   "pass alone",
         "passes": "[{head, findings, counted, taken} | {head, answer, findings, by, taken}]: each "
                   "QA critic's pass that refused on a firing finding, by a digest of what the "
                   "critic wrote, and each answer the person gave at the cap, bound to the refused "
@@ -707,9 +708,9 @@ def settle(path: str, item: str, answer: str, record: str, by: str, finding: str
     bundle holds any reading or any QA pass: an answer kept after the critic
     read the work could be written to meet a finding. ⚠️ That such an answer was
     given before the first edit is the role's to keep true. With `finding`, the
-    answer is bound to the newest refused pass at the head `root` stands at that
-    counted it, the one the person was shown, and `confirm` honours it over that
-    pass alone, as it honours a carry; refused where no such pass counted it.
+    answer is bound to the last refused pass at the head `root` stands at, the
+    one the person was shown, and refused where that pass did not count the
+    finding; `confirm` keeps the finding as answered over that pass alone.
     """
     _text(answer, "the answer")
     _text(record, "the record the answer was given in")
@@ -721,15 +722,16 @@ def settle(path: str, item: str, answer: str, record: str, by: str, finding: str
     with ledger._locked(path):  # noqa: SLF001
         bundle = load(path, item)
         if binding:
-            shown = [entry for entry in reader.as_blocks(bundle.get("passes"))
-                     if entry.get("head") == binding["head"] and "answer" not in entry
-                     and finding in reader.as_list(entry.get("counted"))]
-            if not shown:
-                raise QAError(f"no QA critic's pass refused at "
-                              f"{reader.as_text(binding['head'])[:12]} counted finding "
-                              f"{finding!r}, so there is no finding the answer is given against "
-                              f"({CITATION}).")
-            binding["pass"] = reader.as_text(shown[-1].get("findings"))
+            at = reader.as_text(binding["head"])[:12]
+            shown = last_refused(bundle, reader.as_text(binding["head"]))
+            if shown is None:
+                raise QAError(f"no QA critic's pass refused at {at}, so there is no finding the "
+                              f"answer is given against ({CITATION}).")
+            if finding not in reader.as_list(shown.get("counted")):
+                raise QAError(f"the last QA critic's pass refused at {at}, the one the person was "
+                              f"shown, did not count finding {finding!r}, so there is no such "
+                              f"finding the answer is given against ({CITATION}).")
+            binding["pass"] = reader.as_text(shown.get("findings"))
         elif reader.as_blocks(bundle.get("criteria")) or reader.as_blocks(bundle.get("passes")):
             raise QAError(f"the bundle already holds readings or a QA critic's pass, so an answer "
                           f"kept now is not one given before the first edit; one the person gives "
@@ -741,6 +743,13 @@ def settle(path: str, item: str, answer: str, record: str, by: str, finding: str
         bundle["settled"] = [*settled, entry]
         save(path, bundle)
     return entry
+
+
+def last_refused(bundle: reader.Block, head: str) -> reader.Block | None:
+    """The last QA critic's pass refused at `head`, the one the person is shown; none where none."""
+    refused = [entry for entry in reader.as_blocks(bundle.get("passes"))
+               if entry.get("head") == head and "answer" not in entry]
+    return refused[-1] if refused else None
 
 
 def at_cap(bundle: reader.Block, head: str) -> tuple[int, reader.Block | None, str | None]:
@@ -782,9 +791,11 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
     `cap` of them have refused at one head the next is refused before it is
     judged, until the person answers at the cap. Their `carry` confirms the pass
     they were shown, and only that one, with its firing findings kept as carried.
-    A firing finding the person answered with `settle --finding`, against this
-    pass at this head, is kept as answered; a pass whose every firing finding is
-    so answered confirms, at the cap or past it.
+    A firing finding the person answered with `settle --finding` is kept as
+    answered only on the pass they were shown, the last refused at this head,
+    and only that pass is judged past the cap. A finding a critic names as
+    contradicting a settled answer is kept as answered on any pass, whichever
+    way the answer was kept, as the critic's reading of it.
     """
     import critic  # noqa: E402 -- imported here, since the critic's carrier imports the ledger
 
@@ -809,13 +820,16 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
         if not reader.as_blocks(bundle.get("criteria")):
             raise QAError(f"the bundle holds no reading and no reason, so a pass over it judged "
                           f"nothing ({CITATION}).")
-        count, carry, _ = at_cap(bundle, head)
+        count, carry, last = at_cap(bundle, head)
         carried_here = carry is not None and carry.get("findings") == wrote
         settled = {reader.as_text(entry.get("id")): entry
                    for entry in reader.as_blocks(bundle.get("settled"))}
-        # The person's answers given against a finding of this very pass, at this head.
+        # The person's answers given against a finding of the last refused pass at this head, the
+        # one they were shown, and only where that pass is this one.
         bound = {reader.as_text(entry.get("finding")): ident for ident, entry in settled.items()
-                 if entry.get("head") == head and entry.get("pass") == wrote}
+                 if entry.get("head") == head and entry.get("pass") == wrote} if wrote == last else {}
+        if count >= cap and not carried_here and not bound:
+            raise QAError(f"{_cap_stop(count, cap, head)} ({CITATION}).")
         dormant: list[reader.Value] = []
         answered: list[reader.Value] = []
         firing: list[reader.Value] = []
@@ -836,10 +850,6 @@ def confirm(path: str, item: str, root: str, config: str, findings: reader.Block
                                 "dormancy": reader.as_text(entry.get("dormancy"))})
             else:
                 firing.append({"id": ident, "claim": claim})
-        answered_here = not firing and any(
-            reader.as_block(held).get("settled") in bound.values() for held in answered)
-        if count >= cap and not carried_here and not answered_here:
-            raise QAError(f"{_cap_stop(count, cap, head)} ({CITATION}).")
         if firing and not carried_here:
             ids: list[reader.Value] = [reader.as_block(entry).get("id") for entry in firing]
             seen = any(entry.get("head") == head and entry.get("findings") == wrote
@@ -1827,13 +1837,20 @@ def self_test() -> int:
                    ten_answer.get("finding") == "f1" and ten_answer.get("head") == head
                    and ten_answer.get("pass") == critic.claims_digest(shown_ten),
                    str(ten_answer))
-        ok, detail = refused(lambda: confirm(path_ten, "10", repo, config,
-                                             qa_pass(firing_one(11))), "refused pass 2 of 3")
-        check_that("⛔ the answer clears no pass but the one the person was shown", ok, detail)
-        ten_pass = confirm(path_ten, "10", repo, config, shown_ten)
-        check_that("the pass the person was shown confirms, its finding kept as answered",
+        later_ten = qa_pass(firing_one(11))
+        ok, detail = refused(lambda: confirm(path_ten, "10", repo, config, later_ten),
+                             "refused pass 2 of 3")
+        check_that("⛔ the answer clears no other pass at its head", ok, detail)
+        ok, detail = refused(lambda: confirm(path_ten, "10", repo, config, shown_ten),
+                             "already counted")
+        check_that("⛔ once a later pass refused, the answer no longer clears the pass it was "
+                   "given against, which is no longer the one the person is shown", ok, detail)
+        settle(path_ten, "10", "the design's six tags prevail", record_ten, "the person", "f1",
+               repo)
+        ten_pass = confirm(path_ten, "10", repo, config, later_ten)
+        check_that("the pass the person was shown last confirms, its finding kept as answered",
                    reader.as_blocks(ten_pass.get("answered")) == [
-                       {"id": "f1", "claim": firing_one(10)["claim"], "settled": "s1",
+                       {"id": "f1", "claim": firing_one(11)["claim"], "settled": "s2",
                         "record": record_ten}] and "carried" not in ten_pass, str(ten_pass))
         check_that("confirming over the answered pass records no further refused pass",
                    at_cap(load(path_ten, "10"), head)[0] == 2, str(load(path_ten, "10")))
@@ -1848,19 +1865,31 @@ def self_test() -> int:
             refused(lambda: confirm(path_eleven, "11", repo, config, qa_pass(firing_one(seen))), "")
         capped = qa_pass(firing_one(14))
         settle(path_eleven, "11", "the design prevails", "the review", "the person", "f1", repo)
-        ok, detail = refused(lambda: confirm(path_eleven, "11", repo, config, qa_pass()),
-                             "the cap is 3")
-        check_that("⛔ past the cap, a pass the answer was not given against is still refused", ok,
+        ok, detail = refused(lambda: confirm(path_eleven, "11", repo, config,
+                                             qa_pass(firing_one(15))), "the cap is 3")
+        check_that("⛔ past the cap, another pass counting the same finding is still refused", ok,
                    detail)
+        ok, detail = refused(lambda: confirm(path_eleven, "11", repo, config,
+                                             qa_pass({**answered_one, "answered": "s9"})),
+                             "the cap is 3")
+        check_that("⛔ past the cap, a pass is refused before its findings are judged", ok, detail)
         eleven_pass = confirm(path_eleven, "11", repo, config, capped)
         check_that("at the cap, the pass the person answered every firing finding of confirms",
                    [reader.as_block(held).get("id") for held in
                     reader.as_list(eleven_pass.get("answered"))] == ["f1"], str(eleven_pass))
-        check_that("`settle --finding` runs from the command line, refusing a finding no pass "
-                   "counted",
-                   _quiet(lambda: main(["--skills-root", project, "settle", "--item", "11",
+        cli_refused = _quiet(lambda: main(["--skills-root", project, "settle", "--item", "11",
+                                           "--root", repo, "--answer", "a", "--record", "b",
+                                           "--by", "the person", "--finding", "f9"]))
+        cli_kept = _quiet(lambda: main(["--skills-root", project, "settle", "--item", "11",
                                         "--root", repo, "--answer", "a", "--record", "b",
-                                        "--by", "the person", "--finding", "f9"])) == 1, "")
+                                        "--by", "the person", "--finding", "f1"]))
+        cli_settled = reader.as_blocks(load(path_eleven, "11").get("settled"))
+        check_that("`settle --finding` runs from the command line: a finding the shown pass "
+                   "counted is kept bound to it, and one it did not count is refused",
+                   cli_refused == 1 and cli_kept == 0 and len(cli_settled) == 2
+                   and cli_settled[-1].get("finding") == "f1"
+                   and cli_settled[-1].get("pass") == critic.claims_digest(capped),
+                   str(cli_settled))
         eleven_bundle = load(path_eleven, "11")
         eleven_answer = reader.as_blocks(eleven_bundle.get("settled"))[0]
         for shape, bad, wanted in (

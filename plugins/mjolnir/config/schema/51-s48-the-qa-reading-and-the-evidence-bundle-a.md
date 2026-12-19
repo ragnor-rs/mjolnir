@@ -101,14 +101,15 @@ holds a reading, since one kept after the critic read the work could be written 
 ⚠️ That such an answer was given before the first edit is the role's to keep true.
 
 **A decision given against a finding is kept with `settle --finding`**, bound to that finding and to
-the newest refused pass at the tree's head that counted it, the pass the person was shown. What
-holds it is that binding, as it holds a `carry` below, and not when it was given: `settle` refuses
-it where no refused pass at this head counted the finding. `confirm` over that same pass keeps the
-finding as answered, with no further pass, and at the cap or past it confirms the pass whose every
-firing finding is so answered. Another pass is not cleared by it. A later pass, at a new head,
-reads it as any settled answer. Measured on an adopter: the person ruled that a component's
-stated design prevailed over a criterion's wording, and nothing could record that short of two more
-passes and a carry.
+the last refused pass at the tree's head, the pass the person was shown. What holds it is that
+binding, as it holds a `carry` below, and not when it was given: `settle` refuses it where that
+pass did not count the finding. `confirm` over that same pass, while it is still the last refused,
+keeps the finding as answered with no further pass, and is the one pass judged past the cap. No
+other pass is cleared by the binding. A critic that names the answer as one a finding contradicts
+is read as for any settled answer, on any pass. ⚠️ The answer comes after the route has read the
+finding it clears, so a merge policy admits no change whose pass keeps one. Measured on an adopter:
+the person ruled that a component's stated design prevailed over a criterion's wording, and nothing
+could record that short of two more passes and a carry.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's
