@@ -18,7 +18,7 @@ so it is held away from every one of them by the port, and it may not measure.
 Read the configuration first, by running the shared reader:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets billing language carriers day_log
 ```
 
 The shared opening and reply rules are

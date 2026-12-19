@@ -353,6 +353,16 @@ documents:
     no check has been written over either.
   revisit_when: >-
     Somebody other than the author starts relying on one of these documents being current.
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
+  budget:
+    chars_per_token: 4
+    always_loaded:
+      frontmatter: []
+      rules: ["CLAUDE.md"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's absent case, on the configuration that has the least to say about anything: the plan
 # document above is the nearest thing here to a specification, it is read at the tree the person

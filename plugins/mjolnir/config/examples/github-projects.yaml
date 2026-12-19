@@ -601,6 +601,16 @@ documents:
   revisit_when: >-
     A second document starts being built from the content of a first — the point at which one of
     them can go stale against the other with nothing saying so.
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
+  budget:
+    chars_per_token: 4
+    always_loaded:
+      frontmatter: []
+      rules: ["CLAUDE.md"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's absent case, and the reading is the grouping's rather than the corpus's: this project
 # plans in iterations and ships continuously, so nothing here is a version and no branch carries a

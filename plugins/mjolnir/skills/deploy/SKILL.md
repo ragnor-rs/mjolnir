@@ -24,7 +24,7 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets deploy language carriers statuses body_sections
 ```
 
 The shared opening and reply rules are

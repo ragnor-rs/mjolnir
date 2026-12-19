@@ -744,17 +744,22 @@ subsection for the shared steps and states only what is its own: the facets it r
 commands that answer them.
 
 **Resolve first.** A role runs the configuration reader before anything else and does not read the
-configuration itself; a second reading is a second set of defaults that drifts from the first.
-Then:
+configuration itself; a second reading is a second set of defaults that drifts from the first. It
+names the facets it reads on the reader's `--facets`, by their top-level keys, and never opens on
+the bare reader, whose whole report is a person's view. The configuration is resolved and validated
+whole either way. Then:
 
 1. **It says which project was resolved**, naming what
    [§ 1](04-s1-roots.md#the-skills-root-is-where-the-role-runs) lists. A role run from a sibling project that has
    a configuration of its own resolves that project and acts in that repository, and the statement
    is what catches it.
-2. **It reads the `unavailable` list before acting.** An entry there is a stated absence, not a
-   fault. A key named there that the role needs is a stop, and the stop names the key.
+2. **It reads the `unavailable` list before acting.** The scoped list carries the entries that quote
+   a key of a facet the role asked for. An entry there is a stated absence, not a fault. A key named
+   there that the role needs is a stop, and the stop names the key.
 3. **It reads the facets it needs from the reader's output** and copies none of them into its own
-   file. Each facet has a section of this surface, and the skill cites that section.
+   file. Each facet has a section of this surface, and the skill cites that section. A facet listed
+   under `not_requested` was not asked for, which is never a stated absence: the role asks again
+   naming it.
 4. **It reads the session against its own level, where the project states one for it**, by
    [§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level), before it composes anything, and composes in an agent
    dispatched at that level where the session falls short. A role whose level is `inherit` for

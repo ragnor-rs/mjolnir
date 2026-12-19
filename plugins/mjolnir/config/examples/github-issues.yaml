@@ -515,6 +515,16 @@ documents:
   # build writes its API reference under `site/`, which no index holds, and the runbook links into
   # it — so that target is exempt from the link check and every other target is held.
   exempt_targets: ["site/**"]
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
+  budget:
+    chars_per_token: 4
+    always_loaded:
+      frontmatter: []
+      rules: ["CLAUDE.md"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's live arm, and the one example that carries it. The specification is a tree in this
 # repository and the release branch for each version carries it as it stood there, so a filing

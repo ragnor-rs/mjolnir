@@ -19,7 +19,7 @@ asked who repairs what failed, and it asks once.
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item statuses readiness ordering tracker language people
 ```
 
 The shared opening and reply rules are

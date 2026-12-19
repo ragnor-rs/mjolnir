@@ -878,7 +878,13 @@ def _command(gate: FacetGate) -> str:
 
 
 def _carried(gate: FacetGate) -> Callable[[config.Config], bool]:
-    return lambda c: as_block(c.get(gate.facet)).get("carrier") == gate.carried
+    # ⛔ The documents gate is also written where no document is governed and a budget is
+    # stated: the always-loaded ceiling is held under either carrier (§ 38).
+    def answer(c: config.Config) -> bool:
+        facet = as_block(c.get(gate.facet))
+        return facet.get("carrier") == gate.carried or (
+            gate.module is documents and documents.budget_only(facet))
+    return answer
 
 
 def _stated(gate: FacetGate, configuration: config.Config) -> Value:
@@ -4063,6 +4069,20 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                   str(_checks(config.load(tmp))))
             check("and neither file is left standing",
                   not os.path.exists(script) and not os.path.exists(flow))
+            if facet_gate.facet == "documents":
+                # ⛔ A project governing no document that states a budget keeps the gate:
+                # its always-loaded ceiling is held under either carrier (§ 38).
+                budgeted = config.load(tmp)
+                budgeted.data["documents"] = {
+                    "carrier": "none", "absent_reason": "Dropped.",
+                    "budget": {"chars_per_token": 4, "always_loaded": {
+                        "frontmatter": [], "rules": ["CLAUDE.md"], "commands": [],
+                        "tokens": 50}}}
+                budget_answers = _answers_of(run(budgeted, write=True))
+                check("a project under `none` stating a budget gets both artifacts back",
+                      [_answer_of(budget_answers, name) for name in names]
+                      == [WRITTEN, WRITTEN],
+                      str([budget_answers.get(name) for name in names]))
         with tempfile.TemporaryDirectory() as tmp:
             absent_answers = _answers_of(run(_a_project(tmp), write=True))
             check("a project that does not carry the facet gets neither",

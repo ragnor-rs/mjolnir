@@ -13,7 +13,7 @@ read off its **item** by [`§ 4.7`](../../../config/schema/07-s4-work-item-facet
 lives, and never off the branch:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item carries>" --facets roots host
 ```
 
 The runs read in step 8, the threads answered in step 7 and the record written in step 9 are that

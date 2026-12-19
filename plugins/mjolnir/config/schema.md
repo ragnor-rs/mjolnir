@@ -289,6 +289,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A link resolves to something the repository holds
   - A box diagram's edges, held where a project turns the check on
   - A document's size, held against a budget the configuration states
+  - The rules files every session is handed whole
   - A run of words two documents share, reported and never held
   - Every check carries a violation it reddens on
   - What a red says, and what stays in a project's own script

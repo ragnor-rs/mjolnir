@@ -71,6 +71,7 @@ SKILLS_ROOT = os.getcwd()
 sys.path.insert(0, PLUGIN_SCRIPTS)
 try:
     import config  # noqa: E402
+    import documents  # noqa: E402
     import port  # noqa: E402
     import yaml  # noqa: E402
 except ModuleNotFoundError as error:  # pragma: no cover - environment, not logic
@@ -692,6 +693,37 @@ def tracker_evidence(claude_dir: str) -> str:
     )
 
 
+# The key a target's configuration must state to be ready, the reader's own name for it.
+ALWAYS_LOADED_CEILING = config.ALWAYS_LOADED_CEILING
+
+
+def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
+    """Print the target's always-loaded total, and say whether its configuration states no ceiling.
+
+    The total is the documents carrier's own count, with each `CLAUDE.md` above the target
+    reported beside it, and the units to move where it is above a stated target. Only a
+    configuration the project wrote is read for the ceiling: with none, the verdict already
+    says no configuration was written.
+    """
+    stated = loaded.get("documents.budget") if loaded is not None else None
+    code_root = loaded.code_root if loaded is not None else project_dir
+    measured = documents.measure_always_loaded(
+        code_root, config.as_block(stated) if stated is not None else None)
+    held = measured.get("held")
+    if held is None:
+        print(line("always-loaded", f"unread — {measured.get('unread')}"))
+    else:
+        above = [f"{config.as_block(one).get('file')} {config.as_block(one).get('tokens')}"
+                 for one in config.as_blocks(measured.get("parents"))]
+        beside = (f"; untracked or above the tree, reported and not held: {', '.join(above)}"
+                  if above else "")
+        print(line("always-loaded", f"{held} tokens held in the tree{beside}"
+                   + f" — {', '.join(config.as_texts(measured.get('parts'))) or 'nothing'}"))
+        for said in config.as_texts(measured.get("above_target")):
+            print(line("", f"above the target: {said}"))
+    return loaded is not None and loaded.get(ALWAYS_LOADED_CEILING) is None
+
+
 # --- the configuration, and the port over it --------------------------------
 
 
@@ -1093,6 +1125,7 @@ def main(argv: list[str]) -> int:
         else:
             print(line("tracker kind", "none passed, and the project wrote no file"))
         print(line("tracker in carriers", tracker_evidence(claude_dir)))
+        no_ceiling = always_loaded(project_dir, loaded if own_config else None)
 
         adapter: str | None = None
         if loaded is not None:
@@ -1180,12 +1213,14 @@ def main(argv: list[str]) -> int:
         elif not resolves:
             verdict = "NOT READY — the plugin does not resolve here"
         elif (missing or adapter == "absent" or loaded is None or not own_config
-              or short_of_workflows):
+              or short_of_workflows or no_ceiling):
             parts: list[str] = []
             if loaded is None:
                 parts.append("no configuration can be validated")
             elif not own_config:
                 parts.append("no configuration written")
+            if no_ceiling:
+                parts.append(f"no always-loaded ceiling (`{ALWAYS_LOADED_CEILING}`)")
             if adapter == "absent":
                 parts.append("no tracker adapter")
             if missing:
@@ -1596,6 +1631,28 @@ def self_test() -> int:
         code, text = run([served, "--carriers", carriers_file, "--no-host"])
         check("a project this toolkit can fully serve is READY, and the run exits 0",
               code == 0 and "VERDICT                   READY" in text)
+        check("and it is not reported for a missing always-loaded ceiling, which it states",
+              ALWAYS_LOADED_CEILING not in text)
+
+        # ⛔ The same project with a ~120k-character `CLAUDE.md` and no always-loaded ceiling
+        # (§ 38, the person's ruling on issue 787): not ready, naming the key. ⚠️ The count
+        # reaching the file is the documents carrier's own suite: this file shells out to
+        # nothing, so the fixture is no repository and its total reads as nothing tracked.
+        unceiled = os.path.join(stage, "no-ceiling")
+        shutil.copytree(served, unceiled)
+        stripped = config.as_block(yaml.safe_load(example_text))
+        config.as_block(stripped.get("documents")).pop("budget", None)
+        with open(os.path.join(unceiled, ".claude", "mjolnir.yaml"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(yaml.safe_dump(stripped, sort_keys=False, allow_unicode=True))
+        rules_body = "# Rules\n\n" + ("## A section\n\n" + "a rule\n" * 1500) * 10
+        with open(os.path.join(unceiled, "CLAUDE.md"), "w", encoding="utf-8") as handle:
+            handle.write(rules_body)
+        code, text = run([unceiled, "--carriers", carriers_file, "--no-host"])
+        check("a project stating no always-loaded ceiling is NOT READY, exit 1, naming the key",
+              code == 1 and "NOT READY" in text and ALWAYS_LOADED_CEILING in text)
+        check("and its always-loaded total is reported unread, never as nothing held",
+              "always-loaded             unread" in text and "tokens held in the tree" not in text)
 
         real_carriers = shipped_carriers
 

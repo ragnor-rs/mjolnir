@@ -200,6 +200,12 @@ result or at the turn's end, and blocks nothing
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## A rules file loaded whole counts with its @ imports; one scoped by paths frontmatter does not
+
+issue 787: the always-loaded total counting CLAUDE.md, AGENTS.md and .claude/rules files
+
+Looked up at: https://code.claude.com/docs/en/memory
+
 ## A subagent's report is kept in a store as it is handed back; the coordinator gets its path
 
 issue 803: handback.py keeps the critic, researcher and web reader reports on SubagentHandback and

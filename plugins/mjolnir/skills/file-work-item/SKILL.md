@@ -10,7 +10,7 @@ Produces **tracked work items, or a reasoned refusal to produce one** — mistak
 hardest to undo. Read the configuration first:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item tracker language spec_corpus contract
 ```
 
 The shared opening and reply rules are

@@ -821,6 +821,16 @@ documents:
     tracked markdown is a short readme and nothing is derived from anything.
   revisit_when: >-
     A document moves into the repository, which is the first one a check here could read.
+  # § 38's budget, holding the text every session is handed before any work, this project's
+  # `CLAUDE.md` among it, to a ceiling at today's size. ⛔ Setup writes no configuration without it.
+  budget:
+    chars_per_token: 4
+    always_loaded:
+      frontmatter: []
+      rules: ["CLAUDE.md"]
+      commands: []
+      tokens: 6000
+      target: 3000
 
 # § 39's absent case, and it is the **wiki** reading rather than a project with no specification:
 # this one has a specification and it is not in the repository, so there is no ref to read it at

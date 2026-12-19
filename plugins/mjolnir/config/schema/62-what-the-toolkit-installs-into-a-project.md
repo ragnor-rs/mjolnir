@@ -57,10 +57,10 @@ copy, and the `host.checks` entry that registers the run. ⛔ **The copy runs wi
 holds and nothing else** — no toolkit, no configuration, no credential — which is why the facet is
 rendered in rather than read. What the run reads beyond the tree is the event's own statement: a
 change's base arrives with a pull-request event, so a gate whose check reads a base runs on that
-event and refuses where none is stated. § 38's documents are read from the skills root, so where
-that root sits above the code root the gate would sit in, a checkout of that repository
-does not hold them, and the gate is refused as the next paragraph refuses one. A facet stated absent
-gets no gate, and a project that stops carrying one has the gate taken out, file and entry.
+event and refuses where none is stated. § 38's documents are read from the skills root, so a root
+above the gate's code root is one no checkout holds, refused as the next paragraph refuses one. A
+facet stated absent gets no gate, § 38's stating a `budget` excepted, and a project that stops
+carrying one has the gate taken out, file and entry.
 
 ⛔ **A facet the repository does not commit is not committed by this step on the project's behalf.**
 The gate of § 38 or § 15 is refused, with the reason named and nothing written, where the facet it

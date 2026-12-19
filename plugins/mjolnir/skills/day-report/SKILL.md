@@ -15,7 +15,7 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 Read the project's configuration first, by running the shared reader:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets day_log language
 ```
 
 It resolves `.claude/mjolnir.yaml` against the skills root with the surface's defaults, and

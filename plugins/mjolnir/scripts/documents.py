@@ -48,6 +48,7 @@ import argparse
 import ast
 import copy
 import os
+import posixpath
 import re
 import shlex
 import subprocess
@@ -120,6 +121,10 @@ COMPUTED, FORBIDDING, QUOTING = "computed", "forbidding", "quoting"
 # offset its growth in the same file, and a re-seed is the person's, asked for only after that.
 OFFSET = ("Offset the growth in the same file: tighten its text, or move a part only some "
           "readers need into a file read where its condition holds (§ 38).")
+# An `@` import in a rules file, and a code span it is never read inside (§ 38): the harness
+# resolves the path relative to the importing file and skips spans and fenced blocks.
+IMPORT = re.compile(r"(?<![\w`@])@((?:\.{1,2}/)?[\w\-]+(?:[./][\w\-]+)*)")
+CODE_SPAN = re.compile(r"`[^`\n]*`")
 # What reads a paragraph as asking for a re-seed, and what that paragraph must then name.
 RESEED = re.compile(r"\bre-?seed", re.I)
 ASKED = re.compile(r"\b(ask|offer)", re.I)
@@ -1428,6 +1433,8 @@ def size_of(text: str, per_token: int) -> tuple[int, int]:
 
 # The heading levels a unit is cut at: `##` and `###`.
 UNIT_LEVELS = frozenset({2, 3})
+# The level a rules file's units are named at, where a move to a file read on demand is proposed.
+UNIT_LEVELS_TOP = min(UNIT_LEVELS)
 
 
 def units(body: str) -> dict[str, str]:
@@ -1508,10 +1515,129 @@ def _budgeted(subject: Subject) -> list[tuple[str, str | None, tuple[int, int],
     return measured
 
 
+def _on_a_match(text: str) -> bool:
+    """Whether a rules file's frontmatter states `paths`, so the harness loads it on a match."""
+    return any(line.split(":")[0].strip() == "paths" for line in split_front(text)[0].splitlines()
+               if line[:1] not in (" ", "\t", "-"))
+
+
+def _imports(path: str, text: str) -> list[str]:
+    """Each file an `@` import of a rules file names, outside fences and code spans.
+
+    Resolved relative to the importing file, as the harness resolves it (§ 38).
+    """
+    inside, _open = fences(text)
+    found: list[str] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if number in inside:
+            continue
+        for match in IMPORT.finditer(CODE_SPAN.sub("", line)):
+            named = _group(match, 1).rstrip(".")
+            found.append(posixpath.normpath(posixpath.join(posixpath.dirname(path), named)))
+    return found
+
+
+def _rule(subject: Subject, path: str, seen: list[str]) -> tuple[int, list[str]]:
+    """A rules file's characters with every tracked file its imports reach, and those files.
+
+    ⛔ An import is counted toward the file that imports it, once in the whole total, whatever
+    the depth: the harness loads it with that file and loads no file twice. A file already in
+    `seen`, another rules file's import or a rules file of its own, is not counted again. An
+    import naming no tracked file is not counted.
+    """
+    total, queue = 0, [path]
+    counted: list[str] = []
+    while queue:
+        one = queue.pop(0)
+        if one in seen or one not in subject.tracked:
+            continue
+        seen.append(one)
+        text = subject.read_target(one)
+        if isinstance(text, Exception):
+            raise Unreadable(f"{one} could not be read: {text}")
+        counted.append(one)
+        total += len(text)
+        queue.extend(_imports(one, text))
+    return total, counted
+
+
+def _rules(subject: Subject) -> list[tuple[str, int, list[str]]]:
+    """Each rules file the harness loads whole: its path, characters and the imports counted."""
+    loaded = _block(_block(subject.budget).get("always_loaded"))
+    found: list[tuple[str, int, list[str]]] = []
+    seen: list[str] = []
+    for path in subject.tracked:
+        if not governed(path, _texts(loaded.get("rules"))):
+            continue
+        text = subject.read_target(path)
+        if isinstance(text, Exception):
+            raise Unreadable(f"{path} could not be read: {text}")
+        if _on_a_match(text) or path in seen:
+            continue
+        size, counted = _rule(subject, path, seen)
+        found.append((path, size, counted[1:]))
+    return found
+
+
+def _largest_first(unit: tuple[str, int]) -> int:
+    return -unit[1]
+
+
+def _largest_rule_first(rule: tuple[str, int, list[str]]) -> int:
+    return -rule[1]
+
+
+def _sections(text: str) -> list[tuple[str, int]]:
+    """Each `##` unit of a rules file with its characters, the largest first."""
+    body = split_front(text)[1]
+    lines = body.splitlines(keepends=True)
+    found = headings(body)
+    out: list[tuple[str, int]] = []
+    for index, (start, level, anchor) in enumerate(found):
+        if level != UNIT_LEVELS_TOP:
+            continue
+        end = next((later for later, depth, _a in found[index + 1:]
+                    if depth <= UNIT_LEVELS_TOP), len(lines))
+        out.append((anchor, len("".join(lines[start:end]))))
+    return sorted(out, key=_largest_first)
+
+
+def _to_move(subject: Subject, excess: int) -> list[str]:
+    """Each rules file's size and the largest `##` units whose move covers an excess in tokens.
+
+    ⛔ The units named are the fewest, largest first, that bring the total back by the excess,
+    so no count of them is written here (§ 38).
+    """
+    per_token = _block(subject.budget).get("chars_per_token")
+    per = per_token if isinstance(per_token, int) and per_token > 0 else 1
+    said: list[str] = []
+    try:
+        rules = _rules(subject)
+    except Unreadable:
+        return said
+    for path, size, _counted in sorted(rules, key=_largest_rule_first):
+        text = subject.read_target(path)
+        units_named: list[str] = []
+        covered = 0
+        for anchor, chars in _sections(text if isinstance(text, str) else ""):
+            if covered // per >= excess:
+                break
+            units_named.append(f"{anchor} {chars // per}")
+            covered += chars
+        said.append(f"{path} is {size // per} tokens; its largest `##` units: "
+                    + (", ".join(units_named) or "none")
+                    + f". Move them into files read on demand, each with a line in {path} "
+                    "saying when to read it")
+    return said
+
+
 def _loaded(subject: Subject) -> tuple[int, list[str]]:
     """The always-loaded total in characters, and each part making it up."""
     loaded = _block(_block(subject.budget).get("always_loaded"))
     total, parts = 0, []
+    for path, size, counted in _rules(subject):
+        total += size
+        parts.append(f"{path} {size}" + (f" (with {', '.join(counted)})" if counted else ""))
     for path in subject.tracked:
         if governed(path, _texts(loaded.get("frontmatter"))):
             text = subject.read(path)
@@ -1564,7 +1690,9 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
                             "so its entry comes off the baseline in this change.")
     held = {(path, unit) for path, unit, _size, _target in measured}
     globs = [_texts(one.get("files")) for one in _blocks(_block(subject.budget).get("classes"))]
-    for path in subject.set_now:
+    # ⛔ A budget stating no class holds the always-loaded total alone, so no document is
+    # reported for want of one (§ 38).
+    for path in (subject.set_now if "classes" in _block(subject.budget) else []):
         if not any(governed(path, files) for files in globs):
             problems.append(f"{path} is a governed document and no class of the budget holds it, "
                             "so it has no target. Add it to a class's `files`.")
@@ -1586,7 +1714,9 @@ def check_a_document_keeps_its_budget(subject: Subject) -> list[str]:
         if isinstance(loaded_ceiling, int) and tokens > loaded_ceiling:
             problems.append(f"the always-loaded total is {tokens} tokens, above its ceiling of "
                             f"{loaded_ceiling}; it is made up of " + ", ".join(parts)
-                            + " characters.")
+                            + " characters." + "".join(
+                                f" {said}." for said in _to_move(subject,
+                                                                 tokens - loaded_ceiling)))
     return problems
 
 
@@ -1736,6 +1866,8 @@ def check_the_budget_only_shrinks(subject: Subject) -> list[str]:
                    is_loaded.get(size))
         narrowed("documents.budget.always_loaded.frontmatter",
                  _texts(was_loaded.get("frontmatter")), _texts(is_loaded.get("frontmatter")))
+        narrowed("documents.budget.always_loaded.rules",
+                 _texts(was_loaded.get("rules")), _texts(is_loaded.get("rules")))
         narrowed("documents.budget.always_loaded.commands",
                  [_text(entry.get("command")) for entry in _blocks(was_loaded.get("commands"))],
                  [_text(entry.get("command")) for entry in _blocks(is_loaded.get("commands"))])
@@ -1813,6 +1945,11 @@ def budget_report(subject: Subject) -> list[str]:
         tokens = total // per_token if isinstance(per_token, int) else total
         said.append(f"the always-loaded total: {tokens} tokens, ceiling "
                     f"{_block(loaded).get('tokens')}, target {_block(loaded).get('target')}")
+        aimed = _block(loaded).get("target")
+        # ⛔ Reported and never refused: a total above its target names what to move (§ 38).
+        if isinstance(aimed, int) and tokens > aimed:
+            said.extend(f"above the target: {line}" for line in _to_move(subject,
+                                                                          tokens - aimed))
     return said
 
 
@@ -1833,18 +1970,35 @@ def footprint(subject: Subject) -> list[str]:
 # heading depth a unit is cut at, never a size.
 BUDGET_FUNCTIONS = (
     "split_front", "size_of", "units", "_sizes", "_over", "_shown", "_named", "_in_order",
-    "_entries", "_budgeted", "_loaded", "check_a_document_keeps_its_budget",
+    "_entries", "_budgeted", "_on_a_match", "_imports", "_rule", "_rules", "_sections",
+    "_to_move", "_loaded", "check_a_document_keeps_its_budget",
     "check_the_budget_only_shrinks", "budget_report", "footprint", "read_budget",
+    "read_budget_inputs", "hold_budget", "budget_only",
 )
-NOT_SIZES = frozenset({"UNIT_LEVELS", "headings"})
+NOT_SIZES = frozenset({"UNIT_LEVELS", "UNIT_LEVELS_TOP", "headings"})
 
 
 def read_budget(subject: Subject, root: str) -> None:
     """What the budget reads beyond the governed set: its files, its commands, its base."""
+    read_budget_inputs(subject, root)
+    try:
+        name = merge_base(root, integration(root))
+        then = (BUDGET_AT or rendered_budget_at)(root, name)
+        named = {_text(entry.get("file"))
+                 for entry in _blocks(_block(subject.budget).get("baseline"))}
+        texts = {path: shown_at(root, name, path) for path in sorted(named)}
+    except Unreadable as exc:
+        subject.base = {"name": "", "budget": None, "texts": {}, "unread": str(exc)}
+        return
+    subject.base = {"name": name, "budget": then, "texts": texts, "unread": None}
+
+
+def read_budget_inputs(subject: Subject, root: str) -> None:
+    """The files the budget's globs match and what its commands print, without the base."""
     budget = _block(subject.budget)
     globs = [glob for held in _blocks(budget.get("classes")) for glob in _texts(held.get("files"))]
     loaded = _block(budget.get("always_loaded"))
-    globs += _texts(loaded.get("frontmatter"))
+    globs += _texts(loaded.get("frontmatter")) + _texts(loaded.get("rules"))
     named = {_text(entry.get("file")) for entry in _blocks(budget.get("baseline"))}
     for path in subject.tracked:
         if path in subject.text or not (governed(path, globs) or path in named):
@@ -1866,14 +2020,6 @@ def read_budget(subject: Subject, root: str) -> None:
             ran.stdout if ran.returncode == 0
             else Unreadable(f"it exited {ran.returncode}: {ran.stderr.strip()}")
         )
-    try:
-        name = merge_base(root, integration(root))
-        then = (BUDGET_AT or rendered_budget_at)(root, name)
-        texts = {path: shown_at(root, name, path) for path in sorted(named)}
-    except Unreadable as exc:
-        subject.base = {"name": "", "budget": None, "texts": {}, "unread": str(exc)}
-        return
-    subject.base = {"name": name, "budget": then, "texts": texts, "unread": None}
 
 
 CHECKS: list[tuple[str, str, Callable[[Subject], list[str]]]] = [
@@ -2147,6 +2293,13 @@ def hold(subject: Subject) -> int:
         print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
         for line in budget_report(subject):
             print(f"          {line}")
+        # A budget stating no class holds no document to a size, so their footprint is
+        # printed as with no budget (§ 38).
+        if "classes" not in _block(subject.budget):
+            print("\n  size  the budget states no class, so no document's size is refused. "
+                  "The footprint:")
+            for line in footprint(subject):
+                print(f"          {line}")
     # ⛔ Before the verdict and outside it: the copies are printed on the red
     # path and the green one alike, and nothing here reads them to decide the
     # status, which comes from `results` alone. The verdict is printed last, so
@@ -2193,6 +2346,41 @@ def hold(subject: Subject) -> int:
     return 0
 
 
+# The checks a project governing no document still runs where it states a budget (§ 38).
+BUDGET_CHECKS = ("a document keeps its budget", "the budget only shrinks")
+
+
+def budget_only(facet: Block) -> bool:
+    """Whether a facet governs no document and still states a budget, held alone (§ 38)."""
+    return facet.get("carrier") != LIST and facet.get("budget") is not None
+
+
+def hold_budget(subject: Subject) -> int:
+    """The budget's checks alone, for a project whose `documents.carrier` is `none` (§ 38).
+
+    ⛔ The same functions `hold` runs, over a subject with no governed document, so the
+    always-loaded total reads the same under either carrier.
+    """
+    problems: list[str] = []
+    for name, kind, check in CHECKS:
+        if name not in BUDGET_CHECKS:
+            continue
+        found = check(subject)
+        print(f"  {'FAIL' if found else 'ok  '}  [{kind:<10}] {name}")
+        problems.extend(found)
+    print(f"\n  size  read against the base {subject.base['name'] or '(unread)'}:")
+    for line in budget_report(subject):
+        print(f"          {line}")
+    if problems:
+        print(f"\n{len(problems)} problem(s):\n")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print("\nno document is governed (`documents.carrier: none`); the always-loaded total is "
+          "within its ceiling.")
+    return 0
+
+
 def vendored_main(argv: list[str]) -> int:
     """The rendered copy's entry point: the facet rendered in, the checkout read.
 
@@ -2218,7 +2406,10 @@ def vendored_main(argv: list[str]) -> int:
         return 2
     repository = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     root = os.path.normpath(os.path.join(repository, _text(STATED["root"])))
-    return hold(read_subject(root, _block(STATED["facet"])))
+    facet = _block(STATED["facet"])
+    if budget_only(facet):
+        return hold_budget(read_subject(root, facet))
+    return hold(read_subject(root, facet))
 
 
 # ---- the vendored half ends here ------------------------------------------
@@ -2322,6 +2513,132 @@ def from_config(configuration: reader.Config) -> Block | None:
     if relative == os.pardir or relative.startswith(os.pardir + os.sep):
         return None
     return {"root": relative.replace(os.sep, "/"), "facet": _plain(facet)}
+
+
+# --- the always-loaded total, measured on a machine (§ 38) ------------------
+#
+# ⛔ What setup proposes and the adoption check reports, read by the same `_loaded` the run
+# holds. Below the sentinel because it reads the machine, not the checkout: a `CLAUDE.md` in a
+# directory above the code root is loaded by the harness and is no file a host's run holds, so
+# it is reported beside the total and never held.
+
+# The globs a measurement reads where a project states no always-loaded block: the rules files
+# the harness loads whole, and the project's own skills, agents and commands, whose frontmatter
+# every session is handed. ⚠️ A proposal, which setup puts to the person.
+PROPOSED_ALWAYS_LOADED: Block = {
+    "frontmatter": [".claude/skills/*/SKILL.md", ".claude/agents/*.md", ".claude/commands/*.md"],
+    "rules": ["CLAUDE.md", ".claude/CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"],
+    "commands": [],
+}
+# The estimate a measurement uses where a project states none, setup's own usual answer.
+PROPOSED_CHARS_PER_TOKEN = 4
+# The files the harness reads in every directory above the one a session starts in.
+PARENT_RULES = ("CLAUDE.md", "CLAUDE.local.md", os.path.join(".claude", "CLAUDE.md"))
+
+
+def _parent_rules(code_root: str, per_token: int, tracked: list[str]) -> list[Block]:
+    """Each rules file the harness loads that the tree does not track: one in the code root
+    the index does not hold, a `CLAUDE.local.md` the common case, and each in a directory
+    above it, the filesystem root skipped."""
+    found: list[Block] = []
+    here = os.path.abspath(code_root)
+    while os.path.dirname(here) != here:
+        for name in PARENT_RULES:
+            path = os.path.join(here, name)
+            in_tree = here == os.path.abspath(code_root) and \
+                os.path.relpath(path, here).replace(os.sep, "/") in tracked
+            if os.path.isfile(path) and not in_tree:
+                try:
+                    with open(path, encoding="utf-8") as handle:
+                        size = len(handle.read())
+                except (OSError, UnicodeDecodeError) as exc:
+                    found.append({"file": path, "tokens": None, "unread": str(exc)})
+                    continue
+                found.append({"file": path, "tokens": size // per_token})
+        here = os.path.dirname(here)
+    return found
+
+
+def _end_state(subject: Subject) -> int:
+    """The total in characters once every `##` unit of a rules file moves to a file read on
+    demand and its heading line stays, the size the over-target proposal arrives at."""
+    total = _loaded(subject)[0]
+    for path, _size, _counted in _rules(subject):
+        text = subject.read_target(path)
+        body = split_front(text)[1] if isinstance(text, str) else ""
+        lines = body.splitlines(keepends=True)
+        for anchor, chars in _sections(text if isinstance(text, str) else ""):
+            start = next(line for line, level, name in headings(body)
+                         if name == anchor and level == UNIT_LEVELS_TOP)
+            total -= chars - len(lines[start])
+    return total
+
+
+def measure_always_loaded(code_root: str, budget: Block | None) -> Block:
+    """The always-loaded total a project's tree holds, what lies above it, and a proposal.
+
+    `budget` is the project's stated `documents.budget`, or `None`; where it states no
+    always-loaded block the proposed globs are read. ⛔ A part that could not be read is
+    reported as unread and no total is given, never a smaller one.
+    """
+    stated = _block(budget)
+    per_token = stated.get("chars_per_token")
+    if not isinstance(per_token, int) or isinstance(per_token, bool) or per_token < 1:
+        per_token = PROPOSED_CHARS_PER_TOKEN
+    loaded = dict(_block(stated.get("always_loaded")) or PROPOSED_ALWAYS_LOADED)
+    loaded.setdefault("rules", list(_texts(PROPOSED_ALWAYS_LOADED["rules"])))
+    facet: Block = {"carrier": "none",
+                    "budget": {"chars_per_token": per_token, "always_loaded": loaded}}
+    try:
+        out = subprocess.run(["git", "-C", code_root, "ls-files"], capture_output=True,
+                             text=True, check=False)
+    except OSError as missing:
+        return {"held": None, "unread": f"the index could not be listed: {missing}",
+                "parents": []}
+    tracked = [path for path in out.stdout.split("\n") if path]
+    parents = _parent_rules(code_root, per_token, tracked)
+    if out.returncode != 0:
+        # ⛔ An index git could not list is unread, never a tree tracking nothing.
+        unlisted: list[Value] = list(parents)
+        return {"held": None, "unread": f"`git ls-files` exited {out.returncode} at "
+                                        f"{code_root}: {out.stderr.strip()}",
+                "parents": unlisted}
+    subject = Subject(code_root, facet, tracked, {})
+    read_budget_inputs(subject, code_root)
+    try:
+        total, parts = _loaded(subject)
+        end = _end_state(subject)
+    except Unreadable as unread:
+        unread_parents: list[Value] = list(parents)
+        return {"held": None, "unread": str(unread), "parents": unread_parents}
+    held = total // per_token
+    target = loaded.get("target")
+    proposed_target = end // per_token
+    above = (_to_move(subject, held - target) if isinstance(target, int) and held > target
+             else [])
+    parts_said: list[Value] = list(parts)
+    parents_said: list[Value] = list(parents)
+    above_said: list[Value] = list(above)
+    frontmatter_globs: list[Value] = list(_texts(loaded.get("frontmatter")))
+    rules_globs: list[Value] = list(_texts(loaded.get("rules")))
+    commands: list[Value] = list(_blocks(loaded.get("commands")))
+    return {
+        "held": held,
+        "parts": parts_said,
+        "parents": parents_said,
+        "reported": held + sum(tokens for tokens in (one.get("tokens") for one in parents)
+                               if isinstance(tokens, int)),
+        "above_target": above_said,
+        "proposed": {"chars_per_token": per_token, "always_loaded": {
+            "frontmatter": frontmatter_globs,
+            "rules": rules_globs,
+            "commands": commands,
+            # ⚠️ At least one token each: a size is a whole number above zero (§ 38), and a tree
+            # handing a session nothing yet is held from its first line on.
+            "tokens": max(held, 1),
+            "target": max(min(held, proposed_target), 1),
+        }},
+    }
 
 
 def _plain(value: Value) -> Value:
@@ -3002,6 +3319,95 @@ def _budget_suite(check: Callable[[str, bool, str], None]) -> None:
     commanded.printed["a-hook"] = Unreadable("it exited 2")
     reads("a command that could not run is unread, never a total of nothing", commanded,
           "always-loaded total could not be read", "a-hook")
+
+    # The rules files the harness loads whole (§ 38): counted by their whole text.
+    def ruled(*planted: tuple[str, str]) -> Subject:
+        subject = _with_a_budget(_a_subject())
+        for path, text in planted:
+            subject.text[path] = text
+            subject.tracked = sorted(set(subject.tracked) | {path})
+        rules: list[Value] = ["CLAUDE.md", "AGENTS.md", ".claude/rules/**/*.md"]
+        _block(_block(subject.budget).get("always_loaded"))["rules"] = rules
+        _block(_block(subject.base["budget"]).get("always_loaded"))["rules"] = list(rules)
+        return subject
+
+    plain = ruled()
+    per = _block(plain.budget).get("chars_per_token")
+    per_token = per if isinstance(per, int) else 1
+    # ⚠️ A whole number of estimated tokens long, so the total's own estimate grows by exactly
+    # the text's: the floor of a sum moves by the addend only where the addend divides evenly.
+    rules_text = "# Rules\n\nno frontmatter here\n" * 3 * per_token
+    with_rules = ruled(("CLAUDE.md", rules_text))
+    check("a CLAUDE.md with no frontmatter grows the always-loaded total in estimated tokens "
+          "by the planted text's estimated tokens",
+          len(rules_text) % per_token == 0
+          and _loaded(with_rules)[0] // per_token - _loaded(plain)[0] // per_token
+          == len(rules_text) // per_token,
+          f"{_loaded(plain)} -> {_loaded(with_rules)}")
+    imports_itself = ruled(("AGENTS.md", rules_text), ("CLAUDE.md", "@AGENTS.md\n"))
+    check("a rules file another one imports is counted once in the total, not twice",
+          _loaded(imports_itself)[0] - _loaded(plain)[0] == len(rules_text) + len("@AGENTS.md\n"),
+          f"{_loaded(imports_itself)}")
+    not_markdown = ruled((".claude/rules/notes.txt", rules_text))
+    check("a file under .claude/rules that is not markdown is not counted",
+          _loaded(not_markdown)[0] == _loaded(plain)[0], f"{_loaded(not_markdown)}")
+    big_section = "## A big section\n\n" + "a line of rules text\n" * 40
+    small_section = "## A small section\n\nshort\n"
+    grown_rules = ruled(("CLAUDE.md", "# Rules\n\n" + small_section + big_section))
+    reads("a CLAUDE.md grown above the ceiling reddens, naming the file, its size and its units",
+          grown_rules, "always-loaded total is", "ceiling of 10", "CLAUDE.md is",
+          "its largest `##` units: a-big-section", "files read on demand")
+    check("and the units it names are the fewest that cover the excess, the largest first",
+          any("a-big-section" in one and "a-small-section" not in one
+              for one in _budget_messages(grown_rules)), f"{_budget_messages(grown_rules)}")
+    reported = budget_report(grown_rules)
+    check("a total above its target is reported with the file and its units, never refused",
+          any(line.startswith("above the target: CLAUDE.md is") and "a-big-section" in line
+              for line in reported), f"{reported}")
+    agents = ruled(("AGENTS.md", rules_text))
+    check("a planted AGENTS.md is counted",
+          _loaded(agents)[0] - _loaded(plain)[0] == len(rules_text), f"{_loaded(agents)}")
+    unscoped = ruled((".claude/rules/style.md", rules_text))
+    check("a .claude/rules file with no path condition is counted",
+          _loaded(unscoped)[0] - _loaded(plain)[0] == len(rules_text), f"{_loaded(unscoped)}")
+    scoped = ruled((".claude/rules/api.md", "---\npaths:\n  - \"src/**\"\n---\n" + rules_text))
+    check("and one scoped by `paths` frontmatter, loaded only on a match, is not",
+          _loaded(scoped)[0] == _loaded(plain)[0], f"{_loaded(scoped)}")
+    imported = ruled(("CLAUDE.md", "See @docs/more.md and `@docs/not-this.md`.\n"),
+                     ("docs/more.md", rules_text), ("docs/not-this.md", rules_text))
+    check("a file an `@` import pulls in counts toward the file importing it, a code span not",
+          _loaded(imported)[0] - _loaded(plain)[0]
+          == len("See @docs/more.md and `@docs/not-this.md`.\n") + len(rules_text)
+          and "CLAUDE.md" in " ".join(_loaded(imported)[1]), f"{_loaded(imported)}")
+    dropped = ruled()
+    _block(_block(dropped.budget).get("always_loaded"))["rules"] = ["CLAUDE.md"]
+    reads("a rules glob dropped against the base is a narrowing", dropped,
+          "always_loaded.rules` no longer carries 'AGENTS.md'")
+
+    # A project governing no document still has its always-loaded ceiling held (§ 38).
+    def ungoverned(rules_body: str) -> tuple[int, str]:
+        budget: Block = {"chars_per_token": 4, "always_loaded": {
+            "frontmatter": [], "rules": ["CLAUDE.md"], "commands": [], "tokens": 10}}
+        facet: Block = {"carrier": "none", "absent_reason": "no prose is governed",
+                        "budget": budget}
+        subject = Subject("/a-project", facet, ["CLAUDE.md", "src/a.py"],
+                          {"CLAUDE.md": rules_body})
+        subject.base = {"name": "a-base", "budget": copy.deepcopy(budget), "texts": {},
+                        "unread": None}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            status = hold_budget(subject)
+        return status, printed.getvalue()
+
+    held_status, held_said = ungoverned("# Rules\n\nshort\n")
+    grown_status, grown_said = ungoverned("# Rules\n\n" + big_section)
+    check("under `carrier: none` a stated ceiling is held: within it the run is green",
+          held_status == 0 and budget_only({"carrier": "none", "budget": {}}), held_said)
+    check("and planted growth of its CLAUDE.md reddens it, naming the file",
+          grown_status == 1 and "CLAUDE.md is" in grown_said
+          and "above its ceiling of 10" in grown_said, grown_said)
+    check("a facet under `none` stating no budget is not held alone",
+          not budget_only({"carrier": "none"}), "budget_only read a facet with no budget")
 
     fallen = _with_a_budget(_a_subject())
     fallen.text["docs/a-document.md"] = "# The document\n\n## A long section\n\none\n"
@@ -4157,6 +4563,8 @@ def main(argv: list[str]) -> int:
         return 1
 
     facet = reader.as_block(config.get(FACET))
+    if budget_only(facet):
+        return hold_budget(read_subject(os.path.abspath(args.skills_root), facet))
     if facet.get("carrier") != LIST:
         # ⛔ Not a verdict. A project that governs no document has no subject
         # here, and a run that printed green would be a check holding nothing
