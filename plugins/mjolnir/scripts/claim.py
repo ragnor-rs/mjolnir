@@ -547,8 +547,8 @@ def earlier_unbranched(
     loaded, stop = reader.read_or_why(str(skills_root))
     if stop or loaded is None:
         return [], None
-    # ⛔ Each key by its own path, never the record as a block: a record whose `dir` the private
-    # layer resolves is refused whole by the reader (§ 28), which is every project keeping one.
+    # ⛔ Each key by its own path, never the record as a block: where `private.keys` lists the
+    # record's `dir`, the reader refuses the whole block (§ 28).
     sequence = [str(one) for one in reader.as_list(loaded.get("ordering.record.sequence"))]
     try:
         named = loaded.grouping(grouping)["name"]
@@ -6597,7 +6597,9 @@ def self_test() -> int:
         suite.ok("⛔ a record whose `dir` the private layer resolves reads its order, never a "
                  "refused block, and stops v2 on v1 the same way",
                  code == 1 and "'v1'" in err and "earlier than 'v2'" in err
-                 and "ConfigError" not in err and not published_at("20"), out + err)
+                 and "--earlier-on-default" in err and "ConfigError" not in err
+                 and not published_at("20") and not (Path(trees_dir) / "20-x").exists(),
+                 out + err)
         stated.write_text(ordered.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
 
         def only_v2_open(_configuration: config.Config, _grouping: str | None) -> list[str]:
