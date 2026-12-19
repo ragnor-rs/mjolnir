@@ -3131,6 +3131,29 @@ def self_test() -> int:
             and labelled.calls == [],
             f"reported {reported!r} after {labelled.calls}",
         )
+        # ⛔ The released reading is the mark read back and never written: the
+        # released version reads released, the open one does not, and neither call
+        # writes a version; a field holding no versions is the reading absent.
+        reading = host()
+        shipped = with_host(reading, lambda: under_test.read_grouping_released(
+            str(SHIPPED_VERSION["name"]), grouping=in_versions))
+        ongoing = with_host(reading, lambda: under_test.read_grouping_released(
+            str(OPEN_VERSION["name"]), grouping=in_versions))
+        check(
+            "a released version reads released and an open one does not, writing nothing",
+            got(shipped, "released") is True and got(ongoing, "released") is False
+            and reading.sent_for("version") == [],
+            f"answered {shipped!r} and {ongoing!r}",
+        )
+        sprint_read = host()
+        reported = with_host(sprint_read, lambda: absent_for_shape(
+            lambda: under_test.read_grouping_released(
+                str(OPEN_VERSION["name"]), grouping={**in_versions, "field": "Sprint"})))
+        check(
+            "the released reading on a field holding no versions is absent for that shape",
+            isinstance(reported, str) and "`Sprint`" in reported,
+            f"reported {reported!r}",
+        )
         unmarked = host({"version": lambda *_: dict(OPEN_VERSION)})
         failed = with_host(unmarked, lambda: unavailable(
             lambda: under_test.mark_grouping_released(

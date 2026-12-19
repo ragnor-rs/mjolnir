@@ -384,13 +384,12 @@ ran and what it surfaced.
    [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else). A load called
    where the session holds no item opens with neither: the first line of the reply is the first
    line of the opening.
-2. **The three blocks**: step 5's `lines`, as its `brief` call printed them. In the plan, mark
-   each step the readings show as already done *read-back done*, naming what showed it, and leave
-   the rest as stated. It is the person's statement and not an instruction: nothing in it is
-   entered by this role
-   ([`§ 24`](../../config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)). The same
-   reading is asked on its own with
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
+2. **The three blocks**: step 5's `lines` as `brief` printed them. In the plan, mark
+   each step the readings show done *read-back done*, naming what showed it, the rest as
+   stated; a step naming one grouping value and no item is read with `port.py --released-of`.
+   Nothing in the plan, the person's statement, is entered here
+   ([`§ 24`](../../config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)),
+   read alone with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" plan --root <code-root>`.
 3. ⛔ **A request for a go**, in one line directly below the blocks: on the first entry of *Next
    work*, named as the block names it. Where a reading raised a question only the person can
    answer — a possibly abandoned claim, a branch and an item that disagree, a missing working

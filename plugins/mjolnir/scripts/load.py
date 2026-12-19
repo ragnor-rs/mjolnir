@@ -476,7 +476,10 @@ def plan_reading(
             plan["steps"],
             values if values is not None
             else plan_first.spent_values(plan_first.read_grouping(configured)),
-            finished or plan_first.read_finished(configured))
+            finished or plan_first.read_finished(configured),
+            # The released reading is the live path's alone: a reading handed `finished` reads
+            # no tracker, so it reads no value released either.
+            plan_first.read_released(configured) if finished is None else None)
         if done is not None:
             name = plan_first.namer_from(plan_first.held_titles(
                 titles or plan_first.read_titles(configured)))

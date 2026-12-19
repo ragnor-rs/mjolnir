@@ -2028,6 +2028,33 @@ def self_test() -> int:
         "the milestone listing asks for each milestone's due date",
         "dueOn" in under_test.MILESTONES_QUERY,
     )
+    # ⛔ The released reading on the milestone: the closed one reads released, the
+    # open one does not, and a grouping held in a field is the reading absent.
+    def released(value: str) -> Value:
+        return with_host(
+            _Host({}, pages={"Milestones": lambda after: {"repository": {"milestones": _page_of([
+                {"number": 40, "title": "b later", "state": "OPEN", "dueOn": None},
+                {"number": 41, "title": "a shipped", "state": "CLOSED", "dueOn": None},
+            ])}}}),
+            lambda: under_test.read_grouping_released(value, grouping=IN_A_MILESTONE),
+        )
+    shipped, ongoing = released("a shipped"), released("b later")
+    check(
+        "a closed milestone reads released and an open one does not",
+        at(shipped, "released") is True and at(ongoing, "released") is False,
+        f"answered {shipped!r} and {ongoing!r}",
+    )
+    try:
+        under_test.read_grouping_released(
+            "a shipped", grouping={"carrier": "field", "field": "Release", "name": "grouping"})
+        absent: object = None
+    except port.AbsentForShape as error:
+        absent = str(error)
+    check(
+        "the released reading on a field's option is absent for that shape",
+        isinstance(absent, str) and "'field'" in absent,
+        f"answered {absent!r}",
+    )
     reported = with_host(_Host({}), lambda: refused(
         lambda: under_test.open_groupings(grouping={"carrier": "field", "field": "Release"})))
     check(

@@ -238,8 +238,10 @@ item still owes and a question the last save left open. It shows the steps as
 stated, which branch they were stated on, and when, and it names the plan this one replaced, with
 that plan's date. The plan shown is the latest one stated
 on its branch, and a save that states no plan leaves it in place. A step the readings show as
-already done — the release tagged, the branch
-rebased — is shown marked *read-back done*. It is not dropped, and it is not restated as owed. That
+already done — the release tagged, the branch rebased, a step naming one grouping value and no item
+whose value the tracker reads released through § 3's `read_grouping_released`
+(`port.py --released-of`) — is shown marked *read-back done*. It is not dropped, and it is not
+restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
 could not be read is reported unread, never as no plan. With no plan recorded no line says so: the
 entry in its place is the item the ordering offers.

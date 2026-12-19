@@ -2703,6 +2703,75 @@ def open_groupings(*, grouping: Block) -> Block:
     }
 
 
+def _version_named(value: str, grouping: Block) -> tuple[Block, Block]:
+    """(the version a grouping's value names, the answer's common half), or the refusal.
+
+    ⛔ **Absent for a grouping not held in a field whose values are versions**: a
+    version is the one grouping value here that carries a released mark, and a
+    sprint, an option or a label carries none. ⚠️ Matched on the exact name among
+    the project's own, through the paged listing `open_groupings` reads, so this
+    project's versions have one reader here; a value no version answers to is a
+    defect in the text rather than an absent capability.
+    """
+    name = (grouping or {}).get("name")
+    key = f"work_item.grouping.{name}.field"
+    if (grouping or {}).get("carrier") != "field":
+        raise AbsentForShape(
+            f"the `{name}` grouping is held in a {(grouping or {}).get('carrier')!r} "
+            "carrier, and a release is marked here on the version a field's value "
+            "names -- a grouping held anywhere else has no version object to mark."
+        )
+    field = str((grouping or {}).get("field"))
+    if not _holds_versions(_field_named(field, key=key)):
+        raise AbsentForShape(
+            f"the `{name}` grouping is held in `{field}`, whose values are not this "
+            "tracker's versions -- a version is the one grouping value here that "
+            "carries a released mark."
+        )
+    project = _project_key()
+    listed, cut = _agile_pages(
+        f"/project/{project}/version", {"orderBy": VERSION_ORDER}
+    )
+    held = [one for one in listed if one.get("name") == value]
+    if not held and cut:
+        raise HostUnavailable(
+            f"the version listing of project {project} reached this module's page "
+            f"ceiling without {value!r}, so whether the project holds it could not "
+            "be read."
+        )
+    if not held:
+        raise ConfigError(
+            f"work_item.grouping.{name}",
+            f"names the grouping {value!r}, which is not a version project "
+            f"{project} holds. The value is the word on the item and the version is "
+            "matched on its name, so this is a defect in the text rather than a "
+            "capability that is absent.",
+        )
+    version = held[0]
+    return version, {
+        "grouping": name,
+        "field": field,
+        "value": version.get("name"),
+        "id": version.get("id"),
+    }
+
+
+def read_grouping_released(value: str, *, grouping: Block) -> Block:
+    """Whether the version a grouping's value names carries the released mark (§ 3).
+
+    ⛔ **The mark `mark_grouping_released` writes, read and never written**: a
+    version released is released, an unreleased one is not, whether archived or
+    not -- archiving hides a version and publishes nothing. Absent and refused
+    exactly where the mark is, by `_version_named`.
+    """
+    version, answer = _version_named(value, grouping)
+    return {
+        **answer,
+        "released": version.get("released") is True,
+        "release_date": version.get("releaseDate"),
+    }
+
+
 def mark_grouping_released(value: str, *, grouping: Block) -> Block:
     """Mark released the version a grouping's value names, and nothing else about it.
 
@@ -2725,49 +2794,7 @@ def mark_grouping_released(value: str, *, grouping: Block) -> Block:
     absent capability. Who may close a grouping is § 4.8's `closed_by`, which
     the port reads before this is reached.
     """
-    name = (grouping or {}).get("name")
-    key = f"work_item.grouping.{name}.field"
-    if (grouping or {}).get("carrier") != "field":
-        raise AbsentForShape(
-            f"the `{name}` grouping is held in a {(grouping or {}).get('carrier')!r} "
-            "carrier, and a release is marked here on the version a field's value "
-            "names -- a grouping held anywhere else has no version object to mark."
-        )
-    field = str((grouping or {}).get("field"))
-    if not _holds_versions(_field_named(field, key=key)):
-        raise AbsentForShape(
-            f"the `{name}` grouping is held in `{field}`, whose values are not this "
-            "tracker's versions -- a version is the one grouping value here that "
-            "carries a released mark."
-        )
-    # The same paged listing `open_groupings` reads, so this project's versions
-    # have one reader here.
-    project = _project_key()
-    listed, cut = _agile_pages(
-        f"/project/{project}/version", {"orderBy": VERSION_ORDER}
-    )
-    held = [one for one in listed if one.get("name") == value]
-    if not held and cut:
-        raise HostUnavailable(
-            f"the version listing of project {project} reached this module's page "
-            f"ceiling without {value!r}, so whether the project holds it could not "
-            "be read."
-        )
-    if not held:
-        raise ConfigError(
-            f"work_item.grouping.{name}",
-            f"names the grouping {value!r}, which is not a version project "
-            f"{project} holds. The value is the word on the item and the version is "
-            "matched on its name, so this is a defect in the text rather than a "
-            "capability that is absent.",
-        )
-    version = held[0]
-    answer: Block = {
-        "grouping": name,
-        "field": field,
-        "value": version.get("name"),
-        "id": version.get("id"),
-    }
+    version, answer = _version_named(value, grouping)
     if version.get("released"):
         return {
             **answer,
@@ -2924,6 +2951,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "read_current_grouping": read_current_grouping,
     "open_groupings": open_groupings,
     "mark_grouping_released": mark_grouping_released,
+    "read_grouping_released": read_grouping_released,
     # ⛔ The operations this tracker has nothing to implement against are named
     # once, below, and read from there by the suite.
 })

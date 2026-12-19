@@ -92,6 +92,10 @@ UNGATED = "no readiness list was read for it"
 Finished = Callable[[str], Optional[str]]
 # The status a done item is named by where the tracker's answer carried no word for it.
 TERMINAL_UNNAMED = "the tracker's terminal status"
+# Whether a grouping value is released: how the tracker reads its mark where it carries the one
+# `mark_grouping_released` writes (§ 3), else None -- not released, or not read, or absent, which
+# a finished step never rests on.
+Released = Callable[[str], Optional[str]]
 
 # What the claim says of each candidate: (state, detail), the state one of the four below.
 FREE, HELD, LANDED, UNREAD_CLAIM = "free", "held", "landed", "unread"
@@ -120,6 +124,12 @@ class ItemReader(Protocol):
     def invoke(self, operation: str, *args: object, **kwargs: object) -> _Outcome: ...
 
     def standing(self, role: str, item: "config.Value") -> Mapping[str, object]: ...
+
+
+class _GroupingReader(Protocol):
+    """The tracker port, as far as whether a grouping value is released asks it (§ 3)."""
+
+    def released_in(self, grouping: Optional[str] = None, *args: object) -> _Outcome: ...
 
 
 class Member(TypedDict):
@@ -326,17 +336,31 @@ def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[st
 
 
 def finished_steps(steps: list[str], finished: Optional[Finished],
-                   naming: Namer) -> list[str]:
-    """Each step whose named items are all done, said with every item and the status it is in.
+                   naming: Namer, values: Sequence[str] = (),
+                   released: Optional[Released] = None,
+                   offered: Optional[Sequence[str]] = None) -> list[str]:
+    """Each finished step, said with every item and its status, or with its value and the reading.
 
     ⛔ Done is the tracker's terminal role (`read_finished`), never a status word matched here. A
-    step with one item not done, or not read, is not finished.
+    step with one item not done, or not read, is not finished. ⛔ A step naming one value of
+    `values` and no item is finished where `released` reads the value released (§ 12); it is said
+    in one clause, with no colon, so the question's line carries the value and the reading. ⛔ An
+    item there is one `offered` lists, by `current_step`'s own reading, so the two agree on which
+    steps name a value and no item; with `offered` None every identifier counts, as there.
     """
-    if finished is None:
-        return []
+    items = None if offered is None else {_bare(one) for one in offered}
     said: list[str] = []
     for place, step in enumerate(steps, start=1):
         named = identifiers_in(step)
+        valued = values_in(step, list(values))
+        offered_here = [one for one in named if items is None or _bare(one) in items]
+        if not offered_here and len(valued) == 1 and released is not None:
+            reading = released(valued[0])
+            if reading is not None:
+                said.append(f"step {place} is done, {valued[0]} {reading}")
+            continue
+        if finished is None:
+            continue
         done = [(one, finished(_bare(one))) for one in named]
         if named and all(status is not None for _one, status in done):
             said.append(f"step {place} is done: " + ", ".join(
@@ -350,7 +374,9 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  ungated: str = UNGATED, yielding: Sequence[str] = (),
                  finished: Optional[Finished] = None,
                  titles: Optional[Titler] = None, key: Optional[str] = None,
-                 held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None) -> Question:
+                 held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None,
+                 values: Sequence[str] = (), released: Optional[Released] = None,
+                 ordered: Optional[Sequence[str]] = None) -> Question:
     """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
@@ -377,7 +403,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     item, place, unchecked, missing = recommend(plan["steps"], candidates, finished)
     if held is not None:
         item, missing = None, []
-    done_steps = finished_steps(plan["steps"], finished, naming)
+    done_steps = finished_steps(plan["steps"], finished, naming, values, released, ordered)
     first: Optional[str] = None
     first_unchecked: Optional[str] = None
     passed_over: list[str] = []
@@ -562,7 +588,7 @@ def values_in(step: str, values: list[str]) -> list[str]:
 
 def current_step(
     steps: list[str], values: list[str], offered: Optional[list[str]] = None,
-    finished: Optional[Finished] = None,
+    finished: Optional[Finished] = None, released: Optional[Released] = None,
 ) -> tuple[Optional[int], list[str], list[str]]:
     """(the plan's current step from one, the items it names, the values it names).
 
@@ -571,22 +597,26 @@ def current_step(
     item here only where the ordering offered it, claimed or not, for `recommend`'s reason: the
     pattern alone also matches a change's number or a token such as an encoding's name. Where the
     ordering was not read (`offered` None), every identifier counts. ⛔ A step naming items and no
-    value, every one of them read done by `finished`, is finished and passed over (§ 12).
+    value, every one of them read done by `finished`, is finished and passed over (§ 12). ⛔ So is
+    a step naming one value and no item where `released` reads that value released, under any
+    order of the record: a value read not released, or unread, leaves the step current.
     """
     items = None if offered is None else {_bare(one) for one in offered}
     open_one = _not_done(finished)
     for place, step in enumerate(steps, start=1):
         named = [one for one in identifiers_in(step) if items is None or _bare(one) in items]
         valued = values_in(step, values)
-        if step_finished(named, valued, open_one):
+        if step_finished(named, valued, open_one, released):
             continue
         if named or valued:
             return place, named, valued
     return None, [], []
 
 
-def step_finished(named: list[str], valued: list[str], open_one: Callable[[str], bool]) -> bool:
-    """Whether a step is finished: it names items and no value, and none of them is open (§ 12).
+def step_finished(named: list[str], valued: list[str], open_one: Callable[[str], bool],
+                  released: Optional[Released] = None) -> bool:
+    """Whether a step is finished: it names items and no value, and none of them is open, or it
+    names one value and no item and `released` reads that value released (§ 12).
 
     The one rule both `current_step` and `spent` apply. ⚠️ They hand it different identifiers:
     `current_step` only those the ordering offers, `spent` every one a step names. So a step
@@ -594,11 +624,14 @@ def step_finished(named: list[str], valued: list[str], open_one: Callable[[str],
     is passed over by the start and still holds the plan current, the token reading unread and
     so not done (§ 24).
     """
+    if not named and len(valued) == 1 and released is not None:
+        return released(valued[0]) is not None
     return bool(named) and not valued and not any(open_one(one) for one in named)
 
 
 def spent(steps: list[str], values: Optional[list[str]],
-          finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
+          finished: Optional[Finished],
+          released: Optional[Released] = None) -> Optional[list[tuple[str, str]]]:
     """Each item a spent plan names with the status it is done in; None where it is not spent.
 
     ⛔ A plan is spent where at least one step names an item, every step naming an item or a
@@ -621,7 +654,7 @@ def spent(steps: list[str], values: Optional[list[str]],
         valued = values_in(step, values)
         if not named and not valued:
             continue
-        if not step_finished(named, valued, open_one):
+        if not step_finished(named, valued, open_one, released):
             return None
         last_work = place
         for one in named:
@@ -773,6 +806,54 @@ def grouping_take(
     return takeable, skipped
 
 
+def read_released(root: str) -> Released:
+    """Whether each value of the ordering record's grouping is released, through the port (§ 3).
+
+    ⛔ A configuration or a port that cannot be loaded reads every value not released, so a step
+    resting on one stays current (§ 12).
+    """
+    import config  # noqa: PLC0415
+    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+
+    try:
+        resolved = config.load(root)
+        if resolved.get("ordering.record.carrier") != "grouping":
+            return lambda _value: None
+        tracker = port.load(root)
+        grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
+    except Exception:  # noqa: BLE001 -- nothing loaded reads nothing released
+        return lambda _value: None
+    return released_from(tracker, grouping)
+
+
+def released_from(tracker: _GroupingReader, grouping: Optional[str]) -> Released:
+    """`read_released` over a tracker already loaded, each value read once.
+
+    ⛔ Released only where the port performed the read and its answer says `released` is true. An
+    answer that failed, a capability absent (§ 3's fallback) or a refusal reads not released.
+    """
+    held: dict[str, Optional[str]] = {}
+
+    def read(value: str) -> Optional[str]:
+        if value in held:
+            return held[value]
+        reading: Optional[str] = None
+        try:
+            answered = tracker.released_in(grouping, value)
+            result = answered.result
+            if (answered.performed and not answered.failed and isinstance(result, Mapping)
+                    and result.get("released") is True):
+                state = result.get("state")
+                reading = ("reads released on the tracker"
+                           + (f" (`{state}`)" if isinstance(state, str) and state else ""))
+        except Exception:  # noqa: BLE001 -- a value unread is not released
+            reading = None
+        held[value] = reading
+        return reading
+
+    return read
+
+
 def read_finished(root: str) -> Finished:
     """Whether each item is done, as the tracker port places it against the terminal role (§ 4.2).
 
@@ -870,7 +951,7 @@ def decide(
     orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
     gating: Optional[Gating] = None, claims: Optional[Claims] = None,
     grouper: Optional[Grouper] = None, members: Optional[Members] = None,
-    finished: Optional[Finished] = None,
+    finished: Optional[Finished] = None, released: Optional[Released] = None,
 ) -> Decision:
     """Which of § 12's four cases a start is in, the plan read before the ordering.
 
@@ -924,7 +1005,8 @@ def decide(
     values = grouping["values"]
     read = held_titles(titles or read_titles(root))
     name = namer_from(read)
-    all_done = spent(plan["steps"], spent_values(grouping), done)
+    shipped = released or read_released(root)
+    all_done = spent(plan["steps"], spent_values(grouping), done, shipped)
     if all_done is not None:
         # ⛔ A spent plan is the *No plan is recorded* case: the start goes on the ordering, and
         # the plan file is left as it is (§ 12, § 24).
@@ -947,13 +1029,13 @@ def decide(
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
-                            read, named_work.project_key(root))
+                            read, named_work.project_key(root), values=values, released=shipped,
+                            ordered=candidates)
     blank["question"] = question
     confined_to: Optional[str] = None
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
-    place, named_here, valued = current_step(
-        plan["steps"], values, candidates, done)
+    place, named_here, valued = current_step(plan["steps"], values, candidates, done, shipped)
     passed_over: list[str] = []
     if place is not None and len(valued) > 1 and not named_here:
         # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
@@ -1006,7 +1088,8 @@ def decide(
                        else f"Step {place} names {value}, which holds no open item.")
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
-                                read, named_work.project_key(root), held=(heading, items))
+                                read, named_work.project_key(root), held=(heading, items),
+                                values=values, released=shipped, ordered=candidates)
         confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
@@ -1491,8 +1574,8 @@ SpentReading = Callable[[list[str], list[str], Optional[Finished]],
                         Optional[list[tuple[str, str]]]]
 
 
-def _never_spent(steps: list[str], values: list[str],
-                 finished: Optional[Finished]) -> Optional[list[tuple[str, str]]]:
+def _never_spent(steps: list[str], values: list[str], finished: Optional[Finished],
+                 released: Optional[Released] = None) -> Optional[list[tuple[str, str]]]:
     """The planted violation's reading: no plan is ever spent."""
     return None
 
@@ -1679,6 +1762,81 @@ def _holds_finished_step_passed(stepper: Stepper) -> bool:
             and stepper(steps, _finished({})) == (1, ["12"], [])
             and stepper(["complete #12 and #13"], done) == (1, ["12", "13"], [])
             and stepper(["complete #12"], done) == (None, [], []))
+
+
+# A plan whose step 1 names a milestone and no item, and whose step 2 names an item, as measured on
+# 2026-12-18 (issue 767): step 1 stays current for as long as 0.2.0 is in the stated sequence.
+_RELEASED_PLAN = ("now let's wait while claude works on 0.2.0.", "then #12")
+
+
+def _released_decision(released: Released) -> Decision:
+    """The start over `_RELEASED_PLAN`, 0.2.0 holding no open item and #12 in 0.3.0."""
+    return decide("/nowhere", None, _recorded(*_RELEASED_PLAN), _ordering_of(["12"]),
+                  titles=_titles, claims=_claims({}), grouper=_grouping("0.2.0", "0.3.0"),
+                  members=_members({"0.2.0": [], "0.3.0": _in("12")}),
+                  finished=_finished({}), released=released)
+
+
+def _said(got: Decision) -> str:
+    question = got["question"]
+    return "\n".join([*got["report"], *([question["question"]] if question else []),
+                      *(one["label"] for one in (question["options"] if question else []))])
+
+
+def _holds_released_passed(released: Released) -> bool:
+    """A value step whose value reads released is passed over; the next step's item recommended."""
+    got = _released_decision(released)
+    question = got["question"]
+    return (question is not None and got["exit"] == ASKS
+            and question["recommended_item"] == "12"
+            and question["recommended_from_step"] == 2
+            and "Step 1 names 0.2.0" not in _said(got)
+            and "step 1 is done, 0.2.0 reads released" in question["question"])
+
+
+def _holds_unreleased_current(released: Released) -> bool:
+    """A value read not released, or unread, leaves the step current and the question confined."""
+    got = _released_decision(released)
+    question = got["question"]
+    return (question is not None and got["exit"] == ASKS and _confined(question)
+            and question["recommended_item"] is None
+            and "Step 1 names 0.2.0" in question["question"])
+
+
+class _Read:
+    """A port answer to the released reading: performed or not, failed or not, and its result."""
+
+    def __init__(self, performed: bool, failed: bool, result: object) -> None:
+        self.performed, self.failed, self.result = performed, failed, result
+
+
+class _Marks:
+    """A tracker answering the released reading per value: released, open, failed or absent."""
+
+    def __init__(self) -> None:
+        self.asked: list[tuple[Optional[str], tuple[object, ...]]] = []
+
+    def released_in(self, grouping: Optional[str] = None, *args: object) -> _Read:
+        self.asked.append((grouping, args))
+        value = str(args[0]) if args else ""
+        if value == "0.2.0":
+            return _Read(True, False, {"value": value, "state": "closed", "released": True})
+        if value == "0.3.0":
+            return _Read(True, False, {"value": value, "state": "open", "released": False})
+        if value == "failed":
+            return _Read(False, True, None)
+        if value == "raises":
+            raise RuntimeError("planted: the host went away")
+        return _Read(False, False, None)
+
+
+def _holds_released_read(reader: Callable[[_GroupingReader, Optional[str]], Released]) -> bool:
+    """Released only on a performed answer saying so: open, failed, absent and raised are not."""
+    marks = _Marks()
+    got = reader(marks, "grouping")
+    return (got("0.2.0") is not None and got("0.3.0") is None and got("failed") is None
+            and got("absent") is None and got("raises") is None
+            and marks.asked[0] == ("grouping", ("0.2.0",)))
 
 
 def self_test() -> int:
@@ -2037,6 +2195,38 @@ def self_test() -> int:
         suite.ok("an empty ordering reported as no candidate admitted is caught",
                  not _holds_cut_said(empty_as_none), "the cut check held an empty ordering")
 
+        reads_items = current_step
+
+        def items_only(steps: list[str], values: list[str], offered: Optional[list[str]] = None,
+                       finished: Optional[Finished] = None, released: Optional[Released] = None
+                       ) -> tuple[Optional[int], list[str], list[str]]:
+            return reads_items(steps, values, offered, finished)
+
+        this_module = sys.modules[__name__]
+        setattr(this_module, "current_step", items_only)  # noqa: B010 -- put back below
+        try:
+            ignored = _holds_released_passed(released_from(_Marks(), "grouping"))
+        finally:
+            setattr(this_module, "current_step", reads_items)  # noqa: B010
+        suite.ok("a `current_step` reading only a step's items, the value's release ignored, is "
+                 "caught", not ignored, "the released check held a step whose value is released")
+
+        def any_answer(tracker: _GroupingReader, grouping: Optional[str]) -> Released:
+            def read(value: str) -> Optional[str]:
+                try:
+                    tracker.released_in(grouping, value)
+                except Exception:  # noqa: BLE001
+                    return None
+                return "reads released on the tracker"
+            return read
+
+        suite.ok("a failed or absent released reading taken for released is caught",
+                 not _holds_released_read(any_answer),
+                 "the released-read check held a failed reading as released")
+        suite.ok("a failed released reading that passes the step over is caught",
+                 not _holds_unreleased_current(any_answer(_Marks(), "failed")),
+                 "the current check held a step passed over on a failed reading")
+
         print("\nthe rule, held:")
         suite.ok("a plan whose every work step is finished is read as no plan, said spent; a "
                  "step owed after the work, an item open or unread, or a value step keeps it",
@@ -2064,6 +2254,36 @@ def self_test() -> int:
                  '#12 "Read the plan first" is in `Done`' in finished_said
                  and finished_report["question"] is not None
                  and finished_report["question"]["recommended_item"] is None, finished_said)
+        suite.ok("a step naming 0.2.0 and no item, 0.2.0 read released, is passed over: step 2's "
+                 "#12 is recommended and no line names step 1's value as current",
+                 _holds_released_passed(released_from(_Marks(), "grouping")))
+        suite.ok("0.2.0 read not released keeps step 1 current, the question confined to it",
+                 _holds_unreleased_current(lambda _value: None))
+        suite.ok("0.2.0 whose reading failed keeps step 1 current, the question confined to it",
+                 _holds_unreleased_current(lambda value: released_from(_Marks(), "grouping")(
+                     "failed" if value == "0.2.0" else value)))
+        suite.ok("released is a performed answer saying so; open, failed, absent and raised are "
+                 "not", _holds_released_read(released_from))
+        unoffered = ["wait while 0.2.0 ships, see #774", "then #12"]
+        shipped_only: Released = lambda value: "reads released" if value == "0.2.0" else None
+        suite.ok("a value step naming an identifier the ordering does not offer is passed over "
+                 "and said done alike, by one reading of which identifiers are items",
+                 current_step(unoffered, ["0.2.0", "0.3.0"], ["12"], _finished({}),
+                              shipped_only)[0] == 2
+                 and any(one.startswith("step 1 is done, 0.2.0")
+                         for one in finished_steps(unoffered, _finished({}), _unasked,
+                                                   ["0.2.0", "0.3.0"], shipped_only, ["12"])))
+        closing = ["complete #12", "then wait while 0.2.0 ships"]
+        suite.ok("a plan whose items are done and whose last step's value reads released is spent; "
+                 "the value open, or the reading ignored, it is not",
+                 spent(closing, ["0.2.0"], _finished({"12": "Done"}), shipped_only)
+                 == [("12", "Done")]
+                 and spent(closing, ["0.2.0"], _finished({"12": "Done"}),
+                           lambda _value: None) is None
+                 and spent(closing, ["0.2.0"], _finished({"12": "Done"})) is None)
+        suite.ok("a step naming items and a value keeps the item reading, the value released",
+                 current_step(["work #12 in 0.2.0"], ["0.2.0"], None, _finished({}),
+                              lambda _value: "reads released") == (1, ["12"], ["0.2.0"]))
         suite.ok("a claimed candidate is dropped, named with its ref, and never offered",
                  _holds_claimed_dropped(_full_real))
         suite.ok("a step naming the grouping takes its first free candidate, quoting the step",

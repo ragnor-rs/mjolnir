@@ -73,9 +73,12 @@ tracker's open values otherwise, each matched as a whole word. ⛔ **A step whos
 done is finished and passed over**, where it names no grouping value. Done is the item standing at
 the terminal role (§ 4.2), read through the port and never by a status word, so a project whose last
 status is named otherwise reads the same. A step with any item not done, or not read, is not
-finished. ⛔ **A plan whose every step naming work is finished is spent**, and a spent plan is
-read as no plan by the rule and through the one function
-[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
+finished. ⛔ **A step naming one grouping value and no item is finished once § 3's
+`read_grouping_released` reads that value released**, whatever the record's order; a value read not
+released, or unread, leaves it current. The question names a finished step done: its items with
+their statuses, or its value with the reading. A step naming items and a value keeps the item
+reading. ⛔ **A plan whose every step naming work is finished is spent**, and a spent plan is
+read as no plan by the rule and through the one function [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
 states, a step naming no work after the last finished one keeping it current. ⛔ **A current step
 naming one
 grouping value and no item has already answered which work**, so the start asks nothing. It takes

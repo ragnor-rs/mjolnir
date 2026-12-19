@@ -542,10 +542,10 @@ below and already has a home of its own.
 
 ### The operations added after the survey
 
-Ten operations joined § 3's list after the survey, each because a role needed a reading or a
+Eleven operations joined § 3's list after the survey, each because a role needed a reading or a
 write no project's copy took: `read_comments`, `read_vocabulary`, `read_closing_list`,
-`grouping_items`, `read_current_grouping`, `open_groupings`, `link_relation`, `read_relations`,
-`create_label` and `close_item`. No copy's measurement stands behind
+`grouping_items`, `read_current_grouping`, `open_groupings`, `read_grouping_released`,
+`link_relation`, `read_relations`, `create_label` and `close_item`. No copy's measurement stands behind
 them, so the table records what each implementation in `plugins/mjolnir/scripts/adapters/` does.
 An absence is that implementation's, declared in its module with the reason
 ([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability)),
@@ -559,18 +559,19 @@ and § 3's stated fallback is what a role gets there.
 | `grouping_items` | one milestone's issues in both states, without bodies, with the host's listing bound reported | the board read whole and matched on the card's grouping field; a milestone read off the repository and joined | one bounded query on the field § 4.8 names, across every state | **absent**: a board's lists are its statuses, so it holds no grouping |
 | `read_current_grouping` | **absent**: a milestone carries no mark saying it is the open one, several staying open at once | **absent**: an iteration is current by its dates, not by a mark the board sets | the active sprints on every sprint board of the project, deduplicated; one is the answer, and none or several is answered with no value and every open sprint listed | **absent**: a board's lists are its statuses, so it holds no grouping |
 | `open_groupings` | the open milestones by due date, ties by number; an undated one listed apart as unplaced | the same, for a grouping in the milestone; a field's option or a label is refused, carrying no order the board states | the project's unreleased, unarchived versions in the project's own version order, for a field holding versions; any other field refused | **absent**: a board's lists are its statuses, so it holds no grouping |
+| `read_grouping_released` | the milestone the value names, released where its state is closed; a value no milestone answers to refused by name | the same, for a grouping in the milestone; a field's option or a label is the reading absent, carrying no mark | the version the value names, released where its `released` flag is set, archived or not; absent for a field holding no versions | **absent**: a board's lists are its statuses, so it holds no grouping |
 | `link_relation` | **absent**: the host records a dependency and sub-issues, and no link type a project can name | **absent**, for the same host's reason | a link of the type `tracker.relations` maps, written with the inward/outward inversion `link_dependency` has | **absent**: no relation exists between two cards |
 | `read_relations` | **absent**, with `link_relation` | **absent**, with `link_relation` | the links that arrive with the item; a type the project maps no name for comes back under `unnamed`, and the dependency's type never appears | **absent**, with `link_relation` |
 | `create_label` | asked for by name first, the name quoted into the path, and created only on the host's `404`; a label already there is left with its colour | **absent**: a board spans repositories, so no one label set exists to add to | **absent**: a label is site-wide and exists once an item carries it | the board read again, and a label it lacks posted with no colour |
 | `close_item` | the issue read first and closed with the reason `completed` only where it is open | the issue behind the card, the same way: a column never closes it | **absent**: the transition into the `terminal` status is the close | **absent**: a card's list is its status, and archiving it hides it |
 
-What the table states is the code, and this document records no live run of any of the ten.
+What the table states is the code, and this document records no live run of any of the eleven.
 `link_relation` and `read_relations` in particular were exercised only against the Jira suite's fake
 host: the link-type names a real site uses, and which side of a link each item reads, are
 unmeasured. So is `read_current_grouping` against a live board: the sprint field's schema and its
 custom type were read live from one site's field catalogue, and the board and sprint listings only
 from the Jira suite's fake host. So is `open_groupings`: the version listing and the milestone
-order were exercised on the suites' fake hosts only.
+order were exercised on the suites' fake hosts only, and so was `read_grouping_released`.
 
 ### Reading a dependency back, per tracker, and the one tracker that cannot
 
