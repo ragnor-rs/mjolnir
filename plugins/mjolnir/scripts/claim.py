@@ -6589,8 +6589,9 @@ def self_test() -> int:
             + '\nprivate:\n  carrier: file\n  source: ".claude/mjolnir.private.yaml"\n'
             + "  keys:\n    - ordering.record.dir\n"
             + ordered[private_end:]
-        ).replace('    dir: "<a directory outside every tree>"',
-                  '    dir: "<private: private.source>"', 1)
+        ).replace('\n    dir: "<a directory outside every tree>"', "", 1)
+        if '    dir: "<a directory outside every tree>"' in kept_private:
+            raise ClaimError("the fixture's record no longer states the dir the case moves out")
         stated.write_text(kept_private.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
         code, out, err = started("20", "--grouping-value", "v2")
         suite.ok("⛔ a record whose `dir` the private layer resolves reads its order, never a "
