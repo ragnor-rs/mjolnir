@@ -1050,7 +1050,7 @@ the three.
 | what separates a paid invocation from a free one by the same binary | yes: it is the whole decision in two of the three | `args_match`, a key |
 | what the call costs | yes: a refusal names it | `reason`, a key. **The figure itself never leaves the project** |
 | whether a go covers one call or more | yes | `approval`, a key with two values: the legitimate uses are frequent in one instance and a metered release in another |
-| how much of a budget is left | no: there is no figure the procedure can read | nowhere, by the threshold argument [below](#why-there-is-no-threshold-on-the-surface) |
+| how much of a budget is left | no: there is no figure the procedure can read | nowhere, by the threshold argument [below](#the-threshold-the-window-is-read-against) |
 | where the command is in a call | no: it is the same parse everywhere | procedure, and the one of these that was paid for |
 | which wrappers stand between a call and its command | no | procedure |
 | what an unanswered ask becomes | no | the harness's, which is why the facet states no timeout |
@@ -1349,33 +1349,44 @@ edit to it, so every change to the surface rewrote the index, which
 now refuses; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
-### Why there is no threshold on the surface
+### The threshold the window is read against
 
-The harness exposes a window's utilization at one moment only, and never while a window is
-filling. Of its hook events, only the one that fires when a session is resumed or forked is
-documented to carry a token count — alongside the time since the last response, whether the prompt
-cache has likely expired, and the estimated cost of rewriting it — and the event that fires
-immediately before a window is summarised carries no count and no threshold.
+The test a key must pass is whether there is a run-time reading to enforce it against: a number
+nothing could check at the moment it is exceeded is a convention, which this repository calls a
+defect. § 11's own in-tree rule passes it on three keys the reader already holds.
+
+The window's threshold failed it until 2026-12-19, on the premise that the harness exposes a
+window's utilization at one moment only. Of its hook events, only the one that fires when a session
+is resumed or forked is documented to carry a token count — alongside the time since the last
+response, whether the prompt cache has likely expired, and the estimated cost of rewriting it — and
+the event that fires immediately before a window is summarised carries no count and no threshold.
 <https://code.claude.com/docs/en/hooks>
 
-So a `budget: 60 %` key would be a number nothing could check at the moment it is exceeded: a
-convention, which this repository calls a defect. The test a key must pass is whether there is a
-run-time reading to enforce it against; § 11's own in-tree rule passes it on three keys the reader
-already holds. The qualitative rules are stated instead, and the one live reading goes where
-something already reads it: the spend guard's own bar at
-[`schema § 19 → What an approval is per`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
-which reports a resume priced above it and reports no figure where the harness gave none, and
-[`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading),
-the role that restores a session, for the context half of the same payload. Both arms are written
-around that payload carrying nothing, for the reason below.
+That premise was measured wrong (#788). Every assistant record a session's transcript carries holds
+its request's `message.usage`: input, cache read and cache creation sum to the window that request
+was sent with, and every hook is handed `transcript_path`. Across 29 sessions of this repository and
+one adopting project, 98–99 % of every request's input was a cache read, and sessions ended at
+110k–742k tokens with nobody told. So the window passes the test, and
+[`schema § 11 → The window a session spends, read while it fills`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
+states `context.window.save_at`: the number in a project's configuration, the hook carrying none
+(ruling 90, reversing ruling 79's window half).
 
-That test is about the **window**. A budget on the **files** a window is filled from passes it:
-every size is read from the tree at build time, where nothing is missing. The documents facet holds
-that budget where a project states one
+The money a session spends still fails the test: no event hands over a command's cost or a running
+total, so no key states a spend budget. The one price the harness volunteers goes where something
+already reads it — the spend guard's own bar at
+[`schema § 19 → What an approval is per`](../plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs),
+which reports a resume priced above it and reports no figure where the harness gave none — and
+[`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading)
+reads the context half of the same payload on a resume. Both arms are written around that payload
+carrying nothing, for the reason below.
+
+A budget on the **files** a window is filled from passes the test too: every size is read from the
+tree at build time, where nothing is missing. The documents facet holds that budget where a project
+states one
 ([`schema § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states)),
 with the number in the configuration and the check carrying none. It was measured as needed on
 2026-12-15, when the surface was 1,098,017 bytes (about 275k tokens) and seven SKILL.md bodies
-were past 500 lines. The window itself stays unbudgeted.
+were past 500 lines.
 
 ### What a resumed session is actually handed
 
@@ -1539,11 +1550,9 @@ repository, it never fired, so what it carries is unestablished rather than empt
 states that a rule reaching it would be written against a measurement nobody has taken. So nothing
 here refuses a compaction, and the arms that ship are the three that answer on a call.
 
-**Why a result limit is a key while a window budget is not.** A result's own length is the opposite
-case to the one
-[refused above](#why-there-is-no-threshold-on-the-surface): the event that fires after a call
-carries the result, so its size is readable exactly when there is something to decide about it. It
-is the same test, passed.
+**Why a result limit is a key.** A result's own length passes
+[the threshold test](#the-threshold-the-window-is-read-against): the event that fires after a call
+carries the result, so its size is readable exactly when there is something to decide about it.
 
 **Why the exemption is a project's list rather than a case inside the guard.** This toolkit ships a
 role that forbids truncating its own evidence output, because the measurement is recomputed whole

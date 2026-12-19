@@ -192,3 +192,10 @@ issue 784: the register table's row for text written before the reply, carried t
 the rules hook
 
 Looked up at: https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide.md
+
+## A hook tells the session through additionalContext and the person through systemMessage
+
+issue 788: window.py on PostToolUse and Stop; additionalContext reaches the model beside the tool
+result or at the turn's end, and blocks nothing
+
+Looked up at: https://code.claude.com/docs/en/hooks

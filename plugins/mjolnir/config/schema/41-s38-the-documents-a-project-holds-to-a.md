@@ -273,8 +273,8 @@ that adds forty lines. ⛔ **Every size is the configuration's, and the check ca
 written in the check would be a judgement copied out of the place a project states it.
 
 The budget is on **files**, read from the tree, where every value is readable. The window a session
-spends stays unbudgeted, for the reason [§ 11](14-s11-session-context.md#11-session-context) points to: no hook can read
-it as it fills.
+spends is held to its own threshold, which [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)
+states and a hook reads as it fills.
 
 | what is measured | how |
 |---|---|

@@ -59,7 +59,10 @@ boundary writes what a save at session end would write; without the boundary nam
 the artifact can tell a save taken mid-item from one taken after the work was done, and the two
 license different next steps.
 
-⚠️ No event delivers the compaction boundary to this role.
+⚠️ No event delivers the compaction boundary to this role. What is delivered is the warning before
+it: past a project's `context.window.save_at`, a hook tells the session that the save is owed now
+([§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)), so a session
+that acts on it takes the save before the harness compacts.
 [§ 7](10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under) records the event that fires
 before a window is compacted as one of two that **never fired** in the measurement behind that
 table, so what it carries is unestablished. The boundary is one the role takes when it observes it,
