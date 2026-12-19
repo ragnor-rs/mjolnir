@@ -240,9 +240,10 @@ no step naming neither comes after the last of those. A step naming no work — 
 before or between finished work it does not hold the plan, the person's own order having put it
 ahead of work now done. Placed after the last step naming work it holds the plan current, being
 work the person still owes. An item that could not be read is not finished, so a plan resting on
-one is not spent, and nor is any plan where the grouping's values went unread. Over a spent plan the load's entry is the item the ordering offers, and one line
-names the spent plan with its date and branch, each item with its status. A branch whose own plan
-is spent reads as having none, and never the main checkout's, which belongs to another branch.
+one is not spent, and nor is any plan where the grouping's values went unread. Over a spent plan
+the load's entry is the item the ordering offers, and one line names the spent plan with its date
+and branch, each item with its status. A branch whose own plan is spent reads as having none, and
+never the main checkout's, which belongs to another branch.
 
 ⛔ **Spent is a reading, never a write.** The load is read-only and the bookkeeping role is the
 plan's only writer, so the start and the load each decide it from the plan and the tracker's done
