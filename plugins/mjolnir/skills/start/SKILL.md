@@ -29,7 +29,7 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness branch_model ordering language roots carriers
 ```
 
 The shared opening and reply rules are

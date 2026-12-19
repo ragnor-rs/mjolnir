@@ -24,7 +24,7 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets deploy language carriers statuses
 ```
 
 The shared opening and reply rules are
@@ -36,8 +36,8 @@ procedure, which
 [`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) makes a stated
 configuration rather than a gap, and never an invitation to improvise a command.
 
-What the shell holds is reported by the starting role once per item and is not re-read here;
-this role reports every value it could not establish, in step 10.
+The starting role reports the shell once per item; this role reports what it could not
+establish, in step 10.
 
 ## 2. Which target
 

@@ -25,7 +25,7 @@ and this file states none of it again.**
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets verify deploy language carriers tracker
 ```
 
 The shared opening and reply rules are
@@ -38,7 +38,7 @@ a target, which
 configuration rather than a gap, and never an invitation to improvise a reading. The reply says
 which of its two shapes the project is in, with the project's own reason.
 
-What the shell holds is reported by the starting role once per item and is not re-read here.
+The starting role reports what the shell holds, once per item.
 
 ## 2. The item, and the criteria read per criterion
 

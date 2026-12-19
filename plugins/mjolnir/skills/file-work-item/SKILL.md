@@ -14,16 +14,15 @@ to guess at.
 Read the project's configuration first, by running the shared reader:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item tracker language spec_corpus contract
 ```
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*. The skills root
 ([`config/schema.md § 1`](../../config/schema/04-s1-roots.md#the-skills-root-is-where-the-role-runs)) is the
-directory this role was invoked in. Every type, template, label, language
-and policy below comes from the reader's output; this file holds the procedure and none of the
-values.
+directory this role was invoked in. Every value below comes from the reader's
+output; this file holds the procedure.
 
 ⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.

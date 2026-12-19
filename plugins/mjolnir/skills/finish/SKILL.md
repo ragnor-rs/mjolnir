@@ -40,18 +40,18 @@ leg asks still does not move, and step 8 puts it.
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets commit branch_model host done merge tracker language carriers
 ```
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
 
-The facets read here: the trailer rule and this role's own staging entry the commit runs under, the
-branch model that decides which tree every later step addresses, the host's own runs and what each
-mirrors, what this project counts as done and who answers each of those checks, how a pull request
-lands here and what deletes the branch once it has, the closing capability behind the port, the
-language and register the pull request is written in, and which roles this project maps at all —
+The facets the command names: the trailer rule and this role's staging entry, the branch model
+that decides which tree every later step addresses, the host's runs and what each mirrors, what
+counts as done and who answers each check, how a pull request lands and what deletes the branch,
+the closing capability behind the port, the language the pull request is written in, and which
+roles this project maps —
 `carriers` ([`§ 7`](../../config/schema/10-s7-carrier.md#7-carrier)), which step 6's hand-over and step 8's ask
 both read.
 

@@ -33,7 +33,7 @@ to that record. What reaches the reply is step 10's to state, and nothing else d
 ## 1. Resolve, and say what was resolved
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets branch_model context language
 ```
 
 The shared opening and reply rules are
@@ -43,10 +43,10 @@ subsection *What every role does before it acts, and how it reports*.
 In this role the `unavailable` list is half the report: an entry there is a reading this pass will
 not be able to take, and naming it is the work.
 
-The facets this role reads: the branch model that decides which trees exist and where, where an
+The facets the command names: the branch model that decides which trees exist and where, where an
 artifact crossing a role boundary lives, what the project points at as its own setup, and the
-language this reply is written in. The tracker port's capabilities are step 4's own command, not
-part of this output, which does not carry them.
+language this reply is written in. The tracker port's capabilities are step 4's own command,
+which this output does not carry.
 
 ## 2. The readings, in the procedure's order
 
