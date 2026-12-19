@@ -177,9 +177,9 @@ RULES: list[dict[str, str]] = [
         "citation": REGISTER_CITATION,
         "scope": ALWAYS,
         "lead": (
-            "The register every reply you write in this session, and every line before it, is "
-            "held to ({citation}). It is procedure: nothing configures it and no check reads "
-            "it — it holds because you have read it."
+            "The register every reply you write in this session is held to ({citation}); its "
+            "last row alone holds a line written before the reply. It is procedure: nothing "
+            "configures it and no check reads it — it holds because you have read it."
         ),
         "live": (
             "One property is also held by a check, being an act rather than prose: a reply "
@@ -407,7 +407,12 @@ def text_before_the_reply(text: str) -> str | None:
 def reaches_under_its_citation(loaded: str, rule_text: str) -> bool:
     """Whether a context carries the rule, after the § 8 citation it is read under."""
     at = loaded.find(REGISTER_CITATION)
-    return at != -1 and loaded.find(rule_text, at) != -1
+    if at == -1:
+        return False
+    # The rule's own block only: blocks are joined by a rule line, so a row
+    # rendered under a later rule's citation is not under this one.
+    end = loaded.find("\n---\n", at)
+    return rule_text in loaded[at:end if end != -1 else len(loaded)]
 
 
 def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAYS, TREE)) -> str:

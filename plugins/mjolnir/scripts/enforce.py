@@ -3082,26 +3082,28 @@ def _assigned(call: str, names: list[str], forms: list[str],
     """
     wanted = set(names)
     stated = [_outermost(segment) for form in forms for segment in position.segments(form)]
-    exported: tuple[str, str] | None = None
+    # ⚠️ The value is the one the shell hands the command: a later export
+    # replaces an earlier one, and the command's own assignment replaces both.
+    exported: dict[str, str] = {}
     for segment in position.segments(call, launchers):
         words = segment[1:] if segment[:1] == ["!"] else segment
         if words[:1] == ["export"]:
             for word in words[1:]:
-                name, _equals, value = word.partition("=")
-                if exported is None and name in wanted:
-                    exported = (name, value)
+                name, equals, value = word.partition("=")
+                if equals and name in wanted:
+                    exported[name] = value
             continue
         ran = _outermost(segment)
         if not ran or not any(want and ran[:len(want)] == want for want in stated):
             continue
-        if exported is not None:
-            return exported
         for word in words:
             name, equals, value = word.partition("=")
             if not equals:
                 break
             if name in wanted:
                 return (name, value)
+        if exported:
+            return next(iter(exported.items()))
     return None
 
 
@@ -8900,6 +8902,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             stood = already(call, project=escaped, environment={})
             check(f"the escape {label} stands the refusal down", not denied(stood),
                   repr(stood)[:200])
+        # ⛔ What the call sets answers before the environment, and the value
+        # is the one the shell hands the command: the last export, replaced by
+        # the command's own assignment.
+        for label, call, environment in (
+            ("set inline to nothing beside an admitted value in the environment",
+             "A_VARIABLE= a-mirrored-command", {"A_VARIABLE": "probe: a reason"}),
+            ("set inline to an unadmitted reason beside an admitted one in the environment",
+             "A_VARIABLE='the tree changed' a-mirrored-command",
+             {"A_VARIABLE": "probe: a reason"}),
+            ("exported, then set to nothing on the command",
+             "export A_VARIABLE='probe: a reason'; A_VARIABLE= a-mirrored-command", {}),
+            ("exported twice, the last time to nothing",
+             "export A_VARIABLE='probe: a reason'; export A_VARIABLE=; a-mirrored-command", {}),
+        ):
+            check(f"the escape {label} stands nothing down",
+                  denied(already(call, project=escaped, environment=environment)))
+        stood = already("A_VARIABLE='probe: a reason given for it' a-mirrored-command",
+                        project=escaped, environment={"A_VARIABLE": "the tree changed"})
+        check("the escape set inline stands down over an unadmitted value in the environment",
+              not denied(stood), repr(stood)[:200])
         for label, call in (
             ("written after the command, as an argument",
              "a-mirrored-command A_VARIABLE='probe: a reason given for it'"),
