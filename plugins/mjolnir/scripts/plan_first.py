@@ -981,14 +981,13 @@ def plan_since(plan: save.Plan) -> tuple[Optional[datetime.datetime], str]:
     """(when the plan was last stated, None where `stated` is no time with its zone; the text).
 
     The later of `stated` and the person's confirmation that it stands (§ 24). ⛔ A `stated` that
-    does not parse with its zone is unread, never a plan read as current.
+    does not parse with its zone, and no confirmation that does, is unread, never a plan read as
+    current; a zoned confirmation over an unzoned `stated` is the person's word and is read.
     """
     stated = save.zoned_time(plan["stated"])
     confirmed = plan.get("confirmed")
     said = save.zoned_time(confirmed["said"]) if confirmed else None
-    if stated is None:
-        return None, plan["stated"]
-    if said is not None and confirmed is not None and said > stated:
+    if said is not None and confirmed is not None and (stated is None or said > stated):
         return said, confirmed["said"]
     return stated, plan["stated"]
 
@@ -1012,7 +1011,9 @@ def read_landing(root: str) -> Lander:
     def read(value: str, since: Optional[datetime.datetime]) -> Landing:
         try:
             resolved = config.load(root)
-            code = resolved.code_root
+            # The main checkout of the code root, so a tree reads the branch its checkout reads
+            # even with no remote, where the claim falls back to the branch checked out (§ 24).
+            code = plan_home(resolved.code_root, True)
             grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
             branch, tip, composed = claim._claim_base(  # noqa: SLF001 -- the claim's own base
                 code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root,
@@ -1076,6 +1077,9 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
     if confirmed:
         lines.append(f"The person said it still stands {confirmed['said']}.")
     lines.append("")
+    # What the count runs from: the statement, or the person's later word that it stands.
+    moment = ("it was stated" if confirmed is None or since[1] != confirmed["said"]
+              else "the person said it stands")
     if since[0] is None:
         lines.append(f"Step {place} names {value}. When the plan was stated, `{since[1]}`, is "
                      "not a time with its zone, so whether anything landed since is unread.")
@@ -1084,10 +1088,10 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
                      f"unread: {landing['why']}.")
     elif landing["count"] is not None:
         lines.append(f"Step {place} names {value}. {landing['count']} change(s) have landed on "
-                     f"`{landing['branch']}` since it was stated, the latest at {landing['at']}.")
+                     f"`{landing['branch']}` since {moment}, the latest at {landing['at']}.")
     else:
         lines.append(f"Step {place} names {value}. The latest landing on `{landing['branch']}` "
-                     f"is at {landing['at']}, after it was stated.")
+                     f"is at {landing['at']}, after {moment}.")
     lines += ["", f"Does the plan stated {stated} still stand?"]
     said = "<when the person answered, ISO 8601 with its zone>"
     return {
@@ -1826,12 +1830,17 @@ def _holds_unread_stale(decider: StaleDecider) -> bool:
 
 
 def _holds_confirmed(decider: StaleDecider) -> bool:
-    """A confirmation after the landing takes; a landing after the confirmation asks again."""
+    """A confirmation after the landing takes, over an unzoned `stated` too; a landing after it asks
+    again, counting from the confirmation."""
     said = "2026-12-19T10:00:00+00:00"
     over = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said), _landed(_AFTER))
     later = decider(_recorded_at(PLANTED_STATED, _STEP, confirmed=said),
                     _landed("2026-12-19T12:00:00+00:00"))
-    return over["case"] == TAKES and later["case"] == STALE
+    unzoned = decider(_recorded_at("2026-12-14", _STEP, confirmed=said), _landed(_AFTER))
+    later_asked = later["question"]
+    return (over["case"] == TAKES and later["case"] == STALE and unzoned["case"] == TAKES
+            and later_asked is not None
+            and "since the person said it stands" in later_asked["question"])
 
 
 def _commit_at(where: str, when: str, message: str) -> None:
@@ -2682,6 +2691,24 @@ def self_test() -> int:
                  in_tree["from_checkout"] and in_checkout["case"] == in_tree["case"] == STALE
                  and save.zoned_time(local_main) == save.zoned_time(_BEFORE),
                  f"{in_checkout['case']} {in_tree['case']} {local_main}")
+        lone = os.path.join(tmp, "lone")
+        subprocess.run(["git", "init", "--quiet", "--initial-branch=main", lone], check=True,
+                       capture_output=True)
+        _commit_at(lone, _BEFORE, "root, before the plan")
+        lone_config = Path(tree_world, "one", ".claude", "mjolnir.yaml").read_text()
+        os.makedirs(os.path.join(lone, ".claude"))
+        Path(lone, ".claude", "mjolnir.yaml").write_text(lone_config)
+        save.record_plan(lone, [_STEP], PLANTED_STATED, "r")
+        lone_tree = os.path.join(tmp, "lone-tree")
+        _git(lone, "worktree", "add", "--quiet", "-b", "feature/2-lone", lone_tree)
+        os.makedirs(os.path.join(lone_tree, ".claude"), exist_ok=True)
+        Path(lone_tree, ".claude", "mjolnir.yaml").write_text(lone_config)
+        _commit_at(lone_tree, _AFTER, "the tree's own work, after the plan, landed nowhere")
+        lone_checkout, lone_in_tree = from_store(lone), from_store(lone_tree)
+        suite.ok("⛔ with no remote, a tree reads the branch its checkout reads, so the tree's own "
+                 "unlanded commit after the plan is no landing",
+                 lone_checkout["case"] == lone_in_tree["case"] == TAKES,
+                 f"{lone_checkout['case']} {lone_in_tree['case']} {lone_in_tree['report']}")
         suite.ok("a plan whose every work step is finished is read as no plan, said spent; a "
                  "step owed after the work, an item open or unread, or a value step keeps it",
                  _holds_spent(_spent_real))

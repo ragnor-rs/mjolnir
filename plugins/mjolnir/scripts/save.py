@@ -1237,8 +1237,11 @@ def retire_plan(where: str, said: str, word: str, now: str) -> PlanRetired:
 def zoned_time(text: str) -> Optional[datetime.datetime]:
     """`text` as an ISO 8601 time carrying its zone, or None: a date alone, a time with no zone
     and free words are not a time a landing can be compared with (§ 24)."""
+    written = text.strip()
+    # ⚠️ A trailing `Z` is spelled out, since `fromisoformat` takes it only from Python 3.11.
+    written = written[:-1] + "+00:00" if written.endswith(("Z", "z")) else written
     try:
-        parsed = datetime.datetime.fromisoformat(text.strip())
+        parsed = datetime.datetime.fromisoformat(written)
     except ValueError:
         return None
     return parsed if parsed.tzinfo is not None else None

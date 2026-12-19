@@ -278,15 +278,18 @@ states the four cases and the question.
 
 ⛔ **The latest landing is the committer time of the tip of the remote-tracking ref of the branch
 the value's work lands on**, after that ref is fetched. The branch is the one a claim with that
-grouping value is cut from (§ 10): the composed branch where the grouping states `ref_prefix` and
-the remote holds it, the remote's default otherwise; with no remote, the local branch. A landing on
+grouping value is cut from (§ 10): the composed branch where the grouping states `ref_prefix`, the
+remote's default where it states none or where `ref_absent: default` meets a remote lacking the
+composed branch; a composed branch that cannot be read is a landing unread. With no remote, the
+branch the main checkout's claim would be cut from is read. A landing on
 the host stamps the commit with the time it landed, whatever the merge method, and a commit pushed
 directly is a landing too. A tree reads the same remote-tracking ref as the checkout whose plan it
 shows; neither the plan's own branch nor a local `main` that may stand behind the remote is read.
 An item's close time is not read, since an item can close with no landing and a landing can close
 no item. **When the plan was stated** is the later of `stated` and its confirmation, each parsed as
-an ISO 8601 time with its zone. ⛔ A `stated` that does not parse that way, or a landing that could
-not be read, is reported with why and the question is put, never read as a plan still current.
+an ISO 8601 time with its zone, a zoned confirmation standing alone where `stated` has none. ⛔ A
+plan with neither, or a landing that could not be read, is reported with why and the question is
+put, never read as a plan still current.
 
 ⛔ **A plan the person says still stands is confirmed, never restated**, by `save.py
 confirm-plan`, given when they said so with its zone. The branch's own plan file gains
