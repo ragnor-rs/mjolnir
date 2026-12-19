@@ -501,9 +501,14 @@ def plan_reading(
         said = ["No plan for this session was recorded."]
     else:
         earlier = plan["replaced"]
+        dropped = earlier["retired"] if earlier else None
+        retired = (
+            f", retired {dropped['said']} on the person's word \"{dropped['word']}\""
+            if dropped else ""
+        )
         replaced = (
             f"; it replaced a plan stated {earlier['stated']} ({len(earlier['steps'])} "
-            "step(s), under `plan.replaced`)" if earlier else ""
+            f"step(s), under `plan.replaced`){retired}" if earlier else ""
         )
         import plan_first  # noqa: PLC0415 -- the one wording of where a plan was read
 

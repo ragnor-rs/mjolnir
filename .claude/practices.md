@@ -163,6 +163,14 @@ the running change is reported under step 10, never run on a composed launch
 
 Looked up at: https://docs.gitlab.com/ci/review_apps/
 
+## A dropped record is kept as a tombstone that every reader applies as absent
+
+issue 769: save.py retire-plan keeps the plan with retired said, recorded and word; read_plan reads
+it as no plan, never unread, and a later plan keeps it under replaced
+
+Looked up at:
+https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html
+
 ## A question put to the person groups its facts, each group labelled once, the ask last and alone
 
 issue 773: the merge ask, the plan question and the try-it check ran their facts as one flat run; a

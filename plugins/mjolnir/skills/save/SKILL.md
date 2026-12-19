@@ -190,10 +190,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" remember --skills-root <skills-r
 No step of this role composes a path inside the store, and nothing in it is written by hand:
 the store's own location is the carrier's answer.
 
-This store is not step 7's artifact. The artifact carries what the next pass needs and is spent when
-the work lands; this store carries what outlives the work. The two forms have no field in common, so
-neither file is readable as the other.
-
 ## 6. The commit third
 
 The commit is entirely [`§ 6`](../../config/schema/09-s6-commit-behaviour.md#6-commit-behaviour)'s — the staging mode, the
@@ -283,8 +279,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
   file rather than rewriting what it carries.
 
 The value in the boundary field is the boundary this save was actually taken at, out of the set the
-form states. One form serves every boundary, so the field is the only thing telling a save taken
-mid-item from one taken after the work was done.
+form states.
 
 This artifact is the one
 [`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe) names. This role's own
@@ -307,7 +302,9 @@ when the person said it, read off the transcript, and never this save's own time
 session inferred is not a plan the person stated, and nothing is recorded for it. The plan is kept
 per branch: one stated for the project is recorded from the main checkout, and one for an item
 from that item's tree. What comes back names where it went and, under `replaced`, the plan it
-replaced.
+replaced. ⛔ Only the person's stated word drops a plan, never this session judging it stale, which
+it asks about; a new plan goes through `plan`. The word is recorded by `save.py retire-plan
+--standing-in <the same place> --said <when they said it> --word "<verbatim>"`.
 
 ## 8. The reply
 
@@ -334,7 +331,8 @@ Register, and the language, are
 - the commit: its staging mode and that it was **this role's** entry, what the dirty-tree reading
   found, what was staged and what was left alone, and that the scan § 6 requires ran;
 - the plan the person stated for the next session, where they stated one: its steps as recorded,
-  where it went, and the plan it replaced;
+  where it went, and the plan it replaced; and a retired plan: its steps, its date, and when and
+  on whose word;
 - the artifact: where it was written, the boundary named in it, and that reading it back held — or
   which fields it named and that they were fixed and read back; and where no store is carried, that
   nothing was written and why;
