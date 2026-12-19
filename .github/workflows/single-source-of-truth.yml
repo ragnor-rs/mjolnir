@@ -11,7 +11,7 @@ name: Single source of truth
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: every scope of the automatic token is dropped, and the
 # checkout is told not to leave it behind in the git config. Nothing here needs to

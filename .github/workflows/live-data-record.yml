@@ -15,7 +15,7 @@ name: Live data record
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind. The check runs the project's own listing command and reads a diff;
 # it reaches no store, no host and no tracker.

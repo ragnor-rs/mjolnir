@@ -2064,10 +2064,11 @@ ANSWERED_BY: dict[str, Answer] = {
         "Unstated, it does not (§ 52).",
     ),
     "try_it.target": ask(
-        "Before you are asked to verify a change by hand, should the procedure stand it up on "
-        "one of your deploy targets that is not live, run the steps itself, and hand you the "
-        "same steps with what it saw? Name the target, or say none. Unstated, nothing is stood "
-        "up and the ask says no target is configured (§ 53).",
+        "Which of your deploy targets that is not live stands a change up from its own tree? "
+        "The review drives its plan against it, and before you are asked to verify a change by "
+        "hand the procedure runs the steps on it and hands you them with what it saw. Name the "
+        "target, or say none. Unstated, nothing is stood up: the review runs no plan item that "
+        "needs a running change, and the ask says no target is configured (§ 53).",
     ),
     "try_it.services.name": ask(
         "Which services does that target stand up, and at what address does each answer, so "

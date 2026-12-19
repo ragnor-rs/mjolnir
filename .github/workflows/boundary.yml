@@ -20,7 +20,7 @@ name: Boundary
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind — and here that is the section's own rule applied to the gate that
 # holds it, not merely the house style: a run that holds the refusal on what may leave has no

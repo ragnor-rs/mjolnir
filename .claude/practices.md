@@ -155,3 +155,10 @@ issue 754: ls-remote exits 0 whenever it reached the remote, listing nothing for
 only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
+
+## A reviewer runs a change only in an environment the repository defines; with none it runs none
+
+issue 760: review step 6 reads try_it.py decide --for review; under target none a plan item needing
+the running change is reported under step 10, never run on a composed launch
+
+Looked up at: https://docs.gitlab.com/ci/review_apps/

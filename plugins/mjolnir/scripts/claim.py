@@ -547,14 +547,16 @@ def earlier_unbranched(
     loaded, stop = reader.read_or_why(str(skills_root))
     if stop or loaded is None:
         return [], None
-    record = reader.as_block(loaded.get("ordering.record"))
-    sequence = [str(one) for one in reader.as_list(record.get("sequence"))]
+    # ⛔ Each key by its own path, never the record as a block: where `private.keys` lists the
+    # record's `dir`, the reader refuses the whole block (§ 28).
+    sequence = [str(one) for one in reader.as_list(loaded.get("ordering.record.sequence"))]
     try:
         named = loaded.grouping(grouping)["name"]
-        kept_for = loaded.grouping(str(record.get("grouping") or "") or None)["name"]
+        kept_for = loaded.grouping(str(loaded.get("ordering.record.grouping") or "") or None)["name"]
     except reader.ConfigError:
         return [], "no order between the grouping's values is stated, so none was read"
-    if record.get("carrier") != "grouping" or kept_for != named or grouping_value not in sequence:
+    carrier = loaded.get("ordering.record.carrier")
+    if carrier != "grouping" or kept_for != named or grouping_value not in sequence:
         return [], "no order between the grouping's values is stated, so none was read"
     earlier = sequence[: sequence.index(grouping_value)]
     listed = _open_values(loaded, grouping)
@@ -6580,6 +6582,25 @@ def self_test() -> int:
         code, out, err = started("17", "--grouping-value", "v1")
         suite.ok("the earliest value in the order is started with nothing to stop it",
                  code == 0 and head_of("17") == main_tip, out + err)
+        private_at = ordered.index("\nprivate:\n")
+        private_end = ordered.index("\nloop_exempt:", private_at)
+        kept_private = (
+            ordered[:private_at]
+            + '\nprivate:\n  carrier: file\n  source: ".claude/mjolnir.private.yaml"\n'
+            + "  keys:\n    - ordering.record.dir\n"
+            + ordered[private_end:]
+        ).replace('\n    dir: "<a directory outside every tree>"', "", 1)
+        if '    dir: "<a directory outside every tree>"' in kept_private:
+            raise ClaimError("the fixture's record no longer states the dir the case moves out")
+        stated.write_text(kept_private.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
+        code, out, err = started("20", "--grouping-value", "v2")
+        suite.ok("⛔ a record whose `dir` the private layer resolves reads its order, never a "
+                 "refused block, and stops v2 on v1 the same way",
+                 code == 1 and "'v1'" in err and "earlier than 'v2'" in err
+                 and "--earlier-on-default" in err and "ConfigError" not in err
+                 and not published_at("20") and not (Path(trees_dir) / "20-x").exists(),
+                 out + err)
+        stated.write_text(ordered.replace(prefixed, prefixed + "    ref_absent: default\n", 1))
 
         def only_v2_open(_configuration: config.Config, _grouping: str | None) -> list[str]:
             return ["v2"]

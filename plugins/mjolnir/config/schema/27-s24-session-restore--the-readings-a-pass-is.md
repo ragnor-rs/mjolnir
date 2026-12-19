@@ -225,14 +225,34 @@ refused rather than recorded, since every reader would take it for *no plan*.
 item still owes and a question the last save left open. It shows the steps as
 stated, which branch they were stated on, and when, and it names the plan this one replaced, with
 that plan's date. The plan shown is the latest one stated
-on its branch. A save that states no plan leaves it in place, so its date is what tells the person
-whether it still stands. A step the readings show as already done — the release tagged, the branch
-rebased, a step naming one grouping value and no item whose value the tracker reads released through
-§ 3's `read_grouping_released` (`port.py --released-of`) — is shown marked *read-back done*. It is
-not dropped, and it is not restated as owed. That
+on its branch, and a save that states no plan leaves it in place. A step the readings show as
+already done — the release tagged, the branch rebased, a step naming one grouping value and no item
+whose value the tracker reads released through § 3's `read_grouping_released`
+(`port.py --released-of`) — is shown marked *read-back done*. It is not dropped, and it is not
+restated as owed. That
 marking is the role's, made against what it read; the carrier reads no step's outcome. A plan that
 could not be read is reported unread, never as no plan. With no plan recorded no line says so: the
 entry in its place is the item the ordering offers.
+
+⛔ **A plan whose work is all finished is spent, and is read as no plan.** A plan is spent where at
+least one step names an item, every step naming an item or a grouping value is finished by the rule
+[§ 12](15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated) states, and
+no step naming neither comes after the last of those. A step naming no work — *wait for the run*,
+*then the release* — is finished by no reading, since the carrier reads no step's outcome. Placed
+before or between finished work it does not hold the plan, the person's own order having put it
+ahead of work now done. Placed after the last step naming work it holds the plan current, being
+work the person still owes. An item that could not be read is not finished, so a plan resting on
+one is not spent, and nor is any plan where the grouping's values went unread. Over a spent plan
+the load's entry is the item the ordering offers, and one line names the spent plan with its date
+and branch, each item with its status. A branch whose own plan is spent reads as having none, and
+never the main checkout's, which belongs to another branch.
+
+⛔ **Spent is a reading, never a write.** The load is read-only and the bookkeeping role is the
+plan's only writer, so the start and the load each decide it from the plan and the tracker's done
+reading, through one function, and leave the file as it is. The file is the history already: the
+next plan a save records keeps the spent one beside it, as it keeps any plan it replaces. Measured
+on 2026-12-18 (#768): a plan carried out in full stayed the branch's plan, so every later start
+with nothing named put a question offering no claim for it.
 
 ⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
 read-only and enters nothing, by this section's opening rule. A project mapping no restoring role

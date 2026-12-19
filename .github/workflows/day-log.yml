@@ -22,7 +22,7 @@ name: Day log
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind. The script reads a project's own transcripts, repositories and chat
 # archive, and the suite reads none of them — every fixture it builds is its own — so a run that

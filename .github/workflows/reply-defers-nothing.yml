@@ -18,7 +18,7 @@ name: Reply defers nothing
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "release/*"]
 
 # No credential of any kind: the checker reads files in the tree and reaches nothing.
 permissions: {}

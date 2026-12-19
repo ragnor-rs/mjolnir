@@ -445,18 +445,57 @@ class StatedPlan(TypedDict):
     from_checkout: bool
     unestablished: Optional[str]
     report: list[str]
+    spent: Optional[str]
 
 
-def plan_reading(root: str | Path) -> StatedPlan:
+def plan_reading(
+    root: str | Path, finished: Optional[Callable[[str], Optional[str]]] = None,
+    values: Optional[list[str]] = None,
+    titles: Optional[Callable[[str], tuple[Optional[str], Optional[str]]]] = None,
+    skills_root: Optional[str | Path] = None,
+) -> StatedPlan:
     """The person's plan for this session, read where the bookkeeping role recorded it.
 
     ⛔ Shown as the person's statement and never as an instruction: this role is
     read-only and enters nothing (§ 24). Which steps the readings show as already
     done is the role's to mark against what it read, step by step -- this carrier
-    reads no outcome of a step and so marks none.
+    reads no outcome of a step and so marks none. ⛔ A plan whose every step naming
+    work is finished is spent and read as no plan, through the start's one reading
+    (`plan_first.spent`); `spent` carries the opening's line for it, and the file is
+    left as it is. A branch whose own plan is spent reads as having none, and never
+    falls through to the main checkout's. The tracker is read at `skills_root`, where
+    the configuration is, and the plan at `root`, which may be a code root of its own.
     """
     found = save.read_plan(str(root))
     plan = found["plan"]
+    if plan is not None and not found["unestablished"]:
+        import plan_first  # noqa: PLC0415 -- the start's one reading of a spent plan
+
+        configured = str(skills_root if skills_root is not None else root)
+        done = plan_first.spent(
+            plan["steps"],
+            values if values is not None
+            else plan_first.spent_values(plan_first.read_grouping(configured)),
+            finished or plan_first.read_finished(configured),
+            # The released reading is the live path's alone: a reading handed `finished` reads
+            # no tracker, so it reads no value released either.
+            plan_first.read_released(configured) if finished is None else None)
+        if done is not None:
+            name = plan_first.namer_from(plan_first.held_titles(
+                titles or plan_first.read_titles(configured)))
+            where = plan_first.where_stated(found["stated_on"], found["from_checkout"])
+            return {
+                "path": found["path"],
+                "plan": None,
+                "stated_on": found["stated_on"],
+                "from_checkout": found["from_checkout"],
+                "unestablished": None,
+                "report": [plan_first.spent_said(plan, where, done, name)],
+                "spent": (
+                    f"The plan you stated {plan['stated']}, on `{found['stated_on']}`, is done: "
+                    f"{plan_first.done_items(done, name)}. The next plan you state replaces it."
+                ),
+            }
     if found["unestablished"]:
         said = [f"No plan could be read: {found['unestablished']}. ⛔ Not *no plan*."]
     elif plan is None and found["path"] is None:
@@ -469,15 +508,13 @@ def plan_reading(root: str | Path) -> StatedPlan:
             f"; it replaced a plan stated {earlier['stated']} ({len(earlier['steps'])} "
             "step(s), under `plan.replaced`)" if earlier else ""
         )
-        where = (
-            f"in the main checkout, on `{found['stated_on']}`, this branch having none of its own"
-            if found["from_checkout"] else f"on `{found['stated_on']}`"
-        )
+        import plan_first  # noqa: PLC0415 -- the one wording of where a plan was read
+
+        where = plan_first.where_stated(found["stated_on"], found["from_checkout"])
         said = [
             f"A plan the person stated {plan['stated']} is recorded {where} "
-            f"({len(plan['steps'])} step(s)){replaced}. It is the latest plan stated there: "
-            "a save that states none leaves it, so its date is what says whether it still "
-            "stands. The reply's opening shows it, in the person's order "
+            f"({len(plan['steps'])} step(s)){replaced}. It is the latest plan stated there, "
+            "and not spent (§ 24). The reply's opening shows it, in the person's order "
             "and words, each step marked read-back done only where a reading shows it done "
             "-- and never carries it out (§ 24)."
         ]
@@ -488,6 +525,7 @@ def plan_reading(root: str | Path) -> StatedPlan:
         "from_checkout": found["from_checkout"],
         "unestablished": found["unestablished"],
         "report": said,
+        "spent": None,
     }
 
 
@@ -3126,6 +3164,9 @@ def brief_lines(
             ])
     entries.extend([f"A question the last save left open: {asked}"] for asked in questions)
     plan = stated["plan"]
+    if plan is None and stated["spent"]:
+        # A spent plan reads as none: one line names it, and the order's item fills the entry.
+        entries.append([stated["spent"]])
     if stated["unestablished"]:
         entries.append(["The plan you stated went unread. That is not *no plan*."])
     elif plan is not None:
@@ -3420,7 +3461,7 @@ def brief(
     plan_root = (
         configuration.skills_root if len(views) != 1 else next(iter(views.values())).code_root
     )
-    stated = plan_reading(plan_root)
+    stated = plan_reading(plan_root, skills_root=configuration.skills_root)
     everything = [one for flight in flights for one in flight["items"]]
     offered = (
         next_offered(configuration.skills_root, everything, titles=titled, orderer=orderer,
@@ -4315,7 +4356,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                 iteration({"sprint": {"current": "discoverable"}}, _ATracker(
                     {"read_current_grouping"}, fails="the carrier's route gave no reading")),
                 {"path": None, "plan": None, "stated_on": None, "from_checkout": False,
-                 "unestablished": "the carrier could not read the tree", "report": []},
+                 "unestablished": "the carrier could not read the tree", "report": [],
+                 "spent": None},
                 unordered,
             ),
         ]
@@ -4637,7 +4679,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
           repr(version["open_items"]))
     version["landed"][0]["owes"] = ["dev"]
     no_plan: StatedPlan = {"path": None, "plan": None, "stated_on": None,
-                           "from_checkout": False, "unestablished": None, "report": []}
+                           "from_checkout": False, "unestablished": None, "report": [],
+                           "spent": None}
     free_one: Offered = {"item": "78", "title": "the title of 78", "title_unread": None,
                          "passed_over": ["#65 (held back by `hands-on`)"],
                          "unchecked": None, "cut": False, "unread": None, "yielded": []}
@@ -6358,6 +6401,56 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
               not subprocess.run(["git", "-C", plan_tree, "status", "--porcelain"],
                                  capture_output=True, text=True, check=False).stdout.strip())
 
+        # ⛔ A plan whose every step naming work is finished is spent and read as no plan,
+        # through the start's one reading, and the file is left as it was (issue 768).
+        import plan_first  # noqa: PLC0415 -- the one reading of a spent plan
+
+        save.record_plan(plan_tree, ["finish #1", "then #2"], "2026-12-11T09:00:00+00:00", "now")
+        spent_file = save.plan_path(plan_tree)
+        spent_before = Path(spent_file).read_bytes() if spent_file else b""
+        spent_offered: Offered = {"item": "5", "title": "the title of 5", "title_unread": None,
+                                  "passed_over": [], "unchecked": None, "cut": False,
+                                  "unread": None, "yielded": []}
+        spent_iteration: Iteration = {"values": [], "unread": [], "why": []}
+
+        def spent_read(done: Mapping[str, str]) -> StatedPlan:
+            return plan_reading(plan_tree, finished=lambda one: done.get(one.lstrip("#")),
+                                values=[], titles=lambda one: (f"the title of {one}", None))
+
+        def holds_spent(read: Callable[[Mapping[str, str]], StatedPlan]) -> bool:
+            got = read({"1": "Done", "2": "Done"})
+            said = "\n".join(got["report"])
+            opening = "\n".join(brief_lines([], spent_iteration, got, spent_offered))
+            open_one = read({"1": "Done"})
+            return (got["plan"] is None and got["unestablished"] is None
+                    and "is spent" in said and "2026-12-11T09:00:00+00:00" in said
+                    and "`feature/31-a-branch`" in said and said.count("in `Done`") == 2
+                    and got["spent"] is not None and got["spent"] in opening
+                    and "the next item in the project's order" in opening
+                    and open_one["plan"] is not None and open_one["spent"] is None)
+
+        def kept_current(done: Mapping[str, str]) -> StatedPlan:
+            held: plan_first.SpentReading = plan_first.spent
+            setattr(plan_first, "spent", plan_first._never_spent)  # noqa: B010, SLF001
+            try:
+                return spent_read(done)
+            finally:
+                setattr(plan_first, "spent", held)  # noqa: B010
+
+        check("a reading that keeps a spent plan current is caught", not holds_spent(kept_current))
+        check("⛔ a plan whose every work step is finished reads as no plan, one line naming it "
+              "spent, and the order's item fills the opening; one item open keeps it",
+              holds_spent(spent_read))
+        check("⛔ and the plan file's bytes are unchanged by reading it spent",
+              spent_file is not None and Path(spent_file).read_bytes() == spent_before)
+        save.record_plan(plan_tree, ["release 5.7.3 to prod", "resume 5.8 by rebasing"],
+                         "2026-12-11T10:00:00+00:00", "now")
+        spent_replaced = plan_reading(plan_tree)["plan"]
+        check("⛔ and the next plan a save records keeps the spent one under `replaced`",
+              spent_replaced is not None and spent_replaced["replaced"] is not None
+              and spent_replaced["replaced"]["steps"] == ["finish #1", "then #2"],
+              repr(spent_replaced))
+
         # ⛔ A project mapping no restoring role still shows a recorded plan, and is never
         # told there is nothing to restore over one -- nor over one it could not read.
         plan_unmapped = _a_project_without_the_role(Path(planned_dir) / "unmapped")
@@ -6638,7 +6731,7 @@ def main(argv: list[str] | None = None) -> int:
     views = configuration.views
     several = len(views) != 1
     plan_root = args.skills_root if several else next(iter(views.values())).code_root
-    stated = plan_reading(plan_root)
+    stated = plan_reading(plan_root, skills_root=args.skills_root)
     if several:
         stated["report"].append(
             f"This project carries {len(views)} code roots, so the plan was read at the "
