@@ -2891,7 +2891,8 @@ def self_test() -> int:
               f"{status}: {said} {after}")
         located = plan_path(main_dir)
         with open(str(located), encoding="utf-8") as handle:
-            kept_record = config.as_block(config.as_value(json.load(handle)))
+            loaded_record: object = json.load(handle)
+        kept_record = config.as_block(config.as_value(loaded_record))
         kept_retired = config.as_block(kept_record.get("retired"))
         check("⛔ the file keeps the retired plan's steps and statement, and when, on whose word "
               "and at what clock it was retired",
@@ -2937,10 +2938,11 @@ def self_test() -> int:
         # no plan. A reader that took every `retired` file as unread would fail the arm above;
         # one that took a broken block as no plan fails this one.
         with open(str(plan_path(tree_dir)), "w", encoding="utf-8") as handle:
-            json.dump({"steps": ["s"], "stated": "t", "retired": {"said": "only"}}, handle)
-        broken = read_plan(tree_dir)
+            handle.write('{"steps": ["s"], "stated": "t", "retired": {"said": "only"}}\n')
+        half_retired = read_plan(tree_dir)
         check("⛔ a retirement record without its three texts is read as unread, never as no plan",
-              broken["unestablished"] is not None and broken["plan"] is None, repr(broken))
+              half_retired["unestablished"] is not None and half_retired["plan"] is None,
+              repr(half_retired))
         before = file_bytes(tree_dir)
         status, said = retire_cli(tree_dir, *word)
         check("and a retire over that unreadable file is refused and leaves its bytes",
