@@ -5438,8 +5438,8 @@ class Config:
         entries (`check`, `role`, `writer`) as though they stood at the top.
         """
         names = set(self.data)
-        for table in ("defaults", "lists", "required"):
-            names |= {path.split(".")[0] for path in self.facts.get(table) or {}}
+        stated = [*self.facts["defaults"], *self.facts["lists"], *self.facts["required"]]
+        names |= {path.split(".")[0] for path in stated}
         return sorted(names)
 
     def scoped(self, asked: Sequence[str]) -> Block:
@@ -5461,7 +5461,7 @@ class Config:
                 + ", which the surface declares as no facet. The facets are: "
                 + ", ".join(declared) + " (§ 7).",
             )
-        wanted = list(dict.fromkeys(asked))
+        wanted = [name for at, name in enumerate(asked) if name not in asked[:at]]
         whole = self.to_dict()
         out: Block = {
             key: whole[key]
@@ -5652,7 +5652,7 @@ def facets_named(entry: str) -> set[str]:
     An entry is about each facet whose key it quotes -- the empty host-checks line
     quotes `host.checks`, `done` and `checks_local`, and each of the three reads it.
     """
-    return set(_QUOTED_KEY.findall(entry))
+    return {found.group(1) for found in _QUOTED_KEY.finditer(entry)}
 
 
 def unscoped_reader_openings(plugin_root: str) -> list[str]:
