@@ -19,3 +19,5 @@ says so:
   implementation plan, kept again, and asked again.
 - ⛔ **A run that cannot reach a person stops here.** It states the setting as unanswerable and
   never records an answer itself; the carrier refuses a record given by the route.
+
+The reply carries the answer `read` came back with, and who gave it.

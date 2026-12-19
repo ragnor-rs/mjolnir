@@ -17,3 +17,8 @@ a meeting, what the commits were actually for — is gone. So each day is measur
 can be. A month with holes in it is wrong in one direction only, too small, which is why §4 and
 this section both fail loudly instead of shrugging: a missing daily does not make the month look
 wrong, it makes it look smaller, which is the failure nobody notices.
+
+A grid coarser than the measurement moves every entry by up to half a step, and the errors do not
+cancel. A roll-up therefore reads a little off the measured sum; that is the price of the grid,
+not a fault to chase. What it must never absorb is a missing day or a §1 cut — those are much
+larger and stay visible.

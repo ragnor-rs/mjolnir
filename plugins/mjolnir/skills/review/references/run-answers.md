@@ -1,0 +1,20 @@
+# Review: a merge state, a settle answer or a run conclusion other than the plain one, step 8
+
+A conflicting change is reported as conflicting, the base merged into the change's branch and
+pushed under step 5, and the merge state read again; no wait begins on it, and the resolution
+consumes no fix cycle, its remedy being the base rather than a finding. An uncomputed one is read
+again.
+
+Only `ended: settled` is every reached run read. A workflow named under `missing` is precondition 2
+unanswered, and a wait that `timed_out` is reported as that, never as green over the runs that were
+listed. A merge reading other than `not_conflicting` is reported as that reading, and a withheld
+wait never as nothing to wait for. A `head_moved` answer means a later push is the head, and the
+head is asked about instead. Where `settle` is unavailable, the fallback the port states is taken:
+the listing through `runs_for_ref`, compared against what `covers` reports reached, then each run
+through `conclusion` — a reached workflow with no run being precondition 2 unanswered.
+
+How a reached run concluded is the port's, never read off the conclusion word, which arrives the
+same on two of the four readings. Those two are *no answer*, and neither is a fix cycle's subject —
+a job cancelled in the queue having executed no step is the project's runner account and not the
+diff, and a run a newer one retired is answered by reading the successor the answer names. Nor is
+either of them green: the gate is not driven by waiting out a queue and calling it cleared.

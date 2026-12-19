@@ -29,3 +29,7 @@
   return is the one the pass goes on with. ⛔ An attempt is dispatched with no isolation of the
   harness's own: the tree it works in is the one its `leg` prompt names, which the cut made. A
   settling that refuses keeps the trees, and `orchestrate.py discard` removes them.
+- ⛔ The merge ask is this session's: where the run ends at it, enter the finishing role's second
+  pass here. Read
+  `orchestrate.py records --item <the item> --change <owner/repo#number> --root <the tree>` into
+  that pass, so the ask discloses every record due and names any that is absent.

@@ -1,5 +1,12 @@
 # Review: a check this pass may run locally, step 8
 
+⛔ **A mirrored check is answered by the host's run on the pushed commit, and is not run again
+locally** — before the push as much as after it: an edit, a fix or an unpushed commit is committed,
+pushed and read through the runs port's `settle`, and a local run of the same command spends a
+shared machine for an answer one push away.
+[`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run) refuses it in
+both states, and its escape admits only the reasons that section's table lists.
+
 **The static type check is read the same way**, where the project states one
 ([`§ 54`](../../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" decide` names which entries a host run

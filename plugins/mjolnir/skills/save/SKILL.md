@@ -6,6 +6,10 @@ argument-hint: "[<the boundary this save is taken at>]"
 
 # Keep the session's books
 
+⛔ A part only some runs take is in `references/`, named where it applies with its condition, and
+read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
+It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
+
 The thirds run in one order: the tracker is brought current, memory is refreshed, then the commit is
 made. The order is
 [`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)'s, and which
@@ -205,7 +209,8 @@ role adds which entry to read:
 - A commit this role would make where its own staging entry is absent is a stop. The reader refuses
   that configuration, so meeting it here means the entry was never read; say so, and choose no mode.
 - What the branch admits is asked last, with the staged paths and the branch the commit lands
-  on — the exempt verdict's destination below, where there is one. The verdicts are
+  on — the branch an exempt verdict names, where the exempt reading below gives one. The
+  verdicts are
   [`§ 6 → What a commit may contain on a given branch`](../../config/schema/09-s6-commit-behaviour.md#what-a-commit-may-contain-on-a-given-branch)'s,
   and the reply names every path left out:
 
@@ -218,36 +223,14 @@ role adds which entry to read:
   committed first and pushed only where `push` is true. Its `local` paths are committed after
   them and never pushed. The reply names every commit left unpushed, with its paths.
 
-This is the one role that acts on an exempt change
-([`§ 30`](../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and only
-where step 3 established that there is no work item in hand.
+A session holding an item does not ask whether its change is exempt: that change is in the loop
+because the item exists, and the verdict would instead name a branch off the one the claim was
+taken on. Under a project carrying a documentation class with a stated destination, two `docs/`
+paths staged mid-item answered `exempt` onto that branch. The question is step 3's first row, not
+the diff.
 
-A session holding an item does not ask: that change is in the loop because the item exists, and the
-verdict would instead name a branch off the one the claim was taken on. Under a project carrying a
-documentation class with a stated destination, two `docs/` paths staged mid-item answered `exempt`
-onto that branch. The question for this step is step 3's first row, not the diff.
-
-Where there is no item, once the staged paths are known and before the commit:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --exempt-for <the staged paths> [--of-kind <kind>]
-```
-
-- The paths handed over are the staged ones, quoted, repository-relative, and not a count of them:
-  § 30's axis is what a change is, and this role reads the verdict.
-- **`exempt`** ⇒ the change is committed to the branch the verdict names, and the reply states which
-  class and why, which makes the bypass auditable. A null destination is the integration branch,
-  not a missing value — § 30 states it is derived, and the derivation is the claim carrier's:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root>`.
-- **`through_the_loop`** ⇒ nothing changes here, and the reason is read from the verdict, which
-  names which of § 30's three it is — paths outside every class, a kind no class covers, or paths
-  covered between classes and by none of them.
-- **`ask`** ⇒ the question is asked, with the class and the kinds it would accept named, and
-  `asked_of` says who answers: a person, or this session where the project configured that.
-  Silence is not a yes ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)).
-- A refusal is a stop and never an exemption. A run handed no path, a path that is not
-  repository-relative, or a kind the surface does not publish each refuses; none of those reads as
-  *not exempt*.
+⛔ Read [`references/exempt.md`](references/exempt.md) when step 3 established no work item in
+hand, once the staged paths are known and before the commit.
 
 ## 7. The artifact, and the boundary it names
 
@@ -288,23 +271,8 @@ belongs on the change itself by
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads). A save never writes a
 verdict another role's gate reads, which is the acting this role does not do.
 
-**Where the person has stated a plan for the next session, it is recorded as a plan**, whether or
-not an artifact store is carried —
-[`§ 24 → The plan a person stated for the next session`](../../config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session):
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" plan --standing-in <the tree or checkout the plan is for> \
-  --step "<the first step, in their words>" --step "<the next>" … --stated <when they said it>
-```
-
-One `--step` per step, in the person's order and in their words, never summarised. `--stated` is
-when the person said it, read off the transcript, and never this save's own time. A plan this
-session inferred is not a plan the person stated, and nothing is recorded for it. The plan is kept
-per branch: one stated for the project is recorded from the main checkout, and one for an item
-from that item's tree. What comes back names where it went and, under `replaced`, the plan it
-replaced. ⛔ Only the person's stated word drops a plan, never this session judging it stale, which
-it asks about; a new plan goes through `plan`. The word is recorded by `save.py retire-plan
---standing-in <the same place> --said <when they said it> --word "<verbatim>"`.
+⛔ Read [`references/plan.md`](references/plan.md) when the person has stated a plan for the next
+session, or given their word dropping one — whether or not an artifact store is carried.
 
 ## 8. The reply
 

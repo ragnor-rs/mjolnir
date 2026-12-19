@@ -19,3 +19,8 @@
   outcomes, and why a failed one is not a failed deploy are
   [`§ 33`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-runs-after-a-verified-deploy-and-what-a-failed-step-leaves-standing)'s
   and are not restated here.
+
+**Step 10's reply reports every step the target runs after its verification** — its name, who
+performed it, and its outcome, or that it did not run and why: the verification not clean, or an
+earlier step that stopped the sequence. A step that failed is reported with what it left standing
+and never as a failed deploy.

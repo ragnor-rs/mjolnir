@@ -1,0 +1,17 @@
+# Finish: a run reading `settle` could not give, step 6
+
+A capability that is absent reports the fallback the port states — the listing through
+`runs_for_ref`, the reached set through `covers` and each run through `conclusion` — and a
+capability that is present and did not answer is a *failed* outcome; neither is *no run*, and a
+role says which of the three it had.
+
+The host's own conclusion word never reaches this role, by
+[`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does):
+one word arrives on two of the four readings. A reading the operation withheld is a precondition
+reported unanswered — a step count the host does not state is precondition 3, and a run it has not
+concluded is precondition 4.
+
+Two of the four readings are *no answer* and neither is a red — a job cancelled in the queue having
+started nothing, and a run a newer one retired. This role merges on neither of those, nor on a
+withheld reading: the queue is waited for, the retired run is read on the successor the answer
+names, and a precondition nothing could answer is reported as the step it was.

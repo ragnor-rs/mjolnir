@@ -8,6 +8,10 @@ claim neither landed nor held here then refuses the ordinary release of this ses
 naming the override reserved for somebody else's work. `--tree` does not cover it: that says which
 tree to remove, and the guard asks a different question.
 
+A named tree that is not there while the branch is checked out elsewhere fails the command rather
+than reading as released, by
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed).
+
 The command is re-runnable, because a half-released claim is what a failed release leaves.
 
 A tree git refuses to remove fails the command, which names the tree, git's reason and what became
