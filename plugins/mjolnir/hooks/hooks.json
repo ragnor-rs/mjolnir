@@ -121,6 +121,18 @@
             "statusMessage": "Putting the rule this tree holds into the session"
           }
         ]
+      },
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Reading how full this session's window is"
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -227,6 +239,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/check_reply_defers_nothing.py"],
             "timeout": 60,
             "statusMessage": "Holding the reply to leaving no work unfinished, and the item to its goal"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Reading how full this session's window is"
           },
           {
             "type": "command",

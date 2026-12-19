@@ -25,3 +25,6 @@
   stored, not the file's mtime, which can lag its own contents by hours.
 - **A new chat needs adding** to `evidence.chat.patterns`, or its messages go uncounted. Add exact
   names, not prefixes — a bare surname pattern pulls in every personal chat that shares it.
+- **Driving the product by hand is work**, not usage. A smoke run through a dev or staging bot is
+  a gate being executed, and git never sees it. A run through the *production* one is being a
+  user — configure that chat into `evidence.chat.exclude`.

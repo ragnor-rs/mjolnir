@@ -39,3 +39,7 @@ the writer guard sits inside the resolution, exactly as step 8's does for a stat
   bars this role from inventing.
 - **After step 8 and not before it.** A grouping marked released over items that did not move is
   a release announced for work the tracker still shows as unreleased.
+
+**Step 10's reply says whether the grouping was marked released** — marked, **refused** with the
+writer named, or **still open with the step and the address handed over**, which is the capability
+absence and not a failure. Reported beside the items' own outcome and never folded into it.

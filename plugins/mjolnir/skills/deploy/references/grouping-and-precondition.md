@@ -50,3 +50,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" \
   [`§ 11`](../../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish).
 - **A target stating `requires_role: none` has no precondition and this reads nothing**, which is a
   stated configuration, not a check that passed.
+
+**What step 10's reply reports from this:**
+
+- **the grouping this target was scoped to, and whether it was read** — never its length alone;
+  the value it was read at, and where that value came from (the tracker's own mark, or this role's
+  invocation);
+- **the precondition, where the entry states one** — the role required, and **every item short of
+  it with the role it stands in**, plus every item the answer could not place;
+- **every item the target's `excludes` left out**, with the label or type that left it out, as
+  neither held against the bar nor advanced — or, where the backlog went unread, that nothing it
+  would leave out could be found.

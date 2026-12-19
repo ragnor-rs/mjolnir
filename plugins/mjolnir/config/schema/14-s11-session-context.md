@@ -7,16 +7,19 @@ context:
     dir: "<path the branch model's teardown cannot take>"   # when carrier is file
     committed: false                                        # default
     absent_reason: "…"                                      # required when carrier is none
+  window:
+    save_at: 400000          # optional: tokens past which a session is told to save; absent reads no window
 ```
 
 The window a role runs in is **finite, and it degrades before it fills** — recall of what the role
 needs falls as unrelated tokens pile up beside it, so a longer window is a worse one. That makes the
 session's context a resource the loop spends, like a tree or an exclusive resource (§ 10), and
-spending it is the loop's business, not the harness's. The measurements, and why no threshold is
-stated here, are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends).
+spending it is the loop's business, not the harness's. The measurements are in
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends),
+and the threshold a project states is read while the window fills, below.
 
-Its rules bind everywhere and have no setting; one store is a project's fact.
+Its rules bind everywhere and have no setting; two facts are a project's: one store, and the
+threshold the window is held to.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.
@@ -115,6 +118,29 @@ author, and an unestablished fact silently omitted is the premise that gets acte
 same property for the **reply** a role writes in the session — [the reply's own
 subsection](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) — for what a person reads; here it is for what
 the next role does.
+
+### The window a session spends, read while it fills
+
+`window.save_at` is the size, in tokens, past which a session is told that a save is owed. The
+number is the project's and nowhere else: the hook that reads it carries none. Absent, no window is
+read, nothing is said, and the reader names the key as unavailable.
+
+The reading is the transcript the hook event names: its latest assistant record whose model is not
+`<synthetic>` (a synthetic record carries zero usage and is no request), summing input, cache read
+and cache creation — the window that request was sent with. It is taken after every tool call and
+at every stop, by `window.py hook`. ⛔ A transcript missing, unreadable, carrying no real request or
+a usage that is no count is said as **unread**, once per session, and never as a small window.
+
+⛔ **Past the threshold, the session and the person are told once per crossing**: the session that
+a save is owed now, at the compaction boundary
+([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
+and the person to run `/compact` or open a new session, which no hook can do itself. A reading back
+under the threshold — after a compaction — clears the crossing, so the next one is told again. It
+answers into the session and blocks nothing.
+
+This reverses the window half of ruling 79, which kept the window unbudgeted because no hook could
+read it as it filled; every assistant record carries its usage, and every hook is handed the
+transcript (ruling 90).
 
 ### The store, and when an in-tree store is safe
 

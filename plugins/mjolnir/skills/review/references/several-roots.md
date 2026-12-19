@@ -17,7 +17,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --root-for "<what the item car
 ```
 
 The runs read in step 8, the threads answered in step 7 and the record written in step 9 are that
-root's, and an item naming no root is a stop rather than the first root — a review recorded
-against the wrong repository is a verdict about a change nobody made. Where the facet's carrier is
+root's, and every runs-port call in step 8 names it, `--root <that root's name>`. An item naming
+no root is a stop rather than the first root — a review recorded against the wrong repository is a
+verdict about a change nobody made. Where the facet's carrier is
 `none` the root arrives on this role's invocation, which is § 4.7's stated absence and goes in the
 reply. The value is quoted; a title handed over unquoted arrives word-split.
