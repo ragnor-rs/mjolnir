@@ -102,6 +102,10 @@ the invocation rule under § 7: procedure, stated inside the axis it would other
 | Emphasis | Where a fact is load-bearing | As a default texture |
 | Uncertainty | Stated plainly, once | Hedging throughout |
 | Completeness | The work the turn was asked for, done — or the one question that blocks it, asked | Work the reply names and the turn does not do, a menu of scopes, or a note for later |
+| Before the reply | A line between tool calls only where the person would act differently, or believe something false, without it: a finding, a change of plan, a blocker, a longer wait than expected, a question. An update the harness asks for carries one of these, or the step now running in a phrase | A line confirming a step came back the expected way |
+
+The last row holds the text a session writes between tool calls by the test that sorts `Notes` from
+the record ([below](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)).
 
 The Completeness row is [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred) reaching this artifact, not a
 second statement of that rule; what that section does not say is that the reply is held to it by the

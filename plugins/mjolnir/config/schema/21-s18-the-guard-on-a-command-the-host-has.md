@@ -141,7 +141,10 @@ above already leaves unguarded.
 
 **`escape` is a variable's name and never a value**
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)), and what stands the refusal down is the
-variable set to one of the reasons this list admits, written as the kind, a colon and why:
+variable set to one of the reasons this list admits, written as the kind, a colon and why. The call
+setting it for the mirrored command counts as `unguarded_when_set` reads one, and the environment
+the guard runs in answers only where the call sets nothing: a hook does not run in the call's shell,
+so an inline assignment read from the environment alone stood nothing down.
 
 | Value | What it admits |
 |---|---|
