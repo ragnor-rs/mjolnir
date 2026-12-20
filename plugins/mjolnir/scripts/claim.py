@@ -2394,10 +2394,14 @@ def same_person(one: Mapping[str, object], other: Mapping[str, object]) -> bool:
     )
 
 
-def _claiming_identity(
+def claiming_identity(
     configuration: config.Config, tracker: port.Port, role: str | None
 ) -> tuple[dict[str, object] | None, str]:
-    """`(the identity the claim would write, why it is unestablished)`, in an assignee's shape."""
+    """`(the identity the claim would write, why it is unestablished)`, in an assignee's shape.
+
+    The one reading of who the person taking an item is: a start putting the person's own items
+    first (§ 12) asks it too, so the two cannot name different people.
+    """
     who, _provenance = _identity_to_assign(configuration, role)
     if who != AUTHENTICATED:
         handle = who.lstrip("@")
@@ -2482,7 +2486,7 @@ def tracker_hold(
             else:
                 people = [dict(one) for one in config.as_list(raw) if isinstance(one, dict)]
                 if people:
-                    mine, unknown = _claiming_identity(configuration, tracker, role)
+                    mine, unknown = claiming_identity(configuration, tracker, role)
                     others = [one for one in people if mine is None or not same_person(one, mine)]
                     ours = [one for one in people if mine is not None and same_person(one, mine)]
                     if mine is None:
@@ -3936,7 +3940,7 @@ def _hold_tracker_reading(suite: Suite) -> None:
         if board_config is not None:
             setattr(this_module, "_identity_to_assign", by_handle)
             try:
-                by_map, _unknown = _claiming_identity(
+                by_map, _unknown = claiming_identity(
                     board_config, _fake_tracker(whole)(board_config), None
                 )
             finally:

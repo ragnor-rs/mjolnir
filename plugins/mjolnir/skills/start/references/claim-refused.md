@@ -7,8 +7,10 @@ in under the plan question's *Take an item the person names* (`enters: named`)
 ([`§ 12`](../../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)).
 
 - **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
-  names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
-  candidate. Named: stop and report the refusal as it came back.
+  names whichever half it could not establish. Auto-picked: name it in the reply with the refusal
+  and take the next candidate — the ordering's next, or the next of the option's `then` for an item
+  the plan question offered, never that question again. Named: stop and report the refusal as it
+  came back.
 - **Refused as held on the tracker** ⇒ no ref claims the item, but the tracker reads it as somebody
   else's, as under way, as this claim's own past its first status, or could not be read, and the
   refusal names which —

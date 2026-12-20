@@ -143,7 +143,9 @@ are the configuration's; the semantics are
 - **A failure that is not a defect stops quietly**, where the project marked it so.
 - ⛔ **A predicate that could not be answered is reported as unanswered, never as passed**
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
-- **Stop means stop.** The reply states which predicates failed and what each wants.
+- **Stop means stop.** The reply states which predicates failed and what each wants. An
+  auto-picked item a predicate stops is named so and the next candidate is taken, by step 2's
+  reference.
 
 ⛔ Read [`references/yields.md`](references/yields.md) when the item carries a label whose
 `label_absent` entry states `yields`: whether it still stops the item is read there.

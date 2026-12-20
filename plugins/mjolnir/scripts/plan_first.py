@@ -52,6 +52,7 @@ import save  # noqa: E402 -- the plan's one reading, never a second one
 
 if TYPE_CHECKING:
     import config
+    import port
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -777,8 +778,12 @@ def _placed(item: Mapping[str, object]) -> str:
     return ""
 
 
-def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
+def read_members(root: str, value: str,
+                 grouping: Optional[str] = None) -> tuple[Optional[list[Member]], str]:
     """The items the tracker holds in `value` of the record's grouping, each with its route.
+
+    `grouping` names another of the project's groupings, where the value was read in one the
+    ordering record does not name (`read_current`).
 
     ⛔ An item a `carrier_routes` entry matches (§ 7) is not the loop's work, so the grouping arm
     never takes it: an item kept for the person's own hands is one the project routes so.
@@ -789,7 +794,7 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
     try:
         resolved = config.load(root)
         tracker = port.load(root)
-        grouping = config.as_text(resolved.get("ordering.record.grouping"))
+        grouping = grouping or config.as_text(resolved.get("ordering.record.grouping"))
         outcome = tracker.items_in(grouping or None, value)
         if outcome.failed or not outcome.performed:
             return None, f"the items in {value!r} could not be read: {outcome.detail}"
@@ -804,7 +809,7 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
         by_type = resolved.get("work_item.type.carrier") != "label" and any(
             entry.get("type") is not None
             for entry in config.as_blocks(resolved.get("carrier_routes")))
-        me = _identity(tracker)
+        me = _identity(resolved, tracker)
         members: list[Member] = []
         for one in items:
             number = _placed(one)
@@ -834,17 +839,17 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
     return members, "read"
 
 
-def _identity(tracker: ItemReader) -> Optional[Mapping[str, object]]:
-    """Who the tracker authenticates as, in an assignee's shape, or None where that is unread."""
-    import config  # noqa: PLC0415
+def _identity(resolved: "config.Config", tracker: "port.Port") -> Optional[Mapping[str, object]]:
+    """Who a claim taken now would write, in an assignee's shape, or None where that is unread.
 
-    if not tracker.implements("read_identity"):
-        return None
-    answered = tracker.invoke("read_identity")
-    if not answered.performed or answered.failed:
-        return None
-    held = config.as_block(config.as_value(answered.result))
-    return held or None
+    ⛔ The claim carrier's own reading -- the role-to-person map's handle where one is mapped,
+    else the identity the tracker authenticates as -- so the person's own items are the ones a
+    claim would read as theirs, never a second reading of who the person is.
+    """
+    import claim  # noqa: PLC0415 -- the one reading of who takes an item
+
+    who, _unestablished = claim.claiming_identity(resolved, tracker, None)
+    return who or None
 
 
 def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> bool:
@@ -859,42 +864,72 @@ def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> 
     return any(claim.same_person(one, me) for one in people)
 
 
-def read_current(root: str) -> tuple[list[str], str]:
+def current_grouping(groupings: Mapping[str, Mapping[str, object]],
+                     record: Optional[str]) -> tuple[Optional[str], str]:
+    """Which of the project's groupings the current value is read in, or None with why (§ 4.8).
+
+    The ordering record's grouping, else the only one, else the one grouping whose tracker marks
+    a value current (`current: discoverable`). ⛔ Of several with none or more than one marked so,
+    none is chosen: the first of them would be the guess § 4.8 forbids.
+    """
+    if record:
+        return record, "read"
+    if len(groupings) == 1:
+        return next(iter(groupings)), "read"
+    if not groupings:
+        return None, "the project plans in no grouping"
+    marked = [name for name, block in groupings.items() if block.get("current") == "discoverable"]
+    if len(marked) == 1:
+        return marked[0], "read"
+    return None, (f"the project carries {len(groupings)} groupings and "
+                  f"{'none' if not marked else len(marked)} the tracker marks a value current in, "
+                  "so none is the current one")
+
+
+def read_current(root: str) -> tuple[list[str], str, Optional[str]]:
     """The project's own grouping values, where no ordering record names any (§ 4.8, § 12).
 
-    The value the tracker marks current under `current: discoverable`, else its open values in
-    the tracker's own order. A project planning in no grouping names none.
+    In the grouping `current_grouping` reads: the value the tracker marks current under
+    `current: discoverable`, else its open values in the tracker's own order. The third element
+    names that grouping.
     """
     import config  # noqa: PLC0415
     import port  # noqa: PLC0415
 
     try:
         resolved = config.load(root)
-        if resolved.get("work_item.grouping.carrier") in (None, "none"):
-            return [], "the project plans in no grouping"
+        name, why = current_grouping(
+            resolved.groupings, config.as_text(resolved.get("ordering.record.grouping")) or None)
+        if name is None:
+            return [], why, None
+        block = resolved.grouping(name)
         tracker = port.load(root)
-        discoverable = resolved.get("work_item.grouping.current") == "discoverable"
-        listed = tracker.current_in(None) if discoverable else tracker.open_in(None)
+        discoverable = block.get("current") == "discoverable"
+        listed = tracker.current_in(name) if discoverable else tracker.open_in(name)
     except Exception as error:  # noqa: BLE001 -- a grouping unread names no value
-        return [], f"the grouping could not be read ({type(error).__name__})"
+        return [], f"the grouping could not be read ({type(error).__name__})", None
     if listed.failed or not listed.performed:
-        return [], f"the grouping's values could not be read: {listed.detail}"
+        return [], f"the grouping's values could not be read: {listed.detail}", name
     held = config.as_value(listed.result)
     if discoverable:
         value = config.as_block(held).get("name") if isinstance(held, Mapping) else held
-        return ([str(value)] if value not in (None, "") else []), "read"
+        return ([str(value)] if value not in (None, "") else []), "read", name
     block = config.as_block(held)
     return [config.as_text(one.get("name")) or str(one.get("value"))
-            for key in ("open", "unplaced") for one in config.as_blocks(block.get(key))], "read"
+            for key in ("open", "unplaced") for one in config.as_blocks(block.get(key))], \
+        "read", name
 
 
-# The project's own grouping values, or none with why, where no ordering record names any.
-Current = Callable[[str], tuple[list[str], str]]
+# The project's own grouping values, or none with why, and the grouping they are values of.
+Current = Callable[[str], tuple[list[str], str, Optional[str]]]
+# The members of a value of a named grouping, where the values were read in one.
+MembersIn = Callable[[Optional[str]], Members]
 
 
 def grouping_pool(
     root: str, named: Optional[str], values: Sequence[str], members: Members, claims: Claims,
     released: Released, current: Optional[Current] = None,
+    members_in: Optional[MembersIn] = None,
 ) -> tuple[list[str], str]:
     """What an offered pick falls through to where the ordering gave no candidates (§ 12).
 
@@ -904,14 +939,16 @@ def grouping_pool(
     for an item by its identifier.
     """
     pool = list(values)
+    grouping: Optional[str] = None
     if named is None and not pool:
-        pool, why = (current or read_current)(root)
+        pool, why, grouping = (current or read_current)(root)
         if not pool:
             return [], f"no grouping value could be read ({why})"
     value = named or next((one for one in pool if released(one) is None), None)
     if value is None:
         return [], "every grouping value reads released"
-    listed, why = members(root, value)
+    reading = members_in(grouping) if grouping is not None and members_in is not None else members
+    listed, why = reading(root, value)
     if listed is None:
         return [], f"the items of {value} could not be read ({why})"
     open_ones = [one for one in listed if one["open"] and not one["routed"]]
@@ -922,6 +959,11 @@ def grouping_pool(
         return [], f"no open item of {value} is free to claim"
     return free, (f"the open items of {value} whose claim is free, the person's own first: "
                   "the ordering gave no candidates")
+
+
+def _members_in(grouping: Optional[str]) -> Members:
+    """`read_members` in a named grouping."""
+    return lambda root, value: read_members(root, value, grouping)
 
 
 def entered(question: Optional[Question], pool: Sequence[str]) -> None:
@@ -1363,7 +1405,8 @@ def _decide(
     else:
         blank["fall_through"], blank["fall_through_from"] = grouping_pool(
             root, valued[0] if place is not None and len(valued) == 1 else None, values,
-            members or read_members, claims or read_claims, shipped, current)
+            members or read_members, claims or read_claims, shipped, current,
+            None if members is not None else _members_in)
     passed_over: list[str] = []
     if place is not None and len(valued) > 1 and not named_here:
         # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
@@ -1827,6 +1870,26 @@ def _holds_offered_enters(decider: Full, stale: "StaleDecider") -> bool:
     )
 
 
+def _holds_current_grouping(reading: Callable[[Mapping[str, Mapping[str, object]],
+                                                 Optional[str]], tuple[Optional[str], str]]
+                            ) -> bool:
+    """The grouping a current value is read in: the record's, the only one, or the one marked.
+
+    A project keeping a sprint the tracker marks current and a fix version it does not, and no
+    ordering record, reads the sprint; two marked, or none, choose neither.
+    """
+    sprint = {"current": "discoverable"}
+    version = {"current": "stated"}
+    return (
+        reading({"sprint": sprint, "fix_version": version}, None)[0] == "sprint"
+        and reading({"sprint": sprint, "fix_version": version}, "fix_version")[0] == "fix_version"
+        and reading({"grouping": version}, None)[0] == "grouping"
+        and reading({"a": sprint, "b": sprint}, None)[0] is None
+        and reading({"a": version, "b": version}, None)[0] is None
+        and reading({}, None)[0] is None
+    )
+
+
 # A start over a plan with the ordering unread, handed the members and the project's values.
 Unordered = Callable[[Grouper, Members, Claims, Current], Decision]
 
@@ -1849,12 +1912,13 @@ def _holds_unordered_pool(decider: Unordered) -> bool:
                                   *_in("4", routed=("4",))],
                         "0.1.0": _in("1"), "V1": _in("2", "6", mine=("6",))})
     claims = _claims({"9": "feature/9-x"})
-    got = decider(_grouping("0.1.0", "0.2.0"), members, claims, lambda _root: ([], "planted"))
+    got = decider(_grouping("0.1.0", "0.2.0"), members, claims,
+                  lambda _root: ([], "planted", None))
     question = got["question"]
     picked = [one for one in (question or {"options": []})["options"] if one["claims"] == "7"]
-    by_project = decider(_grouping(), members, claims, lambda _root: (["V1"], "read"))
+    by_project = decider(_grouping(), members, claims, lambda _root: (["V1"], "read", None))
     none_left = decider(_grouping("0.2.0"), _members({"0.2.0": _in("7")}), _claims({}),
-                        lambda _root: ([], "planted"))
+                        lambda _root: ([], "planted", None))
     none_picked = [one for one in (none_left["question"] or {"options": []})["options"]
                    if one["claims"] == "7"]
     return (
@@ -3000,6 +3064,26 @@ def self_test() -> int:
         suite.ok("with no ordering, a refused pick falls through to the current value's free "
                  "open items, the person's own first",
                  _holds_unordered_pool(_unordered_real))
+        suite.ok("the current value is read in the record's grouping, the only one, or the one "
+                 "the tracker marks current, and of several otherwise in none",
+                 _holds_current_grouping(current_grouping))
+
+        def first_of_several(groupings: Mapping[str, Mapping[str, object]],
+                             record: Optional[str]) -> tuple[Optional[str], str]:
+            return (record or next(iter(groupings), None)), "planted: the first"
+
+        suite.ok("the first of several groupings read as the current one is caught",
+                 not _holds_current_grouping(first_of_several),
+                 "the grouping check held the first of several")
+
+        def single_form_only(groupings: Mapping[str, Mapping[str, object]],
+                             record: Optional[str]) -> tuple[Optional[str], str]:
+            # The defect the review found: only the single form's grouping is read at all.
+            return (record or ("grouping" if "grouping" in groupings else None)), "planted"
+
+        suite.ok("a collection of groupings read as no grouping is caught",
+                 not _holds_current_grouping(single_form_only),
+                 "the grouping check held a collection read as none")
 
         def offered_as_named(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
                              members: Members) -> Decision:

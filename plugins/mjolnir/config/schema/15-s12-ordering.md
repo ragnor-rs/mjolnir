@@ -126,12 +126,15 @@ answer offered an item already in `Done`.
 ⛔ **An item the question offered and the person accepted is the start's own pick, and a refusal on
 it falls through.** Accepting an offered answer names no item: the person took the start's choice,
 so a refused take has nothing for them to settle. Such an item enters the gate and the claim
-auto-picked, as one off the ordering does: a refused take, a gate stop or a taken claim moves to the
-next candidate with no question, and the reply names each one skipped with why. The next candidate
-is the ordering's next free one, inside the plan's value where its step names one. With no ordering
-read, it is the next open item of the current grouping value — the one the plan's step names, else
-the first not read released — that no route takes and whose claim is free, the person's own items
-first, read through the port. The start asks for an item by its identifier only once none of them is
+auto-picked, and every later stop reads it as one off the ordering: a refused take, a readiness stop
+or a taken claim moves to the next candidate with no question, the reply naming each one skipped
+with why, and a finding that its work is already built stops it as it stops any auto-picked item
+(§ 42). The next candidate is the ordering's next free one, inside the plan's value where its step
+names one, and never the plan question again. With no ordering read, it is the next open item of the
+current grouping value — the one the plan's step names, else the first not read released, read in
+the ordering record's grouping, the project's only one, or the one grouping whose tracker marks a
+value current — that no route takes and whose claim is free, the person's own items first as a
+claim would read them (§ 27), read through the port. The start asks for an item by its identifier only once none of them is
 claimable. An item the person types in under *Take an item the person names* stays named, and a
 refusal on it stops and asks. This was measured on 2026-12-18 (#771): the person accepted the plan's
 next item, a sibling session claimed it in the same second, and the start asked whether to retry,
