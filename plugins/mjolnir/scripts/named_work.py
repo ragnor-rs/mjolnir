@@ -19,15 +19,17 @@ Two readers of it:
 ⛔ **A reference counts as named where any occurrence of it in the same text carries its title**,
 since a question names an item once in its text and again in a short option label, and a reply
 names it once and then by number. ⚠️ So a reference titled once and later meant as another item
-is missed; the person reading it covers that.
+is missed; the person reading it covers that. A change is read by the three forms § 8 states, and
+a refusal names each reference under the part of its naming it misses: its title, or, for a change
+whose title is present, the item it is for.
 
 Measured on 2026-12-15 over every question this repository's sessions had put: 302 of 330 named
 work by number alone, nearly all a change offered for merge by its number with no title of its
 own. The false shapes found there and by the review's critic are excluded below: a version or a
-time after an act (*finish 0.2.0*, *start 10:30*), a count after one (*start 2 agents*), and a
-colour in an option's preview. A position in a list written as an item (*item 8 is blocked by 1
-and 2*) cannot be told from a tracker's item by grammar, so it is refused, and rewording it is the
-cost.
+time after an act (*finish 0.2.0*, *start 10:30*), a count after one (*start 2 agents*, though
+never a number written with `#`), and a colour in an option's preview. A position in a list
+written as an item (*item 8 is blocked by 1 and 2*) cannot be told from a tracker's item by
+grammar, so it is refused, and the refusal tells the role to reword it.
 
 **A second reading, on the question alone: a design question carries its rejection.** The rule is
 `schema.md § The loop -> A design question carries an option rejecting every proposal, and a closed
@@ -96,13 +98,24 @@ _NOT_A_FIGURE = r"\b(?![.:]\d)"
 _BY_HASH = r"(?<![\w&/#])(?:[\w.-]+/[\w.-]+)?#(?P<hash>\d+)" + _NOT_A_FIGURE
 _BY_NOUN = rf"(?P<noun>(?i:\b{_NOUNS}))\s+#?(?P<word>\d+)" + _NOT_A_FIGURE
 _A_COUNT = re.compile(rf"\s+(?!(?i:{_JOINING})\b)[a-z]")
-_BY_VERB = rf"(?i:\b{_VERBS})\s+#?(?P<verb>\d+)" + _NOT_A_FIGURE
+_BY_VERB = rf"(?P<act>(?i:\b{_VERBS}))\s+#?(?P<verb>\d+)" + _NOT_A_FIGURE
+# A change's address on the host, the form § The loop's merge ask is required to carry. ⚠️ A closed
+# list of change-page shapes: only GitHub's `/pull/N` is measured here, and the others are the
+# shapes other forges are known to write. A shape missing leaves a reference missed, never one
+# invented, and an item's address (`/issues/N`) is no reference at all.
+_BY_ADDRESS = (r"\bhttps?://[^\s/]+(?:/[^\s/]+)*?"
+               r"/(?:pull|pulls|pull-requests|-/merge_requests)/(?P<address>\d+)(?!\d)")
 # More numbers a noun or an act governs, as in *PRs 598 and 599* or *take 580 or 582*: each is a
 # reference of its own.
 _MORE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*#?(\d+)" + _NOT_A_FIGURE)
-# The nouns that name a change rather than an item: § 8 asks a change for its title and the item
-# it is for, so one named this way is held to both.
+# The three forms that name a change rather than an item, § 8's: a change noun before the number,
+# a merge act, or the change's address on the host. A change is held to its title and to the item
+# it is for; a bare `#N` after any other word cannot be told from an item, and is held to its title.
 _CHANGE = re.compile(r"(?i)^(?:PRs?|pull\s+requests?|changes?)$")
+_MERGE_ACT = re.compile(r"(?i)^(?:merge|land)$")
+# The noun a position in a list is written with, as in *item 1 then item 2*: refused like any
+# reference, and the refusal says how to reword one.
+_LISTED = re.compile(r"(?i)^items?$")
 # A title is quoted as the tracker holds it, so an opening quote is what follows a titled
 # reference, after at most a separator; or what closes just before it, `"Title" (#7)`. A straight
 # single quote counts only after a space or a separator, so a possessive (`#7's`) is no title.
@@ -158,7 +171,7 @@ def _position_titled(text: str, at: int) -> bool:
 
 
 def _pattern(key: Optional[str]) -> re.Pattern[str]:
-    parts = [_BY_HASH, _BY_NOUN, _BY_VERB]
+    parts = [_BY_ADDRESS, _BY_HASH, _BY_NOUN, _BY_VERB]
     if key:
         parts.append(rf"\b(?P<key>{re.escape(key)}-\d+)\b")
     return re.compile("|".join(parts))
@@ -171,6 +184,7 @@ class Occurrence(NamedTuple):
     end: int
     titled: bool
     change: bool
+    listed: bool = False
 
 
 def occurrences(text: str, key: Optional[str] = None) -> list[Occurrence]:
@@ -178,17 +192,21 @@ def occurrences(text: str, key: Optional[str] = None) -> list[Occurrence]:
     plain = _CODE.sub(_blanked, text)
     found: list[Occurrence] = []
 
-    def add(one: str, start: int, end: int, change: bool) -> None:
+    def add(one: str, start: int, end: int, change: bool, listed: bool) -> None:
         titled = bool(_TITLE_AFTER.match(plain[end:]) or _TITLE_BEFORE.search(plain[:start])
                       or _position_titled(plain, start))
-        found.append(Occurrence(one, end, titled, change))
+        found.append(Occurrence(one, end, titled, change, listed))
 
     for match in _pattern(key).finditer(plain):
-        one = match.group("hash") or match.group("word") or match.group("verb") or match.group("key")
+        one = (match.group("address") or match.group("hash") or match.group("word")
+               or match.group("verb") or match.group("key"))
         if not one:
             continue
         noun = match.group("noun")
-        change = bool(noun and _CHANGE.match(noun))
+        act = match.group("act")
+        change = bool(noun and _CHANGE.match(noun) or act and _MERGE_ACT.match(act)
+                      or match.group("address"))
+        listed = bool(noun and _LISTED.match(noun))
         group = [(one, match.start(), match.end())]
         if noun or match.group("verb"):
             at = match.end()
@@ -196,36 +214,102 @@ def occurrences(text: str, key: Optional[str] = None) -> list[Occurrence]:
                 group.append((more.group(1), more.start(1), more.end()))
                 at = more.end()
         # A list after an act whose last number a noun follows is a count, *start 2 or 3 agents*.
-        if match.group("verb") and _A_COUNT.match(plain, group[-1][2]):
-            continue
+        # ⚠️ A number written with `#` is never a count: *merge #108 into main* names work.
+        if match.group("verb"):
+            last = group[-1][1] if len(group) > 1 else match.start("verb")
+            if plain[last - 1:last] != "#" and _A_COUNT.match(plain, group[-1][2]):
+                continue
         for number, start, end in group:
-            add(number, start, end, change)
+            add(number, start, end, change, listed)
     return found
 
 
-def references(text: str, key: Optional[str] = None) -> dict[str, bool]:
-    """Each work reference the text makes, in order, and whether it is named as § 8 asks.
+class Unnamed(NamedTuple):
+    """One reference a text does not name as § 8 asks, and the part of the naming it misses.
+
+    `part` is `title` where no occurrence of it carries a title, and `item` where it is a change
+    whose title is present and no other piece of work in the text is titled beside it.
+    """
+
+    identifier: str
+    part: str
+    change: bool
+    listed: bool
+
+
+def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
+    """Each reference the text makes without the naming § 8 asks of it, in first-occurrence order.
 
     `#7`, `PR 7` and `item #7` are one reference, `7`: on a host where items and changes share a
     sequence they are one number, and on one where they do not, a title tells them apart. A
-    reference counts as named where any occurrence carries a title. A change named as a change
-    counts only where the text also names, titled, another piece of work: the item it is for.
+    reference counts as titled where any occurrence carries a title. A change -- told from an item
+    by the three forms § 8 states -- counts as named only where the text also names, titled,
+    another piece of work: the item it is for.
     """
     seen = occurrences(text, key)
     titled = {one.identifier for one in seen if one.titled}
     changes = {one.identifier for one in seen if one.change}
-    found: dict[str, bool] = {}
-    for one in seen:
-        named_here = one.identifier in titled
-        if one.identifier in changes:
-            named_here = named_here and bool(titled - {one.identifier})
-        found[one.identifier] = found.get(one.identifier, False) or named_here
+    listed = {one.identifier for one in seen if one.listed}
+    found: list[Unnamed] = []
+    for identifier in dict.fromkeys(one.identifier for one in seen):
+        change = identifier in changes
+        if identifier not in titled:
+            part = "title"
+        elif change and not titled - {identifier}:
+            part = "item"
+        else:
+            continue
+        found.append(Unnamed(identifier, part, change, identifier in listed))
     return found
 
 
+def references(text: str, key: Optional[str] = None) -> dict[str, bool]:
+    """Each work reference the text makes, in order, and whether it is named as § 8 asks."""
+    missing = {one.identifier for one in unnamed(text, key)}
+    return {one.identifier: one.identifier not in missing for one in occurrences(text, key)}
+
+
 def bare(text: str, key: Optional[str] = None) -> list[str]:
-    """The references the text makes by number alone, none of their occurrences titled."""
-    return [one for one, titled in references(text, key).items() if not titled]
+    """The references the text does not name as § 8 asks: untitled, or a change with no item."""
+    return [one.identifier for one in unnamed(text, key)]
+
+
+def _shown(identifier: str) -> str:
+    return f"#{identifier}" if identifier.isdigit() else identifier
+
+
+def refusal(found: list[Unnamed], subject: str) -> str:
+    """What a refusal says about `found`: each reference under the part of its naming it misses.
+
+    `subject` is what holds the references, as in `This question`. Empty where `found` is.
+    """
+    sentences: list[str] = []
+    untitled = [one for one in found if one.part == "title"]
+    itemless = [one for one in found if one.part == "item"]
+    if untitled:
+        listed = ", ".join(_shown(one.identifier) for one in untitled)
+        sentences.append(
+            f"{subject} names work by number alone: {listed}. A person reading it cannot tell "
+            f"what is meant ({CITATION}). Put each one's title next to it, quoted as the tracker "
+            f'or host holds it -- `#7 "Its title"` -- reading it through the tracker port\'s '
+            f"`read_item` or the host, or write `({UNREAD})` where it could not be read.")
+        if any(one.change for one in untitled):
+            sentences.append(
+                'A change also names the item it is for: `PR #<n> "Its title", for #<m> "The '
+                "item's title\"`.")
+        if any(one.listed for one in untitled):
+            sentences.append(
+                "Where `item N` is a position in a list rather than a tracker's item, reword it "
+                "(`the first`, `1.`); a tracker's item is titled.")
+    if itemless:
+        listed = ", ".join(_shown(one.identifier) for one in itemless)
+        first = itemless[0].identifier
+        sentences.append(
+            f"{subject} names a change whose title is present and whose item is missing: "
+            f"{listed}. A change is named by its title and the item it is for ({CITATION}). Add "
+            f'the item beside it, titled -- `PR {_shown(first)} "Its title", for #<m> "The '
+            f"item's title\"` -- and keep the change's number and its address as they are.")
+    return " ".join(sentences)
 
 
 def title_part(title: Optional[str], why: Optional[str] = None) -> str:
@@ -357,18 +441,11 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     if not (configured if configured is not None else root is not None):
         return {}
     tool_input = _block(payload.get("tool_input"))
-    found = bare(question_text(tool_input), key if key is not None else project_key(root))
+    found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
     unrejected = missing_rejection(tool_input)
     reasons: list[str] = []
     if found:
-        listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
-        reasons.append(
-            f"This question names work by number alone: {listed}. A person reading the question "
-            f"cannot tell what they are choosing between ({CITATION}). Put each one's title next "
-            f'to it, quoted as the tracker or host holds it -- `#7 "Its title"` -- reading it '
-            f"through the tracker port's `read_item` or the host, or write `({UNREAD})` where it "
-            "could not be read."
-        )
+        reasons.append(refusal(found, "This question"))
     if unrejected:
         reasons.append(
             f"A design question carries no option rejecting every proposal: "
@@ -444,6 +521,34 @@ def _unit(surface: str, anchor: str) -> str:
     return ""
 
 
+def _listed_after(reason: str, opening: str) -> list[str]:
+    """The references a refusal lists after `opening`, up to the full stop closing the list."""
+    at = reason.find(opening)
+    if at < 0:
+        return []
+    return [one.strip() for one in reason[at + len(opening):].split(".", 1)[0].split(",")]
+
+
+def _under_title(reason: str) -> list[str]:
+    return _listed_after(reason, "names work by number alone: ")
+
+
+def _under_item(reason: str) -> list[str]:
+    return _listed_after(reason, "whose item is missing: ")
+
+
+def _names_missing_item(reason: str, identifier: str) -> bool:
+    """Whether the refusal names `#identifier` as a change missing its item, and only so."""
+    shown = f"#{identifier}"
+    return (shown in _under_item(reason) and shown not in _under_title(reason)
+            and f'PR {shown} "Its title", for #' in reason and CITATION in reason)
+
+
+def _states_change_forms(unit: str) -> bool:
+    """Whether § 8's unit states the three forms that tell a change from an item."""
+    return all(phrase in unit for phrase in ("change noun", "merge act", "address on the host"))
+
+
 def _states_rejection(unit: str) -> bool:
     """Whether the design question's unit states the rejection's mark and names this carrier."""
     return "opens with the word `None`" in unit and "named_work.py" in unit
@@ -483,6 +588,60 @@ def self_test() -> int:
     reason = _reason(answer(_payload("Take #4", "Take #9"), key=key, configured=True))
     check("the refusal names each bare reference and the rule",
           "#4" in reason and "#9" in reason and CITATION in reason, reason)
+
+    print("\nA refusal names each reference under the part of its naming it misses:")
+    change = _reason(answer(_payload("Yes", question='Check PR #108 "Title here", head 127a02c: '
+                                     "ok?"), key=key, configured=True))
+    check("a change titled with no item: named as missing its item, the admitted form shown",
+          _names_missing_item(change, "108"), change)
+    old = (f"This question names work by number alone: #108. A person reading the question "
+           f"cannot tell what they are choosing between ({CITATION}). Put each one's title next "
+           f'to it, quoted as the tracker or host holds it -- `#7 "Its title"`.')
+    check("and a planted reason asking that change for a title is not read as naming its item",
+          not _names_missing_item(old, "108"))
+    mixed = _reason(answer(_payload("Yes", question='Take #4, or check PR #108 "Title here"?'),
+                           key=key, configured=True))
+    check("a payload missing both: #4 under the title, #108 under the item, neither under the "
+          "other", _under_title(mixed) == ["#4"] and _names_missing_item(mixed, "108")
+          and "#4" not in _under_item(mixed), mixed)
+    listed = _reason(answer(_payload("Yes", question="The first item is ready; item 1 then item "
+                                     "2."), key=key, configured=True))
+    check("`item 1` is refused, and the refusal says a position in a list is reworded",
+          _under_title(listed) == ["#1", "#2"] and "reword it" in listed
+          and "`the first`" in listed, listed)
+    for label, payload in (
+        ("a change named by a merge act, titled, with no item", _payload(
+            "Yes", question='Merge #108 "Title" into main now?')),
+        ("a number written with # after an act is never a count", _payload(
+            "Yes", question="Merge #108 into main now?")),
+        ("a change named by its address, titled, with no item", _payload(
+            "Yes", question='Review the change at https://host/o/r/pull/108 "Title"?')),
+        ("an address beside a titled number, with no item", _payload(
+            "Yes", question='Check #108 "Title here" (https://host/o/r/pull/108) ok?')),
+    ):
+        said = answer(payload, key=key, configured=True)
+        check(label, _refused(said), json.dumps(said))
+    for label, payload in (
+        ("an address with its title and its item titled", _payload(
+            "Yes", question='Check #108 "Title here" (https://host/o/r/pull/108), for #100 "The '
+            'item" ok?')),
+        ("a bare #N after any other word is held to its title alone", _payload(
+            "Yes", question='Check #108 "Title here" (head 127a02c): ok?')),
+        ("an item's address is no reference", _payload(
+            "Yes", question="Read https://host/o/r/issues/108 first?")),
+    ):
+        said = answer(payload, key=key, configured=True)
+        check(label, said == {}, json.dumps(said))
+    planted_file = Path(tempfile.mkdtemp()) / "reply.md"
+    planted_file.write_text('Opened PR #108 "T".\n', encoding="utf-8")
+    printed = io.StringIO()
+    saved, sys.stdout = sys.stdout, printed
+    try:
+        code = main(["check", "--file", str(planted_file), "--root", "/nowhere"])
+    finally:
+        sys.stdout = saved
+    check("`check --file` names a change missing its item the same way, and exits 1",
+          code == 1 and _names_missing_item(printed.getvalue(), "108"), printed.getvalue())
 
     print("\nQuestions naming work by number and title, each of which must pass:")
     for label, payload in (
@@ -618,6 +777,11 @@ def self_test() -> int:
     check(f"the surface carries the subsection this carrier cites (#{ANCHOR})", bool(unit))
     check("and that subsection states the rule this carrier holds, naming this carrier",
           "number alone" in unit and "named_work.py" in unit, str(SURFACE))
+    check("and it states the three forms that tell a change from an item",
+          _states_change_forms(unit), str(SURFACE))
+    formless = surface.replace("address on the host", "page")
+    check("and a planted surface missing one of the forms is not read as stating them",
+          not _states_change_forms(_unit(formless, ANCHOR)))
     check(f"the surface carries the design question's subsection (#{DESIGN_ANCHOR})",
           bool(_unit(surface, DESIGN_ANCHOR)))
     check("and it states the rejection's mark and names this carrier as what holds it",
@@ -662,12 +826,11 @@ def main(argv: list[str]) -> int:
         except OSError as error:
             print(f"{args.file} could not be read ({error})", file=sys.stderr)
             return 2
-        found = bare(text, project_key(args.root))
+        found = unnamed(text, project_key(args.root))
         if not found:
-            print(f"Every work reference in {args.file} carries its title ({CITATION}).")
+            print(f"Every work reference in {args.file} is named as {CITATION} asks.")
             return 0
-        listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
-        print(f"Named by number alone in {args.file}: {listed} ({CITATION}).")
+        print(refusal(found, args.file))
         return 1
     parser.print_help()
     return 2
