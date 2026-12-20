@@ -2382,7 +2382,12 @@ def _names(group: list[dict[str, config.Value]]) -> str:
     return ", ".join(f"`{_named_person(one)}`" for one in group)
 
 
-def _same_person(one: Mapping[str, object], other: Mapping[str, object]) -> bool:
+def same_person(one: Mapping[str, object], other: Mapping[str, object]) -> bool:
+    """Whether two assignee shapes name one person, on any key both carry.
+
+    The one match, so a start reading whose items are the person's own (§ 12) and a claim
+    reading whose an item already is (§ 10) cannot disagree about who somebody is.
+    """
     return any(
         isinstance(one.get(key), str) and one.get(key) and one.get(key) == other.get(key)
         for key in _PERSON_KEYS
@@ -2478,8 +2483,8 @@ def tracker_hold(
                 people = [dict(one) for one in config.as_list(raw) if isinstance(one, dict)]
                 if people:
                     mine, unknown = _claiming_identity(configuration, tracker, role)
-                    others = [one for one in people if mine is None or not _same_person(one, mine)]
-                    ours = [one for one in people if mine is not None and _same_person(one, mine)]
+                    others = [one for one in people if mine is None or not same_person(one, mine)]
+                    ours = [one for one in people if mine is not None and same_person(one, mine)]
                     if mine is None:
                         found.append(
                             f"it is assigned to {_names(people)}, and whether that is the identity "
@@ -3937,7 +3942,7 @@ def _hold_tracker_reading(suite: Suite) -> None:
             finally:
                 setattr(this_module, "_identity_to_assign", kept_identity)
         suite.ok("⛔ a map's handle is this claim's own identity on a tracker that matches by id",
-                 by_map is not None and _same_person({"id": "acc-1", "name": "Me"}, by_map),
+                 by_map is not None and same_person({"id": "acc-1", "name": "Me"}, by_map),
                  repr(by_map))
 
     # ⛔ A live ref of the very name this start derives is the push's to refuse, with the true

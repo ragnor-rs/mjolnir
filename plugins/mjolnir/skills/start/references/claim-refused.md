@@ -1,5 +1,11 @@
 # Start: a refused take, the pre-filter and the name, step 4
 
+**Auto-picked** is an item the start chose: off the ordering, or an item the plan question
+offered that the person accepted (its option's `enters: auto-picked`), whose next candidate is
+the next of that option's `then`. **Named** is an item on the invocation, or one the person typed
+in under the plan question's *Take an item the person names* (`enters: named`)
+([`§ 12`](../../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)).
+
 - **Refused** ⇒ the item is taken, and the refusal already carries who holds it and since when, or
   names whichever half it could not establish. Auto-picked: go back to step 2 and take the next
   candidate. Named: stop and report the refusal as it came back.

@@ -71,6 +71,14 @@ RECORDED = "recorded"
 TAKES = "plan_takes"
 STALE = "plan_stale"
 
+# How an answer's item enters the start's gate and claim (§ 12 → An item picked from the
+# question). An item the question offered is the start's own pick, the person having accepted it:
+# a refusal, a gate stop or a taken claim on it falls through to the option's `then`. An item the
+# person types in is named, and a refusal on it stops and asks.
+AUTO_PICKED = "auto-picked"
+NAMED_PICK = "named"
+PERSON_NAMES = "Take an item the person names"
+
 # The remote a claim is published to, as `claim.py take` defaults it.
 REMOTE = "origin"
 # How long the landing's fetch may take before it reads unread, so a start never hangs on it.
@@ -147,6 +155,7 @@ class Member(TypedDict):
     item: str
     open: bool
     routed: Optional[str]
+    mine: bool
 
 
 class Grouping(TypedDict):
@@ -172,9 +181,15 @@ class Option(_OptionBase, total=False):
 
     `records` is the command the start runs on that answer before anything else, filled with
     when the person answered and, for a retire, their words; the start then reads the plan again.
+    `enters` is how the answer's item enters the gate and the claim: `auto-picked` on an option
+    that claims an item the question offered, `named` on the one taking an item the person types
+    in, and absent where nothing is claimed. `then` is, on an auto-picked option, the candidates a
+    refusal, a gate stop or a taken claim falls through to, in order (§ 12).
     """
 
     records: str
+    enters: str
+    then: list[str]
 
 
 class Landing(TypedDict):
@@ -235,6 +250,8 @@ class Decision(TypedDict):
     take_step: Optional[int]
     takeable: list[str]
     question: Optional[Question]
+    fall_through: list[str]
+    fall_through_from: str
     report: list[str]
 
 
@@ -501,7 +518,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                 "claims": first, "recommended": False,
             })
     options.append({
-        "label": "Take an item the person names", "claims": None, "recommended": False,
+        "label": PERSON_NAMES, "claims": None, "recommended": False,
     })
     options.append({
         "label": "Do other work the plan names; nothing is claimed",
@@ -787,6 +804,7 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
         by_type = resolved.get("work_item.type.carrier") != "label" and any(
             entry.get("type") is not None
             for entry in config.as_blocks(resolved.get("carrier_routes")))
+        me = _identity(tracker)
         members: list[Member] = []
         for one in items:
             number = _placed(one)
@@ -809,10 +827,117 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
             except config.ConfigError:
                 # ⛔ A route the reader refuses is still a route: the item is not the loop's.
                 routed = "a route the reader refused"
-            members.append({"item": number, "open": number in short, "routed": routed})
+            members.append({"item": number, "open": number in short, "routed": routed,
+                            "mine": _held_by(one, me)})
     except Exception as error:  # noqa: BLE001 -- members unread take nothing
         return None, f"the items in {value!r} could not be read ({type(error).__name__})"
     return members, "read"
+
+
+def _identity(tracker: ItemReader) -> Optional[Mapping[str, object]]:
+    """Who the tracker authenticates as, in an assignee's shape, or None where that is unread."""
+    import config  # noqa: PLC0415
+
+    if not tracker.implements("read_identity"):
+        return None
+    answered = tracker.invoke("read_identity")
+    if not answered.performed or answered.failed:
+        return None
+    held = config.as_block(config.as_value(answered.result))
+    return held or None
+
+
+def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> bool:
+    """Whether a listed item is assigned to `me`, through the claim carrier's one person match."""
+    import claim  # noqa: PLC0415 -- the one match of an assignee to a person
+    import config  # noqa: PLC0415
+
+    if me is None:
+        return False
+    people = [*config.as_blocks(item.get("assignees")), *config.as_blocks([item.get("assignee")])]
+    return any(claim.same_person(one, me) for one in people)
+
+
+def read_current(root: str) -> tuple[list[str], str]:
+    """The project's own grouping values, where no ordering record names any (§ 4.8, § 12).
+
+    The value the tracker marks current under `current: discoverable`, else its open values in
+    the tracker's own order. A project planning in no grouping names none.
+    """
+    import config  # noqa: PLC0415
+    import port  # noqa: PLC0415
+
+    try:
+        resolved = config.load(root)
+        if resolved.get("work_item.grouping.carrier") in (None, "none"):
+            return [], "the project plans in no grouping"
+        tracker = port.load(root)
+        discoverable = resolved.get("work_item.grouping.current") == "discoverable"
+        listed = tracker.current_in(None) if discoverable else tracker.open_in(None)
+    except Exception as error:  # noqa: BLE001 -- a grouping unread names no value
+        return [], f"the grouping could not be read ({type(error).__name__})"
+    if listed.failed or not listed.performed:
+        return [], f"the grouping's values could not be read: {listed.detail}"
+    held = config.as_value(listed.result)
+    if discoverable:
+        value = config.as_block(held).get("name") if isinstance(held, Mapping) else held
+        return ([str(value)] if value not in (None, "") else []), "read"
+    block = config.as_block(held)
+    return [config.as_text(one.get("name")) or str(one.get("value"))
+            for key in ("open", "unplaced") for one in config.as_blocks(block.get(key))], "read"
+
+
+# The project's own grouping values, or none with why, where no ordering record names any.
+Current = Callable[[str], tuple[list[str], str]]
+
+
+def grouping_pool(
+    root: str, named: Optional[str], values: Sequence[str], members: Members, claims: Claims,
+    released: Released, current: Optional[Current] = None,
+) -> tuple[list[str], str]:
+    """What an offered pick falls through to where the ordering gave no candidates (§ 12).
+
+    The open items of the current grouping value -- the one the plan's current step names, else
+    the first value not read released -- that no route takes away, the person's own first and
+    each whose claim is free. Empty, with why, where none is: only then does a refused pick ask
+    for an item by its identifier.
+    """
+    pool = list(values)
+    if named is None and not pool:
+        pool, why = (current or read_current)(root)
+        if not pool:
+            return [], f"no grouping value could be read ({why})"
+    value = named or next((one for one in pool if released(one) is None), None)
+    if value is None:
+        return [], "every grouping value reads released"
+    listed, why = members(root, value)
+    if listed is None:
+        return [], f"the items of {value} could not be read ({why})"
+    open_ones = [one for one in listed if one["open"] and not one["routed"]]
+    ordered = [one["item"] for one in open_ones if one.get("mine")] + [
+        one["item"] for one in open_ones if not one.get("mine")]
+    free, _dropped = free_only(ordered, claims(root, ordered)) if ordered else ([], [])
+    if not free:
+        return [], f"no open item of {value} is free to claim"
+    return free, (f"the open items of {value} whose claim is free, the person's own first: "
+                  "the ordering gave no candidates")
+
+
+def entered(question: Optional[Question], pool: Sequence[str]) -> None:
+    """Mark each option with how its item enters the gate and the claim (§ 12).
+
+    ⛔ An option claiming an item the question offered is the start's own pick, so it is
+    auto-picked and carries `then`: the pool without its own item. The answer taking an item the
+    person types in is named. An answer claiming nothing carries neither.
+    """
+    if question is None:
+        return
+    for one in question["options"]:
+        if one["claims"]:
+            one["enters"] = AUTO_PICKED
+            one["then"] = [other for other in pool if _bare(other) != _bare(str(one["claims"]))]
+        elif one["label"] == PERSON_NAMES:
+            one["enters"] = NAMED_PICK
 
 
 def grouping_take(
@@ -1106,7 +1231,7 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
              "claims": None, "recommended": False,
              "records": f'python3 "{save_py}" retire-plan --standing-in "{home}" '
                         f'--said "{said}" --word "<the person\'s words>"'},
-            {"label": "Take an item the person names", "claims": None, "recommended": False},
+            {"label": PERSON_NAMES, "claims": None, "recommended": False},
         ],
         "recommended_item": None, "recommended_from_step": None,
         "recommended_unchecked": False, "recommended_stopped": [], "named_not_offered": [],
@@ -1131,7 +1256,22 @@ def decide(
     gating: Optional[Gating] = None, claims: Optional[Claims] = None,
     grouper: Optional[Grouper] = None, members: Optional[Members] = None,
     finished: Optional[Finished] = None, released: Optional[Released] = None,
-    landing: Optional[Lander] = None,
+    landing: Optional[Lander] = None, current: Optional[Current] = None,
+) -> Decision:
+    """`_decide`, each option of the question it carries marked with how its item enters (§ 12)."""
+    got = _decide(root, named, reader, orderer, titles, gating, claims, grouper, members,
+                  finished, released, landing, current)
+    entered(got["question"], got["fall_through"])
+    return got
+
+
+def _decide(
+    root: str, named: Optional[str], reader: Optional[Reader] = None,
+    orderer: Optional[Orderer] = None, titles: Optional[Titler] = None,
+    gating: Optional[Gating] = None, claims: Optional[Claims] = None,
+    grouper: Optional[Grouper] = None, members: Optional[Members] = None,
+    finished: Optional[Finished] = None, released: Optional[Released] = None,
+    landing: Optional[Lander] = None, current: Optional[Current] = None,
 ) -> Decision:
     """Which of § 12's four cases a start is in, the plan read before the ordering.
 
@@ -1145,7 +1285,7 @@ def decide(
         "from_checkout": False, "unestablished": None, "candidates": [], "dropped": [],
         "candidates_named": [], "steps_named": [],
         "ordering_unread": None, "take": None, "take_step": None, "takeable": [], "question": None,
-        "report": [],
+        "fall_through": [], "fall_through_from": "", "report": [],
     }
     if named:
         blank["report"] = [
@@ -1216,6 +1356,13 @@ def decide(
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
                      for one in blank["dropped"]]
     place, named_here, valued = current_step(plan["steps"], values, candidates, done, shipped)
+    if free is not None:
+        blank["fall_through"] = list(free)
+        blank["fall_through_from"] = "the ordering's free candidates, in its order"
+    else:
+        blank["fall_through"], blank["fall_through_from"] = grouping_pool(
+            root, valued[0] if place is not None and len(valued) == 1 else None, values,
+            members or read_members, claims or read_claims, shipped, current)
     passed_over: list[str] = []
     if place is not None and len(valued) > 1 and not named_here:
         # A step naming two values -- *leave 0.2.0 for 0.3.0* -- has not said which one is the work.
@@ -1273,6 +1420,11 @@ def decide(
         confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
+        # ⛔ Inside the value: a pick refused here falls through to the next item of the value the
+        # gate admits, never to the ordering's next item outside it (§ 12).
+        blank["fall_through"] = list(takeable)
+        blank["fall_through_from"] = (f"the free candidates the ordering offers in {value} that "
+                                      "the readiness list admits")
         if take is not None:
             since = plan_since(plan)
             landed = (landing or read_landing(root))(value, since[0])
@@ -1636,9 +1788,83 @@ def _members(by_value: dict[str, list[Member]], asked: Optional[list[str]] = Non
     return members
 
 
-def _in(*items: str, routed: tuple[str, ...] = ()) -> list[Member]:
-    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None}
-            for one in items]
+def _in(*items: str, routed: tuple[str, ...] = (), mine: tuple[str, ...] = ()) -> list[Member]:
+    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None,
+             "mine": one in mine} for one in items]
+
+
+def _holds_offered_enters(decider: Full, stale: "StaleDecider") -> bool:
+    """An item the question offers enters auto-picked, falling through; a typed one is named.
+
+    The defect measured on 2026-12-18 (#771): the person accepted the plan's next item, its take
+    was refused by a sibling claiming it in the same second, and the start stopped and asked
+    instead of taking the next candidate.
+    """
+    got = decider(_recorded("then #5"), _ordering_of(["5", "12", "30"]),
+                  _claims({"30": "feature/30-x"}), _grouping(), _members({}))
+    question = got["question"]
+    if question is None:
+        return False
+    by_claim = {one["claims"]: one for one in question["options"] if one["claims"]}
+    typed = [one for one in question["options"] if one["label"] == PERSON_NAMES]
+    rest = [one for one in question["options"]
+            if not one["claims"] and one["label"] != PERSON_NAMES]
+    held_stale = stale(_recorded(_STEP, "cut 0.2.0 and switch to 0.3.0"), _landed(_AFTER))
+    stands = (held_stale["question"] or {"options": []})["options"]
+    stale_typed = [one for one in stands if one["label"] == PERSON_NAMES]
+    return (
+        set(by_claim) == {"5"}
+        and by_claim["5"].get("enters") == AUTO_PICKED and by_claim["5"].get("then") == ["12"]
+        and len(typed) == 1 and typed[0].get("enters") == NAMED_PICK and "then" not in typed[0]
+        and rest and all("enters" not in one and "then" not in one for one in rest)
+        and got["fall_through"] == ["5", "12"]
+        # The value arm: the pick is the value's, and a refusal stays inside the value.
+        and held_stale["case"] == STALE and bool(stands)
+        and stands[0].get("enters") == AUTO_PICKED and stands[0].get("then") == []
+        and held_stale["fall_through"] == ["12"]
+        and len(stale_typed) == 1 and stale_typed[0].get("enters") == NAMED_PICK
+    )
+
+
+# A start over a plan with the ordering unread, handed the members and the project's values.
+Unordered = Callable[[Grouper, Members, Claims, Current], Decision]
+
+
+def _unordered_real(grouper: Grouper, members: Members, claims: Claims,
+                    current: Current) -> Decision:
+    return decide("/nowhere", None, _recorded("take #7 next"), _ordering_of(None),
+                  titles=_titles, claims=claims, grouper=grouper, members=members,
+                  released=lambda value: "reads released" if value == "0.1.0" else None,
+                  landing=_landed(_BEFORE), current=current)
+
+
+def _holds_unordered_pool(decider: Unordered) -> bool:
+    """With no ordering, a refused pick falls through to the current value's free open items.
+
+    The person's own first, a routed or claimed one never, and a released value passed over;
+    with no record naming a value, the project's own current value is read.
+    """
+    members = _members({"0.2.0": [*_in("3", "8", "7", "9", mine=("8", "9")),
+                                  *_in("4", routed=("4",))],
+                        "0.1.0": _in("1"), "V1": _in("2", "6", mine=("6",))})
+    claims = _claims({"9": "feature/9-x"})
+    got = decider(_grouping("0.1.0", "0.2.0"), members, claims, lambda _root: ([], "planted"))
+    question = got["question"]
+    picked = [one for one in (question or {"options": []})["options"] if one["claims"] == "7"]
+    by_project = decider(_grouping(), members, claims, lambda _root: (["V1"], "read"))
+    none_left = decider(_grouping("0.2.0"), _members({"0.2.0": _in("7")}), _claims({}),
+                        lambda _root: ([], "planted"))
+    none_picked = [one for one in (none_left["question"] or {"options": []})["options"]
+                   if one["claims"] == "7"]
+    return (
+        got["fall_through"] == ["8", "3", "7"]
+        and len(picked) == 1 and picked[0].get("enters") == AUTO_PICKED
+        and picked[0].get("then") == ["8", "3"]
+        and "0.2.0" in got["fall_through_from"]
+        and by_project["fall_through"] == ["6", "2"]
+        # Only once nothing else is claimable does a refused pick ask for an item by number.
+        and len(none_picked) == 1 and none_picked[0].get("then") == []
+    )
 
 
 def _holds_claimed_dropped(decider: Full) -> bool:
@@ -2767,6 +2993,88 @@ def self_test() -> int:
                               lambda _value: "reads released") == (1, ["12"], ["0.2.0"]))
         suite.ok("a claimed candidate is dropped, named with its ref, and never offered",
                  _holds_claimed_dropped(_full_real))
+        suite.ok("an item the question offers enters auto-picked with the candidates it falls "
+                 "through to, and an item the person types in enters named",
+                 _holds_offered_enters(_full_real, _stale_real))
+        suite.ok("with no ordering, a refused pick falls through to the current value's free "
+                 "open items, the person's own first",
+                 _holds_unordered_pool(_unordered_real))
+
+        def offered_as_named(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
+                             members: Members) -> Decision:
+            got = _full_real(reader, orderer, claims, grouper, members)
+            for one in (got["question"] or {"options": []})["options"]:
+                if one["claims"]:
+                    one["enters"] = NAMED_PICK
+            return got
+
+        def stale_as_named(reader: Reader, landing: Lander) -> Decision:
+            got = _stale_real(reader, landing)
+            for one in (got["question"] or {"options": []})["options"]:
+                if one["claims"]:
+                    one["enters"] = NAMED_PICK
+            return got
+
+        suite.ok("an offered pick made to stop on a refused take, entering as named, is caught",
+                 not _holds_offered_enters(offered_as_named, _stale_real)
+                 and not _holds_offered_enters(_full_real, stale_as_named),
+                 "the entry check held an offered pick that stops and asks")
+
+        def nothing_to_fall_to(reader: Reader, orderer: Orderer, claims: Claims,
+                               grouper: Grouper, members: Members) -> Decision:
+            got = _full_real(reader, orderer, claims, grouper, members)
+            for one in (got["question"] or {"options": []})["options"]:
+                if one["claims"]:
+                    one["then"] = []
+            return got
+
+        suite.ok("an offered pick with no candidate to fall through to is caught",
+                 not _holds_offered_enters(nothing_to_fall_to, _stale_real),
+                 "the entry check held a pick that falls through to nothing")
+
+        def typed_as_offered(reader: Reader, orderer: Orderer, claims: Claims,
+                             grouper: Grouper, members: Members) -> Decision:
+            got = _full_real(reader, orderer, claims, grouper, members)
+            for one in (got["question"] or {"options": []})["options"]:
+                if one["label"] == PERSON_NAMES:
+                    one["enters"] = AUTO_PICKED
+            return got
+
+        suite.ok("an item the person types in treated as auto-picked is caught",
+                 not _holds_offered_enters(typed_as_offered, _stale_real),
+                 "the entry check held a typed item that falls through")
+
+        def mine_last(grouper: Grouper, members: Members, claims: Claims,
+                      current: Current) -> Decision:
+            def unmarked(root: str, value: str) -> tuple[Optional[list[Member]], str]:
+                listed, why = members(root, value)
+                return ([{**one, "mine": False} for one in listed] if listed is not None
+                        else None), why
+            return _unordered_real(grouper, unmarked, claims, current)
+
+        suite.ok("a pool that does not put the person's own items first is caught",
+                 not _holds_unordered_pool(mine_last),
+                 "the pool check held a pool read without the person's own first")
+
+        def claimed_kept(grouper: Grouper, members: Members, claims: Claims,
+                         current: Current) -> Decision:
+            return _unordered_real(grouper, members, _claims({}), current)
+
+        suite.ok("a pool keeping a claimed item is caught",
+                 not _holds_unordered_pool(claimed_kept),
+                 "the pool check held a pool with a claimed item")
+
+        def asks_at_once(grouper: Grouper, members: Members, claims: Claims,
+                         current: Current) -> Decision:
+            got = _unordered_real(grouper, members, claims, current)
+            got["fall_through"] = []
+            entered(got["question"], [])
+            return got
+
+        suite.ok("with no ordering, a refused pick that asks for an item by number though the "
+                 "value holds a free one is caught",
+                 not _holds_unordered_pool(asks_at_once),
+                 "the pool check held a start that asked with an item claimable")
         suite.ok("a step naming the grouping takes its first free candidate, quoting the step",
                  _holds_grouping_takes(_full_real))
         suite.ok("a step whose value has no free item offers nothing outside it, naming each "
