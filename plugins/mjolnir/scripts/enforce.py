@@ -2921,11 +2921,12 @@ def _shipped_lines(probe: Callable[[str], list[str]]) -> list[str]:
 
 def _sentences(text: str) -> list[str]:
     """Every sentence of `text`, paragraph by paragraph, its whitespace folded."""
-    return [
-        sentence
-        for paragraph in re.split(r"\n\s*\n", text)
-        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
-    ]
+    found: list[str] = []
+    paragraphs: list[str] = re.split(r"\n\s*\n", text)
+    for paragraph in paragraphs:
+        sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+        found.extend(sentences)
+    return found
 
 
 def _unnegated(sentence: str, act: re.Match[str]) -> bool:
@@ -6669,11 +6670,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               printed)
         check("⛔ and the claiming route beside them, a pattern-form `claimed_by` as its pattern",
               "claimed through: a call matching `a-claiming-command`" in printed, printed)
-        listed = _a_config([_a_resource(cap=1, probe="a-command", probe_prints="holders",
+        routed = _a_config([_a_resource(cap=1, probe="a-command", probe_prints="holders",
                                         claimed_by=[{"command": "./a-wrapper",
                                                      "args_match": "^up"},
                                                     {"command": "a-deploy"}])])
-        printed, _ = held_report(listed, now=1000.0, store=fresh("held-route-list"),
+        printed, _ = held_report(routed, now=1000.0, store=fresh("held-route-list"),
                                  probe=naming)
         check("⛔ a list-form `claimed_by` names each command with its argument pattern, beside "
               "the probe's holders",
@@ -7635,9 +7636,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             check(f"the conforming {prose[:40]!r} stays green", not composed_launches(prose),
                   repr(composed_launches(prose)))
-        launched = composed_launch_lines()
+        launch_lines = composed_launch_lines()
         check("the shipped skills and references stand nothing up under `none`",
-              not launched, "; ".join(launched)[:300])
+              not launch_lines, "; ".join(launch_lines)[:300])
 
         out.append("")
         out.append("No skill stops or starts what an exclusive resource covers outside a "
@@ -7660,9 +7661,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             check(f"the conforming {prose[:40]!r} stays green", not unclaimed_acts(prose),
                   repr(unclaimed_acts(prose)))
-        unclaimed = unclaimed_act_lines()
+        unclaimed_lines = unclaimed_act_lines()
         check("the shipped skills and references stop or start nothing a resource covers "
-              "outside a claiming call", not unclaimed, "; ".join(unclaimed)[:300])
+              "outside a claiming call", not unclaimed_lines, "; ".join(unclaimed_lines)[:300])
 
         out.append("")
         out.append("A local merge into a held branch is held to the change it lands:")

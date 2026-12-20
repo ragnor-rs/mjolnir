@@ -6171,26 +6171,25 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _two = _bare_world(stack)
-        pairs, unread, why = resources_listed(
+        lp, lu, lw = resources_listed(
             one, "printf 'served\\tstack-a\\n/abs/tree\\tstack-b\\n\\n'", 5)
         suite.ok("a listing names each tree with its resource, a relative path read against the "
                  "main checkout",
-                 why is None and not unread and pairs == [
+                 lw is None and not lu and lp == [
                      (os.path.realpath(os.path.join(one, "served")), "stack-a"),
-                     (os.path.realpath("/abs/tree"), "stack-b")], str(pairs))
-        pairs, unread, why = resources_listed(one, "printf 'no tab here\\nt\\tstack-a\\n'", 5)
+                     (os.path.realpath("/abs/tree"), "stack-b")], str(lp))
+        lp, lu, lw = resources_listed(one, "printf 'no tab here\\nt\\tstack-a\\n'", 5)
         suite.ok("a line naming no tree is returned unread, beside the lines that read",
-                 why is None and unread == ["no tab here"] and len(pairs) == 1,
-                 f"{pairs} {unread}")
-        pairs, unread, why = resources_listed(
+                 lw is None and lu == ["no tab here"] and len(lp) == 1, f"{lp} {lu}")
+        lp, lu, lw = resources_listed(
             one, "printf 't\\tstack-a\\n'; echo gone >&2; exit 2", 5)
         suite.ok("⛔ a listing that fails is unanswered, never nothing running",
-                 not pairs and why is not None and "exited 2" in why and "gone" in why, str(why))
-        pairs, unread, why = resources_listed(one, "a-command-nothing-provides", 5)
-        suite.ok("⛔ and so is one that cannot run", not pairs and why is not None, str(why))
-        pairs, unread, why = resources_listed(one, "sleep 5", 1)
+                 not lp and lw is not None and "exited 2" in lw and "gone" in lw, str(lw))
+        lp, lu, lw = resources_listed(one, "a-command-nothing-provides", 5)
+        suite.ok("⛔ and so is one that cannot run", not lp and lw is not None, str(lw))
+        lp, lu, lw = resources_listed(one, "sleep 5", 1)
         suite.ok("⛔ and one that does not answer in its bound",
-                 not pairs and why is not None and "did not finish in 1s" in why, str(why))
+                 not lp and lw is not None and "did not finish in 1s" in lw, str(lw))
 
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)

@@ -142,12 +142,12 @@ target the try-it carrier starts for the check is that state, and stays up as ab
 ⛔ **A step the session is refused is handed to the person on its own, before the check, and is
 never part of the check's question.** The role names the step, why it is needed and how to confirm
 it, and asks once. ⛔ A step that would start something a § 10 exclusive resource covers is handed
-over as the project's claiming call — each `claimed_by` route, with the probe's current holders, as
-`enforce.py held` prints them — and never as a bare command, by
-[§ 10](13-s10-branch-model.md#what-a-role-may-do-to-what-an-exclusive-resource-covers): a start the
-person runs outside that call takes no place, and the queue does not see it. It then reads the result back itself, and only a reading showing the change as it
-was found lets the check be put, once. A reading showing the step not done puts the step again, not
-the check.
+over as the project's claiming call — each `claimed_by` route, with the probe's current holders,
+as `enforce.py held` prints them — and never as a bare command, by
+[§ 10](13-s10-branch-model.md#what-a-role-may-do-to-what-an-exclusive-resource-covers): a start
+the person runs outside that call takes no place, and the queue does not see it. The role then
+reads the result back itself, and only a reading showing the change as it was found lets the check
+be put, once. A reading showing the step not done puts the step again, not the check.
 
 The enforcement carrier holds the shipped text, not a question composed at run time: a skill
 sentence folding a setup step into a person-answered check's question reddens its suite, and so does
