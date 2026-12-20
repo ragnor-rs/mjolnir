@@ -5119,6 +5119,37 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   with it, and the agent's context states no effort, so whether that half was applied could not
   be read from inside the agent. The head alias of the order is on the dispatch tool's own list
   of models in that build.
+- **Implement's edits coded on Sonnet against Opus, measured** (#796), on 2026-12-21, Claude Code
+  2.1.326. Each of #771, #772 and #794 was coded twice in a detached tree at the parent of its
+  landing commit, from the implementation plan kept for it in the research store and its body:
+  once by `claude -p --model sonnet --effort medium`, once by `--model opus --effort medium`. Each
+  arm ran the 75 commands `host.checks` mirrors in its tree. A check red there and green at the
+  base was a CI red, and its output went back to the same session. Then one headless reviewer on
+  Opus at `medium`, the same for both arms and holding only `Read`, `Grep` and `Glob`, listed
+  findings with a probe each. A finding counted only where its probe reproduced it (§ 45), and the
+  counted findings went back to the session. That loop ran until a review counted none, at most
+  three passes. Tokens are the coding session's, summed from the harness's usage report: total
+  with cache reads, output alone, and the price the report computes at API rates.
+
+  | item | model, effort | findings reproduced | CI reds | review passes | tokens total / output | at API rates |
+  |---|---|---|---|---|---|---|
+  | #771 | sonnet, medium | 2 | 1 | 2, clean | 8.94M / 60k | $2.55 |
+  | #771 | opus, medium | 1 | 1 | 2, clean | 12.56M / 93k | $7.19 |
+  | #772 | sonnet, medium | 4 | 3 | 3, **never clean** | 23.03M / 186k | $6.91 |
+  | #772 | opus, medium | 0 | 1 | 1, clean | 8.62M / 75k | $4.97 |
+  | #794 | sonnet, medium | 2 | 1 | 3, clean | 7.21M / 68k | $2.43 |
+  | #794 | opus, medium | 2 | 1 | 3, clean | 16.46M / 119k | $8.88 |
+  | total | sonnet | 8 | 5 | 8 | 39.18M / 314k | $11.89 |
+  | total | opus | 3 | 3 | 6 | 37.65M / 287k | $21.04 |
+
+  Sonnet cost 57% of Opus at API rates. It left 8 reproduced findings against 3, and 5 CI reds
+  against 3. One of its three items never reached a clean review. On #772 it spent more tokens
+  than Opus did, and the extra went on rework. **No gain for the lower level was measured, so no
+  default changes**: implement's edits stay `inherit` where a project states nothing, and a project
+  that wants the saving states `part: edits` and takes the rework this table shows. Not
+  established: four of the 75 checks need an open pull request and read red at every base, so a
+  red in those was invisible; the reviewer was one headless reader rather than the reviewing
+  role's dispatched critic; and three items are too few to separate the models on any one count.
 - **Not measured:** a dispatch's effort as the agent ran it; a body drafted at `opus` and `high`
   against one drafted on the top family; the question before a dispatch on a higher family put in
   a live session, and an answer handed back across its later dispatches; and anything on claude.ai

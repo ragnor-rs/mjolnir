@@ -48,7 +48,7 @@ The shared opening and reply rules are
 subsection *What every role does before it acts, and how it reports*.
 
 ⛔ Read [`references/levels.md`](references/levels.md) when a `levels.stated` entry raises this
-role.
+role, or names its `edits` part.
 
 ⛔ Read [`references/pipeline-leg.md`](references/pipeline-leg.md) when this role runs as a leg of
 § 50's pipeline, before it dispatches any agent or asks any question.

@@ -51,14 +51,24 @@ levels:
   stated:
     role:   "<a role's key>"
     agent:  "<an agent the toolkit ships>"
+    part:   edits
     model:  "<`strongest`, `inherit`, a model alias, or a model's full name>"
     effort: inherit | low | medium | high | xhigh | max
 ```
 
+**An entry may name a part of a role**, with `part`, and states that part's level apart from the
+role's. One part exists: `edits` of `implement`, the work the role table under *What a role does
+with its level* puts in the agent — the edits in the item's tree and the local runs that drive
+them. The part reads the role's level, and the part's entry takes precedence for each half it
+states. An entry naming the part never moves the role as a whole, and the role's own entry still
+governs everything the session keeps. Where no entry names the part, it is the role's level and
+nothing more, so a project stating nothing for it dispatches nothing for it.
+
 ⛔ **The reader refuses at load** an entry naming neither a `role` nor an `agent`, or both; an
 `agent` the toolkit does not ship, or a `role` that is no role's key; an entry stating neither a
-`model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; and
-one role or one agent stated twice.
+`model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; a
+`part` on an agent, on a role that has no parts, or naming a part the role does not have; and one
+role, one agent or one part of a role stated twice.
 
 ### A model is named by its family, and what `strongest` reads
 
@@ -72,7 +82,7 @@ first.
 |---|---|
 | of that family | held |
 | of a family lower in the order | below, and the role composes in an agent dispatched on that family, as stated under the next heading but one |
-| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg stated at that alias is dispatched on it: an agent's row is the toolkit's stated lowering, and an entry the project's |
+| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg stated at that alias is dispatched on it: an agent's row is the toolkit's stated lowering, and an entry the project's. So is a part of a role an entry states at that alias, the one lowering a role's own check dispatches |
 | of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model, which a stated alias lists as not applied. A family newer than the order is used as it is, with no edit to the toolkit |
 
 A project may state `strongest`, which reads the order's head and is otherwise the same table: a
@@ -127,6 +137,13 @@ session's. The `report` says which of the first two it was: a session of an unra
 model nobody read is never dispatched away from. So a session on the stated family short of the
 effort alone dispatches carrying the effort alone.
 
+⛔ **The one exception is a part of a role a project states lower than the session**, which
+implement's edits alone can be. `check --role implement --part edits` dispatches where the session
+is above a half the part's entry states, and the dispatch carries every half that entry states,
+so the edits run at the stated level and not at the session's. A model nobody read is still never
+named. No other role's check dispatches a lowering: a role or a whole-role entry stated below the
+session is held by the session, as above.
+
 ⛔ **No role asks the person to change the session's model or effort.** The person's direction on
 2026-12-15: a level is raised by launching an agent at it, never by moving the window the person is
 working in. A role does not change the session either.
@@ -178,7 +195,7 @@ reads and drafts, the session asks and writes.
 | role, by key | the composing agent, dispatched at the level | the session keeps |
 |---|---|---|
 | `file` | in two stages with the person's confirmation and the session's searches between them: first the split of the request into units, then, once per confirmed unit, the duplicate judgement on the candidates the searches returned, the relationships, and the title and body, each returned as drafts | asking for the request, every confirmation and every question of the role, the searches and every write to the tracker, and the report |
-| `implement` | the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)) | every question, the ledger's and the critics' dispatches, and every write to the tracker or the host |
+| `implement` | the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)). This is the `edits` part, dispatched at a level the project states for it below the session's too | every question, the ledger's and the critics' dispatches, and every write to the tracker or the host |
 | `review` | reading the change and its conversation, the findings, and the fixes in the change's tree | every thread answered on the host, every push, every question, and the record of who verified what |
 | any other role | the text the role writes — a report, a body, an entry, a changelog — drafted from what the session read | every carrier that writes outside the tree, every commit and push, and every question |
 
@@ -234,7 +251,7 @@ one ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establis
 | Operation | What it does | Exits |
 |---|---|---|
 | `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
-| `check` | reads the session against one role's level, and prints the dispatch the role composes in where it falls short, or the question put first | 0, 3, 4 and 5, as the table above |
+| `check` | reads the session against one role's level, or one part's with `--part`, and prints the dispatch the role composes in where it falls short, or where a part is stated lower, or the question put first | 0, 3, 4 and 5, as the table above |
 | `dispatch` | prints the arguments a dispatch of one agent or leg carries, or the question put first | 0 and 5 |
 
 Every operation exits 2 where the configuration could not be read or the command line was refused,
