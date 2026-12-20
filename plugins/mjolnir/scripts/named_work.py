@@ -2,9 +2,10 @@
 """Hold what a role puts to the person to naming work by its number and its title.
 
 The rule is `schema.md § 8 -> What a reply says below the opening, and where the rest goes`: an
-item, a change or a branch put to the person is never named by its number alone. It is cited and
-not restated here. What this module adds is the grammar that finds a bare reference, which the
-surface does not carry, stated at the functions that use it.
+item, a change or a branch put to the person is never named by its number alone, and the forms
+that tell a change from an item are stated there too. Both are cited and not restated here. What
+this module adds is the grammar that reads those forms in prose, which the surface does not carry,
+stated at the functions that use it.
 
 Two readers of it:
 
@@ -108,9 +109,8 @@ _BY_ADDRESS = (r"\bhttps?://[^\s/]+(?:/[^\s/]+)*?"
 # More numbers a noun or an act governs, as in *PRs 598 and 599* or *take 580 or 582*: each is a
 # reference of its own.
 _MORE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*#?(\d+)" + _NOT_A_FIGURE)
-# The three forms that name a change rather than an item, § 8's: a change noun before the number,
-# a merge act, or the change's address on the host. A change is held to its title and to the item
-# it is for; a bare `#N` after any other word cannot be told from an item, and is held to its title.
+# What tells a change from an item is § 8's (CITATION), cited and not restated: these are the
+# nouns, the acts and, above, the address shapes that read its forms in prose.
 _CHANGE = re.compile(r"(?i)^(?:PRs?|pull\s+requests?|changes?)$")
 _MERGE_ACT = re.compile(r"(?i)^(?:merge|land)$")
 # The noun a position in a list is written with, as in *item 1 then item 2*: refused like any
@@ -308,11 +308,16 @@ def refusal(found: list[Unnamed], subject: str) -> str:
     if itemless:
         listed = ", ".join(_shown(one.identifier) for one in itemless)
         first = itemless[0].identifier
+        # ⚠️ Where an untitled reference stands beside the change, it may be the item it is for:
+        # the item is then present and only its title is missing, which no grammar tells apart.
+        state, repair = (("missing or untitled", "Add the item beside it, titled, or title it "
+                          "where it is already named")
+                         if untitled else ("missing", "Add the item beside it, titled"))
         sentences.append(
-            f"{subject} names a change whose title is present and whose item is missing: "
-            f"{listed}. A change is named by its title and the item it is for ({CITATION}). Add "
-            f'the item beside it, titled -- `PR {_shown(first)} "Its title", for #<m> "The '
-            f"item's title\"` -- and keep the change's number and its address as they are.")
+            f"{subject} names a change whose title is present and whose item is {state}: "
+            f"{listed}. A change is named by its title and the item it is for ({CITATION}). "
+            f'{repair} -- `PR {_shown(first)} "Its title", for #<m> "The item\'s title"` -- and '
+            "keep the change's number and its address as they are.")
     return " ".join(sentences)
 
 
@@ -332,7 +337,10 @@ def named(identifier: str, title: Optional[str], why: Optional[str] = None) -> s
 def titled_text(text: str, title_of: Callable[[str], str], key: Optional[str] = None) -> str:
     """`text` with `title_of(identifier)` written after every place it names work untitled.
 
-    The grammar is the one `bare` reads, so text this returns is text `bare` finds nothing in.
+    The grammar is the one `bare` reads, so `bare` finds no reference in what this returns that is
+    missing its title. ⚠️ A change it titles still needs the item it is for, which no title of the
+    change's own supplies: `Merge 5 now` comes back as `Merge 5 "T" now`, and `bare` still names
+    `5` until the text titles another piece of work beside it.
     """
     said = text
     for one in reversed(occurrences(text, key)):
@@ -538,7 +546,8 @@ def _under_title(reason: str) -> list[str]:
 
 
 def _under_item(reason: str) -> list[str]:
-    return _listed_after(reason, "whose item is missing: ")
+    return (_listed_after(reason, "whose item is missing: ")
+            or _listed_after(reason, "whose item is missing or untitled: "))
 
 
 def _names_missing_item(reason: str, identifier: str) -> bool:
@@ -608,6 +617,15 @@ def self_test() -> int:
     check("a payload missing both: #4 under the title, #108 under the item, neither under the "
           "other", _under_title(mixed) == ["#4"] and _names_missing_item(mixed, "108")
           and "#4" not in _under_item(mixed), mixed)
+    beside = _reason(answer(_payload("Yes", question='Land PR 598 "Pace the waits" for #591?'),
+                            key=key, configured=True))
+    check("an untitled item beside a titled change: the item is asked for its title, and the "
+          "change is not told its item is simply missing",
+          _under_title(beside) == ["#591"] and "#598" in _under_item(beside)
+          and "whose item is missing: " not in beside and "title it where it is already named"
+          in beside, beside)
+    check("the planted no-untitled case keeps the plain wording",
+          "whose item is missing: #108" in change and "or untitled" not in change, change)
     listed = _reason(answer(_payload("Yes", question="The first item is ready; item 1 then item "
                                      "2."), key=key, configured=True))
     check("`item 1` is refused, and the refusal says a position in a list is reworded",
@@ -750,6 +768,10 @@ def self_test() -> int:
     step = titled_text("land PR 598, then #12 and UTF-8", lambda one: title_part(f"T{one}"))
     check("titled_text titles every form bare reads, and nothing that is no work",
           step == 'land PR 598 "T598", then #12 "T12" and UTF-8' and bare(step) == [], step)
+    merged = titled_text("Merge 5 now", lambda one: title_part(f"T{one}"))
+    check("titled_text titles a change by a merge act, and bare still names it for its item",
+          merged == 'Merge 5 "T5" now' and bare(merged) == ["5"]
+          and [one.part for one in unnamed(merged)] == ["item"], merged)
     check("a possessive after a number is no title", bare("#4's owner") == ["4"])
     statement = ('Work: "Read the plan first"\nItem: #4 — open — https://host/o/r/issues/4\n'
                  "PR: #5 — open — https://host/o/r/pull/5\n")
