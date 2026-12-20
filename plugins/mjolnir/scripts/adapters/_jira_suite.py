@@ -1261,12 +1261,11 @@ def self_test() -> int:
 
     # --- the two languages this kind's branch slug depends on ----------------
     #
-    # ⛔ Asserted of the **example**, which is the only thing a suite can hold
-    # here: § 8 makes a branch slug a *translation* of the item's title where the
-    # two languages differ, and the role that composes the name is what performs
-    # it -- no mechanism anywhere judges prose. What this keeps is the condition
-    # the rule needs in order to be exercised at all: the day this example's two
-    # languages become one, the translation arm stops being reachable from any
+    # ⛔ Asserted of the **example**: where the two languages differ, § 10 drops
+    # the title and a branch carries the item's identifier alone, since two
+    # sessions translate one title two ways. What this keeps is the condition the
+    # rule needs in order to be exercised at all: the day this example's two
+    # languages become one, the number-alone arm stops being reachable from any
     # shipped configuration and nothing else would say so.
     item_language = str(configuration.get("language.work_item") or "")
     repo_language = str(configuration.get("language.repo") or "")

@@ -204,7 +204,7 @@ what resolves two names for one item are
 |---|---|
 | prefix | the per-type table in the configuration, read in step 1 — a function of the item's type ([`§ 4.1`](../../config/schema/07-s4-work-item-facets.md#41-type)), never a literal in this file |
 | number | the item's own identifier |
-| title | the item's title — and a **translation** where the item's language differs from the repository's, never a transliteration ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)); the slug is derived from whichever string is handed over, and the reply says which |
+| title | the item's title as the tracker holds it, never translated: where the item's language differs from the repository's, the carrier drops it and the name is the number alone ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)), and the reply carries the command's `slug:` line saying so |
 
 The tree's path is derived from `tree_dir` and the same inputs the name takes, per
 [`§ 10 → Where a tree is created`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it).
@@ -319,9 +319,9 @@ The reply is held to
   holds every item, change and branch put to the person, a skipped candidate and step 2's question
   included. The outcome that sentence carries *is* which item was taken. Never translated
   ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)): a translated title matches
-  nothing in the tracker, and the branch name, which may be a translation, is not that statement,
-  so step 4 has the reply name which string it came from. A title that could not be read is
-  reported as unread, by step 2's fallback;
+  nothing in the tracker, and the branch name, which may carry the number alone, is not that
+  statement, so step 4 has the reply say which the name was derived from. A title that could not
+  be read is reported as unread, by step 2's fallback;
 - **why it**: where it stood in the ordering, and every candidate skipped ahead of it with the
   reason — a claim taken, or a gate that stopped;
 - every predicate that ran and its verdict, the quiet ones included, and every predicate that

@@ -657,18 +657,45 @@ a weaker derivation, not a broken one, the result still being a function of the 
 the list nor the bound is on this surface**: a per-project list would give two sessions reading two
 configurations two spellings of one item's branch.
 
-§ 8's translation stands outside the identity. Where the item's language differs from the
-repository's, [§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project) requires the slug
-to be a translation of the title and never a transliteration, and two sessions are not guaranteed to
-translate alike. The derivation is a function of *the string it is handed* — the title as written in
-the common case, a translation in that one — so the ref's name is not what the claim is resolved on.
+⛔ **Where `language.work_item` differs from `language.repo`, the name is `(prefix, number)` and
+carries no slug**, and the tree's leaf is the number alone. A slug there would have to be a
+translation of the title, never a transliteration
+([§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)), and two sessions do not
+translate alike: each derived its own name, each push created a ref, and the common arm of the
+test-and-set never engaged. With the number alone, both racers publish one ref and the host's
+create-or-fail decides. The carrier reads the two languages and drops the title itself, and says so
+on a `slug:` line; a role hands over the title as the tracker holds it.
 
-**The claim is resolved on the work item.** Before the ref is published and again after, every ref
-whose last segment names this item is read and the readings above are applied to each. A ref that is
-neither landed nor this session's own refuses the start; one that appears between the two reads
-takes this session's ref back off the host. Where two sessions reach the second read together, both
-give their refs up and the item is left free — a refusal reported to two people rather than one item
-held by two, and a re-run takes it.
+**The claim is resolved on the work item.** Every ref whose last segment names this item is read
+three times — before the tracker reading, again immediately before the push, and after it — and the
+readings above are applied to each. A ref that is neither landed nor this session's own refuses the
+start at either of the first two reads. The second is there because the tracker reading is network
+calls long: with it, the window between a session's last read and its push is one listing. A name
+taken by hand can still differ, so the read after the push can find a sibling's ref.
+
+⛔ **Every racer is made to see every ref, and then the first ref by name keeps the claim.** A
+session that published waits a settle before its read after the push, so a sibling whose last read
+came before this push has pushed by then. It waits whatever an earlier read would have found: a
+session that saw one sibling and beat it would otherwise cut at once, and a third racer pushing
+after it would keep its ref too. Seeing the same refs, the racers compute one winner, and only the
+others give their refs back, each refusal naming the ref that kept it. A give-back the host refuses
+is said as both refs standing, never as given back. With no remote the claim is the local branch,
+which exists only once its tree is cut, so a contending branch there is a finished claim and
+refuses the start whatever the names say.
+The order is the name because both racers read it alike. Lock recipes order racing entries by a
+creation the store assigns, but the host's record of a ref's creation is read by each racer at its
+own moment — one may be refused for the rate limit or see it lag the push — it stamps whole seconds,
+and a remote that is not the code host keeps none, so two racers ordering by it computed two
+winners. ⚠️ What is left open is a sibling whose push lands more than the settle after its last
+read: the earlier session has kept its ref by then, and two stand, which the item's status reads as
+contested — a person's call.
+
+**A session that gave its ref back reads the item once more**, and where the ref that kept the
+claim is gone by then — it lost to a third ref, or it was released — it takes the item again, a
+bounded number of times, rather than reporting it taken. Where the retakes are spent, the refusal
+says no ref claims the item, never that it is taken. Without that, both sessions could give their
+refs up and leave the item free while each reported it taken by the other, which is what two
+sessions racing on one item measured.
 
 **A ref whose name matches the item is a candidate and never an answer.** The item's number sits in
 the name exactly as much after the work lands as before it, so a filter that stopped at the match
