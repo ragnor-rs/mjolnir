@@ -22,14 +22,29 @@ levels:
 | who | the level where the project states nothing |
 |---|---|
 | the composing roles: the filing role (`file`), and a specification role where [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `opus` and `high` unless the project states other values |
-| every other role, and every agent the toolkit ships | `inherit` for both, the session's own level. A project stating nothing changes only how items and specifications are composed |
+| the agent `critic` | `opus` and `medium` |
+| the agent `researcher` | `sonnet` and `medium` |
+| the agent `test-writer` | `opus` and `high` |
+| the agent `web-reader` | `sonnet` and `medium` |
+| every other role | `inherit` for both, the session's own level |
+
+An agent's row is its level wherever the project states nothing for it, read by the carrier and
+passed as its dispatch's arguments, so a row below the session's family is the toolkit's stated
+lowering and one above it asks the go stated under *What a role does with its level*. The rows
+follow the work each agent does. A critic's judgement is what a change is held to, and Opus at
+`medium` was the best-measured gate. The test writer's tests are what the implementation is judged
+against, so it is placed like composing work. The researcher and the web reader read and report
+for a role that writes at its own level, which puts them on `sonnet` at `medium`. Setup writes the
+four rows out into the configuration it proposes, each half a value, so a reader of the file sees
+each agent's level, a lowering included, and never an absence.
 
 An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
 `effort` or both. A role's key is the one its skill declares under *What this carrier is*, or one
 [§ 7](10-s7-carrier.md#7-carrier)'s `carriers` maps, and is not the skill's own name: the filing role's is `file`.
-What an entry leaves out stays at the default the table gives that role or agent. So a project
-raises or lowers anything, and ⛔ **lowering a composing role is a value a reader of the
-configuration can see**, in `levels.composing` or in an entry, never an absence.
+What an entry leaves out stays at the default the table gives that role or agent, an agent's row
+included, and the entry takes precedence over the row for the half it states. So a project raises
+or lowers anything, and ⛔ **lowering a composing role is a value a reader of the configuration can
+see**, in `levels.composing` or in an entry, never an absence.
 
 ```yaml
 levels:
@@ -57,7 +72,7 @@ first.
 |---|---|
 | of that family | held |
 | of a family lower in the order | below, and the role composes in an agent dispatched on that family, as stated under the next heading but one |
-| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg a project states at that alias is dispatched on it, which is the project's stated lowering |
+| of a family higher in the order | above: a role's check holds it, and a dispatch the role makes names no model, since a dispatch never lowers a half. An agent or a leg stated at that alias is dispatched on it: an agent's row is the toolkit's stated lowering, and an entry the project's |
 | of a family the order does not hold | **unranked**: held, never dispatched away from, and a dispatch names no model, which a stated alias lists as not applied. A family newer than the order is used as it is, with no edit to the toolkit |
 
 A project may state `strongest`, which reads the order's head and is otherwise the same table: a
@@ -130,8 +145,8 @@ which no `deny` entry can name.
 - **What asks.** A dispatch whose `model` argument names a family above the session's in the
   carrier's family order, with no go covering it. A session whose model went unread is not read
   as holding the family, so the question is put and says the model went unread.
-- **What asks nothing.** A dispatch carrying no `model` argument (`inherit`, every shipped agent
-  where a project states nothing), one naming the session's family or a lower one, one over a
+- **What asks nothing.** A dispatch carrying no `model` argument (`inherit`, which no shipped agent
+  reads unless a project states it), one naming the session's family or a lower one, one over a
   session of a family the order does not hold, and one that raises only the effort. An effort
   raise is named in the `report`.
 - ⛔ **The carrier composes the question**, and the role puts it as printed and writes no wording

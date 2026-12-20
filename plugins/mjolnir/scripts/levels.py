@@ -39,6 +39,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Callable, Mapping
@@ -76,6 +77,16 @@ GO_NONE = "none"
 # The roles whose default is `levels.composing` (§ 57's first table), by key. A specification
 # role, where § 36 admits one, is added here by the change that admits it.
 COMPOSING_ROLES = ("file",)
+
+# § 57's default row for each agent the toolkit ships, by name: (model, effort), read wherever a
+# project states nothing for that agent. ⛔ The one copy a reader resolves: the surface states the
+# same rows in its defaults table, the suite holds the two equal, and setup writes these out.
+AGENT_DEFAULTS: dict[str, tuple[str, str]] = {
+    "critic": ("opus", "medium"),
+    "researcher": ("sonnet", "medium"),
+    "test-writer": ("opus", "high"),
+    "web-reader": ("sonnet", "medium"),
+}
 
 # The order `strongest` is read through: model families, strongest first. ⛔ Families and never
 # versions, so a newer model of a family is read as that family with no edit here, and a model of
@@ -361,6 +372,11 @@ def known(config: reader.Config, subject: str, name: str) -> bool:
     return name in reader.role_keys(config.data)
 
 
+def agent_origin(name: str) -> str:
+    """Where an agent's default half came from, as `for` names it."""
+    return f"§ 57's default row for the agent `{name}`"
+
+
 def configured(config: reader.Config, subject: str, name: str) -> Level:
     """§ 57's first table and a project's entries, resolved for one role or agent.
 
@@ -377,6 +393,9 @@ def configured(config: reader.Config, subject: str, name: str) -> Level:
         model = reader.as_text(config.get(reader.LEVELS_COMPOSING_MODEL))
         effort = reader.as_text(config.get(reader.LEVELS_COMPOSING_EFFORT))
         origin = "`levels.composing`"
+    elif subject == "agent" and name in AGENT_DEFAULTS:
+        model, effort = AGENT_DEFAULTS[name]
+        origin = agent_origin(name)
     else:
         model, effort = INHERIT, INHERIT
         origin = "the default for a role or agent that composes nothing"
@@ -720,17 +739,75 @@ UNKNOWN = "a-model-of-no-family-here"
 
 
 def _holds_composing_default(reads: Configured) -> bool:
-    """A project stating nothing: the composing role at opus and high, the rest inherit."""
+    """A project stating nothing: the composing role at opus and high, each shipped agent at its
+    row, and every other role at inherit."""
     bare = _example()
     filing = reads(bare, "role", "file")
     other = reads(bare, "role", "implement")
-    agent = reads(bare, "agent", "critic")
     return (
         (filing["model"], filing["effort"]) == ("opus", "high")
         and "composing" in filing["model_from"] and "composing" in filing["effort_from"]
         and (other["model"], other["effort"]) == (INHERIT, INHERIT)
-        and (agent["model"], agent["effort"]) == (INHERIT, INHERIT)
+        and _holds_bare_rows(reads, bare)
     )
+
+
+def _holds_bare_rows(reads: Configured, bare: reader.Config) -> bool:
+    """Every shipped agent, on a configuration stating nothing for it, at its row and naming it."""
+    if sorted(AGENT_DEFAULTS) != reader.shipped_agents():
+        return False
+    for name, row in AGENT_DEFAULTS.items():
+        got = reads(bare, "agent", name)
+        if ((got["model"], got["effort"]) != row
+                or got["model_from"] != agent_origin(name)
+                or got["effort_from"] != agent_origin(name)):
+            return False
+    return True
+
+
+AgentDispatcher = Callable[[Level, Optional[str]], Dispatch]
+
+
+def _holds_agent_rows(reads: Configured, dispatches: AgentDispatcher) -> bool:
+    """§ 57's agent rows: (a) each read with its source on a bare configuration; (b) the
+    researcher's lowering dispatched from an Opus session, unasked; (c) the critic's raise over a
+    Sonnet session asked first; (d) an entry overriding one half leaves the other at the row."""
+    bare = _example()
+    lowered = dispatches(reads(bare, "agent", "researcher"), LOWER)
+    raised = dispatches(reads(bare, "agent", "critic"), SONNET)
+    one_half = reads(_example({"stated": [{"agent": "critic", "effort": "high"}]}),
+                     "agent", "critic")
+    return (
+        _holds_bare_rows(reads, bare)
+        and lowered["arguments"] == {"model": "sonnet", "effort": "medium"}
+        and lowered["question"] is None
+        and raised["arguments"] == {} and raised["question"] is not None
+        and (one_half["model"], one_half["effort"]) == ("opus", "high")
+        and one_half["model_from"] == agent_origin("critic")
+        and "stated[0]" in one_half["effort_from"]
+    )
+
+
+SURFACE_PART = os.path.join(HERE, "..", "config", "schema",
+                            "60-s57-the-model-and-the-reasoning-effort-a.md")
+SURFACE_ROW = re.compile(r"^\| the agent `([\w-]+)` \| `(\w+)` and `(\w+)` \|")
+
+
+def surface_rows(text: str) -> dict[str, tuple[str, str]]:
+    """§ 57's agent rows as its defaults table states them."""
+    rows: dict[str, tuple[str, str]] = {}
+    for line in text.splitlines():
+        found = SURFACE_ROW.match(line)
+        if found:
+            rows[found.group(1)] = (found.group(2), found.group(3))
+    return rows
+
+
+def _holds_surface_rows(rows: Mapping[str, tuple[str, str]]) -> bool:
+    """The rows this carrier reads are the rows the surface states, every shipped agent one."""
+    with open(SURFACE_PART, encoding="utf-8") as handle:
+        stated = surface_rows(handle.read())
+    return stated == dict(rows) and sorted(stated) == reader.shipped_agents()
 
 
 def _holds_stated_values(reads: Configured) -> bool:
@@ -1139,6 +1216,64 @@ def self_test() -> int:
              not _holds_stated_values(ignores_entries),
              "the stated-values check held a reading that dropped them")
 
+    def agents_inherit(config: reader.Config, subject: str, name: str) -> Level:
+        got = configured(config, subject, name)
+        if subject == "agent" and got["model_from"] == agent_origin(name):
+            got["model"], got["effort"] = INHERIT, INHERIT
+        return got
+
+    def agent_dispatch(level: Level, session_model: Optional[str]) -> Dispatch:
+        return dispatch(level, session_model, {})
+
+    suite.ok("(a) a shipped agent left at the session's level by default is caught",
+             not _holds_composing_default(agents_inherit)
+             and not _holds_agent_rows(agents_inherit, agent_dispatch),
+             "the agent-row checks held every agent at inherit")
+
+    def unnamed_source(config: reader.Config, subject: str, name: str) -> Level:
+        got = configured(config, subject, name)
+        if got["model_from"] == agent_origin(name):
+            got["model_from"] = got["effort_from"] = "the default for a role or agent"
+        return got
+
+    suite.ok("(a) an agent's row read with its source unnamed is caught",
+             not _holds_agent_rows(unnamed_source, agent_dispatch),
+             "the agent-row check held a row whose source it did not name")
+
+    def never_lowers(level: Level, session_model: Optional[str]) -> Dispatch:
+        got = dispatch(level, session_model, {})
+        if level["name"] == "researcher":
+            got["arguments"].pop("model", None)
+        return got
+
+    suite.ok("(b) the researcher's row dropped from an Opus session's dispatch is caught",
+             not _holds_agent_rows(configured, never_lowers),
+             "the agent-row check held a researcher dispatched at the session's model")
+
+    def never_asks(level: Level, session_model: Optional[str]) -> Dispatch:
+        return gate(_arguments(level, session_model, {}), session_model,
+                    Go(FAMILY_ORDER[0], FAMILY_ORDER[0]), role=False)[0]
+
+    suite.ok("(c) the critic's raise over a Sonnet session dispatched unasked is caught",
+             not _holds_agent_rows(configured, never_asks),
+             "the agent-row check held a raise nobody was asked about")
+
+    def entry_replaces_row(config: reader.Config, subject: str, name: str) -> Level:
+        got = configured(config, subject, name)
+        if subject == "agent" and got["model_from"] == agent_origin(name) \
+                and got["effort_from"] != agent_origin(name):
+            got["model"], got["model_from"] = INHERIT, got["effort_from"]
+        return got
+
+    suite.ok("(d) an entry stating one half that drops the row's other half is caught",
+             not _holds_agent_rows(entry_replaces_row, agent_dispatch),
+             "the agent-row check held an entry that dropped the row's model")
+
+    drifted = dict(AGENT_DEFAULTS, critic=("sonnet", "medium"))
+    suite.ok("a carrier row the surface does not state is caught",
+             not _holds_surface_rows(drifted),
+             "the surface-row check held a critic row the surface does not state")
+
     def never_dispatches(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
         got["exit"], got["dispatch"] = HOLDS, None
@@ -1447,6 +1582,11 @@ def self_test() -> int:
     print("\nthe rule:")
     suite.ok("a project stating nothing composes at opus and high, and nothing else moves",
              _holds_composing_default(configured))
+    suite.ok("each shipped agent reads its § 57 row and names it, the researcher's lowering is "
+             "dispatched unasked, the critic's raise is asked, and an entry overrides one half",
+             _holds_agent_rows(configured, lambda level, model: dispatch(level, model, {})))
+    suite.ok("the agent rows this carrier reads are the rows § 57's table states",
+             _holds_surface_rows(AGENT_DEFAULTS))
     suite.ok("a project's lower and higher values are read, each with the place that states it",
              _holds_stated_values(configured))
     suite.ok("a role above the session dispatches with `dispatch`'s arguments, one at or below "
