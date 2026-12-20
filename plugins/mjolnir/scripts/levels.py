@@ -788,6 +788,46 @@ def _holds_agent_rows(reads: Configured, dispatches: AgentDispatcher) -> bool:
     )
 
 
+# The one half an example states away from its row on purpose, to show an entry overriding a row:
+# (example file, agent, half) to the value it states. Every other agent half an example writes out
+# is the row, so a row changed here and not there is caught rather than left as stale prose.
+EXAMPLE_DEPARTURES: dict[tuple[str, str, str], str] = {
+    ("github-issues.yaml", "critic", "effort"): "high",
+}
+
+
+def example_entries() -> dict[str, list[reader.Block]]:
+    """Every example configuration's `levels.stated` entries, read raw, by file name."""
+    import yaml
+
+    read: dict[str, list[reader.Block]] = {}
+    for name in sorted(os.listdir(EXAMPLES)):
+        if not name.endswith(".yaml"):
+            continue
+        with open(os.path.join(EXAMPLES, name), encoding="utf-8") as handle:
+            loaded: object = yaml.safe_load(handle)
+        levels_block = reader.as_block(reader.as_block(reader.as_value(loaded)).get(
+            reader.LEVELS_KEY))
+        read[name] = reader.as_blocks(levels_block.get("stated"))
+    return read
+
+
+def _holds_example_rows(examples: Mapping[str, list[reader.Block]]) -> bool:
+    """Each example writes every shipped agent out at its row, both halves, but a departure
+    `EXAMPLE_DEPARTURES` names."""
+    for name, entries in examples.items():
+        agents = {reader.as_text(one.get("agent")): one for one in entries
+                  if one.get("agent") is not None}
+        if sorted(agents) != sorted(AGENT_DEFAULTS):
+            return False
+        for agent, (model, effort) in AGENT_DEFAULTS.items():
+            for half, row in (("model", model), ("effort", effort)):
+                wanted = EXAMPLE_DEPARTURES.get((name, agent, half), row)
+                if agents[agent].get(half) != wanted:
+                    return False
+    return True
+
+
 SURFACE_PART = os.path.join(HERE, "..", "config", "schema",
                             "60-s57-the-model-and-the-reasoning-effort-a.md")
 SURFACE_ROW = re.compile(r"^\| the agent `([\w-]+)` \| `(\w+)` and `(\w+)` \|")
@@ -1274,6 +1314,13 @@ def self_test() -> int:
              not _holds_surface_rows(drifted),
              "the surface-row check held a critic row the surface does not state")
 
+    stale_example = example_entries()
+    stale_example["none.yaml"] = [dict(one, effort="low") if one.get("agent") == "researcher"
+                                  else one for one in stale_example["none.yaml"]]
+    suite.ok("an example writing an agent out at a value its row no longer states is caught",
+             not _holds_example_rows(stale_example),
+             "the example-row check held a researcher written at an effort its row lacks")
+
     def never_dispatches(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
         got["exit"], got["dispatch"] = HOLDS, None
@@ -1587,6 +1634,8 @@ def self_test() -> int:
              _holds_agent_rows(configured, lambda level, model: dispatch(level, model, {})))
     suite.ok("the agent rows this carrier reads are the rows § 57's table states",
              _holds_surface_rows(AGENT_DEFAULTS))
+    suite.ok("every example configuration writes each shipped agent out at its row, but the "
+             "departure it names", _holds_example_rows(example_entries()))
     suite.ok("a project's lower and higher values are read, each with the place that states it",
              _holds_stated_values(configured))
     suite.ok("a role above the session dispatches with `dispatch`'s arguments, one at or below "

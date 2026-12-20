@@ -7625,11 +7625,11 @@ def self_test() -> int:
     import yaml
 
     with config.open_surface(config.surface_for(lone_project)) as handle:
-        rendered_bare: Value = yaml.safe_load(render(handle.read(), proposed_bare["proposal"]))
+        rendered_rows: Value = yaml.safe_load(render(handle.read(), proposed_bare["proposal"]))
     check("a proposal for an unconfigured project, and the file its write renders, carry each "
           "shipped agent's § 57 row with both halves written",
           carries_agent_rows(proposed_bare["proposal"])
-          and carries_agent_rows(config.as_block(rendered_bare))
+          and carries_agent_rows(config.as_block(rendered_rows))
           and all(each["source"] == FROM_DEFAULT for each in proposed_bare["defaults"]
                   if each["key"].startswith(config.LEVELS_STATED)),
           f"proposed {_at(proposed_bare['proposal'], config.LEVELS_STATED)!r}")
