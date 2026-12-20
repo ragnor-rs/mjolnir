@@ -32,8 +32,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
 ```
 
 `--web` is passed only where the person running this role asked for a web reader on the
-invocation, or chose a design question's rejection option, never because an item looks like it
-needs one. For `practices.py decide`:
+invocation, never because an item looks like it needs one. ⛔ Where the person chose a design
+question's rejection option, the round is a deeper one, read whole from
+[`deeper-round.md`](deeper-round.md), and `decide` is asked with `--deeper`. For
+`practices.py decide`:
 
 - **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
   the reply mentions none.

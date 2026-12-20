@@ -599,10 +599,10 @@ question tool's free-text answer and do the role's search for it.
 - **A design question** offers the role's own proposals on architecture, implementation or
   product. ⛔ **It always carries one option rejecting every proposal**, listed last, once, and
   worded for its question. That option is never the recommendation. Choosing it is an answer: the
-  role takes none of the rejected options, reads further — the web reader dispatched on the
-  question under
-  [§ 47](50-s47-an-items-research-and-the-read-only.md#when-workers-run-and-how-many)'s
-  brief among its readers — and puts the question again. Its cost is stated like any other
+  role takes none of the rejected options and runs
+  [§ 47's deeper round](50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected),
+  the web reader among its readers, which ends in the question put again or an honest dead end.
+  Its cost is stated like any other
   option's: that further round before the decision, and what it spends. ⛔ Its description says
   that choosing it **sends web searches about the item off the machine**, since that round
   dispatches the web reader: the choice is the person's ask for one, which § 47 requires.

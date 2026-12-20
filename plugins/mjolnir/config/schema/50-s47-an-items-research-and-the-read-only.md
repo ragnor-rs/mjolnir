@@ -136,7 +136,8 @@ the teardown that removes a tree does not remove it.
 | the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none |
 
 Keeping a new plan starts a new pass and removes the research and implementation plan of the
-last one, since they answered another plan. Where the project asks for the person's go
+last one, since they answered another plan. It never removes the rejected-set record
+[below](#a-deeper-round-after-every-proposal-is-rejected), which the new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -174,6 +175,54 @@ plan.
 
 The order adds no question: each step asks only what its own section already asks.
 
+### A deeper round, after every proposal is rejected
+
+**A person who chooses a design question's option rejecting every proposal
+([§ The loop](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none))
+starts a deeper round, and nothing else starts one.** A reason given with the choice is kept, and
+a choice with none starts the round all the same. Without the round the role would ask again from
+the research that produced the rejected set, and could offer it a second time. The person directed
+on 2026-12-19 that rejecting the whole set forces a deeper search and new options.
+
+- **Workers run whatever `orchestration.research` states.** `research.py decide --deeper` lists
+  the code readers up to the cap of three, the tracker reader, the specification reader where a
+  corpus is configured, and the web reader. The plan is kept as `mode: deeper`, refused where it
+  names no code reader, no tracker reader or no web reader. Each code reader's brief widens past
+  the code the change touches, to its callers, its sibling modules and
+  `docs/divergences-and-rulings.md`, and the tracker reader's to prior items on the same outcome.
+  The cap still holds in every round: it guards against a lead sizing its own fan-out.
+- **The web reader runs because the option said it would.** The rejection option's description
+  states that choosing it sends web searches about the item off the machine, so the choice is the
+  person's ask for a web reader, made in the pass, by
+  [the rule above](#when-workers-run-and-how-many). Each query goes through § 14's outward check
+  before it is sent, and what comes back goes through the ingestion step.
+- **The effort is raised one step, unasked.** Each of the round's dispatches carries
+  `levels.py dispatch --raise-effort <the effort the last round ran at>`: the effort one step above
+  it, `max` at most, and no model argument the level does not already carry. A dispatch naming a
+  family above the session's still asks first
+  ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), and
+  the session's own model and effort are never asked about.
+- **The rejected set is kept in a record a new plan leaves in place.** `research.py reject` keeps
+  the question, each option rejected and the reason, beside the item's documents. A role asking
+  before any item's research exists — the filing role, setup — keeps it against the role and the
+  session, and its next question in that session reads it back with `research.py rejected`.
+- **The round ends in one of two ways**, and `research.py outcome` refuses any other. Either it
+  offers at least one option outside the rejected set, each citing the finding of this round it
+  came from by where it was read, or it reaches an honest dead end: it says nothing new was found,
+  names what it searched — files, tracker queries, web questions — and asks the person for the
+  direction it is missing. An option matching a rejected one once case and whitespace are
+  normalised is refused, and so is a dead end naming no search or offering a rejected option. An
+  outcome is refused too where no `mode: deeper` plan and research were kept after the rejection,
+  or, for a record kept against a role and the session, where no worker's report was kept after it;
+  an option's finding is held to that research or those reports.
+- **No cap on rounds**: each one ends in a new option or the dead end, and each is a design
+  question again, before the first edit
+  ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).
+  The option the person then chooses is kept with `research.py answer`.
+- **The review reads the final design against the rejected set.** A step of the implementation
+  plan, or a change, that brings back a rejected option is a finding, unless the person later chose
+  it, which the record's `chosen_later` names.
+
 ### The implementing leg starts from the documents
 
 The workers' transcripts never enter the implementing role's window: what reaches it is the
@@ -198,6 +247,8 @@ formats. `draft` keeps a planner's text under the item's directory and prints it
 keeps one document, holds an implementation plan's steps to their form, and holds it to § 59's
 note where that step runs. `read` reports which are kept and what moved since the plan, and exits
 zero only where all three are and the tree's head descends from the commit the plan was kept at:
-documents over a head that does not are reported stale, and the research is run again.
+documents over a head that does not are reported stale, and the research is run again. `reject`,
+`outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper round, and
+`decide --deeper` lists that round's workers.
 What a worker found, and whether the implementation plan answers the item, are the implementing
 role's reading. The carrier holds neither.
