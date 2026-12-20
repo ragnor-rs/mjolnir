@@ -163,8 +163,9 @@ def read_tree(cwd: str | None) -> Tree:
         tree["dirty"] = bool(status[1].strip("\0").strip())
     head = _git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
     if head is not None and head[0] == 0 and head[1].strip():
-        tree["branch"] = head[1].strip()
-        tree["claim"] = bool(replies.CLAIM_LEAF.match(tree["branch"].rsplit("/", 1)[-1]))
+        branch = head[1].strip()
+        tree["branch"] = branch
+        tree["claim"] = bool(replies.CLAIM_LEAF.match(branch.rsplit("/", 1)[-1]))
     elif head is None or head[0] != 1:
         said = head[2].strip() if head is not None else "git could not be run in time"
         tree["why"] = (tree["why"] or "") + (
@@ -333,7 +334,8 @@ def main(argv: list[str]) -> int:
     match argv:
         case ["read", "--cwd", cwd]:
             stated = settings_of(cwd)
-            print(json.dumps({"settings": stated, "reading": read(cwd, stated)}))
+            report: dict[str, object] = {"settings": stated, "reading": read(cwd, stated)}
+            print(json.dumps(report))
             return 0
         case _:
             pass
@@ -403,7 +405,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 def _repository(where: Path, branch: str) -> Path:
     """A scratch repository with one commit, on `branch`."""
     where.mkdir(parents=True, exist_ok=True)
-    for args in (["init", "-q", "-b", branch], ["config", "user.email", "t@example.invalid"],
+    for args in (["init", "-q", "-b", branch], ["config", "user.email", "t"],
                  ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
         subprocess.run(["git", *args], cwd=where, check=True, capture_output=True)
     (where / "a.txt").write_text("a\n", encoding="utf-8")
@@ -517,8 +519,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     tight: dict[str, object] = {"hooks": {EVENT: [entry]}}
     check("a hook file whose timeout leaves no room for the git calls is caught",
           check_the_carrier_still_calls_this(json.dumps(tight)) != [])
+    no_handler: dict[str, dict[str, object]] = {"hooks": {}}
     check("a hook file with no `Stop` handler for this script is caught",
-          check_the_carrier_still_calls_this(json.dumps({"hooks": {}})) != [])
+          check_the_carrier_still_calls_this(json.dumps(no_handler)) != [])
     planted_clean: Tree = {"top": top_dirty, "dirty": False, "branch": "main", "claim": False,
                            "why": None}
     check("⛔ a reader that takes an unreadable tree as clean is caught",

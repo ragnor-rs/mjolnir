@@ -154,9 +154,9 @@ is no store a save could write, so an age would read as a check somebody set whi
 The reading is taken at every stop, by `save_owed.py hook`, in the directory the stop names:
 
 - **work in the tree** — the tree has uncommitted or untracked changes;
-- **a claim held** — the branch checked out there is a claim's, its leaf an item's identifier
-  ([§ 10](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)), read from the tree and
-  never from the host, inside the hook's budget;
+- **a claim held** — the branch checked out there is a claim's, its leaf an item's identifier as
+  § 10 names a claim's branch, read from the tree and never from the host, inside the hook's
+  budget;
 - **a save covering it** — an artifact anywhere under the store that holds the save form
   ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)),
   was written within the age, and names this tree's path in its `tree` field or this branch in its
