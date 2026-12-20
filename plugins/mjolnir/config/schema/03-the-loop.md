@@ -473,7 +473,8 @@ before the first edit, and after it only through the merge ask, which no merge p
 
 **The asking form is stated, so that asking costs less than deferring:** the question, the options,
 what each one costs, and which the role recommends. A question with no options is the role handing
-its own work back.
+its own work back. A design question also carries the option rejecting every proposal, by
+[its own section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 
 **No change merges with an open item against it** — not a review finding, not a still-open list
 in a pull request body, not a `TODO` marker, not a paragraph of known costs. A pull request that
@@ -584,7 +585,54 @@ The asks other sections own are not design questions and are unchanged by it: a 
 go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
 project asks for one on the approach (§ 43), and a stop for the person at a spent return budget or
-at the QA critic's pass cap (§ 48).
+at the QA critic's pass cap (§ 48). The go on a changed plan is the one of them that is a design
+question by [the next section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none):
+it is the approach ask again, put where it is because the plan it answers changed.
+
+### A design question carries an option rejecting every proposal, and a closed question none
+
+**A question put to the person is one of two kinds, and its kind decides whether it carries an
+option rejecting the whole set.** Every option a role composes is the role's own proposal, so a
+person who finds none of them right would otherwise pick one anyway, or type a direction into the
+question tool's free-text answer and do the role's search for it.
+
+- **A design question** offers the role's own proposals on architecture, implementation or
+  product. ⛔ **It always carries one option rejecting every proposal**, listed last, once, and
+  worded for its question. That option is never the recommendation. Choosing it is an answer: the
+  role takes none of the rejected options, reads further — the web reader dispatched on the
+  question under
+  [§ 47](50-s47-an-items-research-and-the-read-only.md#when-workers-run-and-how-many)'s
+  brief among its readers — and puts the question again. Its cost is stated like any other
+  option's: that further round before the decision, and what it spends. ⛔ Its description says
+  that choosing it **sends web searches about the item off the machine**, since that round
+  dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
+- **A closed question** offers a fixed set that no further search could add to, and carries no
+  such option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no
+  question, the asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
+  names as not design questions except § 43's go on a changed plan, which is the approach ask
+  again, the gate's three outcomes, the filing role's duplicate gate, and setup's menus, each the
+  closed set of values a key admits.
+
+**The kind is declared in the question's `header`.** A design question's `header` opens with
+`Design`, and a question whose `header` does not is closed. The harness shows the `header` as a
+chip of at most 12 characters, so a design question spends six of them on its kind and keeps the
+rest for a topic. The `header` was chosen over the two other forms the tool's input allows: a fixed
+option label cannot tell a design question missing its option from a closed question, and a record
+written before asking is a second file a reader must match to the question, and can miss. A design
+question put without the `header` reads as closed, which a reader of the options cannot catch, so
+each role's text also names the kind of every question it puts. The carriers that print a closed
+question are unchanged.
+
+**The tool's option limit holds**: a design question offers at most three proposals beside the
+rejection. ⛔ The rejection is always a listed option, and is never left to the tool's free-text
+answer, which reads as a direction the person supplied.
+
+[§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach
+ask offers one plan, first and again on a changed plan, and its decline is the rejection option on
+that ask, worded as one; it adds no answer and no record value. It is the one rejection that starts
+no further round: a decline ends the pass with the claim and the tree kept, by § 43, so its
+description states that, and carries no off-machine note, since nothing it starts searches. This
+section adds no setting, and a project stating nothing is held to it.
 
 ### An artifact states what is true now
 

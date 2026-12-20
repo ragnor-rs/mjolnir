@@ -240,3 +240,10 @@ Looked up at: https://code.claude.com/docs/en/sub-agents
 issue 795: research.py write refuses an implementation plan step naming no Files: or no Check:
 
 Looked up at: https://arxiv.org/pdf/2509.08646
+
+## An option rejecting every proposal is listed last, once, and worded for its question
+
+issue 780: a design question's rejection option, a listed option and never the tool's free-text
+escape, which sends the role back for a further round
+
+Looked up at: https://mrxjobs.com/articles/multiple-choice-survey-questions-best-practices/

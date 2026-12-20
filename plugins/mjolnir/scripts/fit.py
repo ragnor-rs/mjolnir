@@ -47,6 +47,15 @@ FILE, ASK = "file", "ask"
 AT_FILING = "at_filing"
 CORPUS_READ = "read"
 QUESTION_OPTIONS = ["file as asked", "file reshaped", "do not file"]
+# ⛔ The fit ask is a design question (§ The loop → A design question carries an option rejecting
+# every proposal): its kind is declared in the header and the rejection is listed last, once.
+QUESTION_HEADER = "Design · fit"
+REJECT_ALL = "none of these: look further before anything is filed"
+REJECT_ALL_DESCRIPTION = (
+    "Take none of the three. Nothing is filed yet: the role reads further and asks again, which "
+    "costs a further round before anything is filed, and sends web searches about the request off "
+    "the machine, because that round dispatches the web reader."
+)
 
 # The verdict's form. ⛔ Each field's meaning is § 52's; what is written here is
 # only the spelling a role writes and this module reads.
@@ -296,7 +305,9 @@ def check(verdict: reader.Value, root: str, decided: reader.Block) -> reader.Blo
     answer["does"] = ASK
     answer["question"] = {
         "put": "one question, before anything is written",
-        "options": [*QUESTION_OPTIONS],
+        "header": QUESTION_HEADER,
+        "options": [*QUESTION_OPTIONS, REJECT_ALL],
+        "descriptions": {REJECT_ALL: REJECT_ALL_DESCRIPTION},
         "carries": {"verdict": said, "cites": [*cites], **detail},
         "unreachable": "a run that cannot reach a person stops here and answers nothing (§ 52)",
     }
@@ -460,10 +471,17 @@ def self_test() -> int:
         print("\nThe green side:")
         decided = decide(on, root)
         answer = check(verdict(), root, decided)
-        check_that("a cited reject holds and asks one question with the three options",
+        asked = reader.as_block(answer["question"])
+        check_that("a cited reject holds and asks one question with the three options, "
+                   "then the rejection last",
                    answer["does"] == ASK
-                   and reader.as_block(answer["question"])["options"] == QUESTION_OPTIONS,
-                   f"{answer}")
+                   and asked.get("options") == [*QUESTION_OPTIONS, REJECT_ALL], f"{answer}")
+        rejection = str(reader.as_block(asked.get("descriptions")).get(REJECT_ALL, ""))
+        check_that("the rejection's description states its cost and the off-machine searches",
+                   "further round" in rejection and "off the machine" in rejection, f"{answer}")
+        check_that("the fit ask declares its kind: its header opens with Design, in 12 characters",
+                   str(asked.get("header", "")).startswith("Design")
+                   and len(str(asked.get("header", ""))) <= 12, f"{answer}")
         reshaped = check(verdict(verdict=RESHAPE, conflicts_with=None, would_change=None,
                                  change="file it as a revisit of ruling 51"), root, decided)
         check_that("a cited reshape holds and asks", reshaped["does"] == ASK, f"{reshaped}")

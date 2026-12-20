@@ -32,7 +32,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
 ```
 
 `--web` is passed only where the person running this role asked for a web reader on the
-invocation, never because an item looks like it needs one. For `practices.py decide`:
+invocation, or chose a design question's rejection option, never because an item looks like it
+needs one. For `practices.py decide`:
 
 - **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
   the reply mentions none.
@@ -66,7 +67,8 @@ It is refused before the research, before the note where § 59's step runs, wher
 note, and where a step names no file or no check. A refusal is fixed and the plan kept again; it is
 never worked around by editing first.
 
-A question the person must answer before this plan can be written is asked before it is kept
-([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)):
-the planner keeps the plan and the research, returns the question with its options and keeps no
-implementation plan, and the plan is written by a fresh planner whose brief carries the answer.
+A question the person must answer before this plan can be written is answered before the first
+edit and before the plan is kept
+([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)).
+The planner keeps the plan and the research, returns the question and its options, and keeps no
+implementation plan; the plan is written by a fresh planner whose brief carries the answer.

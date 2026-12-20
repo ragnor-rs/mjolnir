@@ -170,14 +170,18 @@ The planner is a fresh agent and sees none of the conversation, so ⛔ **its bri
 item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion
 step surfaced, the specification report's first line, `<work-root>` as the tree it works from,
 the absolute plugin root, scripts directory and skills root, whether the person asked for a web
-reader on the invocation, and every answer the person has already given about the item's content.
+reader on the invocation or chose a design question's rejection option, and every answer the
+person has already given about the item's content.
 
 What comes back is the `kept:` report the hand-back hook wrote
 ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
 Put it through the ingestion step, then:
 
 - **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
-  with its options, before any edit. Then dispatch a fresh planner whose brief carries the answer,
+  with its options, before any edit, as a design question carrying the option that rejects them
+  all
+  ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
+  Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
   open, so the plan kept afterwards is one written with the answer;
 - **a built check that stops** ⇒ put the finding to the person, as
@@ -309,10 +313,10 @@ each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
   outside it, a fact a person holds. Named, with what would answer it;
-- **a bullet whose answer is a decision**, met before the first edit: asked with its options,
-  in [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form. ⛔ After
-  it, no stop: settled, or carried to the merge ask and handed over named, by
-  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
+- **a bullet whose answer is a decision**, met before the first edit: a design question, with the
+  option rejecting every proposal, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ After it, no stop: settled, or carried to the merge ask and handed
+  over named, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.
 

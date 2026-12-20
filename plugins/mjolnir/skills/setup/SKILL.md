@@ -90,7 +90,9 @@ keys behind it.
 
 - **Ask them in a few rounds, most consequential first**, through the harness's question tool, and
   compose neither the set nor the order here.
-- **A menu is offered as a menu** and never as a free-text field. An option listed under `dropped`
+- **A menu is offered as a menu** and never as a free-text field. It is a closed question, with
+  no rejection option and no `Design` header, by
+  [§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). An option listed under `dropped`
   is one the reader would refuse given what is already answered: it is not offered, and the reason
   is said where the person asks for it. `then_asks` says which keys an option leads to, so the
   person sees the cost of an option before choosing it.
