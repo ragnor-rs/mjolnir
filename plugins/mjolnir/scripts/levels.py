@@ -15,13 +15,15 @@ Usage:
     levels.py check --role KEY [--model MODEL] [--effort LEVEL] [--transcript PATH]
                     [--answer TOKEN] [--skills-root DIR]
     levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--answer TOKEN]
-                       [--skills-root DIR]
+                       [--raise-effort LEVEL] [--skills-root DIR]
     levels.py --self-test
 
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
 shell where it is not given, and both are read from `--transcript` where neither source answers.
 `--answer` is the `answer` token of the option the person answered, handed back on every later
-call for the same role or agent in the same session.
+call for the same role or agent in the same session. `--raise-effort` is the effort the last round
+ran at, for a deeper round's dispatch (§ 47 → A deeper round): the dispatch carries the effort one
+step above it, `max` at most, and nothing else of the level changes.
 
 Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
 arguments are printed; 3 `check`: the role composes in an agent dispatched with the arguments it
@@ -618,10 +620,40 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
 
 
 def dispatch(level: Level, session_model: Optional[str], environment: Mapping[str, str],
-             go: Optional[Go] = None) -> Dispatch:
+             go: Optional[Go] = None, raise_from: Optional[str] = None) -> Dispatch:
     """The arguments a dispatch of one agent or leg carries, what it cannot carry, and the
-    question put first where it would name a family above the session's (§ 57)."""
-    return gate(_arguments(level, session_model, environment), session_model, go, role=False)[0]
+    question put first where it would name a family above the session's (§ 57).
+
+    `raise_from` is the effort the last round ran at, where the dispatch is a deeper round's: its
+    effort is raised one step, and the raise touches no other argument."""
+    planned = _arguments(level, session_model, environment)
+    if raise_from is not None:
+        planned = raise_effort(planned, raise_from, environment)
+    return gate(planned, session_model, go, role=False)[0]
+
+
+def raise_effort(planned: Dispatch, ran: str, environment: Mapping[str, str]) -> Dispatch:
+    """The planned dispatch with its effort one step above `ran`, `max` at most (§ 47 → A deeper
+    round). ⛔ The raise names no model: a model argument is the level's alone, so a family above
+    the session's is still asked about by the gate, and an effort raise alone asks nothing."""
+    if ran not in EFFORTS:
+        raise ValueError(f"`{ran}` is none of {', '.join(EFFORTS)}, so no step above it can be "
+                         f"read ({CITATION}).")
+    step = EFFORTS[min(EFFORTS.index(ran) + 1, len(EFFORTS) - 1)]
+    arguments = dict(planned["arguments"])
+    unapplied = list(planned["unapplied"])
+    report = [line for line in planned["report"] if "carries no model and no effort" not in line]
+    if environment.get(EFFORT_OVERRIDE, "").strip():
+        arguments.pop("effort", None)
+        unapplied.append(f"effort `{step}` (the deeper round's raise): `{EFFORT_OVERRIDE}` is set "
+                         "in this shell, and the harness lets it override a dispatch's effort.")
+    else:
+        arguments["effort"] = step
+        report.append(f"The effort is raised one step above `{ran}`, the level the last round ran "
+                      f"at, to `{step}`" + (", the top of the order" if step == ran else "")
+                      + " (schema.md § 47 → A deeper round).")
+    return {"level": planned["level"], "arguments": arguments, "unapplied": unapplied,
+            "report": report, "question": planned["question"]}
 
 
 def _arguments(level: Level, session_model: Optional[str],
@@ -1224,6 +1256,23 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     )
 
 
+Raiser = Callable[[Level, Optional[str], str], Dispatch]
+
+
+def _holds_raise(raiser: Raiser) -> bool:
+    """A deeper round's raise lifts the effort one step to `max` at most, adds no model argument
+    and asks nothing, and a level naming a family above the session's is still asked about."""
+    plain = raiser(_level(INHERIT, INHERIT, "agent", "researcher"), LOWER, "high")
+    capped = raiser(_level(INHERIT, "low", "agent", "researcher"), LOWER, "max")
+    lower = raiser(_level("sonnet", "medium", "agent", "researcher"), LOWER, "medium")
+    above = raiser(_level(FAMILY_ORDER[0], "medium", "agent", "researcher"), LOWER, "medium")
+    return (plain["arguments"] == {"effort": "xhigh"} and plain["question"] is None
+            and capped["arguments"] == {"effort": "max"} and capped["question"] is None
+            and lower["arguments"] == {"model": "sonnet", "effort": "high"}
+            and lower["question"] is None
+            and above["arguments"] == {} and above["question"] is not None)
+
+
 def self_test() -> int:
     suite = _Suite()
     print("Each case is shown a planted violation it must redden on, then the rule is held.\n")
@@ -1527,6 +1576,35 @@ def self_test() -> int:
             got = _arguments(level, session_model, {})
         return got
 
+    def raises(level: Level, session_model: Optional[str], ran: str) -> Dispatch:
+        return dispatch(level, session_model, {}, raise_from=ran)
+
+    def raise_names_a_model(level: Level, session_model: Optional[str], ran: str) -> Dispatch:
+        got = dispatch(level, session_model, {}, raise_from=ran)
+        if got["question"] is None:
+            got["arguments"]["model"] = family_of(session_model) or FAMILY_ORDER[0]
+        return got
+
+    def raise_asks(level: Level, session_model: Optional[str], ran: str) -> Dispatch:
+        got = dispatch(level, session_model, {}, raise_from=ran)
+        if got["question"] is None:
+            got["question"] = _question(level, FAMILY_ORDER[0], session_model, got["arguments"],
+                                        role=False)
+        return got
+
+    def raise_passes_max(level: Level, session_model: Optional[str], ran: str) -> Dispatch:
+        got = dispatch(level, session_model, {}, raise_from=ran)
+        if ran == EFFORTS[-1]:
+            got["arguments"]["effort"] = "beyond-max"
+        return got
+
+    suite.ok("a deeper round's raise that adds a model argument is caught",
+             not _holds_raise(raise_names_a_model), "the raise check held a model it added")
+    suite.ok("a deeper round's effort-only raise that asks the person is caught",
+             not _holds_raise(raise_asks), "the raise check held a question on an effort raise")
+    suite.ok("a deeper round's raise past `max` is caught",
+             not _holds_raise(raise_passes_max), "the raise check held an effort above max")
+
     suite.ok("(a) a dispatch on a higher family printed with no question and no go is caught",
              not _holds_go(never_asks_check, dispatches)
              and not _holds_go(checks, never_asks_dispatch),
@@ -1650,6 +1728,9 @@ def self_test() -> int:
     suite.ok("inherit passes nothing, strongest names the head, an alias names itself, and an "
              "unranked session is named no model",
              _holds_dispatch(dispatch))
+    suite.ok("a deeper round's raise lifts the effort one step, to max at most, names no model "
+             "and asks nothing, and a family above the session's is still asked about",
+             _holds_raise(raises))
     suite.ok("a dispatch on a higher family asks first, one a go covers is not asked again and "
              "is held to it, and a lower family's go never covers a higher one",
              _holds_go(checks, dispatches))
@@ -1818,6 +1899,7 @@ class _Arguments(argparse.Namespace):
     effort: Optional[str] = None
     transcript: Optional[str] = None
     answer: Optional[str] = None
+    raise_effort: Optional[str] = None
     skills_root: str = "."
 
 
@@ -1845,6 +1927,10 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
             one.add_argument("--answer", default=None,
                              help="the `answer` token of the option the person answered, in this "
                                   "session, for this role or agent")
+        if name == "dispatch":
+            one.add_argument("--raise-effort", default=None, choices=EFFORTS,
+                             help="the effort the last round ran at: a deeper round's dispatch "
+                                  "carries the effort one step above it (§ 47)")
         if name == "check":
             one.add_argument("--effort", default=None,
                              help=f"the session's effort; read from ${EFFORT_VARIABLE} otherwise")
@@ -1878,7 +1964,7 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         print(json.dumps(level, indent=2, ensure_ascii=False))
         return HOLDS
     if args.command == "dispatch":
-        made = dispatch(level, args.model, shell, go)
+        made = dispatch(level, args.model, shell, go, args.raise_effort)
         print(json.dumps(made, indent=2, ensure_ascii=False))
         return ASKS if made["question"] is not None else HOLDS
     got = check(level, ran_at(args.model, args.effort, args.transcript, shell), shell, go)

@@ -92,7 +92,11 @@ keys behind it.
   compose neither the set nor the order here.
 - **A menu is offered as a menu** and never as a free-text field. It is a closed question, with
   no rejection option and no `Design` header, by
-  [§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). An option listed under `dropped`
+  [§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
+  A question offering values this role composed rather than a key's menu is a design question, and
+  its rejection runs
+  [§ 47's deeper round](../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)
+  with the record kept against `--role setup` and the session. An option listed under `dropped`
   is one the reader would refuse given what is already answered: it is not offered, and the reason
   is said where the person asks for it. `then_asks` says which keys an option leads to, so the
   person sees the cost of an option before choosing it.

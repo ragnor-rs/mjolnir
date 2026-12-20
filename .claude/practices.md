@@ -227,3 +227,10 @@ issue 780: a design question's rejection option, a listed option and never the t
 escape, which sends the role back for a further round
 
 Looked up at: https://mrxjobs.com/articles/multiple-choice-survey-questions-best-practices/
+
+## A record of rejected options covers every earlier round, and excludes a rejected one strictly
+
+issue 781: the deeper round's rejected-set record; research.py outcome refuses a rejected option
+again, case and whitespace normalised
+
+Looked up at: https://www.cs.ucc.ie/~dgb/papers/Rana-Bridge-2020.pdf

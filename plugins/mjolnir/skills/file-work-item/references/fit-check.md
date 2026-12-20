@@ -26,7 +26,7 @@ confirmed item, and before section 4 writes a body.
   with its description, which the carrier prints once and nothing here adds again, by
   [§ The loop](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
   The answer decides: file as asked, file the reshaped request, file nothing and say so, or none of
-  them, which is a further round before anything is filed. ⛔ **A run that cannot
+  them, which is [a deeper round](deeper-round.md) before anything is filed. ⛔ **A run that cannot
   reach a person stops here** and answers for neither side.
 - ⛔ **Nothing is filed, closed, reopened or rewritten by this step.** Whichever answer the person
   gives is carried out by sections 4–6, or by filing nothing.

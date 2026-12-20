@@ -66,8 +66,10 @@ practice up is the route the measurement above was taken on.
 
 A search query leaves the machine, so what it carries is published
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#14-what-a-role-holds-and-what-may-cross-the-boundary)). [§ 47](50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)
-therefore runs a web reader for an item's research only where the person asks for one, and that
-rule stands. A practice lookup is a different query, and that difference is what lets a default
+therefore runs a web reader for an item's research only where the person asks for one — on the
+invocation, or by choosing a design question's option rejecting every proposal, which starts
+[§ 47's deeper round](50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected) —
+and that rule stands. A practice lookup is a different query, and that difference is what lets a default
 carry it:
 
 - **The question is the general one**: the technology and the problem, as anybody using that

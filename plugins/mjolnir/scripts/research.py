@@ -16,7 +16,7 @@ found, and whether the plan answers the item, are the dispatching role's
 reading.
 
 Usage:
-    research.py [--skills-root S] decide --point P [--estimate V] [--web]
+    research.py [--skills-root S] decide --point P [--estimate V] [--web] [--deeper]
                                                    whether workers run for this item, and which
     research.py form                               the brief, findings and document formats
     research.py agent                              hold each shipped worker definition's tool list
@@ -27,6 +27,17 @@ Usage:
                                                    keep one document: plan, research, implementation
     research.py [--skills-root S] read --item N [--root R]
                                                    which documents are kept, and whether they hold
+    research.py [--skills-root S] reject (--item N | --role K --session ID) --file F [--root R]
+                                                   keep the options a design question's rejection
+                                                   turned down, and the reason given
+    research.py [--skills-root S] outcome (--item N | --role K --session ID) --file F [--root R]
+                                                   hold a deeper round's outcome to the rejected
+                                                   set, and keep it
+    research.py [--skills-root S] answer (--item N | --role K --session ID) --option TEXT
+                                         [--root R]
+                                                   keep the option the person chose after a round
+    research.py [--skills-root S] rejected (--item N | --role K --session ID) [--root R]
+                                                   the rejected-set record, read back
     research.py --self-test                        plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `decide`: workers run; for
@@ -90,6 +101,17 @@ DEFINITIONS: dict[str, tuple[str, ...]] = {
 MODES: tuple[str, ...] = ("none", "auto", "always")
 RUNNING: tuple[str, ...] = ("auto", "always")
 DEFAULT_MODE = "none"
+# A deeper round's plan, which no project states: the person chose a design question's option
+# rejecting every proposal, and the round runs workers whatever `orchestration.research` says
+# (§ 47 → A deeper round, after every proposal is rejected).
+DEEPER = "deeper"
+PLAN_MODES: tuple[str, ...] = (*MODES, DEEPER)
+# The slices a deeper round's plan cannot be without: a code reader, the tracker reader, and the
+# web reader the rejection option's wording asked for.
+DEEPER_SLICES: tuple[str, ...] = ("code", "tracker", "web")
+# The points a deeper round can be asked at. Only the implementing role keeps research documents;
+# the filing and setup roles ask before any item's research exists.
+POINTS: tuple[str, ...] = ("implement", "file", "setup")
 # ⛔ No `built` slice: § 42's check comes before the research, so no worker drafts
 # it. `practices` is § 59's lookup, handed to the web reader under that section's
 # brief, which names no item.
@@ -99,6 +121,11 @@ SINGLE: tuple[str, ...] = ("tracker", "spec", "practices", "web")
 PRACTICES_LINE = re.compile(r"(?m)^\s*Practices:\s*\S")
 MAX_CODE = 3
 KINDS = ("plan", "research", "implementation")
+# What a new plan removes: the documents of the pass it replaces. ⛔ The rejected-set record is
+# never one of them, since the round it steers is the one that keeps a new plan.
+PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation")
+REJECTED = "rejected"
+IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SUBDIR = "research"
 WORKER_ID = re.compile(r"^w[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -417,9 +444,33 @@ def _rung(estimate: str, ladder: list[float]) -> int | None:
 
 
 def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str | None,
-           web: bool) -> reader.Block:
-    """Whether workers run for this item, how many read code, and which other slices run."""
+           web: bool, deeper: bool = False) -> reader.Block:
+    """Whether workers run for this item, how many read code, and which other slices run.
+
+    `deeper` is a deeper round, after the person chose a design question's option rejecting every
+    proposal: workers run whatever the setting says, every code reader the cap admits, the tracker
+    reader, the specification reader where a corpus is configured, and the web reader.
+    """
     import config as reader
+
+    if point not in POINTS:
+        raise ResearchError(f"`{point}` is none of {', '.join(POINTS)} ({CITATION}).")
+    if deeper:
+        workers_deeper: list[reader.Value] = [{"slice": "code", "count": MAX_CODE},
+                                              {"slice": "tracker"}]
+        corpus_deeper = reader.as_block(data.get("spec_corpus"))
+        if corpus_deeper and corpus_deeper.get("carrier") not in (None, "none"):
+            workers_deeper.append({"slice": "spec"})
+        workers_deeper.append({"slice": "web"})
+        return {"mode": DEEPER, "point": point, "runs": True, "workers": workers_deeper,
+                "estimate": estimate, "scripts": HERE,
+                "reason": (f"a deeper round: the person chose the option rejecting every "
+                           f"proposal, so workers run whatever `orchestration.research` states, "
+                           f"{MAX_CODE} code reader(s), the tracker reader and the web reader the "
+                           f"option's wording asked for ({CITATION} → A deeper round).")}
+    if point != "implement":
+        raise ResearchError(f"at `{point}` only a deeper round runs: the role asks before any "
+                            f"item's research exists ({CITATION} → A deeper round).")
 
     orchestration = data.get("orchestration")
     stated = reader.as_block(orchestration).get("research") if isinstance(orchestration, dict) \
@@ -502,8 +553,9 @@ FORM: dict[str, object] = {
     "plan": {
         "format": FORMAT,
         "item": "the item, by identifier",
-        "mode": " | ".join(MODES) + ": `none` where the research is done in the role's own "
-                "window, and then `workers` is empty",
+        "mode": " | ".join(PLAN_MODES) + ": `none` where the research is done in the role's "
+                "own window, and then `workers` is empty; `deeper` for a deeper round, which "
+                "names a code reader, the tracker reader and the web reader",
         "scripts": "the absolute path of the plugin's scripts directory, which every brief "
                    "names because a worker's shell does not set CLAUDE_PLUGIN_ROOT",
         "skills_root": "the absolute path of the skills root, which every brief names so a "
@@ -526,6 +578,14 @@ FORM: dict[str, object] = {
     "research": "Markdown: what the workers found, assembled by the role, naming every worker "
                 "id in the plan, with each worker's unestablished items kept; in the role's own "
                 "window, what the role read and what it could not establish",
+    "rejection": "one JSON object: `question`, the design question as it was put; `options`, "
+                 "each proposal it offered, as worded; `reason`, the person's reason, or null "
+                 "where none was given",
+    "outcome": "one JSON object carrying exactly one of: `options`, a list of {option, finding: "
+               "{what, where}}, each option outside the rejected set and citing what this "
+               "round's research found; or `dead_end`, {searched: the files, tracker queries and "
+               "web questions this round ran, question: the question asking the person for the "
+               "direction it is missing}",
     "implementation": "Markdown: the intended change, step by step, one step to a line, what is "
                       "written and where; where § 59's step runs, a line `Practices: <the "
                       "note>` citing the practice note, and a step that departs from a practice "
@@ -556,8 +616,8 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
     if str(plan.get("item")) != item:
         raise ResearchError(f"the plan names item {plan.get('item')!r}, not {item} ({CITATION}).")
     mode = plan.get("mode")
-    if mode not in MODES:
-        raise ResearchError(f"the plan's mode is none of {', '.join(MODES)} ({CITATION}).")
+    if mode not in PLAN_MODES:
+        raise ResearchError(f"the plan's mode is none of {', '.join(PLAN_MODES)} ({CITATION}).")
     scripts = plan.get("scripts")
     if not isinstance(scripts, str) or not os.path.isabs(scripts) \
             or not os.path.isfile(os.path.join(scripts, "research.py")):
@@ -582,7 +642,7 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
     if mode == DEFAULT_MODE and workers:
         raise ResearchError(f"the plan is `mode: {DEFAULT_MODE}`, where the research is done in "
                             f"the role's own window, and still names workers ({CITATION}).")
-    if mode in RUNNING and not workers:
+    if (mode in RUNNING or mode == DEEPER) and not workers:
         raise ResearchError(f"the plan names no worker ({CITATION}).")
     seen: set[str] = set()
     slices: list[str] = []
@@ -611,6 +671,13 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
     for name in SINGLE:
         if slices.count(name) > 1:
             raise ResearchError(f"the plan runs the {name} slice twice ({CITATION}).")
+    if mode == DEEPER:
+        absent = [name for name in DEEPER_SLICES if name not in slices]
+        if absent:
+            raise ResearchError(f"the plan is a deeper round's and runs no {', no '.join(absent)} "
+                                f"slice: a deeper round reads past the first round's code, the "
+                                f"tracker and the web the rejection option's wording named "
+                                f"({CITATION} → A deeper round).")
     return plan
 
 
@@ -650,7 +717,7 @@ def item_dir(store: str, root: str, item: str) -> str:
 
 
 FILES = {"plan": "plan.json", "research": "research.md", "implementation": "implementation.md",
-         "binding": "binding.json"}
+         "binding": "binding.json", REJECTED: "rejected.json"}
 
 
 def _read_text(path: str) -> str:
@@ -717,7 +784,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
 
 def write(directory: str, root: str, item: str, kind: str, text: str,
           note: str | None = None, person: bool | None = False,
-          handbacks: str | None = None) -> dict[str, object]:
+          handbacks: str | None = None,
+          removes: tuple[str, ...] = PASS_DOCUMENTS) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
@@ -747,7 +815,11 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
         validate_plan(loaded, item, root)
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
-        for name in ("research", "implementation"):
+        if REJECTED in removes:
+            raise ResearchError(f"keeping a new plan would remove the rejected-set record, which "
+                                f"the round keeping that plan is steered by ({CITATION} → A "
+                                f"deeper round).")
+        for name in removes:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(os.path.join(directory, FILES[name]))
         _replace(os.path.join(directory, FILES["binding"]), json.dumps(binding(root)))
@@ -855,6 +927,206 @@ def _note(resolved: reader.Config, root: str, item: str) -> str | None:
         raise Unreadable(str(error)) from error
 
 
+# --- the rejected-set record ------------------------------------------------
+
+
+def session_dir(store: str, root: str, role: str, session: str) -> str:
+    """Where a role asking before any item's research exists keeps its rejected-set record."""
+    import ledger
+
+    for name, value in (("role", role), ("session", session)):
+        if not IDENTIFIER.fullmatch(value):
+            raise ResearchError(f"the {name} {value!r} is not an identifier a directory can be "
+                                f"named for ({CITATION}).")
+    try:
+        repository = ledger.repository_key(root)
+    except ledger.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    return os.path.join(store, SUBDIR, repository, f"session-{role}-{session}")
+
+
+def normalised(text: str) -> str:
+    """An option's text with case and whitespace normalised, the form two options are matched in."""
+    return " ".join(text.split()).casefold()
+
+
+def load_record(directory: str) -> dict[str, object]:
+    """The rejected-set record kept in `directory`, or an empty one where none is kept."""
+    path = os.path.join(directory, FILES[REJECTED])
+    if not os.path.exists(path):
+        return {"format": FORMAT, "rounds": []}
+    try:
+        loaded: object = json.loads(_read_text(path))
+    except ValueError as error:
+        raise Unreadable(f"{path} is not JSON: {error}") from error
+    record = _block(loaded)
+    if not isinstance(record.get("rounds"), list):
+        raise Unreadable(f"{path} carries no list of rounds")
+    return record
+
+
+def _rounds(record: dict[str, object]) -> list[dict[str, object]]:
+    rounds = record.get("rounds")
+    return [_block(entry) for entry in rounds] if isinstance(rounds, list) else []
+
+
+def rejected_options(record: dict[str, object]) -> list[str]:
+    """Every option the person rejected, in every round, as worded when it was rejected."""
+    found: list[str] = []
+    for entry in _rounds(record):
+        listed = entry.get("rejected")
+        for one in listed if isinstance(listed, list) else []:
+            option = _block(one).get("option")
+            if isinstance(option, str):
+                found.append(option)
+    return found
+
+
+def reject(directory: str, text: str, now: float | None = None) -> dict[str, object]:
+    """Keep the options a design question's rejection turned down, as a new round."""
+    try:
+        loaded: object = json.loads(text)
+    except ValueError as error:
+        raise ResearchError(f"the rejection is not JSON ({error}) ({CITATION}).") from error
+    given = _block(loaded)
+    question, options, reason = given.get("question"), given.get("options"), given.get("reason")
+    if not isinstance(question, str) or not question.strip():
+        raise ResearchError(f"the rejection names no question ({CITATION} → A deeper round).")
+    if not isinstance(options, list) or not options \
+            or not all(isinstance(one, str) and one.strip() for one in options):
+        raise ResearchError(f"the rejection names no option it turned down ({CITATION} → A "
+                            f"deeper round).")
+    if reason is not None and not isinstance(reason, str):
+        raise ResearchError(f"the rejection's reason is neither text nor null ({CITATION}).")
+    record = load_record(directory)
+    rounds = _rounds(record)
+    if rounds and rounds[-1].get("outcome") is None:
+        raise ResearchError(f"the last round's outcome is not kept: a rejection answers a "
+                            f"question a round put, so the round's outcome is kept first "
+                            f"({CITATION} → A deeper round).")
+    rounds.append({"question": question, "at": now if now is not None else datetime.datetime.now(
+        datetime.timezone.utc).timestamp(),
+        "rejected": [{"option": one, "reason": reason or None} for one in options],
+        "outcome": None, "answer": None})
+    record["rounds"] = rounds
+    _replace(os.path.join(directory, FILES[REJECTED]), json.dumps(record, indent=2,
+                                                                 ensure_ascii=False))
+    return {"kept": REJECTED, "round": len(rounds), "rejected": rejected_options(record),
+            "path": os.path.join(directory, FILES[REJECTED])}
+
+
+def outcome(directory: str, text: str, research: str | None) -> dict[str, object]:
+    """Hold a deeper round's outcome to the rejected set, and keep it on the round.
+
+    `research` is the research document this round kept, where the role keeps one, and None where
+    it asks before any item's research exists: an option's finding is then held to naming where it
+    was read rather than to a document.
+    """
+    try:
+        loaded: object = json.loads(text)
+    except ValueError as error:
+        raise ResearchError(f"the outcome is not JSON ({error}) ({CITATION}).") from error
+    given = _block(loaded)
+    record = load_record(directory)
+    rounds = _rounds(record)
+    if not rounds or rounds[-1].get("outcome") is not None:
+        raise ResearchError(f"no rejection awaits an outcome: a deeper round starts from the "
+                            f"person's choice of the option rejecting every proposal ({CITATION} "
+                            f"→ A deeper round).")
+    current = rounds[-1]
+    turned_down = {normalised(option): option for option in rejected_options(record)}
+    options, dead_end = given.get("options"), given.get("dead_end")
+    if options and dead_end:
+        raise ResearchError(f"the outcome both offers options and names a dead end; it is one of "
+                            f"the two ({CITATION} → A deeper round).")
+    if not options and not dead_end:
+        raise ResearchError(f"the outcome offers no option outside the rejected set and names no "
+                            f"dead end ({CITATION} → A deeper round).")
+    if options:
+        if not isinstance(options, list):
+            raise ResearchError(f"the outcome's options are not a list ({CITATION}).")
+        since = current.get("at")
+        if research is not None and isinstance(since, (int, float)) \
+                and os.path.exists(research) and os.path.getmtime(research) < since:
+            raise ResearchError(f"the research was kept before this round's rejection, so no "
+                                f"option can cite what this round found ({CITATION} → A deeper "
+                                f"round).")
+        body = normalised(_read_text(research)) if research is not None \
+            and os.path.exists(research) else None
+        for entry in options:
+            one = _block(entry)
+            option, finding = one.get("option"), _block(one.get("finding"))
+            if not isinstance(option, str) or not option.strip():
+                raise ResearchError(f"an option of the outcome carries no text ({CITATION}).")
+            if normalised(option) in turned_down:
+                raise ResearchError(f"the option {option!r} is the rejected "
+                                    f"{turned_down[normalised(option)]!r} again: a round never "
+                                    f"offers a rejected option, reworded or not ({CITATION} → A "
+                                    f"deeper round).")
+            what, where = finding.get("what"), finding.get("where")
+            if not isinstance(what, str) or not what.strip() \
+                    or not isinstance(where, str) or not where.strip():
+                raise ResearchError(f"the option {option!r} cites no finding from this round's "
+                                    f"research: each new option names what was found and where "
+                                    f"({CITATION} → A deeper round).")
+            if research is not None and (body is None or normalised(where) not in body):
+                raise ResearchError(f"the option {option!r} cites {where!r}, which this round's "
+                                    f"kept research does not name ({CITATION} → A deeper "
+                                    f"round).")
+    else:
+        end = _block(dead_end)
+        searched, question = end.get("searched"), end.get("question")
+        if not isinstance(searched, list) or not searched \
+                or not all(isinstance(one, str) and one.strip() for one in searched):
+            raise ResearchError(f"the dead end names no search it ran: an honest dead end says "
+                                f"what was read — files, tracker queries, web questions "
+                                f"({CITATION} → A deeper round).")
+        if not isinstance(question, str) or not question.strip():
+            raise ResearchError(f"the dead end puts no question asking the person for the "
+                                f"direction it is missing ({CITATION} → A deeper round).")
+        asked = normalised(question)
+        offered = [option for key, option in turned_down.items() if key in asked]
+        if offered:
+            raise ResearchError(f"the dead end's question offers the rejected {offered[0]!r} "
+                                f"again ({CITATION} → A deeper round).")
+    current["outcome"] = given
+    record["rounds"] = rounds
+    _replace(os.path.join(directory, FILES[REJECTED]), json.dumps(record, indent=2,
+                                                                 ensure_ascii=False))
+    return {"kept": "outcome", "round": len(rounds),
+            "ends": "options" if options else "dead_end",
+            "path": os.path.join(directory, FILES[REJECTED])}
+
+
+def keep_answer(directory: str, option: str) -> dict[str, object]:
+    """Keep the option the person chose after the last round, which may be one rejected before."""
+    record = load_record(directory)
+    rounds = _rounds(record)
+    if not rounds or rounds[-1].get("outcome") is None:
+        raise ResearchError(f"no round's outcome awaits an answer ({CITATION} → A deeper round).")
+    if not option.strip():
+        raise ResearchError(f"the answer names no option ({CITATION}).")
+    rounds[-1]["answer"] = option
+    record["rounds"] = rounds
+    _replace(os.path.join(directory, FILES[REJECTED]), json.dumps(record, indent=2,
+                                                                 ensure_ascii=False))
+    return {"kept": "answer", "round": len(rounds), "answer": option}
+
+
+def rejected_read(directory: str) -> dict[str, object]:
+    """The record read back: every option rejected, every answer chosen, and each round."""
+    record = load_record(directory)
+    rounds = _rounds(record)
+    chosen = [str(entry.get("answer")) for entry in rounds if isinstance(entry.get("answer"), str)]
+    chosen_keys = {normalised(one) for one in chosen}
+    return {"kept": bool(rounds), "rejected": rejected_options(record),
+            "chosen_later": [one for one in rejected_options(record)
+                             if normalised(one) in chosen_keys],
+            "answers": chosen, "rounds": rounds,
+            "awaits": ("outcome" if rounds and rounds[-1].get("outcome") is None else
+                       "answer" if rounds and rounds[-1].get("answer") is None else None)}
+
+
 # --- the command line -------------------------------------------------------
 
 
@@ -873,9 +1145,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     one = sub.add_parser("decide", help="whether workers run for this item, and which")
-    one.add_argument("--point", required=True, choices=("implement",))
+    one.add_argument("--point", required=True, choices=POINTS)
     one.add_argument("--estimate")
     one.add_argument("--web", action="store_true")
+    one.add_argument("--deeper", action="store_true",
+                     help="a deeper round, after every proposal of a design question is rejected")
     sub.add_parser("form", help="the brief, findings and document formats")
     sub.add_parser("agent", help="hold each shipped worker definition's tool list")
     sub.add_parser("guard", help="the PreToolUse arm, payload on stdin")
@@ -889,6 +1163,20 @@ def build_parser() -> argparse.ArgumentParser:
     keep.add_argument("--kind", required=True, choices=KINDS)
     keep.add_argument("--file", required=True)
     keep.add_argument("--root", default=".")
+    for name, about in (("reject", "keep the options a design question's rejection turned down"),
+                        ("outcome", "hold a deeper round's outcome to the rejected set"),
+                        ("answer", "keep the option the person chose after a round"),
+                        ("rejected", "the rejected-set record, read back")):
+        each = sub.add_parser(name, help=about)
+        scope = each.add_mutually_exclusive_group(required=True)
+        scope.add_argument("--item")
+        scope.add_argument("--role")
+        each.add_argument("--session")
+        each.add_argument("--root", default=".")
+        if name in ("reject", "outcome"):
+            each.add_argument("--file", required=True)
+        if name == "answer":
+            each.add_argument("--option", required=True)
     return parser
 
 
@@ -917,12 +1205,36 @@ def main(argv: list[str]) -> int:
         resolved = reader.load(_arg(args, "skills_root") or ".")
         if chosen == "decide":
             web: object = getattr(args, "web", False)
-            answer = decide(resolved.data, resolved.undeclared(), _arg(args, "point") or "",
-                            _arg(args, "estimate"), web is True)
-            if answer.get("runs") is True:
-                answer["skills_root"] = os.path.abspath(resolved.skills_root)
-            _print(answer)
-            return 0 if answer.get("runs") is True else 3
+            deeper: object = getattr(args, "deeper", False)
+            decided = decide(resolved.data, resolved.undeclared(), _arg(args, "point") or "",
+                             _arg(args, "estimate"), web is True, deeper is True)
+            if decided.get("runs") is True:
+                decided["skills_root"] = os.path.abspath(resolved.skills_root)
+            _print(decided)
+            return 0 if decided.get("runs") is True else 3
+        if chosen in ("reject", "outcome", "answer", "rejected"):
+            root = os.path.abspath(_arg(args, "root") or ".")
+            store = reader.run_record_store(resolved)
+            item_given = _arg(args, "item")
+            if item_given is not None:
+                directory = item_dir(store, root, item_given)
+            else:
+                session = _arg(args, "session")
+                if session is None:
+                    raise ResearchError(f"a record kept against a role names the session too: "
+                                        f"--role and --session ({CITATION} → A deeper round).")
+                directory = session_dir(store, root, _arg(args, "role") or "", session)
+            if chosen == "reject":
+                _print(reject(directory, _read_text(_arg(args, "file") or "")))
+            elif chosen == "outcome":
+                research = os.path.join(directory, FILES["research"]) \
+                    if item_given is not None else None
+                _print(outcome(directory, _read_text(_arg(args, "file") or ""), research))
+            elif chosen == "answer":
+                _print(keep_answer(directory, _arg(args, "option") or ""))
+            else:
+                _print(rejected_read(directory))
+            return 0
         item = _arg(args, "item") or ""
         root = os.path.abspath(_arg(args, "root") or ".")
         directory = item_dir(reader.run_record_store(resolved), root, item)
@@ -1373,6 +1685,101 @@ def self_test() -> int:
         write(directory, root, "7", "implementation", "1. edit a.txt", None)
         check_that("where § 59's step does not run, no note is asked of the plan",
                    read(directory, root, "7").get("holds") is True)
+
+        # --- a deeper round, and the rejected-set record ---
+        quiet: dict[str, object] = {"orchestration": {"research": "none"}}
+        deeper = decide(quiet, [], "implement", None, False, deeper=True)
+        slices = [_block(one).get("slice") for one in _items(deeper.get("workers"))]
+        check_that("a deeper round under `none` runs workers: code readers, the tracker and the web",
+                   deeper.get("runs") is True and all(name in slices for name in DEEPER_SLICES),
+                   str(deeper))
+        unestimated = decide({"orchestration": {"research": "auto"}}, [], "implement", None,
+                             False, deeper=True)
+        check_that("a deeper round under `auto` for an item with no estimate runs workers",
+                   unestimated.get("runs") is True, str(unestimated))
+        filing = decide(quiet, [], "file", None, False, deeper=True)
+        check_that("a deeper round runs at the filing role's point too", filing.get("runs") is True,
+                   str(filing))
+        ok, detail = refused(lambda: decide(quiet, [], "file", None, False), "only a deeper round")
+        check_that("the filing role's point runs nothing but a deeper round", ok, detail)
+        briefs = [{"id": f"w{index}", "slice": name, "objective": "o", "boundaries": "b",
+                   "output": "f"} for index, name in enumerate(("code", "tracker", "web"), 1)]
+        deep_plan: dict[str, object] = {**_plan("7", briefs), "mode": DEEPER, "tree": root}
+        planted_idle: dict[str, object] = {**deep_plan, "workers": []}
+        ok, detail = refused(_writer(directory, root, json.dumps(planted_idle)),
+                             "names no worker")
+        check_that("⛔ planted: a deeper round's plan that runs no worker is refused", ok, detail)
+        planted_blind: dict[str, object] = {**deep_plan, "workers": briefs[:2]}
+        ok, detail = refused(_writer(directory, root, json.dumps(planted_blind)), "no web")
+        check_that("⛔ planted: a deeper round's plan with no web slice is refused", ok, detail)
+        record_dir = os.path.join(where, "record")
+        os.makedirs(record_dir)
+        first = json.dumps({"question": "Which store?", "options": ["Keep it in the tree",
+                                                                    "Keep it in memory"],
+                            "reason": "both lose it"})
+        reject(record_dir, first, now=1.0)
+        ok, detail = refused(lambda: reject(record_dir, first), "outcome is not kept")
+        check_that("a second rejection before the round's outcome is kept is refused", ok, detail)
+        write(directory, root, "7", "plan", json.dumps(window))
+        with open(os.path.join(directory, FILES[REJECTED]), "w", encoding="utf-8") as handle:
+            handle.write(_read_text(os.path.join(record_dir, FILES[REJECTED])))
+        ok, detail = refused(lambda: write(directory, root, "7", "plan", json.dumps(deep_plan),
+                                           removes=(*PASS_DOCUMENTS, REJECTED)),
+                             "rejected-set record")
+        check_that("⛔ planted: a plan write that deletes the record with the research is refused",
+                   ok, detail)
+        write(directory, root, "7", "plan", json.dumps(deep_plan))
+        survived = rejected_read(directory)
+        check_that("a round-two plan leaves the round-one record whole",
+                   survived.get("rejected") == ["Keep it in the tree", "Keep it in memory"]
+                   and survived.get("awaits") == "outcome", str(survived))
+        research_path = os.path.join(record_dir, "research.md")
+        with open(research_path, "w", encoding="utf-8") as handle:
+            handle.write("w1 found the store under `scripts/config.py:40` and nothing else\n")
+        outcomes = {
+            "an outcome with no option and no dead end": ({}, "no option outside"),
+            "a rejected option again, case and spacing changed": (
+                {"options": [{"option": "keep  it IN the tree",
+                              "finding": {"what": "x", "where": "scripts/config.py:40"}}]},
+                "rejected"),
+            "an option citing no finding": ({"options": [{"option": "Keep it in the store"}]},
+                                            "cites no finding"),
+            "an option citing a finding this round's research does not name": (
+                {"options": [{"option": "Keep it in the store",
+                              "finding": {"what": "x", "where": "elsewhere.py:1"}}]},
+                "does not name"),
+            "a dead end naming no search": ({"dead_end": {"searched": [], "question": "Which?"}},
+                                            "names no search"),
+            "a dead end whose question offers a rejected option": (
+                {"dead_end": {"searched": ["scripts/"], "question":
+                              "Should it Keep it in memory after all?"}}, "offers the rejected"),
+        }
+        for name, (given, fragment) in outcomes.items():
+            ok, detail = refused(lambda given=given: outcome(record_dir, json.dumps(given),
+                                                             research_path), fragment)
+            check_that(f"⛔ planted: {name} is refused", ok, detail)
+        dead = {"dead_end": {"searched": ["scripts/config.py", "tracker: 'store'"],
+                             "question": "Which direction is missing?"}}
+        kept_dead = outcome(record_dir, json.dumps(dead), research_path)
+        check_that("a dead end naming its searches is admitted", kept_dead.get("ends") == "dead_end",
+                   str(kept_dead))
+        reject(record_dir, json.dumps({"question": "Which?", "options": ["A third way"],
+                                       "reason": None}), now=1.0)
+        good = {"options": [{"option": "Keep it in the store",
+                             "finding": {"what": "the store", "where": "scripts/config.py:40"}}]}
+        kept_good = outcome(record_dir, json.dumps(good), research_path)
+        check_that("an option outside the rejected set citing this round's finding is admitted",
+                   kept_good.get("ends") == "options", str(kept_good))
+        session_store = session_dir(where, root, "file", "s-1")
+        os.makedirs(session_store)
+        reject(session_store, first)
+        check_that("a record kept against the role and the session reads back for the next question",
+                   rejected_read(session_dir(where, root, "file", "s-1")).get("rejected")
+                   == ["Keep it in the tree", "Keep it in memory"])
+        ok, detail = refused(lambda: outcome(session_store, json.dumps(
+            {"options": [{"option": "In the store", "finding": {"what": "x"}}]}), None),
+                             "cites no finding")
+        check_that("⛔ planted: a session-scope option naming no source is refused", ok, detail)
 
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0

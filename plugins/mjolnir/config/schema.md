@@ -363,6 +363,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a brief carries
   - The plan, then the research, then the implementation plan
   - The design stage, and its order
+  - A deeper round, after every proposal is rejected
   - The implementing leg starts from the documents
   - What the research carrier holds, and what it never decides
 - 48. The QA reading, and the evidence bundle a person is handed

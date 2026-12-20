@@ -148,7 +148,9 @@ which no `deny` entry can name.
 - **What asks nothing.** A dispatch carrying no `model` argument (`inherit`, which no shipped agent
   reads unless a project states it), one naming the session's family or a lower one, one over a
   session of a family the order does not hold, and one that raises only the effort. An effort
-  raise is named in the `report`.
+  raise is named in the `report`. A deeper round's dispatch raises the effort one step above the
+  last round's with `dispatch --raise-effort`, and that raise names no model
+  ([§ 47](50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)).
 - ⛔ **The carrier composes the question**, and the role puts it as printed and writes no wording
   of its own. Its options are: the configured level, naming the family and the effort and that it
   is a higher price class, with the usage-credits line where the family is the order's head; a

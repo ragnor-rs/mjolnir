@@ -101,6 +101,16 @@ anything is said about it.
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
   change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
   as the design of another tree.
+- **A design that brings back an option the person rejected**, where a
+  [§ 47 deeper round](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)
+  ran for the item. The record is read back, and a step of the implementation plan or a change
+  that carries an option under `rejected` is a finding, unless `chosen_later` names it:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" rejected --item <the item> --root <work-root>
+  ```
+
+  A record that is not `kept` means no round ran, and grounds no finding.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited
