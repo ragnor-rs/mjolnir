@@ -644,12 +644,22 @@ merge:
       max_deleted_lines: 40
 
 # § 57. Items and specifications are composed at the default, the `opus` model family at `high`.
-# One entry shows the other subject, a shipped agent: the critic is dispatched at
-# `high` whatever the session is on, and keeps the session's model.
+# Each shipped agent is written at its default row but the critic, raised from its row's `medium`
+# to `high`: a project raises or lowers any half by stating it.
 levels:
   composing:
     model: opus
     effort: high
   stated:
     - agent: critic
+      model: opus
       effort: high
+    - agent: researcher
+      model: sonnet
+      effort: medium
+    - agent: test-writer
+      model: opus
+      effort: high
+    - agent: web-reader
+      model: sonnet
+      effort: medium
