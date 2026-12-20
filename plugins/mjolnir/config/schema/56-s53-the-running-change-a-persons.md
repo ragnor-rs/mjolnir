@@ -186,5 +186,6 @@ The carrier runs no step itself: which steps exercise a change is the role's rea
 carrier holds is that the record is complete. That means a head that is the tree's, the project's
 steps present as stated, a write with its restoration, and a step not run with its reason.
 
-What was measured: the carrier's own suite only. No project states a target yet, and this
+What was measured: the carrier's own suite, and the questions one project's finishing passes put,
+which named its first tree's addresses (#822). No project states a `resolve` yet, and this
 repository has no deploy target to state.

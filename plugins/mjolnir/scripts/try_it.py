@@ -480,9 +480,13 @@ def _cell(value: reader.Value) -> str:
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
     steps = reader.as_blocks(record["steps"])
     not_run = [step for step in steps if step["ran"] is False]
+    # ⛔ One line whatever a `resolve` command spans: the «Running at» line stays in the
+    # question's first group (§ 8), as a table cell stays in its row.
     where = [
-        f"{one['name']}: {one['address']}" if one.get("address") is not None
-        else f"{one['name']}: NOT RESOLVED for this tree ({one.get('unresolved')})"
+        " ".join((
+            f"{one['name']}: {one['address']}" if one.get("address") is not None
+            else f"{one['name']}: NOT RESOLVED for this tree ({one.get('unresolved')})"
+        ).splitlines())
         for one in reader.as_blocks(decided["services"])
     ]
     lines = [
@@ -1018,6 +1022,61 @@ def self_test() -> int:
         check_that("and a question printing a bare address for an unresolved service is caught",
                    not marked([{"name": "api", "address": None, "unresolved": "x"}],
                               bare_planted), bare_planted)
+        # The tree reaches the command through MJOLNIR_TREE as well as its working directory:
+        # a command leaving the tree's root finds the tree only through the variable.
+        through_variable = decide(per_tree(
+            'cd / && printf "http://localhost:%s\\n" "$(cat "$MJOLNIR_TREE/slot")"'), tree=item)
+        check_that("⛔ a resolve finds the tree through MJOLNIR_TREE, wherever it runs from",
+                   names_tree(through_variable["services"]), f"{through_variable['services']}")
+
+        def grouped_where(question: str) -> bool:
+            """The «Running at» line is one line, the blank before the steps right after it."""
+            lines = question.split("\n")
+            at = next((n for n, line in enumerate(lines) if line.startswith("Running at:")), -1)
+            return at >= 0 and lines[at + 1] == "" and lines[at + 2] == steps_label
+        spanning = reader.as_text(check(record(), decide(per_tree("exit 3\n# a second line"),
+                                                         tree=item), item)["question"])
+        check_that("⛔ an unresolved command over several lines keeps «Running at» on one line",
+                   grouped_where(spanning) and marker_text in api_line(spanning), spanning)
+        check_that("and a «Running at» line broken across lines is caught",
+                   not grouped_where(spanning.replace("exit 3 # a", "exit 3\n# a", 1)), spanning)
+
+        # The command line the finishing role runs, end to end: `decide --tree` and `check
+        # --tree` resolve in the tree they are named, as the functions do.
+        import contextlib  # noqa: PLC0415 -- the suite's own capture
+        import io  # noqa: PLC0415
+        import yaml  # noqa: PLC0415 -- the suite's own fixture writer
+
+        kit = os.path.join(os.path.realpath(scratch), "kit")
+        os.makedirs(os.path.join(kit, ".claude"))
+        with open(os.path.join(HERE, "..", "config", "examples", "github-issues.yaml"),
+                  encoding="utf-8") as handle:
+            stated = reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                try_it_over={"services": [
+                    {"name": "api", "resolve": 'printf "http://localhost:%s\\n" "$(cat slot)"'}]},
+            )(yaml.safe_load(handle))
+        stated["roots"] = {"code": root}
+        with open(os.path.join(kit, reader.CONFIG_PATH), "w", encoding="utf-8") as handle:
+            yaml.safe_dump(stated, handle)
+        record_file = os.path.join(os.path.realpath(scratch), "record.json")
+        with open(record_file, "w", encoding="utf-8") as handle:
+            json.dump(record(), handle)
+
+        def run_main(*argv: str) -> tuple[int, str]:
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
+                code = main([*argv, "--skills-root", kit])
+            return code, printed.getvalue()
+
+        decided_code, decided_out = run_main("decide", "--tree", item)
+        checked_code, checked_out = run_main("check", "--file", record_file, "--tree", item)
+        on_line = (json.loads(checked_out).get("question", "") if checked_code == 0 else "")
+        check_that("⛔ the command line's decide --tree and check --tree print the tree's address",
+                   decided_code == 0 and tree_address in decided_out
+                   and f"api: {tree_address}" in api_line(on_line),
+                   f"decide {decided_code}: {decided_out[:300]}; check {checked_code}: "
+                   f"{checked_out[:300]}")
+
         fixed_list: list[reader.Value] = [{"name": "api", "address": fixed_address}]
         check_that("⛔ a fixed address is printed as today, byte for byte, whatever the tree",
                    decide(on)["services"] == fixed_list
