@@ -153,7 +153,12 @@ goal, and counting it would bound waiting rather than attempts. An agent that wi
 one an earlier process of a resumed session took with it, holds every stop in that report until it
 is stopped with the harness's own stop for it, which the report names; each such stop still reaches
 the person as a report. A transcript that could not be read
-is counted like any other stop, and the hand-back says it could not be read. **The bound
+is counted like any other stop, and the hand-back says it could not be read. ⛔ **The same hook
+holds the starting role to entering the work**: a turn that took a claim and entered its tree, and
+then entered no next leg and reached none of the stops the starting role's step 7 states, is handed
+back once, read from the turn's tool calls and never from the reply, an unmapped implementing leg
+reading as entered by a file written — its reading and its limits being
+[the single-source record's](../../../../docs/single-source-of-truth.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply). **The bound
 counts returns, the
 project's `goal.budget` per goal and § 46's default where it states none**
 ([§ 45](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)) — the goal being

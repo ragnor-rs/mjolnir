@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold a role's reply to leaving no work unfinished, and the item to its goal.
+"""Hold a role's reply to leaving no work unfinished, the item to its goal, and a started item to its next leg.
 
 The surface's first rule binds every artifact a role produces, and the reply is
 the one artifact no later gate reads: no commit, no body, no thread, so work
@@ -14,8 +14,8 @@ a re-read each; what they held was nothing, since the channel that reported them
 never reached the writer at all.
 
 It runs as a `Stop` hook, which is the only place the finished reply exists: the
-harness hands the hook `last_assistant_message`, so nothing here parses a
-transcript or guesses at what was sent.
+harness hands the hook `last_assistant_message`, so the grammar arm reads the
+reply as sent and guesses at nothing.
 
 ⛔ **And only in a project that states a configuration** -- `schema.md § 7 -> A
 hook in a project that states no configuration`. A reply written in a project
@@ -37,6 +37,14 @@ say whether the goal is met; a stop over an open goal is handed back with what
 is open as the next iteration's brief, each hand-back spending one return of
 the budget. The rule is schema § The loop's third reading that makes a return,
 cited at the arm and not restated.
+
+⛔ **A third arm reads the turn's tool calls, and never the reply.** A turn in
+which the starting role took a claim and entered its tree, and then entered no
+next leg and reached no stated stop, is handed back once — read off the session's
+transcript, since the reply's statement that the work is under way is the very
+sentence that stood in for it (issue 810). It shares the grammar arm's one
+hand-back per turn. The rule is schema § The loop's *What carries the item
+forward*, cited at the arm and not restated.
 
 Usage:
     check_reply_defers_nothing.py              read a hook payload on stdin, answer on stdout
@@ -745,6 +753,9 @@ def findings(reply: str) -> list[str]:
 def already_blocked(turn: str, *, record: bool) -> tuple[bool, str]:
     """Has this turn been handed back once already? And if unknown, why.
 
+    ⛔ One marker for the grammar and entry arms alike, by the person's ruling on
+    issue 810: a turn handed back by either is not handed back by the other.
+
     The guard is per turn and not per session: a reply restated once has had its
     chance, and a hook that blocks the restatement too would hold the session
     open on a judgement the forbidding checks cannot make. ⚠️ The identifier is
@@ -1236,6 +1247,178 @@ def goal_reading(cwd: str, transcript: str | None = None,
     }
 
 
+# --- the entry arm -------------------------------------------------------------
+#
+# The rule is schema § The loop's, at *What carries the item forward, and where it stops to ask*:
+# the starting role enters the work itself as its last act, and the stops it may end on are stated
+# there and in the starting role's step 7. None of it is restated here. What this arm holds is the
+# one reading a `Stop` event can take of it: whether the turn that took a claim and entered a tree
+# then entered the next leg or reached a stated stop, read off the turn's own tool calls and never
+# off the reply, whose statement that the work is under way is the very sentence that stood in
+# for it (issue 810).
+
+ENTRY_CITATION = "schema § The loop → What carries the item forward, and where it stops to ask"
+# What the claim carrier prints on a claim taken, at the head of a line (`claim.py take`). ⛔ Read
+# off the result's text and never its error flag: a refused take inside `…; echo` is no error.
+CLAIMED = re.compile(r"(?m)^claimed `")
+# A shell call that runs one of this toolkit's scripts with a subcommand or a flag.
+_RUNS = r"\b{script}\.py\b[^\n|;&]*?(?:\s){word}\b"
+TAKE = re.compile(_RUNS.format(script="claim", word="take"))
+BRIEF = re.compile(_RUNS.format(script="claim", word="brief"))
+DECIDE = re.compile(_RUNS.format(script="orchestrate", word="decide"))
+PIPELINE = re.compile(_RUNS.format(script="orchestrate", word="(?:script|plan|leg)"))
+ROUTE_FOR = re.compile(_RUNS.format(script="config", word="--route-for"))
+EDITING_TOOLS = ("Edit", "Write", "NotebookEdit")
+ENTRY_ASK = ("Enter the next leg now, in this turn: invoke the carrier the starting role's step 7 "
+             "names — the implementing role where the project maps one, the routed carrier where "
+             "`config.py --route-for` named one, or the pipeline where `orchestrate.py decide` "
+             "runs one — or, where the project maps no implementing role, do the work itself in "
+             "the tree; or reach one of the stops that step states. ⛔ The reply just sent is not "
+             "rewritten: what comes back is the leg entered. Where the finding is wrong, one "
+             "sentence naming the call that entered the leg is the whole answer.")
+
+
+class Entry(TypedDict, total=False):
+    """One entry reading: what is missing, to hand back; or what could not be read, to say."""
+
+    missing: str
+    report: str
+
+
+def _first_json(text: str) -> dict[str, object] | None:
+    """The first JSON object a command printed, where it printed one; None where none parses."""
+    decoder = json.JSONDecoder()
+    for start in [i for i, char in enumerate(text) if char == "{"][:20]:
+        try:
+            loaded, _ = decoder.raw_decode(text[start:])
+        except ValueError:
+            continue
+        if isinstance(loaded, dict):
+            found: dict[str, object] = loaded
+            return found
+    return None
+
+
+def implementing_route(cwd: str) -> tuple[str | None, set[str]]:
+    """`carriers.implement` as the project states it, and the skill names that enter it.
+
+    ⛔ (None, …) where the configuration does not load, which reads either entry as entered: a
+    reader failure is never a hand-back (#507's rule). The names are every shipped skill directory
+    declaring `implement`, read through the reader's own declaration reader.
+    """
+    names = {"implement"}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import config as reader  # noqa: PLC0415 -- the path is set one line up
+
+        for name in os.listdir(reader.SHIPPED_SKILLS):
+            try:
+                if reader.role_declaration(os.path.join(reader.SHIPPED_SKILLS, name)) == "implement":
+                    names.add(name)
+            except OSError:
+                continue
+        resolved = reader.load(reader.hook_root(cwd))
+        stated = _block(resolved.get("carriers")).get("implement")
+    except Exception:  # noqa: BLE001 -- an unloadable configuration reads both routes
+        return None, names
+    return (stated if isinstance(stated, str) else ""), names
+
+
+def _skill_is(call_skill: str, names: set[str]) -> bool:
+    """Whether a `Skill` call's name is one of `names`, bare or under a plugin's prefix."""
+    return call_skill in names or call_skill.rpartition(":")[2] in names
+
+
+def entry_reading(payload: Mapping[str, object],
+                  route: Callable[[str], tuple[str | None, set[str]]] | None = None) -> Entry:
+    """Read whether a turn that took a claim and entered a tree went on. ⛔ Never raises.
+
+    Nothing where the turn never got that far, where it entered a leg, or where it reached a
+    stated stop. A transcript that could not be read is a report and never a hand-back, and
+    never read as entered either. The reply is not read at all.
+    """
+    if payload.get("stop_hook_active") is True or payload.get("agent_id"):
+        return {}
+    named = payload.get("transcript_path")
+    if not isinstance(named, str) or not named:
+        return {"report": "the payload names no transcript"}
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import entering  # noqa: PLC0415 -- the path is set one line up
+
+        read = entering.records(Path(named).read_text(encoding="utf-8",
+                                                      errors="replace").splitlines())
+    except Exception as error:  # noqa: BLE001 -- an unread transcript is said, never guessed
+        return {"report": f"the transcript {named} could not be read ({type(error).__name__})"}
+    if not read:
+        return {"report": f"the transcript {named} holds no record that parses"}
+    calls = entering.turn_calls(entering.turn_records(read))
+
+    def shell(call: entering.Call, pattern: re.Pattern[str]) -> bool:
+        return call.name == "Bash" and bool(pattern.search(_text(call.arguments.get("command"))))
+
+    taken = [i for i, c in enumerate(calls) if shell(c, TAKE) and CLAIMED.search(c.text)]
+    if not taken:
+        return {}
+    entries = [i for i, c in enumerate(calls)
+               if i > taken[-1] and c.name == entering.ENTERING_TOOL and c.error is False]
+    if not entries:
+        return {}
+    after = calls[entries[0] + 1:]
+    cwd = payload.get("cwd")
+    stated, names = (route or implementing_route)(cwd if isinstance(cwd, str) else ".")
+
+    routed: set[str] = set()
+    for call in calls:
+        printed = _first_json(call.text) if shell(call, ROUTE_FOR) else None
+        carrier = (printed or {}).get("carrier")
+        if isinstance(carrier, str) and carrier:
+            routed.add(carrier)
+    decided = person = False
+    for call in after:
+        if call.error is None:
+            continue
+        if call.name == "Skill":
+            skill = _text(call.arguments.get("skill"))
+            if _skill_is(skill, routed):
+                return {}
+            if call.error is False and _skill_is(skill, names):
+                return {}
+        elif call.name in EDITING_TOOLS and call.error is False and stated != "skill":
+            return {}
+        elif shell(call, DECIDE):
+            runs = (_first_json(call.text) or {}).get("runs")
+            if runs is True:
+                decided = True
+            elif runs is not False:
+                return {}
+        elif shell(call, PIPELINE) and decided and call.error is False:
+            return {}
+        elif shell(call, ROUTE_FOR):
+            printed = _first_json(call.text)
+            if printed is None or "routed" not in printed:
+                return {}
+            person = person or printed.get("kind") == "person"
+        elif shell(call, BRIEF) and person and call.error is False:
+            return {}
+    return {"missing": ("This turn took a claim (`claim.py take`, claimed) and entered its tree "
+                        f"(`{entering.ENTERING_TOOL}`), and no call after the entry entered the "
+                        "next leg or reached a stated stop: no `Skill` call naming the "
+                        "implementing role or a routed carrier, no pipeline run"
+                        + (", and no file written where no implementing skill is mapped"
+                           if stated != "skill" else "")
+                        + f". Read off the turn's tool calls, not off the reply ({ENTRY_CITATION}).")}
+
+
+def entry_context(entry: Entry, found: list[str], unguarded: str = "",
+                  holding: Holding | None = None) -> str:
+    """What the writer is asked for on an entry hand-back, carrying any grammar finding."""
+    text = entry.get("missing", "") + "\nThis turn is handed back once only. " + ENTRY_ASK
+    if found:
+        text += "\n\n" + context(found, True, unguarded, holding)
+    return text
+
+
 def answer(payload: Mapping[str, object]) -> Answer:
     # ⛔ Before the reply is read at all, and silent: a project that states no
     # configuration has adopted no rule about deferring, so neither the hand-back
@@ -1258,15 +1441,64 @@ def answer(payload: Mapping[str, object]) -> Answer:
     # Read for every reading naming its ledger, the hand-back included: what is
     # not a spent stop forgets the open set last said, so the next one is told.
     said_before = bool(goal.get("ledger")) and not spent_stop_is_new(goal)
+    # ⛔ The turn's tool calls, never the reply: a reply saying the work is under way is the
+    # sentence this arm exists to see past (issue 810).
+    entry = entry_reading(payload)
     if goal.get("block"):
-        return goal_answer(goal, found, payload)
-    graded = grammar_answer(found, payload, deadline)
+        return goal_answer(goal, found, payload, entry)
+    graded, entry_line = entry_answer(entry, found, payload, deadline)
+    if graded is None:
+        graded = grammar_answer(found, payload, deadline)
     report = "" if said_before else goal.get("report")
-    if report:
-        line = f"Goal: {report}"
-        prior = graded.get("systemMessage")
-        graded["systemMessage"] = f"{prior}\n{line}" if prior else line
+    for line in (f"Goal: {report}" if report else "", entry_line):
+        if line:
+            prior = graded.get("systemMessage")
+            graded["systemMessage"] = f"{prior}\n{line}" if prior else line
     return graded
+
+
+def entry_answer(entry: Entry, found: list[str], payload: Mapping[str, object],
+                 deadline: float | None = None) -> tuple[Answer | None, str]:
+    """The entry arm's hand-back, carrying the grammar's findings; and what to say to the person.
+
+    ⛔ **One hand-back per turn across this arm and the grammar's**, the marker being
+    `already_blocked`'s, by the person's ruling on issue 810: where both find something on one
+    stop, this one hand-back carries both, and a turn already handed back by either is not handed
+    back again. None where this arm hands nothing back, so the grammar's answer stands.
+    """
+    report = entry.get("report", "")
+    session = str(payload.get("session_id") or "")
+    if report:
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import config as reader  # noqa: PLC0415 -- the path is set one line up
+            tell = reader.said_once(session, f"reply-defers-nothing-entry-unread: {report}")
+        except Exception:  # noqa: BLE001 -- a store that cannot be read says it again
+            tell = True
+        line = (f"Entry: whether this turn entered the next leg was not read, so nothing is "
+                f"handed back: {report} ({ENTRY_CITATION})." if tell else "")
+        return None, line
+    missing = entry.get("missing", "")
+    if not missing:
+        return None, ""
+    turn = str(payload.get("prompt_id") or payload.get("session_id") or "")
+    if not turn:
+        return None, (f"Entry: {missing} Nothing was handed back: no turn or session is named in "
+                      "the payload, so the one-hand-back guard cannot be kept.")
+    handed_back, unguarded = already_blocked(turn, record=True)
+    if unguarded:
+        return None, f"Entry: {missing} Nothing was handed back: {unguarded}."
+    if handed_back:
+        return None, ""
+    cwd = payload.get("cwd")
+    holding = held_item(cwd if isinstance(cwd, str) else None, deadline=deadline) if found else None
+    return {
+        "decision": "block",
+        "reason": ("The turn took a claim and entered its tree, and entered no next leg "
+                   f"({ENTRY_CITATION}) — handed back once, for the leg and not for any text."),
+        "hookSpecificOutput": {"hookEventName": "Stop",
+                               "additionalContext": entry_context(entry, found, "", holding)},
+    }, ""
 
 
 def _spent_marker(ledger_path: str) -> Path:
@@ -1311,18 +1543,23 @@ def spent_stop_is_new(goal: Goal) -> bool:
     return True
 
 
-def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object]) -> Answer:
-    """The goal arm's hand-back, carrying the grammar's findings where any stand.
+def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object],
+                entry: Entry | None = None) -> Answer:
+    """The goal arm's hand-back, carrying the grammar's and the entry arm's findings where any stand.
 
     ⚠️ Not held to the one-hand-back guard: the goal's bound is its budget, which
     every hand-back here spends in the ledger, so a turn handed back for its goal
-    again is the loop working rather than a judgement repeated. The grammar's own
-    hand-back is spent when its findings ride along, so it is not asked twice.
+    again is the loop working rather than a judgement repeated. The guard the grammar
+    and entry arms share is spent when their findings ride along, so neither is asked twice.
     """
     brief = goal.get("brief", "")
     turn = str(payload.get("prompt_id") or payload.get("session_id") or "")
-    if found and turn and not already_blocked(turn, record=True)[0]:
-        brief += "\n\n" + context(found, True)
+    missing = (entry or {}).get("missing", "")
+    if (found or missing) and turn and not already_blocked(turn, record=True)[0]:
+        if missing:
+            brief += "\n\n" + missing + "\n" + ENTRY_ASK
+        if found:
+            brief += "\n\n" + context(found, True)
     return {
         "decision": "block",
         "reason": goal.get("reason", ""),
@@ -2018,8 +2255,11 @@ def _goal_suite() -> int:
         resolved = reader.load(root)
         return root, ledger.path_for(resolved, root, "7"), ledger.config_digest(resolved)
 
+    quiet = _one_prompt(planted)
+
     def ask(root: str, turn: str, reply: str = CLEAN) -> Answer:
-        return answer({"last_assistant_message": reply, "prompt_id": turn, "cwd": root})
+        return answer({"last_assistant_message": reply, "prompt_id": turn, "cwd": root,
+                       "transcript_path": quiet})
 
     def confirmed(root: str, path: str, digest: str) -> None:
         """Give c1 the confirmed test § 44 reads a state off: red until `done.txt` exists."""
@@ -2272,6 +2512,222 @@ def _goal_suite() -> int:
     return failures
 
 
+def _transcript(where: Path, name: str, lines: Sequence[str]) -> str:
+    """A planted transcript holding `lines`, its path as a payload names it."""
+    path = where / f"{name}.jsonl"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _one_prompt(where: Path) -> str:
+    """A planted transcript holding one person prompt and nothing else: a turn that ran nothing."""
+    import entering  # noqa: PLC0415 -- the path is set by the suite's reader import
+
+    return _transcript(where, "one-prompt", [entering._prompt("a question")])
+
+
+def _entry_suite(planted: Path) -> int:
+    """Assert the entry arm on planted transcripts: what hands back, what is silent, what reports.
+
+    ⛔ Every plant is a transcript, never a reply: the arm reads the turn's tool calls, and the
+    one assertion about the reply plants a reply that claims the leg was entered and still
+    expects the hand-back.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import entering as e  # noqa: PLC0415 -- the path is set one line up
+
+    failures = 0
+
+    def check(label: str, ok: bool, detail: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}                   {label}" + ("" if ok else f": {detail}"))
+        if not ok:
+            failures += 1
+
+    where = planted / "entry"
+    where.mkdir(parents=True, exist_ok=True)
+    # ⛔ Both projects are the reader's own example, which loads: a configuration that does not
+    # load reads either entry as entered, and would hold the route assertions below to nothing.
+    skill_root = Path(_goal_project(where / "skill", ""))
+    stated = skill_root / ".claude" / "mjolnir.yaml"
+    stated.write_text(stated.read_text(encoding="utf-8").replace(
+        "carriers:\n", "carriers:\n  implement: skill\n", 1), encoding="utf-8")
+    unmapped = _goal_project(where / "unmapped", "")
+    for project_root in (str(skill_root), unmapped):
+        mapped, _ = implementing_route(project_root)
+        check(f"the planted project loads, stating carriers.implement as {mapped!r}",
+              mapped == ("skill" if project_root == str(skill_root) else ""), mapped)
+    bare = where / "bare"
+    bare.mkdir(exist_ok=True)
+
+    def bash(use: str, command: str, printed: str, error: bool = False) -> list[str]:
+        return [e._use(use, "Bash", {"command": command}), e._result(use, printed, error)]
+
+    take = bash("c1", "python3 p/scripts/claim.py take --repo-root r --item 7 --tree-dir t",
+                "claimed `feature/7-the-export`: published and cut from `main`.")
+    refused_take = bash("c1", "python3 p/scripts/claim.py take --repo-root r --item 7; echo x",
+                        "refused: the claim on `feature/7-the-export` is taken.")
+    enter = [e._use("w1", "EnterWorktree", {"path": "/t/7"}), e._result("w1", "Entered worktree")]
+    enter_refused = [e._use("w1", "EnterWorktree", {"path": "/t/7"}),
+                     e._result("w1", "refused: agents running", True)]
+
+    def skill(name: str, error: bool = False) -> list[str]:
+        return [e._use("k1", "Skill", {"skill": name}),
+                e._result("k1", f"Launching skill: {name}", error)]
+
+    def route(answer_json: str) -> list[str]:
+        return bash("r1", 'python3 p/scripts/config.py --route-for "lab" "t"; echo "exit $?"',
+                    answer_json + "\nexit 0")
+
+    def decide(printed: str) -> list[str]:
+        return bash("d1", 'python3 p/scripts/orchestrate.py decide; echo "exit $?"', printed)
+
+    upstream = bash("u1", "git rev-parse --abbrev-ref --symbolic-full-name @{upstream}",
+                    "fatal: no upstream configured", True)
+    reply_804 = ("Start: #7 claimed, tree entered. The item's work is starting now through the "
+                 "implementing role.")
+    shape_804 = [e._prompt("start"), *take, *enter, *upstream,
+                 *decide('{"mode": "none", "runs": false}\nexit 3'),
+                 *route('{"routed": false, "carrier": null}')]
+
+    def ask(root: str, lines: Sequence[str], turn: str, reply: str = reply_804,
+            **extra: object) -> Answer:
+        payload: dict[str, object] = {"last_assistant_message": reply, "prompt_id": turn,
+                                      "session_id": "entry-suite", "cwd": root,
+                                      "transcript_path": _transcript(where, turn, lines)}
+        payload.update(extra)
+        return answer(payload)
+
+    def brief(said: Answer) -> str:
+        return said.get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    root = str(skill_root)
+    print("\nAsserting the entry arm reads the turn's tool calls, not the reply:")
+    blocked = ask(root, shape_804, "e-804")
+    check("the #804 shape hands the turn back, naming the claim, the entry and no next leg",
+          blocked.get("decision") == "block" and "took a claim" in brief(blocked)
+          and "no call after the entry entered the next leg" in brief(blocked)
+          and ENTRY_ASK in brief(blocked), blocked)
+    claimed_entered = ("Start: #7 claimed. The implementing role was entered through "
+                       "`mjolnir:implement` and the work is done.")
+    check("a reply naming mjolnir:implement as entered, over the same calls, is still handed back",
+          ask(root, shape_804, "e-reply", claimed_entered).get("decision") == "block")
+
+    print("\nAsserting each end entered after the entry is answered with nothing:")
+    check("a later Skill naming mjolnir:implement",
+          ask(root, [*shape_804, *skill("mjolnir:implement")], "e-k") == {})
+    check("a later Skill naming the bare implement skill",
+          ask(root, [*shape_804, *skill("implement")], "e-k2") == {})
+    routed = [*shape_804[:-2], *route('{"routed": true, "carrier": "lab-runner", "kind": "skill"}')]
+    check("a Skill naming the carrier the turn's --route-for answer printed",
+          ask(root, [*routed, *skill("lab-runner")], "e-r") == {})
+    check("⛔ and that carrier unentered is still handed back",
+          ask(root, routed, "e-r0").get("decision") == "block")
+    for leg in ("script", "plan", "leg"):
+        pipeline = [*shape_804[:5], *upstream, *decide('{"mode": "workflow", "runs": true}'),
+                    *bash("o2", f"python3 p/scripts/orchestrate.py {leg} --item 7", "{}")]
+        check(f"orchestrate.py decide running a pipeline, then orchestrate.py {leg}",
+              ask(root, pipeline, f"e-p-{leg}") == {})
+    decided_only = [*shape_804[:5], *decide('{"mode": "workflow", "runs": true}')]
+    check("⛔ and a pipeline decided with nothing run after it is still handed back",
+          ask(root, decided_only, "e-p0").get("decision") == "block")
+
+    print("\nAsserting each stated stop after the entry is answered with nothing:")
+    for code in (1, 2):
+        stop = [*shape_804[:5], *decide(f"orchestrate: refused (the stop, exit {code})")]
+        check(f"orchestrate.py decide exiting {code}", ask(root, stop, f"e-d{code}") == {})
+    person = [*shape_804[:5], *route('{"routed": true, "carrier": null, "kind": "person"}'),
+              *bash("b1", "python3 p/scripts/claim.py brief --item 7", "brief: ...")]
+    check("a route to the person, then claim.py brief", ask(root, person, "e-person") == {})
+    check("⛔ and a route to the person with no brief is still handed back",
+          ask(root, person[:-2], "e-person0").get("decision") == "block")
+    two = [*shape_804[:5], *route("config: carrier_routes: routes this item to `a` and to `b`")]
+    check("a --route-for answer that is a stop", ask(root, two, "e-two") == {})
+    check("a refused Skill invocation of the routed carrier",
+          ask(root, [*routed, *skill("lab-runner", error=True)], "e-rref") == {})
+
+    print("\nAsserting a turn that never got that far is answered with nothing:")
+    check("no claim.py take", ask(root, [e._prompt(), *enter], "e-none") == {})
+    check("a claim.py take that was refused, inside a command that exited 0",
+          ask(root, [e._prompt(), *refused_take, *enter], "e-refused") == {})
+    check("the claim taken and the entry refused",
+          ask(root, [e._prompt(), *take, *enter_refused], "e-enter-refused") == {})
+    check("a turn that ran no start: a question answered in a session holding an item",
+          ask(root, [*shape_804, e._prompt("what does c2 mean?"),
+                     *bash("q1", "cat c2.md", "c2")], "e-question") == {})
+    check("the claim and the entry in an earlier turn, this turn holding neither",
+          ask(root, [*shape_804, e._prompt("and?")], "e-earlier") == {})
+    check("a peer agent's message opens no turn: the start turn's calls still read",
+          ask(root, [*shape_804, e._meta("Another Claude session sent a message")],
+              "e-peer").get("decision") == "block")
+
+    print("\nAsserting the guard and the payloads the arm stays out of:")
+    check("a second stop in the same turn", ask(root, shape_804, "e-804") == {},
+          ask(root, shape_804, "e-804"))
+    check("a payload with stop_hook_active set",
+          ask(root, shape_804, "e-active", stop_hook_active=True) == {})
+    check("a payload naming an agent_id", ask(root, shape_804, "e-agent", agent_id="a1") == {})
+    check("a project stating no configuration", ask(str(bare), shape_804, "e-bare") == {})
+    both = ask(root, shape_804, "e-both", _plant_for_a_finding())
+    check("a parked reply over the #804 shape is one hand-back carrying both asks",
+          both.get("decision") == "block" and ENTRY_ASK in brief(both)
+          and "Work this reply names" in brief(both), both)
+    again = ask(root, shape_804, "e-both", _plant_for_a_finding())
+    check("and the next stop on that turn is handed back by neither arm",
+          "decision" not in again, again)
+
+    print("\nAsserting an unread transcript is said, never handed back:")
+    missing_payload = answer({"last_assistant_message": reply_804, "prompt_id": "e-u1",
+                              "session_id": "entry-unread", "cwd": root,
+                              "transcript_path": str(where / "no-such.jsonl")})
+    check("an absent transcript is a systemMessage naming it unread, and no decision",
+          "decision" not in missing_payload
+          and "was not read" in missing_payload.get("systemMessage", ""), missing_payload)
+    garbage = Path(_transcript(where, "garbage", ["not json", "{also not"]))
+    unparsed = answer({"last_assistant_message": CLEAN, "prompt_id": "e-u2",
+                       "session_id": "entry-unparsed", "cwd": root,
+                       "transcript_path": str(garbage)})
+    check("a transcript with no record that parses is said too",
+          "decision" not in unparsed and "holds no record" in unparsed.get("systemMessage", ""),
+          unparsed)
+    unnamed = answer({"last_assistant_message": CLEAN, "prompt_id": "e-u3",
+                      "session_id": "entry-unnamed", "cwd": root})
+    check("a payload naming no transcript is said", "names no transcript"
+          in unnamed.get("systemMessage", ""), unnamed)
+    check("and said once per session",
+          answer({"last_assistant_message": CLEAN, "prompt_id": "e-u4",
+                  "session_id": "entry-unnamed", "cwd": root}) == {})
+
+    print("\nAsserting the route where no implementing role is mapped:")
+    edit = [e._use("x1", "Edit", {"file_path": "/t/7/a.py"}), e._result("x1", "updated")]
+    check("an Edit after the entry is the work begun, and answered with nothing",
+          ask(unmapped, [*shape_804, *edit], "e-n-edit") == {})
+    check("ending at the entry is handed back",
+          ask(unmapped, shape_804, "e-n-end").get("decision") == "block")
+    check("work done only through Bash is handed back (the stated limit)",
+          ask(unmapped, [*shape_804, *bash("x2", "sed -i s/a/b/ a.py", "")],
+              "e-n-bash").get("decision") == "block")
+    check("an Edit that errored does not count",
+          ask(unmapped, [*shape_804, e._use("x1", "Edit", {}), e._result("x1", "no", True)],
+              "e-n-err").get("decision") == "block")
+    check("an Edit before the entry does not count",
+          ask(unmapped, [e._prompt(), *take, *edit, *enter], "e-n-before").get("decision")
+          == "block")
+    check("⛔ and where the implementing skill is mapped, an Edit is not its entry",
+          ask(root, [*shape_804, *edit], "e-s-edit").get("decision") == "block")
+
+    print("\nAsserting the entry reading on this repository's own measured shape:")
+    measured = [e._prompt("start"), *bash(
+        "m1", 'for i in 809 810; do python3 claim.py take --item $i && break; done',
+        "refused: the claim on `feature/809-event` is taken.\n"
+        "claimed `feature/810`: published and cut from `main`."), *enter]
+    check("a loop whose last take was claimed is a claim taken",
+          ask(root, measured, "e-loop").get("decision") == "block")
+    check("and the measured Skill result, 'Launching skill: mjolnir:implement', enters it",
+          ask(root, [*measured, *skill("mjolnir:implement")], "e-loop-k") == {})
+    return failures
+
+
 def self_test() -> int:
     """Assert the arm reddens where it must, stays green where it must, and that
     the answer asks for the work rather than for text.
@@ -2312,6 +2768,7 @@ def self_test() -> int:
     # none would be read against whatever directory the suite was launched from,
     # which passes here and holds nothing on a machine that runs it elsewhere.
     planted = tempfile.mkdtemp(prefix="reply-defers-nothing-projects-")
+    quiet = _one_prompt(Path(planted))
     adopted = _a_configured_root(Path(planted) / "adopted")
     bare = str(Path(planted) / "bare")
     os.makedirs(bare, exist_ok=True)
@@ -2324,7 +2781,7 @@ def self_test() -> int:
     else:
         print(f"  FAIL                   the planted project was read as holding an item: {asked}")
         failures += 1
-    blocked = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted})
+    blocked = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted, "transcript_path": quiet})
     said = blocked.get("hookSpecificOutput", {}).get("additionalContext", "")
     if blocked.get("decision") == "block" and asked in said:
         print("  ok                     a finding blocks the stop and asks for the work")
@@ -2335,7 +2792,7 @@ def self_test() -> int:
     # ⛔ Asserted on the answer and not on `decision` alone: context handed back
     # continues the turn whether or not the answer blocks, so an arm that stopped
     # blocking but kept injecting would still cost the reader a reply.
-    again = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted})
+    again = answer({"last_assistant_message": reply, "prompt_id": "turn-A", "cwd": adopted, "transcript_path": quiet})
     if ("decision" not in again and "hookSpecificOutput" not in again
             and "one hand-back" in again.get("systemMessage", "")):
         print("  ok                     the same turn is handed back once only, and asks nothing twice")
@@ -2343,7 +2800,7 @@ def self_test() -> int:
         print(f"  FAIL                   the same turn was handed back twice: {again}")
         failures += 1
 
-    unguardable = answer({"last_assistant_message": reply, "cwd": adopted})
+    unguardable = answer({"last_assistant_message": reply, "cwd": adopted, "transcript_path": quiet})
     if ("decision" not in unguardable
             and "Nothing was handed back" in unguardable.get("systemMessage", "")
             and asked in unguardable.get("hookSpecificOutput", {}).get("additionalContext", "")):
@@ -2375,12 +2832,12 @@ def self_test() -> int:
             failures += 1
 
     print("\nAsserting a reply in register produces no answer at all:")
-    if not answer({"last_assistant_message": CLEAN, "prompt_id": "turn-B", "cwd": adopted}):
+    if not answer({"last_assistant_message": CLEAN, "prompt_id": "turn-B", "cwd": adopted, "transcript_path": quiet}):
         print("  ok                     a clean reply is answered with nothing")
     else:
         print("  FAIL                   a clean reply produced an answer")
         failures += 1
-    if not answer({"prompt_id": "turn-C", "cwd": adopted}):
+    if not answer({"prompt_id": "turn-C", "cwd": adopted, "transcript_path": quiet}):
         print("  ok                     a turn carrying no reply is answered with nothing")
     else:
         print("  FAIL                   a turn with no reply produced an answer")
@@ -2390,7 +2847,7 @@ def self_test() -> int:
     # this arm's scope rather than a property of the text: the hand-back has to be
     # absent, and so does the report that stands in for it.
     print("\nAsserting a project that states no configuration is answered with nothing:")
-    silent = answer({"last_assistant_message": reply, "prompt_id": "turn-D", "cwd": bare})
+    silent = answer({"last_assistant_message": reply, "prompt_id": "turn-D", "cwd": bare, "transcript_path": quiet})
     if silent == {}:
         print("  ok                     a parked reply there is answered with nothing at all")
     else:
@@ -2399,7 +2856,7 @@ def self_test() -> int:
     # ⛔ And no marker was written for that turn, which is the half a silent
     # answer hides: a project adopting the toolkit mid-turn would otherwise find
     # its one hand-back already spent by the turn nothing was held in.
-    spent = answer({"last_assistant_message": reply, "prompt_id": "turn-D", "cwd": adopted})
+    spent = answer({"last_assistant_message": reply, "prompt_id": "turn-D", "cwd": adopted, "transcript_path": quiet})
     if spent.get("decision") == "block":
         print("  ok                     and that turn's one hand-back was not spent by it")
     else:
@@ -2408,6 +2865,7 @@ def self_test() -> int:
 
     failures += _holding_suite(Path(planted))
     failures += _goal_suite()
+    failures += _entry_suite(Path(planted))
 
     print("\nAsserting the carrier still calls this script on the event carrying a reply:")
     carrier = CARRIER.read_text()

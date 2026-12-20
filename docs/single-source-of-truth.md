@@ -55,8 +55,8 @@ repository; its assertion suite runs in an `Installer` workflow with its own `ho
 It is recorded in [its own section](#the-install-half-what-the-toolkit-writes-into-a-project) below.
 
 `plugins/mjolnir/scripts/check_reply_defers_nothing.py` holds that a role's reply names no work the
-turn does not do, and that a session does not stop in an item's tree while the item's goal is open;
-what runs on the gate is its assertion suite, a reply being the one artifact a change does not
+turn does not do, that a session does not stop in an item's tree while the item's goal is open, and
+that a turn which took a claim and entered its tree does not end there; what runs on the gate is its assertion suite, a reply being the one artifact a change does not
 carry. It is in
 [its own section](#the-reply-defers-nothing-held-in-the-session-not-on-the-gate). A sibling that
 held three properties of file prose is retired, with the ruling and the measurement in
@@ -1453,10 +1453,12 @@ worktrees has no pointer to read — is told what would make the rule live, rath
 [schema § Nothing is deferred](../plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred) over one
 artifact: the reply a role writes in the session.
 
-It has two arms, and neither holds a property of prose. The grammar arm holds work the reply names
+It has three arms, and none holds a property of prose. The grammar arm holds work the reply names
 and the turn does not do. The goal arm holds the item's goal, and is
-[its own subsection](#the-goal-arm-read-from-the-ledger-never-from-the-reply). Every other property
-of a reply — its opening, its length, its register, its emphasis, how it states uncertainty — is a
+[its own subsection](#the-goal-arm-read-from-the-ledger-never-from-the-reply). The entry arm holds a
+started item to its next leg, and is
+[its own subsection](#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply). Every
+other property of a reply — its opening, its length, its register, its emphasis, how it states uncertainty — is a
 rule
 [§ 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) states and a
 session reads, and no check in this tree reads one.
@@ -1470,13 +1472,17 @@ otherwise find its one hand-back already spent by a turn that was held to nothin
 It is a hook rather than a gate because the reply is the only artifact the loop produces that no
 later check reads: no commit, no body, no thread. Work named there and not done is green
 everywhere downstream. A `Stop` payload is the only place a finished reply exists — the harness
-hands over `last_assistant_message`, so nothing parses a transcript.
+hands over `last_assistant_message`, which the grammar arm reads as sent. The transcript the payload
+names is read by the entry arm for the turn's tool calls, and by the goal arm for the agents still
+running; neither reads the reply out of it.
 
 The hand-back is `decision: block` with the findings as `additionalContext`, which the harness's
 documented contract makes the field the writer reads back; the `reason` beside it is shown to the
 person. It blocks at most once per turn, keyed on the harness's own `prompt_id` under
 `CLAUDE_PLUGIN_DATA`, because a hook that also blocked the answer would hold the session open on a
-judgement a forbidding check cannot make. A payload naming no turn cannot be guarded, and that is
+judgement a forbidding check cannot make. The grammar and entry arms share that one marker, by the
+person's ruling on #810: where both find something on one stop, the one hand-back carries both, and
+a turn either has handed back is not handed back by the other. A payload naming no turn cannot be guarded, and that is
 **reported rather than treated as a spent hand-back**, naming which half could not be established.
 
 It asks for the work and never for text — the form
@@ -1615,6 +1621,60 @@ What it does not hold:
   slip the goal, and over handing it back uncounted, which goes on without the answer.
 - **A session outside the item's tree.** The item is the branch at the event's directory, so a
   session that left the tree is not held to the item's goal.
+
+### The entry arm: read from the turn's tool calls, never from the reply
+
+The entry arm holds
+[schema § The loop](../plugins/mjolnir/config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s
+rule that the starting role enters the work itself as its last act. On #804 a start took the claim,
+entered the tree, replied that the work "is starting now through the implementing role", and ended
+the turn; nothing was entered and neither of the other arms could see it, the grammar arm because
+that sentence is the one the start role's step 6 asks for, and the goal arm because no ledger exists
+until the implementing role opens one.
+
+It reads the transcript the `Stop` payload names, through `entering.py`'s one walker of a
+transcript's tool parts. The turn is the records after the last prompt a person sent: a tool result,
+a skill's expanded body, a peer agent's message, a harness notification, a queued prompt and a local
+command's echo open none, and a typed slash command does. It applies only to a turn holding a
+`claim.py take` whose result carries the carrier's `claimed` line and, after it, an `EnterWorktree`
+whose result is no error. After that entry, the turn has gone on where it holds:
+
+- a `Skill` call, its result no error, naming the shipped skill that declares `implement`, bare or
+  under a plugin's prefix;
+- a `Skill` call naming the carrier a `config.py --route-for` answer in the turn printed — its
+  result an error being the stated stop for a refused routed carrier;
+- an `orchestrate.py decide` printing `runs: true`, then `orchestrate.py script`, `plan` or `leg`:
+  the workflow mode enters by `script`, the subagents mode by `plan` and `leg`;
+- a stated stop: `decide` printing no answer (its exits 1 and 2), a `--route-for` that printed no
+  route (two carriers, a missing carrier file), or a route of `kind: person` followed by
+  `claim.py brief`;
+- where `carriers.implement` is absent, or names a `command` or `hook` carrier, an `Edit`, `Write`
+  or `NotebookEdit` whose result is no error, by the person's ruling on #810.
+
+Otherwise the turn is handed back once, with `decision: block`, under the marker it shares with the
+grammar arm, asking for the leg entered in this turn. It says nothing where the payload sets
+`stop_hook_active` or names an `agent_id`. Each command is read by what it printed, never by its
+exit status: measured on a live start, `cmd; echo "exit $?"` and a `for` loop over takes each wrote
+a refused `claim.py take` and a non-zero `decide` as results with no error at all. A transcript that
+is not named, cannot be read or holds no record that parses is said to the person once per session and
+hands nothing back, so a reader failure is read as neither entered nor not entered.
+
+What it does not hold:
+
+- **Work done only through the shell, on the route with no implementing skill.** An edit made by a
+  generator script or `git mv` is not an edit call, so that turn is handed back once; one sentence
+  naming the call that did the work is the whole answer.
+- **A routed `command` carrier.** A command carrier is named on no tool event
+  ([schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)),
+  so it counts as entered only through a `Skill` call naming it; whether the harness's skill tool
+  invokes one by name is not measured.
+- **A prompt it does not recognise.** An unrecognised person prompt moves the turn boundary earlier,
+  reading an earlier turn's calls as this one's; the shapes are measured on this repository's
+  session transcripts and planted.
+- **A routed item absorbed.** A turn whose route named a carrier and which entered the implementing
+  role instead reads as entered; that is a § 7 violation, and this arm does not hold it.
+- **The order of two hand-backs on one stop with #808's save-owed check**, left by #808 to whichever
+  of the two lands second.
 
 ## Prose line width: held on the gate for files, and nowhere for bodies
 
