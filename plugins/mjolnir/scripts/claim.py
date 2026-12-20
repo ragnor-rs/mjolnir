@@ -2024,8 +2024,8 @@ def take(
         if contending:
             names = [b for b, _ in contending]
             recorded = {b: held.holder.since for b, held in after.readings}
-            created = {b: (_created(b) if _created else recorded.get(b)) for b in [branch, *names]}
-            winner = claim_winner([branch, *names], created) if _winner_rule else None
+            born = {b: (_created(b) if _created else recorded.get(b)) for b in [branch, *names]}
+            winner = claim_winner([branch, *names], born) if _winner_rule else None
             if winner != branch:
                 if published:
                     git(root, "push", remote, "--delete", branch, check=False)
@@ -4127,11 +4127,17 @@ def _race(
     checked, pushed = threading.Barrier(2, timeout=60), threading.Barrier(2, timeout=60)
     said = ["", ""]
 
+    def checked_both(_landed: bool) -> None:
+        checked.wait()
+
+    def pushed_both() -> None:
+        pushed.wait()
+
     def run(index: int, root: str, branch: str) -> None:
         try:
             said[index] = take(
                 root, branch, str(Path(tmp) / f"race{index}"),
-                before_publish=lambda _landed: checked.wait(), _after_publish=pushed.wait,
+                before_publish=checked_both, _after_publish=pushed_both,
                 _winner_rule=winner_rule, _retakes=retakes,
             )
         except (ClaimError, threading.BrokenBarrierError) as exc:
@@ -4156,27 +4162,27 @@ def _hold_concurrent_takes(suite: Suite) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, two = _bare_world(stack)
-        said = _race(one, two, tmp, (pages, balance))
+        raced = _race(one, two, tmp, (pages, balance))
         standing = [b for b, _ in refs_for_item(one, "origin", "70")]
         suite.ok("both post-checks reading both refs leave exactly one ref standing",
-                 len(standing) == 1, f"{standing} / {said}")
+                 len(standing) == 1, f"{standing} / {raced}")
         suite.ok("and it is the winner both sides compute (the name, with no instant recorded)",
                  standing == [balance], f"{standing}")
         suite.ok("its session cut its tree, and the loser cut none",
                  (Path(tmp) / "race1").is_dir() and not (Path(tmp) / "race0").exists())
         suite.ok("the loser's refusal names the winner's ref",
-                 said[0].startswith("refused") and balance in said[0], said[0])
+                 raced[0].startswith("refused") and balance in raced[0], raced[0])
 
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, two = _bare_world(stack)
         # Plant: the winner rule away and no re-take, which is the post-check the item measured.
-        said = _race(one, two, tmp, (pages, balance), winner_rule=False, retakes=0)
+        raced = _race(one, two, tmp, (pages, balance), winner_rule=False, retakes=0)
         suite.ok(
             "without the winner rule both give their refs back and the item is left unclaimed "
             "(so the rule is what holds it)",
-            refs_for_item(one, "origin", "70") == [] and all(s.startswith("refused") for s in said),
-            f"{said}",
+            refs_for_item(one, "origin", "70") == [] and all(s.startswith("refused") for s in raced),
+            f"{raced}",
         )
 
     # The interleaved order: the earlier session's post-check ran before the later one pushed, so
@@ -4188,7 +4194,8 @@ def _hold_concurrent_takes(suite: Suite) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             stack = tempfile.TemporaryDirectory(dir=tmp)
             _, one, two = _bare_world(stack)
-            created = (lambda _b: None) if planted else stamps.get
+            def created(branch: str, planted: bool = planted) -> str | None:
+                return None if planted else stamps.get(branch)
 
             def first(_landed: bool, one: str = one, tmp: str = tmp,
                       created: Callable[[str], str | None] = created) -> None:

@@ -324,8 +324,8 @@ each to be independent:
 5. **Audience and language.** One project writes its items in one language and its repository in
    another and states the split is by audience — its branch names carry the item's number alone,
    since a slug would be a translation two sessions make two ways. One writes the day log in a
-   technical register for itself; another writes it in a business register for a reader outside the build. Three settings, not
-   one — hence
+   technical register for itself; another writes it in a business register for a reader outside
+   the build. Three settings, not one — hence
    [`schema.md § 8`](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project).
    A seventh setting in the same axis is measured rather than stated by any project:
    [prose width](#prose-width-is-a-habit-and-the-habits-differ).
