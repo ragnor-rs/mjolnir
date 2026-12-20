@@ -52,7 +52,15 @@ A window is compacted long before a session ends, so a compaction boundary is a 
 other. [§ 11](14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it) states the
 durable half — what the summary dropped is unrecoverable from inside the session, so the artifact is
 the handoff and the transcript is only evidence. A save is owed at a role boundary, at a compaction
-boundary, at the session's end, and whenever a person asks.
+boundary, when an item lands, at the session's end, and whenever a person asks.
+
+The landing's save is the finishing role's, not this role's: once the merge is read back, the item
+moved and the tree released, it writes the artifact itself, in this one form, so a session that
+stops after the landing still leaves the next one an artifact to resume from. None of this role's
+thirds runs for it, since the landing already committed, moved and recorded what they would. It
+records the landing and the next step it licenses and chooses no next item. Where the store's
+carrier is `none` nothing is written and the reply says so, as [below](#the-artifacts-form-is-the-carriers-not-the-roles)
+states for every save.
 
 ⛔ One form for every boundary, and the artifact names which boundary it was. A save at a compaction
 boundary writes what a save at session end would write; without the boundary named, nothing reading
@@ -103,7 +111,7 @@ save it cannot tell mid-item from finished.
 The boundaries' own names are the form's too, and the surface states only the occasions.
 [The subsection above](#when-a-save-is-owed-and-the-boundary-it-names) states *when* a save is owed;
 what each occasion is called in the field is the carrier's. ⚠️ Nothing holds the two to each other —
-a fifth occasion there and the form's set fall out of step with no check reporting it.
+an occasion added there and the form's set fall out of step with no check reporting it.
 
 This says what an artifact carries; [§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe) says where
 it lives and whether it is committed. Where that store's carrier is `none` there is nowhere to write

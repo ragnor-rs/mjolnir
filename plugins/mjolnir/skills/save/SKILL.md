@@ -243,7 +243,10 @@ event before a compaction runs a script, not this role
 fresh artifact exists it leaves a snapshot marked `writer: script`, which carries none of what only
 this role knows. So write one now, and again at every boundary this role does observe — a
 hand-over, a session's end, and whenever a person asks. An artifact this role writes states
-`writer: role` or no `writer` at all, and a resume reads it over any snapshot.
+`writer: role` or no `writer` at all, and a resume reads it over any snapshot. A landing is the
+finishing role's boundary, and that role writes its artifact
+([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
+so this role takes no save for it.
 
 The form is the carrier's
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)):
