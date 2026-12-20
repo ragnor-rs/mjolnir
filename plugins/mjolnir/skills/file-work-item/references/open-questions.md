@@ -17,7 +17,8 @@ does with the answer:
 - **`ask`** ⇒ the question is asked with its options, as a design question carrying the option
   rejecting every one, by
   [§ The loop](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none),
-  and the pass is not finished while it is open.
+  its rejection starting [a deeper round](deeper-round.md), and the pass is not finished while it
+  is open.
 - **`file_marked`** ⇒ the item is filed with the semantic sections the request does support, carrying
   the `label` the answer names, and every open question is written on the item: in the body under
   `heading` where `written_on` is `section`, in one comment after the create where it is `comment`.

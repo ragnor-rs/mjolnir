@@ -23,6 +23,7 @@ levels:
 |---|---|
 | the composing roles: the filing role (`file`), and a specification role where [§ 36](39-s36-a-skill-that-is-no-leg-of-the-loop-and.md#36-a-skill-that-is-no-leg-of-the-loop-and-why-none-is-carried-here) admits one | `levels.composing`, which reads `opus` and `high` unless the project states other values |
 | the agent `critic` | `opus` and `medium` |
+| the agent `planner` | `opus` and `high` |
 | the agent `researcher` | `sonnet` and `medium` |
 | the agent `test-writer` | `opus` and `high` |
 | the agent `web-reader` | `sonnet` and `medium` |
@@ -33,9 +34,13 @@ passed as its dispatch's arguments, so a row below the session's family is the t
 lowering and one above it asks the go stated under *What a role does with its level*. The rows
 follow the work each agent does. A critic's judgement is what a change is held to, and Opus at
 `medium` was the best-measured gate. The test writer's tests are what the implementation is judged
-against, so it is placed like composing work. The researcher and the web reader read and report
+against, so it is placed like composing work. The planner composes the implementation plan every
+later leg is built to and reviewed against
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), so it is
+placed like composing work too; a project whose measurement says otherwise for its executor states
+an entry. The researcher and the web reader read and report
 for a role that writes at its own level, which puts them on `sonnet` at `medium`. Setup writes the
-four rows out into the configuration it proposes, each half a value, so a reader of the file sees
+five rows out into the configuration it proposes, each half a value, so a reader of the file sees
 each agent's level, a lowering included, and never an absence.
 
 An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
@@ -165,7 +170,9 @@ which no `deny` entry can name.
 - **What asks nothing.** A dispatch carrying no `model` argument (`inherit`, which no shipped agent
   reads unless a project states it), one naming the session's family or a lower one, one over a
   session of a family the order does not hold, and one that raises only the effort. An effort
-  raise is named in the `report`.
+  raise is named in the `report`. A deeper round's dispatch raises the effort one step above the
+  last round's with `dispatch --raise-effort`, and that raise names no model
+  ([§ 47](50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)).
 - ⛔ **The carrier composes the question**, and the role puts it as printed and writes no wording
   of its own. Its options are: the configured level, naming the family and the effort and that it
   is a higher price class, with the usage-credits line where the family is the order's head; a
@@ -195,7 +202,7 @@ reads and drafts, the session asks and writes.
 | role, by key | the composing agent, dispatched at the level | the session keeps |
 |---|---|---|
 | `file` | in two stages with the person's confirmation and the session's searches between them: first the split of the request into units, then, once per confirmed unit, the duplicate judgement on the candidates the searches returned, the relationships, and the title and body, each returned as drafts | asking for the request, every confirmation and every question of the role, the searches and every write to the tracker, and the report |
-| `implement` | the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)). This is the `edits` part, dispatched at a level the project states for it below the session's too | every question, the ledger's and the critics' dispatches, and every write to the tracker or the host |
+| `implement` | the design stage's steps 1 to 3 in `mjolnir:planner`, dispatched at the planner's own row on every item ([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)); and, where the session falls short of the role's level, the work in the item's tree: the edits and the local runs that drive them, with the tree named as the one it works from ([§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)). That work is the `edits` part, dispatched too where the project states it below the session's level | every question, the planner's included, and a fresh planner dispatched with each answer; § 43's go on the approach; the project's practice record; the ledger's and the critics' dispatches; and every write to the tracker or the host |
 | `review` | reading the change and its conversation, the findings, and the fixes in the change's tree | every thread answered on the host, every push, every question, and the record of who verified what |
 | any other role | the text the role writes — a report, a body, an entry, a changelog — drafted from what the session read | every carrier that writes outside the tree, every commit and push, and every question |
 

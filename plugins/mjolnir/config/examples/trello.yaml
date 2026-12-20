@@ -831,6 +831,9 @@ levels:
     - agent: critic
       model: opus
       effort: medium
+    - agent: planner
+      model: opus
+      effort: high
     - agent: researcher
       model: sonnet
       effort: medium

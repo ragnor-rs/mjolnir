@@ -15,9 +15,10 @@ role does it in its own window, the same three documents are kept, and the work 
 The starting role does none of it. Its reads before the claim are admission — whether the item can
 be taken, contradicts the specification, or is already built — and research done before a claim is
 done twice by two sessions racing for one item, and lost by the one whose claim is refused. The
-toolkit ships two subagent definitions, `plugins/mjolnir/agents/researcher.md`, dispatched as
-`mjolnir:researcher`, and
-`plugins/mjolnir/agents/web-reader.md`, dispatched as `mjolnir:web-reader`, and one carrier,
+toolkit ships three subagent definitions, `plugins/mjolnir/agents/researcher.md`, dispatched as
+`mjolnir:researcher`,
+`plugins/mjolnir/agents/web-reader.md`, dispatched as `mjolnir:web-reader`, and
+`plugins/mjolnir/agents/planner.md`, dispatched as `mjolnir:planner`, and one carrier,
 `plugins/mjolnir/scripts/research.py`.
 
 ### When workers run, and how many
@@ -64,6 +65,7 @@ the hook below refused them.
 |---|---|---|
 | `mjolnir:web-reader` | `Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch` | its tool list: none of them writes, runs a command or starts an agent |
 | `mjolnir:researcher` | `Read`, `Grep`, `Glob`, `Bash`, `Skill` | its tool list, and a hook on every shell call it makes |
+| `mjolnir:planner` | `Read`, `Grep`, `Glob`, `Bash`, `Skill`, `Agent` | its tool list, a hook on every shell call it makes, and the same hook on every agent it dispatches |
 
 The researcher holds a shell because its slices are answered by the plugin's own scripts: the
 port's reads, the specification carrier, the built check's form. ⛔ **Every shell call a researcher
@@ -75,16 +77,29 @@ where the script's parser reads it, after the one flag that comes before it. A g
 writes the index, as `status`, `diff` and `describe` each can, is not on the list. A command that
 chains, redirects, substitutes or expands is refused whatever it runs, so the command the hook read
 is the command that runs. The hook answers nothing for any other agent's call. It fails closed for
-a worker's call it cannot read and open for everybody else's, because a hook that refused every
-call it could not attribute would have to be turned off to work.
+a worker's or the planner's call it cannot read and open for everybody else's, because a hook that
+refused every call it could not attribute would have to be turned off to work.
+
+The planner writes the item's documents, so the same hook admits for it, beside the researcher's
+reads, the commands whose writes land in § 11's store or § 59's note and nowhere else:
+`research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
+`practices.py record` is not one, since the project's record is in the tree. The planner holds no
+tool that writes a file, so a document reaches those carriers through `research.py draft`, which
+takes the text as one argument and keeps it under the item's directory. ⛔ Its arguments may carry
+any character inside single quotes, where the shell keeps every character literal, and the hook
+reads the call's quoting as the shell does: outside single quotes, a double quote, a backslash
+other than one before a quote, and every character the researcher is refused are refused. A
+subagent's tool list cannot narrow its `Agent` to some types — that form holds only a main-thread
+agent — so ⛔ the hook holds the planner's dispatches instead, to `mjolnir:researcher` and
+`mjolnir:web-reader`, refusing every other type.
 
 `research.py agent` holds each shipped definition to its tool list, refuses a definition naming no
-tool list, and refuses the researcher's shell where the plugin's hooks file stops routing a shell
-call to the guard. ⚠️ Two things stay outside what the carrier holds. The binding below holds the
-tree's content, so a worker that created a tree elsewhere would not move it, and a tree a sibling
-session cuts at the same moment looks the same: trees are held by the guard and the tool lists
-alone. And the guard holds what this plugin's harness reports as the agent type; a harness that
-stopped naming it would let a worker's call through as anybody's.
+tool list, and refuses a definition holding a shell, or the agent tool, where the plugin's hooks
+file stops routing that tool's calls to the guard. ⚠️ Two things stay outside what the carrier
+holds. The binding below holds the tree's content, so a worker that created a tree elsewhere would
+not move it, and a tree a sibling session cuts at the same moment looks the same: trees are held by
+the guard and the tool lists alone. And the guard holds what this plugin's harness reports as the
+agent type; a harness that stopped naming it would let a worker's call through as anybody's.
 
 ### What a brief carries
 
@@ -118,10 +133,11 @@ the teardown that removes a tree does not remove it.
 |---|---|---|
 | the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom. In the role's own window it is `mode: none` with no worker, and binds the documents to the tree the research reads | it does not hold to the format, runs a slice twice, runs more code readers than the cap, names no worker where workers run, or names one where none does |
 | the research | after every worker has answered: what each found, and what each could not establish. In the role's own window, what the role read and what it could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
-| the implementation plan | from the research and § 59's note: the change, one step to a line, what is written and where, and a line `Practices:` citing the note | no research is kept; or § 59's step runs and no note is kept for the item, or the plan cites none |
+| the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none |
 
 Keeping a new plan starts a new pass and removes the research and implementation plan of the
-last one, since they answered another plan. Where the project asks for the person's go
+last one, since they answered another plan. It never removes the rejected-set record
+[below](#a-deeper-round-after-every-proposal-is-rejected), which the new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -130,12 +146,25 @@ the `plan` that ask carries.
 The implementing role's step 3, after the item's condition is read and before its first edit, is one
 design stage, in this order:
 
-| step | what it is | where it runs |
-|---|---|---|
-| 1 | [§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s built check | where `built_check.points` names `implement` |
-| 2 | the research: the code, the tracker, the specification copy, and [§ 59](65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s practices with its lookup, the note kept | every item |
-| 3 | the implementation plan, kept | every item |
-| 4 | [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s go, on the kept plan | where `approach_ask.asked` is `before_first_edit` |
+| step | what it is | where it runs | who runs it |
+|---|---|---|---|
+| 1 | [§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s built check | where `built_check.points` names `implement` | the planner |
+| 2 | the research: the code, the tracker, the specification copy, and [§ 59](65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s practices with its lookup, the note kept | every item | the planner, dispatching the workers where `decide` runs them |
+| 3 | the implementation plan, kept | every item | the planner |
+| 4 | [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s go, on the kept plan | where `approach_ask.asked` is `before_first_edit` | the session |
+
+The plan every later leg is built and reviewed against is composed at the planner's level
+([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with)), not at
+whatever level the session is on: the implementing role dispatches `mjolnir:planner` for steps 1
+to 3 on every item, as a fresh agent whose brief carries the condition, what each `decide`
+answered, whether the person asked for a web reader, and every answer the person already gave. A
+dispatched agent holds no question tool, so ⛔ **the session keeps every question**: the planner
+returns each one with its options, keeping the plan and the research but no implementation plan;
+the session puts it to the person and dispatches a fresh planner whose brief carries the answer,
+which writes the implementation plan. The session also keeps the go of step 4, the project's
+practice record, and every write to the tracker or the host, and it makes no edit before it has
+read the implementation plan the planner kept. Where the harness does not make the dispatch, the
+session runs the three steps in its own window and its reply names what refused it.
 
 Each step is held where a carrier can hold it. A built check at `implement` is refused once the
 research is kept; the implementation plan is refused before the practice note and where it cites
@@ -145,6 +174,54 @@ plan is built on its answer. The approach go is the one ask after it, since its 
 plan.
 
 The order adds no question: each step asks only what its own section already asks.
+
+### A deeper round, after every proposal is rejected
+
+**A person who chooses a design question's option rejecting every proposal
+([§ The loop](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none))
+starts a deeper round, and nothing else starts one.** A reason given with the choice is kept, and
+a choice with none starts the round all the same. Without the round the role would ask again from
+the research that produced the rejected set, and could offer it a second time. The person directed
+on 2026-12-19 that rejecting the whole set forces a deeper search and new options.
+
+- **Workers run whatever `orchestration.research` states.** `research.py decide --deeper` lists
+  the code readers up to the cap of three, the tracker reader, the specification reader where a
+  corpus is configured, and the web reader. The plan is kept as `mode: deeper`, refused where it
+  names no code reader, no tracker reader or no web reader. Each code reader's brief widens past
+  the code the change touches, to its callers, its sibling modules and
+  `docs/divergences-and-rulings.md`, and the tracker reader's to prior items on the same outcome.
+  The cap still holds in every round: it guards against a lead sizing its own fan-out.
+- **The web reader runs because the option said it would.** The rejection option's description
+  states that choosing it sends web searches about the item off the machine, so the choice is the
+  person's ask for a web reader, made in the pass, by
+  [the rule above](#when-workers-run-and-how-many). Each query goes through § 14's outward check
+  before it is sent, and what comes back goes through the ingestion step.
+- **The effort is raised one step, unasked.** Each of the round's dispatches carries
+  `levels.py dispatch --raise-effort <the effort the last round ran at>`: the effort one step above
+  it, `max` at most, and no model argument the level does not already carry. A dispatch naming a
+  family above the session's still asks first
+  ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), and
+  the session's own model and effort are never asked about.
+- **The rejected set is kept in a record a new plan leaves in place.** `research.py reject` keeps
+  the question, each option rejected and the reason, beside the item's documents. A role asking
+  before any item's research exists — the filing role, setup — keeps it against the role and the
+  session, and its next question in that session reads it back with `research.py rejected`.
+- **The round ends in one of two ways**, and `research.py outcome` refuses any other. Either it
+  offers at least one option outside the rejected set, each citing the finding of this round it
+  came from by where it was read, or it reaches an honest dead end: it says nothing new was found,
+  names what it searched — files, tracker queries, web questions — and asks the person for the
+  direction it is missing. An option matching a rejected one once case and whitespace are
+  normalised is refused, and so is a dead end naming no search or offering a rejected option. An
+  outcome is refused too where no `mode: deeper` plan and research were kept after the rejection,
+  or, for a record kept against a role and the session, where no worker's report was kept after it;
+  an option's finding is held to that research or those reports.
+- **No cap on rounds**: each one ends in a new option or the dead end, and each is a design
+  question again, before the first edit
+  ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).
+  The option the person then chooses is kept with `research.py answer`.
+- **The review reads the final design against the rejected set.** A step of the implementation
+  plan, or a change, that brings back a rejected option is a finding, unless the person later chose
+  it, which the record's `chosen_later` names.
 
 ### The implementing leg starts from the documents
 
@@ -166,9 +243,12 @@ separate process is not this section's.
 documents' order and binding, workers or none. `decide` says whether workers run and which, and
 exits 3 where none does, the documents then written in the role's own window. `guard` is the
 hook. `agent` holds the shipped definitions. `form` prints the brief, findings and document
-formats. `write` keeps one document, and holds an implementation plan to § 59's note where that
-step runs. `read` reports which are kept and what moved since the plan, and exits zero only where
-all three are and the tree's head descends from the commit the plan was kept at: documents over a
-head that does not are reported stale, and the research is run again.
+formats. `draft` keeps a planner's text under the item's directory and prints its path. `write`
+keeps one document, holds an implementation plan's steps to their form, and holds it to § 59's
+note where that step runs. `read` reports which are kept and what moved since the plan, and exits
+zero only where all three are and the tree's head descends from the commit the plan was kept at:
+documents over a head that does not are reported stale, and the research is run again. `reject`,
+`outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper round, and
+`decide --deeper` lists that round's workers.
 What a worker found, and whether the implementation plan answers the item, are the implementing
 role's reading. The carrier holds neither.

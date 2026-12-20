@@ -599,10 +599,10 @@ question tool's free-text answer and do the role's search for it.
 - **A design question** offers the role's own proposals on architecture, implementation or
   product. ⛔ **It always carries one option rejecting every proposal**, listed last, once, and
   worded for its question. That option is never the recommendation. Choosing it is an answer: the
-  role takes none of the rejected options, reads further — the web reader dispatched on the
-  question under
-  [§ 47](50-s47-an-items-research-and-the-read-only.md#when-workers-run-and-how-many)'s
-  brief among its readers — and puts the question again. Its cost is stated like any other
+  role takes none of the rejected options and runs
+  [§ 47's deeper round](50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected),
+  the web reader among its readers, which ends in the question put again or an honest dead end.
+  Its cost is stated like any other
   option's: that further round before the decision, and what it spends. ⛔ Its description says
   that choosing it **sends web searches about the item off the machine**, since that round
   dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
@@ -626,6 +626,14 @@ question are unchanged.
 **The tool's option limit holds**: a design question offers at most three proposals beside the
 rejection. ⛔ The rejection is always a listed option, and is never left to the tool's free-text
 answer, which reads as a direction the person supplied.
+
+**The rejection is the last option whose label opens with the word `None`**, in any case, the rest
+of the label worded for its question: *None of these: look further*. The label's opening word is
+the mark, as the `header`'s is the kind's, so a reader tells the rejection from a fourth proposal
+without reading its wording. `scripts/named_work.py` holds this before the question is put: the
+hook on the question tool refuses a question whose `header` opens with `Design` and whose last
+option's label does not open with `None`, naming the question. A question whose kind it cannot read
+is admitted, never guessed from its wording, since a question can be asked again.
 
 [§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach
 ask offers one plan, first and again on a changed plan, and its decline is the rejection option on

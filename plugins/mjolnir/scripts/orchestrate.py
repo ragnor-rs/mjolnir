@@ -89,7 +89,7 @@ DEFAULT_MODE = "none"
 # asks for is dispatched by the pipeline, and a leg naming a general agent would
 # be handed tools no reader holds.
 READERS: tuple[str, ...] = ("mjolnir:researcher", "mjolnir:web-reader", "mjolnir:test-writer",
-                            "mjolnir:critic")
+                            "mjolnir:critic", "mjolnir:planner")
 
 # How many times one leg may ask for subagents before it hands over. A bound and
 # not a measured figure: the implementing leg asks at most once for research

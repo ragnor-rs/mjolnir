@@ -29,6 +29,15 @@ colour in an option's preview. A position in a list written as an item (*item 8 
 and 2*) cannot be told from a tracker's item by grammar, so it is refused, and rewording it is the
 cost.
 
+**A second reading, on the question alone: a design question carries its rejection.** The rule is
+`schema.md § The loop -> A design question carries an option rejecting every proposal, and a closed
+question none`, cited and not restated: it fixes the kind's mark and the rejection's, and the hook
+reads those two declarations where it puts them and no wording. A declared design question without
+its rejection is refused, named. ⚠️ A question that declares no kind is admitted, however its
+wording reads, and so is one whose options or last label the hook cannot read: the kind is never
+guessed, a question can be asked again, and a role that forgets to declare is not caught here. The
+two refusals are independent, and one answer names both.
+
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
     named_work.py check --file PATH [--root DIR]
@@ -58,6 +67,10 @@ CARRIER_CLASS = "guard"
 
 CITATION = "schema § 8 → What a reply says below the opening, and where the rest goes"
 ANCHOR = "what-a-reply-says-below-the-opening-and-where-the-rest-goes"
+DESIGN_CITATION = ("schema § The loop → A design question carries an option rejecting every "
+                   "proposal, and a closed question none")
+DESIGN_ANCHOR = ("a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-"
+                 "question-none")
 SURFACE = HERE.parent / "config" / "schema.md"
 CARRIER = HERE.parent / "hooks" / "hooks.json"
 
@@ -260,6 +273,45 @@ def question_text(tool_input: Mapping[str, object]) -> str:
     return "\n".join(said)
 
 
+# The two marks the design question's subsection fixes, each read where it puts it (DESIGN_ANCHOR).
+_DESIGN_KIND = re.compile(r"Design\b")
+_REJECTION = re.compile(r"(?i)none\b")
+
+
+def declared_design(question: Mapping[str, object]) -> bool:
+    """Whether the question's `header` carries the design question's mark (DESIGN_ANCHOR).
+
+    ⚠️ A header that is absent or not a string declares nothing, so the question reads as closed.
+    """
+    header = question.get("header")
+    return isinstance(header, str) and bool(_DESIGN_KIND.match(header.strip()))
+
+
+def carries_rejection(question: Mapping[str, object]) -> Optional[bool]:
+    """Whether the question's last option carries the rejection's mark (DESIGN_ANCHOR).
+
+    ⚠️ None where the options or the last label cannot be read -- not a list, empty, or a label
+    that is no string -- which the hook admits, as it admits any payload it cannot read.
+    """
+    offered = _items(question.get("options"))
+    label = _block(offered[-1]).get("label") if offered else None
+    if not isinstance(label, str):
+        return None
+    return bool(_REJECTION.match(label.strip()))
+
+
+def missing_rejection(tool_input: Mapping[str, object]) -> list[str]:
+    """Each declared design question without its rejection, named by its header and its text."""
+    found: list[str] = []
+    for asked in _items(tool_input.get("questions")):
+        question = _block(asked)
+        if declared_design(question) and carries_rejection(question) is False:
+            text = question.get("question")
+            found.append(f'"{question.get("header")}"'
+                         + (f' ("{text}")' if isinstance(text, str) and text else ""))
+    return found
+
+
 def _project_root(cwd: Optional[str]) -> Optional[str]:
     """The root the event's configuration is stated at (§ 7), or None where it states none.
 
@@ -291,7 +343,8 @@ def _deny(reason: str) -> dict[str, object]:
 
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
-    """The `PreToolUse` answer: a refusal where the question names work by number alone.
+    """The `PreToolUse` answer: a refusal where the question names work by number alone, or
+    where a declared design question carries no option rejecting every proposal.
 
     ⛔ Silent in a project that states no configuration (§ 7), and on any other tool. ⚠️ A
     payload it cannot read lets the question through: the question is not a safety boundary,
@@ -303,18 +356,30 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     root = _project_root(cwd if isinstance(cwd, str) else None)
     if not (configured if configured is not None else root is not None):
         return {}
-    found = bare(question_text(_block(payload.get("tool_input"))),
-                 key if key is not None else project_key(root))
-    if not found:
+    tool_input = _block(payload.get("tool_input"))
+    found = bare(question_text(tool_input), key if key is not None else project_key(root))
+    unrejected = missing_rejection(tool_input)
+    reasons: list[str] = []
+    if found:
+        listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
+        reasons.append(
+            f"This question names work by number alone: {listed}. A person reading the question "
+            f"cannot tell what they are choosing between ({CITATION}). Put each one's title next "
+            f'to it, quoted as the tracker or host holds it -- `#7 "Its title"` -- reading it '
+            f"through the tracker port's `read_item` or the host, or write `({UNREAD})` where it "
+            "could not be read."
+        )
+    if unrejected:
+        reasons.append(
+            f"A design question carries no option rejecting every proposal: "
+            f"{', '.join(unrejected)}. Its header declares it a design question, and its last "
+            f"option's label does not open with `None` ({DESIGN_CITATION}). Add the rejection as "
+            "the last option, worded for the question -- `None of these: look further` -- with "
+            "its cost."
+        )
+    if not reasons:
         return {}
-    listed = ", ".join(f"#{one}" if one.isdigit() else one for one in found)
-    return _deny(
-        f"This question names work by number alone: {listed}. A person reading the question "
-        f"cannot tell what they are choosing between ({CITATION}). Put each one's title next to "
-        f'it, quoted as the tracker or host holds it -- `#7 "Its title"` -- reading it through '
-        f"the tracker port's `read_item` or the host, or write `({UNREAD})` where it could not "
-        "be read. Then ask the question again."
-    )
+    return _deny(" ".join(reasons) + " Then ask the question again.")
 
 
 class Readable(Protocol):
@@ -366,6 +431,22 @@ def _registered(carrier: Path) -> bool:
             if len(args) == 2 and args[0].endswith("/named_work.py") and args[1] == "hook":
                 return True
     return False
+
+
+def _unit(surface: str, anchor: str) -> str:
+    """The surface's unit under the heading whose anchor is `anchor`, or empty."""
+    lines = surface.splitlines()
+    starts = [at for at, line in enumerate(lines) if line.startswith("#")]
+    for at, end in zip(starts, starts[1:] + [len(lines)]):
+        slug = re.sub(r"[^\w\s-]", "", lines[at].lstrip("#").strip().lower().replace("`", ""))
+        if slug.replace(" ", "-") == anchor:
+            return "\n".join(lines[at:end])
+    return ""
+
+
+def _states_rejection(unit: str) -> bool:
+    """Whether the design question's unit states the rejection's mark and names this carrier."""
+    return "opens with the word `None`" in unit and "named_work.py" in unit
 
 
 def self_test() -> int:
@@ -434,6 +515,69 @@ def self_test() -> int:
     check("a payload that does not parse lets the question through",
           hook(io.StringIO("{not json")) == "")
 
+    def asked(header: object, *labels: str,
+              question: str = "Which reader should the cache use?") -> dict[str, object]:
+        return {"question": question, "header": header, "multiSelect": False,
+                "options": [{"label": one, "description": "", "preview": ""} for one in labels]}
+
+    def put(*questions: dict[str, object]) -> dict[str, object]:
+        return {"tool_name": QUESTION_TOOL, "cwd": "/nowhere",
+                "tool_input": {"questions": list(questions)}}
+
+    proposals = ("Redis", "In-process LRU", "No cache")
+    rejection = "None of these: look further"
+    print("\nDesign questions carrying no option rejecting every proposal, each to be refused:")
+    alone = answer(put(asked("Design · cache", *proposals)), key=key, configured=True)
+    check("a declared design question with no rejection", _refused(alone), json.dumps(alone))
+    check("and the refusal names the question and cites the asking form's rule",
+          '"Design · cache"' in _reason(alone) and DESIGN_CITATION in _reason(alone),
+          _reason(alone))
+    misplaced = answer(put(asked("Design · cache", rejection, *proposals)), key=key,
+                       configured=True)
+    check("a rejection listed first rather than last", _refused(misplaced),
+          json.dumps(misplaced))
+    second = answer(put(asked("Scope", "Yes", "No", question="Include the docs?"),
+                        asked("Design · reader", *proposals, question="Which reader?")),
+                    key=key, configured=True)
+    check("of two questions, only the second lacking it: the second is named, not the first",
+          _refused(second) and '"Design · reader"' in _reason(second)
+          and '"Scope"' not in _reason(second), _reason(second))
+    both = answer(put(asked("Design · take", "Take #4", "Take #9", question="Which first?")),
+                  key=key, configured=True)
+    check("a question naming work by number and lacking the rejection: both are named",
+          _refused(both) and CITATION in _reason(both) and DESIGN_CITATION in _reason(both)
+          and "#4" in _reason(both), _reason(both))
+
+    print("\nQuestions the design reading admits, each of which must pass:")
+    for label, payload in (
+        ("a declared design question with the rejection last",
+         put(asked("Design · cache", *proposals, rejection))),
+        ("the rejection's opening word in any case",
+         put(asked("Design · plan", "Approve this plan", "NONE: decline this plan"))),
+        ("a closed question with no rejection", put(asked("Merge", "Merge now", "Hold"))),
+        ("a question declaring no kind, though its wording reads as a design question",
+         put(asked("Architecture", "A layered reader", "An event reader", "A plain function",
+                   question="Which architecture should the reader use?"))),
+        ("a header that is not a string declares nothing", put(asked(7, *proposals))),
+        ("a header opening with a longer word is not the kind", put(asked("Designer", "A", "B"))),
+        ("a design question whose options are no list cannot be read, so it goes through",
+         put({**asked("Design · x"), "options": '[{"label": "A"}, {"label": "B"}]'})),
+        ("a design question offering no option cannot be read, so it goes through",
+         put(asked("Design · x"))),
+        ("a design question whose last label is no string cannot be read, so it goes through",
+         put({**asked("Design · x"), "options": [{"label": "A"}, {"label": 7}]})),
+    ):
+        said = answer(payload, key=key, configured=True)
+        check(label, said == {}, json.dumps(said))
+    check("a last label opening with a longer word is not the rejection",
+          _refused(answer(put(asked("Design · x", "A", "Nonetheless B")), key=key,
+                          configured=True)))
+    check("a design question on another tool is never answered",
+          answer({**put(asked("Design", "A")), "tool_name": "Bash"}, key=key,
+                 configured=True) == {})
+    check("a design question in a project stating no configuration is answered with nothing",
+          answer(put(asked("Design", "A")), key=key, configured=False) == {})
+
     print("\nThe naming a carrier prints:")
     check("a title read is quoted after the number", named("4", "Read it") == '#4 "Read it"')
     shown = named("4", None, "the tracker said no")
@@ -470,16 +614,20 @@ def self_test() -> int:
         surface = config.read_surface(str(SURFACE))
     except OSError:
         surface = ""
-    lines = surface.splitlines()
-    starts = [at for at, line in enumerate(lines) if line.startswith("#")]
-    unit = ""
-    for at, end in zip(starts, starts[1:] + [len(lines)]):
-        slug = re.sub(r"[^\w\s-]", "", lines[at].lstrip("#").strip().lower().replace("`", ""))
-        if slug.replace(" ", "-") == ANCHOR:
-            unit = "\n".join(lines[at:end])
+    unit = _unit(surface, ANCHOR)
     check(f"the surface carries the subsection this carrier cites (#{ANCHOR})", bool(unit))
     check("and that subsection states the rule this carrier holds, naming this carrier",
           "number alone" in unit and "named_work.py" in unit, str(SURFACE))
+    check(f"the surface carries the design question's subsection (#{DESIGN_ANCHOR})",
+          bool(_unit(surface, DESIGN_ANCHOR)))
+    check("and it states the rejection's mark and names this carrier as what holds it",
+          _states_rejection(_unit(surface, DESIGN_ANCHOR)), str(SURFACE))
+    stripped = surface.replace("named_work.py", "a hook")
+    check("and a planted surface whose subsection names no carrier is not read as stating it",
+          not _states_rejection(_unit(stripped, DESIGN_ANCHOR)))
+    unmarked = surface.replace("opens with the word `None`", "is worded for its question")
+    check("and a planted surface whose subsection states no mark is not read as stating it",
+          not _states_rejection(_unit(unmarked, DESIGN_ANCHOR)))
 
     print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s).")
     return 1 if failures else 0

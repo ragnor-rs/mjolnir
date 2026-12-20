@@ -135,10 +135,12 @@ stalls.
 known, before the split is put for confirmation.
 
 ⛔ **Present the split — whatever the facet above left in it — and have it confirmed before
-anything is written**, as a design question carrying the option rejecting every split proposed, by
-[§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). Skip the question only where the request is unambiguously one item. Without
-this step one request silently becomes one item, and every later duplicate check is useless — the
-duplicate is inside the item nobody split.
+anything is written**, as a design question whose last option rejects every split proposed, by
+[§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none),
+⛔ reading [`references/deeper-round.md`](references/deeper-round.md) once that is chosen. Skip the
+question only where the request is unambiguously one item. Without this step one request silently
+becomes one item, and every later duplicate check is useless — the duplicate is inside the item
+nobody split.
 
 Sections 2–6 then run **once per confirmed item**. Report them together at the end.
 
