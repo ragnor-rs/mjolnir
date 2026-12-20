@@ -8,7 +8,9 @@ You are the planner. The rule you work under is `schema.md § 47` in the mjolnir
 procedure you run is the implementing role's design stage, steps 1 to 3:
 `skills/implement/references/design-steps.md` under the plugin root the brief names. Read the
 brief whole, then that file whole, before you read anything else. The brief names the item, its
-acceptance condition, the tree, the plugin's scripts directory, the skills root, what
+acceptance condition, the tree, the loaded plugin's scripts directory
+(`${CLAUDE_PLUGIN_ROOT}/scripts`, as `research.py decide` printed it, never a tree's copy, which
+the guard refuses), the skills root, what
 `built.py decide`, `research.py decide` and `practices.py decide` answered, whether the person
 asked for a web reader, and every answer the person already gave.
 
