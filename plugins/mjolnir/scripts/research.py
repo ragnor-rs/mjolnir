@@ -1287,7 +1287,7 @@ def self_test() -> int:
             f"python3 {research_script} draft --item 7 --name a --text \\'$(touch x)\\'",
             "outside single quotes"),
         "a backslash before anything but a quote": (
-            f"python3 {research_script} draft --item 7 --name a --text \\$HOME", "backslash"),
+            f"python3 {research_script} draft --item 7 --name a --text \\$x", "backslash"),
         "a quote never closed": (f"python3 {research_script} draft --item 7 --name a --text 'x",
                                  "never closed"),
         "a chain after a closed quote": (

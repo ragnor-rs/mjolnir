@@ -96,10 +96,10 @@ agent — so ⛔ the hook holds the planner's dispatches instead, to `mjolnir:re
 `research.py agent` holds each shipped definition to its tool list, refuses a definition naming no
 tool list, and refuses a definition holding a shell, or the agent tool, where the plugin's hooks
 file stops routing that tool's calls to the guard. ⚠️ Two things stay outside what the carrier
-holds. The binding below holds the tree's content, so a worker that created a tree elsewhere would not move it, and a tree a sibling
-session cuts at the same moment looks the same: trees are held by the guard and the tool lists
-alone. And the guard holds what this plugin's harness reports as the agent type; a harness that
-stopped naming it would let a worker's call through as anybody's.
+holds. The binding below holds the tree's content, so a worker that created a tree elsewhere would
+not move it, and a tree a sibling session cuts at the same moment looks the same: trees are held by
+the guard and the tool lists alone. And the guard holds what this plugin's harness reports as the
+agent type; a harness that stopped naming it would let a worker's call through as anybody's.
 
 ### What a brief carries
 
@@ -197,7 +197,7 @@ hook. `agent` holds the shipped definitions. `form` prints the brief, findings a
 formats. `draft` keeps a planner's text under the item's directory and prints its path. `write`
 keeps one document, holds an implementation plan's steps to their form, and holds it to § 59's
 note where that step runs. `read` reports which are kept and what moved since the plan, and exits
-zero only where all three are and the tree's head descends from the commit the plan was kept at: documents over a
-head that does not are reported stale, and the research is run again.
+zero only where all three are and the tree's head descends from the commit the plan was kept at:
+documents over a head that does not are reported stale, and the research is run again.
 What a worker found, and whether the implementation plan answers the item, are the implementing
 role's reading. The carrier holds neither.
