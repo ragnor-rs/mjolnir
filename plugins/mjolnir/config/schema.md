@@ -15,6 +15,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What carries the item forward, and where it stops to ask
   - Nothing is deferred
   - A design question is asked before the first edit, and never after it
+  - A design question carries an option rejecting every proposal, and a closed question none
   - An artifact states what is true now
   - A figure computed from the repository's own files is read when wanted, never kept
   - What an acceptance condition is written as

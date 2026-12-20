@@ -220,3 +220,10 @@ by setup (critic opus/medium, researcher sonnet/medium, test writer opus/high, w
 sonnet/medium)
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
+
+## An option rejecting every proposal is listed last, once, and worded for its question
+
+issue 780: a design question's rejection option, a listed option and never the tool's free-text
+escape, which sends the role back for a further round
+
+Looked up at: https://mrxjobs.com/articles/multiple-choice-survey-questions-best-practices/

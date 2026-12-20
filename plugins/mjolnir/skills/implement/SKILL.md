@@ -175,7 +175,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
 ```
 
 `--web` is passed only where the person running this role asked for a web reader on the
-invocation, never because an item looks like it needs one. For `practices.py decide`:
+invocation, or chose a design question's rejection option, never because an item looks like it
+needs one. For `practices.py decide`:
 
 - **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
   the reply mentions none.
@@ -319,10 +320,10 @@ each reported with the bullet it is about:
 
 - **a bullet nobody can answer yet** — a reading nothing in this project can take, a dependency
   outside it, a fact a person holds. Named, with what would answer it;
-- **a bullet whose answer is a decision**, met before the first edit: asked with its options,
-  in [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)'s form. ⛔ After
-  it, no stop: settled, or carried to the merge ask and handed over named, by
-  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
+- **a bullet whose answer is a decision**, met before the first edit: a design question, with the
+  option rejecting every proposal, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). ⛔ After it, no stop: settled, or carried to the merge ask and handed
+  over named, by [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it);
 - **a condition answered in part** — not a hand-over and not a question: the remaining bullets are
   this pass's work, and a reply offering the rest as a scope is the defect that section names.
 

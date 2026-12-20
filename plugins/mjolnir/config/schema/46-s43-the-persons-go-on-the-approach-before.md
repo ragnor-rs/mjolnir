@@ -24,8 +24,13 @@ rest of this surface states, and no reply mentions an ask.
 ### The ask, and what it carries
 
 Under `before_first_edit` the implementing leg puts **one question** to the person, once per item
-and again only where the plan it puts changes: approve this approach, or decline it. The question
-carries what the person needs to judge it, and nothing they do not:
+and again only where the plan it puts changes: approve this approach, or decline it. It is a design
+question offering one proposal, and its decline is the option rejecting it, worded as one, by
+[§ The loop](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none);
+the record still takes `approved` or `declined` and nothing else. Unlike every other rejection, the
+decline starts no further round: its description says it ends the pass, by the record table below,
+and carries no off-machine note. The question carries what the person needs to judge it, and
+nothing they do not:
 
 | field | what it carries |
 |---|---|

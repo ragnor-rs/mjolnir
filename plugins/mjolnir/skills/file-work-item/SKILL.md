@@ -104,8 +104,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping
   [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
 ```
 
-- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a
-  refusal.
+- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a refusal.
 - **A project carrying no grouping is a refusal naming the facet**, and the item is filed with
   none.
 
@@ -136,7 +135,8 @@ stalls.
 known, before the split is put for confirmation.
 
 ⛔ **Present the split — whatever the facet above left in it — and have it confirmed before
-anything is written.** Skip the question only where the request is unambiguously one item. Without
+anything is written**, as a design question carrying the option rejecting every split proposed, by
+[§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none). Skip the question only where the request is unambiguously one item. Without
 this step one request silently becomes one item, and every later duplicate check is useless — the
 duplicate is inside the item nobody split.
 
