@@ -663,28 +663,34 @@ translation of the title, never a transliteration
 ([§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)), and two sessions do not
 translate alike: each derived its own name, each push created a ref, and the common arm of the
 test-and-set never engaged. With the number alone, both racers publish one ref and the host's
-create-or-fail decides. The carrier reads the two languages and drops the title itself; a role
-hands over the title as the tracker holds it.
+create-or-fail decides. The carrier reads the two languages and drops the title itself, and says so
+on a `slug:` line; a role hands over the title as the tracker holds it.
 
-**The claim is resolved on the work item.** Before the ref is published and again after, every ref
-whose last segment names this item is read and the readings above are applied to each. A ref that is
-neither landed nor this session's own refuses the start. A name taken by hand can still differ, so
-the second read can find a ref that appeared between the two reads.
+**The claim is resolved on the work item.** Every ref whose last segment names this item is read
+three times — before the tracker reading, again immediately before the push, and after it — and the
+readings above are applied to each. A ref that is neither landed nor this session's own refuses the
+start at either of the first two reads. The second is there because the tracker reading is network
+calls long: with it, the window between a session's last read and its push is one listing. A name
+taken by hand can still differ, so the read after the push can find a sibling's ref.
 
-⛔ **Then one ref keeps the claim, and every racer computes the same one**: the earliest creation the
-host records, an unread creation after every read one, the ref name breaking ties. Only the others
-give their refs back, and the refusal names the ref that kept it. Lock recipes over racing entries
-order them by a creation the store assigns, which is why the host's record comes first. An unread
-creation sorts last because the order the rule has to hold is the interleaved one: a session whose
-second read came before its sibling's push saw only itself and kept its ref, and the sibling has to
-yield to it whatever the names say. The record lags the push, so the unread ref is most likely the
-newer one.
+⛔ **Both sessions are made to see both refs, and then the first ref by name keeps the claim.** A
+session whose read after the push finds only its own ref waits a settle and reads again, so a
+sibling whose last read came before this push has pushed by then. Seeing the same refs, the two
+compute one winner, and only the other gives its ref back, its refusal naming the ref that kept it.
+The order is the name because both racers read it alike. Lock recipes order racing entries by a
+creation the store assigns, but the host's record of a ref's creation is read by each racer at its
+own moment — one may be refused for the rate limit or see it lag the push — it stamps whole seconds,
+and a remote that is not the code host keeps none, so two racers ordering by it computed two
+winners. ⚠️ What is left open is a sibling whose push lands more than the settle after its last
+read: the earlier session has kept its ref by then, and two stand, which the item's status reads as
+contested — a person's call.
 
 **A session that gave its ref back reads the item once more**, and where the ref that kept the
-claim is gone by then — it lost to a third ref, or its own session read the other as the winner — it
-takes the item again, a bounded number of times, rather than reporting it taken. Without that, both
-sessions could give their refs up and leave the item free while each reported it taken by the
-other, which is what two sessions racing on one item measured.
+claim is gone by then — it lost to a third ref, or it was released — it takes the item again, a
+bounded number of times, rather than reporting it taken. Where the retakes are spent, the refusal
+says no ref claims the item, never that it is taken. Without that, both sessions could give their
+refs up and leave the item free while each reported it taken by the other, which is what two
+sessions racing on one item measured.
 
 **A ref whose name matches the item is a candidate and never an answer.** The item's number sits in
 the name exactly as much after the work lands as before it, so a filter that stopped at the match

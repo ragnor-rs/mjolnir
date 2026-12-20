@@ -1232,11 +1232,10 @@ rollback that deletes whatever it finds deletes somebody else's work.
   alone: a reused name whose previous occupant has an open request reads **live**, which refuses
   a start and asks for an override to release — the safe direction.
 - **Two sessions reaching the second item read together.** The suite holds two takes at barriers
-  after the pre-check and after the push, so each post-check reads both refs, and exactly one
-  stands. Ordering refs by the host's creation record is held with planted instants: nothing runs
-  `gh` in the suite, so what is untested is how far the activity record lags a push. A creation
-  read on one side and unread on the other can still give two answers, and the re-take on a
-  vanished winner bounds that to a retry rather than an unclaimed item.
+  after the last look and after the push, so each post-check reads both refs, and exactly one
+  stands; the last look, the settle and the re-take are each planted away. What it cannot build
+  is a real network's push latency: a sibling whose push lands more than the settle after its
+  last look leaves two refs standing, which the item's status reads as contested.
 - **A tracker whose identifiers are not digits.** The item a branch carries is recovered from the
   name only where it is a run of digits, so a project whose keys carry their own separators
   states the item rather than having one guessed out of a slug. Where it is neither stated nor

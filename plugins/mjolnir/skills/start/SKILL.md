@@ -204,7 +204,7 @@ what resolves two names for one item are
 |---|---|
 | prefix | the per-type table in the configuration, read in step 1 — a function of the item's type ([`§ 4.1`](../../config/schema/07-s4-work-item-facets.md#41-type)), never a literal in this file |
 | number | the item's own identifier |
-| title | the item's title as the tracker holds it, never translated: where the item's language differs from the repository's, the carrier drops it and the name is the number alone ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)), and the reply says so |
+| title | the item's title as the tracker holds it, never translated: where the item's language differs from the repository's, the carrier drops it and the name is the number alone ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)), and the reply carries the command's `slug:` line saying so |
 
 The tree's path is derived from `tree_dir` and the same inputs the name takes, per
 [`§ 10 → Where a tree is created`](../../config/schema/13-s10-branch-model.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it).
