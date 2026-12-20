@@ -212,3 +212,10 @@ issue 803: handback.py keeps the critic, researcher and web reader reports on Su
 SubagentStop and hands back path, digest and counts; no agent gains a write tool
 
 Looked up at: https://www.anthropic.com/research/multi-agent-research-system
+
+## An option rejecting every proposal is listed last, once, and worded for its question
+
+issue 780: a design question's rejection option, a listed option and never the tool's free-text
+escape, which sends the role back for a further round
+
+Looked up at: https://mrxjobs.com/articles/multiple-choice-survey-questions-best-practices/

@@ -79,7 +79,10 @@ of the design, is a guess, and it is refused whatever it says.
 
 - **`proceed`** ⇒ the item is written as the request asked, and the reply carries the verdict.
 - **`reshape` or `reject`** ⇒ ⛔ **one question goes to the person before anything is written**:
-  file as asked, file reshaped, or do not file. The question carries the verdict and its citations,
+  file as asked, file reshaped, or do not file — a design question, so it also carries the option
+  rejecting all three, by
+  [§ The loop](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
+  The question carries the verdict and its citations,
   so the person sees what the recommendation rests on. Their answer decides, and the filing role
   then carries it out through its own sections.
 - ⛔ **A run that cannot reach a person stops**, naming the verdict. It never answers the question

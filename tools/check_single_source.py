@@ -1517,6 +1517,33 @@ def _figure_beside_a_file(tree: Tree, path: str, sentence: str) -> tuple[str, st
     return None
 
 
+# The rule check 16 holds, by its anchor in the loop's part, and the texts that put a design
+# question. ⛔ Each cites the rule rather than restating what the rejection option carries.
+REJECTION_ANCHOR = "a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none"
+REJECTION_CITERS = (
+    f"{CARRIERS}/implement/SKILL.md",
+    f"{CARRIERS}/implement/references/approach.md",
+    f"{CARRIERS}/file-work-item/SKILL.md",
+    f"{CARRIERS}/file-work-item/references/fit-check.md",
+    f"{CARRIERS}/file-work-item/references/open-questions.md",
+)
+
+
+def check_every_design_question_cites_the_rejection_rule(tree: Tree) -> list[str]:
+    """Every text that puts a design question cites the rule giving it a rejection option.
+
+    ⛔ Here because each role offered only its own proposals, so a person who liked none had to
+    pick one or write a direction of their own (issue 780). ⚠️ Lexical: it reads the citation and
+    not the question as put, which declares its kind in its header.
+    """
+    return [
+        f"{path}: puts a design question and does not cite {DESIGN_QUESTION_PART}"
+        f"#{REJECTION_ANCHOR}, the one statement of the option rejecting every proposal."
+        for path in REJECTION_CITERS
+        if f"03-the-loop.md#{REJECTION_ANCHOR})" not in tree.text.get(path, "")
+    ]
+
+
 CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
@@ -1546,6 +1573,9 @@ CHECKS = [
     # ⛔ Appended for the record check's reason.
     ("no artifact carries a figure computed from the repository's files",
      check_no_artifact_carries_a_figure_computed_from_the_repositorys_files),
+    # ⛔ Appended for the record check's reason.
+    ("every design question cites the rejection rule",
+     check_every_design_question_cites_the_rejection_rule),
 ]
 
 
@@ -2551,6 +2581,20 @@ def _plant_an_ask_before_the_first_edit(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_skill_dropping_the_rejection_rule(tree: Tree) -> Tree:
+    """A role's own file putting a design question with the citation gone."""
+    path = REJECTION_CITERS[0]
+    tree.text[path] = tree.text[path].replace(f"#{REJECTION_ANCHOR})", "#nothing-is-deferred)")
+    return tree
+
+
+def _plant_a_reference_dropping_the_rejection_rule(tree: Tree) -> Tree:
+    """A reference one level below a role, putting a design question with the citation gone."""
+    path = REJECTION_CITERS[3]
+    tree.text[path] = tree.text[path].replace(f"#{REJECTION_ANCHOR})", "#nothing-is-deferred)")
+    return tree
+
+
 def _plant_an_index_entry_carrying_a_size(tree: Tree) -> Tree:
     """The case the check is for: a part's entry in the index naming the part's size."""
     name = os.path.basename(tree.parts[0])
@@ -2687,6 +2731,10 @@ VIOLATIONS = [
      "a line count a wrap away from its file", _plant_a_line_count_across_a_wrap),
     ("no artifact carries a figure computed from the repository's files",
      "a size in the cell beside its file", _plant_a_size_in_the_cell_beside_the_file),
+    ("every design question cites the rejection rule", "a role's file dropping the citation",
+     _plant_a_skill_dropping_the_rejection_rule),
+    ("every design question cites the rejection rule", "a reference dropping the citation",
+     _plant_a_reference_dropping_the_rejection_rule),
 ]
 
 
