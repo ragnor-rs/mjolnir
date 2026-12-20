@@ -69,6 +69,14 @@ table, so what it carries is unestablished. The boundary is one the role takes w
 never one it is handed: a compaction nobody saved before costs the window, and what keeps the item
 itself is the published claim ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)).
 
+The session's end is delivered no better, a session that stops for good being a stop like any
+other. What is delivered is the stop itself: where a project states `context.artifacts.max_age_minutes`,
+a stop that leaves work in the tree or a held claim with no artifact written within that age
+covering it is blocked once,
+with the reason that the save is owed
+([§ 11](14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)), so the session takes
+it before it goes.
+
 None of this widens the rule above: a save still persists what happened and decides nothing.
 
 ### The artifact's form is the carrier's, not the role's

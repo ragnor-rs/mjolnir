@@ -119,6 +119,9 @@ host:
     - workflow: "Window reading"
       mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Save owed"
+      mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Hand-back carrier"
       mirrors: "python3 plugins/mjolnir/scripts/handback.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]

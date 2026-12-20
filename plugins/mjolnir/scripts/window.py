@@ -144,43 +144,17 @@ def threshold_of(cwd: str | None) -> tuple[int | None, str]:
     return (stated if isinstance(stated, int) and not isinstance(stated, bool) else None), ""
 
 
-def _marker(session: str, name: str) -> Path | None:
-    """The per-session marker `name` stands for, or None where the event named no session."""
-    import hashlib  # noqa: PLC0415
-
-    import config as reader  # noqa: PLC0415 -- the one store of per-session state
-
-    if not session.strip():
-        return None
-    digest = hashlib.sha256(session.strip().encode("utf-8")).hexdigest()[:24]
-    return Path(reader.session_store("window")) / f"{digest}.{name}"
-
-
 def crossed(session: str, above: bool) -> bool:
     """Whether this reading is a crossing to report: the first reading above since one below.
 
-    ⛔ A marker created exclusively, so concurrent hooks on one event report a crossing once; a
-    reading below removes it, so the next crossing is reported again. A session or a store this
-    cannot use answers yes for a reading above -- saying it twice is the direction to fail in.
+    ⛔ The shared once-per-condition claim (`config.said_while`), so concurrent hooks on one event
+    report a crossing once and a reading below clears it, so the next crossing is reported again.
+    A session or a store this cannot use answers yes for a reading above -- saying it twice is the
+    direction to fail in.
     """
-    marker = _marker(session, "above")
-    if marker is None:
-        return above
-    if not above:
-        with contextlib.suppress(OSError):
-            marker.unlink(missing_ok=True)
-        return False
-    try:
-        marker.parent.mkdir(parents=True, exist_ok=True)
-    except OSError:
-        return True
-    try:
-        os.close(os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-    except FileExistsError:
-        return False
-    except OSError:
-        return True
-    return True
+    import config as reader  # noqa: PLC0415 -- the one store of per-session state
+
+    return reader.said_while(session, "window-above", above)
 
 
 def said_unread_once(session: str) -> bool:

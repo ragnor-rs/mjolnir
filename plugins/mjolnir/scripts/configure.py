@@ -1182,6 +1182,9 @@ ANSWERED_BY: dict[str, Answer] = {
     "context.artifacts.committed": ask(
         "Is it committed?",
     ),
+    "context.artifacts.max_age_minutes": ask(
+        "After how many minutes does a save artifact stop covering the work in a tree?",
+    ),
     "context.window.save_at": ask(
         "Past how many tokens in its window is a session told to save?",
     ),
