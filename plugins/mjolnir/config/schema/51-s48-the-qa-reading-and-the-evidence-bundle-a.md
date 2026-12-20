@@ -179,8 +179,17 @@ Rendering again does not cure a stale bundle: the render shows the readings as s
 taken again at the head. An open, failing or uncovered criterion withdraws nothing. It is shown in
 the section, and the person reads it there.
 
+⛔ **Nor is it put while a check the merge waits on is unanswered at the change's head.** A done
+check a person answers standing before `merged`, and a configured try-it target's run, hold the ask
+as they hold the merge, by
+[§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does): the ask
+names the change by its address, the change's comments and head are read on the host through the
+guard's own reading, and every check that does not pass withdraws the ask with the command that
+answers it. A head on the host that is not the one the ask was prepared at withdraws it too.
+
 ⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
-with what a checkout holds, and the bundle is outside every checkout.
+with what a checkout holds, and the bundle is outside every checkout. The done checks are the one
+reading here that reaches the host, since they are recorded on the change and nowhere else.
 
 ### What the QA carrier holds, and what it never decides
 
@@ -191,9 +200,10 @@ critic's pass, or the refused pass it counts against the cap, and `at-cap` recor
 answer at the cap. `read` reports every criterion's evidence
 at the tree's state now and exits zero only where the bundle holds. `render` prints the body's
 section, or writes it into a body file in place of the one there, before the open-items section
-where there is none. `ask` reads a body and the change's head and exits zero only where the merge
-ask may be put, printing under `disclosed` each finding the pass kept. `path` says where the bundle
-is kept and `form` prints the format. Whether a reading exercises the behaviour its criterion names,
+where there is none. `ask` reads a body, the change's head and its address, `--change`, and exits
+zero only where the merge ask may be put, printing under `disclosed` each finding the pass kept.
+The address is required, and a host that does not answer for the change exits 2: an unread done
+check is no pass. `path` says where the bundle is kept and `form` prints the format. Whether a reading exercises the behaviour its criterion names,
 whether a criterion is about behaviour and so owes an artifact, and whether one truly has no reading
 are the QA critic's and the person's to judge. The carrier holds the shape, the binding, the count a
 pass cannot stand without, and the environment.
