@@ -673,10 +673,15 @@ start at either of the first two reads. The second is there because the tracker 
 calls long: with it, the window between a session's last read and its push is one listing. A name
 taken by hand can still differ, so the read after the push can find a sibling's ref.
 
-⛔ **Both sessions are made to see both refs, and then the first ref by name keeps the claim.** A
-session whose read after the push finds only its own ref waits a settle and reads again, so a
-sibling whose last read came before this push has pushed by then. Seeing the same refs, the two
-compute one winner, and only the other gives its ref back, its refusal naming the ref that kept it.
+⛔ **Every racer is made to see every ref, and then the first ref by name keeps the claim.** A
+session that published waits a settle before its read after the push, so a sibling whose last read
+came before this push has pushed by then. It waits whatever an earlier read would have found: a
+session that saw one sibling and beat it would otherwise cut at once, and a third racer pushing
+after it would keep its ref too. Seeing the same refs, the racers compute one winner, and only the
+others give their refs back, each refusal naming the ref that kept it. A give-back the host refuses
+is said as both refs standing, never as given back. With no remote the claim is the local branch,
+which exists only once its tree is cut, so a contending branch there is a finished claim and
+refuses the start whatever the names say.
 The order is the name because both racers read it alike. Lock recipes order racing entries by a
 creation the store assigns, but the host's record of a ref's creation is read by each racer at its
 own moment — one may be refused for the rate limit or see it lag the push — it stamps whole seconds,

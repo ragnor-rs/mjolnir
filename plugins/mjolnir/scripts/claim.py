@@ -97,11 +97,17 @@ CUT_WINDOW_SECONDS = 120
 # again would loop. The value is a choice; nothing reads it but `take`.
 RETAKE_ATTEMPTS = 2
 
-# How long a take that saw only its own ref after the push waits before reading the item again.
+# How long the command's take waits after its push before it reads the item again.
 # ⚠️ It has to exceed the time a sibling takes from its last look to its ref existing on the host --
 # one listing and one push -- since a sibling whose look came before this push is seen only once it
-# has pushed. A sibling slower than this is the race left open (§ 10). Nothing reads it but `take`.
+# has pushed. A sibling slower than this is the race left open (§ 10). ⛔ Passed by `main`, the one
+# path a session takes a claim through; `take` itself defaults to no wait, so the suites that build
+# claims through it as fixtures wait for no sibling they never start.
 SETTLE_SECONDS = 5.0
+
+# What the settle waits with: a name of this module's so the suite can read the wait a command's
+# take made rather than sleep through it.
+_sleep: Callable[[float], None] = time.sleep
 
 # The line `take` prints where the title was not handed to the derivation.
 SLUG_LINE = "slug:"
@@ -1881,7 +1887,7 @@ def take(
     _item_postcheck: bool = True,
     _winner_rule: bool = True,
     _retakes: int = RETAKE_ATTEMPTS,
-    _settle: float | None = None,
+    _settle: float = 0.0,
     _wait: Callable[[float], None] | None = None,
     _last_look: bool = True,
     _after_publish: Callable[[], None] | None = None,
@@ -2036,26 +2042,41 @@ def take(
     # followed by a write and so has a window; this one closes it, because a sibling that
     # published a differently-named ref inside that window is visible here.
     #
-    # ⛔ **Both sessions are made to see both refs, and one of them keeps the claim** (issue 772).
+    # ⛔ **Every racer is made to see every ref, and one of them keeps the claim** (issue 772).
     # Giving the ref back on *any* contending ref left the item claimed by nobody wherever both
     # sessions reached this read together, each reporting it taken by the other. A session that
-    # sees only its own ref here waits out the settle and reads again: a sibling whose last look
-    # came before this push pushes within one listing of that look, so by then it stands, and the
-    # two compute one winner from one input -- the ref names, which both read alike.
+    # published waits out the settle before it reads: a sibling whose last look came before this
+    # push pushes within one listing of that look, so by then it stands. ⚠️ The wait comes before
+    # the read whatever an earlier read would have found, because a session that saw one sibling
+    # and beat it would otherwise cut at once, and a third whose push followed would keep its ref
+    # too. Seeing the same refs, the racers compute one winner from one input -- the ref names.
     if item and _item_postcheck:
+        if published and _settle > 0:
+            (_wait or _sleep)(_settle)
         after = status_for_item(root, item, remote, integration)
         contending = after.contending(mine=branch)
-        settle = SETTLE_SECONDS if _settle is None else _settle
-        if not contending and published and settle > 0:
-            (_wait or time.sleep)(settle)
-            after = status_for_item(root, item, remote, integration)
-            contending = after.contending(mine=branch)
+        if contending and not published:
+            # ⛔ With no remote the claim is the local branch, which exists only once its tree is
+            # cut, so a contending branch here is a finished claim rather than a racer: the old
+            # refusal holds, and no name order may keep a second one beside it.
+            raise ClaimError(
+                f"refused: item {item} is claimed under "
+                f"{', '.join('`' + b + '`' for b, _ in contending)} on this machine, which is not "
+                f"the name this start would have used (`{branch}`).\n{after.report()}"
+            )
         if contending:
             names = [b for b, _ in contending]
             winner = claim_winner([branch, *names]) if _winner_rule else None
             if winner != branch:
-                if published:
-                    git(root, "push", remote, "--delete", branch, check=False)
+                given = git(root, "push", remote, "--delete", branch, check=False)
+                if given.returncode != 0:
+                    # ⛔ Never *given back* over a delete the host refused: the ref stands beside
+                    # the winner's, and the item reads contested until a person settles it.
+                    raise ClaimError(
+                        f"refused: item {item} is claimed under `{winner or names[0]}`, and this "
+                        f"session could not give `{branch}` back: {given.stderr.strip()}. Both "
+                        "refs stand, so the item reads contested, a person's call (§ 10)."
+                    )
                 if _after_give_back is not None:
                     _after_give_back()
                 # ⛔ Read once more before refusing: a winner that is gone by now -- it lost to a
@@ -4318,6 +4339,99 @@ def _hold_concurrent_takes(suite: Suite) -> None:
                     f"{standing} / {said}",
                 )
 
+    # Three racers: a session that beats the one sibling it saw still waits the settle, so a third
+    # whose push follows is seen too. Each take's wait pushes the next racer; the innermost reads
+    # all three. Plant: the middle racer takes no settle, and two refs stand.
+    third, middle, outer = "feature/70-a-third", "feature/70-c-middle", "feature/70-d-outer"
+    for middle_settles in (True, False):
+        with tempfile.TemporaryDirectory() as tmp:
+            stack = tempfile.TemporaryDirectory(dir=tmp)
+            _, one, two = _bare_world(stack)
+            told: list[str] = []
+
+            def third_pushes(_s: float, two: str = two, tmp: str = tmp,
+                             told: list[str] = told) -> None:
+                try:
+                    told.append(take(two, third, str(Path(tmp) / "third"),
+                                     _item_precheck=False, _settle=1.0, _wait=lambda _x: None))
+                except ClaimError as exc:
+                    told.append(str(exc))
+
+            def middle_pushes(_s: float, two: str = two, tmp: str = tmp, told: list[str] = told,
+                              settles: bool = middle_settles,
+                              push: Callable[[float], None] = third_pushes) -> None:
+                try:
+                    told.append(take(two, middle, str(Path(tmp) / "middle"),
+                                     _item_precheck=False, _settle=1.0 if settles else 0.0,
+                                     _wait=push))
+                except ClaimError as exc:
+                    told.append(str(exc))
+                if not settles:
+                    push(0.0)
+
+            try:
+                told.append(take(one, outer, str(Path(tmp) / "outer"), _settle=1.0,
+                                 _wait=middle_pushes))
+            except ClaimError as exc:
+                told.append(str(exc))
+            standing = [b for b, _ in refs_for_item(one, "origin", "70")]
+            if middle_settles:
+                suite.ok("three racers that each wait the settle leave exactly one ref, the first "
+                         "by name", standing == [third], f"{standing} / {told}")
+            else:
+                suite.ok("with the middle racer cutting at once two refs stand (so the wait before "
+                         "every read is what holds it)", len(standing) == 2, f"{standing}")
+
+    # A give-back the host refuses: the loser says both refs stand rather than that it gave its
+    # own back.
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        origin, one, two = _bare_world(stack)
+        take(one, first_name, str(Path(tmp) / "first"), _item_postcheck=False)
+        hook = Path(origin) / "hooks" / "pre-receive"
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text(
+            "#!/bin/sh\nwhile read old new ref; do\n"
+            "  [ \"$new\" = 0000000000000000000000000000000000000000 ] && exit 1\n"
+            "done\nexit 0\n"
+        )
+        hook.chmod(0o755)
+        said = ""
+        try:
+            said = take(two, second_name, str(Path(tmp) / "second"), _item_precheck=False)
+        except ClaimError as exc:
+            said = str(exc)
+        standing = [b for b, _ in refs_for_item(two, "origin", "70")]
+        suite.ok(
+            "a give-back the host refuses is reported as both refs standing, never as given back",
+            len(standing) == 2 and "could not give" in said and "given back." not in said,
+            f"{standing} / {said}",
+        )
+
+    # No remote: the claim is the local branch, which exists only once its tree is cut, so a
+    # contending branch is a finished claim and the name order keeps no second one beside it.
+    with tempfile.TemporaryDirectory() as tmp:
+        solo = Path(tmp) / "solo"
+        subprocess.run(["git", "init", "--quiet", "--initial-branch=main", str(solo)], check=True)
+        subprocess.run(["git", "-C", str(solo), "-c", "user.name=solo", "-c", "user.email=solo",
+                        "commit", "--quiet", "--allow-empty", "-m", "start"], check=True)
+        cut_first = "feature/70-b-cut-first"
+
+        def sibling_cuts(solo: Path = solo, tmp: str = tmp) -> None:
+            take(str(solo), cut_first, str(Path(tmp) / "b"))
+
+        said = ""
+        try:
+            said = take(str(solo), "feature/70-a-later", str(Path(tmp) / "a"),
+                        _after_publish=sibling_cuts)
+        except ClaimError as exc:
+            said = str(exc)
+        branches = git(solo, "for-each-ref", "--format=%(refname:short)",
+                       "refs/heads/feature/").stdout.split()
+        suite.ok("with no remote a sibling's finished claim refuses the take whatever the names "
+                 "say, and one branch stands",
+                 branches == [cut_first] and said.startswith("refused"), f"{branches} / {said}")
+
     suite.ok("the winner is the first ref by name, whatever order it is handed in",
              claim_winner(["feature/70-b", "feature/70-a"]) == "feature/70-a")
 
@@ -4363,9 +4477,17 @@ def _hold_concurrent_takes(suite: Suite) -> None:
                  repr(kept_name))
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _two = _bare_world(stack)
-        took = cli(["take", "--repo-root", one, "--branch-prefix", "feature", "--item", "70",
-                    "--title", title, "--tree-dir", str(Path(tmp) / "trees"),
-                    "--skills-root", str(apart)])
+        waited: list[float] = []
+        slept = _sleep
+        setattr(this_module, "_sleep", waited.append)
+        try:
+            took = cli(["take", "--repo-root", one, "--branch-prefix", "feature", "--item", "70",
+                        "--title", title, "--tree-dir", str(Path(tmp) / "trees"),
+                        "--skills-root", str(apart)])
+        finally:
+            setattr(this_module, "_sleep", slept)
+        suite.ok("the command's take waits the shipped settle once before its post-check reads",
+                 waited == [SETTLE_SECONDS] and SETTLE_SECONDS > 0, repr(waited))
         suite.ok(
             "`take` claims under the number alone, cuts the tree at the number, and prints the "
             "`slug:` line naming both languages",
@@ -4845,10 +4967,6 @@ def _hold_status(suite: Suite) -> None:
 
 
 def self_test() -> int:
-    # ⛔ No take in the suite waits out the settle unless it asks for one: every case but the
-    # settle's own runs with no sibling to wait for, and the settle's case states its wait.
-    global SETTLE_SECONDS  # noqa: PLW0603 -- the suite's own setting, made before any take
-    SETTLE_SECONDS = 0.0
     suite = Suite()
     print("Each check is shown a violation it must redden on, then the rule is held.\n")
 
@@ -7401,6 +7519,7 @@ def main(argv: list[str]) -> int:
                     skills_root=args.skills_root,
                     earlier_on_default=args.earlier_on_default,
                     before_publish=_tracker_gate(args, already_ours),
+                    _settle=SETTLE_SECONDS,
                 )
             )
             # ⛔ Said by the carrier that dropped it, so a role reports why the name is the number
