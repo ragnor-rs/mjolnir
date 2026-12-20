@@ -7560,9 +7560,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a run at an earlier head: refused, naming the head it ran at",
               denied(answered) and f"last try-it run written on it is at {A_LATER_HEAD}"
               in reason(answered), reason(answered)[:300])
-        by_hand = a_run().split("\n", 1)[1]
+        unmarked = a_run().split("\n", 1)[1]
         check("⛔ a run note written without the marker is no run: refused",
-              denied(done_merge(with_target, [by_hand, done_verified(), *recorded])))
+              denied(done_merge(with_target, [unmarked, done_verified(), *recorded])))
         check("the run at this head and both answers: the approved merge is allowed",
               done_merge(with_target, [a_run(), done_verified(), *recorded]) == {})
         answered = done_merge(done_listing((a_check, "human"), prompt=True, target=a_target),

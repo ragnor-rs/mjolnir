@@ -203,7 +203,8 @@ section, or writes it into a body file in place of the one there, before the ope
 where there is none. `ask` reads a body, the change's head and its address, `--change`, and exits
 zero only where the merge ask may be put, printing under `disclosed` each finding the pass kept.
 The address is required, and a host that does not answer for the change exits 2: an unread done
-check is no pass. `path` says where the bundle is kept and `form` prints the format. Whether a reading exercises the behaviour its criterion names,
-whether a criterion is about behaviour and so owes an artifact, and whether one truly has no reading
-are the QA critic's and the person's to judge. The carrier holds the shape, the binding, the count a
+check is no pass. `path` says where the bundle is kept and `form` prints the format. Whether a
+reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so
+owes an artifact, and whether one truly has no reading are the QA critic's and the person's to
+judge. The carrier holds the shape, the binding, the count a
 pass cannot stand without, and the environment.

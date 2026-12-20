@@ -2094,7 +2094,7 @@ def self_test() -> int:
                    f"{withheld}")
         verdict = ask(None, into(draft, section(None)), head, head, True, withheld)
         check_that("and the reason stands among the ask's withdrawals",
-                   verdict["put"] is False and withheld[0] in str(verdict["withdrawn"]),
+                   verdict["put"] is False and withheld[0] in reader.as_texts(verdict["withdrawn"]),
                    str(verdict))
         project_done.data["try_it"] = {"target": "a-local-stack"}
         withheld = done_held(project_done, a_change, head, on_host(head, [answered]))
