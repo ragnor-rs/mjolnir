@@ -585,7 +585,9 @@ The asks other sections own are not design questions and are unchanged by it: a 
 go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
 project asks for one on the approach (§ 43), and a stop for the person at a spent return budget or
-at the QA critic's pass cap (§ 48).
+at the QA critic's pass cap (§ 48). The go on a changed plan is the one of them that is a design
+question by [the next section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none):
+it is the approach ask again, put where it is because the plan it answers changed.
 
 ### A design question carries an option rejecting every proposal, and a closed question none
 
@@ -596,16 +598,20 @@ question tool's free-text answer and do the role's search for it.
 
 - **A design question** offers the role's own proposals on architecture, implementation or
   product. ⛔ **It always carries one option rejecting every proposal**, listed last, once, and
-  worded for its question. That option is never the recommendation. Its cost is stated like any
-  other option's: a further round before the decision, and what that round spends. ⛔ Its
-  description says that choosing it **sends web searches about the item off the machine**, since
-  the round it starts dispatches the web reader. Choosing it is an answer: the role takes none of
-  the rejected options. How deep that round reads, and what it records, belongs to #781.
+  worded for its question. That option is never the recommendation. Choosing it is an answer: the
+  role takes none of the rejected options, reads further — the web reader dispatched on the
+  question under
+  [§ 47](50-s47-an-items-research-and-the-read-only.md#when-workers-run-and-how-many)'s
+  brief among its readers — and puts the question again. Its cost is stated like any other
+  option's: that further round before the decision, and what it spends. ⛔ Its description says
+  that choosing it **sends web searches about the item off the machine**, since that round
+  dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
 - **A closed question** offers a fixed set that no further search could add to, and carries no
   such option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no
   question, the asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
-  names as not design questions, the gate's three outcomes, the filing role's duplicate gate, and
-  setup's menus, each the closed set of values a key admits.
+  names as not design questions except § 43's go on a changed plan, which is the approach ask
+  again, the gate's three outcomes, the filing role's duplicate gate, and setup's menus, each the
+  closed set of values a key admits.
 
 **The kind is declared in the question's `header`.** A design question's `header` opens with
 `Design`, and a question whose `header` does not is closed. The harness shows the `header` as a
@@ -622,9 +628,11 @@ rejection. ⛔ The rejection is always a listed option, and is never left to the
 answer, which reads as a direction the person supplied.
 
 [§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach
-ask offers one plan, and its decline is the rejection option on that ask, worded as one; it adds no
-answer and no record value. This section adds no setting, and a project stating
-nothing is held to it.
+ask offers one plan, first and again on a changed plan, and its decline is the rejection option on
+that ask, worded as one; it adds no answer and no record value. It is the one rejection that starts
+no further round: a decline ends the pass with the claim and the tree kept, by § 43, so its
+description states that, and carries no off-machine note, since nothing it starts searches. This
+section adds no setting, and a project stating nothing is held to it.
 
 ### An artifact states what is true now
 

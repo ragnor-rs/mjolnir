@@ -51,6 +51,11 @@ QUESTION_OPTIONS = ["file as asked", "file reshaped", "do not file"]
 # every proposal): its kind is declared in the header and the rejection is listed last, once.
 QUESTION_HEADER = "Design · fit"
 REJECT_ALL = "none of these: look further before anything is filed"
+REJECT_ALL_DESCRIPTION = (
+    "Take none of the three. Nothing is filed yet: the role reads further and asks again, which "
+    "costs a further round before anything is filed, and sends web searches about the request off "
+    "the machine, because that round dispatches the web reader."
+)
 
 # The verdict's form. ⛔ Each field's meaning is § 52's; what is written here is
 # only the spelling a role writes and this module reads.
@@ -302,6 +307,7 @@ def check(verdict: reader.Value, root: str, decided: reader.Block) -> reader.Blo
         "put": "one question, before anything is written",
         "header": QUESTION_HEADER,
         "options": [*QUESTION_OPTIONS, REJECT_ALL],
+        "descriptions": {REJECT_ALL: REJECT_ALL_DESCRIPTION},
         "carries": {"verdict": said, "cites": [*cites], **detail},
         "unreachable": "a run that cannot reach a person stops here and answers nothing (§ 52)",
     }
@@ -470,6 +476,9 @@ def self_test() -> int:
                    "then the rejection last",
                    answer["does"] == ASK
                    and asked.get("options") == [*QUESTION_OPTIONS, REJECT_ALL], f"{answer}")
+        rejection = str(reader.as_block(asked.get("descriptions")).get(REJECT_ALL, ""))
+        check_that("the rejection's description states its cost and the off-machine searches",
+                   "further round" in rejection and "off the machine" in rejection, f"{answer}")
         check_that("the fit ask declares its kind: its header opens with Design, in 12 characters",
                    str(asked.get("header", "")).startswith("Design")
                    and len(str(asked.get("header", ""))) <= 12, f"{answer}")

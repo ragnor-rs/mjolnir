@@ -8,7 +8,7 @@ the kept implementation plan whole, line for line and in its order — and hold 
 and to the kept plan with
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" check --file <the ask> --item <the item> --root <work-root>`.
 Put it to the person as one design question, approve or decline, its decline worded as the option
-rejecting the plan, by
+rejecting the plan and saying that it ends the pass, with no further round and no web search, by
 [§ The loop](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 Record their answer as it came back:
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" record --item <the item> --answer approved|declined --given "<their words>" --by "<who gave it>" --root <work-root>`.

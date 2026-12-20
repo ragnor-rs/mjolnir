@@ -2800,6 +2800,12 @@ def run(tree: Tree) -> dict[str, list[str]]:
     return {name: check(tree) for name, check in CHECKS}
 
 
+# The checks whose red must name the file its plant changed, held here rather than read off the
+# message: a plant reddening the check through a message that stopped naming the file it is about
+# asserts the count and not the finding (issue 780).
+RED_NAMES_THE_FILE = frozenset({"every design question cites the rejection rule"})
+
+
 def self_test(tree: Tree) -> int:
     by_name = dict(CHECKS)
     uncovered = [name for name, _ in CHECKS if not any(n == name for n, _, _ in VIOLATIONS)]
@@ -2852,7 +2858,16 @@ def self_test(tree: Tree) -> int:
                   "this asserts the tree rather than the mechanism")
             failures += 1
         elif by_name[name](planted) != unplanted[name]:
-            print(f"  red on                 {name}: {label}")
+            fresh = [p for p in by_name[name](planted) if p not in unplanted[name]]
+            named = sorted(path for path in changed if any(path in line for line in fresh))
+            if name in RED_NAMES_THE_FILE and not named:
+                print(f"  RED WITHOUT THE FILE   {name}: {label} reddened the check, but no "
+                      f"new problem names the file it planted in: {fresh}")
+                failures += 1
+            elif name in RED_NAMES_THE_FILE:
+                print(f"  red on                 {name}: {label}, naming {', '.join(named)}")
+            else:
+                print(f"  red on                 {name}: {label}")
         else:
             print(f"  STAYED GREEN           {name}: {label}")
             failures += 1

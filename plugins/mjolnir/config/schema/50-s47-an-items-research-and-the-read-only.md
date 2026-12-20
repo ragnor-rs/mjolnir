@@ -38,8 +38,11 @@ Beside the code readers, one tracker reader runs whenever workers run. A specifi
 only where the project configures a corpus. The practices reader runs § 59's lookup unless the
 project states `practices.lookup: never`: it is § 47's web reader dispatched under § 59's brief,
 which carries the general questions and names no item. No worker drafts § 42's finding, which comes
-before the research. ⛔ **A web reader runs only where the person running the role asks for one on
-the invocation.** A search query leaves the machine, so what it carries is published, and that is
+before the research. ⛔ **A web reader runs only where the person running the role asks for one**:
+on the invocation, or by choosing a design question's option rejecting every proposal, whose
+description says it sends web searches
+([§ The loop](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
+A search query leaves the machine, so what it carries is published, and that is
 the person's act rather than a project's standing setting
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#14-what-a-role-holds-and-what-may-cross-the-boundary)). The one query a setting does
 carry is [§ 59](65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not)'s practice lookup, which asks a general
