@@ -1231,10 +1231,12 @@ rollback that deletes whatever it finds deletes somebody else's work.
   comparison needs. The *open* pull request arm has the same name-reuse exposure and is left
   alone: a reused name whose previous occupant has an open request reads **live**, which refuses
   a start and asks for an override to release — the safe direction.
-- **Two sessions reaching the second item read together.** Both give their refs up and the item
-  is left free; true simultaneity is not a fixture the suite can build. Each arm is held
-  separately; that the interleaving ends in a refusal to both rather than a claim to both is
-  reasoned.
+- **Two sessions reaching the second item read together.** The suite holds two takes at barriers
+  after the pre-check and after the push, so each post-check reads both refs, and exactly one
+  stands. Ordering refs by the host's creation record is held with planted instants: nothing runs
+  `gh` in the suite, so what is untested is how far the activity record lags a push. A creation
+  read on one side and unread on the other can still give two answers, and the re-take on a
+  vanished winner bounds that to a retry rather than an unclaimed item.
 - **A tracker whose identifiers are not digits.** The item a branch carries is recovered from the
   name only where it is a run of digits, so a project whose keys carry their own separators
   states the item rather than having one guessed out of a slug. Where it is neither stated nor

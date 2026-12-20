@@ -657,18 +657,34 @@ a weaker derivation, not a broken one, the result still being a function of the 
 the list nor the bound is on this surface**: a per-project list would give two sessions reading two
 configurations two spellings of one item's branch.
 
-§ 8's translation stands outside the identity. Where the item's language differs from the
-repository's, [§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project) requires the slug
-to be a translation of the title and never a transliteration, and two sessions are not guaranteed to
-translate alike. The derivation is a function of *the string it is handed* — the title as written in
-the common case, a translation in that one — so the ref's name is not what the claim is resolved on.
+⛔ **Where `language.work_item` differs from `language.repo`, the name is `(prefix, number)` and
+carries no slug**, and the tree's leaf is the number alone. A slug there would have to be a
+translation of the title, never a transliteration
+([§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)), and two sessions do not
+translate alike: each derived its own name, each push created a ref, and the common arm of the
+test-and-set never engaged. With the number alone, both racers publish one ref and the host's
+create-or-fail decides. The carrier reads the two languages and drops the title itself; a role
+hands over the title as the tracker holds it.
 
 **The claim is resolved on the work item.** Before the ref is published and again after, every ref
 whose last segment names this item is read and the readings above are applied to each. A ref that is
-neither landed nor this session's own refuses the start; one that appears between the two reads
-takes this session's ref back off the host. Where two sessions reach the second read together, both
-give their refs up and the item is left free — a refusal reported to two people rather than one item
-held by two, and a re-run takes it.
+neither landed nor this session's own refuses the start. A name taken by hand can still differ, so
+the second read can find a ref that appeared between the two reads.
+
+⛔ **Then one ref keeps the claim, and every racer computes the same one**: the earliest creation the
+host records, an unread creation after every read one, the ref name breaking ties. Only the others
+give their refs back, and the refusal names the ref that kept it. Lock recipes over racing entries
+order them by a creation the store assigns, which is why the host's record comes first. An unread
+creation sorts last because the order the rule has to hold is the interleaved one: a session whose
+second read came before its sibling's push saw only itself and kept its ref, and the sibling has to
+yield to it whatever the names say. The record lags the push, so the unread ref is most likely the
+newer one.
+
+**A session that gave its ref back reads the item once more**, and where the ref that kept the
+claim is gone by then — it lost to a third ref, or its own session read the other as the winner — it
+takes the item again, a bounded number of times, rather than reporting it taken. Without that, both
+sessions could give their refs up and leave the item free while each reported it taken by the
+other, which is what two sessions racing on one item measured.
 
 **A ref whose name matches the item is a candidate and never an answer.** The item's number sits in
 the name exactly as much after the work lands as before it, so a filter that stopped at the match

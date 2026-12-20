@@ -91,6 +91,13 @@ UNESTABLISHED = "could not be established"
 # records no such stamp never reaches this arm at all and keeps the orphaned reading.
 CUT_WINDOW_SECONDS = 120
 
+# How many times a start that gave its ref back to a winner which then vanished takes the item
+# again, before it refuses instead. ⚠️ Bounded because the winner vanishing means a third reading
+# raced it -- two sessions each reading the other as the winner, both creation instants unread on
+# one side -- and a re-take that met the same reading again would loop. The value is a choice;
+# nothing reads it but `take`.
+RETAKE_ATTEMPTS = 2
+
 # How long a slug may be. A bound is needed for the cut to be part of the derivation rather than
 # a thing the filesystem does later at a length that varies by machine; the value is a readability
 # choice and nothing reads it but the derivation below. ⚠️ It bounds the **slug**: the tree's leaf
@@ -1779,6 +1786,54 @@ def status_for_item(
     return ItemStatus(item=str(item), readings=readings, local_only=local_only)
 
 
+def claim_winner(contenders: list[str], created: Mapping[str, str | None]) -> str:
+    """The one ref of several claiming an item that keeps the claim, as every racer computes it.
+
+    ⛔ **The earliest creation the host records, an unread one after every read one, the ref name
+    breaking ties.** Ordering by a creation the store assigns is what lock recipes over racing
+    entries do; the name is the order both sides can always read, and the host stamps seconds, so
+    two refs created in one second tie on the instant and fall to it.
+
+    ⚠️ An unread instant sorts last rather than being compared by name alone, because the order
+    the rule has to hold is the interleaved one: a session whose post-check ran before its
+    sibling's push saw only itself and kept its ref, and the sibling -- which sees both -- has to
+    yield to it whatever the names say. The record the instant is read from lags the push, so the
+    ref whose instant is unread is most likely the newer one.
+    """
+
+    def order(branch: str) -> tuple[int, float, str]:
+        born = moment(created.get(branch))
+        if born is None or born.tzinfo is None:
+            return (1, 0.0, branch)
+        return (0, born.timestamp(), branch)
+
+    return min(contenders, key=order)
+
+
+def slug_title(title: str, skills_root: str | Path = ".") -> str:
+    """The string the slug is derived from: the title, or nothing where it is not in the
+    repository's language.
+
+    ⛔ **Where `language.work_item` differs from `language.repo`, the title is not handed to the
+    derivation and the name is the number alone.** § 8 wanted a translation there, and two sessions
+    translate one title two ways: each derived its own name, each push *created* a ref, and the
+    common arm of the test-and-set never engaged (issue 772). With the number alone, both racers
+    publish one ref and the host's create-or-fail decides.
+
+    A configuration that cannot be read, or that states either language as something other than a
+    string, leaves the title as handed: the rule is the derivation's input, never a stop on a take.
+    """
+    import config  # noqa: PLC0415 -- loaded only where a name is derived from a configuration
+
+    loaded, stop = config.read_or_why(str(skills_root))
+    if stop or loaded is None:
+        return title
+    written, repository = loaded.get("language.work_item"), loaded.get("language.repo")
+    if isinstance(written, str) and isinstance(repository, str) and written != repository:
+        return ""
+    return title
+
+
 def _local_branch(root: str | Path, branch: str) -> bool:
     """Whether this machine already has the branch, ref name and all."""
     return git(
@@ -1822,6 +1877,10 @@ def take(
     _release_on_tree_failure: bool = True,
     _item_precheck: bool = True,
     _item_postcheck: bool = True,
+    _winner_rule: bool = True,
+    _retakes: int = RETAKE_ATTEMPTS,
+    _created: Callable[[str], str | None] | None = None,
+    _after_publish: Callable[[], None] | None = None,
     before_publish: Callable[[bool], None] | None = None,
 ) -> str:
     """Claim the item, then cut the tree. Raises `ClaimError` on a refusal.
@@ -1949,24 +2008,50 @@ def take(
             raise ClaimError(f"refused: the claim on `{branch}` is taken.\n{holding.report()}")
         published = True
 
+    if _after_publish is not None:
+        _after_publish()
+
     # ⛔ Read again, now that this session's own ref is published. The check above is a read
     # followed by a write and so has a window; this one closes it, because a sibling that
-    # published a differently-named ref inside that window is visible here and this session
-    # gives its own ref back rather than letting two stand.
+    # published a differently-named ref inside that window is visible here.
     #
-    # ⚠️ Where both sessions reach this point they both give their refs up and the item is left
-    # free, which is a refusal reported to two people rather than one item held by two. That is
-    # the direction to fail in, and a re-run takes it.
+    # ⛔ **One of the refs then keeps the claim, and both sides compute which** (`claim_winner`).
+    # Giving the ref back on *any* contending ref left the item claimed by nobody wherever both
+    # sessions reached this read together, each reporting it taken by the other (issue 772).
     if item and _item_postcheck:
-        contending = status_for_item(root, item, remote, integration).contending(mine=branch)
+        after = status_for_item(root, item, remote, integration)
+        contending = after.contending(mine=branch)
         if contending:
-            if published:
-                git(root, "push", remote, "--delete", branch, check=False)
-            raise ClaimError(
-                f"refused: item {item} was claimed under "
-                f"{', '.join('`' + b + '`' for b, _ in contending)} while this start was "
-                f"publishing `{branch}`. This session's ref has been given back."
-            )
+            names = [b for b, _ in contending]
+            recorded = {b: held.holder.since for b, held in after.readings}
+            created = {b: (_created(b) if _created else recorded.get(b)) for b in [branch, *names]}
+            winner = claim_winner([branch, *names], created) if _winner_rule else None
+            if winner != branch:
+                if published:
+                    git(root, "push", remote, "--delete", branch, check=False)
+                # ⛔ Read once more before refusing: a winner that is gone by now -- it lost to a
+                # third ref, or its own session gave it back -- leaves the item claimed by nobody,
+                # and refusing over it is the outcome this rule exists to remove. So the item is
+                # taken again, a bounded number of times, rather than reported as taken.
+                standing = status_for_item(root, item, remote, integration).contending(mine=branch)
+                if not standing and _retakes > 0:
+                    return take(
+                        root, branch, tree, remote, stated_base,
+                        item=item, grouping_value=grouping_value, grouping=grouping,
+                        skills_root=skills_root, earlier_on_default=earlier_on_default,
+                        _lease=_lease, _require_created=_require_created,
+                        _release_on_tree_failure=_release_on_tree_failure,
+                        _item_precheck=_item_precheck, _item_postcheck=_item_postcheck,
+                        _winner_rule=_winner_rule, _retakes=_retakes - 1, _created=_created,
+                        before_publish=before_publish,
+                    )
+                still = [b for b, _ in standing]
+                held_by = winner if winner in still else (still[0] if still else winner or names[0])
+                raise ClaimError(
+                    f"refused: item {item} is claimed under `{held_by}`, which keeps the claim "
+                    f"over `{branch}` published in the same window (the earlier creation the host "
+                    "records, then the ref name, § 10). This session's ref has been given back."
+                )
 
     # The local half. Atomic too, but only against this machine -- which is why it is second.
     #
@@ -4030,6 +4115,178 @@ def _listed(value: object) -> list[object]:
     return list(value) if isinstance(value, list) else []
 
 
+def _race(
+    one: str, two: str, tmp: str, names: tuple[str, str], *, winner_rule: bool = True,
+    retakes: int = RETAKE_ATTEMPTS,
+) -> list[str]:
+    """Two takes on one item under two names, held together after the pre-check and after the
+    push, so each post-check reads both refs -- the order the measured race took. What each take
+    said, in order."""
+    import threading  # noqa: PLC0415 -- the suite's alone
+
+    checked, pushed = threading.Barrier(2, timeout=60), threading.Barrier(2, timeout=60)
+    said = ["", ""]
+
+    def run(index: int, root: str, branch: str) -> None:
+        try:
+            said[index] = take(
+                root, branch, str(Path(tmp) / f"race{index}"),
+                before_publish=lambda _landed: checked.wait(), _after_publish=pushed.wait,
+                _winner_rule=winner_rule, _retakes=retakes,
+            )
+        except (ClaimError, threading.BrokenBarrierError) as exc:
+            said[index] = f"refused: {exc}" if not str(exc).startswith("refused") else str(exc)
+
+    threads = [
+        threading.Thread(target=run, args=(0, one, names[0])),
+        threading.Thread(target=run, args=(1, two, names[1])),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return said
+
+
+def _hold_concurrent_takes(suite: Suite) -> None:
+    """Issue 772: two takes racing on one item under two names leave exactly one claim standing."""
+    print("\ntwo takes racing on one item under two names:")
+    pages, balance = "feature/70-a-version-pages", "feature/70-a-version-balance"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, two = _bare_world(stack)
+        said = _race(one, two, tmp, (pages, balance))
+        standing = [b for b, _ in refs_for_item(one, "origin", "70")]
+        suite.ok("both post-checks reading both refs leave exactly one ref standing",
+                 len(standing) == 1, f"{standing} / {said}")
+        suite.ok("and it is the winner both sides compute (the name, with no instant recorded)",
+                 standing == [balance], f"{standing}")
+        suite.ok("its session cut its tree, and the loser cut none",
+                 (Path(tmp) / "race1").is_dir() and not (Path(tmp) / "race0").exists())
+        suite.ok("the loser's refusal names the winner's ref",
+                 said[0].startswith("refused") and balance in said[0], said[0])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, two = _bare_world(stack)
+        # Plant: the winner rule away and no re-take, which is the post-check the item measured.
+        said = _race(one, two, tmp, (pages, balance), winner_rule=False, retakes=0)
+        suite.ok(
+            "without the winner rule both give their refs back and the item is left unclaimed "
+            "(so the rule is what holds it)",
+            refs_for_item(one, "origin", "70") == [] and all(s.startswith("refused") for s in said),
+            f"{said}",
+        )
+
+    # The interleaved order: the earlier session's post-check ran before the later one pushed, so
+    # it saw only itself and kept its ref. The later one sees both and has to yield, though its
+    # name sorts first -- which only the recorded creation instant can tell it.
+    early, late = "feature/70-z-earlier", "feature/70-b-later"
+    stamps = {early: "2026-12-18T10:00:00Z", late: "2026-12-18T10:00:05Z"}
+    for planted in (False, True):
+        with tempfile.TemporaryDirectory() as tmp:
+            stack = tempfile.TemporaryDirectory(dir=tmp)
+            _, one, two = _bare_world(stack)
+            created = (lambda _b: None) if planted else stamps.get
+
+            def first(_landed: bool, one: str = one, tmp: str = tmp,
+                      created: Callable[[str], str | None] = created) -> None:
+                take(one, early, str(Path(tmp) / "early"), _created=created)
+
+            said = ""
+            try:
+                said = take(two, late, str(Path(tmp) / "late"), before_publish=first,
+                            _created=created)
+            except ClaimError as exc:
+                said = str(exc)
+            standing = [b for b, _ in refs_for_item(one, "origin", "70")]
+            if planted:
+                suite.ok(
+                    "with no creation instant the interleaved order leaves two refs (so the "
+                    "instant is what holds it)",
+                    len(standing) == 2, f"{standing}",
+                )
+            else:
+                suite.ok("the interleaved order leaves the earlier-created ref alone standing",
+                         standing == [early], f"{standing} / {said}")
+                suite.ok("and the later session's refusal names it", early in said, said)
+
+    # A winner that is gone by the time the loser reads again: the loser takes the item again
+    # rather than reporting it taken. Plant: the winner's ref deleted while the loser's post-check
+    # is computing the winner, and the re-take removed.
+    for retakes in (RETAKE_ATTEMPTS, 0):
+        with tempfile.TemporaryDirectory() as tmp:
+            stack = tempfile.TemporaryDirectory(dir=tmp)
+            _, one, two = _bare_world(stack)
+            take(one, early, str(Path(tmp) / "early"), _item_postcheck=False)
+
+            def vanishing(branch: str, one: str = one) -> str | None:
+                if branch == early:
+                    git(one, "push", "--quiet", "origin", "--delete", early, check=False)
+                return stamps.get(branch)
+
+            said = ""
+            try:
+                said = take(two, late, str(Path(tmp) / "late"), _item_precheck=False,
+                            _created=vanishing, _retakes=retakes)
+            except ClaimError as exc:
+                said = str(exc)
+            standing = [b for b, _ in refs_for_item(two, "origin", "70")]
+            if retakes:
+                suite.ok("a loser whose winner vanished takes the item again and holds it",
+                         said.startswith("claimed") and standing == [late], f"{standing} / {said}")
+            else:
+                suite.ok(
+                    "without the re-take it refuses over a winner that is gone and the item is "
+                    "left unclaimed (so the re-take is what holds it)",
+                    said.startswith("refused") and standing == [], f"{standing} / {said}",
+                )
+
+    suite.ok(
+        "the winner rule orders a read instant before an unread one, whatever the names say",
+        claim_winner(["feature/70-a", "feature/70-b"],
+                     {"feature/70-a": None, "feature/70-b": "2026-12-18T10:00:00Z"})
+        == "feature/70-b",
+    )
+    suite.ok(
+        "and two refs created in one second fall to the name",
+        claim_winner(
+            ["feature/70-b", "feature/70-a"],
+            {"feature/70-a": "2026-12-18T10:00:00Z", "feature/70-b": "2026-12-18T10:00:00Z"},
+        ) == "feature/70-a",
+    )
+
+    print("\nthe slug where the item is not written in the repository's language:")
+    with tempfile.TemporaryDirectory() as tmp:
+        alike = Path(tmp) / "alike"
+        _status_project(alike, "github-issues.yaml")
+        apart = Path(tmp) / "apart"
+        _status_project(apart, "github-issues.yaml")
+        stated = apart / ".claude" / "mjolnir.yaml"
+        text = stated.read_text()
+        if "  work_item: en\n  repo: en\n" not in text:
+            raise ClaimError("the fixture's example no longer states both languages as `en`")
+        stated.write_text(text.replace("  work_item: en\n", "  work_item: ru\n", 1))
+        title = "Баланс на странице версии"
+        suite.ok("items in the repository's language keep the title for the slug",
+                 slug_title(title, alike) == title)
+        apart_title = slug_title(title, apart)
+        suite.ok(
+            "items in another language derive the name from the number alone, so two sessions "
+            "translating the title two ways publish one ref",
+            branch_for("feature", "70", apart_title) == "feature/70"
+            and str(tree_for("trees", "70", apart_title)) == str(Path("trees") / "70"),
+            branch_for("feature", "70", apart_title),
+        )
+        suite.ok(
+            "while two translations handed straight to the derivation give two names (so the "
+            "language rule is what holds it)",
+            branch_for("feature", "70", "version pages")
+            != branch_for("feature", "70", "version balance"),
+        )
+
+
 def _status_project(root: Path, example: str, reversal: str | None = None) -> str:
     """A project at `root` stating a shipped example, one reverse edge appended where one is given."""
     text = (
@@ -5106,6 +5363,8 @@ def self_test() -> int:
             "taken" in refusal,
             refusal,
         )
+
+    _hold_concurrent_takes(suite)
 
     print("\nwhat the branch namespace says about a work item:")
 
@@ -6969,6 +7228,10 @@ def main(argv: list[str]) -> int:
         # `status` all ask about the ref one form of the item names.
         if args.command in ("name", "take", "status") and args.item:
             args.item = tracker_identifier(args.item, skills_root=args.skills_root)
+        # ⛔ The title the name is derived from, the same for `name` and `take`: dropped where the
+        # item is not written in the repository's language, so two sessions derive one ref.
+        if args.command in ("name", "take") and args.title is not None:
+            args.title = slug_title(args.title, args.skills_root)
         if args.command == "route":
             found = route_of(args.item or "", skills_root=args.skills_root,
                              timeout=ROUTE_TIMEOUT_SECONDS)
