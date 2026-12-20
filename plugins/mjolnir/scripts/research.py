@@ -52,6 +52,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from functools import partial
 from typing import TYPE_CHECKING, Callable, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1634,8 +1635,8 @@ def self_test() -> int:
             ("a later step naming neither", f"{ONE_STEP}\n2) and then b.txt",
              "step 2 names no file and no check"),
         ):
-            ok, detail = refused(lambda text=text: write(directory, root, "7", "implementation",
-                                                         text, None), fragment)
+            ok, detail = refused(partial(write, directory, root, "7", "implementation", text,
+                                         None), fragment)
             check_that(f"⛔ {name} is refused, the step named", ok, detail)
         whole = (f"{ONE_STEP}\n"
                  "2. add b.txt — Files: b.txt — Check: `git ls-files b.txt` lists it")
@@ -1651,7 +1652,7 @@ def self_test() -> int:
                    str(drafted))
         for name, fragment in (("../escape", "one path segment"), ("a/b", "one path segment"),
                                (".hidden", "one path segment")):
-            ok, detail = refused(lambda name=name: draft(directory, name, "text"), fragment)
+            ok, detail = refused(partial(draft, directory, name, "text"), fragment)
             check_that(f"⛔ a draft named {name!r} is refused", ok, detail)
         ok, detail = refused(lambda: draft(directory, "empty.md", "  \n"), "empty")
         check_that("an empty draft is refused", ok, detail)

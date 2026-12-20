@@ -354,7 +354,8 @@ The reply carries:
 - the three documents kept for the item, the planner's dispatch and the level it carried — or
   what refused it and that this window ran the three steps — and whether the research was done
   in the planner's window or by workers; where workers ran, what `decide` answered, each worker
-  dispatched and its slice and what each could not establish; where none ran because a definition was refused, the refusal;
+  dispatched and its slice and what each could not establish; where none ran because a
+  definition was refused, the refusal;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
   recorded from a correction, or that the project keeps no record and the rule it would have held;

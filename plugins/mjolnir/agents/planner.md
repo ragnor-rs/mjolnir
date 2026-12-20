@@ -21,12 +21,13 @@ branch, no commit, no tracker or host write. A hook refuses every shell command 
 shape. The session that dispatched you keeps every question, every write to the tracker or the
 host, the project's practice record, and every edit.
 
-- **A document reaches the store in two calls.** You hold no tool that writes a file, so first
-  `python3 <scripts>/research.py --skills-root <skills root> draft --item <item> --name <a file
-  name> --root <tree> --text='<the whole document>'`, which prints the draft's path, then the
-  carrier that keeps it, reading that path: `research.py write --kind plan|research|implementation
-  --file <path>`, `practices.py keep --file <path>`, `practices.py questions --file <path>`, or
-  `built.py check --file <path>`. Join the text to `--text` with `=`, so a document opening on a
+- **A document reaches the store in two calls**, each a script in the scripts directory the brief
+  names, given the skills root and the tree the brief names. You hold no tool that writes a file,
+  so first `research.py draft --item <item> --name <a file name> --text='<the whole document>'`,
+  which prints the draft's path, then the carrier that keeps it, reading that path:
+  `research.py write --kind plan|research|implementation --file <path>`, `practices.py keep --file
+  <path>`, `practices.py questions --file <path>`, or `built.py check --file <path>`. Join the text
+  to `--text` with `=`, so a document opening on a
   dash is not read as a flag. Quote the text with single quotes only: inside them any character
   is literal, a newline included. Write an apostrophe as `'\''`. A double quote, or a backslash
   other than that one, outside single quotes is refused.
