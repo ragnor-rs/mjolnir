@@ -3125,6 +3125,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
       may_name:
         - "docs/configuration-surface.md"
+        - "docs/divergences-and-rulings.md"
         - "plugins/mjolnir/agents/researcher.md"
         - "plugins/mjolnir/agents/web-reader.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"

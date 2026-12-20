@@ -1065,20 +1065,22 @@ def outcome(directory: str, text: str, research: str | None,
     since = float(at) if isinstance(at, (int, float)) else float("inf")
     if research is not None:
         plan_path = os.path.join(directory, FILES["plan"])
-        mode = _block(json.loads(_read_text(plan_path))).get("mode") \
-            if os.path.exists(plan_path) else None
+        kept_plan: object = json.loads(_read_text(plan_path)) if os.path.exists(plan_path) \
+            else None
+        mode = _block(kept_plan).get("mode")
         if mode != DEEPER or not _since(plan_path, since):
             raise ResearchError(f"no `mode: {DEEPER}` plan was kept after this round's rejection, "
                                 f"so no deeper round ran ({CITATION} → A deeper round).")
         if not _since(research, since):
             raise ResearchError(f"the research was kept before this round's rejection, so the "
                                 f"round's findings are not in it ({CITATION} → A deeper round).")
-        body: str | None = normalised(_read_text(research))
+        body = normalised(_read_text(research))
     else:
-        body = _round_reports(handbacks, since)
-        if body is None:
+        reports = _round_reports(handbacks, since)
+        if reports is None:
             raise ResearchError(f"no worker's report was kept after this round's rejection, so no "
                                 f"deeper round ran ({CITATION} → A deeper round).")
+        body = reports
     turned_down = {normalised(option): option for option in rejected_options(record)}
     options, dead_end = _items(given.get("options")), given.get("dead_end")
     if options and dead_end:
@@ -1786,13 +1788,13 @@ def self_test() -> int:
         for name, plan_mode, research_text in (
                 ("an outcome with no deeper plan kept since the rejection", "none", found),):
             with open(plan_path, "w", encoding="utf-8") as handle:
-                handle.write(json.dumps({"mode": plan_mode}))
+                handle.write(json.dumps(_mode(plan_mode)))
             with open(research_path, "w", encoding="utf-8") as handle:
                 handle.write(research_text)
             ok, detail = refused(_outcome_of(record_dir, good, research_path), "no `mode: deeper`")
             check_that(f"⛔ planted: {name} is refused", ok, detail)
         with open(plan_path, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps({"mode": DEEPER}))
+            handle.write(json.dumps(_mode(DEEPER)))
         stale = os.path.getmtime(plan_path) - 60
         os.utime(research_path, (stale, stale))
         ok, detail = refused(_outcome_of(record_dir, good, research_path), "kept before")
@@ -1831,7 +1833,7 @@ def self_test() -> int:
                                            "reason": None}
         reject(record_dir, json.dumps(second_given))
         with open(plan_path, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps({"mode": DEEPER}))
+            handle.write(json.dumps(_mode(DEEPER)))
         with open(research_path, "w", encoding="utf-8") as handle:
             handle.write(found)
         kept_good = outcome(record_dir, json.dumps(good), research_path)
@@ -1843,15 +1845,16 @@ def self_test() -> int:
         check_that("a record kept against the role and the session reads back for the next question",
                    rejected_read(session_dir(where, root, "file", "s-1")).get("rejected")
                    == ["Keep it in the tree", "Keep it in memory"])
-        reports = os.path.join(where, "handbacks")
+        reports = os.path.join(where, "round-reports")
         os.makedirs(reports)
         ok, detail = refused(_outcome_of(session_store, good, None, reports),
                              "no worker's report")
         check_that("⛔ planted: a session-scope outcome with no worker's report since the "
                    "rejection is refused", ok, detail)
         with open(os.path.join(reports, "a1.json"), "w", encoding="utf-8") as handle:
-            handle.write(json.dumps({"worker": "w1", "findings": [
-                {"what": "the store", "where": "scripts/config.py:40"}]}))
+            report: dict[str, object] = {"worker": "w1", "findings": [
+                {"what": "the store", "where": "scripts/config.py:40"}]}
+            handle.write(json.dumps(report))
         sourceless: dict[str, object] = {"options": [
             {"option": "In the store", "finding": {"what": "remembered", "where": "?"}}]}
         ok, detail = refused(_outcome_of(session_store, sourceless, None, reports),
@@ -1864,6 +1867,11 @@ def self_test() -> int:
 
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
+
+
+def _mode(mode: str) -> dict[str, object]:
+    """A plan document carrying only its mode, which is all `outcome` reads of it."""
+    return {"mode": mode}
 
 
 def _outcome_of(directory: str, given: dict[str, object], research: str | None,
