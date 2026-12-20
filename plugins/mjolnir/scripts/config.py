@@ -11308,8 +11308,9 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"{where}.effort",
                 f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
             )
-        part = entry.get(LEVEL_PART)
-        if part is not None:
+        stated_part = entry.get(LEVEL_PART)
+        part: str | None = None
+        if stated_part is not None:
             parts = LEVEL_PARTS.get(name, ()) if subject == "role" else ()
             if not parts:
                 admitting = ", ".join(f"the role {role!r}" for role in LEVEL_PARTS)
@@ -11318,12 +11319,13 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                     f"is stated on the {subject} {name!r}, and a part is stated only on "
                     f"{admitting} (§ 57).",
                 )
-            if part not in parts:
+            if not isinstance(stated_part, str) or stated_part not in parts:
                 raise ConfigError(
                     f"{where}.{LEVEL_PART}",
-                    f"is {part!r}; the role {name!r} has the part(s) "
+                    f"is {stated_part!r}; the role {name!r} has the part(s) "
                     f"{', '.join(parts)} (§ 57).",
                 )
+            part = stated_part
         if (subject, name, part) in seen:
             what = f"the {part} part of the {subject}" if part else f"the {subject}"
             raise ConfigError(
