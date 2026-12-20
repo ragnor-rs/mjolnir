@@ -251,7 +251,11 @@ def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
     changes = {one.identifier for one in seen if one.change}
     listed = {one.identifier for one in seen if one.listed}
     found: list[Unnamed] = []
-    for identifier in dict.fromkeys(one.identifier for one in seen):
+    order: list[str] = []
+    for one in seen:
+        if one.identifier not in order:
+            order.append(one.identifier)
+    for identifier in order:
         change = identifier in changes
         if identifier not in titled:
             part = "title"
