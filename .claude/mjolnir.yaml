@@ -1981,6 +1981,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
         - "plugins/mjolnir/skills/finish/references/release-refused.md"
+        - "plugins/mjolnir/skills/finish/references/reply.md"
         - "plugins/mjolnir/skills/save/SKILL.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"

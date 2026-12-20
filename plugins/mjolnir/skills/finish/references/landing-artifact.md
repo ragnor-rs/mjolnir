@@ -24,27 +24,23 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets context
   so the item has one artifact and it says what is true now. A file another item's save wrote is
   never touched.
 
-Under `committed: true` the artifact is left uncommitted and the reply says so: the change has
-landed, and a commit made now is a second change nobody reviewed.
+Under `committed: true` the artifact is left uncommitted: the change has landed, and a commit made
+now is a second change nobody reviewed.
 
 ## What it carries
 
-The fields are the form's, never a list written here:
+The fields, what each carries and the boundary values are the form's, never a list written here:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" form
 ```
 
-Every value is one this pass read, never one it composed:
-
-| field | what it is read from |
-|---|---|
-| `boundary` | the value the form's set names for a landing |
-| `branch` | the branch, the change it landed as and the merge as step 8 read it back |
-| `tree` | step 10's release as it came back: released, or reported and why, by [`release-refused.md`](release-refused.md) |
-| `acceptance` | the item's condition and the readings the done list took at the merged head |
-| `committed` | what landed, and anything left outside the repository |
-| `asked` | every question this pass put and its answer — the merge ask among them — or that none is open |
+The boundary is the value whose occasion, as `form` prints it, is a landing. Every other value is
+one this pass read, never one it composed: the merge as step 8 read it back, step 10's release as
+it came back — released, or reported and why, by [`release-refused.md`](release-refused.md) — the
+done list's readings at the merged head, and every question this pass put with its answer. A
+question the item's earlier artifact left open, and that nothing in this pass answered, is carried
+into the new one as still open: the replacement drops the older file, never what it left open.
 
 ⛔ Nothing is decided in it. It records the landing and the step it licenses, and names no next
 item: choosing one is the starting role's, from the ordering.
@@ -58,7 +54,4 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
 What each answer means is the bookkeeping role's step 7, cited and not restated:
 [`skills/save/` → step 7](../../save/SKILL.md#7-the-artifact-and-the-boundary-it-names). An
 artifact that does not hold is fixed and read back again before the reply, never reported as
-written.
-
-The reply carries where the artifact was written, the boundary it names and that the check held,
-or that no store is carried and nothing was written.
+written. What the reply says of it is [`reply.md`](reply.md)'s.

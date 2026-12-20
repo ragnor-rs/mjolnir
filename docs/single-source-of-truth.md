@@ -3743,7 +3743,7 @@ the literal `measured`, a string written in the suite.
   names as what a pinned carrier owes and nobody holds.
 - **Whether the artifact is where § 11 says.** The store's path and whether it is committed are the
   configuration reader's, refused there; this reads a file it is handed by path.
-- **Whether the boundary names match the occasions the surface states.** The four names are the
+- **Whether the boundary names match the occasions the surface states.** The five names are the
   form's, by § 23's rule that the form is the carrier's, and the surface states the occasions a save
   is owed at in prose. Nothing compares the two, so an occasion added to the surface and the form's
   set can fall out of step with no run reporting it.
