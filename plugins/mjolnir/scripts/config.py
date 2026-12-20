@@ -11101,6 +11101,12 @@ LEVELS_COMPOSING_EFFORT = f"{LEVELS_KEY}.composing.effort"
 LEVELS_STATED = f"{LEVELS_KEY}.stated"
 LEVEL_SUBJECTS = ("role", "agent")
 LEVEL_HALVES = ("model", "effort")
+# The part of a role an entry may state a level for apart from the role as a whole, by role key.
+# ⛔ One today: implement's edits, the work § 57's role table puts in the agent, which a project
+# may state lower than the session (#796). A part is read nowhere else, so a key here is the whole
+# of what admits one.
+LEVEL_PART = "part"
+LEVEL_PARTS: dict[str, tuple[str, ...]] = {"implement": ("edits",)}
 LEVEL_INHERIT = "inherit"
 LEVEL_STRONGEST = "strongest"
 AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
@@ -11253,7 +11259,7 @@ def _validate_levels(data: Block, facts: Facts) -> None:
     efforts = vocabulary(facts, f"{LEVELS_STATED}.effort", "a stated effort")
     agents = shipped_agents()
     roles = role_keys(data)
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[str, str, str | None]] = set()
     for index, entry in enumerate(entries):
         where = f"{LEVELS_STATED}[{index}]"
         entry = entry if isinstance(entry, dict) else {}
@@ -11302,13 +11308,32 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"{where}.effort",
                 f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
             )
-        if (subject, name) in seen:
+        stated_part = entry.get(LEVEL_PART)
+        part: str | None = None
+        if stated_part is not None:
+            parts = LEVEL_PARTS.get(name, ()) if subject == "role" else ()
+            if not parts:
+                admitting = ", ".join(f"the role {role!r}" for role in LEVEL_PARTS)
+                raise ConfigError(
+                    f"{where}.{LEVEL_PART}",
+                    f"is stated on the {subject} {name!r}, and a part is stated only on "
+                    f"{admitting} (§ 57).",
+                )
+            if not isinstance(stated_part, str) or stated_part not in parts:
+                raise ConfigError(
+                    f"{where}.{LEVEL_PART}",
+                    f"is {stated_part!r}; the role {name!r} has the part(s) "
+                    f"{', '.join(parts)} (§ 57).",
+                )
+            part = stated_part
+        if (subject, name, part) in seen:
+            what = f"the {part} part of the {subject}" if part else f"the {subject}"
             raise ConfigError(
                 where,
-                f"states the {subject} {name!r} a second time. Two levels for one "
+                f"states {what} {name!r} a second time. Two levels for one "
                 f"{subject} have no reading of which one it runs at (§ 57).",
             )
-        seen.add((subject, name))
+        seen.add((subject, name, part))
 
 
 # § 46's two keys whose values no marker constrains: how many critics run, and
@@ -22752,6 +22777,16 @@ def self_test() -> int:
     green_refused = _refused(stated_bar)
     check("a blocker bar every status list maps loads", green_refused is None,
           f"refused {green_refused!r}")
+    # And § 57's part from the green side (#796), so the part arms above refuse what they name
+    # rather than every part: implement's edits stated beside a level for the whole role loads.
+    stated_part = copy.deepcopy(_a_valid_example())
+    stated_part[LEVELS_KEY] = {"stated": [
+        {"role": "implement", "effort": "high"},
+        {"role": "implement", LEVEL_PART: "edits", "model": "sonnet", "effort": "medium"},
+    ]}
+    green_refused = _refused(stated_part)
+    check("implement's edits stated beside the whole role loads", green_refused is None,
+          f"refused {green_refused!r}")
     # And § 8's item triple from the green side: exempting a declared section
     # loads, and so does a triple exempting nothing.
     for label, planting in (
@@ -26981,6 +27016,18 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a role stated at two levels", f"{LEVELS_STATED}[1]",
          at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
                                     {"role": "file", "effort": "low"}]})),
+        ("a part implement does not have", f"{LEVELS_STATED}[0].{LEVEL_PART}",
+         at(LEVELS_KEY, {"stated": [{"role": "implement", "part": "design",
+                                     "model": "sonnet"}]})),
+        ("a part stated on a role other than implement", f"{LEVELS_STATED}[0].{LEVEL_PART}",
+         at(LEVELS_KEY, {"stated": [{"role": "review", "part": "edits", "model": "sonnet"}]})),
+        ("a part stated on an agent", f"{LEVELS_STATED}[0].{LEVEL_PART}",
+         at(LEVELS_KEY, {"stated": [{"agent": "critic", "part": "edits", "model": "sonnet"}]})),
+        ("implement's edits stated twice", f"{LEVELS_STATED}[2]",
+         at(LEVELS_KEY, {"stated": [{"role": "implement", "part": "edits", "model": "sonnet"},
+                                    {"role": "implement", "effort": "high"},
+                                    {"role": "implement", "part": "edits",
+                                     "effort": "low"}]})),
         # ⚠️ The empty list is its own arm and not a spelling of the one above,
         # which is § 34's reason for the same pair: `carrier: none` is how § 37
         # says nobody is billed, so `[]` is a project that bills somebody from no

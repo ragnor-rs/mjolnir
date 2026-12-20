@@ -11,11 +11,11 @@ effort are read, which settings of the harness override what a dispatch asks for
 of the one question § 57 puts before a dispatch on a family above the session's.
 
 Usage:
-    levels.py for (--role KEY | --agent NAME) [--skills-root DIR]
-    levels.py check --role KEY [--model MODEL] [--effort LEVEL] [--transcript PATH]
-                    [--answer TOKEN] [--skills-root DIR]
-    levels.py dispatch (--role KEY | --agent NAME) [--model MODEL] [--answer TOKEN]
-                       [--raise-effort LEVEL] [--skills-root DIR]
+    levels.py for (--role KEY [--part PART] | --agent NAME) [--skills-root DIR]
+    levels.py check --role KEY [--part PART] [--model MODEL] [--effort LEVEL]
+                    [--transcript PATH] [--answer TOKEN] [--skills-root DIR]
+    levels.py dispatch (--role KEY [--part PART] | --agent NAME) [--model MODEL]
+                       [--answer TOKEN] [--raise-effort LEVEL] [--skills-root DIR]
     levels.py --self-test
 
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
@@ -23,7 +23,8 @@ shell where it is not given, and both are read from `--transcript` where neither
 `--answer` is the `answer` token of the option the person answered, handed back on every later
 call for the same role or agent in the same session. `--raise-effort` is the effort the last round
 ran at, for a deeper round's dispatch (§ 47 → A deeper round): the dispatch carries the effort one
-step above it, `max` at most, and nothing else of the level changes.
+step above it, `max` at most, and nothing else of the level changes. `--part` reads the level of
+one part of a role a project may state apart from the role, `edits` of `implement` alone today.
 
 Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
 arguments are printed; 3 `check`: the role composes in an agent dispatched with the arguments it
@@ -46,7 +47,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import NamedTuple, Optional, TypedDict
+from typing import NamedTuple, NotRequired, Optional, TypedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -138,6 +139,10 @@ class Level(TypedDict):
     effort: str
     model_from: str
     effort_from: str
+    # The part of the role read, where one was asked for, and the halves an entry naming that
+    # part states: the halves a dispatch carries even where the session is above them (§ 57).
+    part: NotRequired[str]
+    lowers: NotRequired[list[str]]
 
 
 class Ran(TypedDict):
@@ -380,16 +385,25 @@ def agent_origin(name: str) -> str:
     return f"§ 57's default row for the agent `{name}`"
 
 
-def configured(config: reader.Config, subject: str, name: str) -> Level:
-    """§ 57's first table and a project's entries, resolved for one role or agent.
+def configured(config: reader.Config, subject: str, name: str,
+               part: Optional[str] = None) -> Level:
+    """§ 57's first table and a project's entries, resolved for one role or agent, or one part.
 
     ⛔ A name that is no role's key and no shipped agent is refused, never answered `inherit`:
-    a level read for nothing reads exactly like a level nobody raised.
+    a level read for nothing reads exactly like a level nobody raised. So is a part the role does
+    not have. A part reads the role's level, and an entry naming the part overrides it half by
+    half; an entry naming a part never moves the role as a whole.
     """
     if not known(config, subject, name):
         names = reader.shipped_agents() if subject == "agent" else reader.role_keys(config.data)
         raise reader.ConfigError(
             f"--{subject}", f"{name!r} is not one of {', '.join(names)} ({CITATION}).")
+    parts = reader.LEVEL_PARTS.get(name, ()) if subject == "role" else ()
+    if part is not None and part not in parts:
+        raise reader.ConfigError(
+            f"--{reader.LEVEL_PART}",
+            f"{part!r} is no part of the {subject} {name!r}, which has "
+            f"{', '.join(parts) or 'none'} ({CITATION}).")
     composing = subject == "role" and name in COMPOSING_ROLES
     if composing:
         # Both carry a marked default, and the reader refuses either written with no value.
@@ -404,14 +418,24 @@ def configured(config: reader.Config, subject: str, name: str) -> Level:
         origin = "the default for a role or agent that composes nothing"
     level: Level = {"subject": subject, "name": name, "model": model, "effort": effort,
                     "model_from": origin, "effort_from": origin}
-    for index, entry in enumerate(reader.as_blocks(config.get(reader.LEVELS_STATED))):
-        if reader.as_text(entry.get(subject)) != name:
-            continue
-        where = f"`{reader.LEVELS_STATED}[{index}]`"
-        if entry.get("model") is not None:
-            level["model"], level["model_from"] = reader.as_text(entry.get("model")), where
-        if entry.get("effort") is not None:
-            level["effort"], level["effort_from"] = reader.as_text(entry.get("effort")), where
+    entries = list(enumerate(reader.as_blocks(config.get(reader.LEVELS_STATED))))
+    lowers: list[str] = []
+    # The role's own entry first, then the part's, so the part's halves win whatever the order.
+    for wanted in (None, part) if part is not None else (None,):
+        for index, entry in entries:
+            if reader.as_text(entry.get(subject)) != name:
+                continue
+            if (reader.as_text(entry.get(reader.LEVEL_PART)) or None) != wanted:
+                continue
+            where = f"`{reader.LEVELS_STATED}[{index}]`"
+            if entry.get("model") is not None:
+                level["model"], level["model_from"] = reader.as_text(entry.get("model")), where
+            if entry.get("effort") is not None:
+                level["effort"], level["effort_from"] = reader.as_text(entry.get("effort")), where
+            if wanted is not None:
+                lowers += [half for half in reader.LEVEL_HALVES if entry.get(half) is not None]
+    if part is not None:
+        level["part"], level["lowers"] = part, lowers
     return level
 
 
@@ -559,8 +583,13 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
     if environment.get(EFFORT_OVERRIDE, "").strip():
         report.append(f"`{EFFORT_OVERRIDE}` is set in this shell, and the harness lets it "
                       "override every other effort setting.")
+    # ⛔ The one exception to "a dispatch never lowers" (§ 57): a half an entry states for a part
+    # of the role is carried where the session is above it, so a project's stated lower level
+    # for implement's edits is dispatched on rather than read and dropped.
+    lowered = [half for half, state in (("model", model), ("effort", effort))
+               if state == ABOVE and half in level.get("lowers", [])]
     short = [half for half, state in (("model", model), ("effort", effort))
-             if state == IS_BELOW or (half == "model" and state == DIFFERS)]
+             if state == IS_BELOW or (half == "model" and state == DIFFERS) or half in lowered]
     made: Optional[Dispatch] = None
     question: Optional[Question] = None
     composed_line = session_line
@@ -570,8 +599,20 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
         # over a session whose model nobody read: that session may be of a family the order does
         # not hold, which § 57 never dispatches away from. Such a half carries no argument, so the
         # agent inherits it, and the report says which.
+        # A part dispatched at its stated level carries every half the part's entry states, a
+        # half the session happens to hold included, so the agent runs at the stated level and
+        # not at whatever the session moves to. A model nobody read is still never named.
+        stated_part = [half for half, state in (("model", model), ("effort", effort))
+                       if lowered and half in level.get("lowers", [])
+                       and not (half == "model" and state == NOT_READ)]
         for half, state in (("model", model), ("effort", effort)):
-            if half in planned["arguments"] and state in (ABOVE, NOT_READ):
+            if half in stated_part:
+                if half in lowered and half in planned["arguments"]:
+                    planned["report"].append(
+                        f"`{half}` argument `{planned['arguments'][half]}`: the session's {half} "
+                        f"is above it, and the {level.get('part')} part of `{level['name']}` is "
+                        "stated at it, the one lowering a role's check dispatches (§ 57).")
+            elif half in planned["arguments"] and state in (ABOVE, NOT_READ):
                 dropped = planned["arguments"].pop(half)
                 why = ("is above" if state == ABOVE else "went unread, so it may be above")
                 planned["report"] = [line for line in planned["report"]
@@ -603,10 +644,17 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
                 from_dispatch if "model" in arguments else ran["model_from"],
                 arguments.get("effort", ran["effort"]),
                 from_dispatch if "effort" in arguments else ran["effort_from"])
-            report.append(f"The role composes in an agent dispatched with the arguments under "
-                          f"`dispatch`, which carry the {' and the '.join(carried)} the session "
-                          "falls short of. The session keeps whatever is put to the person and "
-                          "every write (§ 57).")
+            if lowered:
+                report.append(f"The {level.get('part')} part of `{level['name']}` runs in an "
+                              "agent dispatched with the arguments under `dispatch`, at the lower "
+                              "level the project states for it. The session keeps every "
+                              "question, the ledger's and the critics' dispatches, and every "
+                              "write to the tracker or the host (§ 57).")
+            else:
+                report.append(f"The role composes in an agent dispatched with the arguments "
+                              f"under `dispatch`, which carry the {' and the '.join(carried)} "
+                              "the session falls short of. The session keeps whatever is put to "
+                              "the person and every write (§ 57).")
         else:
             report.append(f"No dispatch can carry the {' or the '.join(short)} the session falls "
                           "short of, so the role goes on at the level the session is on and "
@@ -1260,6 +1308,42 @@ def _holds_dispatch(dispatcher: Dispatcher) -> bool:
     )
 
 
+PartReader = Callable[[reader.Config, str, str, Optional[str]], Level]
+EDITS = "edits"
+
+
+def _holds_part_lowering(reads: PartReader, checker: Checker) -> bool:
+    """§ 57's one lowering (#796): implement's edits stated at `sonnet`/`medium` over an Opus
+    session dispatch at both halves, unasked; with nothing stated the edits dispatch nothing; the
+    entry moves neither the role as a whole nor anything a whole-role entry states; and another
+    role stated lower than the session still holds it."""
+    edits_entry: reader.Block = {"role": "implement", "part": EDITS, "model": "sonnet",
+                                 "effort": "medium"}
+    stated = _example({"stated": [edits_entry]})
+    beside = _example({"stated": [{"role": "implement", "model": "sonnet", "effort": "medium"},
+                                  {"role": "file", "model": "sonnet", "effort": "medium"}]})
+    session = _ran(LOWER, "xhigh")
+    lowered = checker(reads(stated, "role", "implement", EDITS), session, {})
+    absent = checker(reads(_example(), "role", "implement", EDITS), session, {})
+    whole = checker(reads(stated, "role", "implement", None), session, {})
+    whole_lower = checker(reads(beside, "role", "implement", None), session, {})
+    other = checker(reads(beside, "role", "file", None), session, {})
+    # A session above the model and already at the stated effort: the dispatch still carries
+    # the effort, so the edits run at the stated level and not at whatever the session moves to.
+    held = checker(reads(stated, "role", "implement", EDITS), _ran(LOWER, "medium"), {})
+    made = lowered["dispatch"]
+    held_made = held["dispatch"]
+    return (
+        lowered["exit"] == DISPATCHES and made is not None
+        and made["arguments"] == {"model": "sonnet", "effort": "medium"}
+        and lowered["question"] is None and made["question"] is None
+        and held["exit"] == DISPATCHES and held_made is not None
+        and held_made["arguments"] == {"model": "sonnet", "effort": "medium"}
+        and all(one["exit"] == HOLDS and one["dispatch"] is None
+                for one in (absent, whole, whole_lower, other))
+    )
+
+
 Raiser = Callable[[Level, Optional[str], str], Dispatch]
 
 
@@ -1384,6 +1468,56 @@ def self_test() -> int:
     suite.ok("a role above the session that dispatches nothing is caught",
              not _holds_check(never_dispatches),
              "the check held a role that composed below its level")
+
+    def ignores_the_part(config: reader.Config, subject: str, name: str,
+                         part: Optional[str]) -> Level:
+        return configured(config, subject, name)
+
+    def lowers_the_part_never(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        unlowered = level.copy()
+        unlowered.pop("lowers", None)
+        return check(unlowered, ran, environment)
+
+    def lowers_by_default(config: reader.Config, subject: str, name: str,
+                          part: Optional[str]) -> Level:
+        got = configured(config, subject, name, part)
+        if part == EDITS and not got.get("lowers"):
+            got["model"], got["effort"], got["lowers"] = "sonnet", "medium", ["model", "effort"]
+        return got
+
+    def drops_a_held_half(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        made = got["dispatch"]
+        if made is not None:
+            for half, state in (("model", got["model"]), ("effort", got["effort"])):
+                if state == HELD:
+                    made["arguments"].pop(half, None)
+        return got
+
+    suite.ok("a part's dispatch leaving a half the session holds to the session is caught",
+             not _holds_part_lowering(configured, drops_a_held_half),
+             "the part check held a dispatch missing a stated half")
+    suite.ok("implement's edits lowered where no entry states them is caught",
+             not _holds_part_lowering(lowers_by_default, check),
+             "the part check held a lowering nobody stated")
+    suite.ok("implement's edits stated lower and read but never dispatched on is caught",
+             not _holds_part_lowering(ignores_the_part, check)
+             and not _holds_part_lowering(configured, lowers_the_part_never),
+             "the part check held a stated lowering left in the session's window")
+
+    def part_moves_the_role(config: reader.Config, subject: str, name: str,
+                            part: Optional[str]) -> Level:
+        return configured(config, subject, name, EDITS if name == "implement" else part)
+
+    def lowers_every_role(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        widened = level.copy()
+        widened["lowers"] = list(reader.LEVEL_HALVES)
+        return check(widened, ran, environment)
+
+    suite.ok("a lowering dispatched for the whole role or for another role is caught",
+             not _holds_part_lowering(part_moves_the_role, check)
+             and not _holds_part_lowering(configured, lowers_every_role),
+             "the part check held a lowering beyond implement's edits")
 
     def asks_the_person(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
         got = check(level, ran, environment)
@@ -1719,6 +1853,9 @@ def self_test() -> int:
              "the question check held a question missing what § 57 requires")
 
     print("\nthe rule:")
+    suite.ok("implement's edits stated lower dispatch at the stated level, unasked; nothing "
+             "stated dispatches nothing; and no other role or whole role is lowered",
+             _holds_part_lowering(configured, check))
     suite.ok("a project stating nothing composes at opus and high, and nothing else moves",
              _holds_composing_default(configured))
     suite.ok("each shipped agent reads its § 57 row and names it, the researcher's lowering is "
@@ -1882,6 +2019,15 @@ def self_test() -> int:
              agent_asks == HOLDS, f"exited {agent_asks}")
     suite.ok("and refuses a role that is no role's key, and an answer no option printed",
              nobody == USAGE and mistyped == USAGE, f"exited {nobody}, {mistyped}")
+    no_part, _ = run(["for", "--role", "file", "--part", EDITS])
+    agent_part, _ = run(["for", "--agent", "critic", "--part", EDITS])
+    bare_edits, bare_printed = run(["check", "--role", "implement", "--part", EDITS,
+                                    "--model", LOWER, "--effort", "xhigh"])
+    suite.ok("and refuses a part on a role or an agent that has none, and reads implement's "
+             "edits at inherit where nothing states them",
+             no_part == USAGE and agent_part == USAGE and bare_edits == HOLDS
+             and not read_block(bare_printed, "dispatch"),
+             f"exited {no_part}, {agent_part}, {bare_edits}")
     print()
     if suite.failed:
         print(f"{suite.failed} check(s) failed.")
@@ -1909,6 +2055,7 @@ class _Arguments(argparse.Namespace):
     command: Optional[str] = None
     role: Optional[str] = None
     agent: Optional[str] = None
+    part: Optional[str] = None
     model: Optional[str] = None
     effort: Optional[str] = None
     transcript: Optional[str] = None
@@ -1932,6 +2079,8 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
                           ("dispatch", "the arguments a dispatch of one agent or leg carries")):
         one = sub.add_parser(name, help=summary)
         one.add_argument("--role", default=None, help="a role, by its key")
+        one.add_argument("--part", default=None,
+                         help="a part of the role stated apart from it: `edits` of `implement`")
         if name != "check":
             one.add_argument("--agent", default=None, help="an agent the toolkit ships, by name")
         if name != "for":
@@ -1970,7 +2119,7 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         print(str(error), file=sys.stderr)
         return USAGE
     try:
-        level = configured(loader(args.skills_root), subject, name)
+        level = configured(loader(args.skills_root), subject, name, args.part)
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return USAGE

@@ -2202,6 +2202,9 @@ ANSWERED_BY: dict[str, Answer] = {
     "levels.stated.effort": skip(
         "Asked with `levels.stated.role`, whose answer gives each entry's effort.",
     ),
+    "levels.stated.part": skip(
+        "Asked with `levels.stated.role`: an entry for implement's edits names the part.",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
