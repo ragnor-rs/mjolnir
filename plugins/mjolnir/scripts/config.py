@@ -10486,8 +10486,8 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
             "written (§ 53).",
         )
     if addresses is not None:
-        for index, entry in enumerate(services):
-            if isinstance(entry, dict) and "address" in entry:
+        for index, service in enumerate(services):
+            if isinstance(service, dict) and "address" in service:
                 raise ConfigError(
                     f"{TRY_IT_SERVICES}[{index}].address",
                     f"is stated beside `{TRY_IT_ADDRESSES}`, which is the one source of every "
@@ -10497,7 +10497,7 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
         services, TRY_IT_SERVICES,
         TRY_IT_SERVICE_KEYS if addresses is None else TRY_IT_SERVICE_NAME_KEYS, None,
     )
-    names = {as_text(entry["name"]) for entry in services if isinstance(entry, dict)}
+    names = {as_text(service.get("name")) for service in services if isinstance(service, dict)}
     steps = _absent_as(_get(data, TRY_IT_STEPS), [])
     if not isinstance(steps, list):
         raise ConfigError(
@@ -10507,8 +10507,9 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
         )
     kinds = vocabulary(facts, f"{TRY_IT_STEPS}.kind", "a try-it step's kind")
     _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
-    for index, step in enumerate(steps):
-        for named in TRY_IT_ADDRESS_PLACEHOLDER.findall(as_text(step["command"])):
+    for index, stated_step in enumerate(as_blocks(steps)):
+        command = as_text(stated_step.get("command"))
+        for named in TRY_IT_ADDRESS_PLACEHOLDER.findall(command):
             if named not in names:
                 raise ConfigError(
                     f"{TRY_IT_STEPS}[{index}].command",

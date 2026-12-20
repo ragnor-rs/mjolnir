@@ -35,7 +35,8 @@
   - **Otherwise**, run every step against the running target. That is each step `start` lists,
     unchanged, its addresses the tree's own, then this change's own steps, which this role writes:
     its writes, its refusals and its edge cases, not only its reads. Every address a step names is
-    one `start` printed for this tree, never one the configuration states for another. Return what
+    one `start` printed for this tree, never one the configuration states for another, by
+    [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on). Return what
     each write changed, and record the run in the form `form` prints. A step that cannot be run is
     recorded as not run, with why.
   - ⛔ **A change read by eye against a design carries a `visual` step for each page and width a

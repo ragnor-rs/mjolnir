@@ -338,9 +338,10 @@ def tree_services(decided: reader.Block, tree: str) -> list[reader.Block]:
 def placed(command: str, services: list[reader.Block]) -> str:
     """A standing step's command with each `{address:<service>}` replaced by its address."""
     at = {reader.as_text(one["name"]): reader.as_text(one.get("address", "")) for one in services}
-    return reader.TRY_IT_ADDRESS_PLACEHOLDER.sub(
-        lambda found: at.get(found.group(1), found.group(0)), command
-    )
+    def swap(found: re.Match[str]) -> str:
+        return at.get(found.group(1), found.group(0))
+
+    return reader.TRY_IT_ADDRESS_PLACEHOLDER.sub(swap, command)
 
 
 def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> reader.Block:
@@ -356,7 +357,13 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
     started = ran["exit"] == 0
     # The tree's addresses are read once the stack is up, so a project reading its ports off
     # what it started answers the same as one deriving them from the tree (§ 53).
-    services = tree_services(decided, tree) if started else decided["services"]
+    services = (tree_services(decided, tree) if started
+                else [dict(one) for one in reader.as_blocks(decided["services"])])
+    listed: list[reader.Value] = [*services]
+    standing: list[reader.Value] = [
+        {**one, "command": placed(reader.as_text(one["command"]), services)}
+        for one in reader.as_blocks(decided["steps"])
+    ]
     if started:
         reason = (
             "the target is up; drive the change's plan against it and nothing else (§ 53)."
@@ -381,9 +388,8 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
         "target": decided["target"],
         "head": head,
         **ran,
-        "services": services,
-        "steps": [{**one, "command": placed(reader.as_text(one["command"]), services)}
-                  for one in reader.as_blocks(decided["steps"])],
+        "services": listed,
+        "steps": standing,
         "reason": reason,
     }
 
@@ -501,7 +507,8 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
         _text(record, "only_reads_because", "")
     elif "only_reads_because" in record:
         raise TryItError("`only_reads_because` is stated beside a step that is not a read.")
-    return _render(change, head, record, {**decided, "services": services})
+    resolved_services: list[reader.Value] = [*services]
+    return _render(change, head, record, {**decided, "services": resolved_services})
 
 
 def _visual(step: reader.Block, where: str, addresses: list[str]) -> None:
@@ -1168,7 +1175,8 @@ def self_test() -> int:
         tree_record = record(steps=[
             {"name": "health", "kind": "read", "command": f"curl {slot_address}/health",
              "expected": "200", "ran": True, "observed": "200"},
-            visual(design=[{"page": f"{slot_address}/clinics", "width": "1440",
+            visual(command=f"open {slot_address}/clinics",
+                   design=[{"page": f"{slot_address}/clinics", "width": "1440",
                             "frame": frame_wide}]),
         ], only_reads_because="the change only restyles a page")
         on_tree = check(tree_record, slotted_decided, item)
@@ -1200,8 +1208,11 @@ def self_test() -> int:
                 ("a service left out", "true", "no address for api"),
             ):
                 broken = per_tree(command)
-                ok, detail = refused(lambda broken=broken: tree_services(decide(broken), item),
-                                     fragment)
+
+                def read_broken(config: reader.Config = broken) -> list[reader.Block]:
+                    return tree_services(decide(config), item)
+
+                ok, detail = refused(read_broken, fragment)
                 check_that(f"⛔ {name} is refused, so no address is read as some tree's", ok,
                            detail)
         finally:
