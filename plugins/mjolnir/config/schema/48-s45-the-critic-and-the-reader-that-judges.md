@@ -52,9 +52,10 @@ holds that agent's definition to the same check with `--file`.
 ### A critic's report is kept as it is handed back
 
 ⛔ **What an agent the toolkit ships reports reaches the dispatching role as a reference, never
-as the report.** The critic, the researcher (§ 47) and the web reader (§ 47, § 59) each answer in
-one JSON document, and a hook keeps that document in the run record store (§ 11) as it is handed
-back: one file per dispatch, keyed on the agent's id, so agents run in parallel never share one.
+as the report.** The critic, the researcher (§ 47), the web reader (§ 47, § 59) and the planner
+(§ 47) each answer in one JSON document, and a hook keeps that document in the run record store
+(§ 11) as it is handed back: one file per dispatch, keyed on the agent's id, so agents run in
+parallel never share one.
 The role receives the kept path, a digest and counts, and reads the file. A report copied through
 the coordinator's window costs its tokens there once for every leg that reads it, and a copy the
 role writes by hand is a second statement free to differ from the first.

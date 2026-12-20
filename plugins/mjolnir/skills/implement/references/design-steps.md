@@ -1,0 +1,74 @@
+# Implement: the design stage's steps 1 to 3
+
+Read whole by `mjolnir:planner`, which the implementing role dispatches for these three steps on
+every item, and by the implementing session itself only where the harness does not make that
+dispatch
+([§ 47 → The design stage](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)).
+*This role* below is whichever of the two runs them. The planner asks nothing and writes nothing
+in the tree: where a step says to ask the person, to stop with something put to them, or to record
+a practice in the project's record, the planner returns it in its report and the session does it.
+The planner keeps each document through `research.py draft` and then the carrier, by its own
+definition.
+
+**1. Whether the condition is already answered in the code, where the project runs that step
+here.** [`§ 42`](../../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
+states the step, the finding and what it does. It comes before the research, so no research is
+spent on work that is built, and the carrier refuses a finding at `implement` once the research is
+kept.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point implement
+```
+
+- **It exits 3** ⇒ the project runs no step here, and the reply mentions none.
+- ⛔ Read [`built-finding.md`](built-finding.md) when it exits 0.
+
+**2. The research, with the practices read as part of it.** Whether workers do it or this window
+does is the project's setting, and the three documents are kept either way:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--estimate <the item's estimate>] [--web]
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
+```
+
+`--web` is passed only where the person running this role asked for a web reader on the
+invocation, or chose a design question's rejection option, never because an item looks like it
+needs one. For `practices.py decide`:
+
+- **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
+  the reply mentions none.
+- **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run over
+  the sources that did match.
+- ⛔ Read [`practices.md`](practices.md) when it exits 0: the files it
+  lists are read as part of the research, a practice none of them states is looked up, and the
+  note is kept once the research is.
+
+⛔ Read [`research-in-window.md`](research-in-window.md) when
+`research.py decide` exits 3: no worker runs, and the research is done in this window.
+
+⛔ Read [`research-workers.md`](research-workers.md) when
+`research.py decide` exits 0: the research is handed to workers, each with its brief, and assembled
+from what they return.
+
+The research kept either way, the practice note is kept next, before the implementation plan, where
+`practices.py decide` exited 0.
+
+**3. The implementation plan, written from the research and the note.** The change, one step to a
+line opening on its number, each step naming `Files:` the files it writes and `Check:` the check
+that shows it done. Where the practices step ran, a line `Practices:` cites the note,
+and a step that departs from a practice in it says why — the reviewing role reads the change
+against both. Keep it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind implementation --file <the plan> --root <work-root>
+```
+
+It is refused before the research, before the note where § 59's step runs, where it cites no
+note, and where a step names no file or no check. A refusal is fixed and the plan kept again; it is
+never worked around by editing first.
+
+A question the person must answer before this plan can be written is answered before the first
+edit and before the plan is kept
+([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)).
+The planner keeps the plan and the research, returns the question and its options, and keeps no
+implementation plan; the plan is written by a fresh planner whose brief carries the answer.

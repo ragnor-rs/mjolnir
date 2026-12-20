@@ -153,60 +153,53 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --roo
 ⛔ Read [`references/kept-design.md`](references/kept-design.md) when `read` exits 0 or names the
 documents `stale`.
 
-**1. Whether the condition is already answered in the code, where the project runs that step
-here.** [`§ 42`](../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)
-states the step, the finding and what it does. It comes before the research, so no research is
-spent on work that is built, and the carrier refuses a finding at `implement` once the research is
-kept.
+**Steps 1 to 3 — the built check, the research with its practices, and the implementation plan
+— run in `mjolnir:planner`, dispatched on every item**, so the plan every later leg is built and
+reviewed against is composed at the planner's level and not at whatever level this session is on
+([§ 47](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order),
+[§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
+What the planner runs is [`references/design-steps.md`](references/design-steps.md), and this
+session reads it only where the dispatch cannot be made. Its level comes from the dispatch
+arguments, as every shipped agent's does:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point implement
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent planner --model "<this session's model>"
 ```
 
-- **It exits 3** ⇒ the project runs no step here, and the reply mentions none.
-- ⛔ Read [`references/built-finding.md`](references/built-finding.md) when it exits 0.
+The planner is a fresh agent and sees none of the conversation, so ⛔ **its brief carries**: the
+item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion
+step surfaced, the specification report's first line, `<work-root>` as the tree it works from,
+the absolute plugin root, scripts directory and skills root, whether the person asked for a web
+reader on the invocation or chose a design question's rejection option, and every answer the
+person has already given about the item's content.
 
-**2. The research, with the practices read as part of it.** Whether workers do it or this window
-does is the project's setting, and the three documents are kept either way:
+What comes back is the `kept:` report the hand-back hook wrote
+([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
+Put it through the ingestion step, then:
 
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--estimate <the item's estimate>] [--web]
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" decide --root <work-root>
-```
+- **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
+  with its options, before any edit, as a design question carrying the option that rejects them
+  all
+  ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
+  Then dispatch a fresh planner whose brief carries the answer,
+  and read its report the same way. The planner keeps no implementation plan while a question is
+  open, so the plan kept afterwards is one written with the answer;
+- **a built check that stops** ⇒ put the finding to the person, as
+  [`references/built-finding.md`](references/built-finding.md) states;
+- **each entry under `record`** ⇒ the session writes it to the project's record, with the address
+  it was read at, by [`references/practices.md`](references/practices.md);
+- **`unestablished`** ⇒ named in the reply.
 
-`--web` is passed only where the person running this role asked for a web reader on the
-invocation, or chose a design question's rejection option, never because an item looks like it
-needs one. For `practices.py decide`:
+Then `research.py read --item <the item> --root <work-root>` exits 0, and ⛔ **this session reads
+the kept implementation plan whole before its first edit.** A `read` that does not hold after the
+planner returned, or a report naming none of the documents, is a stop naming what is missing,
+never a plan this session writes in its place.
 
-- **It exits 3** ⇒ the project names nothing to read and looks nothing up. No note is written and
-  the reply mentions none.
-- **It exits 1** ⇒ a source matches no file. That is a stop naming the glob, never a step run over
-  the sources that did match.
-- ⛔ Read [`references/practices.md`](references/practices.md) when it exits 0: the files it
-  lists are read as part of the research, a practice none of them states is looked up, and the
-  note is kept once the research is.
-
-⛔ Read [`references/research-in-window.md`](references/research-in-window.md) when
-`research.py decide` exits 3: no worker runs, and the research is done in this window.
-
-⛔ Read [`references/research-workers.md`](references/research-workers.md) when
-`research.py decide` exits 0: the research is handed to workers, each with its brief, and assembled
-from what they return.
-
-The research kept either way, the practice note is kept next, before the implementation plan, where
-`practices.py decide` exited 0.
-
-**3. The implementation plan, written from the research and the note.** The change, one step to a
-line: what is written and where. Where the practices step ran, a line `Practices:` cites the note,
-and a step that departs from a practice in it says why — the reviewing role reads the change
-against both. Keep it:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind implementation --file <the plan> --root <work-root>
-```
-
-It is refused before the research, before the note where § 59's step runs, and where it cites no
-note. A refusal is fixed and the plan kept again; it is never worked around by editing first.
+**Where the harness does not make the dispatch** — no agent tool here, or a level it refuses — this
+session reads [`references/design-steps.md`](references/design-steps.md) and runs the three steps
+in its own window, and its reply names what refused the dispatch
+([§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
+A leg of § 50's pipeline asks the pipeline for the dispatch, by step 1's reference.
 
 **4. Whether the person's go on the plan comes before the first edit, where the project asks for
 one.** [`§ 43`](../../config/schema/46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)
@@ -358,9 +351,11 @@ The reply carries:
   step 4 and [`references/test-routes.md`](references/test-routes.md);
 - where a stub, an absent import or a re-aimed test was noticed, and what was run both ways;
 - that no reading of a test was asked of anybody, which step 5 declines;
-- the three documents kept for the item, and whether the research was done in this window or by
-  workers; where workers ran, what `decide` answered, each worker dispatched and its slice and
-  what each could not establish; where none ran because a definition was refused, the refusal;
+- the three documents kept for the item, the planner's dispatch and the level it carried — or
+  what refused it and that this window ran the three steps — and whether the research was done
+  in the planner's window or by workers; where workers ran, what `decide` answered, each worker
+  dispatched and its slice and what each could not establish; where none ran because a
+  definition was refused, the refusal;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
   recorded from a correction, or that the project keeps no record and the rule it would have held;

@@ -104,9 +104,9 @@ asks the person cannot either. Each is returned instead:
 | `stopped`, with what stopped it | stops, and the session reports it |
 
 ⛔ **Only the readers the toolkit ships are dispatched for a leg**: `mjolnir:researcher`,
-`mjolnir:web-reader`, `mjolnir:test-writer` and `mjolnir:critic`. A leg asking for any other type is
-answered with the refusal, never with an agent holding tools no reader holds. A dispatched reader
-keeps its own definition and its own containment
+`mjolnir:web-reader`, `mjolnir:test-writer`, `mjolnir:critic` and `mjolnir:planner`. A leg asking
+for any other type is answered with the refusal, never with an agent holding tools no reader
+holds. A dispatched reader keeps its own definition and its own containment
 ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#read-only-by-its-tool-list-never-by-an-instruction),
 [§ 47](50-s47-an-items-research-and-the-read-only.md#a-worker-writes-nothing-and-what-holds-it-to-that)). A leg may ask for subagents six
 times, and is entered once more to read what the last of them returned. A dispatch asked for past
