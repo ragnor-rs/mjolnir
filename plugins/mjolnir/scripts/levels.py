@@ -1472,6 +1472,16 @@ def self_test() -> int:
         unlowered.pop("lowers", None)
         return check(unlowered, ran, environment)
 
+    def lowers_by_default(config: reader.Config, subject: str, name: str,
+                          part: Optional[str]) -> Level:
+        got = configured(config, subject, name, part)
+        if part == EDITS and not got.get("lowers"):
+            got["model"], got["effort"], got["lowers"] = "sonnet", "medium", ["model", "effort"]
+        return got
+
+    suite.ok("implement's edits lowered where no entry states them is caught",
+             not _holds_part_lowering(lowers_by_default, check),
+             "the part check held a lowering nobody stated")
     suite.ok("implement's edits stated lower and read but never dispatched on is caught",
              not _holds_part_lowering(ignores_the_part, check)
              and not _holds_part_lowering(configured, lowers_the_part_never),
