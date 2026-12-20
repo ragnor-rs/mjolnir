@@ -2086,14 +2086,16 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "try_it.services.name": ask(
         "Which services does that target stand up, and at what address does each answer, so "
-        "the ask can say where the change is running (§ 53)?",
+        "the ask can say where the change is running? Where each tree runs its stack on ports "
+        "of its own, name the services alone: the next question asks for the command that "
+        "reads their addresses per tree (§ 53).",
     ),
     "try_it.services.address": skip(
         "Asked with `try_it.services.name`: the address is the second half of the same answer.",
     ),
     "try_it.steps.name": ask(
         "Are there steps every run should include whatever the change, such as a health "
-        "check? Each has a name, a kind (read, write, refusal, edge or visual), the command and what "
+        "check? Each has a name, a kind (read, write, refusal or edge), the command and what "
         "it should answer. Unstated, only the change's own steps run (§ 53).",
     ),
     "try_it.steps.kind": skip(

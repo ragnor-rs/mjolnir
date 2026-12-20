@@ -43,7 +43,8 @@
     person reads**, by
     [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#a-visual-change-and-the-design-it-is-read-against).
     The change is visual where a criterion or a plan line reads it against a design, where the
-    item links a design file, or where the project states a design source. Each step carries
+    item links a design file, or where a document the project keeps names a design source for
+    what the change touches. Each step carries
     `design`, one pair for each page at a width with the frame read from that source, or
     `no_design_because` where no source exists. Under `none` the check composed by hand carries the
     same pairs in a group of their own after the steps.

@@ -558,7 +558,7 @@ def _visual(step: reader.Block, where: str, addresses: list[str]) -> None:
         if not isinstance(width, str) or not width.strip():
             raise TryItError(f"{at}`width` is {width!r}; it is the width the page is read at "
                              "(§ 53).")
-        if not any(page.startswith(address) for address in addresses):
+        if not any(_at_address(page, address) for address in addresses):
             raise TryItError(
                 f"{at}`page` is {page!r}, at none of the tree's addresses "
                 f"({', '.join(addresses)}), so the frame would be compared with a stack serving "
@@ -635,6 +635,12 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         "comment": "\n".join(lines),
         "question": "\n".join(question),
     }
+
+
+def _at_address(page: str, address: str) -> bool:
+    """`page` is `address` or under it: a port or a path continuing past the address is another."""
+    base = address.rstrip("/")
+    return page == base or page[len(base):len(base) + 1] in ("/", "?", "#") and page.startswith(base)
 
 
 DESIGN_LABEL = "Open each page beside the design frame it is read against:"
@@ -1122,6 +1128,9 @@ def self_test() -> int:
                 {"page": "http://localhost:8000/clinics", "frame": frame_wide}]), "`width`"),
             ("a page at none of the tree's addresses", visual(design=[
                 {"page": "http://localhost:8001/clinics", "width": "1440",
+                 "frame": frame_wide}]), "none of the tree's addresses"),
+            ("a page on a port the tree's address is only a prefix of", visual(design=[
+                {"page": "http://localhost:80001/clinics", "width": "1440",
                  "frame": frame_wide}]), "none of the tree's addresses"),
             ("a page paired twice at one width", visual(design=[
                 {"page": "http://localhost:8000/clinics", "width": "1440", "frame": frame_wide},

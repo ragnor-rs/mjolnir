@@ -15,7 +15,7 @@ The vocabulary an entry of the two lists draws on, stated under the key it belon
 try_it:
     services:
       name:     "<the service, as a person would call it>"
-      address:  "<where it answers once the target is up>"
+      address:  "<where it answers once the target is up; absent where `addresses` is stated>"
     steps:
       name:     "<the step, in a few words>"
       kind:     read | write | refusal | edge | visual
@@ -48,7 +48,7 @@ observed.
 | key | what it states |
 |---|---|
 | `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
-| `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running |
+| `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running. Where `addresses` is stated, by `name` alone |
 | `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name. A command may write `{address:<service>}` for a service's address, which is the tree's own where `addresses` is stated |
 | `addresses` | `null`, the default, or a command printing, for the tree named in `MJOLNIR_TREE`, one line per service: its `name`, a tab, and the address it answers on for that tree. It runs at the main checkout, as § 10's commands told the tree do, and returns within 10 seconds. Stated, it is the one source of every address: a `services` entry carries `name` alone, and an `address` beside it is refused. Unstated, each entry's `address` is read as written |
 
@@ -101,7 +101,8 @@ The change is visual where any of these holds:
 
 - a criterion or a plan line reads the result against a design;
 - the item links a design file;
-- the project states a design source.
+- a document the project keeps, such as its readme or its practice record, names a design
+  source for what the change touches.
 
 The run then carries one step of kind `visual` for each page and width a person reads, and each
 such step carries either of two fields:
