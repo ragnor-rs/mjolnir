@@ -1065,8 +1065,9 @@ def outcome(directory: str, text: str, research: str | None,
     since = float(at) if isinstance(at, (int, float)) else float("inf")
     if research is not None:
         plan_path = os.path.join(directory, FILES["plan"])
-        kept_plan: object = json.loads(_read_text(plan_path)) if os.path.exists(plan_path) \
-            else None
+        kept_plan: object = None
+        if os.path.exists(plan_path):
+            kept_plan = json.loads(_read_text(plan_path))
         mode = _block(kept_plan).get("mode")
         if mode != DEEPER or not _since(plan_path, since):
             raise ResearchError(f"no `mode: {DEEPER}` plan was kept after this round's rejection, "
