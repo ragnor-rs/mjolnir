@@ -11,7 +11,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plan_first.py" read --root <skills-root>
 | Exit | Row of that table | What this step does |
 |---|---|---|
 | 0 | no plan, a spent one, or a current step naming one grouping value | the bullets below, with its printed line; `take`, where set, is the pick, the step quoted; then `takeable` as the gate stops each; then `question` |
-| 3 | a plan recorded | puts the `question` as printed, lines and titles kept (§ 8), through the question tool; the reply, never the question, carries its report and each candidate passed over; an answer's `records` runs first, filled with when and how the person answered, then this step again; an item the answer names enters step 3 as named |
+| 3 | a plan recorded | puts the `question` as printed, lines and titles kept (§ 8), through the question tool; the reply, never the question, carries its report and each candidate passed over; an answer's `records` runs first, filled with when and how the person answered, then this step again; the answer's item enters step 3 as its option's `enters` says: `auto-picked` — an item the question offered — reads every later stop as an auto-picked item does, its next candidate the next of the option's `then` and never the question again, and asks for an item by its identifier only once `then` is spent; `named` — an item the person typed in — stops and asks on a refusal |
 | 4 | the plan unread | asks for an item by its identifier |
 | any other exit | none: the carrier failed | a stop, reported as it printed it |
 
