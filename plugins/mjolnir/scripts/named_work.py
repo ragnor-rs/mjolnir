@@ -31,13 +31,12 @@ cost.
 
 **A second reading, on the question alone: a design question carries its rejection.** The rule is
 `schema.md § The loop -> A design question carries an option rejecting every proposal, and a closed
-question none`, cited and not restated. The hook reads two declarations in fixed positions and no
-wording: the kind, where the `header` opens with the word `Design`, and the rejection, where the
-last option's label opens with the word `None`. A declared design question without it is refused,
-named. ⚠️ A question that declares no kind is admitted, however its wording reads, and so is a
-declaration the hook cannot read: the kind is never guessed, a question can be asked again, and a
-role that forgets to declare is not caught here. The two refusals are independent, and one answer
-names both.
+question none`, cited and not restated: it fixes the kind's mark and the rejection's, and the hook
+reads those two declarations where it puts them and no wording. A declared design question without
+its rejection is refused, named. ⚠️ A question that declares no kind is admitted, however its
+wording reads, and so is one whose options or last label the hook cannot read: the kind is never
+guessed, a question can be asked again, and a role that forgets to declare is not caught here. The
+two refusals are independent, and one answer names both.
 
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
@@ -274,14 +273,13 @@ def question_text(tool_input: Mapping[str, object]) -> str:
     return "\n".join(said)
 
 
-# The two declarations the design reading takes, each an opening word in a fixed position, so no
-# wording is read: `Design · fit` declares the kind, `None of these: look further` the rejection.
+# The two marks the design question's subsection fixes, each read where it puts it (DESIGN_ANCHOR).
 _DESIGN_KIND = re.compile(r"Design\b")
 _REJECTION = re.compile(r"(?i)none\b")
 
 
 def declared_design(question: Mapping[str, object]) -> bool:
-    """Whether the question declares itself a design question: its `header` opens with `Design`.
+    """Whether the question's `header` carries the design question's mark (DESIGN_ANCHOR).
 
     ⚠️ A header that is absent or not a string declares nothing, so the question reads as closed.
     """
@@ -289,13 +287,17 @@ def declared_design(question: Mapping[str, object]) -> bool:
     return isinstance(header, str) and bool(_DESIGN_KIND.match(header.strip()))
 
 
-def carries_rejection(question: Mapping[str, object]) -> bool:
-    """Whether the question's last option is the rejection: its label opens with the word `None`."""
+def carries_rejection(question: Mapping[str, object]) -> Optional[bool]:
+    """Whether the question's last option carries the rejection's mark (DESIGN_ANCHOR).
+
+    ⚠️ None where the options or the last label cannot be read -- not a list, empty, or a label
+    that is no string -- which the hook admits, as it admits any payload it cannot read.
+    """
     offered = _items(question.get("options"))
-    if not offered:
-        return False
-    label = _block(offered[-1]).get("label")
-    return isinstance(label, str) and bool(_REJECTION.match(label.strip()))
+    label = _block(offered[-1]).get("label") if offered else None
+    if not isinstance(label, str):
+        return None
+    return bool(_REJECTION.match(label.strip()))
 
 
 def missing_rejection(tool_input: Mapping[str, object]) -> list[str]:
@@ -303,7 +305,7 @@ def missing_rejection(tool_input: Mapping[str, object]) -> list[str]:
     found: list[str] = []
     for asked in _items(tool_input.get("questions")):
         question = _block(asked)
-        if declared_design(question) and not carries_rejection(question):
+        if declared_design(question) and carries_rejection(question) is False:
             text = question.get("question")
             found.append(f'"{question.get("header")}"'
                          + (f' ("{text}")' if isinstance(text, str) and text else ""))
@@ -534,9 +536,6 @@ def self_test() -> int:
                        configured=True)
     check("a rejection listed first rather than last", _refused(misplaced),
           json.dumps(misplaced))
-    no_options = answer(put(asked("Design", question="Which way?")), key=key, configured=True)
-    check("a declared design question offering nothing at all", _refused(no_options),
-          json.dumps(no_options))
     second = answer(put(asked("Scope", "Yes", "No", question="Include the docs?"),
                         asked("Design · reader", *proposals, question="Which reader?")),
                     key=key, configured=True)
@@ -561,6 +560,12 @@ def self_test() -> int:
                    question="Which architecture should the reader use?"))),
         ("a header that is not a string declares nothing", put(asked(7, *proposals))),
         ("a header opening with a longer word is not the kind", put(asked("Designer", "A", "B"))),
+        ("a design question whose options are no list cannot be read, so it goes through",
+         put({**asked("Design · x"), "options": '[{"label": "A"}, {"label": "B"}]'})),
+        ("a design question offering no option cannot be read, so it goes through",
+         put(asked("Design · x"))),
+        ("a design question whose last label is no string cannot be read, so it goes through",
+         put({**asked("Design · x"), "options": [{"label": "A"}, {"label": 7}]})),
     ):
         said = answer(payload, key=key, configured=True)
         check(label, said == {}, json.dumps(said))

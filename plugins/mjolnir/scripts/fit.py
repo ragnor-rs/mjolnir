@@ -487,7 +487,7 @@ def self_test() -> int:
                "options": [{"label": one} for one in reader.as_list(asked.get("options"))]}
         check_that("the question hook reads the fit ask as a design question carrying its "
                    "rejection", named_work.declared_design(put)
-                   and named_work.carries_rejection(put), f"{answer}")
+                   and named_work.carries_rejection(put) is True, f"{answer}")
         reshaped = check(verdict(verdict=RESHAPE, conflicts_with=None, would_change=None,
                                  change="file it as a revisit of ruling 51"), root, decided)
         check_that("a cited reshape holds and asks", reshaped["does"] == ASK, f"{reshaped}")
