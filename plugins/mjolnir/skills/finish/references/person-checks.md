@@ -21,7 +21,7 @@
   that order, before the check is put:
 
   ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide --tree <tree>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" start --tree <tree> --head <the change's head>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" form
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" check --file <the run record> --tree <tree>

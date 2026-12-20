@@ -15,6 +15,7 @@ try_it:
     services:
       name:     "<the service, as a person would call it>"
       address:  "<where it answers once the target is up>"
+      resolve:  "<the command that prints where it answers, for the tree in MJOLNIR_TREE>"
     steps:
       name:     "<the step, in a few words>"
       kind:     read | write | refusal | edge
@@ -47,8 +48,20 @@ observed.
 | key | what it states |
 |---|---|
 | `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
-| `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running |
+| `services` | each service the target stands up, by `name` and where it answers, so the ask says where the stack is running. Where it answers is `address` for a service answering at the same address for every tree, or `resolve` for one whose address depends on the tree: exactly one of the two |
 | `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name |
+
+⛔ **The addresses the ask carries are those of the stack started from the item's tree.** A service
+stating `resolve` is resolved by that command, run at the root of the tree the target was started
+from with the tree in `MJOLNIR_TREE`: the one line it prints within 10 seconds, exiting 0, is the
+address. An address the carrier cannot resolve for that tree is printed as not resolved, with why
+and what would resolve it, and never as a configured value standing for the tree's. It cannot be
+resolved where the command exits otherwise, runs out of time, or prints nothing or more than one
+line, where no tree is named, or where the target did not come up from the tree. A static address
+cannot name a tree: an address chosen when the tree is cut is known to no configuration. This was
+measured from 2026-12-19 to 2026-12-21 (#822). A project running one stack per tree stated its
+first tree's addresses, while its steps reached the item's tree's stack, and five questions in a
+row named addresses that served nothing or another tree.
 
 ⛔ **The target is one a session may stand up alone, from the item's tree, with a command that
 returns.** It is refused unless its entry states `not_live: true` and `invoke: command`. A live
@@ -161,10 +174,10 @@ the stop under `none` names the key and not `human_verification`.
 
 | subcommand | what it does |
 |---|---|
-| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is |
-| `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head |
+| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. With `--tree`, its services carry the addresses resolved for that tree |
+| `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head, and prints the addresses resolved for that tree |
 | `form` | prints the run record's format |
-| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked |
+| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked, naming the addresses resolved for its tree |
 
 `decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
 changes the wording of an answer and nothing that it holds.

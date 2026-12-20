@@ -13,8 +13,9 @@ before the check is put. Stopping the stack is § 10's teardown, which the relea
 runs, so this module stops nothing.
 
 Usage:
-    try_it.py decide                          whether a target is configured, and what
-                                              it is (exit 3 where none is)
+    try_it.py decide [--tree T]               whether a target is configured, and what
+                                              it is (exit 3 where none is), its services'
+                                              addresses resolved for tree T
     try_it.py start --tree T --head SHA       stand the target up from tree T, which is
                                               clean and at SHA, the change's head
     try_it.py form                            the run record's format and fields
@@ -59,6 +60,8 @@ FINISH = "finish"
 REVIEW = "review"
 ROLES: tuple[str, ...] = (FINISH, REVIEW)
 START_SECONDS = 900
+# How long a service's `resolve` may take to print its address for a tree (§ 53).
+RESOLVE_SECONDS = 10
 TAIL_LINES = 20
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
@@ -105,8 +108,67 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
-def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
-    """Whether a target is configured, and everything a run of it reads, worded for `role`."""
+def _resolve_one(service: reader.Block, tree: str | None, why_not: str | None) -> reader.Block:
+    """One service stating `resolve`, resolved for `tree`, or marked not resolved with why.
+
+    ⛔ The command runs at the root of the tree the target was started from, with the
+    tree in `MJOLNIR_TREE`, as § 10 runs `teardown` and `resource_up`, so a file the
+    tree keeps is found. Never the configured value in its place (§ 53, #822).
+    """
+    command = reader.as_text(service[reader.TRY_IT_SERVICE_RESOLVE])
+    out: reader.Block = {"name": service["name"], reader.TRY_IT_SERVICE_RESOLVE: command,
+                         "address": None}
+    resolves_once = (
+        f"it resolves once `{command}` prints the address on one line, exit 0, within "
+        f"{RESOLVE_SECONDS} seconds, for the tree in MJOLNIR_TREE"
+    )
+    if why_not is None and tree is None:
+        why_not = "no tree was named, so there is no tree to resolve it for"
+    if why_not is None and tree is not None:
+        try:
+            done = subprocess.run(
+                command, shell=True, cwd=tree, env={**os.environ, "MJOLNIR_TREE": tree},
+                capture_output=True, text=True, timeout=RESOLVE_SECONDS, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            why_not = f"`{command}` ran past {RESOLVE_SECONDS} seconds"
+        except OSError as error:
+            why_not = f"`{command}` could not be run: {error}"
+        else:
+            printed = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+            errors = done.stderr.strip().splitlines()
+            if done.returncode != 0:
+                why_not = f"`{command}` exited {done.returncode}" + (
+                    f": {errors[-1]}" if errors else "")
+            elif not printed:
+                why_not = f"`{command}` printed nothing"
+            elif len(printed) > 1:
+                why_not = f"`{command}` printed {len(printed)} lines, not one"
+            else:
+                out["address"] = printed[0]
+                return out
+    out["unresolved"] = f"{why_not}; {resolves_once}"
+    return out
+
+
+def services_for(
+    resolved: reader.Config, tree: str | None, why_not: str | None = None
+) -> list[reader.Value]:
+    """The configured services as the ask prints them for `tree`: a fixed `address` unchanged,
+    a `resolve` run in that tree, or marked not resolved with why (§ 53)."""
+    printed: list[reader.Value] = []
+    for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES)):
+        if reader.TRY_IT_SERVICE_RESOLVE in one:
+            printed.append(_resolve_one(one, tree, why_not))
+        else:
+            printed.append(dict(one))
+    return printed
+
+
+def decide(resolved: reader.Config, role: str = FINISH, tree: str | None = None) -> reader.Block:
+    """Whether a target is configured, and everything a run of it reads, worded for `role`.
+
+    Its services carry the addresses resolved for `tree`, where one is named (§ 53)."""
     target = resolved.get(reader.TRY_IT_TARGET)
     if not isinstance(target, str) or target == NONE:
         reason = (
@@ -124,7 +186,7 @@ def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
     return {
         "configured": True,
         "target": target,
-        "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
+        "services": services_for(resolved, os.path.realpath(tree) if tree else None),
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
         "reason": (
             f"`try_it.target` is `{target}`, so the reviewing role starts it from the item's "
@@ -291,7 +353,10 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
         "target": decided["target"],
         "head": head,
         **ran,
-        "services": decided["services"],
+        "services": services_for(
+            resolved, tree,
+            None if started else "the target did not come up from this tree",
+        ),
         "reason": reason,
     }
 
@@ -415,7 +480,11 @@ def _cell(value: reader.Value) -> str:
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
     steps = reader.as_blocks(record["steps"])
     not_run = [step for step in steps if step["ran"] is False]
-    where = [f"{one['name']}: {one['address']}" for one in reader.as_blocks(decided["services"])]
+    where = [
+        f"{one['name']}: {one['address']}" if one.get("address") is not None
+        else f"{one['name']}: NOT RESOLVED for this tree ({one.get('unresolved')})"
+        for one in reader.as_blocks(decided["services"])
+    ]
     lines = [
         f"### Try-it run at {head[:12]}",
         "",
@@ -524,7 +593,7 @@ def main(argv: list[str]) -> int:
     role = _arg(args, "role") or FINISH
     try:
         if command == "decide":
-            answer = decide(resolved, role)
+            answer = decide(resolved, role, tree)
             code = 0 if answer["configured"] else 3
         elif command == "start":
             answer = start(resolved, tree or "", head or "", role)
@@ -536,7 +605,7 @@ def main(argv: list[str]) -> int:
             except (OSError, ValueError) as error:
                 print(f"the record could not be read: {error}", file=sys.stderr)
                 return 2
-            answer = check(reader.as_value(loaded), decide(resolved), tree or "")
+            answer = check(reader.as_value(loaded), decide(resolved, tree=tree), tree or "")
             code = 0
     except TryItError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
@@ -588,7 +657,11 @@ def self_test() -> int:
             subprocess.run(["git", "-C", root, *args], check=True)
         with open(os.path.join(root, "app.txt"), "w", encoding="utf-8") as handle:
             handle.write("app\n")
-        subprocess.run(["git", "-C", root, "add", "app.txt"], check=True)
+        # The tree keeps the port its stack answers on in an ignored file, as a project
+        # running one stack per tree does, so writing it leaves the tree clean (#822).
+        with open(os.path.join(root, ".gitignore"), "w", encoding="utf-8") as handle:
+            handle.write("slot\n")
+        subprocess.run(["git", "-C", root, "add", "app.txt", ".gitignore"], check=True)
         subprocess.run(["git", "-C", root, "commit", "-q", "-m", "app"], check=True)
         head = tree_head(root)
         # The item's tree is a tree of its own, so a start that ran at the checkout instead
@@ -868,6 +941,92 @@ def self_test() -> int:
                    {READ, WRITE} <= set(step_kinds()), f"{step_kinds()}")
         check_that("the form names the format `check` reads",
                    "JSON" in reader.as_text(form()["format"]))
+
+        print("\nThe addresses the ask carries are the item tree's (§ 53, #822):")
+        with open(os.path.join(item, "slot"), "w", encoding="utf-8") as handle:
+            handle.write("8010\n")
+        fixed_address = "http://localhost:8000"
+        tree_address = "http://localhost:8010"
+
+        def per_tree(resolve: str, command: str | None = None) -> reader.Config:
+            def mutate(data: reader.Block) -> reader.Block:
+                return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                    target_over={"command": command or f"pwd > {marker}"},
+                    try_it_over={"services": [{"name": "api", "resolve": resolve}]},
+                )(data)
+            return _resolved(root, mutate)
+
+        tree_resolved = per_tree('printf "http://localhost:%s\\n" "$(cat slot)"')
+
+        def api_line(text: str) -> str:
+            return next((line for line in text.split("\n") if line.startswith("Running at:")), "")
+
+        def names_tree(services: reader.Value, question: str | None = None) -> bool:
+            """The api service, and the question's line, carry the tree's address alone."""
+            listed = reader.as_blocks(services)
+            ok = [one.get("address") for one in listed] == [tree_address]
+            if question is not None:
+                line = api_line(question)
+                ok = ok and f"api: {tree_address}" in line and fixed_address not in line
+            return ok
+
+        by_decide = decide(tree_resolved, tree=item)
+        by_start = start(tree_resolved, item, head)
+        by_check = check(record(), decide(tree_resolved, tree=item), item)
+        check_that("⛔ decide, start and check print the address resolved in the item's tree, "
+                   "never the one a fixed configuration states",
+                   names_tree(by_decide["services"]) and by_start["started"] is True
+                   and names_tree(by_start["services"])
+                   and names_tree(by_decide["services"], reader.as_text(by_check["question"])),
+                   f"{by_decide['services']}; {by_start['services']}; {by_check['question']}")
+        planted_list: list[reader.Value] = [{"name": "api", "address": fixed_address}]
+        planted_question = reader.as_text(by_check["question"]).replace(tree_address,
+                                                                       fixed_address)
+        check_that("and a services list, or a question, naming the configured address is caught",
+                   not names_tree(planted_list)
+                   and not names_tree(by_decide["services"], planted_question),
+                   planted_question)
+
+        marker_text = "api: NOT RESOLVED for this tree ("
+
+        def marked(services: reader.Value, question: str) -> bool:
+            """An unresolved address is no address, and the question marks it with why."""
+            listed = reader.as_blocks(services)
+            return (all(one.get("address") is None and one.get("unresolved") for one in listed)
+                    and marker_text in api_line(question)
+                    and "it resolves once" in api_line(question))
+
+        for name, unresolved, fragment in (
+            ("a resolve that exits nonzero", decide(per_tree("exit 3"), tree=item), "exited 3"),
+            ("a resolve that prints nothing", decide(per_tree("true"), tree=item),
+             "printed nothing"),
+            ("a resolve that prints two lines",
+             decide(per_tree("echo http://a; echo http://b"), tree=item), "printed 2 lines"),
+            ("a decide naming no tree", decide(tree_resolved), "no tree was named"),
+            ("a start that did not come up",
+             {**decide(tree_resolved),
+              "services": start(per_tree("cat slot", "exit 4"), item, head)["services"]},
+             "did not come up from this tree"),
+        ):
+            asked = reader.as_text(check(record(), unresolved, item)["question"])
+            check_that(f"⛔ {name} prints the address as not resolved, with why",
+                       marked(unresolved["services"], asked) and fragment in api_line(asked),
+                       api_line(asked))
+        bare = reader.as_text(check(record(), decide(per_tree("exit 3"), tree=item),
+                                    item)["question"])
+        bare_planted = bare.replace(api_line(bare), f"Running at: api: {fixed_address}.")
+        check_that("and a question printing a bare address for an unresolved service is caught",
+                   not marked([{"name": "api", "address": None, "unresolved": "x"}],
+                              bare_planted), bare_planted)
+        fixed_list: list[reader.Value] = [{"name": "api", "address": fixed_address}]
+        check_that("⛔ a fixed address is printed as today, byte for byte, whatever the tree",
+                   decide(on)["services"] == fixed_list
+                   and decide(on, tree=item)["services"] == fixed_list
+                   and start(on, item, head)["services"] == fixed_list
+                   and api_line(reader.as_text(check(record(), decide(on, tree=item),
+                                                     item)["question"]))
+                   == f"Running at: api: {fixed_address}.",
+                   f"{decide(on, tree=item)['services']}")
 
         print("\nThe exit a role reads:")
         unconfigured: list[tuple[str, Callable[[], reader.Block]]] = [

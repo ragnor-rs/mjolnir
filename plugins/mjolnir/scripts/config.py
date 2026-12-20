@@ -5810,6 +5810,9 @@ TRY_IT_SERVICES = f"{TRY_IT_KEY}.services"
 TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
 TRY_IT_NONE = "none"
 TRY_IT_SERVICE_KEYS = ("name", "address")
+# A service whose address depends on the tree states the command that prints it for that
+# tree instead of `address`: exactly one of the two (§ 53, #822).
+TRY_IT_SERVICE_RESOLVE = "resolve"
 TRY_IT_STEP_KEYS = ("name", "kind", "command", "expected")
 # § 58's batch QA facet: whether a person is asked to QA landed work as a batch,
 # where landings are counted from, and what closes one.
@@ -10471,7 +10474,7 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
             f"is {services!r}; under a target it lists each service the target stands up, "
             "with the address it answers on, so the ask says where the stack runs (§ 53).",
         )
-    _try_it_entries(services, TRY_IT_SERVICES, TRY_IT_SERVICE_KEYS, None)
+    _try_it_services(services)
     steps = _absent_as(_get(data, TRY_IT_STEPS), [])
     if not isinstance(steps, list):
         raise ConfigError(
@@ -10527,6 +10530,45 @@ def _validate_qa_batch(data: Block) -> None:
             f"nor `{QA_BATCH_BOUND}` states a label, a size or a count, so landed work would "
             "accumulate and nobody would ever be asked (§ 58).",
         )
+
+
+def _try_it_services(services: list[Value]) -> None:
+    """Each service: a `name`, and exactly one of `address` and `resolve` (§ 53, #822).
+
+    ⛔ Both stated is two sources for one address, and neither is a service the ask
+    cannot say where to open. Neither is refused at `address`, the key a project
+    whose addresses are the same for every tree states.
+    """
+    seen: set[str] = set()
+    keys = (*TRY_IT_SERVICE_KEYS, TRY_IT_SERVICE_RESOLVE)
+    for index, entry in enumerate(services):
+        at = f"{TRY_IT_SERVICES}[{index}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(at, f"must be a mapping of {', '.join(keys)} (§ 53).")
+        for key in entry:
+            if key not in keys:
+                raise ConfigError(
+                    f"{at}.{key}",
+                    f"is not a key of this entry; it carries {', '.join(keys)} (§ 53).",
+                )
+        if "address" in entry and TRY_IT_SERVICE_RESOLVE in entry:
+            raise ConfigError(
+                f"{at}.{TRY_IT_SERVICE_RESOLVE}",
+                "is stated beside `address`, two sources for one address: a service states "
+                "`address` where it answers at the same address for every tree, or `resolve` "
+                "where its address depends on the tree, never both (§ 53).",
+            )
+        stated = TRY_IT_SERVICE_RESOLVE if TRY_IT_SERVICE_RESOLVE in entry else "address"
+        for key in ("name", stated):
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{at}.{key}", f"is {value!r}; it is required text (§ 53).")
+        name = as_text(entry["name"])
+        if name in seen:
+            raise ConfigError(
+                f"{at}.name", f"repeats {name!r}; a name answers for one entry (§ 53)."
+            )
+        seen.add(name)
 
 
 def _try_it_entries(
@@ -22770,6 +22812,13 @@ def self_test() -> int:
     green_refused = _refused(_with_try_it(human=False)(_a_valid_example()))
     check("⛔ a target serving only the review, beside no human_verification check, loads",
           green_refused is None, f"refused {green_refused!r}")
+    # A service whose address depends on the tree states `resolve` in place of `address`
+    # (#822), and a block mixing the two kinds of service loads.
+    green_refused = _refused(_with_try_it(try_it_over={"services": [
+        {"name": "api", "resolve": "echo http://localhost:$(cat .port)"},
+        {"name": "web", "address": "http://localhost:3000"}]})(_a_valid_example()))
+    check("⛔ a try-it service stating `resolve` in place of `address` loads",
+          green_refused is None, f"refused {green_refused!r}")
     # And § 5's `clears_at` from the green side (#748): a bar every list maps loads.
     stated_bar = copy.deepcopy(_a_valid_example())
     stated_bar["readiness"] = [{"check": BLOCKERS_CHECK, CLEARS_AT_KEY: "terminal",
@@ -27533,6 +27582,17 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _with_try_it(try_it_over={"services": []})),
         ("a try-it service with no address", f"{TRY_IT_SERVICES}[0].address",
          _with_try_it(try_it_over={"services": [{"name": "api"}]})),
+        ("a try-it service stating both an address and a resolve",
+         f"{TRY_IT_SERVICES}[0].{TRY_IT_SERVICE_RESOLVE}",
+         _with_try_it(try_it_over={"services": [
+             {"name": "api", "address": "http://localhost:8000", "resolve": "cat .port"}]})),
+        ("a try-it service whose resolve is empty",
+         f"{TRY_IT_SERVICES}[0].{TRY_IT_SERVICE_RESOLVE}",
+         _with_try_it(try_it_over={"services": [{"name": "api", "resolve": " "}]})),
+        ("a try-it service named twice", f"{TRY_IT_SERVICES}[1].name",
+         _with_try_it(try_it_over={"services": [
+             {"name": "api", "address": "http://localhost:8000"},
+             {"name": "api", "resolve": "cat .port"}]})),
         ("a try-it step of a kind outside the alternation", f"{TRY_IT_STEPS}[0].kind",
          _with_try_it(try_it_over={"steps": [{"name": "a", "kind": "look", "command": "c",
                                               "expected": "e"}]})),
