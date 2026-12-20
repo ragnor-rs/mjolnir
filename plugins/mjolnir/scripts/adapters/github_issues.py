@@ -1191,7 +1191,7 @@ def grouping_items(value: str, *, grouping: Block) -> Block:
         "--milestone", str(held["title"]),
         "--state", "all",
         "--limit", str(MILESTONE_LIMIT),
-        "--json", "number,title,state,stateReason,labels,updatedAt,url",
+        "--json", "number,title,state,stateReason,labels,assignees,updatedAt,url",
     ]))
     return {
         "grouping": (grouping or {}).get("name"),

@@ -455,10 +455,22 @@ merge:
 # § 57 at its defaults, written out so a reader sees each was considered: items and specifications
 # are composed on the `opus` model family at `high` (the filing role drafts in an agent
 # dispatched at that level wherever the session falls short, asking first where the dispatch
-# names a family above the session's), and every other role and every shipped agent runs at the
-# session's own level.
+# names a family above the session's), each shipped agent runs at its default row, and every
+# other role runs at the session's own level.
 levels:
   composing:
     model: opus
     effort: high
-  stated: []
+  stated:
+    - agent: critic
+      model: opus
+      effort: medium
+    - agent: researcher
+      model: sonnet
+      effort: medium
+    - agent: test-writer
+      model: opus
+      effort: high
+    - agent: web-reader
+      model: sonnet
+      effort: medium

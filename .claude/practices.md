@@ -213,6 +213,14 @@ SubagentStop and hands back path, digest and counts; no agent gains a write tool
 
 Looked up at: https://www.anthropic.com/research/multi-agent-research-system
 
+## A subagent runs on the session's model unless its call states one, so each agent's level is set
+
+issue 794: levels.py AGENT_DEFAULTS and § 57's agent rows, passed on every dispatch and written out
+by setup (critic opus/medium, researcher sonnet/medium, test writer opus/high, web reader
+sonnet/medium)
+
+Looked up at: https://code.claude.com/docs/en/sub-agents
+
 ## An option rejecting every proposal is listed last, once, and worded for its question
 
 issue 780: a design question's rejection option, a listed option and never the tool's free-text

@@ -2190,7 +2190,8 @@ ANSWERED_BY: dict[str, Answer] = {
     "levels.stated.role": ask(
         "Should any other role, or any agent the toolkit ships, run at a model or an "
         "effort of its own, higher or lower than the session's? Each entry names one "
-        "role or one agent and the level. Unstated, each runs at the session's (§ 57).",
+        "role or one agent and the level. Unstated, a role runs at the session's and "
+        "each shipped agent at its default row, which the proposal writes out (§ 57).",
     ),
     "levels.stated.agent": skip(
         "Asked with `levels.stated.role`: an entry names a role or an agent.",
@@ -5101,6 +5102,46 @@ def _with_type_check_done(done: Value) -> list[Value]:
     return [*entries[:at], check, *entries[at:]]
 
 
+AGENT_ROWS_BECAUSE = "§ 57 gives each shipped agent a default row, written out as a value"
+
+
+def _agent_rows(proposal: Block, sources: dict[str, tuple[str, str]]) -> list[Tagged]:
+    """§ 57's agent rows written into `levels.stated`, one entry per shipped agent, both halves.
+
+    ⛔ A level left to the row would read as an absence in the file, so every shipped agent is
+    given an entry carrying its model and its effort, and a half an entry already states is kept
+    while the half it leaves out is filled from the row. The rows are `levels.py`'s, never spelled
+    here. Called only for a project with no configuration yet: a configured project's file is its
+    own, the blocks it leaves out included, so proposing over it changes nothing it did not state.
+    """
+    import levels as levels_carrier
+
+    stated = _at(proposal, config.LEVELS_STATED)
+    entries: list[Block] = [
+        config.as_block(_copied(one)) for one in (stated if isinstance(stated, list) else [])
+        if isinstance(one, dict)
+    ]
+    added: list[Tagged] = []
+    for name, (model, effort) in levels_carrier.AGENT_DEFAULTS.items():
+        entry = next((one for one in entries if one.get("agent") == name), None)
+        if entry is None:
+            entry = {"agent": name}
+            entries.append(entry)
+        filled = False
+        for half, value in (("model", model), ("effort", effort)):
+            if entry.get(half) is None:
+                entry[half] = value
+                filled = True
+        if filled:
+            added.append({"key": f"{config.LEVELS_STATED}.{name}", "value": _copied(entry),
+                          "source": FROM_DEFAULT, "because": AGENT_ROWS_BECAUSE})
+    if added:
+        written: list[Value] = [*entries]
+        _put(proposal, config.LEVELS_STATED, written)
+        sources.setdefault(config.LEVELS_STATED, (FROM_DEFAULT, AGENT_ROWS_BECAUSE))
+    return added
+
+
 def propose(
     skills_root: str, answers: Block | None = None, *,
     search_root: str | None = None, sibling: str | None = None,
@@ -5347,6 +5388,8 @@ def propose(
                 "key": at, "value": one["default"], "source": FROM_DEFAULT,
                 "because": f"§ {one['section']} marks it the default",
             })
+    if not configured:
+        defaults += _agent_rows(proposal, sources)
 
     backdrop = _backdrop(proposal)
     refused, owed, said, walked = _walk(
@@ -7566,6 +7609,30 @@ def self_test() -> int:
     check("the count is still decisions and not keys",
           proposed_bare["decisions"] * 3 < proposed_bare["keys_behind_them"] and proposed_bare["decisions"] < 60,
           f"{proposed_bare['decisions']} decision(s), {proposed_bare['keys_behind_them']} key(s)")
+    import levels as levels_carrier
+
+    def carries_agent_rows(block: Block) -> bool:
+        entries = config.as_blocks(_at(block, config.LEVELS_STATED))
+        rows = {config.as_text(one.get("agent")): (one.get("model"), one.get("effort"))
+                for one in entries if one.get("agent") is not None}
+        return rows == dict(levels_carrier.AGENT_DEFAULTS)
+
+    stripped = _copied(proposed_bare["proposal"])
+    _put(config.as_block(stripped), config.LEVELS_STATED, [{"agent": "critic", "effort": "medium"}])
+    check("planted: a proposal carrying a shipped agent's level as an absence is caught",
+          not carries_agent_rows(config.as_block(stripped)),
+          "the agent-row check held a proposal with three rows missing and a half left out")
+    import yaml
+
+    with config.open_surface(config.surface_for(lone_project)) as handle:
+        rendered_rows: Value = yaml.safe_load(render(handle.read(), proposed_bare["proposal"]))
+    check("a proposal for an unconfigured project, and the file its write renders, carry each "
+          "shipped agent's § 57 row with both halves written",
+          carries_agent_rows(proposed_bare["proposal"])
+          and carries_agent_rows(config.as_block(rendered_rows))
+          and all(each["source"] == FROM_DEFAULT for each in proposed_bare["defaults"]
+                  if each["key"].startswith(config.LEVELS_STATED)),
+          f"proposed {_at(proposed_bare['proposal'], config.LEVELS_STATED)!r}")
     defaulted_keys = {each["key"] for each in proposed_bare["defaults"]}
     check("a key the surface marks a default for is proposed once, in the defaults",
           {"merge.mode", "orchestration.item", "day_log.round_to"} <= defaulted_keys

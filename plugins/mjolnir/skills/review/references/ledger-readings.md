@@ -17,7 +17,10 @@
    A criterion no reading can establish is stood uncovered with the reason, and never left blank:
    `qa.py uncover --item <the item> --criterion <id> --reason <why> --root <work-root>`.
 2. **Dispatch `mjolnir:critic` in its `qa` use**, handed the criteria from `ledger.py read`, the
-   bundle from `qa.py read`, and the head. Write the id the harness returned for the dispatch into
+   bundle from `qa.py read`, and the head. ⛔ The dispatch carries the arguments
+   `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
+   first, and each `unapplied` and `report` line goes in the reply
+   ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). Write the id the harness returned for the dispatch into
    its findings as `agent`
    ([`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)), as it came
    back: a merge policy reads it against the harness's own record of that critic ending

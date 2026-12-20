@@ -2235,6 +2235,7 @@ documents:
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
@@ -2389,7 +2390,8 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
-      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
+      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
+                 "plugins/mjolnir/config/schema/15-s12-ordering.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/decide-stop.md"
       may_name: []
@@ -3484,17 +3486,27 @@ merge:
 
 # § 57: items and specifications are composed on the `opus` model family at `high` (the filing
 # role drafts in an agent dispatched at that level wherever the session falls short, asking first
-# where the dispatch names a family above the session's). The web reader is lowered to `sonnet`
-# at `medium`: it searches the web and returns sourced findings for the questions its brief names,
-# well-specified tool use the model maker's guidance puts at medium on that family. What it finds
-# reaches a design only through the role that dispatched it, which reads the findings and writes
-# the practice note and the plan at its own level. Every other role and every other shipped agent
-# runs at the session's own level.
+# where the dispatch names a family above the session's). Each shipped agent's level is stated
+# here as a value, as setup writes one out, and these entries take precedence over § 57's rows:
+# the critic and the test writer on `opus`, at `medium` and `high`. The researcher and the web reader are lowered to
+# `sonnet` at `medium`: they read and return sourced findings for the questions their brief names,
+# and what they find reaches a design only through the role that dispatched them, which writes
+# the practice note and the plan at its own level. Every other role runs at the session's own
+# level.
 levels:
   composing:
     model: opus
     effort: high
   stated:
+    - agent: critic
+      model: opus
+      effort: medium
+    - agent: researcher
+      model: sonnet
+      effort: medium
+    - agent: test-writer
+      model: opus
+      effort: high
     - agent: web-reader
       model: sonnet
       effort: medium

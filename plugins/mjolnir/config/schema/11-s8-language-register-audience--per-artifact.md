@@ -13,9 +13,10 @@ language:
     work_item:       { language: ru, register: business,  audience: "…", exempt: [plan] }
 ```
 
-One project writes its cards in one language and its repository in another, split by audience; its
-branch slug must be a **translation** of the item title, never a transliteration — what that costs a
-claim is [§ 10 → The branch name a claim is taken on](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on).
+One project writes its cards in one language and its repository in another, split by audience; a
+branch slug there would have to be a **translation** of the item title, never a transliteration, and
+two sessions translate one title two ways, so its branch names carry the item's number alone —
+[§ 10 → The branch name a claim is taken on](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on).
 Another writes the day log in a technical register for itself where a third writes it in a business
 register for someone outside the build. These are three settings, not one.
 
