@@ -974,8 +974,7 @@ def rejected_options(record: dict[str, object]) -> list[str]:
     """Every option the person rejected, in every round, as worded when it was rejected."""
     found: list[str] = []
     for entry in _rounds(record):
-        listed = entry.get("rejected")
-        for one in listed if isinstance(listed, list) else []:
+        for one in _items(entry.get("rejected")):
             option = _block(one).get("option")
             if isinstance(option, str):
                 found.append(option)
@@ -989,11 +988,12 @@ def reject(directory: str, text: str, now: float | None = None) -> dict[str, obj
     except ValueError as error:
         raise ResearchError(f"the rejection is not JSON ({error}) ({CITATION}).") from error
     given = _block(loaded)
-    question, options, reason = given.get("question"), given.get("options"), given.get("reason")
+    question, reason = given.get("question"), given.get("reason")
+    listed = _items(given.get("options"))
+    options = [one for one in listed if isinstance(one, str) and one.strip()]
     if not isinstance(question, str) or not question.strip():
         raise ResearchError(f"the rejection names no question ({CITATION} → A deeper round).")
-    if not isinstance(options, list) or not options \
-            or not all(isinstance(one, str) and one.strip() for one in options):
+    if not options or len(options) != len(listed):
         raise ResearchError(f"the rejection names no option it turned down ({CITATION} → A "
                             f"deeper round).")
     if reason is not None and not isinstance(reason, str):
@@ -1015,12 +1015,39 @@ def reject(directory: str, text: str, now: float | None = None) -> dict[str, obj
             "path": os.path.join(directory, FILES[REJECTED])}
 
 
-def outcome(directory: str, text: str, research: str | None) -> dict[str, object]:
+def _since(path: str, since: float) -> bool:
+    """Whether `path` exists and was written at or after `since`."""
+    return os.path.exists(path) and os.path.getmtime(path) >= since
+
+
+def _round_reports(handbacks: str | None, since: float) -> str | None:
+    """What the workers' reports kept since `since` say, normalised, or None where none is kept."""
+    if handbacks is None:
+        return None
+    found: list[str] = []
+    with contextlib.suppress(OSError):
+        for name in sorted(os.listdir(handbacks)):
+            path = os.path.join(handbacks, name)
+            if name.endswith(".json") and not name.endswith(".record.json") \
+                    and _since(path, since):
+                found.append(_read_text(path))
+    return normalised("\n".join(found)) if found else None
+
+
+def _phrase_in(phrase: str, text: str) -> bool:
+    """Whether the normalised `phrase` stands in the normalised `text` as whole words."""
+    return re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", text) is not None
+
+
+def outcome(directory: str, text: str, research: str | None,
+            handbacks: str | None = None) -> dict[str, object]:
     """Hold a deeper round's outcome to the rejected set, and keep it on the round.
 
-    `research` is the research document this round kept, where the role keeps one, and None where
-    it asks before any item's research exists: an option's finding is then held to naming where it
-    was read rather than to a document.
+    `research` is the research document this round kept, where the role keeps one: the round
+    then holds only once a `mode: deeper` plan and the research were kept after the rejection, and
+    each option's finding is held to that research. Where the role asks before any item's research
+    exists, `research` is None and `handbacks` is where the workers' reports are kept: the round
+    holds only once a report was kept after the rejection, and each finding is held to those.
     """
     try:
         loaded: object = json.loads(text)
@@ -1034,50 +1061,57 @@ def outcome(directory: str, text: str, research: str | None) -> dict[str, object
                             f"person's choice of the option rejecting every proposal ({CITATION} "
                             f"→ A deeper round).")
     current = rounds[-1]
+    at = current.get("at")
+    since = float(at) if isinstance(at, (int, float)) else float("inf")
+    if research is not None:
+        plan_path = os.path.join(directory, FILES["plan"])
+        mode = _block(json.loads(_read_text(plan_path))).get("mode") \
+            if os.path.exists(plan_path) else None
+        if mode != DEEPER or not _since(plan_path, since):
+            raise ResearchError(f"no `mode: {DEEPER}` plan was kept after this round's rejection, "
+                                f"so no deeper round ran ({CITATION} → A deeper round).")
+        if not _since(research, since):
+            raise ResearchError(f"the research was kept before this round's rejection, so the "
+                                f"round's findings are not in it ({CITATION} → A deeper round).")
+        body: str | None = normalised(_read_text(research))
+    else:
+        body = _round_reports(handbacks, since)
+        if body is None:
+            raise ResearchError(f"no worker's report was kept after this round's rejection, so no "
+                                f"deeper round ran ({CITATION} → A deeper round).")
     turned_down = {normalised(option): option for option in rejected_options(record)}
-    options, dead_end = given.get("options"), given.get("dead_end")
+    options, dead_end = _items(given.get("options")), given.get("dead_end")
     if options and dead_end:
         raise ResearchError(f"the outcome both offers options and names a dead end; it is one of "
                             f"the two ({CITATION} → A deeper round).")
     if not options and not dead_end:
         raise ResearchError(f"the outcome offers no option outside the rejected set and names no "
                             f"dead end ({CITATION} → A deeper round).")
-    if options:
-        if not isinstance(options, list):
-            raise ResearchError(f"the outcome's options are not a list ({CITATION}).")
-        since = current.get("at")
-        if research is not None and isinstance(since, (int, float)) \
-                and os.path.exists(research) and os.path.getmtime(research) < since:
-            raise ResearchError(f"the research was kept before this round's rejection, so no "
-                                f"option can cite what this round found ({CITATION} → A deeper "
-                                f"round).")
-        body = normalised(_read_text(research)) if research is not None \
-            and os.path.exists(research) else None
-        for entry in options:
-            one = _block(entry)
-            option, finding = one.get("option"), _block(one.get("finding"))
-            if not isinstance(option, str) or not option.strip():
-                raise ResearchError(f"an option of the outcome carries no text ({CITATION}).")
-            if normalised(option) in turned_down:
-                raise ResearchError(f"the option {option!r} is the rejected "
-                                    f"{turned_down[normalised(option)]!r} again: a round never "
-                                    f"offers a rejected option, reworded or not ({CITATION} → A "
-                                    f"deeper round).")
-            what, where = finding.get("what"), finding.get("where")
-            if not isinstance(what, str) or not what.strip() \
-                    or not isinstance(where, str) or not where.strip():
-                raise ResearchError(f"the option {option!r} cites no finding from this round's "
-                                    f"research: each new option names what was found and where "
-                                    f"({CITATION} → A deeper round).")
-            if research is not None and (body is None or normalised(where) not in body):
-                raise ResearchError(f"the option {option!r} cites {where!r}, which this round's "
-                                    f"kept research does not name ({CITATION} → A deeper "
-                                    f"round).")
-    else:
+    for entry in options:
+        one = _block(entry)
+        option, finding = one.get("option"), _block(one.get("finding"))
+        if not isinstance(option, str) or not option.strip():
+            raise ResearchError(f"an option of the outcome carries no text ({CITATION}).")
+        if normalised(option) in turned_down:
+            raise ResearchError(f"the option {option!r} is the rejected "
+                                f"{turned_down[normalised(option)]!r} again: a round never "
+                                f"offers a rejected option, reworded or not ({CITATION} → A "
+                                f"deeper round).")
+        what, where = finding.get("what"), finding.get("where")
+        if not isinstance(what, str) or not what.strip() \
+                or not isinstance(where, str) or not where.strip():
+            raise ResearchError(f"the option {option!r} cites no finding from this round's "
+                                f"research: each new option names what was found and where "
+                                f"({CITATION} → A deeper round).")
+        if normalised(where) not in body:
+            raise ResearchError(f"the option {option!r} cites {where!r}, which nothing this round "
+                                f"kept names ({CITATION} → A deeper round).")
+    if not options:
         end = _block(dead_end)
-        searched, question = end.get("searched"), end.get("question")
-        if not isinstance(searched, list) or not searched \
-                or not all(isinstance(one, str) and one.strip() for one in searched):
+        listed = _items(end.get("searched"))
+        searched = [one for one in listed if isinstance(one, str) and one.strip()]
+        question = end.get("question")
+        if not searched or len(searched) != len(listed):
             raise ResearchError(f"the dead end names no search it ran: an honest dead end says "
                                 f"what was read — files, tracker queries, web questions "
                                 f"({CITATION} → A deeper round).")
@@ -1085,7 +1119,7 @@ def outcome(directory: str, text: str, research: str | None) -> dict[str, object
             raise ResearchError(f"the dead end puts no question asking the person for the "
                                 f"direction it is missing ({CITATION} → A deeper round).")
         asked = normalised(question)
-        offered = [option for key, option in turned_down.items() if key in asked]
+        offered = [option for key, option in turned_down.items() if _phrase_in(key, asked)]
         if offered:
             raise ResearchError(f"the dead end's question offers the rejected {offered[0]!r} "
                                 f"again ({CITATION} → A deeper round).")
@@ -1229,7 +1263,15 @@ def main(argv: list[str]) -> int:
             elif chosen == "outcome":
                 research = os.path.join(directory, FILES["research"]) \
                     if item_given is not None else None
-                _print(outcome(directory, _read_text(_arg(args, "file") or ""), research))
+                import handback  # noqa: PLC0415 -- where a worker's report is kept
+
+                try:
+                    kept_in, repository = handback.store_of(root)
+                    reports: str | None = os.path.join(kept_in, handback.SUBDIR, repository)
+                except Exception:  # noqa: BLE001 -- an unresolved store keeps no report
+                    reports = None
+                _print(outcome(directory, _read_text(_arg(args, "file") or ""), research,
+                               reports))
             elif chosen == "answer":
                 _print(keep_answer(directory, _arg(args, "option") or ""))
             else:
@@ -1687,7 +1729,7 @@ def self_test() -> int:
                    read(directory, root, "7").get("holds") is True)
 
         # --- a deeper round, and the rejected-set record ---
-        quiet: dict[str, object] = {"orchestration": {"research": "none"}}
+        quiet: reader.Block = {"orchestration": {"research": "none"}}
         deeper = decide(quiet, [], "implement", None, False, deeper=True)
         slices = [_block(one).get("slice") for one in _items(deeper.get("workers"))]
         check_that("a deeper round under `none` runs workers: code readers, the tracker and the web",
@@ -1702,8 +1744,9 @@ def self_test() -> int:
                    str(filing))
         ok, detail = refused(lambda: decide(quiet, [], "file", None, False), "only a deeper round")
         check_that("the filing role's point runs nothing but a deeper round", ok, detail)
-        briefs = [{"id": f"w{index}", "slice": name, "objective": "o", "boundaries": "b",
-                   "output": "f"} for index, name in enumerate(("code", "tracker", "web"), 1)]
+        briefs: list[dict[str, object]] = [
+            {"id": f"w{index}", "slice": name, "objective": "o", "boundaries": "b", "output": "f"}
+            for index, name in enumerate(("code", "tracker", "web"), 1)]
         deep_plan: dict[str, object] = {**_plan("7", briefs), "mode": DEEPER, "tree": root}
         planted_idle: dict[str, object] = {**deep_plan, "workers": []}
         ok, detail = refused(_writer(directory, root, json.dumps(planted_idle)),
@@ -1714,10 +1757,11 @@ def self_test() -> int:
         check_that("⛔ planted: a deeper round's plan with no web slice is refused", ok, detail)
         record_dir = os.path.join(where, "record")
         os.makedirs(record_dir)
-        first = json.dumps({"question": "Which store?", "options": ["Keep it in the tree",
-                                                                    "Keep it in memory"],
-                            "reason": "both lose it"})
-        reject(record_dir, first, now=1.0)
+        first_given: dict[str, object] = {
+            "question": "Which store?", "options": ["Keep it in the tree", "Keep it in memory"],
+            "reason": "both lose it"}
+        first = json.dumps(first_given)
+        reject(record_dir, first)
         ok, detail = refused(lambda: reject(record_dir, first), "outcome is not kept")
         check_that("a second rejection before the round's outcome is kept is refused", ok, detail)
         write(directory, root, "7", "plan", json.dumps(window))
@@ -1734,9 +1778,28 @@ def self_test() -> int:
                    survived.get("rejected") == ["Keep it in the tree", "Keep it in memory"]
                    and survived.get("awaits") == "outcome", str(survived))
         research_path = os.path.join(record_dir, "research.md")
+        plan_path = os.path.join(record_dir, FILES["plan"])
+        found = "w1 found the store under `scripts/config.py:40` and nothing else\n"
+        good: dict[str, object] = {"options": [
+            {"option": "Keep it in the store",
+             "finding": {"what": "the store", "where": "scripts/config.py:40"}}]}
+        for name, plan_mode, research_text in (
+                ("an outcome with no deeper plan kept since the rejection", "none", found),):
+            with open(plan_path, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps({"mode": plan_mode}))
+            with open(research_path, "w", encoding="utf-8") as handle:
+                handle.write(research_text)
+            ok, detail = refused(_outcome_of(record_dir, good, research_path), "no `mode: deeper`")
+            check_that(f"⛔ planted: {name} is refused", ok, detail)
+        with open(plan_path, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"mode": DEEPER}))
+        stale = os.path.getmtime(plan_path) - 60
+        os.utime(research_path, (stale, stale))
+        ok, detail = refused(_outcome_of(record_dir, good, research_path), "kept before")
+        check_that("⛔ planted: research kept before the rejection is refused", ok, detail)
         with open(research_path, "w", encoding="utf-8") as handle:
-            handle.write("w1 found the store under `scripts/config.py:40` and nothing else\n")
-        outcomes = {
+            handle.write(found)
+        outcomes: dict[str, tuple[dict[str, object], str]] = {
             "an outcome with no option and no dead end": ({}, "no option outside"),
             "a rejected option again, case and spacing changed": (
                 {"options": [{"option": "keep  it IN the tree",
@@ -1747,7 +1810,7 @@ def self_test() -> int:
             "an option citing a finding this round's research does not name": (
                 {"options": [{"option": "Keep it in the store",
                               "finding": {"what": "x", "where": "elsewhere.py:1"}}]},
-                "does not name"),
+                "nothing this round kept"),
             "a dead end naming no search": ({"dead_end": {"searched": [], "question": "Which?"}},
                                             "names no search"),
             "a dead end whose question offers a rejected option": (
@@ -1755,18 +1818,22 @@ def self_test() -> int:
                               "Should it Keep it in memory after all?"}}, "offers the rejected"),
         }
         for name, (given, fragment) in outcomes.items():
-            ok, detail = refused(lambda given=given: outcome(record_dir, json.dumps(given),
-                                                             research_path), fragment)
+            ok, detail = refused(_outcome_of(record_dir, given, research_path), fragment)
             check_that(f"⛔ planted: {name} is refused", ok, detail)
-        dead = {"dead_end": {"searched": ["scripts/config.py", "tracker: 'store'"],
-                             "question": "Which direction is missing?"}}
+        dead: dict[str, object] = {"dead_end": {
+            "searched": ["scripts/config.py", "tracker: 'store'"],
+            "question": "Should it keep it in memoryless mode, or which direction is missing?"}}
         kept_dead = outcome(record_dir, json.dumps(dead), research_path)
-        check_that("a dead end naming its searches is admitted", kept_dead.get("ends") == "dead_end",
+        check_that("a dead end naming its searches, its question carrying a rejected option's "
+                   "words only inside others, is admitted", kept_dead.get("ends") == "dead_end",
                    str(kept_dead))
-        reject(record_dir, json.dumps({"question": "Which?", "options": ["A third way"],
-                                       "reason": None}), now=1.0)
-        good = {"options": [{"option": "Keep it in the store",
-                             "finding": {"what": "the store", "where": "scripts/config.py:40"}}]}
+        second_given: dict[str, object] = {"question": "Which?", "options": ["A third way"],
+                                           "reason": None}
+        reject(record_dir, json.dumps(second_given))
+        with open(plan_path, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"mode": DEEPER}))
+        with open(research_path, "w", encoding="utf-8") as handle:
+            handle.write(found)
         kept_good = outcome(record_dir, json.dumps(good), research_path)
         check_that("an option outside the rejected set citing this round's finding is admitted",
                    kept_good.get("ends") == "options", str(kept_good))
@@ -1776,13 +1843,33 @@ def self_test() -> int:
         check_that("a record kept against the role and the session reads back for the next question",
                    rejected_read(session_dir(where, root, "file", "s-1")).get("rejected")
                    == ["Keep it in the tree", "Keep it in memory"])
-        ok, detail = refused(lambda: outcome(session_store, json.dumps(
-            {"options": [{"option": "In the store", "finding": {"what": "x"}}]}), None),
-                             "cites no finding")
-        check_that("⛔ planted: a session-scope option naming no source is refused", ok, detail)
+        reports = os.path.join(where, "handbacks")
+        os.makedirs(reports)
+        ok, detail = refused(_outcome_of(session_store, good, None, reports),
+                             "no worker's report")
+        check_that("⛔ planted: a session-scope outcome with no worker's report since the "
+                   "rejection is refused", ok, detail)
+        with open(os.path.join(reports, "a1.json"), "w", encoding="utf-8") as handle:
+            handle.write(json.dumps({"worker": "w1", "findings": [
+                {"what": "the store", "where": "scripts/config.py:40"}]}))
+        sourceless: dict[str, object] = {"options": [
+            {"option": "In the store", "finding": {"what": "remembered", "where": "?"}}]}
+        ok, detail = refused(_outcome_of(session_store, sourceless, None, reports),
+                             "nothing this round kept")
+        check_that("⛔ planted: a session-scope option citing a source no report names is refused",
+                   ok, detail)
+        kept_session = outcome(session_store, json.dumps(good), None, reports)
+        check_that("a session-scope option citing a worker's report is admitted",
+                   kept_session.get("ends") == "options", str(kept_session))
 
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
+
+
+def _outcome_of(directory: str, given: dict[str, object], research: str | None,
+                handbacks: str | None = None) -> Callable[[], object]:
+    """An outcome for the suite to hand `refused`, bound now rather than when it runs."""
+    return lambda: outcome(directory, json.dumps(given), research, handbacks)
 
 
 def _writer(directory: str, root: str, text: str) -> Callable[[], object]:

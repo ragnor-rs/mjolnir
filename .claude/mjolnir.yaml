@@ -1747,6 +1747,7 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
         - "plugins/mjolnir/skills/file-work-item/references/duplicate.md"
         - "plugins/mjolnir/skills/file-work-item/references/exempt.md"
+        - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
         - "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
         - "plugins/mjolnir/skills/file-work-item/references/grouping.md"
         - "plugins/mjolnir/skills/file-work-item/references/levels.md"
@@ -1794,8 +1795,14 @@ documents:
     - document: "plugins/mjolnir/skills/file-work-item/references/exempt.md"
       may_name: ["plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
+      may_name: ["plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
-      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md", "plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md"
+        - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/grouping.md"
       may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]
@@ -1810,7 +1817,10 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/open-questions.md"
-      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md", "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
+        - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/parent.md"
       may_name: []
@@ -2060,6 +2070,7 @@ documents:
         - "plugins/mjolnir/skills/implement/references/approach.md"
         - "plugins/mjolnir/skills/implement/references/built-finding.md"
         - "plugins/mjolnir/skills/implement/references/correction.md"
+        - "plugins/mjolnir/skills/implement/references/deeper-round.md"
         - "plugins/mjolnir/skills/implement/references/kept-design.md"
         - "plugins/mjolnir/skills/implement/references/ledger.md"
         - "plugins/mjolnir/skills/implement/references/levels.md"
@@ -2093,6 +2104,11 @@ documents:
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/deeper-round.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/skills/implement/references/research-workers.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
@@ -2339,6 +2355,7 @@ documents:
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
@@ -3122,6 +3139,7 @@ documents:
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
@@ -3217,6 +3235,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"

@@ -183,7 +183,10 @@ on 2026-12-19 that rejecting the whole set forces a deeper search and new option
   came from by where it was read, or it reaches an honest dead end: it says nothing new was found,
   names what it searched — files, tracker queries, web questions — and asks the person for the
   direction it is missing. An option matching a rejected one once case and whitespace are
-  normalised is refused, and so is a dead end naming no search or offering a rejected option.
+  normalised is refused, and so is a dead end naming no search or offering a rejected option. An
+  outcome is refused too where no `mode: deeper` plan and research were kept after the rejection,
+  or, for a record kept against a role and the session, where no worker's report was kept after it;
+  an option's finding is held to that research or those reports.
 - **No cap on rounds**: each one ends in a new option or the dead end, and each is a design
   question again, before the first edit
   ([§ The loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)).

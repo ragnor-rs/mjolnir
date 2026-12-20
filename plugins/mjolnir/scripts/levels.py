@@ -640,6 +640,9 @@ def raise_effort(planned: Dispatch, ran: str, environment: Mapping[str, str]) ->
         raise ValueError(f"`{ran}` is none of {', '.join(EFFORTS)}, so no step above it can be "
                          f"read ({CITATION}).")
     step = EFFORTS[min(EFFORTS.index(ran) + 1, len(EFFORTS) - 1)]
+    configured_effort = planned["level"]["effort"]
+    if configured_effort in EFFORTS and EFFORTS.index(configured_effort) > EFFORTS.index(step):
+        step = configured_effort  # ⛔ a raise never lowers the level's own effort (§ 57)
     arguments = dict(planned["arguments"])
     unapplied = list(planned["unapplied"])
     report = [line for line in planned["report"] if "carries no model and no effort" not in line]
@@ -1266,7 +1269,9 @@ def _holds_raise(raiser: Raiser) -> bool:
     capped = raiser(_level(INHERIT, "low", "agent", "researcher"), LOWER, "max")
     lower = raiser(_level("sonnet", "medium", "agent", "researcher"), LOWER, "medium")
     above = raiser(_level(FAMILY_ORDER[0], "medium", "agent", "researcher"), LOWER, "medium")
+    kept = raiser(_level(INHERIT, "max", "agent", "researcher"), LOWER, "low")
     return (plain["arguments"] == {"effort": "xhigh"} and plain["question"] is None
+            and kept["arguments"] == {"effort": "max"}
             and capped["arguments"] == {"effort": "max"} and capped["question"] is None
             and lower["arguments"] == {"model": "sonnet", "effort": "high"}
             and lower["question"] is None
@@ -1602,6 +1607,14 @@ def self_test() -> int:
              not _holds_raise(raise_names_a_model), "the raise check held a model it added")
     suite.ok("a deeper round's effort-only raise that asks the person is caught",
              not _holds_raise(raise_asks), "the raise check held a question on an effort raise")
+    def raise_lowers(level: Level, session_model: Optional[str], ran: str) -> Dispatch:
+        got = dispatch(level, session_model, {}, raise_from=ran)
+        if "effort" in got["arguments"] and ran in EFFORTS:
+            got["arguments"]["effort"] = EFFORTS[min(EFFORTS.index(ran) + 1, len(EFFORTS) - 1)]
+        return got
+
+    suite.ok("a deeper round's raise that lowers the level's own effort is caught",
+             not _holds_raise(raise_lowers), "the raise check held an effort lowered")
     suite.ok("a deeper round's raise past `max` is caught",
              not _holds_raise(raise_passes_max), "the raise check held an effort above max")
 
