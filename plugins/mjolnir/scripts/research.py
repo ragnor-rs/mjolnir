@@ -115,7 +115,8 @@ PRACTICES_LINE = re.compile(r"(?m)^\s*Practices:\s*\S")
 # A step of an implementation plan: a line opening on its number. Each one names the files it
 # writes and the check that shows it done, so an executor at another level follows it without
 # reconstructing what the plan left out.
-STEP = re.compile(r"^\s*(\d+)[.)]\s+\S")
+# A list marker, a heading or emphasis before the number, and a sub-number, are still a step.
+STEP = re.compile(r"^\s*(?:[-*+]\s+|#{1,6}\s+)?(?:\*\*|__)?(\d+(?:\.\d+)*)[.)](?:\*\*|__)?\s+\S")
 STEP_FILES = re.compile(r"\bFiles:\s*\S")
 STEP_CHECK = re.compile(r"\bCheck:\s*\S")
 # Where a planner's drafts are kept before a carrier reads them, under the item's directory.
@@ -131,8 +132,9 @@ SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 
 # ⛔ Refused wherever it appears, quoted or not: each one chains, redirects,
 # substitutes or expands, and a command carrying one is no longer the one
-# command the list below admits.
-REFUSED_CHARACTERS = (";", "&", "|", "<", ">", "`", "$", "(", ")", "\n", "\r")
+# command the list below admits. The braces are brace expansion, which turns one
+# word the guard reads -- `{--output=x,-1}` -- into the flags it refuses.
+REFUSED_CHARACTERS = (";", "&", "|", "<", ">", "`", "$", "(", ")", "{", "}", "\n", "\r")
 
 INTERPRETERS = ("python3", "python")
 
@@ -474,8 +476,10 @@ def check_definitions(agents: str = AGENTS, hooks_file: str = HOOKS) -> list[str
         if "Bash" in named and not _guarded(hooks_file):
             reasons.append(f"{name} holds `Bash`, and the hooks file routes no shell call to "
                            f"`research.py guard`, so nothing holds what it runs ({CITATION}).")
-        if "Agent" in named and not _guarded(hooks_file, "Agent"):
-            reasons.append(f"{name} holds `Agent`, and the hooks file routes no agent call to "
+        unrouted = [tool for tool in AGENT_TOOLS if not _guarded(hooks_file, tool)]
+        if "Agent" in named and unrouted:
+            reasons.append(f"{name} holds `Agent`, and the hooks file routes no agent call made "
+                           f"as {', '.join(f'`{tool}`' for tool in unrouted)} to "
                            f"`research.py guard`, so nothing holds what it dispatches "
                            f"({CITATION}).")
     return reasons
@@ -1237,6 +1241,7 @@ def self_test() -> int:
         "a research document written": (f"python3 {os.path.join(HERE, 'research.py')} write "
                                         "--item 7 --kind plan --file p", "admitted only as"),
         "an environment prefix": ("A=1 git log", "neither git nor"),
+        "a brace expansion into a refused flag": ("git log {--output=README.md,-1}", "expands"),
         "an unbalanced quote": ("git log 'x", "does not parse"),
     }
     for name, (command, fragment) in planted.items():
@@ -1289,6 +1294,13 @@ def self_test() -> int:
             f"python3 {research_script} draft --item 7 --name a --text 'x'; touch y",
             "outside single quotes"),
         "a suite": (f"python3 {research_script} --self-test", "writes"),
+        "a brace expansion into a refused git flag": ("git log {--output=README.md,-1}",
+                                                      "outside single quotes"),
+        "a brace expansion into a tracker write": (
+            f"python3 {script} {{--invoke,comment}} --argument 7", "outside single quotes"),
+        "a brace expansion behind the global flag's value": (
+            f"python3 {research_script} --skills-root {{.,--self-test}} read",
+            "outside single quotes"),
     }
     for name, (command, fragment) in planner_planted.items():
         reason = refusal(command, here, agent=PLANNER)
@@ -1396,12 +1408,21 @@ def self_test() -> int:
         shell_only = dict(_block(loaded_hooks))
         events = dict(_block(shell_only.get("hooks")))
         events["PreToolUse"] = [entry for entry in _items(events.get("PreToolUse"))
-                                if _block(entry).get("matcher") != "Agent"]
+                                if "Agent" not in str(_block(entry).get("matcher"))]
         shell_only["hooks"] = events
         _replace(hooks_file, json.dumps(shell_only))
         check_that("⛔ a definition holding Agent is refused where no hook routes Agent to the "
                    "guard", any("routes no agent call" in reason
                                 for reason in check_definitions(agents, hooks_file)))
+        events["PreToolUse"] = [*_items(events.get("PreToolUse")), {
+            "matcher": "Agent",
+            "hooks": [{"type": "command", "command": "python3",
+                       "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/research.py", "guard"]}]}]
+        shell_only["hooks"] = events
+        _replace(hooks_file, json.dumps(shell_only))
+        check_that("⛔ and where the hooks route the agent tool's current name but not its older "
+                   "one", any("`Task`" in reason
+                              for reason in check_definitions(agents, hooks_file)))
         unrouted: dict[str, object] = {"hooks": {"PreToolUse": []}}
         _replace(hooks_file, json.dumps(unrouted))
         check_that("a definition holding Bash is refused where no hook routes Bash to the guard",
@@ -1634,6 +1655,10 @@ def self_test() -> int:
             ("a step naming no check", "1. edit a.txt — Files: a.txt", "step 1 names no check"),
             ("a later step naming neither", f"{ONE_STEP}\n2) and then b.txt",
              "step 2 names no file and no check"),
+            ("a sub-numbered step", f"{ONE_STEP}\n2.1. rewrite the parser", "step 2.1 names"),
+            ("a step behind a list marker", f"{ONE_STEP}\n- 3. add the tests", "step 3 names"),
+            ("a step behind a heading", f"{ONE_STEP}\n### 4. wire the hook", "step 4 names"),
+            ("a bold step", f"{ONE_STEP}\n**5.** and the docs", "step 5 names"),
         ):
             ok, detail = refused(partial(write, directory, root, "7", "implementation", text,
                                          None), fragment)
