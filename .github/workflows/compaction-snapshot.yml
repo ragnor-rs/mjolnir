@@ -1,0 +1,50 @@
+name: Compaction snapshot
+
+# The arm the event before a compaction runs: where the item a branch names has no fresh save
+# artifact, it writes a snapshot of what a script can read, in the save artifact's form, and never
+# blocks. What a gate can hold about it is every arm that needs no session: a snapshot the form
+# holds, a fresh artifact of either writer left byte for byte, no file written over, nothing
+# written with no store or no item, a torn payload exiting 0, and no fetch or host call.
+#
+# ⚠️ The repositories and stores are the suite's own, planted per run. What stays unheld is
+# stated rather than assumed away: whether the harness fires the event is read on a live run
+# (§ 23), measured on 2026-12-20 for a manual and an auto compaction.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: the suite reads only repositories it plants itself.
+permissions: {}
+
+jobs:
+  compaction-snapshot:
+    name: Compaction snapshot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each snapshot written over or out of place, and assert what the arm writes
+        run: python3 plugins/mjolnir/scripts/compaction.py --self-test

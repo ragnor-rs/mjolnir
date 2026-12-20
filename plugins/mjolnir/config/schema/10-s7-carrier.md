@@ -181,10 +181,15 @@ event. What the paths leave behind is the injected preamble and the expanded tit
 
 **So the question a hook can answer is narrower, and per turn: whether a role was entered in this
 turn, and which one.** Every event above but the session's opening carries the turn, and the
-transcript's records carry the same turn, so the two join. Two further events — the one that
-notifies a person, and the one that fires before a window is compacted — never fired when measured,
-so what they carry is **unestablished**, not empty, and a rule reaching either is written against a
-measurement nobody has taken.
+transcript's records carry the same turn, so the two join. The event that notifies a person never
+fired in the measurement behind this table, so what it carries is **unestablished**, not empty, and
+a rule reaching it is written against a measurement nobody has taken. The event that fires before a
+window is compacted, `PreCompact`, did not fire in that measurement either. It was measured firing
+on 2026-12-20 under Claude Code 2.1.326, for a manual `/compact` and for an auto compaction, with a
+payload carrying the session, the transcript, the working directory and a `trigger` of `manual` or
+`auto` — and no turn's role. Its stdout reached the compaction summary. An auto payload also arrived
+with no compaction following, so the event marks an attempt, not a compaction. What it runs is
+[§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)'s.
 
 That is not the question a rule scoped to the loop needs. A role spans turns — a role that asks a
 question is answered in a later one — and no event fires when a role ends and no record marks it, so

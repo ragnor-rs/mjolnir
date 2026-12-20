@@ -119,6 +119,9 @@ host:
     - workflow: "Window reading"
       mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Compaction snapshot"
+      mirrors: "python3 plugins/mjolnir/scripts/compaction.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Hand-back carrier"
       mirrors: "python3 plugins/mjolnir/scripts/handback.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]

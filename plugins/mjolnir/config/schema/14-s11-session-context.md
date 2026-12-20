@@ -174,7 +174,9 @@ stop.
 ⛔ **A command that writes a run's own records into the store resolves `dir` through one resolver,
 `config.run_record_store`, and never expands it itself** — the background deploy run, the live
 data step ([§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)) and the criteria ledger
-([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) are the three. It
+([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) are three, and the
+compaction snapshot
+([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)) is the fourth. It
 expands `~` and a shell variable, refuses a variable the environment does not set, reads a relative
 value against the skills root, and falls back to the system temporary directory where `dir` is
 absent. ⛔ **A
@@ -187,7 +189,8 @@ a committed in-tree store is legal for the plans it holds and its project still 
 A ledger is state that crosses windows rather than process state, and goes the same way for a reason
 of its own: written inside a tree, its own writes would move the working-tree digest its evidence is
 bound to. Under `carrier: none` the ledger is still written, to the same temporary directory, since
-nothing else holds the count a goal has spent.
+nothing else holds the count a goal has spent. The compaction snapshot is not: under `carrier: none`
+it writes nothing, since a project that states no store has said no artifact is kept.
 
 `carrier: none` is a real configuration: a project that maps one role, so nothing is handed from one
 role to another, writes none, states why, and is not misconfigured for it. It accepts a cost: a

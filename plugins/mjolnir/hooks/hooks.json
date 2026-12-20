@@ -199,6 +199,19 @@
         ]
       }
     ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/compaction.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Leaving a save artifact before the window is compacted"
+          }
+        ]
+      }
+    ],
     "SubagentStop": [
       {
         "hooks": [
