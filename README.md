@@ -89,7 +89,7 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:implement`](plugins/mjolnir/skills/implement/) | Works the item until its acceptance check is met |
 | Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you |
 | Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, fixes findings and gets checks green |
-| Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one of your targets and moves its items |
+| Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one or more of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |
 | Loop | [`/mjolnir:cut-release`](plugins/mjolnir/skills/cut-release/) | Bumps the version and writes the changelog, all in one edit |
 | Loop | [`/mjolnir:close-out`](plugins/mjolnir/skills/close-out/) | Brings backlog, dependencies and ordering back in line after landings |

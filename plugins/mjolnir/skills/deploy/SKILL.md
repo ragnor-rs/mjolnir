@@ -1,10 +1,10 @@
 ---
 name: deploy
-description: Puts what has landed onto one of the project's deploy targets and moves the items it carried. Use when asked to deploy, to release, to ship to staging or production, to publish a batch, or to put the current branch on an environment.
-argument-hint: "[<the target's name>] [<a choice>=<a value> ...]"
+description: Puts what has landed onto one or more of the project's deploy targets and moves the items it carried. Use when asked to deploy, to release, to ship to staging or production, to publish a batch, or to put the current branch on an environment.
+argument-hint: "[<the target's name> ...] [[<a target>.]<a choice>=<a value> ...]"
 ---
 
-# Deploy to one of this project's targets
+# Deploy to one or more of this project's targets
 
 The outcome is a target carrying what was deployed, **read back rather than reported off an exit
 status**, and every item the deploy carried moved exactly one role forward — with everything it did
@@ -46,6 +46,10 @@ carry is a stop listing the names it does. ⛔ **A target the entry states as `n
 stop too, with the entry's own reason**, which step 3's reader returns as its refusal — named and
 planned, by
 [`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by), rather than misspelled.
+
+**Several named** — ⛔ Read [`references/several-targets.md`](references/several-targets.md)
+when the invocation names more than one target, before step 3: they are one run, and the batch
+advances once, after the last of them is verified.
 
 **Nothing named** — ⛔ **ask, with the targets as the options.** A project carrying one target still
 gets the question, because the ask in step 5 is about *this deploy* and a target chosen silently is
@@ -296,6 +300,9 @@ What a run delivered is read from its **log**, through the port's own operation,
   `after_verified`.
 
 ## 8. Advance the batch
+
+⛔ **In a run naming several targets this step runs once, after the last of them**, as
+[`references/several-targets.md`](references/several-targets.md) states.
 
 ⛔ **An entry whose `advances` is `none` moves nothing, and this step does not run.** The batch is
 still reported, and the reply says the target writes nothing on an item.

@@ -338,6 +338,11 @@ host:
     - workflow: "Deploy tree carrier"
       mirrors: "python3 plugins/mjolnir/scripts/deploy_tree.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    # ⚠️ And on § 33's run over several targets: no target here states one, so this run holds the
+    # carrier's plan and verdict against configurations its suite states.
+    - workflow: "Deploy targets carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/deploy_targets.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Live data record"
       mirrors: "python3 plugins/mjolnir/scripts/check_live_data_record.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]

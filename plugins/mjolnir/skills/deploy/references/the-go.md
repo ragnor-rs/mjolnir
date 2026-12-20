@@ -6,6 +6,10 @@ step 3's answer carries**, **every tree condition step 3 found holding the advan
 in the batch, every candidate step 4a could not place, and **every `after` step the deploy will
 still owe once it has run** — the `before` ones having been performed or stopped on in step 4b.
 
+**In a run naming several targets**, the question also shows every target of the run in the order
+named, the outcome of each already taken, and that no item moves until every one is verified — so
+a go put after a target held shows the batch already held.
+
 **A go is for the values it showed.** Anybody asking for another value is asking for another
 deploy: step 3 resolves it and this question is put again.
 

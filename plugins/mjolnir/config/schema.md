@@ -243,6 +243,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a deploy verifies, and what it reports
   - A run put in the background, and what is handed over while it runs
   - What an advance requires, and what holds it
+  - Several targets in one run, and the one advance they share
   - What runs after a verified deploy, and what a failed step leaves standing
   - A check's figures, and the bound that lets one decide anything
   - Publishing a grouping, and the precondition that holds the whole target
