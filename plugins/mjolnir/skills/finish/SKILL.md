@@ -394,6 +394,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
 ⛔ Read [`references/qa-batch.md`](references/qa-batch.md) when it exits 0, when it lists an item
 under `owed`, or when a person's verdict on a batch arrives.
 
+### The landing's artifact
+
+A landing is an occasion a save is owed at, and this role writes it, so no separate save is owed
+after a clean landing. ⛔ Read [`references/landing-artifact.md`](references/landing-artifact.md)
+when step 8 read the merge back, once the release and the batch reading are in, before the reply.
+
 ## 11. The reply
 
 The reply opens with the position statement, by

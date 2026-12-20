@@ -167,7 +167,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
 ```
 
 **It holds** ⇒ what it printed is what this pass resumes from; its `boundary` field says
-whether the save was taken mid-item or after the work.
+whether the save was taken mid-item or after the work. An artifact whose boundary names a landing
+is the item's last state: the item is recorded as landed, its tree as its `tree` field says, and
+never as in flight. It is read over any earlier artifact for the same item, and a question its
+`asked` field leaves open is still passed to the brief below.
 
 ⛔ Read [`references/no-artifact.md`](references/no-artifact.md) when it does not hold, exits two,
 or no store is carried.
