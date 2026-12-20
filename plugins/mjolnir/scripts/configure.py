@@ -2093,7 +2093,7 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "try_it.steps.name": ask(
         "Are there steps every run should include whatever the change, such as a health "
-        "check? Each has a name, a kind (read, write, refusal or edge), the command and what "
+        "check? Each has a name, a kind (read, write, refusal, edge or visual), the command and what "
         "it should answer. Unstated, only the change's own steps run (§ 53).",
     ),
     "try_it.steps.kind": skip(
@@ -2104,6 +2104,12 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "try_it.steps.expected": skip(
         "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
+    ),
+    "try_it.addresses": ask(
+        "Does each tree run its stack on ports of its own? If so, which command prints, for the "
+        "tree named in MJOLNIR_TREE, each service's name, a tab and the address it answers on "
+        "there? Stated, it is the one source of every address and each service is named alone. "
+        "Unstated, each service's address is read as you wrote it, whatever tree runs (§ 53).",
     ),
 
     # --- § 58. The batch a person is asked to QA ---------------------------

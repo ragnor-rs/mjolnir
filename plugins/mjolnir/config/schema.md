@@ -409,6 +409,8 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 53. The running change a person's verification is handed with
   [56-s53-the-running-change-a-persons.md](schema/56-s53-the-running-change-a-persons.md)
   - What the project states
+  - The address a tree's stack answers on
+  - A visual change, and the design it is read against
   - What the finishing role does with it
   - The running change as the role found it, and a step it cannot take
   - The running change a review drives its plan against
