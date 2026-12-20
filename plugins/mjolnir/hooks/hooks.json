@@ -54,6 +54,18 @@
         ]
       },
       {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/research.py", "guard"],
+            "timeout": 10,
+            "statusMessage": "Holding a planner to dispatching read-only workers"
+          }
+        ]
+      },
+      {
         "matcher": "EnterWorktree",
         "hooks": [
           {
@@ -73,7 +85,7 @@
             "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/named_work.py", "hook"],
             "timeout": 10,
-            "statusMessage": "Reading whether the question names each piece of work by its title"
+            "statusMessage": "Reading whether the question names each piece of work by its title, and whether a design question carries its rejection"
           }
         ]
       },

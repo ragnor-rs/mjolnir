@@ -85,6 +85,7 @@ COMPOSING_ROLES = ("file",)
 # same rows in its defaults table, the suite holds the two equal, and setup writes these out.
 AGENT_DEFAULTS: dict[str, tuple[str, str]] = {
     "critic": ("opus", "medium"),
+    "planner": ("opus", "high"),
     "researcher": ("sonnet", "medium"),
     "test-writer": ("opus", "high"),
     "web-reader": ("sonnet", "medium"),

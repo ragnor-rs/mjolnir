@@ -1484,6 +1484,9 @@ documents:
     - document: "plugins/mjolnir/agents/web-reader.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/agents/planner.md"
+      may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/adoption/SKILL.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -2060,8 +2063,8 @@ documents:
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
-        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
@@ -2071,13 +2074,12 @@ documents:
         - "plugins/mjolnir/skills/implement/references/built-finding.md"
         - "plugins/mjolnir/skills/implement/references/correction.md"
         - "plugins/mjolnir/skills/implement/references/deeper-round.md"
+        - "plugins/mjolnir/skills/implement/references/design-steps.md"
         - "plugins/mjolnir/skills/implement/references/kept-design.md"
         - "plugins/mjolnir/skills/implement/references/ledger.md"
         - "plugins/mjolnir/skills/implement/references/levels.md"
         - "plugins/mjolnir/skills/implement/references/pipeline-leg.md"
         - "plugins/mjolnir/skills/implement/references/practices.md"
-        - "plugins/mjolnir/skills/implement/references/research-in-window.md"
-        - "plugins/mjolnir/skills/implement/references/research-workers.md"
         - "plugins/mjolnir/skills/implement/references/test-reading.md"
         - "plugins/mjolnir/skills/implement/references/test-routes.md"
         - "plugins/mjolnir/skills/implement/references/tree-not-entered.md"
@@ -2092,6 +2094,16 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/correction.md"
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/design-steps.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/skills/implement/references/built-finding.md"
+        - "plugins/mjolnir/skills/implement/references/deeper-round.md"
+        - "plugins/mjolnir/skills/implement/references/practices.md"
+        - "plugins/mjolnir/skills/implement/references/research-in-window.md"
+        - "plugins/mjolnir/skills/implement/references/research-workers.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/kept-design.md"
       may_name: []
@@ -2108,6 +2120,7 @@ documents:
     - document: "plugins/mjolnir/skills/implement/references/deeper-round.md"
       may_name:
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/skills/implement/references/design-steps.md"
         - "plugins/mjolnir/skills/implement/references/research-workers.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/levels.md"
@@ -3126,6 +3139,7 @@ documents:
       may_name:
         - "docs/configuration-surface.md"
         - "docs/divergences-and-rulings.md"
+        - "plugins/mjolnir/agents/planner.md"
         - "plugins/mjolnir/agents/researcher.md"
         - "plugins/mjolnir/agents/web-reader.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"

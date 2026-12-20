@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 CARRIER_CLASS = "guard"
 
 CITATION = "schema § 45 → A critic's report is kept as it is handed back"
-TYPES = ("mjolnir:critic", "mjolnir:researcher", "mjolnir:web-reader")
+TYPES = ("mjolnir:critic", "mjolnir:planner", "mjolnir:researcher", "mjolnir:web-reader")
 TOOL = "SubagentHandback"
 SUBDIR = "handbacks"
 RECORD = ".record.json"
@@ -509,7 +509,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     with_key = os.path.join(home, SUBDIR, "repo", "ag1.json")
     check("the store keeps reports under its own directory, keyed on the agent id",
           kept == with_key, repr(kept))
-    for name in ("critic", "researcher", "web-reader"):
+    for name in ("critic", "planner", "researcher", "web-reader"):
         text = (AGENTS / f"{name}.md").read_text(encoding="utf-8")
         check(f"the {name} definition holds no writing tool", tools_widened(text) == [],
               repr(tools_widened(text)))

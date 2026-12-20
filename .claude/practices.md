@@ -221,6 +221,26 @@ sonnet/medium)
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
 
+## A hook validating a shell command follows the shell's quote state, never a character scan alone
+
+issue 795: research.py guard's planner arm admits any text inside single quotes, where every
+character is literal, and refuses a double quote or a backslash other than \' outside them
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html
+
+## A subagent's dispatches are held by a hook on agent_type; its tool list cannot narrow Agent
+
+issue 795: Agent(type) holds only a main-thread agent, so research.py guard admits the planner's
+dispatch of the researcher and the web reader alone
+
+Looked up at: https://code.claude.com/docs/en/sub-agents
+
+## Each step of a plan handed to another executor names the files it writes and the check
+
+issue 795: research.py write refuses an implementation plan step naming no Files: or no Check:
+
+Looked up at: https://arxiv.org/pdf/2509.08646
+
 ## An option rejecting every proposal is listed last, once, and worded for its question
 
 issue 780: a design question's rejection option, a listed option and never the tool's free-text

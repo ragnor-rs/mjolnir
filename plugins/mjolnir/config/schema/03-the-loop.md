@@ -627,6 +627,14 @@ question are unchanged.
 rejection. ⛔ The rejection is always a listed option, and is never left to the tool's free-text
 answer, which reads as a direction the person supplied.
 
+**The rejection is the last option whose label opens with the word `None`**, in any case, the rest
+of the label worded for its question: *None of these: look further*. The label's opening word is
+the mark, as the `header`'s is the kind's, so a reader tells the rejection from a fourth proposal
+without reading its wording. `scripts/named_work.py` holds this before the question is put: the
+hook on the question tool refuses a question whose `header` opens with `Design` and whose last
+option's label does not open with `None`, naming the question. A question whose kind it cannot read
+is admitted, never guessed from its wording, since a question can be asked again.
+
 [§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach
 ask offers one plan, first and again on a changed plan, and its decline is the rejection option on
 that ask, worded as one; it adds no answer and no record value. It is the one rejection that starts
