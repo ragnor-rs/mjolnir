@@ -1328,11 +1328,17 @@ def _holds_part_lowering(reads: PartReader, checker: Checker) -> bool:
     whole = checker(reads(stated, "role", "implement", None), session, {})
     whole_lower = checker(reads(beside, "role", "implement", None), session, {})
     other = checker(reads(beside, "role", "file", None), session, {})
+    # A session above the model and already at the stated effort: the dispatch still carries
+    # the effort, so the edits run at the stated level and not at whatever the session moves to.
+    held = checker(reads(stated, "role", "implement", EDITS), _ran(LOWER, "medium"), {})
     made = lowered["dispatch"]
+    held_made = held["dispatch"]
     return (
         lowered["exit"] == DISPATCHES and made is not None
         and made["arguments"] == {"model": "sonnet", "effort": "medium"}
         and lowered["question"] is None and made["question"] is None
+        and held["exit"] == DISPATCHES and held_made is not None
+        and held_made["arguments"] == {"model": "sonnet", "effort": "medium"}
         and all(one["exit"] == HOLDS and one["dispatch"] is None
                 for one in (absent, whole, whole_lower, other))
     )
@@ -1479,6 +1485,18 @@ def self_test() -> int:
             got["model"], got["effort"], got["lowers"] = "sonnet", "medium", ["model", "effort"]
         return got
 
+    def drops_a_held_half(level: Level, ran: Ran, environment: Mapping[str, str]) -> Check:
+        got = check(level, ran, environment)
+        made = got["dispatch"]
+        if made is not None:
+            for half, state in (("model", got["model"]), ("effort", got["effort"])):
+                if state == HELD:
+                    made["arguments"].pop(half, None)
+        return got
+
+    suite.ok("a part's dispatch leaving a half the session holds to the session is caught",
+             not _holds_part_lowering(configured, drops_a_held_half),
+             "the part check held a dispatch missing a stated half")
     suite.ok("implement's edits lowered where no entry states them is caught",
              not _holds_part_lowering(lowers_by_default, check),
              "the part check held a lowering nobody stated")
