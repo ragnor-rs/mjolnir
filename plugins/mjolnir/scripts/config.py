@@ -10509,7 +10509,8 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
     _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
     for index, stated_step in enumerate(as_blocks(steps)):
         command = as_text(stated_step.get("command"))
-        for named in TRY_IT_ADDRESS_PLACEHOLDER.findall(command):
+        for found in TRY_IT_ADDRESS_PLACEHOLDER.finditer(command):
+            named = found.group(1)
             if named not in names:
                 raise ConfigError(
                     f"{TRY_IT_STEPS}[{index}].command",
