@@ -3995,16 +3995,20 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 "labels" in parameters and _takes_a_list(parameters["labels"]),
                 f"its parameters are {list(parameters)!r}",
             )
-    # ⛔ A tracker whose items carry a milestone natively places it at creation, so a
-    # filing is never left in no grouping for want of a field to name it in.
-    for kind in ("github-issues", "github-projects"):
-        installed = load_adapters(spec).get(kind)
-        performs = installed.operations.get("create_item") if installed else None
-        check(
-            f"`{kind}`'s `create_item` takes the grouping value it places at creation",
-            callable(performs) and FILED_INTO in inspect.signature(performs).parameters,
-            f"its create is {performs!r}",
-        )
+    # ⛔ The parameter `_filing_grouping` reads is one some installed create takes, so
+    # renaming it in an implementation reddens here rather than turning the refusal off.
+    # No kind is named: this file names nothing behind the port.
+    placing = [
+        kind
+        for kind, implementation in sorted(load_adapters(spec).items())
+        if callable(made := implementation.operations.get("create_item"))
+        and FILED_INTO in inspect.signature(made).parameters
+    ]
+    check(
+        f"some installed `create_item` takes `{FILED_INTO}`, which the filing reading keys on",
+        bool(placing),
+        "no installed create takes it",
+    )
     check(
         "a filing naming no grouping is refused where a milestone is placed at creation",
         filing_grouping_refusal(True, True, None) is not None,
@@ -7101,9 +7105,9 @@ def main(argv: list[str]) -> int:
             )
             stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
             if invoked == "create_item":
-                held = filing_grouping_refusal(*_filing_grouping(answering), filed_into)
-                if held is not None:
-                    print(f"Refused: {held}.", file=sys.stderr)
+                unplaced = filing_grouping_refusal(*_filing_grouping(answering), filed_into)
+                if unplaced is not None:
+                    print(f"Refused: {unplaced}.", file=sys.stderr)
                     return 2
                 if filed_into is not None:
                     stated[FILED_INTO] = filed_into

@@ -73,6 +73,7 @@ OUTCOMES: dict[str, str] = {
     "handed_over": "it is reached by hand, so nothing was deployed or verified here",
 }
 UNREAD = "unread"
+ACTS: list[str] = ["plan", "verdict"]
 
 
 class Refused(Exception):
@@ -307,8 +308,8 @@ def self_test() -> int:
             return
         failures.append(f"{label}: not refused")
 
-    region = {"name": "region", "values": ["eu", "us"], "default": "eu"}
-    size = {"name": "size", "values": ["s", "l"], "default": "s"}
+    region: Block = {"name": "region", "values": ["eu", "us"], "default": "eu"}
+    size: Block = {"name": "size", "values": ["s", "l"], "default": "s"}
     a = _target("a", advances="deployed", choices=[region], grouping="release_scope")
     b = _target("b", choices=[region, size])
     planned = _target("later", invoke="not_implemented", reason="no host yet")
@@ -393,7 +394,7 @@ class _Arguments:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(add_help=True, description=__doc__)
-    parser.add_argument("act", nargs="?", choices=["plan", "verdict"])
+    parser.add_argument("act", nargs="?", choices=ACTS)
     parser.add_argument("--target", action="append", help="a § 33 target, in run order")
     parser.add_argument("--choose", action="append", metavar="[TARGET.]CHOICE=VALUE")
     parser.add_argument("--grouping-value", default=None)
@@ -409,7 +410,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         resolved = config.load(args.skills_root or os.getcwd())
     except config.ConfigError as error:
-        print(json.dumps({"error": str(error)}, indent=2, ensure_ascii=False))
+        failed: dict[str, str] = {"error": str(error)}
+        print(json.dumps(failed, indent=2, ensure_ascii=False))
         return 2
     names = args.target or []
     try:
@@ -418,7 +420,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             answer = verdict(resolved, names, args.outcome or [])
     except (Refused, config.ConfigError) as error:
-        print(json.dumps({"refused": str(error)}, indent=2, ensure_ascii=False))
+        refused: dict[str, str] = {"refused": str(error)}
+        print(json.dumps(refused, indent=2, ensure_ascii=False))
         return 1
     print(json.dumps(answer, indent=2, ensure_ascii=False))
     return 0 if args.act == "plan" else _status(answer)
