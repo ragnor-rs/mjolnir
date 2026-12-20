@@ -854,7 +854,8 @@ def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> 
 
     if me is None:
         return False
-    people = [*config.as_blocks(item.get("assignees")), *config.as_blocks([item.get("assignee")])]
+    people = [*config.as_blocks(config.as_value(item.get("assignees"))),
+              *config.as_blocks([config.as_value(item.get("assignee"))])]
     return any(claim.same_person(one, me) for one in people)
 
 
@@ -1816,7 +1817,7 @@ def _holds_offered_enters(decider: Full, stale: "StaleDecider") -> bool:
         set(by_claim) == {"5"}
         and by_claim["5"].get("enters") == AUTO_PICKED and by_claim["5"].get("then") == ["12"]
         and len(typed) == 1 and typed[0].get("enters") == NAMED_PICK and "then" not in typed[0]
-        and rest and all("enters" not in one and "then" not in one for one in rest)
+        and bool(rest) and all("enters" not in one and "then" not in one for one in rest)
         and got["fall_through"] == ["5", "12"]
         # The value arm: the pick is the value's, and a refusal stays inside the value.
         and held_stale["case"] == STALE and bool(stands)

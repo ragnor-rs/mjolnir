@@ -2389,7 +2389,8 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
-      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
+      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
+                 "plugins/mjolnir/config/schema/15-s12-ordering.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/decide-stop.md"
       may_name: []
