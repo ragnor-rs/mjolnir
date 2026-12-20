@@ -215,6 +215,8 @@ ARM_ANCHORS = {
     "history": "which-way-a-branchs-history-moves-held-at-the-call",
     "filing": "an-item-created-by-hand-outside-the-filing-role-held-at-the-call",
     "bare": "a-merge-made-outside-the-finishing-roles-command-held-at-the-call",
+    # § 10's rule the sentence probe `unclaimed_acts` holds the shipped skills to.
+    "exclusive_acts": "what-a-role-may-do-to-what-an-exclusive-resource-covers",
 }
 
 RECORD_CITATION = "schema § 7 → What a hook refuses, and the record it reads"
@@ -2904,12 +2906,109 @@ def folded_steps(text: str) -> list[str]:
 
 def folded_skill_lines() -> list[str]:
     """`folded_steps` over every skill, reference and agent file this plugin ships."""
+    return _shipped_lines(folded_steps)
+
+
+def _shipped_lines(probe: Callable[[str], list[str]]) -> list[str]:
+    """`probe` over every skill, reference and agent file this plugin ships."""
     plugin = Path(__file__).resolve().parent.parent
     found: list[str] = []
     for path in sorted([*plugin.glob("skills/**/*.md"), *plugin.glob("agents/*.md")]):
         found.extend(f"{path.relative_to(plugin)}: {sentence}"
-                     for sentence in folded_steps(path.read_text(encoding="utf-8")))
+                     for sentence in probe(path.read_text(encoding="utf-8")))
     return found
+
+
+def _sentences(text: str) -> list[str]:
+    """Every sentence of `text`, paragraph by paragraph, its whitespace folded."""
+    return [
+        sentence
+        for paragraph in re.split(r"\n\s*\n", text)
+        for sentence in re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+    ]
+
+
+def _unnegated(sentence: str, act: re.Match[str]) -> bool:
+    """No negation stands within a few words before `act` in its own clause."""
+    before = sentence[:act.start()]
+    clause = before[max(before.rfind(";"), before.rfind(":"), before.rfind(","),
+                        before.rfind("—")) + 1:]
+    return not CLAUSE_NEGATING_WORDS.search(clause)
+
+
+# A negation a few words before the act in its clause: wider than `NEGATING_WORDS`, since an
+# act is often the object of the negated verb ("never run against a launch").
+CLAUSE_NEGATING_WORDS = re.compile(
+    r"\b(?:never|not|no|nor|without|nothing)\b(?:\W+\w+){0,4}\W*$", re.IGNORECASE)
+
+
+# § 53's `none` arm (#818): with no try-it target, no role stands the change up for
+# `human_verification`, nor at the person's request. ⚠️ A reading of prose, held by the
+# self-test over the shipped skills, as `folded_steps` is.
+NO_TARGET_WORDS = re.compile(
+    r"\bno (?:try-it )?target\b|`try_it\.target`(?: is)? (?:`none`|unset|unstated)|"
+    r"\bunder `none`|\bwith `none`|`try_it\.target: none`",
+    re.IGNORECASE)
+STAND_UP_WORDS = re.compile(
+    r"\b(?:stand|bring|spin)(?:s|ing)? (?:(?:it|them|the|this|that|its|a|\w+'s) )?"
+    r"(?:\w+ )?up\b|\blaunch(?:es|ed|ing)?\b|"
+    r"\b(?:re)?start(?:s|ed|ing)? (?:(?:the|this|that|its|a|their|\w+'s) )?(?:\w+ )?"
+    r"(?:stack|target|services?|containers?|change|app|application)\b|"
+    r"\brun(?:s|ning)? the (?:\w+ )?(?:stack|app|application)\b",
+    re.IGNORECASE)
+
+
+def composed_launches(text: str) -> list[str]:
+    """Every sentence in `text` that, with no try-it target, has a role stand the change up.
+
+    A sentence stating the `none` arm and a stand-up act no negation stands within a few words
+    before in its own clause (`schema.md § 53`, the `none` arm).
+    """
+    return [
+        sentence for sentence in _sentences(text)
+        if NO_TARGET_WORDS.search(sentence)
+        and any(_unnegated(sentence, act) for act in STAND_UP_WORDS.finditer(sentence))
+    ]
+
+
+def composed_launch_lines() -> list[str]:
+    """`composed_launches` over every skill, reference and agent file this plugin ships."""
+    return _shipped_lines(composed_launches)
+
+
+# `schema.md § 10`, what a role does to what an exclusive resource covers (#818): nothing
+# such a resource covers is stopped, paused or started outside a call its `claimed_by`
+# matches. A sentence handing the step to the person is § 53's refused-step route, read there.
+RESOURCE_ACT_WORDS = re.compile(
+    r"\b(?:stop|pause|kill|restart|start|tear(?:s|ing)? down|bring(?:s|ing)? down)"
+    r"(?:s|ped|ping|ed|ing)?\s+"
+    r"(?:(?:the|its|this|that|a|an|every|each|any|another|other|shared|own|main|standing)\s+)"
+    r"{0,4}(?:[\w'-]+\s+)?"
+    r"(?:stacks?|containers?|services?|daemons?|exclusive resources?)\b",
+    re.IGNORECASE)
+CLAIMING_WORDS = re.compile(
+    r"claimed_by|\bclaiming (?:call|command)\b|`enforce\.py held`|"
+    r"\b(?:put|handed|hand(?:s|ed)? over|given) to the person\b|\bask(?:s|ed)? the person\b",
+    re.IGNORECASE)
+
+
+def unclaimed_acts(text: str) -> list[str]:
+    """Every sentence in `text` directing a stop, pause or start of what a resource covers
+    outside a claiming call.
+
+    A sentence with such an act no negation stands within a few words before in its own
+    clause, naming no claiming call and no hand-over to the person.
+    """
+    return [
+        sentence for sentence in _sentences(text)
+        if not CLAIMING_WORDS.search(sentence)
+        and any(_unnegated(sentence, act) for act in RESOURCE_ACT_WORDS.finditer(sentence))
+    ]
+
+
+def unclaimed_act_lines() -> list[str]:
+    """`unclaimed_acts` over every skill, reference and agent file this plugin ships."""
+    return _shipped_lines(unclaimed_acts)
 
 
 def _policy_refusal(config: Reading, slug: str, number: str, head: str,
@@ -5079,6 +5178,21 @@ def _probed(entry: Block, counted: int | None, holders: list[str] | None) -> lis
     ]
 
 
+def _claiming_route(entry: Block) -> str:
+    """The calls `claimed_by` matches, said as the route a step that starts or stops what the
+    resource covers is taken through (`schema.md § 10`, the claiming call)."""
+    stated = entry.get("claimed_by")
+    if isinstance(stated, list):
+        routes = [
+            f"`{one.get('command')}`"
+            + (f" with arguments matching `{one.get('args_match')}`" if one.get("args_match")
+               else "")
+            for one in as_blocks(stated)
+        ]
+        return "; ".join(routes) if routes else "nothing (an empty `claimed_by`)"
+    return f"a call matching `{stated}`" if stated else "nothing (no `claimed_by` stated)"
+
+
 def held_report(config: Reading, *, now: float | None = None, store: Path | None = None,
                 probe: ShellRun | None = None) -> tuple[str, int]:
     """What is held right now, and by what."""
@@ -5103,6 +5217,7 @@ def held_report(config: Reading, *, now: float | None = None, store: Path | None
         )
         lines.append("")
         lines.append(f"{entry.get('name')} — cap {entry.get('cap')}, held by {entry.get('subject')}")
+        lines.append(f"  claimed through: {_claiming_route(entry)}")
         if unestablished:
             lines.append(f"  ⛔ {unestablished}")
         else:
@@ -6552,6 +6667,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("the report names the session's lease and the probe's holder, each as its kind",
               "a lease of session a-session" in printed and f"{stack}, the probe's" in printed,
               printed)
+        check("⛔ and the claiming route beside them, a pattern-form `claimed_by` as its pattern",
+              "claimed through: a call matching `a-claiming-command`" in printed, printed)
+        listed = _a_config([_a_resource(cap=1, probe="a-command", probe_prints="holders",
+                                        claimed_by=[{"command": "./a-wrapper",
+                                                     "args_match": "^up"},
+                                                    {"command": "a-deploy"}])])
+        printed, _ = held_report(listed, now=1000.0, store=fresh("held-route-list"),
+                                 probe=naming)
+        check("⛔ a list-form `claimed_by` names each command with its argument pattern, beside "
+              "the probe's holders",
+              "claimed through: `./a-wrapper` with arguments matching `^up`; `a-deploy`"
+              in printed and f"{stack}, the probe's" in printed, printed)
         lined_count, lined_holders, _none = probe_reading(
             _a_resource(probe="a-command", probe_prints="holders"), outside,
             run=_a_probe(prints="one\n\ntwo\n"))
@@ -7481,6 +7608,61 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         folded = folded_skill_lines()
         check("the shipped skills and references fold no setup step into such a question",
               not folded, "; ".join(folded)[:300])
+
+        out.append("")
+        out.append("No skill stands the change up under `none` (§ 53, #818):")
+        # The measured case (#818): no target, the person asked to read the change, and the
+        # session stood the tree's stack up itself.
+        for prose in (
+            "Under `none`, where the person asks, start the stack from the tree and then put "
+            "`human_verification`.",
+            "With no target configured, stand the change up from the item's tree before the "
+            "check is put.",
+            "Where `try_it.target` is `none`, launch the services so the person can read the "
+            "change.",
+        ):
+            check(f"the planted {prose[:40]!r} reddens", bool(composed_launches(prose)),
+                  repr(composed_launches(prose)))
+        for prose in (
+            "Under `none` the role composes no launch and stops or starts nothing to stand the "
+            "change up.",
+            "Each item needing the running change is step 10's, never run against a launch this "
+            "role composes.",
+            "A request to stand the change up is answered with the same statement and "
+            "`try_it.target`, never with a launch.",
+            # A stand-up act with no `none` arm stated is the configured target's route.
+            "The finishing role stands the target up from the item's tree.",
+        ):
+            check(f"the conforming {prose[:40]!r} stays green", not composed_launches(prose),
+                  repr(composed_launches(prose)))
+        launched = composed_launch_lines()
+        check("the shipped skills and references stand nothing up under `none`",
+              not launched, "; ".join(launched)[:300])
+
+        out.append("")
+        out.append("No skill stops or starts what an exclusive resource covers outside a "
+                   "claiming call (§ 10, #818):")
+        for prose in (
+            "Stop the shared stack and start this tree's own.",
+            "Pause the main checkout's containers, then run the selective deploy from the tree.",
+            "Restart the standing services once the person has read the change.",
+        ):
+            check(f"the planted {prose[:40]!r} reddens", bool(unclaimed_acts(prose)),
+                  repr(unclaimed_acts(prose)))
+        for prose in (
+            "A step the session is refused, such as starting a stopped stack, is put to the "
+            "person on its own.",
+            "The process holding it is never killed to unblock a tool, and the stack is not "
+            "stopped to free its port.",
+            "Start the stack through the project's claiming command, which `claimed_by` "
+            "matches.",
+            "A role stops nothing an exclusive resource covers.",
+        ):
+            check(f"the conforming {prose[:40]!r} stays green", not unclaimed_acts(prose),
+                  repr(unclaimed_acts(prose)))
+        unclaimed = unclaimed_act_lines()
+        check("the shipped skills and references stop or start nothing a resource covers "
+              "outside a claiming call", not unclaimed, "; ".join(unclaimed)[:300])
 
         out.append("")
         out.append("A local merge into a held branch is held to the change it lands:")

@@ -116,6 +116,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The branch name a claim is taken on
   - Which tree a verdict belongs to
   - Exclusive resources
+  - What a role may do to what an exclusive resource covers
   - The teardown a removal runs first
   - The resource a tree started, and the removal it holds
   - A resource whose tree is gone

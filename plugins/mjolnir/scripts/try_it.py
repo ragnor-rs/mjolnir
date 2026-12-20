@@ -13,8 +13,10 @@ before the check is put. Stopping the stack is § 10's teardown, which the relea
 runs, so this module stops nothing.
 
 Usage:
-    try_it.py decide                          whether a target is configured, and what
-                                              it is (exit 3 where none is)
+    try_it.py decide [--tree T --change C]    whether a target is configured, and what
+                                              it is (exit 3 where none is); under none,
+                                              for finish with T and C, the question
+                                              `human_verification` is put with
     try_it.py start --tree T --head SHA       stand the target up from tree T, which is
                                               clean and at SHA, the change's head
     try_it.py form                            the run record's format and fields
@@ -105,22 +107,40 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
-def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
-    """Whether a target is configured, and everything a run of it reads, worded for `role`."""
+def decide(
+    resolved: reader.Config, role: str = FINISH, tree: str | None = None,
+    change: str | None = None,
+) -> reader.Block:
+    """Whether a target is configured, and everything a run of it reads, worded for `role`.
+
+    Under `none`, for the finishing role given the item's tree and the change, the answer also
+    carries the `human_verification` question § 53's `none` arm states, read off § 10's
+    `resources_running` and composed here so the role passes it on rather than wording it.
+    """
     target = resolved.get(reader.TRY_IT_TARGET)
     if not isinstance(target, str) or target == NONE:
-        reason = (
-            "`try_it.target` is `none`, so the project states no source for a running change: "
-            "a plan item that needs one is not run, and is reported under review step 10 with "
-            "`try_it.target` named as what would make it runnable. ⛔ Never a launch this role "
-            "composes, on the host's ports or another tree's services and data (§ 53 → The "
-            "running change a review drives its plan against)."
-            if role == REVIEW
-            else "`try_it.target` is `none`, so nothing is stood up before "
-            "`human_verification` is put, and the hand-over says no target is configured "
+        if role == REVIEW:
+            return {"configured": False, "reason": (
+                "`try_it.target` is `none`, so the project states no source for a running "
+                "change: a plan item that needs one is not run, and is reported under review "
+                "step 10 with `try_it.target` named as what would make it runnable. ⛔ Never a "
+                "launch this role composes, on the host's ports or another tree's services and "
+                "data (§ 53 → The running change a review drives its plan against)."
+            )}
+        answer: reader.Block = {"configured": False, "reason": (
+            "`try_it.target` is `none`, so no target is configured: the finishing role composes "
+            "no launch and stops or starts nothing to stand the change up, and puts "
+            "`human_verification` with the question this answer carries, passed on as printed "
             "(§ 53)."
-        )
-        return {"configured": False, "reason": reason}
+        )}
+        if not tree or not change:
+            answer["reason"] = reader.as_text(answer["reason"]) + (
+                " ⛔ No question was composed: `--tree` and `--change` name the item's tree and "
+                "the change, and both are needed for it."
+            )
+            return answer
+        answer.update(_unconfigured_question(resolved, tree, change))
+        return answer
     return {
         "configured": True,
         "target": target,
@@ -135,6 +155,73 @@ def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
             "item's tree, runs every step against it and writes the run onto the change before "
             "`human_verification` is put (§ 53)."
         ),
+    }
+
+
+def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> reader.Block:
+    """`listing`, `running` and `question` for `human_verification` under `none` (§ 53).
+
+    What is running is read through § 10's `resources_running`, never assumed: unstated reads
+    `unread`, a listing that fails or runs late reads `unanswered` with why. Nothing is started
+    or stopped here; the listing is the project's own read.
+    """
+    import claim  # noqa: PLC0415 -- the one reader of the listing, needed on this arm alone
+
+    command = resolved.get("branch_model.resources_running")
+    here = os.path.realpath(tree)
+    running: list[reader.Value] = []
+    why: str | None = None
+    unread_lines: list[str] = []
+    if not isinstance(command, str) or not command.strip():
+        listing = "unread"
+    else:
+        try:
+            pairs, unread_lines, why = claim.resources_listed(
+                tree, command, claim.RESOURCE_UP_SECONDS)
+        except claim.ClaimError as error:
+            pairs, why = [], " ".join(str(error).split())
+        listing = "unanswered" if why is not None else READ
+        for at, resource in pairs:
+            this_tree = at == here or at.startswith(here + os.sep)
+            running.append({"tree": at, "resource": resource, "this_tree": this_tree})
+    question = [
+        "No target is configured (`try_it.target: none`), so the procedure stands "
+        "nothing up for this change, and stops or starts nothing to.",
+        "",
+    ]
+    if listing == "unread":
+        question.append(
+            "What is running: unread, since the project states no "
+            "`branch_model.resources_running` listing. Whatever an address you open serves was "
+            "not read by the procedure."
+        )
+    elif listing == "unanswered":
+        question.append(f"What is running: unanswered, the `resources_running` listing {why}.")
+    elif not running:
+        question.append(
+            "What is running: nothing, by the `resources_running` listing. No stack serves "
+            "this change or any other tree."
+        )
+    else:
+        question.append("What is running, by the `resources_running` listing:")
+        for one in reader.as_blocks(running):
+            whose = "this item's tree" if one["this_tree"] else "another tree, not this change"
+            question.append(f"- {one['resource']}: from {one['tree']} ({whose})")
+        if not any(one["this_tree"] for one in reader.as_blocks(running)):
+            question.append("Nothing listed serves this change.")
+    if unread_lines:
+        question.append("Lines the listing printed naming no tree: " + "; ".join(unread_lines))
+    question += [
+        "",
+        "Setting `try_it.target` to a § 33 target is what would make the change runnable here.",
+        f"The change: {change}.",
+        "",
+        "Have you verified the change yourself, by whatever means you stand it up?",
+    ]
+    return {
+        "listing": listing,
+        "running": running,
+        "question": "\n".join(question),
     }
 
 
@@ -495,6 +582,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--tree")
     parser.add_argument("--head")
     parser.add_argument("--file")
+    parser.add_argument("--change")
     parser.add_argument("--for", dest="role", choices=ROLES, default=FINISH)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
@@ -524,7 +612,7 @@ def main(argv: list[str]) -> int:
     role = _arg(args, "role") or FINISH
     try:
         if command == "decide":
-            answer = decide(resolved, role)
+            answer = decide(resolved, role, tree, _arg(args, "change"))
             code = 0 if answer["configured"] else 3
         elif command == "start":
             answer = start(resolved, tree or "", head or "", role)
@@ -618,6 +706,71 @@ def self_test() -> int:
                    and reader.as_blocks(decided["services"])[0]["name"] == "api"
                    and reader.as_blocks(decided["steps"])[0]["name"] == "health",
                    f"{decided}")
+
+        print("\nThe question `human_verification` is put with under `none` (§ 53, #818):")
+        change = "https://example.invalid/change/7"
+        other = os.path.join(os.path.realpath(scratch), "other-tree")
+
+        def listing(command: str | None) -> reader.Mutation:
+            def mutate(data: reader.Block) -> reader.Block:
+                model = dict(reader.as_block(data.get("branch_model")))
+                if command is None:
+                    model.pop("resources_running", None)
+                else:
+                    model["resources_running"] = command
+                return {**data, "branch_model": model}
+            return mutate
+
+        both = _resolved(root, listing(
+            f"printf '{item}\\tstack-a\\n{other}\\tstack-b\\n'; touch {marker}-listed"))
+        answer = decide(both, FINISH, item, change)
+        asked = reader.as_text(answer.get("question"))
+        asked_lines = asked.split("\n")
+        check_that("⛔ a listing naming this tree and another marks each, read rather than "
+                   "assumed",
+                   answer["listing"] == READ
+                   and f"stack-a: from {item} (this item's tree)" in asked
+                   and f"stack-b: from {other} (another tree, not this change)" in asked,
+                   asked)
+        check_that("⛔ the question says no target is configured, the procedure stands nothing "
+                   "up, and `try_it.target` is what would make the change runnable here",
+                   "No target is configured" in asked
+                   and "the procedure stands nothing up" in asked
+                   and "`try_it.target`" in asked and "runnable here" in asked
+                   and change in asked, asked)
+        check_that("⛔ the ask is last and alone, after a blank line (§ 8)",
+                   asked_lines[-1].endswith("?") and asked_lines[-2] == "", asked)
+        check_that("⛔ deciding starts nothing: only the project's own listing ran",
+                   not os.path.exists(marker) and answer["configured"] is False, asked)
+        away = decide(_resolved(root, listing(f"printf '{other}\\tstack-b\\n'")),
+                      FINISH, item, change)
+        check_that("a listing naming only another tree says nothing listed serves this change",
+                   "Nothing listed serves this change." in reader.as_text(away["question"]),
+                   reader.as_text(away["question"]))
+        unread = decide(_resolved(root, listing(None)), FINISH, item, change)
+        check_that("⛔ an unstated listing reads unread, never nothing running",
+                   unread["listing"] == "unread" and unread["running"] == []
+                   and "What is running: unread" in reader.as_text(unread["question"]),
+                   f"{unread}")
+        failed = decide(_resolved(root, listing("echo away >&2; exit 5")), FINISH, item, change)
+        check_that("⛔ a listing that fails reads unanswered, with its exit",
+                   failed["listing"] == "unanswered"
+                   and "exited 5" in reader.as_text(failed["question"]), f"{failed}")
+        bare = decide(both, FINISH)
+        check_that("without --tree and --change no question is composed, and the reason says so",
+                   "question" not in bare and "`--tree` and `--change`"
+                   in reader.as_text(bare["reason"]), f"{bare}")
+        check_that("and the review's answer is unchanged by either flag",
+                   "question" not in decide(both, REVIEW, item, change))
+        reference = os.path.join(HERE, "..", "skills", "finish", "references", "person-checks.md")
+        with open(reference, encoding="utf-8") as handle:
+            shipped = " ".join(handle.read().split())
+        check_that("⛔ the shipped finish reference reads the question from this carrier, passes "
+                   "it on, and answers a request to stand the change up with the key",
+                   'try_it.py" decide --for finish --tree' in shipped
+                   and "--change" in shipped and "never reworded" in shipped
+                   and "never with a launch" in shipped and "`try_it.target`" in shipped,
+                   shipped[:300])
 
         print("\nStanding it up:")
         ok, detail = refused(lambda: start(on, item, "0" * 40), "not at the change's head")

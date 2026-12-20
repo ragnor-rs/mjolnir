@@ -175,6 +175,9 @@ it.
 - **A guard that asserts a check *exists* is not that check's verdict.** Where a project's guard
   accepts a stated exemption instead, quote the exemption entry and say where it lives.
 - ⛔ **A role never runs a destructive setup or reset to make an item pass.**
+- ⛔ **Nothing an exclusive resource covers is stopped, paused or started outside a claiming call**,
+  nor an act taken whose inverse the spend guard denies this session, by
+  [`§ 10`](../../config/schema/13-s10-branch-model.md#what-a-role-may-do-to-what-an-exclusive-resource-covers).
 
 An interactive instrument is an exclusive resource with a cap of one, driven one page at a time,
 and the process holding it is never killed to unblock a tool.

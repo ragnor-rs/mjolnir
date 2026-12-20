@@ -3020,6 +3020,34 @@ def run_at_checkout(
     return said, complained, None
 
 
+def resources_listed(
+    root: str | Path, command: str, bound: float
+) -> tuple[list[tuple[str, str]], list[str], str | None]:
+    """`(each (tree, resource) the listing printed, lines naming no tree, why it went unanswered)`.
+
+    The listing is § 10's `resources_running`, read here and nowhere else. A line is the tree's
+    path, a tab, and the resource; a relative path is read against the main checkout, where the
+    command runs. A failed, unstartable or late listing is unanswered, never nothing running.
+    """
+    said, complained, why = run_at_checkout(root, command, bound)
+    if why is not None:
+        return [], [], why + _ended(complained)
+    base = main_checkout(root)
+    pairs: list[tuple[str, str]] = []
+    unread: list[str] = []
+    for line in said.splitlines():
+        if not line.strip():
+            continue
+        tree, tab, resource = line.partition("\t")
+        if not tab or not tree.strip() or not resource.strip():
+            unread.append(" ".join(line.split()))
+            continue
+        pairs.append(
+            (os.path.realpath(os.path.join(base, tree.strip())), " ".join(resource.split()))
+        )
+    return pairs, unread, None
+
+
 def _ended(said: str) -> str:
     """The end of what a command said, for a refusal to carry."""
     end = " ".join(said.split())[-SAID_CHARACTERS:]
@@ -6138,6 +6166,31 @@ def self_test() -> int:
         suite.ok("the main checkout it is, whichever of the repository's trees asked",
                  os.path.realpath(ran.read_text().strip()) == os.path.realpath(one),
                  ran.read_text())
+
+    # `resources_listed`, the one reader of § 10's `resources_running`, in each of its shapes.
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        pairs, unread, why = resources_listed(
+            one, "printf 'served\\tstack-a\\n/abs/tree\\tstack-b\\n\\n'", 5)
+        suite.ok("a listing names each tree with its resource, a relative path read against the "
+                 "main checkout",
+                 why is None and not unread and pairs == [
+                     (os.path.realpath(os.path.join(one, "served")), "stack-a"),
+                     (os.path.realpath("/abs/tree"), "stack-b")], str(pairs))
+        pairs, unread, why = resources_listed(one, "printf 'no tab here\\nt\\tstack-a\\n'", 5)
+        suite.ok("a line naming no tree is returned unread, beside the lines that read",
+                 why is None and unread == ["no tab here"] and len(pairs) == 1,
+                 f"{pairs} {unread}")
+        pairs, unread, why = resources_listed(
+            one, "printf 't\\tstack-a\\n'; echo gone >&2; exit 2", 5)
+        suite.ok("⛔ a listing that fails is unanswered, never nothing running",
+                 not pairs and why is not None and "exited 2" in why and "gone" in why, str(why))
+        pairs, unread, why = resources_listed(one, "a-command-nothing-provides", 5)
+        suite.ok("⛔ and so is one that cannot run", not pairs and why is not None, str(why))
+        pairs, unread, why = resources_listed(one, "sleep 5", 1)
+        suite.ok("⛔ and one that does not answer in its bound",
+                 not pairs and why is not None and "did not finish in 1s" in why, str(why))
 
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)

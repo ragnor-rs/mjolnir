@@ -14,6 +14,12 @@
   the session is refused, such as starting a stopped stack, is put to the person on its own, once,
   with how to confirm it. Its result is read back before the check is put, and it is never part of
   the check's question. A step not done is put again, and the check is not.
+  ⛔ Where that step would start something an exclusive resource covers, run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" held` and hand over the claiming route and
+  the holders it prints, never a bare command, by
+  [`§ 10`](../../../config/schema/13-s10-branch-model.md#what-a-role-may-do-to-what-an-exclusive-resource-covers),
+  which also holds this role to stopping, pausing or starting nothing such a resource covers outside
+  a claiming call.
 - ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
   where the project names a target for it.
   [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)
@@ -21,14 +27,18 @@
   that order, before the check is put:
 
   ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide --for finish --tree <tree> --change <the change's address>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" start --tree <tree> --head <the change's head>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" form
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" check --file <the run record> --tree <tree>
   ```
 
-  - **`decide` exits 3** ⇒ no target is configured. The check is put as before, and the question
-    says that no target is configured.
+  - **`decide` exits 3** ⇒ no target is configured. Put the check with the `question` it printed,
+    as printed and never reworded: it says what `resources_running` reported and from which tree,
+    that the procedure stands nothing up, and that `try_it.target` would make the change runnable.
+    ⛔ This role composes no launch and stops or starts nothing to stand the change up. A person
+    asking, at that check, for the change to be stood up is answered with the same statement and
+    `try_it.target`, never with a launch.
   - **`start` exits 1** ⇒ a stop. Either the tree or the target was refused, or the target did not
     come up. No step ran, so the check is not put, and the reply carries the refusal or the exit
     and tail it printed.
