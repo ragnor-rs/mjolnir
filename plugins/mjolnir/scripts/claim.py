@@ -1346,6 +1346,45 @@ def foreign_occupants(path: str) -> list[tuple[int, str]] | None:
     return found
 
 
+def lease_reading(tree: str, now: "datetime | None" = None) -> str | None:
+    """Why the tree's holding session reads live off its lease, or None where it does not.
+
+    ⛔ Live only on a lease inside its bound with no ended mark: an ended holder or a stale lease
+    declines, and the arms below go on to read the claim as they always did.
+    """
+    import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+    path = holder.record_path(tree)
+    held = holder.read_record(path) if path is not None else None
+    if not held or not isinstance(held.get("session"), str) or held.get("ended"):
+        return None
+    lease = moment(held.get("lease") if isinstance(held.get("lease"), str) else None)
+    if lease is None:
+        return None
+    at = now or datetime.now(timezone.utc)
+    if (lease.tzinfo is None) != (at.tzinfo is None):
+        return None
+    age = int((at - lease).total_seconds())
+    if age > holder.LEASE_SECONDS:
+        return None
+    return (f"the session holding it ({holder.short(str(held.get('session')))}) refreshed its "
+            f"lease {age}s ago, inside the {holder.LEASE_SECONDS}-second bound, wherever its "
+            "process's working directory is")
+
+
+def session_line(root: str | Path, branch: str, tree_dir: str | Path | None = None) -> str:
+    """Which session holds the claim on `branch`, said from the asking session's side. Empty
+    where no tree holds the branch here or no session is recorded (§ 10 → The session holding
+    a claim). ⛔ A reading: it takes nothing over."""
+    tree = tree_for_branch(root, branch, tree_dir)
+    if not tree:
+        return ""
+    import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+    reading = holder.verdict_for_tree(tree, holder.identity(), take_over=False)
+    return "" if reading.kind == holder.FREE else reading.line()
+
+
 def read_liveness(
     root: str | Path,
     remote: str,
@@ -1357,8 +1396,12 @@ def read_liveness(
     window: int = CUT_WINDOW_SECONDS,
     tree_dir: str | Path | None = None,
     base_unread: str | None = None,
+    lease_arm: bool = True,
 ) -> Liveness:
     """`created_at` is when *this* ref came into existence, read from the host's own record.
+
+    `lease_arm` exists for the suite alone, which plants the holder's lease arm away to show it
+    is what sees a holder whose process stands outside its tree.
 
     `base_unread` is why the branch the claim was cut from could not be read, where it could not.
     ⛔ The content arm is then not taken at all, rather than taken against a stale tip or the
@@ -1458,6 +1501,13 @@ def read_liveness(
             return Liveness(True, f"a live process is working at or below {tree}")
         if occupied is None:
             unestablished.append("whether a process occupies the tree holding this branch")
+        # Arm 2b: the lease the holding session's own calls refresh. ⛔ It sees a holder that
+        # stands in its tree only through a shell `cd`, whose process stays at the main checkout
+        # and which no open-file reading can find (§ 10 → The session holding a claim).
+        if lease_arm:
+            leased = lease_reading(tree, now)
+            if leased:
+                return Liveness(True, leased)
 
     # Arm 3: the host's own record of this branch's pull requests. It answers both readings -- a
     # merged one lands the claim, an open one keeps it live -- and it is the only thing that
@@ -1572,6 +1622,9 @@ class Status:
     holder: Holder
     liveness: Liveness | None
     local_only: bool
+    # Which session holds the claim, from the asker's side (`session_line`); empty where none is
+    # recorded here.
+    session: str = ""
 
     def report(self) -> str:
         if not self.taken:
@@ -1584,6 +1637,8 @@ class Status:
                 return f"{free}\nlanded: {self.liveness.reason}, read from the branch on this machine."
             return free
         lines = [f"taken: the ref exists at {(self.ref_sha or '')[:7]}, {self.holder.describe()}."]
+        if self.session:
+            lines.append(self.session)
         if self.liveness:
             if self.liveness.landed:
                 # Neither live nor orphaned: finished. Releasing it is bookkeeping, so it is
@@ -1598,11 +1653,15 @@ class Status:
                 # ⛔ Read again, never asked about. The orphaned wording below is a person's call
                 # because its two readings cannot be told apart by waiting; this one can, so
                 # putting it to a person hands over a question that answers itself.
+                # ⛔ Never wording a session can read as possibly its own claim (§ 10 → The session
+                # holding a claim): a take is one operation, so a session reading this has no
+                # start of its own in flight on the ref.
                 lines.append(
                     "provisional: "
                     f"{self.liveness.reason}. A start publishes its ref before it cuts its tree, "
-                    "so this is what a live sibling looks like mid-start: read it again rather "
-                    "than asking."
+                    "so this is another session mid-start, never this session's claim: read it "
+                    "again rather than asking, and a second provisional or taken reading means "
+                    "the item is taken."
                 )
             else:
                 # ⛔ Reported, never broken. The two readings are stated because they are
@@ -1662,6 +1721,7 @@ def status(
                 else None
             ),
             local_only=True,
+            session=session_line(root, branch, tree_dir) if sha else "",
         )
 
     sha = remote_ref_sha(root, remote, branch)
@@ -1713,6 +1773,7 @@ def status(
             base_unread=base_unread,
         ),
         local_only=False,
+        session=session_line(root, branch, tree_dir),
     )
 
 
@@ -1880,6 +1941,7 @@ def take(
     grouping: str | None = None,
     skills_root: str | Path = ".",
     earlier_on_default: bool = False,
+    session: str | None = None,
     _lease: bool = True,
     _require_created: bool = True,
     _release_on_tree_failure: bool = True,
@@ -2032,7 +2094,15 @@ def take(
         created = _push_created_ref(proc.stdout, branch)
         if proc.returncode != 0 or (_require_created and not created):
             holding = status(root, branch, remote, integration)
-            raise ClaimError(f"refused: the claim on `{branch}` is taken.\n{holding.report()}")
+            # ⛔ Said as another session's, never left for the loser to work out: this push
+            # created no ref, so the ref standing there is not this session's claim whatever its
+            # times read like next to this session's own calls (§ 10 → The session holding a
+            # claim).
+            raise ClaimError(
+                f"refused: the claim on `{branch}` is taken by another session. This session's "
+                "push created no ref, so the ref standing there is not this session's claim and "
+                f"its tree is not this session's to enter.\n{holding.report()}"
+            )
         published = True
 
     if _after_publish is not None:
@@ -2089,7 +2159,7 @@ def take(
                         root, branch, tree, remote, stated_base,
                         item=item, grouping_value=grouping_value, grouping=grouping,
                         skills_root=skills_root, earlier_on_default=earlier_on_default,
-                        _lease=_lease, _require_created=_require_created,
+                        session=session, _lease=_lease, _require_created=_require_created,
                         _release_on_tree_failure=_release_on_tree_failure,
                         _item_precheck=_item_precheck, _item_postcheck=_item_postcheck,
                         _winner_rule=_winner_rule, _retakes=_retakes - 1, _settle=_settle,
@@ -2136,6 +2206,9 @@ def take(
     # later is handed the item: `status` and the sweep read the record and never derive it again.
     if grouped:
         record_base(root, branch, cut_from)
+    # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
+    # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
+    holding_line = _record_holder(tree, session)
 
     where = "published and cut" if published else "cut (local-only: the project has no remote)"
     said = f"claimed `{branch}`: {where} from `{cut_from}`, tree at {tree}."
@@ -2145,7 +2218,23 @@ def take(
     )
     if note and order_note:
         note = f"{note} Whether an earlier value is unbranched: {order_note}."
-    return f"{said} {note}" if note else said
+    return (f"{said} {note}" if note else said) + f"\n{holding_line}"
+
+
+def _record_holder(tree: str | Path, session: str | None) -> str:
+    """Record the taking session as the tree's holder, and the `holder:` line saying so."""
+    import holder  # noqa: PLC0415 -- the one writer of the holder record
+
+    asker = holder.identity() if session is None else session
+    if not asker:
+        return (f"holder: none recorded: this session carries no readable identity "
+                f"({holder.SESSION_ENV} unset), so the claim is read as every claim was before a "
+                f"holder was recorded ({holder.CITATION}).")
+    if holder.record(tree, asker) is None:
+        return (f"holder: none recorded: {tree} is not a linked tree, so it has no metadata "
+                f"directory of its own to hold one ({holder.CITATION}).")
+    return (f"holder: this session ({holder.short(asker)}) is recorded as holding the claim; only "
+            f"it enters the tree and writes the item's stores ({holder.CITATION}).")
 
 
 # The identity § 3's `assign` writes where no map answers: the one the tracker authenticates as,
@@ -4221,6 +4310,111 @@ def _race(
     return said
 
 
+def _hold_session_holder(suite: Suite) -> None:
+    """Issue 816: two sessions in one checkout, the loser told the claim is another session's."""
+    print("\ntwo sessions in one checkout, and the session holding a claim:")
+    a, b = "session-a-816", "session-b-816"
+    branch = "feature/81-shared"
+    stored = os.environ.get("CLAUDE_PLUGIN_DATA")
+    with tempfile.TemporaryDirectory() as tmp:
+        # The per-session index goes under the scratch directory, never this machine's own store.
+        os.environ["CLAUDE_PLUGIN_DATA"] = str(Path(tmp) / "data")
+        try:
+            _hold_session_holder_in(suite, tmp, a, b, branch)
+        finally:
+            if stored is None:
+                os.environ.pop("CLAUDE_PLUGIN_DATA", None)
+            else:
+                os.environ["CLAUDE_PLUGIN_DATA"] = stored
+
+
+def _hold_session_holder_in(suite: Suite, tmp: str, a: str, b: str, branch: str) -> None:
+    import holder  # noqa: PLC0415 -- the suite's
+    import entering  # noqa: PLC0415 -- the suite's
+
+    stack = tempfile.TemporaryDirectory(dir=tmp)
+    _, one, _ = _bare_world(stack)
+    tree = str(Path(tmp) / "81-shared")
+    said_a = take(one, branch, tree, session=a)
+    suite.ok("the winner's take records it as the holder and says so",
+             "holder: this session" in said_a and holder.verdict(one, "81", a).kind
+             == holder.HOLDS, said_a)
+    # One second apart, from the same checkout: the shape the item measured.
+    said_b = ""
+    try:
+        take(one, branch, str(Path(tmp) / "81-shared-b"), session=b)
+    except ClaimError as exc:
+        said_b = str(exc)
+    suite.ok("⛔ the loser's refusal names the claim as another session's",
+             "taken by another session" in said_b and "not this session's claim" in said_b,
+             said_b)
+    previous = os.environ.get(holder.SESSION_ENV)
+    os.environ[holder.SESSION_ENV] = b
+    try:
+        after = status(one, branch).report()
+    finally:
+        if previous is None:
+            os.environ.pop(holder.SESSION_ENV, None)
+        else:
+            os.environ[holder.SESSION_ENV] = previous
+    suite.ok("⛔ and the loser's status that follows names another session as the holder",
+             f"another session ({holder.short(a)})" in after, after)
+    provisional = Status(True, "0" * 40, Holder(), Liveness(
+        False, "young", provisional=True), False).report()
+    suite.ok("⛔ a provisional reading says another session mid-start, never this one's",
+             "another session mid-start, never this session's claim" in provisional
+             and "second provisional or taken reading means the item is taken" in provisional,
+             provisional)
+
+    # Bullet 6: the holder works in its tree through `cd` alone, so no process stands in it
+    # -- this suite's own process included, its cwd being elsewhere.
+    sha = remote_ref_sha(one, "origin", branch) or ""
+    holder.refresh(a)
+    unleased = read_liveness(one, "origin", branch, "main", sha, lease_arm=False)
+    suite.ok("with the lease arm planted away a holder outside its tree reads not live "
+             "(so the lease is what sees it)", not unleased.live, unleased.reason)
+    leased = read_liveness(one, "origin", branch, "main", sha)
+    suite.ok("⛔ with it, the holder whose lease is fresh reads live",
+             leased.live and "refreshed its lease" in leased.reason, leased.reason)
+    refused_again = False
+    try:
+        take(one, branch, str(Path(tmp) / "81-shared-c"), session=b)
+    except ClaimError:
+        refused_again = True
+    suite.ok("⛔ and a second take on it is refused", refused_again)
+
+    # Bullet 2: two bare starts one second apart, each walking the same ordered candidates
+    # under the auto-picked rule -- a refusal moves to the next candidate, and nothing
+    # compares a ref's or a tree's times with the session's own calls.
+    def start(session: str, candidates: list[str]) -> tuple[str, str]:
+        for item in candidates:
+            leaf = f"{item}-cand"
+            try:
+                take(one, f"feature/{leaf}", str(Path(tmp) / f"{leaf}-{session}"),
+                     session=session)
+                return item, str(Path(tmp) / f"{leaf}-{session}")
+            except ClaimError:
+                continue
+        return "", ""
+
+    won = start(a, ["91", "92"])
+    lost = start(b, ["91", "92"])
+    suite.ok("⛔ the losing start ends on its next candidate, not the winner's item",
+             won[0] == "91" and lost[0] == "92", f"{won} / {lost}")
+    payload: dict[str, object] = {"tool_name": "EnterWorktree", "session_id": b,
+                                  "tool_input": {"path": won[1]}, "cwd": one,
+                                  "transcript_path": ""}
+    entry = entering.holder_answer(payload)
+    suite.ok("⛔ and its entry into the winner's tree is refused",
+             '"deny"' in json.dumps(entry) and "another session" in json.dumps(entry),
+             json.dumps(entry))
+    refused_text = (Path(__file__).resolve().parent.parent / "skills" / "start" / "references"
+                    / "claim-refused.md").read_text(encoding="utf-8")
+    suite.ok("⛔ the start's procedure has no step overruling a refusal by comparing times",
+             "No step compares a ref's or a tree's times with this session's calls"
+             in " ".join(refused_text.split()), "claim-refused.md")
+
+
 def _hold_concurrent_takes(suite: Suite) -> None:
     """Issue 772: two takes racing on one item under two names leave exactly one claim standing."""
     print("\ntwo takes racing on one item under two names:")
@@ -4976,6 +5170,20 @@ def _hold_status(suite: Suite) -> None:
 
 
 def self_test() -> int:
+    # ⛔ The suite's takes carry no session unless a check names one: a run from inside a session
+    # would otherwise record that session as every scratch tree's holder, and the lease arm would
+    # read checks about other arms as live (§ 10 → The session holding a claim).
+    import holder  # noqa: PLC0415 -- the suite's
+
+    inherited = os.environ.pop(holder.SESSION_ENV, None)
+    try:
+        return _self_test()
+    finally:
+        if inherited is not None:
+            os.environ[holder.SESSION_ENV] = inherited
+
+
+def _self_test() -> int:
     suite = Suite()
     print("Each check is shown a violation it must redden on, then the rule is held.\n")
 
@@ -5585,6 +5793,7 @@ def self_test() -> int:
         )
 
     _hold_concurrent_takes(suite)
+    _hold_session_holder(suite)
 
     print("\nwhat the branch namespace says about a work item:")
 

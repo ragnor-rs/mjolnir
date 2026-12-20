@@ -688,6 +688,16 @@ def main(argv: list[str]) -> int:
                 raise Unreadable(f"the questions could not be read: {error}") from error
             print(json.dumps(questions(asked, decided), indent=2, ensure_ascii=False))
             return 0
+        if command == "keep":
+            # ⛔ One note per item for every tree of the repository: a second session on a
+            # claimed item is refused, before the note is read, rather than replacing the
+            # holder's (§ 10 → The session holding a claim).
+            import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+            try:
+                holder.guard_write(root, _arg(args, "item") or "", "`practices.py keep`")
+            except holder.HolderError as error:
+                raise PracticeError(str(error)) from error
         note = _load(_arg(args, "file"))
         answer = check(note, root, decided)
         if command == "keep":

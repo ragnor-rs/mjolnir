@@ -1322,6 +1322,10 @@ def _body(given: str) -> str:
         raise Unreadable(f"the body at {given} could not be read: {error}") from error
 
 
+# The subcommands that write the item's record, each refused to a session not holding its claim.
+WRITES = ("take", "uncover", "settle", "confirm", "at-cap")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line. ⚠️ The subcommand's dest is `operation`, never `command`."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -1409,6 +1413,16 @@ def main(argv: list[str]) -> int:
             _print(verdict)
             return 0 if verdict["put"] else 1
         cap = passes_cap(resolved)
+        if chosen in WRITES:
+            # ⛔ One record per item for every tree of the repository: a second session on a
+            # claimed item is refused rather than settling over the holder (§ 10 → The session
+            # holding a claim).
+            import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+            try:
+                holder.guard_write(root, item, f"`qa.py {chosen}`")
+            except holder.HolderError as error:
+                raise QAError(str(error)) from error
         if chosen == "settle":
             _print(settle(path, item, _arg(args, "answer") or "", _arg(args, "record") or "",
                           _arg(args, "by") or "", _arg(args, "finding"), root))

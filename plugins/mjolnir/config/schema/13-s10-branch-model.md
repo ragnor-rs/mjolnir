@@ -407,6 +407,7 @@ being abandoned — and every other exit is covered by being **detectable**:
 | carries commits of its own **and** differs from the integration branch in nothing | **landed** — the claim is spent |
 | the host records a merged pull request for it | **landed** |
 | is checked out in a tree on this machine with a live process **at or below** it | **live** |
+| is checked out in a tree whose recorded holder refreshed its lease within the bound, with no ended mark ([The session holding a claim](#the-session-holding-a-claim)) | **live** |
 | the host records an open pull request for it | **live** |
 | carries commits of its own | **live** |
 | none of the above, **and** its own creation is inside the stated cut window | **provisional** — read it again |
@@ -601,6 +602,51 @@ a ref that is taken: an item the ordering picked is skipped and named, and an it
 invocation is put to the person. Where the person says to take it over, the take is run again with
 their answer — keep the existing assignee beside this one, or replace it. The `assignee:` line says
 which was done. ⛔ Taking an item over is a person's answer and is never the carrier's default.
+
+### The session holding a claim
+
+The ref says an item is claimed; it does not say **by which session**, and two sessions in one
+checkout read the same ref, the same trees and the same per-item stores. Measured 2026-12-20: a
+session whose take was refused compared the winner's ref and tree times with its own calls, read
+the claim as its own, entered the winner's tree, and the two sessions overwrote each other's
+research, ledger and QA record and split one goal-return budget. So the claim records its holder,
+and every check on a claimed item reads it.
+
+**The record.** `take` writes the taking session into the claimed tree's own metadata directory
+(`mjolnir-holder.json`: the session, when it was taken, its lease, and an ended mark), so it lives
+and dies with the tree; the main checkout is no item's tree and takes none. The session is the hook
+payload's `session_id` in a hook and `CLAUDE_CODE_SESSION_ID` in a shell, which carry the same
+value, and a dispatched agent's carry its parent's — so a planner, a worker or a § 50 leg acts as
+the session that dispatched it, never as a second session. A take by a session with no readable
+identity records no holder, and its claim is read as every claim was before the record existed.
+
+**What reads it.** One verdict, keyed by the repository and the item rather than by the tree a call
+names, answers each of these, and each refuses a session that does not hold the claim:
+
+| the check | what it refuses |
+|---|---|
+| `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so a refusal is never this session's claim, and a provisional reading is another session mid-start |
+| entering the item's tree | another session's entry; the holder's passes |
+| the per-item store writers — `research.py`, `practices.py keep`, `ledger.py`'s writes, `qa.py`'s writes | another session's write, before anything is written |
+| the Stop hook's goal-return count | another session's return: the budget is the claim's, not the item's |
+| the liveness test | nothing: a lease refreshed within its bound reads **live** (the table above) |
+
+⛔ **A caller with no readable identity is refused** on a claim that names a session: an
+unreadable identity is never the holder.
+
+**The lease.** Every tool call the holding session makes refreshes its lease, read off a
+per-session index rather than off the working directory: a session standing in its tree only
+through a shell `cd` keeps its process at the main checkout, where no open-file reading finds it.
+The bound is long (half an hour), because a lease older than it reads as a holder that may have
+crashed, and a holder waiting on a person must not read so.
+
+**When the holder ends.** The session's end marks every claim it holds as ended, and ⛔ **the next
+session to go back to the tree — entering it, or writing one of its stores — takes the claim over
+and says so**, in a `took over:` line its reply carries. Two sessions meeting one ended mark are
+arbitrated by a compare-and-set: one takes it over, and the other is refused. A holder that
+recorded no end and whose lease is stale **may have crashed**: it is refused like a live one and
+put to the person, and only on their answer is it adopted (`holder.py adopt`). ⛔ A status reading
+takes nothing over.
 
 ### An earlier version with no branch, and the start it stops
 

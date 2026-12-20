@@ -1,0 +1,43 @@
+name: Claim holder
+
+# Two sessions in one checkout read the same claim ref, the same trees and the same per-item stores,
+# so a claim records which session took it. This run holds the carrier that reads it: each verdict a
+# session can get on a claimed item (holding it, another session's, no identity, ended and taken
+# over, possibly crashed), the lease a holder's own calls refresh, the end mark, every per-item store
+# writer refusing a session that does not hold the claim with the holder's documents unchanged, and
+# the plugin's carrier registering the hook on every tool call and at a session's end.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: the carrier reads planted repositories and files in the tree.
+permissions: {}
+
+jobs:
+  claim-holder:
+    name: Claim holder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the store writers this run drives load the critic carrier, whose
+      # frontmatter reader needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Plant each verdict on a claimed item and assert it
+        run: python3 plugins/mjolnir/scripts/holder.py --self-test

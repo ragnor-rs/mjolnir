@@ -1076,7 +1076,8 @@ def _criterion_lines(reading: Mapping[str, object], kept: Mapping[str, object]) 
 
 
 def goal_reading(cwd: str, transcript: str | None = None,
-                 person: Callable[[str], bool | None] | None = None) -> Goal:
+                 person: Callable[[str], bool | None] | None = None,
+                 session: str | None = None) -> Goal:
     """Read the goal of the item the tree at `cwd` is on. ⛔ Never raises.
 
     Nothing where no goal is held here: no branch naming an item, or an item no
@@ -1179,6 +1180,19 @@ def goal_reading(cwd: str, transcript: str | None = None,
         theirs = None
     if theirs:
         return {}
+    # ⛔ The budget is the claim's, not the item's: a session that does not hold the item's claim
+    # spends none of it and is handed nothing back, so two sessions on one item never split it
+    # (§ 10 → The session holding a claim). A reading: nothing is taken over at a stop.
+    try:
+        import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+        holding = holder.verdict(cwd, item, session, take_over=False)
+    except Exception:  # noqa: BLE001 -- an unread holder keeps the goal's own answer
+        holding = None
+    if holding is not None and holding.refused:
+        return {"report": f"item {item}'s goal is open, and this session does not hold its claim, "
+                          f"so no return is counted and nothing is handed back. "
+                          f"{holding.line(item)}"}
 
     held = read.get("iterations")
     spent = held if isinstance(held, int) else 0
@@ -1252,7 +1266,9 @@ def answer(payload: Mapping[str, object]) -> Answer:
     # ⛔ The goal is read before the reply and whatever the reply says: a reply
     # printing a completion phrase over an open ledger is still handed back.
     named = payload.get("transcript_path")
-    goal = goal_reading(where or ".", named if isinstance(named, str) else None)
+    asker = payload.get("session_id")
+    goal = goal_reading(where or ".", named if isinstance(named, str) else None,
+                        session=asker if isinstance(asker, str) else "")
     reply = _text(payload.get("last_assistant_message"))
     found = findings(reply) if reply.strip() else []
     # Read for every reading naming its ledger, the hand-back included: what is
@@ -2127,6 +2143,38 @@ def _goal_suite() -> int:
     unread_goal = goal_reading(root, person=lambda _item: None)
     check("⛔ and with its route unread the same goal is handed back",
           unread_goal.get("block") is True, unread_goal)
+
+    print("\nAsserting two sessions on one item spend the claim's budget, not a shared one:")
+    import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
+    import holder  # noqa: PLC0415 -- the path is set at the top of this suite
+
+    root = _goal_project(planted / "two-sessions", condition)
+    resolved = reader.load(root)
+    path = ledger.path_for(resolved, root, "7")
+    ledger.init(path, "7", ["the export carries the field"])
+    tree = planted / "two-sessions" / "tree"
+    subprocess.run(["git", "-C", root, "worktree", "add", "-q", str(tree), "-b",
+                    "feature/7-held"], check=True, capture_output=True)
+    stored = os.environ.get("CLAUDE_PLUGIN_DATA")
+    os.environ["CLAUDE_PLUGIN_DATA"] = str(planted / "two-sessions" / "data")
+    try:
+        holder.record(tree, "session-a")
+        theirs = goal_reading(str(tree), person=lambda _item: None, session="session-b")
+        check("⛔ a stop by a session not holding the claim counts no return and hands nothing back",
+              "block" not in theirs and iterations(path) in (None, 0)
+              and "does not hold its claim" in _text(theirs.get("report")),
+              (theirs, iterations(path)))
+        mine = goal_reading(str(tree), person=lambda _item: None, session="session-a")
+        check("and the holder's own stop counts its return, as one",
+              mine.get("block") is True and iterations(path) == 1, (mine, iterations(path)))
+        goal_reading(str(tree), person=lambda _item: None, session="session-b")
+        check("after which the other session's stop still leaves the holder's count where it is",
+              iterations(path) == 1, iterations(path))
+    finally:
+        if stored is None:
+            os.environ.pop("CLAUDE_PLUGIN_DATA", None)
+        else:
+            os.environ["CLAUDE_PLUGIN_DATA"] = stored
 
     print("\nAsserting a stop over agents the session dispatched spends no return:")
     import entering  # noqa: PLC0415 -- the path is set at the top of this suite
