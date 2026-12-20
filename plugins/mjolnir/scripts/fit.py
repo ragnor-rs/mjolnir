@@ -482,6 +482,12 @@ def self_test() -> int:
         check_that("the fit ask declares its kind: its header opens with Design, in 12 characters",
                    str(asked.get("header", "")).startswith("Design")
                    and len(str(asked.get("header", ""))) <= 12, f"{answer}")
+        import named_work  # noqa: PLC0415 -- the hook the fit ask is put through
+        put = {"header": asked.get("header"),
+               "options": [{"label": one} for one in reader.as_list(asked.get("options"))]}
+        check_that("the question hook reads the fit ask as a design question carrying its "
+                   "rejection", named_work.declared_design(put)
+                   and named_work.carries_rejection(put) is True, f"{answer}")
         reshaped = check(verdict(verdict=RESHAPE, conflicts_with=None, would_change=None,
                                  change="file it as a revisit of ruling 51"), root, decided)
         check_that("a cited reshape holds and asks", reshaped["does"] == ASK, f"{reshaped}")
