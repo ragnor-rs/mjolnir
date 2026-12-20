@@ -134,8 +134,8 @@ names one, and never the plan question again. With no ordering read, it is the n
 current grouping value — the one the plan's step names, else the first not read released, read in
 the ordering record's grouping, the project's only one, or the one grouping whose tracker marks a
 value current — that no route takes and whose claim is free, the person's own items first as a
-claim would read them (§ 27), read through the port. The start asks for an item by its identifier only once none of them is
-claimable. An item the person types in under *Take an item the person names* stays named, and a
-refusal on it stops and asks. This was measured on 2026-12-18 (#771): the person accepted the plan's
-next item, a sibling session claimed it in the same second, and the start asked whether to retry,
-then asked for an item by number because the project keeps no ordering.
+claim would read them (§ 27), read through the port. The start asks for an item by its identifier
+only once none of them is claimable. An item the person types in under *Take an item the person
+names* stays named, and a refusal on it stops and asks. This was measured on 2026-12-18 (#771): the
+person accepted the plan's next item, a sibling session claimed it in the same second, and the start
+asked whether to retry, then asked for an item by number because the project keeps no ordering.
