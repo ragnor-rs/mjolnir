@@ -1379,8 +1379,9 @@ session would leave work no save covers — before, a session stopped with uncom
 held claim and the next `load` found no artifact, or one older than the tree, with nobody told. So
 [`schema § 11 → A stop that leaves work no save covers`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)
 states `context.artifacts.max_age_minutes`, again the number in a project's configuration and the
-hook carrying none. It blocks, where the window's reading only tells, because a stop is the last
-event before the work is left: a message the session reads after it has stopped reaches nobody.
+hook carrying none. It blocks, where the window's reading only tells, because the stop is the
+moment the work is left: a block holds the session until the save is taken, where a message leaves
+taking it to whatever the session does next.
 
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something

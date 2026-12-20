@@ -159,8 +159,10 @@ The reading is taken at every stop, by `save_owed.py hook`, in the directory the
   budget;
 - **a save covering it** — an artifact anywhere under the store that holds the save form
   ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)),
-  was written within the age, and names this tree's path in its `tree` field or this branch in its
-  `branch` field. The store has no naming rule, so it is walked rather than looked up.
+  was written within the age, and names this tree's path in its `tree` field — or, where a claim
+  is held, that branch in its `branch` field. A branch no claim names is checked out in other trees
+  and other projects, so it covers nothing alone. The store has no naming rule, so it is walked
+  rather than looked up, within a bound; a walk that runs past it is unread.
 
 ⛔ **Work or a claim, and no save covering it, blocks the stop once per condition**, with the reason
 that a save is owed ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names))
