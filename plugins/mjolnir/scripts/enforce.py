@@ -2831,18 +2831,20 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
 def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
                  comments: list[str], *, host: HostRun | None = None,
                  acting: str = MERGES) -> str:
-    """Why a configured target's run is not on the change at this head; empty where it is.
+    """Why a configured target's run does not hold at this head; empty where it does.
 
     ⛔ Read off the marker `try_it.py` writes as the run comment's first line, so a note
     written by hand is no run. Under `approval_covers: content` a run at an earlier head of
-    the same change passes, as an answer given there does.
+    the same change passes, as an answer given there does. ⛔ And the run comes first: an
+    answer to `human_verification` recorded before the run was written is no answer about
+    it (§ 53's order), so it is put again once the run is on the change.
     """
     name = try_it.target(config)
     if name is None:
         return ""
-    heads = try_it.run_heads(comments)
-    if head in heads:
-        return ""
+    runs = [(at, ran) for at, body in enumerate(comments) for ran in try_it.run_heads([body])]
+    heads = [ran for _, ran in runs]
+    passing = next((at for at, ran in reversed(runs) if ran == head), None)
     script = Path(try_it.__file__).resolve()
     remedy = (
         f"Stand the target up from the item's tree at {head}, run every step against it, hold "
@@ -2851,30 +2853,46 @@ def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
         f"  python3 {script} start --tree <the item's tree> --head {head}\n"
         f"  python3 {script} check --file <the run record> --tree <the item's tree>"
     )
-    if heads and approval_covers(config, slug) == COVERS_CONTENT:
+    if passing is None and runs and approval_covers(config, slug) == COVERS_CONTENT:
         unread = ""
-        for ran in reversed(heads):
-            if not COMMIT.match(ran):
-                continue
+        for at, ran in reversed(runs):
             same, why = same_content(slug, base, ran, head, run=host)
             if same:
-                return ""
+                passing = at
+                break
             if same is None and not unread:
                 unread = why
-        if unread:
+        if passing is None and unread:
             return (
                 f"{acting} {slug}#{number} at {head}, and whether it carries the change the "
                 f"try-it run at {heads[-1]} ran could not be established: {unread}. ⛔ Refused "
                 f"rather than allowed ({TRY_IT_CITATION})."
             )
-    found = (f"the last try-it run written on it is at {heads[-1]}" if heads
-             else "no try-it run is written on it")
-    return (
-        f"{acting} {slug}#{number} at {head}, and `try_it.target` is `{name}`, so "
-        f"`{TRY_IT_CHECK}` is handed with a run of the change at its head, and {found} "
-        f"({TRY_IT_CITATION}). ⛔ Refused whatever is recorded for `{TRY_IT_CHECK}`: an answer "
-        f"given without the run is an answer about nothing the person could repeat. {remedy}"
-    )
+    if passing is None:
+        found = (f"the last try-it run written on it is at {heads[-1]}" if heads
+                 else "no try-it run is written on it")
+        return (
+            f"{acting} {slug}#{number} at {head}, and `try_it.target` is `{name}`, so "
+            f"`{TRY_IT_CHECK}` is handed with a run of the change at its head, and {found} "
+            f"({TRY_IT_CITATION}). ⛔ Refused whatever is recorded for `{TRY_IT_CHECK}`: an "
+            f"answer given without the run is an answer about nothing the person could repeat. "
+            f"{remedy}"
+        )
+    answered = next((at for at in range(len(comments) - 1, -1, -1)
+                     if recorded_answer([comments[at]], TRY_IT_CHECK)), None)
+    if answered is not None and answered < passing:
+        return (
+            f"{acting} {slug}#{number} at {head}, and the answer recorded for `{TRY_IT_CHECK}` "
+            f"was written before the try-it run it is handed with ({TRY_IT_CITATION}). ⛔ The "
+            "check is put once the run is on the change, so an answer given before it is about "
+            f"nothing the person could repeat. Put `{TRY_IT_CHECK}` to a person again with the "
+            "run's question, then record their answer:\n"
+            f"  python3 {Path(__file__).resolve()} record \\\n"
+            f"    --change {slug}#{number} --question {TRY_IT_CHECK} --head {head} \\\n"
+            f"    --verdict '<the verdict>' --given '<the answer as it came back>' "
+            "--by '<who answered>'"
+        )
+    return ""
 
 
 def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
@@ -7565,6 +7583,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(done_merge(with_target, [unmarked, done_verified(), *recorded])))
         check("the run at this head and both answers: the approved merge is allowed",
               done_merge(with_target, [a_run(), done_verified(), *recorded]) == {})
+        answered = done_merge(with_target, [done_verified(), a_run(), *recorded])
+        check("⛔ the check answered before the run was written: refused, the check put again",
+              denied(answered) and "written before the try-it run" in reason(answered)
+              and f"--question {a_check}" in reason(answered), reason(answered)[:300])
+        check("and the check answered again after the run: allowed",
+              done_merge(with_target, [done_verified(), a_run(), done_verified(),
+                                       *recorded]) == {})
         answered = done_merge(done_listing((a_check, "human"), prompt=True, target=a_target),
                               [done_verified(), *recorded])
         check("⛔ under `prompt` a merge with no run is refused, never put to the person",

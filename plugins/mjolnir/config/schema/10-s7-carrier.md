@@ -514,7 +514,10 @@ whatever is recorded for the check. The run is read off the marker
 [§ 53's carrier](56-s53-the-running-change-a-persons.md#the-try-it-carrier-and-what-it-holds) writes
 as its comment's first line, so a note written by hand is no run. `approval_covers: content` widens
 it as it widens the check's. The refusal names the run first, with the carrier's `start` and
-`check` commands. A project stating no target, or no such check, is held to nothing more.
+`check` commands. An answer to the check recorded before the run was written is refused too, since
+§ 53 puts the check once the run is on the change. A project stating no target, or no such check,
+is held to nothing more: the run is what that check is handed with, and nothing else stands one
+up, so holding it without the check would refuse every merge.
 
 ⛔ **The finishing role puts the merge ask only once every such check is recorded as passing, and
 never in the same question group as one of them.** An ask offering the merge beside an unanswered

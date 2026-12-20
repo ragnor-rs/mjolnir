@@ -92,7 +92,8 @@ In this order, before the check is put, at the change's head:
    ⛔ It is the comment `check` prints, posted as printed: its first line is a marker naming the
    whole head, and the merge guard and the merge ask read the run off the change by it alone, by
    [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does). A
-   comment without the marker, or one naming another head, is no run.
+   comment without the marker is no run, and one naming another head is none either unless
+   `approval_covers: content` reads that head as carrying the same change.
 
 ⛔ **A step that could not be run is named as not run, with why.** The check is then put as one
 whose steps were not all exercised, and says which. It is never put as though every step had been.
