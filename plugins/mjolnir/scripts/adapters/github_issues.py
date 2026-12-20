@@ -526,7 +526,12 @@ def search_items(
 
 
 def create_item(
-    title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
+    title: str,
+    body: str,
+    labels: list[str] | None = None,
+    *,
+    type: str | None = None,
+    grouping_value: str | None = None,
 ) -> Block:
     """A new item, from the body the filing role wrote.
 
@@ -537,9 +542,16 @@ def create_item(
 
     The type goes on in the same call where the filing states one, and is held to
     that read-back (§ 4.1).
+
+    ⛔ **The grouping goes on in the same call too**, where the filing names one:
+    the milestone § 4.8's value names, resolved through the listing so a value
+    this repository holds no milestone for is refused by name before anything is
+    filed, rather than an item created and left in no grouping (§ 3).
     """
     args = ["issue", "create", "--repo", _repo(), "--title", title, "--body", body]
     args += native_type.flags(_gh, _bound, _repo(), type)
+    if grouping_value is not None:
+        args += ["--milestone", str(_milestone(grouping_value)["title"])]
     for label in labels or []:
         args += ["--label", label]
     url = _gh(args, parse=False)
