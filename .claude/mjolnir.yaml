@@ -1886,6 +1886,7 @@ documents:
         - "plugins/mjolnir/skills/finish/references/person-checks.md"
         - "plugins/mjolnir/skills/finish/references/person-on-host.md"
         - "plugins/mjolnir/skills/finish/references/person-route.md"
+        - "plugins/mjolnir/skills/finish/references/landing-artifact.md"
         - "plugins/mjolnir/skills/finish/references/pre-merge.md"
         - "plugins/mjolnir/skills/finish/references/published-ref.md"
         - "plugins/mjolnir/skills/finish/references/qa-batch.md"
@@ -1974,6 +1975,14 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/published-ref.md"
       may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/landing-artifact.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
+        - "plugins/mjolnir/skills/finish/references/release-refused.md"
+        - "plugins/mjolnir/skills/finish/references/reply.md"
+        - "plugins/mjolnir/skills/save/SKILL.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"
       may_name: ["plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"]
