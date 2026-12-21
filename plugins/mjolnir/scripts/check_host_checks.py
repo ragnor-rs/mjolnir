@@ -1639,7 +1639,9 @@ A_DISPATCHABLE_FILTERED_BLOCK = (
 )
 
 
-def _filtered_beside_workflow_dispatch(globs: list[str]) -> Callable[[Subject], Subject]:
+def _filtered_beside_workflow_dispatch(
+    globs: list[reader.Value],
+) -> Callable[[Subject], Subject]:
     """The first file in that shape, its entry stating `globs` as its `paths`."""
 
     def apply(subject: Subject) -> Subject:

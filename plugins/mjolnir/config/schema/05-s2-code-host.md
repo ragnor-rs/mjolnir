@@ -308,6 +308,13 @@ group of its own. The host kind writes that group as an expression, and the one 
 is the kind's: an installer writes it into every generated gate, and the comparison below holds a
 hand-written workflow's group to it as text.
 
+```yaml
+host:
+  runner:
+    supersedes:           # the mapping form, in place of a group's name
+      per: pull_request   # the one value it takes
+```
+
 The account's capacity is on the surface because of a measurement on a project whose host account
 carries its own runners: they take **one job at a time**, and a job's budget is then spent
 **queued** as well as running. A short job at the back of the line is **cancelled having never

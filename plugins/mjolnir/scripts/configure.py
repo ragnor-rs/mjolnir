@@ -456,10 +456,14 @@ ANSWERED_BY: dict[str, Answer] = {
     "host.runner.concurrent_jobs": ask(
         "How many jobs can run at once on this runner?",
     ),
-    "host.runner.supersedes": ask(
+    # ⛔ Keyed on the mapping form's leaf, `supersedes` itself being a block once
+    # the surface declares that form -- and the one question offers both forms,
+    # as `host.checks.paths.excluding` is the question for its key's two shapes.
+    "host.runner.supersedes.per": ask(
         "Does a newer run retire an older one, and in which group: `per: pull_request` "
         "(one group per workflow and pull request, a manual run its own), a named "
-        "group shared by every workflow written with it, or none (omit the key)?",
+        "group written as `supersedes` itself and shared by every workflow written "
+        "with it, or none (omit `supersedes`)?",
     ),
     "host.pull_request_title.reference": ask(
         "What does a change's title open with, to name the work item it carries?",

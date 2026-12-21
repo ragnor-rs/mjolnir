@@ -13396,7 +13396,7 @@ def host_runner(data: Block) -> Block | None:
                 "one minute is a job cancelled before it can start.",
             )
     supersedes = block.get("supersedes")
-    walked_supersedes: str | dict[str, str] | None = None
+    walked_supersedes: Value = None
     if isinstance(supersedes, dict):
         # ⛔ The mapping form states a group per workflow and per pull request,
         # which the host kind writes as an expression (§ 2). Exactly one key and
