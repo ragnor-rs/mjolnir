@@ -1652,25 +1652,36 @@ def self_test() -> int:
                 else read_rerun["reading"] != host_checks.SUPERSEDED,
                 f"read {read_rerun!r}",
             )
-        # ⛔ § 2's group per pull request is a group stated, so it widens a successor to
-        # any event exactly as a named group does -- the mapping is not read as absence.
-        per_pull_request = answer(_port(
-            _Host(_answers({
-                f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
-                WORKFLOW_RUNS: {"workflow_runs": [
-                    _run_record(conclusion="failure"),
-                    _run_record(id=int(A_SUCCESSOR), created_at="2026-03-04T11:00:00Z",
-                                event="push"),
-                ]},
-            })),
-            _runner(supersedes={"per": "pull_request"}),
-        ).invoke("conclusion", A_RUN))
-        check(
-            "with a group per pull request, a newer run of another event retires a failed one",
-            per_pull_request["reading"] == host_checks.SUPERSEDED
-            and per_pull_request["read_instead"] == A_SUCCESSOR,
-            f"read {per_pull_request!r}",
-        )
+        # ⛔ § 2's group per pull request widens a successor only to the runs a pull
+        # request started: they share the group, and a push or a manual run falls back
+        # to a group of its own, so it cannot have retired a pull request's run. ⚠️ Both
+        # arms, because the widening carried over from the named form passes the first
+        # alone -- measured by review, the push arm read superseded.
+        for label, event, retired in (
+                ("with a group per pull request, a newer run of another pull request "
+                 "event retires a failed one", "pull_request_review", True),
+                ("with a group per pull request, a newer push run retires nothing",
+                 "push", False),
+                ("with a group per pull request, a newer manual run retires nothing",
+                 "workflow_dispatch", False)):
+            per_pull_request = answer(_port(
+                _Host(_answers({
+                    f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
+                    WORKFLOW_RUNS: {"workflow_runs": [
+                        _run_record(conclusion="failure"),
+                        _run_record(id=int(A_SUCCESSOR), created_at="2026-03-04T11:00:00Z",
+                                    event=event),
+                    ]},
+                })),
+                _runner(supersedes={"per": "pull_request"}),
+            ).invoke("conclusion", A_RUN))
+            check(
+                label,
+                (per_pull_request["reading"] == host_checks.SUPERSEDED
+                 and per_pull_request["read_instead"] == A_SUCCESSOR) if retired
+                else per_pull_request["reading"] != host_checks.SUPERSEDED,
+                f"read {per_pull_request!r}",
+            )
 
         # --- what writes, read off the call and not off a keyword ------------
         #

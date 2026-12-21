@@ -3835,7 +3835,16 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         as_block(entries[0])["paths"] = ["somewhere-else/**"]
         with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
             handle.write(config._dump_yaml(changed.data))
-        check("and with one entry's paths changed it exits 1",
+        # ⚠️ The drift read off the paths check before the exit, since the run also
+        # exits 1 on a configuration it refuses -- a rewrite the reader refused would
+        # otherwise pass this arm for the wrong reason.
+        rewritten = check_host_checks.run(check_host_checks.read_subject(tmp))
+        check("and with one entry's paths changed the paths check reports the drift",
+              bool(rewritten["every entry's paths are its workflow's own"])
+              and not any(found for name, found in rewritten.items()
+                          if name != "every entry's paths are its workflow's own"),
+              str({k: v for k, v in rewritten.items() if v}))
+        check("so the drift reader exits 1",
               check_host_checks.main(["--skills-root", tmp]) == 1)
 
     print()

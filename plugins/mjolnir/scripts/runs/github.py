@@ -1186,18 +1186,18 @@ def _successor_in(listed: list[config.Block], run: config.Block) -> str | None:
     """The run that retired this one, read off the commit's own listing.
 
     `_superseded_by`'s rule -- the newest run of the same workflow for the same
-    commit, of the same event where no group is stated, ties broken on the run's
+    commit, of the same event or of one sharing its group, ties broken on the run's
     id -- with the listing already in hand, so no request is made for it.
     """
-    grouped = _grouped()
+    scope = _supersedes()
     workflow, created, event = run.get("workflow_id"), run.get("created_at"), run.get("event")
-    if not workflow or not isinstance(created, str) or (not grouped and not event):
+    if not workflow or not isinstance(created, str) or (not _widened(scope, event) and not event):
         return None
     newer = [
         other for other in listed
         if other.get("workflow_id") == workflow
         and other["run"] != run["run"]
-        and (grouped or other.get("event") == event)
+        and (other.get("event") == event or _shares_a_group(scope, event, other.get("event")))
         and _later({"created_at": other.get("created_at"), "id": other["run"]},
                    created, run["run"])
     ]
@@ -1742,7 +1742,7 @@ def _steps(repo: str, run: str) -> int | None:
 
 
 def _superseded_by(repo: str, record: config.Block) -> str | None:
-    """The run that retired this one: of the same event, or any where a group is stated.
+    """The run that retired this one: of the same event, or of one sharing its group (§ 2).
 
     ⚠️ Where `host.runner.supersedes` is absent, § 2 states that omission as *no
     run of this project's retires one made for another event*, so only a newer
@@ -1769,9 +1769,9 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
     truthy, so it passes the blank-successor refusal one module over and the
     reading says *read the newer run* about a run nobody can open.
     """
-    grouped = _grouped()
+    scope = _supersedes()
     event = record.get("event")
-    if not grouped and (record.get("conclusion") == PASSED or not event):
+    if not _widened(scope, event) and (record.get("conclusion") == PASSED or not event):
         return None
     commit, workflow = record.get("head_sha"), record.get("workflow_id")
     created, mine = record.get("created_at"), record.get("id")
@@ -1792,7 +1792,7 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
         if isinstance(run, dict)
         and run.get("id")
         and run.get("id") != mine
-        and (grouped or run.get("event") == event)
+        and (run.get("event") == event or _shares_a_group(scope, event, run.get("event")))
         and _later(run, created, mine)
     ]
     if not newer:
@@ -1800,15 +1800,48 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
     return str(max(newer, key=_newest)["id"])
 
 
-def _grouped() -> bool:
-    """Whether the project states a supersession group, which widens a successor to any event.
+# The events whose runs carry a pull request, and so share the group § 2's
+# `supersedes: {per: pull_request}` stands for. ⛔ Every other event's run falls
+# back to a group of its own -- its run id -- so it retires nothing and nothing
+# but a run of its own event retires it. The host's own event names.
+PULL_REQUEST_EVENTS = frozenset({
+    "pull_request", "pull_request_target", "pull_request_review",
+    "pull_request_review_comment",
+})
 
-    Either form of `host.runner.supersedes` is a group stated: a named group, or
-    `per: pull_request` -- one per workflow and pull request (§ 2).
-    """
+
+def _supersedes() -> config.Value:
+    """`host.runner.supersedes` as the reader walked it, or `None` where none is stated."""
     stated = host_checks.runner(_configuration())
     runner = stated["runner"]
-    return bool(stated["stated"] and isinstance(runner, dict) and runner.get("supersedes"))
+    return runner.get("supersedes") if stated["stated"] and isinstance(runner, dict) else None
+
+
+def _widened(scope: config.Value, event: config.Value) -> bool:
+    """Whether a run of `event` shares a group beyond its own event, under `scope`.
+
+    A named group is one for the whole repository, so every run shares it. Under
+    `per: pull_request` only a run a pull request started does: the group of any
+    other is its own run id (§ 2).
+    """
+    if isinstance(scope, str):
+        return bool(scope)
+    return isinstance(scope, dict) and event in PULL_REQUEST_EVENTS
+
+
+def _shares_a_group(scope: config.Value, event: config.Value, other: config.Value) -> bool:
+    """Whether a run of `other` can have retired one of `event`, beyond their being one event.
+
+    ⛔ Under `per: pull_request` both have to be runs a pull request started: a push
+    or a manual run is in a group of its own and cannot retire a pull request's run.
+    ⚠️ Two such runs listed for one workflow and one commit are read as one pull
+    request's: the listing is keyed on the commit, so two pull requests at one head
+    commit are a supersession this reads that the host may not have made.
+    """
+    if isinstance(scope, str):
+        return bool(scope)
+    return (isinstance(scope, dict) and event in PULL_REQUEST_EVENTS
+            and other in PULL_REQUEST_EVENTS)
 
 
 def _newest(run: config.Block) -> tuple[str, int]:

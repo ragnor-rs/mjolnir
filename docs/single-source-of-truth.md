@@ -2266,8 +2266,8 @@ Each of the three answers is planted, and so is the fourth reading:
   are not files, a definition stating no name, one that is not valid YAML, one that could not be
   opened, an event block filtered on a key no pattern can state, one stating both senses of a path
   filter at once, one whose path key carries no glob, a workflow filtering its events in one sense
-  each, a workflow filtering its events differently from one another — a filtered event beside one
-  the host starts on no change, written bare, is not that — an entry stating no `triggers`, a
+  each, a workflow filtering its events differently from one another — a filtered event beside a
+  bare `workflow_dispatch` is not that — an entry stating no `triggers`, a
   trigger the grammar does not parse, a job filter the host kind carries nowhere, and — on the
   runner dimension — a label chosen when the run starts, a set of labels where the facet states
   one, a budget the host evaluates, a concurrency group it evaluates where the facet names a group,
