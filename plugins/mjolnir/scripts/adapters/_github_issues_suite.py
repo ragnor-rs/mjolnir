@@ -904,14 +904,14 @@ def self_test() -> int:
         len(creates(placing)) == 1 and creates(placing)[0][-2:] == ["--milestone", A_RELEASE],
         f"sent {creates(placing)!r}",
     )
-    unheld = _with_milestones(HELD)
-    unheld.answers["issue create"] = f"https://example.invalid/{A_REPO}/issues/{BLOCKED}"
-    where = with_host(unheld, lambda: refused(lambda: under_test.create_item(
+    filing_unheld = _with_milestones(HELD)
+    filing_unheld.answers["issue create"] = f"https://example.invalid/{A_REPO}/issues/{BLOCKED}"
+    filing_where = with_host(filing_unheld, lambda: refused(lambda: under_test.create_item(
         "a title", "a body", grouping_value="no such release")))
     check(
         "a grouping value no milestone answers to is refused, nothing filed",
-        where is not None and not creates(unheld),
-        f"refused on {where!r} after {unheld.sent!r}",
+        filing_where is not None and not creates(filing_unheld),
+        f"refused on {filing_where!r} after {filing_unheld.sent!r}",
     )
 
     # ⛔ The listing is asked across **both** states, which is this host's own

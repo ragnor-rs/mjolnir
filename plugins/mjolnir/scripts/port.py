@@ -3078,7 +3078,7 @@ def filing_grouping_refusal(
     return None
 
 
-def filing_grouping(groupings: dict[str, Block], create: object) -> tuple[bool, bool, bool]:
+def filing_grouping(groupings: dict[str, config.Block], create: object) -> tuple[bool, bool, bool]:
     """`filing_grouping_refusal`'s three readings: every grouping a milestone, any of
     them one, and whether this tracker's create takes the value it places."""
     milestones = [
@@ -4031,11 +4031,11 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     def filing_create_bare(title: str, body: str, labels: list[str] | None = None) -> None:
         return None
 
-    filing_milestone_only: dict[str, Block] = {"release": {"carrier": "native_milestone"}}
-    filing_beside: dict[str, Block] = {
+    filing_milestone_only: dict[str, config.Block] = {"release": {"carrier": "native_milestone"}}
+    filing_beside: dict[str, config.Block] = {
         "release": {"carrier": "native_milestone"}, "sprint": {"carrier": "field"},
     }
-    filing_elsewhere: dict[str, Block] = {"sprint": {"carrier": "field"}}
+    filing_elsewhere: dict[str, config.Block] = {"sprint": {"carrier": "field"}}
     for filing_label, filing_readings, filing_value, filing_wanted in (
         ("a filing naming no milestone, every grouping one, is refused",
          filing_grouping(filing_milestone_only, filing_create), None, True),
