@@ -187,13 +187,58 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
 # the research store or the practice note. ⛔ `practices.py record` is not one: it writes the
 # project's record in the tree, which the session does from what the planner reports.
 # `boundary.py write` is the outward check § 59's lookup runs on its questions before a web
-# reader is sent them: it reads the file and prints a verdict, and writes nothing.
+# reader is sent them: it reads the file and prints a verdict, and writes nothing. It is
+# admitted in that one form and no other, which `_outward_check_reason` holds.
 PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
     "boundary.py": ("read", "env", "write"),
     "research.py": ("decide", "form", "path", "read", "write", "draft"),
     "practices.py": ("decide", "form", "check", "read", "keep", "questions"),
 }
+
+# The one surface a planner's outward check names: § 59's lookup sends its questions to a web
+# reader, and a check aimed at any other surface is a write this worker does not make.
+OUTWARD_SURFACE = "a web search"
+OUTWARD_FORM = ("`boundary.py write` is admitted to a planner only as the lookup's outward "
+                f"check, `--file <the questions> --surface '{OUTWARD_SURFACE}' --no-project`")
+
+
+def _outward_check_reason(args: list[str]) -> str | None:
+    """Why a planner's `boundary.py write` with these arguments after `write` is refused, or None
+    where it is the lookup's outward check: `--file` with a value, `--surface` naming the web
+    search, and a bare `--no-project`, each once and spelled whole. ⛔ An abbreviation is refused
+    rather than resolved, though the parser would accept it: only the reviewed form is admitted."""
+    seen: dict[str, str | None] = {}
+    at = 0
+    while at < len(args):
+        arg = args[at]
+        name, joined, value = arg.partition("=")
+        if name not in ("--file", "--surface", "--no-project"):
+            return f"{OUTWARD_FORM}, and `{name}` is not one of those"
+        if name in seen:
+            return f"{OUTWARD_FORM}, and `{name}` is given twice"
+        if name == "--no-project":
+            if joined:
+                return f"{OUTWARD_FORM}, and `--no-project` takes no value"
+            seen[name] = None
+            at += 1
+            continue
+        if not joined:
+            if at + 1 >= len(args):
+                return f"{OUTWARD_FORM}, and `{name}` has no value"
+            value = args[at + 1]
+            at += 2
+        else:
+            at += 1
+        if not value or value.startswith("-"):
+            return f"{OUTWARD_FORM}, and `{name}` has no value"
+        seen[name] = value
+    missing = [name for name in ("--file", "--surface", "--no-project") if name not in seen]
+    if missing:
+        return f"{OUTWARD_FORM}, and {', '.join(f'`{name}`' for name in missing)} is missing"
+    if seen["--surface"] != OUTWARD_SURFACE:
+        return f"{OUTWARD_FORM}, and `--surface` names {seen['--surface']!r}"
+    return None
 
 # Flags refused on every script: a suite builds scratch repositories, and the
 # rest each write through the tracker, the baseline or the grouping. ⛔ Refused
@@ -278,6 +323,8 @@ def _script_reason(script: str, args: list[str],
         if first not in allowed:
             return (f"`{script}` is admitted only as {', '.join(allowed)}, named first after "
                     f"`{GLOBAL_FLAG}` and its value")
+        if table is PLANNER_SCRIPTS and script == "boundary.py" and first == "write":
+            return _outward_check_reason(args[at + 1:])
     if script == "port.py":
         for at, arg in enumerate(args):
             if not _spells(arg, "--invoke"):
@@ -1654,6 +1701,8 @@ def self_test() -> int:
         f"python3 {practices_script} questions --file /store/drafts/q.txt",
         f"python3 {os.path.join(HERE, 'boundary.py')} write --file /store/drafts/q.txt "
         "--surface 'a web search' --no-project",
+        f"python3 {os.path.join(HERE, 'boundary.py')} write --no-project "
+        "--surface='a web search' --file=/store/drafts/q.txt",
         f"python3 {os.path.join(HERE, 'built.py')} check --file /store/drafts/f.json",
         f"python3 {script} --invoke read_item --argument 7",
         "git log --oneline -5",
@@ -1703,6 +1752,27 @@ def self_test() -> int:
             f"python3 {research_script} --skills-root {{.,--self-test}} read",
             "outside single quotes"),
     }
+    # The outward check is admitted in the one form § 59's lookup runs, and no other (#842).
+    boundary_script = os.path.join(HERE, "boundary.py")
+    outward_planted = {
+        "a write aimed at another surface": "--surface 'the item' --no-project --file q",
+        "a write aimed at another surface, joined": (
+            "--surface='a comment on the item' --no-project --file q"),
+        "the web search without --no-project": "--file q --surface 'a web search'",
+        "the web search with a target root": (
+            "--file q --surface 'a web search' --no-project --target-root /x"),
+        "the web search with a source root": (
+            "--file q --surface 'a web search' --no-project --source-root /x"),
+        "an abbreviated --surface": "--file q --surf 'a web search' --no-project",
+        "an abbreviated --no-project": "--file q --surface 'a web search' --no-p",
+        "a repeated --surface": (
+            "--file q --surface 'a web search' --surface 'the item' --no-project"),
+        "no --file, which reads stdin": "--surface 'a web search' --no-project",
+        "--file with no value": "--surface 'a web search' --no-project --file",
+        "--no-project carrying a value": "--file q --surface 'a web search' --no-project=1",
+    }
+    for name, tail in outward_planted.items():
+        planner_planted[name] = (f"python3 {boundary_script} write {tail}", "outward check")
     for name, (command, fragment) in planner_planted.items():
         reason = refusal(command, here, agent=PLANNER)
         check_that(f"a planner is refused {name}", reason is not None and fragment in reason,

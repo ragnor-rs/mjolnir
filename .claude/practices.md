@@ -254,3 +254,12 @@ issue 781: the deeper round's rejected-set record; research.py outcome refuses a
 again, case and whitespace normalised
 
 Looked up at: https://www.cs.ucc.ie/~dgb/papers/Rana-Bridge-2020.pdf
+
+## An allowlist admits a subcommand only in the argument form it reviewed
+
+issue 842: research.py guard admits a planner boundary.py write only as --file, --surface a web
+search and --no-project, each once and spelled whole; every value is checked and any other option is
+refused
+
+Looked up at:
+https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
