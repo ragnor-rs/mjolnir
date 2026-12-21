@@ -2112,6 +2112,75 @@ def self_test() -> int:
             unread_ok, unread_detail = "could not be read on the host" in str(error), str(error)
         check_that("⛔ a host that does not answer is unreadable, never no reason", unread_ok,
                    unread_detail)
+        print("the newest run of a body-reading gate the ask is held to (§ 7, issue 839)")
+
+        def gate_project(types: str) -> reader.Config:
+            # A project of its own, so the suite's configuration and its digest stay as they are.
+            beside = os.path.join(where, f"gated-{len(types)}")
+            os.makedirs(beside, exist_ok=True)
+            made = ledger._scratch_project(beside, repo, store)  # noqa: SLF001
+            gated_yaml = os.path.join(made, ".claude", "mjolnir.yaml")
+            with open(gated_yaml, encoding="utf-8") as handle:
+                text = handle.read()
+            with open(gated_yaml, "w", encoding="utf-8") as handle:
+                handle.write(text.replace(
+                    'repo: "OWNER/REPO"', 'repo: "an-owner/a-repository"', 1).replace(
+                    "  checks: []",
+                    '  checks:\n    - workflow: "A body-reading workflow"\n'
+                    '      mirrors: "a-mirrored-command"\n'
+                    f'      triggers: ["pull_request({types}) -> *"]', 1))
+            return reader.load(made)
+
+        def a_gate_run(ident: int, status: str, conclusion: str, started: str) -> reader.Block:
+            return {"databaseId": ident, "status": status, "conclusion": conclusion,
+                    "createdAt": started, "startedAt": started, "event": "pull_request",
+                    "url": f"https://a-host/runs/{ident}"}
+
+        early_green = a_gate_run(21, "completed", "success", "2026-01-01T00:00:10Z")
+        gate_shapes: dict[str, list[reader.Value]] = {
+            "queued": [early_green, a_gate_run(22, "queued", "", "2026-01-01T00:05:00Z")],
+            "green": [early_green, a_gate_run(22, "completed", "success",
+                                              "2026-01-01T00:05:00Z")],
+            "red": [early_green, a_gate_run(22, "completed", "failure",
+                                            "2026-01-01T00:05:00Z")],
+            "stale": [early_green],
+        }
+
+        def gate_held(project_gated: reader.Config, shape: str, code: int = 0) -> list[str]:
+            return done_held(project_gated, a_change, head,
+                             enforce._a_host(head=head, gate=gate_shapes[shape],  # noqa: SLF001
+                                             edited="2026-01-01T00:04:00Z", gate_code=code))
+
+        edited_gate = gate_project("opened, edited, synchronize")
+        withheld = gate_held(edited_gate, "queued")
+        verdict = ask(None, into(draft, section(None)), head, head, True, withheld)
+        check_that("⛔ PR 831's shape: the newer gate run queued withdraws the ask, naming the "
+                   "workflow, the queued run and settle's wait",
+                   verdict["put"] is False and len(withheld) == 1
+                   and "A body-reading workflow" in withheld[0] and "run 22" in withheld[0]
+                   and "--invoke settle" in withheld[0] and "--argument wait" in withheld[0],
+                   f"{withheld}")
+        check_that("the newer gate run concluded green: nothing withdraws the ask",
+                   gate_held(edited_gate, "green") == [], "")
+        withheld = gate_held(edited_gate, "red")
+        check_that("⛔ the newer gate run concluded red: withdrawn, the earlier green not counted",
+                   len(withheld) == 1 and "run 21" in withheld[0]
+                   and "not counted" in withheld[0], f"{withheld}")
+        withheld = gate_held(edited_gate, "stale")
+        check_that("⛔ the newest green started before the last body edit: withdrawn, naming "
+                   "the run to re-run",
+                   len(withheld) == 1 and "--invoke rerun" in withheld[0], f"{withheld}")
+        gate_unread_ok = False
+        try:
+            gate_held(edited_gate, "queued", code=1)
+        except Unreadable:
+            gate_unread_ok = True
+        check_that("⛔ a gate listing the host does not answer is unreadable, exit 2",
+                   gate_unread_ok, "")
+        unedited_gate = gate_project("opened, synchronize")
+        for shape in ("queued", "red", "stale"):
+            check_that(f"a workflow whose triggers do not name `edited` withdraws nothing "
+                       f"({shape})", gate_held(unedited_gate, shape) == [], "")
         dirt = os.path.join(repo, "dirt.txt")
         with open(dirt, "w", encoding="utf-8") as out:
             out.write("not committed\n")

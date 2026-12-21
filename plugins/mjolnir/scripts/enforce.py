@@ -77,7 +77,7 @@ import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
     from config import (  # noqa: E402
-        Config, as_block, as_blocks, as_list, as_text, as_texts, as_value,
+        Config, as_block, as_blocks, as_list, as_text, as_texts, as_value, parse_trigger,
     )
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
@@ -440,6 +440,18 @@ DONE_CITATION = "schema § 7 → A done check a person answers holds the merge b
 TRY_IT_CHECK = "human_verification"
 TRY_IT_CITATION = "schema § 53 → What the finishing role does with it"
 MERGES = "This command merges"
+# The newest run of a gate that reads the change's body holds the merge (issue 839).
+GATE_CITATION = (
+    "schema § 7 → The newest run of a body-reading gate holds the merge beside the done checks"
+)
+# The event type whose trigger makes a workflow one that reads the body as it stands.
+BODY_EDITED = "edited"
+# ⛔ What the gate's reads share, in seconds, beside the done checks' reads: the guard's
+# carrier timeout holds HOST_TIMEOUT x MERGE_READS + GATE_BUDGET, which `--self-test`
+# asserts, since a hook killed at its limit lets the merge through unheld.
+GATE_BUDGET = 10
+# The largest page the run listing asks for; a full page is read as unread, never whole.
+GATE_PAGE = 100
 
 # § 49's merge policy: the name a record it writes carries in `answered by`, the
 # setting under which a guard holds such a record, and the digest of the bundle
@@ -2691,6 +2703,14 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
             f"the merge could not be established: {unread}. ⛔ Refused rather than allowed: a "
             f"merge is not undone ({DONE_CITATION})."
         )
+    gated, unread = gate_unread(config, slug, number, head, host=host)
+    if unread:
+        return _deny(
+            f"This command merges {slug}#{number}, and whether the newest run of a gate that "
+            f"reads its body holds it could not be established: {unread}. ⛔ Refused rather "
+            f"than allowed: a merge is not undone ({GATE_CITATION})."
+        )
+    held = [*held, *gated]
     if held:
         # ⛔ Every one named, the run first: a change failing two checks hears about both.
         return _deny("\n\n".join(held))
@@ -2921,6 +2941,212 @@ def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
     return held, None
 
 
+
+def _body_readers(config: Reading, slug: str) -> list[str]:
+    """The workflows whose `host.checks` triggers name `edited`, in the change's repository.
+
+    ⛔ Read off the facet and never off a name: such a workflow reads the change's body as
+    it stands when its job runs, so only its newest run at the head answers about the body
+    that would merge. A stand-in configuration carrying no records names none.
+    """
+    names: list[str] = []
+    for view in [*_views(config), config]:
+        try:
+            if view.get("host.repo") != slug:
+                continue
+            reads = getattr(view, "mirrors", None)
+            records = as_blocks(as_value(reads())) if callable(reads) else []
+        except Exception:  # noqa: BLE001 -- a root that cannot be read names nothing
+            continue
+        for record in records:
+            name = str(record.get("workflow") or "")
+            stated = as_value(record.get("triggers"))
+            for pattern in [stated] if isinstance(stated, str) else as_texts(stated):
+                parsed = parse_trigger(pattern)
+                if parsed is not None and BODY_EDITED in (parsed[1] or []) and name:
+                    if name not in names:
+                        names.append(name)
+    return names
+
+
+def _instant(stamp: object) -> float | None:
+    """A host timestamp as seconds, or None where it states none."""
+    if not isinstance(stamp, str) or not stamp.strip():
+        return None
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(stamp.strip().replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _gate_runs(slug: str, head: str, workflow: str, runner: HostRun,
+               bound: int) -> tuple[list[Block], str | None]:
+    """Every run of `workflow` at `head`, or why the listing is no answer."""
+    what = f"the runs of `{workflow}` at {head}"
+    try:
+        code, out = runner(
+            ["run", "list", "--repo", slug, "--commit", head, "--workflow", workflow,
+             "--limit", str(GATE_PAGE), "--json",
+             "databaseId,status,conclusion,createdAt,startedAt,event,url"],
+            bound,
+        )
+    except subprocess.TimeoutExpired:
+        return [], _timed_out(what, bound)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return [], f"{type(error).__name__} while reading {what}"
+    if code != 0:
+        return [], _throttled(out, what) or f"the host did not answer for {what}"
+    try:
+        parsed = as_value(json.loads(out or "[]"))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return [], f"the host's answer about {what} did not parse"
+    runs = [as_block(item) for item in parsed if isinstance(item, dict)] \
+        if isinstance(parsed, list) else []
+    if len(runs) >= GATE_PAGE:
+        return [], (f"{what} filled the listing's whole page of {GATE_PAGE}, so the newest "
+                    "of them is not established")
+    return runs, None
+
+
+def _body_edited_at(slug: str, number: str, runner: HostRun,
+                    bound: int) -> tuple[float | None, str | None]:
+    """When the change's body was last edited, None where never, or why it is unread."""
+    owner, _, name = slug.partition("/")
+    what = "when this change's body was last edited"
+    query = ("query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r)"
+             "{pullRequest(number:$n){lastEditedAt}}}")
+    try:
+        code, out = runner(["api", "graphql", "-f", f"query={query}", "-f", f"o={owner}",
+                            "-f", f"r={name}", "-F", f"n={number}"], bound)
+    except subprocess.TimeoutExpired:
+        return None, _timed_out(what, bound)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return None, f"{type(error).__name__} while reading {what}"
+    if code != 0:
+        return None, _throttled(out, what) or f"the host did not answer for {what}"
+    try:
+        data = as_block(as_value(json.loads(out)))
+        change = as_block(as_block(as_block(data.get("data")).get("repository"))
+                          .get("pullRequest"))
+    except (json.JSONDecodeError, TypeError, ValueError):
+        return None, f"the host's answer about {what} did not parse"
+    if "lastEditedAt" not in change:
+        return None, f"the host's answer about {what} carried no `lastEditedAt`"
+    stamp = change.get("lastEditedAt")
+    if stamp is None:
+        return None, None
+    found = _instant(stamp)
+    if found is None:
+        return None, f"the host's answer about {what} carried no readable time"
+    return found, None
+
+
+def _named(run: Block) -> str:
+    """One run as a refusal names it: its id, its state and its page."""
+    state = str(run.get("conclusion") or "") if run.get("status") == "completed" \
+        else str(run.get("status") or "no status")
+    page = str(run.get("url") or "")
+    return f"run {run.get('databaseId')} ({state or 'no conclusion'}" + \
+        (f", {page})" if page else ")")
+
+
+def gate_unread(config: Reading, slug: str, number: str, head: str, *,
+                host: HostRun | None = None,
+                acting: str = MERGES) -> tuple[list[str], str | None]:
+    """Every reason the newest run of a body-reading gate holds this head, or why unread.
+
+    ⛔ Per workflow whose triggers name `edited`, the newest run at the head is read, never
+    any green one (issue 839): none, or any not concluded, holds and names `settle` with its
+    wait; a newest one concluded other than `success` holds; a newest `success` whose start
+    is before the change's last body edit holds and names the run to re-run, a host write
+    put to the person first. A read that does not answer is the unread reason.
+    """
+    names = _body_readers(config, slug)
+    if not names:
+        return [], None
+    runner = host if host is not None else _run_host
+    began = time.monotonic()
+
+    def bound() -> int:
+        return max(0, min(HOST_TIMEOUT, int(GATE_BUDGET - (time.monotonic() - began))))
+
+    portal = Path(__file__).resolve().parent / "port.py"
+    settle = (f"  python3 {portal} --port host.runs.kind --invoke settle \\\n"
+              f"    --argument {head} --argument {number} --argument wait --argument edited")
+    held: list[str] = []
+    edited: tuple[float | None, str | None] | None = None
+    for name in names:
+        left = bound()
+        if left <= 0:
+            return [], _timed_out(f"the runs of `{name}` at {head}", GATE_BUDGET)
+        runs, unread = _gate_runs(slug, head, name, runner, left)
+        if unread:
+            return [], unread
+        opening = f"{acting} {slug}#{number} at {head}, and `{name}` reads the change's body"
+        if not runs:
+            held.append(
+                f"{opening}, and no run of it is at this head ({GATE_CITATION}). ⛔ Refused "
+                f"rather than allowed: no run has read the body that would merge. Wait for "
+                f"its run with:\n{settle}"
+            )
+            continue
+        pending = [run for run in runs if run.get("status") != "completed"]
+        greens = [run for run in runs if run.get("status") == "completed"
+                  and run.get("conclusion") == "success"]
+        if pending:
+            ignored = (f" The green {', '.join(_named(run) for run in greens)} is not counted: "
+                       "the newest run answers, never any green one." if greens else "")
+            held.append(
+                f"{opening}, and {', '.join(_named(run) for run in pending)} of it has not "
+                f"concluded ({GATE_CITATION}).{ignored} ⛔ Refused until it concludes green. "
+                f"Wait for it with:\n{settle}"
+            )
+            continue
+        timed: list[tuple[float, float, int, Block]] = []
+        for run in runs:
+            started = _instant(run.get("startedAt"))
+            if started is None:
+                return [], (f"{_named(run)} of `{name}` at {head} states no start, so which "
+                            "run is the newest is not established")
+            created = _instant(run.get("createdAt")) or 0.0
+            try:
+                ident = int(str(run.get("databaseId")))
+            except ValueError:
+                ident = 0
+            timed.append((started, created, ident, run))
+        newest = max(timed, key=lambda each: each[:3])
+        run = newest[3]
+        if run.get("conclusion") != "success":
+            ignored = (f" The green {', '.join(_named(each) for each in greens)} is not "
+                       "counted: the newest run answers, never an earlier one." if greens else "")
+            held.append(
+                f"{opening}, and its newest run at this head, {_named(run)}, did not conclude "
+                f"green ({GATE_CITATION}).{ignored} ⛔ Refused: what that run found is the "
+                "review's to fix, and a push makes the next run."
+            )
+            continue
+        if edited is None:
+            left = bound()
+            if left <= 0:
+                return [], _timed_out("when this change's body was last edited", GATE_BUDGET)
+            edited = _body_edited_at(slug, number, runner, left)
+        last, unread = edited
+        if unread:
+            return [], unread
+        if last is not None and newest[0] < last:
+            held.append(
+                f"{opening}, and its newest run at this head, {_named(run)}, started before "
+                f"the body was last edited, so it read an earlier body ({GATE_CITATION}). "
+                f"⛔ Refused: no run has read the body that would merge. Re-running it is a "
+                f"host write, put to the person first, then the runs read again:\n"
+                f"  python3 {portal} --port host.runs.kind --invoke rerun \\\n"
+                f"    --argument {run.get('databaseId')} --argument '<the go, as given>'\n"
+                f"{settle}"
+            )
+    return held, None
+
+
 ASKS = "This merge ask would merge"
 
 
@@ -2952,7 +3178,10 @@ def done_held(config: Reading, change: str, head: str, *,
                                   acting=ASKS)
     if unread:
         return [], unread
-    return [*held, *found], None
+    gated, unread = gate_unread(config, slug, number, actual, host=host, acting=ASKS)
+    if unread:
+        return [], unread
+    return [*held, *found, *gated], None
 
 
 # A sentence putting the merge ask in one question with a person-answered done
@@ -5438,14 +5667,30 @@ def _a_diff(added: str = "+a line", at: int = 1, blob: str = "1111111") -> str:
             f"+++ b/a-file\n@@ -{at},2 +{at},3 @@ a heading\n a kept line\n{added}\n a last line\n")
 
 
+A_GATE_GREEN: Block = {"databaseId": 11, "status": "completed", "conclusion": "success",
+                       "createdAt": "2026-01-01T00:01:00Z",
+                       "startedAt": "2026-01-01T00:01:00Z", "event": "pull_request",
+                       "url": "https://a-host/runs/11"}
+
+
 def _a_host(comments: list[str] | None = None, number: int | None = 7, code: int = 0,
             head: str | None = A_HEAD, diffs: dict[str, str] | None = None,
-            listed: Sequence[int] = (7,)) -> HostRun:
-    """A stand-in for the host, answering the reads the merge guard makes."""
+            listed: Sequence[int] = (7,), gate: list[Value] | None = None,
+            edited: str | None = "2026-01-01T00:00:00Z", gate_code: int = 0) -> HostRun:
+    """A stand-in for the host, answering the reads the merge guard makes.
+
+    `gate` is every run the body-reading gate has at the head, one current green by
+    default, and `edited` the change's last body edit, None where it was never edited.
+    """
 
     def run(args: list[str], _timeout: int) -> tuple[int, str]:
         if code:
             return code, ""
+        if args[:2] == ["run", "list"]:
+            listing: list[Value] = [A_GATE_GREEN] if gate is None else gate
+            return (gate_code, "") if gate_code else (0, _dumps(listing))
+        if args[:2] == ["api", "graphql"]:
+            return 0, _dumps({"data": {"repository": {"pullRequest": {"lastEditedAt": edited}}}})
         if args[0] == "api" and re.fullmatch(r"repos/[^/]+/[^/]+/pulls/\d+", args[-1]):
             return (0, _dumps({"head": {"sha": head}, "base": {"ref": "a-base/ref"}})) \
                 if head is not None else (1, "")
@@ -7195,8 +7440,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               approval_covers(wide, "another-owner/a-repository") == COVERS_COMMIT)
         allowed = _registered_timeout(GUARD_EVENT)
         check("and every read it may make fits inside the carrier's own timeout",
-              isinstance(allowed, (int, float)) and HOST_TIMEOUT * MERGE_READS < allowed,
-              f"{HOST_TIMEOUT} x {MERGE_READS}, {allowed}")
+              isinstance(allowed, (int, float))
+              and HOST_TIMEOUT * MERGE_READS + GATE_BUDGET < allowed,
+              f"{HOST_TIMEOUT} x {MERGE_READS} + {GATE_BUDGET}, {allowed}")
         check("a record that could not be read is refused, not read as absent",
               denied(guard_answer(_call(_land_call()), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(code=1))))
@@ -7647,6 +7893,103 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ask_held, ask_unread = done_held(_a_config([]), ask_change, A_HEAD, host=_a_host())
         check("a project with no person check withdraws nothing",
               ask_held == [] and ask_unread is None, f"{ask_held} {ask_unread}")
+
+        out.append("")
+        out.append("The newest run of a body-reading gate holds the merge (issue 839):")
+
+        class _Gated(_Loaded):
+            """`_a_config` carrying one workflow whose triggers name `edited`, or not."""
+
+            def __init__(self, types: str) -> None:
+                super().__init__(_a_config([]).data, ".")
+                self.types = types
+
+            def mirrors(self) -> list[Block]:
+                return [{"workflow": "A body-reading workflow",
+                         "triggers": [f"pull_request({self.types}) -> *"]}]
+
+        gated = _Gated("opened, edited, synchronize")
+        unedited = _Gated("opened, synchronize")
+
+        def a_gate_run(ident: int, status: str, conclusion: str, started: str) -> Block:
+            return {"databaseId": ident, "status": status, "conclusion": conclusion,
+                    "createdAt": started, "startedAt": started, "event": "pull_request",
+                    "url": f"https://a-host/runs/{ident}"}
+
+        early_green = a_gate_run(21, "completed", "success", "2026-01-01T00:00:10Z")
+        shapes: dict[str, list[Value]] = {
+            "queued": [early_green, a_gate_run(22, "queued", "", "2026-01-01T00:05:00Z")],
+            "green": [early_green, a_gate_run(22, "completed", "success",
+                                              "2026-01-01T00:05:00Z")],
+            "red": [early_green, a_gate_run(22, "completed", "failure",
+                                            "2026-01-01T00:05:00Z")],
+            "stale": [early_green],
+        }
+        # The body was edited at 00:04: after the early green, before the newer run.
+        edit_at = "2026-01-01T00:04:00Z"
+
+        def gate_merge(project: Reading, shape: str, mode: str = "default") -> Block:
+            return guard_answer(_call(_land_call(), mode=mode), config=project, now=1000.0,
+                                store=fresh("gate"),
+                                host=_a_host(comments=recorded, gate=shapes[shape],
+                                             edited=edit_at))
+
+        answered = gate_merge(gated, "queued")
+        gate_said = reason(answered)
+        check("⛔ PR 831's shape: an approved merge with the newer gate run queued is refused, "
+              "naming the workflow, the queued run, the green not counted and settle's wait",
+              denied(answered) and "A body-reading workflow" in gate_said
+              and "run 22" in gate_said and "run 21" in gate_said
+              and "--invoke settle" in gate_said and "--argument wait" in gate_said,
+              gate_said[:300])
+        check("the newer gate run concluded green: the approved merge goes ahead",
+              gate_merge(gated, "green") == {})
+        answered = gate_merge(gated, "red")
+        check("⛔ the newer gate run concluded red: refused, the earlier green not counted",
+              denied(answered) and "run 22" in reason(answered) and "run 21" in reason(answered)
+              and "did not conclude green" in reason(answered), reason(answered)[:300])
+        answered = gate_merge(gated, "stale")
+        check("⛔ the newest green started before the last body edit: refused, naming the "
+              "run to re-run",
+              denied(answered) and "--invoke rerun" in reason(answered)
+              and "--argument 21" in reason(answered), reason(answered)[:300])
+        requeued = [a_gate_run(23, "queued", "", "2026-01-01T00:06:00Z"),
+                    a_gate_run(24, "completed", "success", "2026-01-01T00:05:00Z")]
+        shapes["requeued"] = list(requeued)
+        check("⛔ a queued re-run of an older run beside a newer green: refused",
+              denied(gate_merge(gated, "requeued")))
+        shapes["none"] = []
+        check("⛔ no gate run at the head: refused, naming settle",
+              "--invoke settle" in reason(gate_merge(gated, "none")))
+        answered = guard_answer(_call(_land_call()), config=gated, now=1000.0,
+                                store=fresh("gate"),
+                                host=_a_host(comments=recorded, gate_code=1))
+        check("⛔ a gate listing the host does not answer: denied as unread",
+              denied(answered) and "could not be established" in reason(answered),
+              reason(answered)[:300])
+        for shape in ("queued", "green", "red", "stale"):
+            check(f"a workflow whose triggers do not name `edited` holds nothing ({shape})",
+                  gate_merge(unedited, shape) == {})
+        asked_gate: list[list[str]] = []
+
+        def counting(args: list[str], timeout: int) -> tuple[int, str]:
+            asked_gate.append(args)
+            return _a_host(comments=recorded)(args, timeout)
+
+        guard_answer(_call(_land_call()), config=unedited, now=1000.0, store=fresh("gate"),
+                     host=counting)
+        check("and asks the host for no run listing",
+              not any(args[:2] == ["run", "list"] for args in asked_gate), f"{asked_gate}")
+        for shape, withdrawn in (("queued", True), ("green", False), ("red", True),
+                                 ("stale", True)):
+            gate_ask, gate_unread_reason = done_held(
+                gated, ask_change, A_HEAD,
+                host=_a_host(comments=[], gate=shapes[shape], edited=edit_at))
+            check(f"the merge ask reads the same gate ({shape}): "
+                  + ("withdrawn, worded as the ask" if withdrawn else "not withdrawn"),
+                  gate_unread_reason is None
+                  and (bool(gate_ask) and all(one.startswith(ASKS) for one in gate_ask)
+                       if withdrawn else gate_ask == []), f"{gate_ask}")
 
         def done_record(question: str, verdict: str, head: str) -> tuple[str, int]:
             return write_record("an-owner/a-repository#7", question, "it works", "a-person",

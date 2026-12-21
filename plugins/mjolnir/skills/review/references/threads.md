@@ -34,7 +34,7 @@ The pass does not end at that ask. A gate reads the host at the moment it runs, 
 resolved afterwards re-runs nothing and the stale verdict stands — so this role re-dispatches the
 run once the resolution is in, and reports the re-run rather than a check that went green locally.
 
-⛔ **The re-dispatch is [`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s
+⛔ **The re-dispatch is [`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s
 operation, and it does not happen without a go for *that* dispatch** — the ask above is where that
 go is obtained, and an approval given for an earlier ref does not clear this one. The ref is a
 branch or a tag, the opposite form from the commit a listing is keyed on:

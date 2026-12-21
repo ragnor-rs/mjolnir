@@ -139,7 +139,7 @@ is the only user of: the act is nobody else's, and a question there is the inter
 retired. The two copies carrying such a target say that it is fine to run freely.
 
 One exception is the act's: a `dispatch` carries a go wherever it is made, because
-[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)'s refusal sits on the operation and
+[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s refusal sits on the operation and
 reads nothing here. No target in the survey is both dispatching and not live.
 
 The two copies that make a target free to run name a machine the session is the only user of, which
@@ -419,7 +419,7 @@ and so is a command that exited other than zero**: neither is a batch that carri
 
 ⛔ **What the deploy returned is not what it delivered.** A command that exited zero, a build the
 host reported successful and a run that concluded green are each a fact about the invocation —
-[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go) states this for a dispatch and it is
+[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go) states this for a dispatch and it is
 no different for a command. Five of the seven carriers say so, three of them from an incident: a
 green build that shipped half of what it was asked for, a container reported healthy while it was
 refusing every request, and a suite that exited zero having run less than it looks like.

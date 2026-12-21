@@ -76,6 +76,7 @@ the reader's refusal naming this key, which is one line to answer.
 | `settle` | for one change's head, whether **every run [§ 2](05-s2-code-host.md#2-code-host)'s `checks` says reaches the change** exists and has concluded, and each run's reading — the change's merge state read first, which workflows reach it read off the facet against the change's own base and paths, and every run's conclusion and step count read from one listing of the commit's runs rather than a request per run. Asked to wait, it holds until every reached workflow has a run and every run has concluded, or its bound passes, re-reading at the implementation's stated interval: a pass asks only whether every run exists and has concluded, and the conclusions and step counts are read once, when the wait ends. A conflicting or closed change is handed back at once, an uncomputed one is read again, and a head the host reports ahead of the commit asked about is said at once rather than waited out. Only a run of the change's own event answers for a reached workflow, and a reached workflow with no such run is named, and a wait that ran out says so — never a listing reported whole | the role lists with `runs_for_ref`, compares the listing against what [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s `covers` reports reached, and reads each run with `conclusion` — and reports any reached workflow with no run as precondition 2 **unanswered**, never as green over the runs that were listed |
 | `log` | the text one run printed, for the reading a conclusion cannot carry — and **how much of it came back out of how much there was**, since a log returned in part and reported as a log reads as the whole of what the run printed | the role has no log, so a failure stays undivided between an environment failure and a finding, and anything a log would have verified is reported **unverified** rather than taken off a conclusion |
 | `dispatch` | one run started by hand: the workflow, the ref it is against, and the typed inputs it takes. ⚠️ A dispatch's ref is the named kind — a branch or a tag — the opposite form from the listing's, and a host kind's shape rather than this port's choice | nothing is started, and the role **names what the operator must run by hand** — the workflow, the ref and every input — and reports no run made. ⛔ A deploy is never reported as performed |
+| `rerun` | one run started again whole, by its id: the run a role names because it concluded over something that has moved since, such as a body edited after its job read it. The run keeps its id, and what the new attempt answers is read with `settle` or `conclusion` | nothing is re-run, and the role **names the run the operator must re-run by hand**, by its id and its page on the host, and reports no run made |
 
 ⛔ `conclusion` carries the reading and not a status for each caller to interpret. Which of the four
 a run is in is [§ 2](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s, read from the host's own
@@ -104,15 +105,15 @@ A wait never asks the host's own watching client, which reads the host every thr
 ⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
 else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
 
-⛔ Every operation but `dispatch` writes nothing on the host. An implementation whose merge state,
-listing, conclusion or log makes a call that writes is a defect in that implementation, and is held
-there, where the calls are.
+⛔ Every operation but `dispatch` and `rerun` writes nothing on the host. An implementation whose
+merge state, listing, conclusion or log makes a call that writes is a defect in that implementation,
+and is held there, where the calls are.
 
 ⚠️ `runs_for_ref` is keyed on a commit, and a branch is not one. A branch names whatever is newest
 at the moment it is read, and precondition 2 asks about *this* commit, so an operation answering for
 a branch would report a run that exists against a change nobody pushed yet.
 
-### A dispatch is the only write, and it carries its own go
+### A dispatch and a re-run are the only writes, and each carries its own go
 
 ⛔ A dispatch does not happen without a go that names it, and the refusal is the port's. The
 confirmation before a live environment is the one rail between a routine command and a production
@@ -142,6 +143,11 @@ question, and the two composing leaves a dispatch to a target nobody calls live 
 go — [§ 7](10-s7-carrier.md#which-direction-a-guard-fails-in)'s direction and
 [§ 21](24-s21-a-command-that-could-open-a-session-on-a.md#the-machines-named-are-the-ones-that-are-not-live)'s inversion: what is named is what is
 *not* live.
+
+⛔ A re-run is held the same way: it does not happen without a go naming the run's id as a whole
+token, and the refusal is the port's, naming what the go failed to name. A go for one run does
+not clear another, a run whose id merely begins or ends with the same digits included. The
+asking stays the role's, per run, as it does for a dispatch.
 
 ⛔ A dispatch that went through is not a delivery, and what a run delivered is read from its log. A
 green conclusion says the job ended — a fact about the run, not about the thing arriving, which

@@ -533,7 +533,7 @@ def _host(
             f"was about to run `gh {' '.join(args)}`, which this reader cannot "
             "classify as a read or a write: a mutation and a query reach the "
             "query interface through the same subcommand and the same request "
-            "method. § 29 states every operation but the dispatch as read-only, "
+            "method. § 29 states every operation but the dispatch and the re-run as read-only, "
             "and a call nothing can place on that line is refused where it is "
             "made rather than assumed to be the harmless one.",
         )
@@ -544,7 +544,7 @@ def _host(
             + ("writes on the host" if derived else "is a read")
             + ", declared as "
             + ("a write" if writes else "a read")
-            + ". § 29 states every operation but the dispatch as read-only, so "
+            + ". § 29 states every operation but the dispatch and the re-run as read-only, so "
             "the two have to agree: a read that writes is a defect here and a "
             "write declared as a read is the property going unheld.",
         )
@@ -1554,6 +1554,57 @@ def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> config.Block:
     }
 
 
+
+def rerun(run: str, go: str) -> config.Block:
+    """Start one run again whole, refused without a go that names its id.
+
+    ⛔ The second of § 29's two writes, held the way the dispatch is: the go has
+    to carry the run's id as a whole token, so an approval for one run does not
+    clear another whose id begins or ends with the same digits, and the refusal
+    names what was missing without composing the sentence that would satisfy it.
+
+    ⚠️ The run keeps its id on this host, and the new attempt is read with
+    `settle` or `conclusion`: no attempt number is composed here, the listing's
+    own one reading 1 while a re-run is still queued (measured).
+    """
+    named = str(run).strip()
+    if not named.isdecimal():
+        raise config.ConfigError(
+            f"{_operations()}.rerun",
+            f"was given {run!r} as a run. A re-run names the one run it starts "
+            "again by its numeric id, and anything else would start whatever "
+            "the host matched.",
+        )
+    _hold_the_rerun_go(go, named)
+    repo = _repo()
+    _host(["run", "rerun", named, "--repo", repo], writes=True, parse=False)
+    return {
+        "repo": repo,
+        "run": named,
+        "rerun": True,
+        # The run keeps its id, so the new attempt is the same run read again.
+        "find_it_with": "settle",
+    }
+
+
+def _hold_the_rerun_go(go: object, run: str) -> None:
+    """Refuse a re-run whose go does not name the run's id as a whole token."""
+    stated = "" if go is None else str(go).strip()
+    if not stated:
+        raise config.ConfigError(
+            f"{_operations()}.rerun",
+            "was asked to start a run again with no go for it. § 29 holds a "
+            "re-run to a go per run, as it holds a dispatch: ask, and pass what "
+            "was approved -- it has to name the run this call starts again.",
+        )
+    if run not in _tokens(stated):
+        raise config.ConfigError(
+            f"{_operations()}.rerun",
+            "was given a go that does not name the run's id, so it is not an "
+            "approval of this re-run. § 29 binds a go to the run it was given "
+            "for: an approval for another run does not clear this call.",
+        )
+
 def _tokens(text: str) -> set[str]:
     """What a go names, as whole tokens and never as a run of characters.
 
@@ -1772,6 +1823,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
         "settle": settle,
         "log": log,
         "dispatch": dispatch,
+        "rerun": rerun,
     }.items()
 })
 

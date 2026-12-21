@@ -234,6 +234,10 @@ when this pass reaches the merge, before the sixth below.
    before `merged` that has no passing answer at the head, and on a configured try-it target's run
    missing there, by
    [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+   It withdraws as well where the newest run at the head of a gate reading the body has not
+   concluded green, or started before the body's last edit — a body this pass edited after
+   step 6 included — by
+   [`§ 7`](../../config/schema/10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks).
    ⛔ **Only an exit of 0 lets the ask be put.** Read
    [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 

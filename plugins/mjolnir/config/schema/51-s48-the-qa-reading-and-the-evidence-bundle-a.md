@@ -185,11 +185,16 @@ as they hold the merge, by
 [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does): the ask
 names the change by its address, the change's comments and head are read on the host through the
 guard's own reading, and every check that does not pass withdraws the ask with the command that
-answers it. A head on the host that is not the one the ask was prepared at withdraws it too.
+answers it. A head on the host that is not the one the ask was prepared at withdraws it too. So
+does the newest run of a gate that reads the change's body, where it has not concluded green or
+started before the body's last edit, by
+[§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks):
+an earlier green run at the same head answers about a body that is gone.
 
 ⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
-with what a checkout holds, and the bundle is outside every checkout. The done checks are the one
-reading here that reaches the host, since they are recorded on the change and nowhere else.
+with what a checkout holds, and the bundle is outside every checkout. The done checks, the runs
+of a gate that reads the body and the body's last edit are the readings here that reach the host,
+since each is recorded on the change or its runs and nowhere else.
 
 ### What the QA carrier holds, and what it never decides
 
