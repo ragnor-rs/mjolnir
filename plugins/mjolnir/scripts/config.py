@@ -13304,7 +13304,7 @@ def host_runner(data: Block) -> Block | None:
     ⛔ **Presence and never truthiness**, which is § 2's rule for every key here
     whose absence is itself an answer: `supersedes:` written with nothing after
     it is the same text as one somebody meant to fill in, and the omission that
-    means *no run of this project's retires another* is the key not being there.
+    means *no run retires one made for another event* is the key not being there.
     """
     block = _get(data, "host.runner")
     if block is None:

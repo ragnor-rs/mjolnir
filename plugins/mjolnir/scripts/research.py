@@ -711,11 +711,13 @@ BRIEF_KEYS = {"id", "slice", "objective", "boundaries", "output"}
 
 
 def validate_plan(value: object, item: str, root: str | None = None,
-                  scripts_dir: str = HERE) -> dict[str, object]:
+                  scripts_dir: str | None = None) -> dict[str, object]:
     """The research plan, held to the format whole; refused otherwise.
 
     Where `root` is given, the plan's tree must be that root: a worker handed another directory
-    works from one an entry can cut its shell in (schema.md § 10).
+    works from one an entry can cut its shell in (schema.md § 10). Where `scripts_dir` is given,
+    which only a plan being written passes, the plan's scripts must be that directory: a plan kept
+    under an earlier plugin location is still read, or the item's documents could not be.
     """
     plan = _block(value)
     if not plan:
@@ -738,7 +740,7 @@ def validate_plan(value: object, item: str, root: str | None = None,
         raise ResearchError(f"the plan's scripts is not the absolute path of the plugin's scripts "
                             f"directory, which a worker's shell cannot resolve for itself "
                             f"({CITATION}).")
-    if os.path.realpath(scripts) != os.path.realpath(scripts_dir):
+    if scripts_dir is not None and os.path.realpath(scripts) != os.path.realpath(scripts_dir):
         raise ResearchError(f"the plan's scripts is `{scripts}`, not the loaded plugin's scripts "
                             f"directory `{scripts_dir}`, the only one research.py guard admits "
                             f"a worker or the planner running a script from "
@@ -932,7 +934,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             loaded: object = json.loads(text)
         except ValueError as error:
             raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
-        validate_plan(loaded, item, root)
+        validate_plan(loaded, item, root, scripts_dir=HERE)
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
         if REJECTED in removes:
             raise ResearchError(f"keeping a new plan would remove the rejected-set record, which "
@@ -1902,6 +1904,12 @@ def self_test() -> int:
                 shaped.setdefault("tree", root)
             ok, detail = refused(_writer(directory, root, json.dumps(shaped)), fragment)
             check_that(f"{name} is refused", ok, detail)
+        try:
+            validate_plan({**_plan("7"), "scripts": copy, "tree": root}, "7", root)
+            held_on_read = True
+        except ResearchError:
+            held_on_read = False
+        check_that("a kept plan naming an earlier plugin location is still read", held_on_read)
         # ⛔ § 7's route to the person: the implementing leg's first write is refused on an
         # item the person writes by hand, and on one whose route went unread.
         ok, detail = refused(lambda: write(directory, root, "7", "plan", plan, person=True),

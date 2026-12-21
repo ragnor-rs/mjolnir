@@ -121,12 +121,13 @@ plugin's skills, and a skill's text reaches it with every script path already ab
 `research.py decide` prints in every mode, and never an item tree's copy of it** — the planner's
 brief names it as a worker's does. The guard refuses a script run from a tree's copy as not one of
 this plugin's own scripts, and `research.py write` refuses a plan naming any other scripts
-directory. Two reasons hold it there. The guard and every other hook run from the loaded plugin, so
-the documents are kept by the same carriers the session and the reviewing role read them with; a
-tree's newer carrier could keep a document the loaded one refuses or misreads. And a tree's scripts
-are the code under change, unreviewed and possibly mid-edit, which a planner holding the store's
-write would otherwise run. A shared checkout lagging the tree is met by bringing the checkout
-forward after each landing, not by admitting the copy.
+directory. A plan already kept is read whatever directory it names, so documents kept before the
+plugin moved still hold. Two reasons hold the scripts there. The guard and every other hook run
+from the loaded plugin, so the documents are kept by the same carriers the session and the
+reviewing role read them with; a tree's newer carrier could keep a document the loaded one refuses
+or misreads. And a tree's scripts are the code under change, unreviewed and possibly mid-edit,
+which a planner holding the store's write would otherwise run. A shared checkout lagging the tree
+is met by bringing the checkout forward after each landing, not by admitting the copy.
 
 What a worker returns reaches the lead as the file a hook kept of it, one per worker
 ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)),
