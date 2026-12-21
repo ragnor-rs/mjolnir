@@ -675,8 +675,9 @@ def self_test() -> int:
     print("\nThe turn a Stop event ends, read off the same records:")
     earlier = [_prompt("first"), _use("t-old", "Bash", {"command": "ls"}), _result("t-old", "a")]
     notified = _record("user", "<task-notification>\n<task-id>x</task-id>\n</task-notification>")
-    queued = json.dumps({"type": "attachment",
-                         "attachment": {"type": QUEUED, "prompt": "later"}})
+    queued_attachment: dict[str, object] = {"type": QUEUED, "prompt": "later"}
+    queued_record: dict[str, object] = {"type": "attachment", "attachment": queued_attachment}
+    queued = json.dumps(queued_record)
     echo = _record("user", "<system-reminder>r</system-reminder><local-command-stdout>x"
                            "</local-command-stdout>")
     now = [_use("t-1", "Bash", {"command": "claim.py take"}),
@@ -692,22 +693,24 @@ def self_test() -> int:
     calls = turn_calls(turn_records(records([*earlier, _prompt("start"), *now, "not json"])))
     check("the turn is the calls after the last person prompt, an earlier turn's excluded",
           [c.tool_use_id for c in calls] == ["t-1", "t-2", "t-3", "t-4"],
-          [c.tool_use_id for c in calls])
+          str([c.tool_use_id for c in calls]))
     check("a skill body, a notification, a queued prompt and a command echo open no turn",
-          calls[0].name == "Bash", [c.name for c in calls])
+          calls[0].name == "Bash", str([c.name for c in calls]))
     check("a call written twice is one, and its first result is its answer",
           calls[1].error is False and calls[1].text == "Launching skill: mjolnir:implement",
-          (calls[1].error, calls[1].text))
-    check("an error result is read as one", calls[2].error is True, calls[2].error)
-    check("a call with no result written has no answer", calls[3].error is None, calls[3].error)
+          str((calls[1].error, calls[1].text)))
+    check("an error result is read as one", calls[2].error is True, str(calls[2].error))
+    check("a call with no result written has no answer", calls[3].error is None, str(calls[3].error))
     check("a typed slash command is a prompt and opens a turn",
           turn_calls(turn_records(records([*now, _prompt("<command-name>/mjolnir:start"
                                                          "</command-name>")]))) == [])
     check("a transcript holding no prompt is one turn, whole",
           len(turn_calls(turn_records(records(now)))) == 4)
-    side = json.dumps({"type": "assistant", "isSidechain": True, "message": {
-        "role": "assistant", "content": [{"type": "tool_use", "id": "s", "name": "Edit",
-                                          "input": {}}]}})
+    side_use: dict[str, object] = {"type": "tool_use", "id": "s", "name": "Edit", "input": {}}
+    side_message: dict[str, object] = {"role": "assistant", "content": [side_use]}
+    side_record: dict[str, object] = {"type": "assistant", "isSidechain": True,
+                                      "message": side_message}
+    side = json.dumps(side_record)
     check("a sidechain's call is an agent's and not the turn's",
           turn_calls(turn_records(records([_prompt(), side]))) == [])
 

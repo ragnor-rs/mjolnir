@@ -1290,9 +1290,10 @@ def _first_json(text: str) -> dict[str, object] | None:
     decoder = json.JSONDecoder()
     for start in [i for i, char in enumerate(text) if char == "{"][:20]:
         try:
-            loaded, _ = decoder.raw_decode(text[start:])
+            decoded: tuple[object, int] = decoder.raw_decode(text[start:])
         except ValueError:
             continue
+        loaded = decoded[0]
         if isinstance(loaded, dict):
             found: dict[str, object] = loaded
             return found
@@ -1345,6 +1346,8 @@ def entry_reading(payload: Mapping[str, object],
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import entering  # noqa: PLC0415 -- the path is set one line up
+        # The tool that enters a tree, named once by the carrier that loads its rule on it.
+        from load_the_rules import ENTERING_TOOL  # noqa: PLC0415
 
         read = entering.records(Path(named).read_text(encoding="utf-8",
                                                       errors="replace").splitlines())
@@ -1361,7 +1364,7 @@ def entry_reading(payload: Mapping[str, object],
     if not taken:
         return {}
     entries = [i for i, c in enumerate(calls)
-               if i > taken[-1] and c.name == entering.ENTERING_TOOL and c.error is False]
+               if i > taken[-1] and c.name == ENTERING_TOOL and c.error is False]
     if not entries:
         return {}
     after = calls[entries[0] + 1:]
@@ -1402,7 +1405,7 @@ def entry_reading(payload: Mapping[str, object],
         elif shell(call, BRIEF) and person and call.error is False:
             return {}
     return {"missing": ("This turn took a claim (`claim.py take`, claimed) and entered its tree "
-                        f"(`{entering.ENTERING_TOOL}`), and no call after the entry entered the "
+                        f"(`{ENTERING_TOOL}`), and no call after the entry entered the "
                         "next leg or reached a stated stop: no `Skill` call naming the "
                         "implementing role or a routed carrier, no pipeline run"
                         + (", and no file written where no implementing skill is mapped"

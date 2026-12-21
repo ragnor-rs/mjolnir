@@ -56,8 +56,8 @@ It is recorded in [its own section](#the-install-half-what-the-toolkit-writes-in
 
 `plugins/mjolnir/scripts/check_reply_defers_nothing.py` holds that a role's reply names no work the
 turn does not do, that a session does not stop in an item's tree while the item's goal is open, and
-that a turn which took a claim and entered its tree does not end there; what runs on the gate is its assertion suite, a reply being the one artifact a change does not
-carry. It is in
+that a turn which took a claim and entered its tree does not end there; what runs on the gate is
+its assertion suite, a reply being the one artifact a change does not carry. It is in
 [its own section](#the-reply-defers-nothing-held-in-the-session-not-on-the-gate). A sibling that
 held three properties of file prose is retired, with the ruling and the measurement in
 [§ The file-prose floor, retired](#the-file-prose-floor-retired). No count of these scripts is
@@ -1458,8 +1458,8 @@ and the turn does not do. The goal arm holds the item's goal, and is
 [its own subsection](#the-goal-arm-read-from-the-ledger-never-from-the-reply). The entry arm holds a
 started item to its next leg, and is
 [its own subsection](#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply). Every
-other property of a reply — its opening, its length, its register, its emphasis, how it states uncertainty — is a
-rule
+other property of a reply — its opening, its length, its register, its emphasis, how it states
+uncertainty — is a rule
 [§ 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) states and a
 session reads, and no check in this tree reads one.
 
@@ -1482,8 +1482,9 @@ person. It blocks at most once per turn, keyed on the harness's own `prompt_id` 
 `CLAUDE_PLUGIN_DATA`, because a hook that also blocked the answer would hold the session open on a
 judgement a forbidding check cannot make. The grammar and entry arms share that one marker, by the
 person's ruling on #810: where both find something on one stop, the one hand-back carries both, and
-a turn either has handed back is not handed back by the other. A payload naming no turn cannot be guarded, and that is
-**reported rather than treated as a spent hand-back**, naming which half could not be established.
+a turn either has handed back is not handed back by the other. A payload naming no turn cannot be
+guarded, and that is **reported rather than treated as a spent hand-back**, naming which half could
+not be established.
 
 It asks for the work and never for text — the form
 [§ Nothing is deferred](../plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred) states. Asked to
@@ -1656,8 +1657,8 @@ grammar arm, asking for the leg entered in this turn. It says nothing where the 
 `stop_hook_active` or names an `agent_id`. Each command is read by what it printed, never by its
 exit status: measured on a live start, `cmd; echo "exit $?"` and a `for` loop over takes each wrote
 a refused `claim.py take` and a non-zero `decide` as results with no error at all. A transcript that
-is not named, cannot be read or holds no record that parses is said to the person once per session and
-hands nothing back, so a reader failure is read as neither entered nor not entered.
+is not named, cannot be read or holds no record that parses is said to the person once per session
+and hands nothing back, so a reader failure is read as neither entered nor not entered.
 
 What it does not hold:
 
