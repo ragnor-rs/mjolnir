@@ -216,8 +216,8 @@ def _spellings(top: str) -> set[str]:
     return spelled
 
 
-def covered(store: str, age: int, tree: Tree,
-            now: datetime.datetime | None = None) -> tuple[bool | None, str | None]:
+def covered(store: str, age: int, tree: Tree, now: datetime.datetime | None = None,
+            bound: float = WALK_SECONDS) -> tuple[bool | None, str | None]:
     """Whether the store holds an artifact covering this tree, written within `age` minutes.
 
     ⛔ The store has no naming rule (§ 11), so it is walked: an artifact counts where it holds the
@@ -235,12 +235,12 @@ def covered(store: str, age: int, tree: Tree,
         return False, None
     moment = (now or datetime.datetime.now(datetime.timezone.utc)).timestamp()
     window = datetime.timedelta(minutes=age).total_seconds()
-    deadline = time.monotonic() + WALK_SECONDS
+    deadline = time.monotonic() + bound
     spellings = _spellings(tree["top"]) if tree["top"] else set()
     errors: list[OSError] = []
     for folder, _dirs, files in os.walk(store, onerror=errors.append):
         if time.monotonic() > deadline:
-            return None, f"the store at {store} was not walked within {WALK_SECONDS} s"
+            return None, f"the store at {store} was not walked within {bound} s"
         for name in files:
             path = os.path.join(folder, name)
             try:
@@ -673,20 +673,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              if unset_settings else {})
     check("⛔ and so is a store whose address names a variable nobody set, read through the reader",
           "unread" in _said(unset) and "UNSET_808" in _said(unset), repr(unset))
-    walking = WALK_SECONDS
-    globals()["WALK_SECONDS"] = -1
-    try:
-        slow = covered(str(store), age, read_tree(str(dirty)))
-    finally:
-        globals()["WALK_SECONDS"] = walking
+    slow = covered(str(store), age, read_tree(str(dirty)), bound=-1)
     check("⛔ a walk that runs past its bound is unread, never a store holding nothing",
           slow[0] is None and "not walked within" in str(slow[1]), repr(slow))
-    stated_example = _an_example("file", max_age_minutes=age, dir="~/a-planted-store")
+    os.environ["PLANTED_808"] = str(scratch)
+    stated_example = _an_example("file", max_age_minutes=age, dir="$PLANTED_808/a-planted-store")
     from_reader = settings_from(stated_example) if stated_example else None
-    check("the reader's age and its store, `~` expanded, come through for a configuration",
+    check("the reader's age and its store, its variable expanded, come through for a configuration",
           from_reader is not None and from_reader["age"] == age
-          and os.path.isabs(str(from_reader["store"]))
-          and str(from_reader["store"]).endswith("/a-planted-store"), repr(from_reader))
+          and from_reader["store"] == str(scratch / "a-planted-store"), repr(from_reader))
     no_age = _an_example("file", max_age_minutes=None)
     check("a configuration carrying a store and stating no age states no check",
           no_age is not None and settings_from(no_age)["age"] is None)
