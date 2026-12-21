@@ -457,8 +457,13 @@ def runner_of(configuration: config.Config) -> Runner:
     """
     stated = configuration.runner()
     if stated is not None:
+        # ⛔ The group through the checker's one derivation, so `per:
+        # pull_request` is written as the very text the drift reader holds a
+        # hand-written workflow to (§ 2).
+        kind = configuration.get("host.kind")
+        where = check_host_checks.DEFINITIONS.get(kind) if isinstance(kind, str) else None
         return {"label": stated["label"], "budget": stated["budget_minutes"],
-                "group": stated["supersedes"]}
+                "group": check_host_checks.stated_group(stated, where)}
     kind = configuration.get("host.kind")
     if kind not in TEMPLATES:
         raise ValueError(
@@ -688,10 +693,17 @@ def body_gate_workflow(configuration: config.Config) -> str:
         *permission_lines(checks_out=True),
         "",
     ]
-    if runner is not None and runner.get("supersedes"):
+    supersedes = runner.get("supersedes") if runner is not None else None
+    if supersedes:
+        # ⛔ Under `per: pull_request` the stated group itself, per workflow and
+        # per pull request; under a named group that name per ref, as before.
+        group = (
+            _scalar(runner_of(configuration)["group"]) if isinstance(supersedes, dict)
+            else f"{supersedes}-${{{{ github.ref }}}}"
+        )
         lines += [
             "concurrency:",
-            f"  group: {runner['supersedes']}-${{{{ github.ref }}}}",
+            f"  group: {group}",
             "  cancel-in-progress: true",
             "",
         ]
@@ -1984,6 +1996,49 @@ A_RUNNER: Block = {
     "budget_minutes": 45,
     "supersedes": "a-supersession-group",
 }
+
+# The same runner retiring an older run per workflow and per pull request (§ 2).
+A_PER_PULL_REQUEST_RUNNER: Block = {**A_RUNNER, "supersedes": {"per": "pull_request"}}
+
+# The five hand-written workflows of the consuming project the per-pull-request
+# group was asked for by: three part workflows, a formatter and a README check,
+# each filtered on paths for its pull requests and startable by hand.
+HAND_WRITTEN: tuple[tuple[str, str, str], ...] = (
+    ("part-one.yml", "Part one", "part-one/**"),
+    ("part-two.yml", "Part two", "part-two/**"),
+    ("part-three.yml", "Part three", "part-three/**"),
+    ("prettier.yml", "Prettier", "web/**"),
+    ("readme.yml", "README", "README.md"),
+)
+
+
+def _hand_written_workflow(name: str, glob: str, group: str) -> str:
+    """One of `HAND_WRITTEN` as its project writes it, in the per-pull-request group."""
+    job = name.lower().replace(" ", "-")
+    return (
+        f"name: {name}\n"
+        "on:\n"
+        "  pull_request:\n"
+        f"    paths: ['{glob}']\n"
+        "  workflow_dispatch:\n"
+        "permissions:\n"
+        "  contents: read\n"
+        "concurrency:\n"
+        f"  group: {group}\n"
+        "  cancel-in-progress: true\n"
+        "jobs:\n"
+        f"  {job}:\n"
+        f"    runs-on: {A_RUNNER['label']}\n"
+        f"    timeout-minutes: {A_RUNNER['budget_minutes']}\n"
+        "    steps:\n"
+        f"      - run: the-{job}-command\n"
+    )
+
+
+def _hand_written_entry(name: str, glob: str) -> Block:
+    """The `host.checks` entry stating one of `HAND_WRITTEN` as its file does."""
+    return {"workflow": name, "mirrors": f"the-{name.lower().replace(' ', '-')}-command",
+            "triggers": ["pull_request -> *", "workflow_dispatch -> *"], "paths": [glob]}
 
 
 def _a_project(tmp: str, checks: Sequence[Value] | None = None, title: Block | None = None,
@@ -3710,12 +3765,87 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
                                         "cancel-in-progress": True},
             repr(document.get("concurrency")),
         )
+        body_document = _parsed(body_gate_workflow(project))
+        check(
+            "and a named group stays the body gate's group per ref",
+            body_document.get("concurrency") == {
+                "group": f"{A_RUNNER['supersedes']}-${{{{ github.ref }}}}",
+                "cancel-in-progress": True},
+            repr(body_document.get("concurrency")),
+        )
         check(
             "the trigger registered states every pull request in the ref vocabulary",
             as_block(_checks(config.load(tmp))[0])["triggers"]
             == [f"pull_request({', '.join(TITLE_GATE_TYPES)}) -> {config.ANY_REF}"],
             repr(_checks(config.load(tmp))),
         )
+
+    print()
+    print("a group per pull request is written into every gate this step generates")
+    with tempfile.TemporaryDirectory() as tmp:
+        project = _a_project(tmp, title=EVERY_PULL_REQUEST, runner=A_PER_PULL_REQUEST_RUNNER)
+        wanted_group = {
+            "group": check_host_checks.DEFINITIONS["github"].per_pull_request_group,
+            "cancel-in-progress": True,
+        }
+        state = one(project, _registered("pull-request-title"), write=True)
+        title_document = _parsed(_read(as_text(state["path"])))
+        check("the title gate retires its own older run per workflow and pull request",
+              title_document.get("concurrency") == wanted_group,
+              repr(title_document.get("concurrency")))
+        body_document = _parsed(body_gate_workflow(project))
+        check("and so does the body gate, rather than a group per ref",
+              body_document.get("concurrency") == wanted_group,
+              repr(body_document.get("concurrency")))
+        facet_document = _parsed(_workflow(FACET_GATES[0])(project))
+        check("and so does a facet gate",
+              facet_document.get("concurrency") == wanted_group,
+              repr(facet_document.get("concurrency")))
+
+    print()
+    print("six workflows, five by hand and the title gate generated, held to their entries")
+    with tempfile.TemporaryDirectory() as tmp:
+        group = as_text(check_host_checks.DEFINITIONS["github"].per_pull_request_group)
+        project = _a_project(
+            tmp, checks=[_hand_written_entry(name, glob) for _leaf, name, glob in HAND_WRITTEN],
+            title=EVERY_PULL_REQUEST, runner=A_PER_PULL_REQUEST_RUNNER,
+        )
+        directory = os.path.join(tmp, check_host_checks.DEFINITIONS["github"].directory)
+        os.makedirs(directory, exist_ok=True)
+        for leaf, name, glob in HAND_WRITTEN:
+            with open(os.path.join(directory, leaf), "w", encoding="utf-8") as handle:
+                handle.write(_hand_written_workflow(name, glob, group))
+        one(project, _registered("pull-request-title"), write=True)
+        subject = check_host_checks.read_subject(tmp)
+        drift = check_host_checks.run(subject)
+        notes = check_host_checks.undeterminable(subject)
+        check("the title gate is the sixth definition",
+              subject.definitions is not check_host_checks.UNKNOWN
+              and len(subject.definitions) == 6,
+              repr(subject.definitions))
+        check("no dimension drifts and none is left unestablished",
+              not any(drift.values()) and not notes,
+              str({k: v for k, v in drift.items() if v}) + str(notes))
+        check("so the drift reader exits 0",
+              check_host_checks.main(["--skills-root", tmp]) == 0)
+        # ⛔ The other arm: settled rather than unestablished means a wrong entry
+        # beside the same shape is drift, never a green for want of a reading.
+        changed = config.load(tmp)
+        entries = as_list(as_block(changed.data["host"])["checks"])
+        as_block(entries[0])["paths"] = ["somewhere-else/**"]
+        with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
+            handle.write(config._dump_yaml(changed.data))
+        # ⚠️ The drift read off the paths check before the exit, since the run also
+        # exits 1 on a configuration it refuses -- a rewrite the reader refused would
+        # otherwise pass this arm for the wrong reason.
+        rewritten = check_host_checks.run(check_host_checks.read_subject(tmp))
+        check("and with one entry's paths changed the paths check reports the drift",
+              bool(rewritten["every entry's paths are its workflow's own"])
+              and not any(found for name, found in rewritten.items()
+                          if name != "every entry's paths are its workflow's own"),
+              str({k: v for k, v in rewritten.items() if v}))
+        check("so the drift reader exits 1",
+              check_host_checks.main(["--skills-root", tmp]) == 1)
 
     print()
     print("the facet edited, and the facet withdrawn")

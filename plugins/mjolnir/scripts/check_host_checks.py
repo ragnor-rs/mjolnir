@@ -94,13 +94,29 @@ class Where(NamedTuple):
     # a kind whose jobs carry none cannot be asked, so a member stating one is
     # reported undeterminable rather than compared against nothing.
     job_paths: bool
+    # The group § 2's `supersedes: {per: pull_request}` stands for on this kind:
+    # one per workflow and per pull request, a run no pull request started
+    # falling back to its own id. ⛔ A host fact held here once, so the installer
+    # writing a workflow and this reader comparing one read the same text.
+    per_pull_request_group: str
+    # The events this kind starts on no change and filters on no path. ⛔ An
+    # event named here that carries no path key is left out of the one-filter
+    # comparison: it cannot state the filter its siblings carry, so its absence
+    # is the host's grammar and not a second filter. Matched by exact name.
+    unfiltered_events: frozenset[str]
 
 
 # ⛔ The only host facts in this file, and a kind absent from it keeps its
 # definitions somewhere this reader cannot open -- which is an answer (§ 2) and
 # not a gap. Adding a kind here is adding a reader for its files, never a default.
 DEFINITIONS: dict[str, Where] = {
-    "github": Where(os.path.join(".github", "workflows"), (".yml", ".yaml"), job_paths=False),
+    "github": Where(
+        os.path.join(".github", "workflows"), (".yml", ".yaml"), job_paths=False,
+        per_pull_request_group=(
+            "${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}"
+        ),
+        unfiltered_events=frozenset({"workflow_dispatch"}),
+    ),
 }
 
 # A dimension this reader could not establish. ⛔ Distinct from `None`, which is
@@ -146,6 +162,40 @@ PATH_KEYS = {"paths": False, "paths-ignore": True}
 # whose jobs do land where it says would otherwise read as drifted, which is the
 # one outcome ruling 15 of `docs/divergences-and-rulings.md` rules out.
 AN_EXPRESSION = "${{"
+
+
+def stated_group(runner: reader.Block | None, where: Where | None) -> str | None:
+    """The concurrency group `host.runner.supersedes` states on this kind, or `None`.
+
+    A named group is its own text; `per: pull_request` is the kind's
+    `per_pull_request_group`; an omitted key, an omitted block or a kind this
+    file has no facts for is `None`. ⛔ The one derivation of the group, read by
+    the installer writing a gate and by the comparison below alike.
+    """
+    if runner is None:
+        return None
+    supersedes = runner.get("supersedes")
+    if isinstance(supersedes, str):
+        return supersedes
+    if isinstance(supersedes, dict):
+        return where.per_pull_request_group if where is not None else None
+    return None
+
+
+def _per_pull_request(runner: reader.Block | None) -> bool:
+    """Whether the facet states the mapping form of `supersedes` (§ 2)."""
+    return runner is not None and isinstance(runner.get("supersedes"), dict)
+
+
+def _without_expression_spacing(group: str) -> str:
+    """`group` with the whitespace inside each `${{ }}` dropped, for an evaluated group."""
+    pieces: list[str] = []
+    rest = group.strip()
+    while AN_EXPRESSION in rest:
+        before, _, after = rest.partition(AN_EXPRESSION)
+        inside, closed, rest = after.partition("}}")
+        pieces.append(before + AN_EXPRESSION + "".join(inside.split()) + closed)
+    return "".join(pieces) + rest
 
 # What a trigger states as its ref where the event block filters on none (§ 2).
 # ⛔ Read from the module that holds the trigger grammar rather than spelled
@@ -208,6 +258,11 @@ class Definition:
         # `supersedes` is compared against.
         self.group: str | None | Unknown = UNKNOWN
         self.cancels_in_progress: bool | Unknown = UNKNOWN
+        # Whether the group is an expression the host evaluates when the run
+        # starts. ⛔ Kept with its text rather than read as unknown: under § 2's
+        # `per: pull_request` the stated group is itself one, and the text is
+        # what agrees or drifts; under a named group it stays unestablished.
+        self.group_evaluated = False
         self.unstatable: list[str] = []
         # ⛔ The runner dimension's reasons are kept apart from the four above,
         # and that is not tidiness: a project stating no `host.runner` has
@@ -250,7 +305,9 @@ def _sequence(value: reader.Value, key: str) -> list[str]:
     )
 
 
-def read_definition(text: str | Exception, path: str) -> Definition:
+def read_definition(
+    text: str | Exception, path: str, where: Where | None = None
+) -> Definition:
     """One workflow file's four facts, read from its text -- or from why it has none.
 
     ⛔ A file this cannot read yields a `Definition` whose fields are `UNKNOWN`
@@ -262,6 +319,9 @@ def read_definition(text: str | Exception, path: str) -> Definition:
     boolean in the YAML version the parser implements, so the host's own key
     spelling resolves to one. Both are looked up, because a file that quotes the
     key states the string.
+
+    `where` is the kind's facts, for the events its grammar starts on no change;
+    without it every event is held to the one-filter comparison.
     """
     found = Definition(path)
 
@@ -332,7 +392,9 @@ def read_definition(text: str | Exception, path: str) -> Definition:
         return found
 
     try:
-        found.triggers, found.paths = _derive(block, found)
+        found.triggers, found.paths = _derive(
+            block, found, where.unfiltered_events if where is not None else frozenset()
+        )
     except Unstatable as reason:
         found.unstatable.append(str(reason))
     return found
@@ -434,19 +496,30 @@ def _supersession(document: reader.Block, jobs: reader.Block, found: Definition)
         ))
         return
     group = block.get("group")
-    if not isinstance(group, str) or AN_EXPRESSION in group:
+    if not isinstance(group, str):
         found.runner_unstatable.append((
             "supersedes",
-            f"states its concurrency group as {group!r}, which is a fact about the run "
-            f"rather than about the file -- an expression the host evaluates when it starts",
+            f"states its concurrency group as {group!r}, which this reader cannot walk for "
+            f"the group a newer run would retire an older one in",
         ))
         return
     found.group = group.strip()
     found.cancels_in_progress = bool(block.get("cancel-in-progress"))
+    if AN_EXPRESSION in group:
+        # ⛔ Filed under a key of its own: an evaluated group is unestablished
+        # only against a named group, and agrees or drifts as text against
+        # `per: pull_request`, whose group is itself an expression (§ 2).
+        found.group_evaluated = True
+        found.runner_unstatable.append((
+            "group-expression",
+            f"states its concurrency group as {group!r}, which is a fact about the run "
+            f"rather than about the file -- an expression the host evaluates when it starts, "
+            f"held against the named group `host.runner.supersedes` states",
+        ))
 
 
 def _derive(
-    block: reader.Value, found: Definition
+    block: reader.Value, found: Definition, unfiltered: frozenset[str] = frozenset()
 ) -> tuple[set[Trigger] | Unknown, FilterReading]:
     """(triggers, the event block's path filter) from a host's own `on:` block.
 
@@ -462,6 +535,11 @@ def _derive(
     facet can spell: § 2 makes an entry's filter one sense or the other, so such
     a file states something no entry has a form for, and comparing half of it
     would report drift on the strength of what was not read.
+
+    ⛔ An event named in `unfiltered` -- one the kind starts on no change and
+    filters on no path -- that carries no path key is left out of the one-filter
+    comparison: it cannot state its siblings' filter, so its bare form is not a
+    second filter. Written with a path key it is compared as written.
     """
     events: dict[str, reader.Value]
     if isinstance(block, str):
@@ -523,6 +601,10 @@ def _derive(
             raise Unstatable(f"states `{event}` as {value!r}, which this reader cannot walk")
         for ref in refs:
             triggers.add((event, types, ref))
+        if event in unfiltered and not (
+            isinstance(value, dict) and any(key in value for key in PATH_KEYS)
+        ):
+            continue
         filters.append(filtered)
 
     # ⛔ One filter for the whole event block, because an entry carries one
@@ -650,7 +732,7 @@ class Subject:
             return UNKNOWN
         if self._definitions is None:
             self._definitions = [
-                read_definition(texts[path], path) for path in sorted(texts)
+                read_definition(texts[path], path, self.where) for path in sorted(texts)
             ]
         return self._definitions
 
@@ -959,21 +1041,35 @@ def check_the_supersession_group_is_the_stated_one(subject: Subject) -> list[str
     """
     if subject.definitions is UNKNOWN or subject.runner is None:
         return []
-    wanted = subject.runner["supersedes"]
+    wanted = stated_group(subject.runner, subject.where)
     if wanted is None:
         return []
+    per_pull_request = _per_pull_request(subject.runner)
+    stated = (
+        f"`host.runner.supersedes` is `per: pull_request`, the group `{wanted}`"
+        if per_pull_request else f"`host.runner.supersedes` is `{wanted}`"
+    )
     problems: list[str] = []
     for found in subject.definitions:
         if found.group is UNKNOWN:
             continue
-        if found.group != wanted:
+        # ⛔ An evaluated group against a named one is unestablished, and
+        # `undeterminable` carries it; against `per: pull_request` it is text.
+        if found.group_evaluated and not per_pull_request:
+            continue
+        agrees = (
+            found.group is not None
+            and _without_expression_spacing(found.group) == _without_expression_spacing(wanted)
+            if per_pull_request else found.group == wanted
+        )
+        if not agrees:
             problems.append(
                 f"{found.path} "
                 + (f"states the concurrency group `{found.group}`"
                    if found.group is not None else "states no concurrency group")
-                + f" and `host.runner.supersedes` is `{wanted}` (§ 2). A consumer told a "
-                f"cancelled run was superseded is sent to a successor that was never "
-                f"arranged."
+                + f" and {stated} (§ 2). A consumer told a cancelled run was superseded is "
+                f"sent to a successor that was never arranged. Set the file's "
+                f"`concurrency.group` to `{wanted}` with `cancel-in-progress: true`."
             )
         elif not found.cancels_in_progress:
             problems.append(
@@ -1029,6 +1125,10 @@ def undeterminable(subject: Subject) -> list[str]:
         runner_keys = {"label", "budget"}
         if subject.runner["supersedes"] is not None:
             runner_keys.add("supersedes")
+        # ⛔ An evaluated group is unestablished only against a named group: the
+        # mapping form's group is itself an expression, compared as text.
+        if isinstance(subject.runner["supersedes"], str):
+            runner_keys.add("group-expression")
     for found in subject.definitions:
         for reason in found.unstatable:
             notes.append(f"{found.path} {reason}")
@@ -1477,6 +1577,88 @@ def _plant_a_workflow_with_no_group(subject: Subject) -> Subject:
     )(_states_a_runner(subject))
 
 
+# § 2's `supersedes: {per: pull_request}` and the group the kind writes for it.
+# ⛔ Read from the kind's facts rather than spelled again, so a plant holds the
+# comparison to the text the installer writes.
+PER_PULL_REQUEST = DEFINITIONS["github"].per_pull_request_group
+
+
+def _states_a_per_pull_request_group(subject: Subject) -> Subject:
+    """`_states_a_runner` under § 2's mapping form: every file in the kind's group."""
+    subject = _states_a_runner(subject)
+    subject.runner = reader.host_runner(
+        {"host": {"runner": {**A_RUNNER, "supersedes": {"per": "pull_request"}}}}
+    )
+    texts = _texts(subject)
+    for path, text in list(texts.items()):
+        if isinstance(text, str):
+            texts[path] = text.replace(
+                f"  group: {A_RUNNER['supersedes']}\n", f"  group: {PER_PULL_REQUEST}\n"
+            )
+    return subject
+
+
+def _a_per_pull_request_group_of(group: str) -> Callable[[Subject], Subject]:
+    """A plant putting `group` in one file where the kind's group is stated."""
+
+    def apply(subject: Subject) -> Subject:
+        return _edit("second.yml", f"  group: {PER_PULL_REQUEST}\n", f"  group: {group}\n")(
+            _states_a_per_pull_request_group(subject)
+        )
+
+    return apply
+
+
+def _plant_a_named_group_where_one_per_pull_request_is_stated(subject: Subject) -> Subject:
+    """The repository-wide group the item was filed over: it cancels across pull requests."""
+    return _a_per_pull_request_group_of("a-literal-group")(subject)
+
+
+def _plant_a_group_per_ref_where_one_per_pull_request_is_stated(subject: Subject) -> Subject:
+    return _a_per_pull_request_group_of("${{ github.workflow }}-${{ github.ref }}")(subject)
+
+
+def _plant_a_group_per_head_branch_where_one_per_pull_request_is_stated(
+    subject: Subject,
+) -> Subject:
+    return _a_per_pull_request_group_of(
+        "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
+    )(subject)
+
+
+def _plant_a_per_pull_request_group_that_retires_nothing(subject: Subject) -> Subject:
+    return _edit("first.yml", "  cancel-in-progress: true\n", "")(
+        _states_a_per_pull_request_group(subject)
+    )
+
+
+# A workflow filtered on paths for its pull requests and startable by hand, the
+# shape § 2's one-filter rule met in a consuming project's every workflow.
+A_DISPATCHABLE_FILTERED_BLOCK = (
+    "on:\n  pull_request:\n    paths: [plugins/**]\n  workflow_dispatch:\n"
+)
+
+
+def _filtered_beside_workflow_dispatch(
+    globs: list[reader.Value],
+) -> Callable[[Subject], Subject]:
+    """The first file in that shape, its entry stating `globs` as its `paths`."""
+
+    def apply(subject: Subject) -> Subject:
+        return _entry(0, triggers=["pull_request -> *", "workflow_dispatch -> *"],
+                      paths=globs)(
+            _edit("first.yml", "on:\n  pull_request:\n  push:\n    branches: [main]\n",
+                  A_DISPATCHABLE_FILTERED_BLOCK)(subject)
+        )
+
+    return apply
+
+
+def _plant_other_paths_beside_workflow_dispatch(subject: Subject) -> Subject:
+    """Settled rather than unestablished, so a wrong entry beside the shape is drift."""
+    return _filtered_beside_workflow_dispatch(["docs/**"])(subject)
+
+
 VIOLATIONS = [
     ("every entry names a workflow the host defines", "a workflow renamed with the facet left alone",
      _plant_a_renamed_workflow),
@@ -1508,6 +1690,9 @@ VIOLATIONS = [
      _plant_two_senses_of_one_filter),
     ("every entry's paths are its workflow's own", "two excluding filters spelled differently",
      _plant_an_excluding_filter_neither_side_spells_the_same),
+    ("every entry's paths are its workflow's own",
+     "other paths than the file's beside a bare `workflow_dispatch`",
+     _plant_other_paths_beside_workflow_dispatch),
     ("every job an entry names is its workflow's own", "a job the file does not define",
      _plant_a_job_the_file_does_not_define),
     ("every job an entry names is its workflow's own", "a top-level key named as a job",
@@ -1526,6 +1711,18 @@ VIOLATIONS = [
      _plant_a_group_that_retires_nothing),
     ("the supersession group is the stated one", "a workflow with no group at all",
      _plant_a_workflow_with_no_group),
+    ("the supersession group is the stated one",
+     "a named group where one per pull request is stated",
+     _plant_a_named_group_where_one_per_pull_request_is_stated),
+    ("the supersession group is the stated one",
+     "a group per ref where one per pull request is stated",
+     _plant_a_group_per_ref_where_one_per_pull_request_is_stated),
+    ("the supersession group is the stated one",
+     "a group per head branch where one per pull request is stated",
+     _plant_a_group_per_head_branch_where_one_per_pull_request_is_stated),
+    ("the supersession group is the stated one",
+     "a per-pull-request group that retires nothing",
+     _plant_a_per_pull_request_group_that_retires_nothing),
 ]
 
 
@@ -1653,6 +1850,7 @@ def _plant_a_budget_the_host_evaluates(subject: Subject) -> Subject:
 
 
 def _plant_a_group_the_host_evaluates(subject: Subject) -> Subject:
+    """An evaluated group against a named one: unestablished, under that form alone."""
     return _edit("first.yml", f"  group: {A_RUNNER['supersedes']}\n",
                  "  group: ${{ github.workflow }}-${{ github.ref }}\n")(
         _states_a_runner(subject)
@@ -1830,6 +2028,28 @@ def _plant_no_runner_stated_and_the_files_disagreeing(subject: Subject) -> Subje
     )
 
 
+def _plant_paths_beside_workflow_dispatch(subject: Subject) -> Subject:
+    """A bare `workflow_dispatch` beside a filtered `pull_request` states one filter.
+
+    ⛔ The event the host starts on no change carries no path filter at all, so
+    its bare form is the host's grammar and not a second filter. ⚠️ Read as one,
+    every workflow of this shape left the dimension unestablished for good.
+    """
+    return _filtered_beside_workflow_dispatch(["plugins/**"])(subject)
+
+
+def _plant_a_per_pull_request_group_stated_and_met(subject: Subject) -> Subject:
+    """§ 2's mapping form and every file in the kind's group: agreement, not absence."""
+    return _states_a_per_pull_request_group(subject)
+
+
+def _plant_a_per_pull_request_group_spaced_otherwise(subject: Subject) -> Subject:
+    """The whitespace inside an expression is the host's to drop, not a second group."""
+    return _a_per_pull_request_group_of(
+        "${{github.workflow}}-${{ github.event.pull_request.number||github.run_id }}"
+    )(subject)
+
+
 EXEMPTIONS = [
     ("a trigger list in another order", _plant_reordered_triggers),
     ("a type clause in another order", _plant_reordered_types),
@@ -1847,6 +2067,12 @@ EXEMPTIONS = [
     ("a runner stated and every job meeting it", _plant_a_runner_stated_and_met),
     ("no runner stated, the files saying what they like",
      _plant_no_runner_stated_and_the_files_disagreeing),
+    ("a filtered `pull_request` beside a bare `workflow_dispatch`",
+     _plant_paths_beside_workflow_dispatch),
+    ("a group per pull request stated and every file in it",
+     _plant_a_per_pull_request_group_stated_and_met),
+    ("that group with its expressions spaced otherwise",
+     _plant_a_per_pull_request_group_spaced_otherwise),
 ]
 
 
