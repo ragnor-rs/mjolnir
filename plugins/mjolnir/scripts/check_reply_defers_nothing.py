@@ -2624,9 +2624,14 @@ def _entry_suite(planted: Path) -> int:
 
     def ask(root: str, lines: Sequence[str], turn: str, reply: str = reply_804,
             **extra: object) -> Answer:
+        # ⛔ Each planted turn's prompt carries its own id, as a live one does (measured): the
+        # guard is keyed on the prompt that opened the turn, so plants sharing one bare prompt
+        # would share one hand-back and every assertion after the first would read it spent.
+        bare = e._prompt("start")
+        own = [e._prompt("start", turn) if line == bare else line for line in lines]
         payload: dict[str, object] = {"last_assistant_message": reply, "prompt_id": turn,
                                       "session_id": "entry-suite", "cwd": root,
-                                      "transcript_path": _transcript(where, turn, lines)}
+                                      "transcript_path": _transcript(where, turn, own)}
         payload.update(extra)
         return answer(payload)
 
@@ -2706,8 +2711,10 @@ def _entry_suite(planted: Path) -> int:
               "e-peer").get("decision") == "block")
 
     print("\nAsserting the guard and the payloads the arm stays out of:")
-    check("a second stop in the same turn", ask(root, shape_804, "e-804") == {},
-          ask(root, shape_804, "e-804"))
+    second = ask(root, shape_804, "e-804")
+    check("a second stop in the same turn hands nothing back, and tells the person why",
+          "decision" not in second and "hookSpecificOutput" not in second
+          and "Nothing more is asked" in second.get("systemMessage", ""), second)
     check("a payload with stop_hook_active set",
           ask(root, shape_804, "e-active", stop_hook_active=True) == {})
     check("a payload naming an agent_id", ask(root, shape_804, "e-agent", agent_id="a1") == {})
