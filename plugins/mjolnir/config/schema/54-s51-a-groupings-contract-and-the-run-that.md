@@ -32,9 +32,9 @@ implementing, finishing or reviewing role as anything but a skill, by
 ### The grouping's contract, agreed before its items are filed
 
 A grouping's contract is a list of criteria, each one statement, numbered `G1`, `G2` and so on in
-their order. It is kept per grouping value in the store
-[§ 11](14-s11-session-context.md#11-session-context) resolves for a run's own records,
-keyed by repository, outside every tree.
+their order. It is kept per grouping value in the clone's record store
+[§ 11](14-s11-session-context.md#11-session-context) states,
+keyed by repository, outside every work tree.
 
 1. **Written**, by the filing role, from what the person asked the grouping to deliver:
    `milestone.py contract-write`.

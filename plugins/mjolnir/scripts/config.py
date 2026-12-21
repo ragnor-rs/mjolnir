@@ -18661,7 +18661,10 @@ def run_record_store(configuration: _Stores) -> str:
     """The directory a carrier writes a run's own records into, expanded and checked (§ 11).
 
     ⛔ **The one resolution of `context.artifacts.dir` for a record a command writes**, shared by
-    the deploy run and the live data step. The reader stores the value as written and the role's
+    the deploy run and the live data step. ⛔ Not for a record a merge, a review or a later leg is
+    held to -- a ledger, a bundle, research, a critic's record and the rest `ledger.HELD` names:
+    those are the clone's, kept by `ledger.record_store`, which reads this directory only to move
+    what an earlier version left here (§ 11). The reader stores the value as written and the role's
     own command expands it (§ 11), so each carrier expanding it for itself is what let one of them
     expand `$VAR` and not `~` and write its records under a literal `./~` inside the code root.
 

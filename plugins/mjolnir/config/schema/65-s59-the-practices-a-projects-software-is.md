@@ -129,7 +129,7 @@ technology it uses, and no carrier can tell a client's name from a framework's.
 rename. An item that touches nothing a practice governs is common, and a note that listed topics to
 look diligent would send queries for nothing.
 
-The note is kept outside every tree, in [§ 11](14-s11-session-context.md#11-session-context)'s store, where the reviewing
+The note is kept outside every tree, in [§ 11](14-s11-session-context.md#11-session-context)'s record store, where the reviewing
 role reads it back. It is about one item.
 
 **A practice that was looked up and that the design follows is written into `record`, with its
@@ -153,7 +153,7 @@ resolve to, so the delegated reader holds the same practices the implementing ro
 - A practice neither stated nor looked up is no ground for a finding: a critic's own taste is not
   a convention, and a finding that cites none is reported as unreproduced by § 45's rule.
 
-Where the note cannot be read — the store was cleared, or the implementing leg ran before the
+Where the note cannot be read — the clone was cloned again, or the implementing leg ran before the
 project stated this block — the reviewing role says so and reads the project's documents itself.
 ⛔ It never reads a missing note as a design that departs from nothing.
 

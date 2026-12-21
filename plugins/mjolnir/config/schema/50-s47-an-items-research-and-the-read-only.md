@@ -82,7 +82,7 @@ a worker's or the planner's call it cannot read and open for everybody else's, b
 refused every call it could not attribute would have to be turned off to work.
 
 The planner writes the item's documents, so the same hook admits for it, beside the researcher's
-reads, the commands whose writes land in § 11's store or § 59's note and nowhere else:
+reads, the commands whose writes land in § 11's record store or § 59's note and nowhere else:
 `research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
 `practices.py record` is not one, since the project's record is in the tree. It also admits
 `boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
@@ -143,9 +143,10 @@ before acting on any of it.
 
 ### The plan, then the research, then the implementation plan
 
-Three documents are kept per item, in § 11's store, resolved through `config.run_record_store`,
-under `research/` and the repository name § 44's ledger uses. Each one is outside every tree, so
-the teardown that removes a tree does not remove it.
+Three documents are kept per item, in § 11's record store, resolved through
+`ledger.record_store`, under `research/` and the repository name § 44's ledger uses. Each one is
+outside every work tree and inside the clone, so neither the teardown that removes a tree nor a
+reboot removes it.
 
 | document | written | refused where |
 |---|---|---|

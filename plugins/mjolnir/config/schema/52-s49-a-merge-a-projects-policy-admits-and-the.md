@@ -58,8 +58,8 @@ The QA critic's findings are written down by the role that dispatched it, which 
 that implemented the item, so the file alone cannot say whether a critic wrote it. The harness can:
 it reports each subagent's end to the `SubagentStop` hook, with the agent's id and type, and the
 carrier records an ending of type `mjolnir:critic` in
-[§ 11](14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s store under
-`critics/`. The record carries the head the tree stood at, and the use and
+[§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)'s record store
+under `critics/`. The record carries the head the tree stood at, and the use and
 [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)'s digest of the findings document the critic
 ended on — as text, or inside a tool call it handed its answer back through — so the critic's own
 answer and the file the role kept of it answer the same digest.

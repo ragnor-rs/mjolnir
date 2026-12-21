@@ -101,8 +101,8 @@ withdraws nothing: it is shown in the section, and the person reads it there.
 
 ### The record, and what the ties carrier holds
 
-The record is kept beside the item's ledger, in § 11's store under `ties/` and the same repository
-name, and is never committed, for § 44's reason.
+The record is kept beside the item's ledger, in § 11's record store under `ties/` and the same
+repository name, and is never committed, for § 44's reason.
 
 `plugins/mjolnir/scripts/ties.py` is the one carrier:
 

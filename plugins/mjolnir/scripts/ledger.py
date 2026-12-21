@@ -313,9 +313,206 @@ def item_file(store: str, repository: str, item: str) -> str:
     return os.path.join(store, SUBDIR, repository, f"{item}.json")
 
 
+# The record kinds that cross windows and that a merge, a review or a later leg is held to. Each
+# is a carrier's own `SUBDIR`, and every one of them resolves through `record_store` (§ 11).
+HELD = ("ledger", "qa", "ties", "releases", "research", "practices", "critics", "handbacks",
+        "milestone")
+RECORDS = os.path.join("mjolnir", "records")
+ADOPT_LOCK = ".adopt.lock"
+
+
+def common_dir(root: str) -> str:
+    """The repository's common git directory, which every work tree of one clone shares.
+
+    ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
+    tree's own administrative directory, which is removed with the tree.
+    """
+    common = _git(root, "rev-parse", "--git-common-dir").decode("utf-8").strip()
+    return os.path.realpath(os.path.join(root, common))
+
+
+def record_store(resolved: reader.Config, root: str) -> str:
+    """Where the records an item's work is held to are kept: inside the clone, outside every tree.
+
+    ⛔ **The one resolution of the store for every kind `HELD` names** (§ 11). It is the clone's
+    common git directory, beside the plans the save keeps there, and never `context.artifacts.dir`:
+
+    - that key commonly names the system temporary directory, which macOS empties on a reboot and
+      cleans of files untouched for three days, so a ledger, a bundle or a research document kept
+      there was lost between a QA pass and the merge it was confirmed for (issue 846);
+    - every tree of one clone reaches the same directory, so the ledger a start opened is the one
+      the review reads, whichever tree each runs in;
+    - it is inside no work tree, so nothing kept there enters the digest the evidence is bound to
+      (`worktree_digest`) or a commit;
+    - it names no environment variable, so no shell resolves it differently.
+
+    What an earlier version kept under `context.artifacts.dir` is moved here the first time the
+    store is resolved, by `_adopt`; an old store that cannot be resolved adopts nothing and never
+    fails the caller. A run's own process records (a deploy run, a live data step) stay under
+    `config.run_record_store`.
+    """
+    new = os.path.join(common_dir(root), RECORDS)
+    try:
+        old: str | None = reader.run_record_store(resolved)
+    except (reader.ConfigError, OSError):
+        old = None
+    if old is not None and os.path.realpath(old) != os.path.realpath(new):
+        _adopt(old, new, repository_key(root))
+    return new
+
+
+def _holds_files(path: str) -> bool:
+    """Whether `path` holds anything but lock files, at any depth."""
+    if not os.path.isdir(path) or os.path.islink(path):
+        return os.path.lexists(path) and not path.endswith(".lock")
+    try:
+        names = os.listdir(path)
+    except OSError:
+        return False
+    return any(not name.endswith(".lock") and _holds_files(os.path.join(path, name))
+               for name in names)
+
+
+def _pending(old: str, repository: str) -> list[tuple[str, str]]:
+    """Each kind with an entry left at `old` for `repository`, lock files aside."""
+    return [(sub, os.path.join(old, sub, repository)) for sub in HELD
+            if _holds_files(os.path.join(old, sub, repository))]
+
+
+def _move(source: str, target: str) -> None:
+    """Move one entry, a file or a directory, renaming where it can and copying where it cannot.
+
+    A copy keeps each file's modification time (`copy2`), so a record moved across filesystems
+    reads as written when it was, as a renamed one does.
+    """
+    try:
+        os.rename(source, target)
+        return
+    except OSError as error:
+        import errno  # noqa: PLC0415
+
+        if error.errno != errno.EXDEV:
+            raise
+    import shutil  # noqa: PLC0415
+
+    scratch = target + ".adopting"
+    if os.path.isdir(scratch) and not os.path.islink(scratch):
+        shutil.rmtree(scratch)
+    elif os.path.lexists(scratch):
+        os.unlink(scratch)
+    if os.path.isdir(source) and not os.path.islink(source):
+        shutil.copytree(source, scratch, symlinks=True)
+        os.rename(scratch, target)
+        shutil.rmtree(source)
+    else:
+        shutil.copy2(source, scratch, follow_symlinks=False)
+        os.rename(scratch, target)
+        os.unlink(source)
+
+
+def _beside(target: str) -> str:
+    """A name beside `target` that nothing holds, for a copy kept rather than lost."""
+    n = 1
+    while os.path.lexists(f"{target}.superseded-{n}"):
+        n += 1
+    return f"{target}.superseded-{n}"
+
+
+def _same(one: str, other: str) -> bool:
+    """Whether two files hold the same bytes."""
+    import filecmp  # noqa: PLC0415
+
+    if not (os.path.isfile(one) and os.path.isfile(other)):
+        return False
+    return filecmp.cmp(one, other, shallow=False)
+
+
+@contextlib.contextmanager
+def _entry_lock(entry: str) -> Iterator[None]:
+    """Hold the lock a writer takes on `entry` (`_locked`), so no write in progress is moved."""
+    with open(entry + ".lock", "a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _merge(source: str, target: str) -> None:
+    """Move `source` to `target`, losing nothing either side holds.
+
+    - Nothing at `target` ⇒ moved.
+    - Two directories ⇒ merged entry by entry, by this same rule.
+    - Two files with the same bytes ⇒ the old copy is dropped.
+    - Two files that differ ⇒ the one written later keeps the name, and the other is kept beside
+      it as `<name>.superseded-<n>`: a session still on the old code may have written after the
+      move, so which one is current is the times' to say and nothing is deleted on a guess.
+    """
+    if not os.path.lexists(target):
+        if os.path.isdir(source) and not os.path.islink(source):
+            _move(source, target)
+            return
+        with _entry_lock(source):
+            if os.path.lexists(source):
+                _move(source, target)
+        return
+    source_dir = os.path.isdir(source) and not os.path.islink(source)
+    target_dir = os.path.isdir(target) and not os.path.islink(target)
+    if source_dir and target_dir:
+        for name in sorted(os.listdir(source)):
+            if not name.endswith(".lock"):
+                _merge(os.path.join(source, name), os.path.join(target, name))
+        with contextlib.suppress(OSError):
+            os.rmdir(source)
+        return
+    with _entry_lock(source):
+        if not os.path.lexists(source):
+            return
+        if _same(source, target):
+            os.unlink(source)
+        elif not source_dir and not target_dir \
+                and os.lstat(source).st_mtime_ns > os.lstat(target).st_mtime_ns:
+            os.rename(target, _beside(target))
+            _move(source, target)
+        else:
+            _move(source, _beside(target))
+
+
+def _adopt(old: str, new: str, repository: str) -> None:
+    """Move what `old` keeps for `repository` under `new`, once, under an exclusive lock.
+
+    Each entry is re-read under the lock, so two sessions resolving the store at once move each
+    entry once, and each file is moved under the lock its writers take, so a write in progress is
+    finished before it moves. Where an entry is at both places nothing is deleted on a guess, by
+    `_merge`. A lock file is left where it is: a session still on the old code may hold it. ⚠️ Any
+    failure moves what it could and is swallowed, since a store that could not adopt is still the
+    store, and what it could not move is moved on a later resolve.
+    """
+    if not _pending(old, repository):
+        return
+    try:
+        os.makedirs(new, exist_ok=True)
+        with open(os.path.join(new, ADOPT_LOCK), "a", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                for sub, source in _pending(old, repository):
+                    target_dir = os.path.join(new, sub, repository)
+                    os.makedirs(target_dir, exist_ok=True)
+                    for name in sorted(os.listdir(source)):
+                        if not name.endswith(".lock"):
+                            _merge(os.path.join(source, name), os.path.join(target_dir, name))
+                    for emptied in (source, os.path.dirname(source)):
+                        with contextlib.suppress(OSError):
+                            os.rmdir(emptied)
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        return
+
+
 def path_for(resolved: reader.Config, root: str, item: str) -> str:
-    """Where the item's ledger is kept: the store § 11 resolves, outside every tree."""
-    return item_file(reader.run_record_store(resolved), repository_key(root), item)
+    """Where the item's ledger is kept: the clone's record store (`record_store`, § 11)."""
+    return item_file(record_store(resolved, root), repository_key(root), item)
 
 
 @contextlib.contextmanager
@@ -2174,9 +2371,139 @@ def self_test() -> int:
                    _quiet_main([*common, "read", "--item", "10", "--root", root]) == 2)
 
         print("\nWhere the ledger is kept:")
-        check_that("the store is § 11's, resolved through the one resolver",
-                   cli_path.startswith(os.path.join(scratch, "cli-store", SUBDIR) + os.sep),
-                   cli_path)
+        records = os.path.join(common_dir(root), RECORDS)
+        old_store = os.path.join(scratch, "cli-store")
+        key = repository_key(root)
+        check_that("⛔ the store is the clone's common git directory, never the configured one",
+                   cli_path.startswith(os.path.join(records, SUBDIR) + os.sep)
+                   and not cli_path.startswith(old_store + os.sep), cli_path)
+        check_that("a linked tree and the main checkout reach one ledger",
+                   path_for(resolved, second_tree, "9") == cli_path,
+                   path_for(resolved, second_tree, "9"))
+        before_keep = worktree_digest(root)
+        init(path_for(resolved, root, "11"), "11", ["kept outside the tree"])
+        check_that("⛔ keeping a record moves no binding: the store is outside the work tree",
+                   worktree_digest(root) == before_keep)
+
+        print("\nWhat an earlier version kept in the configured store:")
+        left_behind = init(item_file(old_store, key, "12"), "12", ["one", "two", "three"])
+        old_ledger = item_file(old_store, key, "12")
+        os.utime(old_ledger, (1_000_000_000, 1_000_000_000))
+        old_research = os.path.join(old_store, "research", key, "12")
+        os.makedirs(old_research)
+        with open(os.path.join(old_research, "research.md"), "w", encoding="utf-8") as handle:
+            handle.write("# research\n")
+        with open(cli_path, encoding="utf-8") as handle:
+            kept_text = handle.read()
+        stale_copy = item_file(old_store, key, "9")
+        os.makedirs(os.path.dirname(stale_copy), exist_ok=True)
+        with open(stale_copy, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        os.utime(stale_copy, (1_000_000_000, 1_000_000_000))
+        adopted = path_for(resolved, root, "12")
+        check_that("⛔ a ledger left in the old store is moved, with its criteria and its time",
+                   os.path.isfile(adopted) and not os.path.exists(old_ledger)
+                   and len(reader.as_blocks(load(adopted, "12").get("criteria")))
+                   == len(reader.as_blocks(left_behind.get("criteria")))
+                   and int(os.stat(adopted).st_mtime) == 1_000_000_000, adopted)
+        check_that("a research directory is moved whole",
+                   os.path.isfile(os.path.join(records, "research", key, "12", "research.md"))
+                   and not os.path.exists(old_research))
+        superseded = cli_path + ".superseded-1"
+        with open(cli_path, encoding="utf-8") as handle:
+            check_that("⛔ an older old copy that differs leaves the new one named, and is kept "
+                       "beside it rather than deleted",
+                       handle.read() == kept_text and not os.path.exists(stale_copy)
+                       and os.path.isfile(superseded), superseded)
+        later_copy = item_file(old_store, key, "11")
+        new_eleven = path_for(resolved, root, "11")
+        with open(new_eleven, encoding="utf-8") as handle:
+            eleven_text = handle.read()
+        os.utime(new_eleven, (1_000_000_000, 1_000_000_000))
+        with open(later_copy, "w", encoding="utf-8") as handle:
+            handle.write("{\"written\": \"after the move, by the old code\"}")
+        record_store(resolved, root)
+        with open(new_eleven, encoding="utf-8") as handle:
+            took_name = handle.read()
+        with open(new_eleven + ".superseded-1", encoding="utf-8") as handle:
+            kept_beside = handle.read()
+        check_that("⛔ an old copy written after the move takes the name, the new one kept beside "
+                   "it: nothing a session on the old code wrote is lost",
+                   "after the move" in took_name and kept_beside == eleven_text, took_name)
+        os.makedirs(os.path.dirname(stale_copy), exist_ok=True)
+        with open(stale_copy, "w", encoding="utf-8") as handle:
+            handle.write(kept_text)
+        record_store(resolved, root)
+        check_that("an old copy with the same bytes is dropped, nothing kept beside it",
+                   not os.path.exists(stale_copy) and not os.path.exists(cli_path
+                                                                         + ".superseded-2"))
+        both_research = os.path.join(old_store, "research", key, "12")
+        os.makedirs(both_research)
+        with open(os.path.join(both_research, "implementation.md"), "w",
+                  encoding="utf-8") as handle:
+            handle.write("1. a step\n")
+        record_store(resolved, root)
+        merged = os.path.join(records, "research", key, "12")
+        check_that("⛔ an item directory at both places is merged, every document kept",
+                   os.path.isfile(os.path.join(merged, "research.md"))
+                   and os.path.isfile(os.path.join(merged, "implementation.md"))
+                   and not os.path.exists(os.path.join(both_research, "implementation.md")))
+        crossing = os.path.join(old_store, "ties", key)
+        os.makedirs(crossing)
+        with open(os.path.join(crossing, "13.json"), "w", encoding="utf-8") as handle:
+            handle.write("{\"crossed\": true}")
+        os.utime(os.path.join(crossing, "13.json"), (1_000_000_000, 1_000_000_000))
+        crossing_dir = os.path.join(old_store, "research", key, "14")
+        os.makedirs(crossing_dir)
+        with open(os.path.join(crossing_dir, "research.md"), "w", encoding="utf-8") as handle:
+            handle.write("# crossed\n")
+        os.utime(os.path.join(crossing_dir, "research.md"), (1_000_000_000, 1_000_000_000))
+        real_rename = os.rename
+        crossed: list[str] = []
+
+        def across_filesystems(source: str, target: str) -> None:
+            if source.startswith(old_store + os.sep):
+                crossed.append(source)
+                import errno  # noqa: PLC0415
+
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            real_rename(source, target)
+
+        from unittest import mock  # noqa: PLC0415 -- the suite's one planted cross-device rename
+
+        with mock.patch.object(os, "rename", across_filesystems):
+            record_store(resolved, root)
+        crossed_file = os.path.join(records, "ties", key, "13.json")
+        crossed_dir_file = os.path.join(records, "research", key, "14", "research.md")
+        check_that("⛔ a file on another filesystem is copied with its time, then removed from "
+                   "the old store",
+                   bool(crossed) and os.path.isfile(crossed_file)
+                   and int(os.stat(crossed_file).st_mtime) == 1_000_000_000
+                   and not os.path.exists(os.path.join(crossing, "13.json")), crossed_file)
+        check_that("⛔ a directory on another filesystem is copied whole with its files' times, "
+                   "then removed",
+                   os.path.isfile(crossed_dir_file)
+                   and int(os.stat(crossed_dir_file).st_mtime) == 1_000_000_000
+                   and not os.path.exists(crossing_dir), crossed_dir_file)
+        unset_at = os.path.join(scratch, "unset")
+        os.makedirs(unset_at)
+        unset = reader.load(_scratch_project(unset_at, root, "$MJOLNIR_846_UNSET/store"))
+        os.environ.pop("MJOLNIR_846_UNSET", None)
+        check_that("an old store that cannot be resolved adopts nothing and the path still answers",
+                   path_for(unset, root, "9") == cli_path, path_for(unset, root, "9"))
+        import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
+        import merge_policy  # noqa: PLC0415
+        import milestone  # noqa: PLC0415
+        import practices  # noqa: PLC0415
+        import qa  # noqa: PLC0415
+        import release_runs  # noqa: PLC0415
+        import research  # noqa: PLC0415
+        import ties  # noqa: PLC0415
+
+        subdirs = {SUBDIR, handback.SUBDIR, merge_policy.SUBDIR, milestone.SUBDIR,
+                   practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR}
+        check_that("⛔ every carrier's record kind is one the store adopts",
+                   subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")

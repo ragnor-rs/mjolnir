@@ -90,6 +90,11 @@ does carry is refused, exit 1, so no address is read as some tree's by default. 
 naming `{address:<service>}` is run and handed over with the tree's address in its place, so its
 command, written once, serves every tree.
 
+⛔ **Where the project states no `addresses`, the question and the comment say the addresses they
+print were not read for the tree.** They are each service's as `services` states it, which is one
+tree's: a tree on another slot was again handed the first slot's addresses with nothing saying so.
+The line keeps its place among what runs, and carries the clause after the addresses.
+
 ### A visual change, and the design it is read against
 
 This was measured on 2026-12-19 (#802). A page built from design frames was handed to the person

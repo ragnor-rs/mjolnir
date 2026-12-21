@@ -708,13 +708,23 @@ def _hold_writers(check: Checker) -> None:
         # A's for B to overwrite.
         for script, args in writers:
             run("session-a", script, *args)
-        before = _snapshot(temporary)
+        records = main / ".git" / "mjolnir" / "records"
+
+        def kept() -> dict[str, bytes]:
+            # The run records under the temporary directory, and the item's records the clone
+            # keeps in its git directory (§ 11).
+            held = _snapshot(temporary)
+            if records.is_dir():
+                held.update({f"records/{name}": data for name, data in _snapshot(records).items()})
+            return held
+
+        before = kept()
         for script, args in writers:
             said = run("session-b", script, *args)
             refused = said.returncode != 0 and "another session" in said.stdout + said.stderr
             check(f"`{script} {args[0]}` run as B is refused, naming another session", refused,
                   (said.stdout + said.stderr)[-400:])
-        check("⛔ and A's documents are byte-identical after every one", _snapshot(temporary)
+        check("⛔ and A's documents are byte-identical after every one", kept()
               == before and bool(before), f"{len(before)} file(s) before")
         for script, args in writers[:1] + writers[4:5]:
             said = run("", script, *args)
@@ -843,7 +853,11 @@ def self_test() -> int:
         scratch = Path(raw)
         main, tree = plant_repository(scratch)
         a, b = "session-a-0001", "session-b-0002"
-        t0 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        # Read off the clock, never a fixed date: `require` reads the clock itself, so a lease
+        # planted at a fixed moment reads stale once that moment is a lease old, and the suite
+        # reddens on the date. Five minutes back, well inside the lease, so a refresh the hook
+        # writes is a later stamp than the one planted, whichever second the suite runs in.
+        t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)
 
         print("Identity:")
         check("the payload's session_id comes first",
