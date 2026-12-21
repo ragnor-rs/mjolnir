@@ -186,8 +186,11 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
 # The planner's scripts: every read a worker may run, and the commands whose writes land in
 # the research store or the practice note. ⛔ `practices.py record` is not one: it writes the
 # project's record in the tree, which the session does from what the planner reports.
+# `boundary.py write` is the outward check § 59's lookup runs on its questions before a web
+# reader is sent them: it reads the file and prints a verdict, and writes nothing.
 PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
+    "boundary.py": ("read", "env", "write"),
     "research.py": ("decide", "form", "path", "read", "write", "draft"),
     "practices.py": ("decide", "form", "check", "read", "keep", "questions"),
 }
@@ -1630,6 +1633,8 @@ def self_test() -> int:
         f"python3 {research_script} draft --item 7 --name l.md --text='- a list $(x)'",
         f"python3 {practices_script} keep --item 7 --file /store/drafts/note.json",
         f"python3 {practices_script} questions --file /store/drafts/q.txt",
+        f"python3 {os.path.join(HERE, 'boundary.py')} write --file /store/drafts/q.txt "
+        "--surface 'a web search' --no-project",
         f"python3 {os.path.join(HERE, 'built.py')} check --file /store/drafts/f.json",
         f"python3 {script} --invoke read_item --argument 7",
         "git log --oneline -5",
@@ -1639,6 +1644,11 @@ def self_test() -> int:
         check_that(f"a planner may run: {command[-60:]!r}", reason is None, str(reason))
     check_that("⛔ a worker is still refused a document write a planner may make",
                refusal(planner_admitted[0], here) is not None)
+    # The lookup's outward check is the planner's (§ 59, measured refused on #822's design
+    # stage), and stays outside a researcher's list, which runs no lookup.
+    outward_check = next(command for command in planner_admitted if "boundary.py" in command)
+    check_that("⛔ and a worker is refused the lookup's outward check a planner may run",
+               refusal(outward_check, here) is not None, outward_check)
     planner_planted = {
         "a commit": ("git commit -m x", "only reads"),
         "a tree copy of this plugin's research.py": (

@@ -84,7 +84,9 @@ refused every call it could not attribute would have to be turned off to work.
 The planner writes the item's documents, so the same hook admits for it, beside the researcher's
 reads, the commands whose writes land in § 11's store or § 59's note and nowhere else:
 `research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
-`practices.py record` is not one, since the project's record is in the tree. The planner holds no
+`practices.py record` is not one, since the project's record is in the tree. It also admits
+`boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
+is sent them, which reads the file, prints a verdict and writes nothing. The planner holds no
 tool that writes a file, so a document reaches those carriers through `research.py draft`, which
 takes the text as one argument and keeps it under the item's directory. ⛔ Its arguments may carry
 any character inside single quotes, where the shell keeps every character literal, and the hook
