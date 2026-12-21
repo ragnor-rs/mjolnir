@@ -1678,7 +1678,7 @@ def self_test() -> int:
         # ⛔ With no group stated, a failed run a newer run of the same workflow and
         # event re-answered on the same commit reads superseded, never failed; one
         # of another event still reads failed.
-        red = [{"status": "COMPLETED", "conclusion": "FAILURE"}]
+        red: list[config.Block] = [{"status": "COMPLETED", "conclusion": "FAILURE"}]
         for label, event, retired in (
                 ("settle reads a failed run re-answered by the same event as superseded",
                  "pull_request", True),
