@@ -1177,7 +1177,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "Where does an artifact that crosses a role boundary live?",
     ),
     "context.artifacts.dir": ask(
-        "Which directory?",
+        "Which directory, if any? Left unset, the store is kept in the clone's common git "
+        "directory beside the records, which outlives a reboot and every tree; a directory under "
+        "the system temporary folder is emptied by a reboot (§ 11).",
     ),
     "context.artifacts.committed": ask(
         "Is it committed?",
@@ -7666,6 +7668,23 @@ def self_test() -> int:
                       for each in proposed_narrowed["to_ask"]),
           f"{proposed_bare['decisions']} then {proposed_narrowed['decisions']}: "
           f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
+    # § 11, issue 850: a new project with no sibling is offered the default
+    # store in the clone, never a directory the system empties on a reboot.
+    proposed_store = propose(lone_project, {"context": {"artifacts": {"carrier": "file"}}},
+                             search_root=empty_dir)
+    store_block = config.as_block(config.as_block(
+        proposed_store["proposal"].get("context")).get("artifacts"))
+    temp_roots = {os.path.realpath(tempfile.gettempdir()), tempfile.gettempdir().rstrip(os.sep)}
+    store_said = json.dumps(store_block)
+    check("a `file` store answered with no sibling is proposed with no directory, and nothing "
+          "under the system temporary folder",
+          "dir" not in store_block and "TMPDIR" not in store_said
+          and not any(root in store_said for root in temp_roots),
+          f"proposed {store_block!r}")
+    check("and the reader refuses nothing for the store's directory",
+          not any(str(each.get("key", "")).startswith("context.artifacts")
+                  for each in proposed_store["refused"]),
+          f"refused {proposed_store['refused']!r}")
     # § 54. A tree whose configuration calls Python is proposed the checker and
     # the done check reading it; a tree calling none is proposed neither.
     check("a tree whose configuration calls no Python is proposed no type check",

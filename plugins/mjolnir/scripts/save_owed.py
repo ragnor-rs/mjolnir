@@ -127,12 +127,11 @@ def settings_from(loaded: Config) -> Settings:
     if isinstance(stated, bool) or not isinstance(stated, int):
         return nothing
     try:
-        store = reader.artifact_store(loaded)
+        store = reader.save_store(loaded)
     except reader.ConfigError as error:
         return {**nothing, "age": stated, "store_why": str(error)}
     if store is None:
-        return {**nothing, "age": stated,
-                "store_why": "`context.artifacts.dir` states no directory to walk"}
+        return nothing
     return {**nothing, "age": stated, "store": store}
 
 
@@ -698,6 +697,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("the reader's age and its store, its variable expanded, come through for a configuration",
           from_reader is not None and from_reader["age"] == age
           and from_reader["store"] == str(scratch / "a-planted-store"), repr(from_reader))
+    # ⛔ Issue 850: a store stating no directory is the default under the clone's common git
+    # directory, and is named rather than read as nowhere to walk.
+    import config as reader  # noqa: PLC0415
+
+    no_dir = _an_example("file", max_age_minutes=age, dir=None, committed=False)
+    no_dir_settings = settings_from(no_dir) if no_dir else None
+    examples_common = reader.common_directory(reader.EXAMPLES)
+    check("⛔ a configuration stating no directory names the default store, never nowhere to walk",
+          no_dir_settings is not None and examples_common is not None
+          and no_dir_settings["store"] == os.path.join(examples_common, reader.SAVE_STORE_DEFAULT)
+          and no_dir_settings["store_why"] is None, repr(no_dir_settings))
     no_age = _an_example("file", max_age_minutes=None)
     check("a configuration carrying a store and stating no age states no check",
           no_age is not None and settings_from(no_age)["age"] is None)
@@ -706,7 +716,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           no_store is not None and settings_from(no_store)["age"] is None
           and save_answer(_stop(dirty, "p"), settings=lambda _cwd: settings_from(no_store))
           == {} if no_store is not None else False)
-    import config as reader  # noqa: PLC0415
 
     real_root = reader.hook_root
 

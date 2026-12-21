@@ -273,7 +273,7 @@ branch_model:
 context:
   artifacts:
     carrier: file
-    dir: "$TMPDIR/<project>/artifacts"
+    # No `dir`: the store is the default under the clone's common git directory (§ 11).
     committed: false
 
 ordering:

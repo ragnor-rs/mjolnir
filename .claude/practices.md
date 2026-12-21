@@ -279,3 +279,24 @@ copied then deleted across one. Issue 846: ledger._adopt moving the records from
 the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
+
+## The old location keeps being read beside the new one, so data left there is never stranded
+
+ledger.record_store lists each old store it has adopted from and keeps reading it (issue 850, bullet
+8)
+
+Looked up at: https://git-scm.com/docs/git-config
+
+## A tool accepts a new configuration form before any configuration adopts it
+
+Parallel change, the old form going last: change A lands the reader on issue 850 without closing it;
+change B drops this repository's dir line and closes it
+
+Looked up at: https://martinfowler.com/bliki/ParallelChange.html
+
+## An unset value falls back to one absolute default, resolved at one point
+
+Every path passed on is absolute: save_store is the single resolver the scripts and the roles read
+through --facets context (issue 850)
+
+Looked up at: https://specifications.freedesktop.org/basedir/latest/

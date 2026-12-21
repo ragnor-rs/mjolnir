@@ -255,8 +255,11 @@ The form is the carrier's
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" form
 ```
 
-Write what comes back, as a block of those fields, into the store step 2 reported — and where that
-report says no store is carried, say so and write nothing. Then read it back:
+Write what comes back, as a block of those fields, into the directory step 1's
+`artifact_store.path` names — the one resolution of the store, the stated `dir` expanded or the
+default under the clone's common git directory, and never `dir` expanded by this role
+([`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)).
+Where step 2's report says no store is carried, say so and write nothing. Then read it back:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>

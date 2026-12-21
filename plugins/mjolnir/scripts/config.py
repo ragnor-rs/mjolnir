@@ -5436,6 +5436,16 @@ class Config:
             out["config"] = shown
         out["unavailable"] = [
             *self.unavailable(), *self.harness_derived_directories().values()]
+        # § 11: the save store resolved once, so no role expands `context.artifacts.dir` on its
+        # own. `stated` says whether the path is the project's or the default.
+        if _get(self.data, "context.artifacts.carrier") == "file":
+            try:
+                out["artifact_store"] = {"path": save_store(self),
+                                         "stated": artifact_store(self) is not None}
+            except ConfigError as refused:
+                out["artifact_store"] = {"path": None, "stated": None}
+                _must_list(out["unavailable"]).append(
+                    f"No save store resolves (`{ARTIFACTS_DIR}`): {refused}")
         # § 2 → Which way history moves: the reader says what the landing method
         # admits, so the third method is stated rather than silently allowed.
         out["history"] = history_direction(_get(self.data, "host.landing.method"))
@@ -5500,6 +5510,8 @@ class Config:
         out["unavailable"] = kept
         if "host" in wanted:
             out["history"] = whole["history"]
+        if "context" in wanted and "artifact_store" in whole:
+            out["artifact_store"] = whole["artifact_store"]
         out[NOT_REQUESTED] = list[Value](name for name in declared if name not in wanted)
         return out
 
@@ -15156,13 +15168,6 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     # threshold nothing could enforce.
     if _get(data, "context.artifacts.carrier") == "file":
         directory = _get(data, "context.artifacts.dir")
-        if not directory:
-            raise ConfigError(
-                "context.artifacts.dir",
-                "required when the carrier is `file`: there is nowhere for an "
-                "artifact to be written, and a role would discover that at the "
-                "boundary it was meant to survive (§ 11).",
-            )
         committed = _get(data, "context.artifacts.committed")
         if not isinstance(committed, bool):
             raise ConfigError(
@@ -15171,10 +15176,22 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 "key the in-tree rule hinges on, so a value that merely reads "
                 "as truthy would resolve to the permissive arm.",
             )
+        # Absent, the store is the default under the clone's common git
+        # directory (`save_store`), which no commit can carry.
+        if not directory:
+            if committed:
+                raise ConfigError(
+                    "context.artifacts.committed",
+                    "is true while `context.artifacts.dir` is not stated. The "
+                    "default store is under the clone's common git directory, "
+                    "which no commit carries: state an in-tree directory to "
+                    "commit the store, or set `committed` to false (§ 11).",
+                )
+            directory = None
         # In-tree is a path read relative to the skills root, per § 11: one
         # that is absolute, or begins with a variable the shell expands, is
         # somewhere a tree's teardown cannot reach.
-        in_tree = not str(directory).startswith(("/", "$", "~"))
+        in_tree = directory is not None and not str(directory).startswith(("/", "$", "~"))
         if in_tree and not committed and _get(data, "branch_model.kind") == "worktree":
             raise ConfigError(
                 "context.artifacts.dir",
@@ -18609,7 +18626,7 @@ def artifact_store(configuration: _Stores) -> str | None:
     """The store `context.artifacts.dir` names, expanded and absolute, or None where none is stated.
 
     ⛔ **The one expansion of the key** (§ 11): `run_record_store` reads it for a run's records and
-    `save_owed.py` for the artifacts a save writes. `~` and shell variables are expanded, a
+    `save_store` for the artifacts a save writes, which answers a default where this answers None. `~` and shell variables are expanded, a
     variable the environment does not set is refused rather than left as a directory named for it,
     and a relative value is relative to the skills root (§ 1), never to wherever the process
     stands. Whether a run record may be written there is `run_record_store`'s question, not this.
@@ -18681,6 +18698,67 @@ def run_record_store(configuration: _Stores) -> str:
         if real == root or real.startswith(root + os.sep):
             return tempfile.gettempdir()
     return resolved
+
+
+# Where save artifacts go when `context.artifacts.dir` states none: under the clone's common git
+# directory, beside `mjolnir/records` and `mjolnir/plans` (§ 11).
+SAVE_STORE_DEFAULT = os.path.join("mjolnir", "artifacts")
+
+
+def common_directory(root: str) -> str | None:
+    """The clone's common git directory, absolute and real, or None where `root` is in no repository.
+
+    ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
+    tree's own administrative directory, which is removed with the tree. Every tree of one clone
+    answers the same directory.
+    """
+    import subprocess  # noqa: PLC0415 -- read only where no store is stated
+
+    try:
+        read = subprocess.run(
+            ["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, check=False,
+        )
+    except OSError:
+        return None
+    lines = read.stdout.splitlines()
+    if read.returncode != 0 or len(lines) != 1 or not lines[0].strip():
+        return None
+    return os.path.realpath(lines[0].strip())
+
+
+def save_store(configuration: _Stores) -> str | None:
+    """The directory save artifacts are written into and read from, absolute (§ 11).
+
+    ⛔ **The one resolution of the save store**, read by `save_owed.py`, by `compaction.py` and,
+    through `--facets context`'s `artifact_store`, by the roles that write or read a save — none
+    of which expands `context.artifacts.dir` on its own.
+
+    - Not `carrier: file` ⇒ None: no store is carried.
+    - A stated `dir` ⇒ `artifact_store`'s expansion of it, unchanged: § 11 makes the store the
+      project's configuration, so a stated value is never overridden.
+    - Absent ⇒ `SAVE_STORE_DEFAULT` under the common git directory of the skills root (else the
+      code root), which survives a reboot, names no environment variable and is the same from
+      every tree of the clone. A root in no repository is a `ConfigError` naming it.
+
+    ⚠️ Not `run_record_store`: a run's process records keep their own resolution, which still
+    answers the system temporary directory where `dir` is absent.
+    """
+    if configuration.get("context.artifacts.carrier") != "file":
+        return None
+    stated = artifact_store(configuration)
+    if stated is not None:
+        return stated
+    skills_root: object = getattr(configuration, "skills_root", None)
+    base = skills_root if isinstance(skills_root, str) and skills_root else configuration.code_root
+    common = common_directory(base)
+    if common is None:
+        raise ConfigError(
+            ARTIFACTS_DIR,
+            f"is not stated, and {base!r} is in no git repository, so the default store under "
+            "the clone's common git directory has no address. State the directory (§ 11).",
+        )
+    return os.path.join(common, SAVE_STORE_DEFAULT)
 
 
 def derived_by_the_harness(stated: str) -> bool:
@@ -18927,6 +19005,52 @@ def self_test() -> int:
                     os.environ.pop(name, None)
                 else:
                     os.environ[name] = value
+
+    # --- § 11's save store, with and without a stated directory (issue 850) ------
+    import subprocess  # noqa: PLC0415 -- a scratch clone with a linked tree
+
+    class _Saving(_Stating):
+        def __init__(self, stated: Value, skills_root: str, carrier: str = "file") -> None:
+            super().__init__(stated, skills_root, [skills_root])
+            self._carrier = carrier
+
+        def get(self, path: str, default: Value = None) -> Value:
+            if path == "context.artifacts.carrier":
+                return self._carrier
+            return super().get(path, default)
+
+    with tempfile.TemporaryDirectory() as scratch:
+        clone_root = os.path.join(scratch, "clone")
+        linked = os.path.join(scratch, "linked")
+        loose = os.path.join(scratch, "loose")
+        os.makedirs(clone_root)
+        os.makedirs(loose)
+        quiet = {"capture_output": True, "check": True}
+        subprocess.run(["git", "-C", clone_root, "init", "-q"], **quiet)
+        subprocess.run(["git", "-C", clone_root, "-c", "user.name=t", "-c", "user.email=t@t",
+                        "commit", "-q", "--allow-empty", "-m", "root"], **quiet)
+        subprocess.run(["git", "-C", clone_root, "worktree", "add", "-q", linked], **quiet)
+        common = os.path.join(os.path.realpath(clone_root), ".git")
+        from_main = save_store(_Saving(None, clone_root))
+        from_linked = save_store(_Saving(None, linked))
+        check("an absent store resolves under the clone's common git directory",
+              from_main == os.path.join(common, SAVE_STORE_DEFAULT), repr(from_main))
+        check("and every tree of the clone resolves the same store", from_linked == from_main,
+              f"{from_linked!r} beside {from_main!r}")
+        check("a blank store reads as absent",
+              save_store(_Saving("  ", linked)) == from_main)
+        stated = os.path.join(scratch, "stated-store")
+        check("a stated store keeps governing", save_store(_Saving(stated, linked)) == stated)
+        check("no store is carried where the carrier is not `file`",
+              save_store(_Saving(None, clone_root, carrier="none")) is None)
+        try:
+            outside: str | ConfigError | None = save_store(_Saving(None, loose))
+        except ConfigError as refused:
+            outside = refused
+        check("an absent store outside every repository is refused, naming the key",
+              isinstance(outside, ConfigError) and ARTIFACTS_DIR in str(outside), repr(outside))
+        check("a run's records with no stated store still go to the system temporary directory",
+              run_record_store(_Saving(None, clone_root)) == tempfile.gettempdir())
 
     # --- § 40's directories that outlive a checkout ---------------------------
     standing = os.environ.pop(HARNESS_CONFIG_DIR, None)
@@ -23224,6 +23348,16 @@ def self_test() -> int:
         diagram_tree["documents"] = _a_documents_of(box_diagrams=diagrams)
         refused_at = _refused(diagram_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
+
+    # ⛔ § 11's store, the green side of the committed arm: a `file` carrier with
+    # no directory and `committed: false` loads, its store the default (issue 850).
+    store_tree = _a_valid_example()
+    store_artifacts = _block_under(_block_under(store_tree, "context"), "artifacts")
+    store_artifacts.update({"carrier": "file", "committed": False})
+    store_artifacts.pop("dir", None)
+    refused_at = _refused(store_tree)
+    check("a `file` store stating no directory loads", refused_at is None,
+          f"refused {refused_at!r}")
 
     # ⛔ § 38's `budget`, the green side of its arms: stated whole it loads, and
     # so does a facet stating none -- which then refuses no size (§ 38).
@@ -28473,8 +28607,8 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("carriers", {"day_log": "telepathy"})),
         ("a block written where keys belong", "day_log",
          at("day_log", "see tools/day_log.py")),
-        ("a `file` carrier with no store", "context.artifacts.dir",
-         at("context.artifacts.dir", None)),
+        ("a committed store that states no directory", "context.artifacts.committed",
+         _committed_with_no_directory),
         ("a `committed` flag that is not a boolean", "context.artifacts.committed",
          at("context.artifacts.committed", "definitely not")),
         ("an in-tree store a tree's teardown would take", "context.artifacts.dir",
@@ -30567,6 +30701,14 @@ def _in_tree_and_uncommitted(data: Block) -> Block:
         {"carrier": "file", "dir": ".claude/artifacts", "committed": False}
     )
     _block_under(data, "branch_model")["kind"] = "worktree"
+    return data
+
+
+def _committed_with_no_directory(data: Block) -> Block:
+    """§ 11's default store is under the common git directory, which no commit carries."""
+    artifacts = _block_under(_block_under(data, "context"), "artifacts")
+    artifacts.update({"carrier": "file", "committed": True})
+    artifacts.pop("dir", None)
     return data
 
 

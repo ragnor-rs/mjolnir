@@ -488,8 +488,8 @@ context:
     # the pull request": every `.claude/…` path here resolves in the OUTER repository, while the
     # branches and pull requests belong to whichever inner one the work is in (§ 1). Committing
     # the plan would file it beside the engagement material and not in front of a reviewer, so
-    # this store sits outside every tree instead.
-    dir: "$TMPDIR/<project>/artifacts"
+    # this store sits outside every tree instead: no `dir` is stated, so it is the default under
+    # the clone's common git directory, which outlives a reboot (§ 11).
     committed: false
 
 ordering:

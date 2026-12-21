@@ -4192,13 +4192,22 @@ The rule is
   [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#where-it-is-kept).
   Teardown removes a tree. A ledger committed into the tree it describes would move the head its
   own evidence is bound to. It was first kept beside the save artifact, under the configured store,
-  which here and in the store setup offers by default is the system temporary directory: a reboot
-  between an item's QA pass and its merge emptied it on 2026-12-21, the confirmed `Evidence`
+  which this repository and the shipped examples stated under the system temporary directory: a
+  reboot between an item's QA pass and its merge emptied it on 2026-12-21, the confirmed `Evidence`
   section no longer matched the render, and the merge ask was withdrawn at an unchanged head. The
   other remedy, reading a missing ledger at an unchanged head as evidence rendered and gone, was
   refused: with nothing left to compare against, any section would pass, typed by hand or rendered
   at another state. The ledger, the bundle, the research, the critic records and every other record
   a merge is held to moved together, since the reboot that took one took them all.
+- **A save artifact defaults to the same clone, and a stated store still governs**, at
+  [`schema.md § 11 → The store`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
+  Once the records had moved, the save artifact was the one file a resuming session reads that a
+  reboot could still take, and `dir` had no default: the reader refused its absence and setup asked
+  for a directory with no durable answer on offer. So an absent `dir` now reads `mjolnir/artifacts`
+  under the common git directory, and one resolver answers it for the scripts and the roles alike,
+  since each role expanding the written value for itself gave one store two resolutions. A stated
+  `dir` is not overridden, because the store is the project's configuration; a run's process
+  records keep their temporary fallback, being state a reboot may lose.
 - **The carrier holds the shape, the binding and the count, and never whether a test encodes its
   criterion**, at
   [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
@@ -4839,8 +4848,8 @@ nothing they found. The rule is
   refused, because nothing would ever close.
 - **The batch is derived and nothing keeps it**, at
   [`schema.md § 58 → What a batch is`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-batch-is). The
-  store § 11 resolves sits under a temporary directory on the machine this was built on and is
-  emptied overnight, and a batch takes days to fill. So the open batch is the landed items that
+  store § 11 resolves may be any directory a project states, a temporary one emptied overnight
+  included, and a batch takes days to fill. So the open batch is the landed items that
   carry no verdict, read from the repository and the tracker each time.
 - **The evidence is read from the merged change's body, not from the bundle**, at
   [`schema.md § 58 → The ask, made once`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-ask-made-once).

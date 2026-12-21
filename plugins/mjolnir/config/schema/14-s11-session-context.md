@@ -4,7 +4,7 @@
 context:
   artifacts:
     carrier: file | none                     # required; absent_reason
-    dir: "<path the branch model's teardown cannot take>"   # when carrier is file
+    dir: "<path the branch model's teardown cannot take>"   # optional when carrier is file; absent reads the clone's default store
     committed: false                                        # default
     absent_reason: "…"                                      # required when carrier is none
     max_age_minutes: 60      # optional: minutes past which an artifact no longer covers the work in a tree; absent reads no stop
@@ -193,6 +193,19 @@ then owes the store a home outside every tree.
 ⚠️ **A store under a system temp directory does not survive a reboot**, and a pointer to it
 outlives the file in silence.
 
+⛔ **Where `carrier` is `file` and `dir` is not stated, the store is `mjolnir/artifacts` under the
+directory `git rev-parse --git-common-dir` names**, beside the clone's records and plans. It has
+the four properties the record store below is chosen for: it outlives a reboot, every tree of the
+clone reaches it, it is inside no work tree, and it names no environment variable. No commit
+carries it, so the reader refuses `committed: true` with no `dir`. A stated `dir` keeps governing,
+an in-tree committed one included: the store is the project's configuration, and a stated value is
+never overridden.
+
+⛔ **One resolver answers the save store, `config.save_store`, and nothing expands `dir` on its
+own.** The stop that reads whether a save is owed and the compaction snapshot read it directly; the
+roles that write or read a save read it as the `artifact_store` entry `config.py --facets context`
+prints, its `path` beside whether the path was `stated`.
+
 The reader stores `dir` as written and expands nothing. A value naming a shell variable is expanded
 by the role's own command, the shape `day_log.destination.out_dir`
 ([§ 26](29-s26-the-day-logs-destination-port.md#what-each-kind-of-destination-block-carries)) has; what a configured path carries rather
@@ -208,7 +221,7 @@ stop.
 data step ([§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)) are the two. It
 expands `~` and a shell variable, refuses a variable the environment does not set, reads a relative
 value against the skills root, and falls back to the system temporary directory where `dir` is
-absent. ⛔ **A
+absent — not the save store's default, which is for the artifacts a save writes. ⛔ **A
 directory that resolves inside any code root, real paths compared on both sides, is not written
 into**: the records go to the same temporary directory. A run record is process state rather than a
 plan, so the in-tree arm above does not cover it: inside a repository it dirties the tree a target's
@@ -238,13 +251,15 @@ has spent. What an earlier version kept under `dir` is moved into it the first t
 under an exclusive lock and under the lock each record's writers take, and ⛔ **nothing is deleted
 on a guess**: an entry at both places is merged where both are directories, dropped where the bytes
 are the same, and otherwise the copy written later keeps the name and the other is kept beside it,
-since a session still on an earlier version may write the old copy after the move. A `dir` that
+since a session still on an earlier version may write the old copy after the move. Each old store
+moved from is listed under the record store and moved from again on every later resolve, so a record
+left there is still moved once the configuration no longer names that directory. A `dir` that
 cannot be resolved moves nothing and refuses nothing.
 
 A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
-is read and written in the store the role writes its artifacts into, in-tree or not, and under
-`carrier: none`, or with no `dir` stated, it writes nothing.
+is read and written in the save store, the stated `dir` or the default above, in-tree or not, and
+under `carrier: none` it writes nothing.
 
 `carrier: none` is a real configuration: a project that maps one role, so nothing is handed from one
 role to another, writes none, states why, and is not misconfigured for it. It accepts a cost: a
