@@ -643,7 +643,8 @@ def plant_repository(scratch: Path) -> tuple[Path, Path]:
     main.mkdir()
     for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@t"),
                  ("config", "user.name", "t"), ("commit", "-q", "--allow-empty", "-m", "c")):
-        subprocess.run(["git", "-C", str(main), *args], capture_output=True, check=False)
+        command: list[str] = ["git", "-C", str(main), *args]
+        subprocess.run(command, capture_output=True, check=False)
     tree = scratch / "trees" / "7-x"
     subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(tree), "-b",
                     "feature/7-x"], capture_output=True, check=False)
