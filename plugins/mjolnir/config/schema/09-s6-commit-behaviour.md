@@ -203,6 +203,11 @@ Like authorship, this is procedure rather than configuration — the per-project
 already stated elsewhere: the repository (§1, §2), the closing capability (§3), the title's own
 reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with)), the language and register (§8).
 
+- **A change carries the base, the head, the title and the body, and no other field**, and is
+  opened through the finishing role's own command,
+  [`open_change.py`](10-s7-carrier.md#a-change-opened-outside-the-finishing-roles-command-held-at-the-call),
+  which a create made by hand is refused for. A milestone, a label, an assignee, a reviewer, a
+  project or a draft state is set by no step, so none is set on the change.
 - **The body is a summary and a test plan, and the plan is driven rather than published.**
 - **What the title opens with is
   [§ 2 → What a pull request title opens with](05-s2-code-host.md#what-a-pull-request-title-opens-with)** — one

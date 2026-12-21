@@ -717,6 +717,52 @@ def base_branch(
     return integration_branch(root, remote, timeout=timeout), False
 
 
+def change_base(
+    root: str | Path,
+    remote: str,
+    *,
+    branch: str | None = None,
+    grouping_value: str | None = None,
+    grouping: str | None = None,
+    skills_root: str | Path = ".",
+) -> tuple[str, str | None]:
+    """`(the branch a change is opened against, the note naming an earlier value unbranched)`.
+
+    ⛔ **The one derivation of a change's base** (§ 10), which `integration-branch` prints and the
+    finishing role's `open_change.py` opens the change against, so the two cannot disagree. With a
+    `branch` named, a base the claim recorded that the derivation no longer answers is refused
+    rather than either one picked: which of the two the change is opened against is the person's
+    call.
+    """
+    derived = claim_base(
+        root, remote, grouping_value=grouping_value, grouping=grouping, skills_root=skills_root,
+    )[0]
+    note = absent_note(
+        root, remote, grouping_value=grouping_value, grouping=grouping,
+        skills_root=skills_root, base=derived,
+    )
+    if branch:
+        # ⛔ § 10: the change is opened against the branch the claim was cut from. A branch
+        # created since moves the derivation, and the base is the person's call.
+        cut_from, recorded = base_branch(root, remote, branch)
+        if cut_from != derived:
+            # ⛔ The record lives in the checkout that took the claim, so with none here the
+            # cause is not knowable: a branch created since, or another checkout.
+            why = (
+                f"`{branch}` records `{cut_from}` as the branch it was cut from"
+                if recorded else
+                f"`{branch}` records no base in this checkout, so it reads as cut from the "
+                f"default `{cut_from}`: either `{derived}` was created since the claim, or the "
+                "claim was taken in another checkout"
+            )
+            raise ClaimError(
+                f"refused: {why}, and the derivation now answers `{derived}`. Which one the "
+                "change is opened against is the person's call; nothing is opened on either "
+                "(§ 10)."
+            )
+    return derived, note or None
+
+
 def _push_created_ref(porcelain: str, branch: str) -> bool:
     """Whether the push *created* the ref, read off `--porcelain`'s per-ref flag.
 
@@ -7477,38 +7523,13 @@ def main(argv: list[str]) -> int:
             if dropped:
                 print(dropped, file=sys.stderr)
         elif args.command == "integration-branch":
-            derived = claim_base(
-                args.repo_root,
-                args.remote,
-                grouping_value=args.grouping_value,
-                grouping=args.grouping,
+            derived, note = change_base(
+                args.repo_root, args.remote, branch=args.branch,
+                grouping_value=args.grouping_value, grouping=args.grouping,
                 skills_root=args.skills_root,
-            )[0]
-            note = absent_note(
-                args.repo_root, args.remote, grouping_value=args.grouping_value,
-                grouping=args.grouping, skills_root=args.skills_root, base=derived,
             )
             if note:
                 print(note, file=sys.stderr)
-            if args.branch:
-                # ⛔ § 10: the change is opened against the branch the claim was cut from. A
-                # branch created since moves the derivation, and the base is the person's call.
-                cut_from, recorded = base_branch(args.repo_root, args.remote, args.branch)
-                if cut_from != derived:
-                    # ⛔ The record lives in the checkout that took the claim, so with none here
-                    # the cause is not knowable: a branch created since, or another checkout.
-                    why = (
-                        f"`{args.branch}` records `{cut_from}` as the branch it was cut from"
-                        if recorded else
-                        f"`{args.branch}` records no base in this checkout, so it reads as cut "
-                        f"from the default `{cut_from}`: either `{derived}` was created since "
-                        "the claim, or the claim was taken in another checkout"
-                    )
-                    raise ClaimError(
-                        f"refused: {why}, and the derivation now answers `{derived}`. Which one "
-                        "the change is opened against is the person's call; nothing is opened "
-                        "on either (§ 10)."
-                    )
             print(derived)
         elif args.command == "take":
             already_ours: list[str] = []
