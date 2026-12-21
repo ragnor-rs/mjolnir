@@ -1889,6 +1889,7 @@ documents:
         - "plugins/mjolnir/skills/finish/references/person-checks.md"
         - "plugins/mjolnir/skills/finish/references/person-on-host.md"
         - "plugins/mjolnir/skills/finish/references/person-route.md"
+        - "plugins/mjolnir/skills/finish/references/landing-artifact.md"
         - "plugins/mjolnir/skills/finish/references/pre-merge.md"
         - "plugins/mjolnir/skills/finish/references/published-ref.md"
         - "plugins/mjolnir/skills/finish/references/qa-batch.md"
@@ -1977,6 +1978,14 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/published-ref.md"
       may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/finish/references/landing-artifact.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
+        - "plugins/mjolnir/skills/finish/references/release-refused.md"
+        - "plugins/mjolnir/skills/finish/references/reply.md"
+        - "plugins/mjolnir/skills/save/SKILL.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/qa-batch.md"
       may_name: ["plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"]
@@ -2632,6 +2641,7 @@ documents:
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
+        - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
@@ -2642,7 +2652,9 @@ documents:
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
+        - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
+        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
@@ -3163,6 +3175,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
@@ -3219,6 +3232,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"

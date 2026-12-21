@@ -2,8 +2,8 @@
 
 Contents: step 3, the commit and what the branch admits; step 4, the push and the upstream
 hazard; step 5, the pull request — its title, its base, the criteria held past the merge, the
-closing reference, the summary, the driven test plan, the open items, the `Evidence` section and
-the outward check on the body.
+closing reference, the summary, the driven test plan, the open items, the `Evidence` section, the
+outward check on the body, and `open_change.py`, the one command the change is opened through.
 
 ## 3. The commit
 
@@ -90,20 +90,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/title_form.py" render --item <the item's 
   one identifier on a form admitting one, for instance — and names which.
 - A change closing more than one item passes `--item` more than once, in the order the references
   are to read; the form decides whether that is allowed and the refusal says so.
-- The title is read back after it is set, with `check --title`: what the host holds is what the
-  gate will read.
+- The title is held to the form again by the command that opens the change, below, and the
+  title the host holds is read back by it: what the host holds is what the gate will read.
 
-**The base is the branch the claim was cut from**, asked of the same derivation that cut it and
-passed as the pull request's base rather than left to the host's default —
-[`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item):
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" integration-branch --repo-root <code-root> \
-  --branch <the claim's branch> [--grouping-value "<the value the item carries>" [--grouping <name>]]
-```
-
-A refusal naming two branches is a base the claim was cut from that the derivation no longer
-answers, its cause in the refusal: the base is put to the person, and nothing is opened on either.
+**The base is the branch the claim was cut from**, derived by the command that opens the change
+from the claim's branch and the grouping value the item carries, by the same derivation that cut
+the claim, and never left to the host's default —
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item). A refusal naming two
+branches is a base the claim was cut from that the derivation no longer answers, its cause in the
+refusal: the base is put to the person, and nothing is opened on either.
 
 **A criterion only a deploy target can answer is held on the item before the change is opened,
 and is never a line of its plan**, by
@@ -176,3 +171,30 @@ by kind and position; the body is rewritten in general terms.
 A refusal names the kind and the position and never the value, so the refusal is quotable in the
 reply. What replaces it is the fact without the value — a run report naming the variable, never its
 contents.
+
+⛔ **The change is opened through `open_change.py`, and never by a create typed here.** It carries
+the base, the head, the title and the body, and nothing else, by
+[`§ 6`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body); a create
+made by hand is refused at the call, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#a-change-opened-outside-the-finishing-roles-command-held-at-the-call).
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_change.py" --repo <owner>/<repo> \
+  --branch <the claim's branch> --title "<the rendered title>" --body-file <the body> \
+  --repo-root <code-root> --source-root <the session's opening directory> \
+  --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]]
+```
+
+It derives the base, holds the title to the form and the title and body to the outward check
+before it writes, makes the create once and reads the change back.
+
+- **It exits 0** ⇒ the change is open: its number and address are what step 6 and the merge ask
+  name. Each field under `unstated` — a milestone, labels, assignees, requested reviewers or a
+  draft state the host reads as set — is named in the reply and in the merge ask, and each under
+  `differs` is a base, head or title the host holds other than the one given.
+- **It exits 1** ⇒ refused before any host call: the base, the title or the body, named. Nothing
+  is opened; fix what it names and run it again.
+- **It exits 4** ⇒ read back as not opened, the client's own output named.
+- **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until
+  `gh pr list --head <the claim's branch>` is read: a create the host took and a read that failed
+  look the same from here.

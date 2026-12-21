@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from typing import Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -51,6 +52,7 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 NONE = reader.TRY_IT_NONE
 READ = "read"
 WRITE = "write"
+VISUAL = "visual"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SUBCOMMANDS: tuple[str, ...] = ("decide", "start", "form", "check")
 # The two roles that stand a change up: the finishing role before `human_verification`, and
@@ -59,7 +61,13 @@ FINISH = "finish"
 REVIEW = "review"
 ROLES: tuple[str, ...] = (FINISH, REVIEW)
 START_SECONDS = 900
+ADDRESSES_SECONDS = 10
 TAIL_LINES = 20
+# The first line of the comment a run writes onto the change, naming the whole head it ran at.
+# ⛔ This module's own, written by `_render` and read by `run_heads`: the merge guard and the
+# merge ask read a run off the change through it, so a note written by hand is no run (§ 53).
+RUN_MARKER = "<!-- mjolnir:try-it-run {head} -->"
+RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -->$")
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
 # is only the spelling a role writes and this module reads.
@@ -69,7 +77,8 @@ FORM: reader.Block = {
     "target": "the configured target's name",
     "started": "{command, exit}: what `start` ran and how it exited",
     "steps": "a list, one entry per step run or meant to be run: the project's own steps as "
-    "`decide` lists them, kind, command and expected answer unchanged, then this change's own",
+    "`start` lists them, each address the tree's, kind, command and expected answer unchanged, "
+    "then this change's own",
     "only_reads_because": "where every step is a read: why the change has nothing else to "
     "try. Refused beside any step that is not a read",
 }
@@ -82,9 +91,19 @@ STEP_FORM: reader.Block = {
     "observed": "ran only: what the running target answered",
     "restored": "a write that ran: how the data it changed was returned, and what that answered",
     "not_run_because": "not run only: why",
+    "design": "a visual step: a list of {page, width, frame}, one for each page read at a width, "
+    "the page at one of the tree's addresses and the frame it is read against",
+    "no_design_because": "a visual step with no design source: why none exists",
 }
+DESIGN_PAIR = ("page", "width", "frame")
 REQUIRED = ("change", "head", "target", "started", "steps")
 STEP_REQUIRED = ("name", "kind", "command", "expected", "ran")
+
+
+class Reads(Protocol):
+    """What the reading of a target needs of a configuration: one dotted key at a time."""
+
+    def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
 
 
 class TryItError(Exception):
@@ -105,10 +124,31 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
+def target(resolved: Reads) -> str | None:
+    """The configured target's name, or None where the project states none (§ 53)."""
+    stated = resolved.get(reader.TRY_IT_TARGET)
+    return stated if isinstance(stated, str) and stated != NONE else None
+
+
+def run_heads(comments: list[str]) -> list[str]:
+    """The head of each run written onto a change, oldest first, read off `RUN_MARKER`.
+
+    ⛔ Only a comment whose first line is the marker counts: a `### Try-it run at` heading
+    written by hand, or a marker naming a short head, is no run of this carrier's.
+    """
+    heads: list[str] = []
+    for body in comments:
+        first = body.lstrip().split("\n", 1)[0].strip()
+        found = RUN_MARKER_LINE.match(first)
+        if found:
+            heads.append(found.group("head"))
+    return heads
+
+
 def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
     """Whether a target is configured, and everything a run of it reads, worded for `role`."""
-    target = resolved.get(reader.TRY_IT_TARGET)
-    if not isinstance(target, str) or target == NONE:
+    name = target(resolved)
+    if name is None:
         reason = (
             "`try_it.target` is `none`, so the project states no source for a running change: "
             "a plan item that needs one is not run, and is reported under review step 10 with "
@@ -121,17 +161,25 @@ def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
             "(§ 53)."
         )
         return {"configured": False, "reason": reason}
+    addresses = resolved.get(reader.TRY_IT_ADDRESSES)
     return {
         "configured": True,
-        "target": target,
+        "target": name,
         "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
+        "addresses": addresses if isinstance(addresses, str) else None,
+        "addresses_read": (
+            f"per tree, by `{addresses}` told the tree in MJOLNIR_TREE: `start` and `check` "
+            "name the tree's own (§ 53)."
+            if isinstance(addresses, str)
+            else "as each service states it, whatever tree runs (§ 53)."
+        ),
         "reason": (
-            f"`try_it.target` is `{target}`, so the reviewing role starts it from the item's "
+            f"`try_it.target` is `{name}`, so the reviewing role starts it from the item's "
             "tree at the change's head and drives its plan against that running copy alone "
             "(§ 53 → The running change a review drives its plan against)."
             if role == REVIEW
-            else f"`try_it.target` is `{target}`, so the finishing role stands it up from the "
+            else f"`try_it.target` is `{name}`, so the finishing role stands it up from the "
             "item's tree, runs every step against it and writes the run onto the change before "
             "`human_verification` is put (§ 53)."
         ),
@@ -256,6 +304,79 @@ def _mechanism_present(runs_at: str) -> None:
         )
 
 
+def main_checkout(tree: str) -> str:
+    """The repository's main checkout, which git lists first, whichever tree `tree` is."""
+    for line in _git(tree, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            return line[len("worktree "):]
+    raise TryItError(f"the main checkout of `{tree}` could not be read.")
+
+
+def tree_services(decided: reader.Block, tree: str) -> list[reader.Block]:
+    """Each service at the address it answers on for `tree`.
+
+    ⛔ Where `try_it.addresses` is stated it is the one source: run at the main
+    checkout, told the tree, as § 10's commands are. Anything but one well-formed
+    line for every service is refused, so no address is read as some tree's by
+    default (§ 53 → The address a tree's stack answers on).
+    """
+    services = [dict(one) for one in reader.as_blocks(decided.get("services"))]
+    command = decided.get("addresses")
+    if not isinstance(command, str):
+        return services
+    tree = os.path.realpath(tree)
+    at = main_checkout(tree)
+    try:
+        done = subprocess.run(
+            command, shell=True, cwd=at, env={**os.environ, "MJOLNIR_TREE": tree},
+            capture_output=True, text=True, timeout=ADDRESSES_SECONDS, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise TryItError(
+            f"`try_it.addresses` (`{command}`) did not return within {ADDRESSES_SECONDS} "
+            f"seconds for the tree `{tree}`, so no address is known for it (§ 53)."
+        ) from None
+    if done.returncode != 0:
+        tail = (done.stderr or done.stdout).strip().splitlines()[-TAIL_LINES:]
+        raise TryItError(
+            f"`try_it.addresses` (`{command}`) exited {done.returncode} for the tree `{tree}`, "
+            f"so no address is known for it (§ 53): {' / '.join(tail) or 'nothing printed'}"
+        )
+    names = [reader.as_text(one["name"]) for one in services]
+    read: dict[str, str] = {}
+    for line in done.stdout.splitlines():
+        if not line.strip():
+            continue
+        name, tab, address = line.partition("\t")
+        if not tab or not name.strip() or not address.strip():
+            raise TryItError(
+                f"`try_it.addresses` printed {line!r}, which is not a service's name, a tab and "
+                "its address (§ 53)."
+            )
+        if name.strip() not in names:
+            raise TryItError(
+                f"`try_it.addresses` printed an address for {name.strip()!r}, which "
+                f"`try_it.services` does not name; it names {', '.join(names)} (§ 53)."
+            )
+        read[name.strip()] = address.strip()
+    missing = [name for name in names if name not in read]
+    if missing:
+        raise TryItError(
+            f"`try_it.addresses` printed no address for {', '.join(missing)} for the tree "
+            f"`{tree}`, so the ask could not say where it runs (§ 53)."
+        )
+    return [{**one, "address": read[reader.as_text(one["name"])]} for one in services]
+
+
+def placed(command: str, services: list[reader.Block]) -> str:
+    """A standing step's command with each `{address:<service>}` replaced by its address."""
+    at = {reader.as_text(one["name"]): reader.as_text(one.get("address", "")) for one in services}
+    def swap(found: re.Match[str]) -> str:
+        return at.get(found.group(1), found.group(0))
+
+    return reader.TRY_IT_ADDRESS_PLACEHOLDER.sub(swap, command)
+
+
 def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> reader.Block:
     decided = decide(resolved, role)
     if not decided["configured"]:
@@ -267,6 +388,15 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
     ran = _run(reader.as_text(invocation["command"]), reader.as_text(invocation["runs_at"]),
                START_SECONDS, {"MJOLNIR_TREE": tree})
     started = ran["exit"] == 0
+    # The tree's addresses are read once the stack is up, so a project reading its ports off
+    # what it started answers the same as one deriving them from the tree (§ 53).
+    services = (tree_services(decided, tree) if started
+                else [dict(one) for one in reader.as_blocks(decided["services"])])
+    listed: list[reader.Value] = [*services]
+    standing: list[reader.Value] = [
+        {**one, "command": placed(reader.as_text(one["command"]), services)}
+        for one in reader.as_blocks(decided["steps"])
+    ]
     if started:
         reason = (
             "the target is up; drive the change's plan against it and nothing else (§ 53)."
@@ -291,7 +421,8 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
         "target": decided["target"],
         "head": head,
         **ran,
-        "services": decided["services"],
+        "services": listed,
+        "steps": standing,
         "reason": reason,
     }
 
@@ -346,6 +477,8 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     if not isinstance(steps, list) or not steps:
         raise TryItError("`steps` is empty; the person would be handed nothing to repeat (§ 53).")
     kinds = step_kinds()
+    services = tree_services(decided, tree)
+    addresses = [reader.as_text(one["address"]) for one in services]
     seen: list[str] = []
     stated: dict[str, reader.Block] = {}
     for index, step in enumerate(steps):
@@ -385,6 +518,7 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                     )
         else:
             raise TryItError(f"{where}`ran` is {ran!r}; it is true or false.")
+        _visual(step, where, addresses)
     for own in reader.as_blocks(decided.get("steps")):
         name = reader.as_text(own["name"])
         if name not in stated:
@@ -392,6 +526,7 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                 f"the project's own step {name!r} is not in the record; every run includes it "
                 "(§ 53)."
             )
+        own = {**own, "command": placed(reader.as_text(own["command"]), services)}
         for key in ("kind", "command", "expected"):
             if stated[name].get(key) != own.get(key):
                 raise TryItError(
@@ -399,12 +534,73 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                     f"{stated[name].get(key)!r}, where the project states {own.get(key)!r}. A "
                     "standing step is run and handed over as stated (§ 53)."
                 )
-    only_reads = all(step.get("kind") == READ for step in reader.as_blocks(steps))
+    # A visual step changes nothing, so it counts with the reads (§ 53).
+    only_reads = all(step.get("kind") in (READ, VISUAL) for step in reader.as_blocks(steps))
     if only_reads:
         _text(record, "only_reads_because", "")
     elif "only_reads_because" in record:
         raise TryItError("`only_reads_because` is stated beside a step that is not a read.")
-    return _render(change, head, record, decided)
+    resolved_services: list[reader.Value] = [*services]
+    return _render(change, head, record, {**decided, "services": resolved_services})
+
+
+def _visual(step: reader.Block, where: str, addresses: list[str]) -> None:
+    """A visual step carries its design pairs or why there are none; no other step carries either.
+
+    ⛔ Each page opens on one of the tree's addresses, so the frame is compared with the
+    stack serving this change, and no page is read at one width twice (§ 53 → A visual
+    change, and the design it is read against).
+    """
+    carried = [key for key in ("design", "no_design_because") if key in step]
+    if step["kind"] != VISUAL:
+        if carried:
+            raise TryItError(
+                f"{where}`{carried[0]}` is stated on a step of kind {step['kind']!r}; only a "
+                f"`{VISUAL}` step is read against a design (§ 53)."
+            )
+        return
+    if len(carried) != 1:
+        raise TryItError(
+            f"{where}a `{VISUAL}` step carries "
+            + ("both `design` and `no_design_because`" if carried else "neither `design` nor "
+               "`no_design_because`")
+            + "; it carries the frames each page is read against, or why no design source "
+            "exists (§ 53)."
+        )
+    if carried == ["no_design_because"]:
+        _text(step, "no_design_because", where)
+        return
+    pairs = step["design"]
+    if not isinstance(pairs, list) or not pairs:
+        raise TryItError(f"{where}`design` is {pairs!r}; it lists each page at a width beside "
+                         "its frame (§ 53).")
+    paired: set[tuple[str, str]] = set()
+    for index, pair in enumerate(pairs):
+        at = f"{where}design[{index}]."
+        if not isinstance(pair, dict):
+            raise TryItError(f"{at[:-1]} is not a mapping of {', '.join(DESIGN_PAIR)} (§ 53).")
+        for key in pair:
+            if key not in DESIGN_PAIR:
+                raise TryItError(f"{at}`{key}` is not a field of a pair; it carries "
+                                 f"{', '.join(DESIGN_PAIR)}.")
+        page = _text(pair, "page", at)
+        _text(pair, "frame", at)
+        width = pair.get("width")
+        if isinstance(width, int) and not isinstance(width, bool) and width > 0:
+            width = str(width)
+        if not isinstance(width, str) or not width.strip():
+            raise TryItError(f"{at}`width` is {width!r}; it is the width the page is read at "
+                             "(§ 53).")
+        if not any(_at_address(page, address) for address in addresses):
+            raise TryItError(
+                f"{at}`page` is {page!r}, at none of the tree's addresses "
+                f"({', '.join(addresses)}), so the frame would be compared with a stack serving "
+                "another change (§ 53)."
+            )
+        if (page, width.strip()) in paired:
+            raise TryItError(f"{at}pairs {page!r} at {width} a second time; a page at a width is "
+                             "read against one frame (§ 53).")
+        paired.add((page, width.strip()))
 
 
 def _cell(value: reader.Value) -> str:
@@ -417,6 +613,7 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
     not_run = [step for step in steps if step["ran"] is False]
     where = [f"{one['name']}: {one['address']}" for one in reader.as_blocks(decided["services"])]
     lines = [
+        RUN_MARKER.format(head=head),
         f"### Try-it run at {head[:12]}",
         "",
         f"Target `{decided['target']}`, started from the item's tree at `{head}`.",
@@ -437,6 +634,10 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         )
     if record.get("only_reads_because"):
         lines += ["", f"Every step is a read: {record['only_reads_because']}"]
+    compare = _design_lines(steps)
+    if compare:
+        lines += ["", "Each page beside the design frame it is read against:", ""]
+        lines += [f"- {line}" for line in compare]
     lines += ["", "Steps for a person to repeat:", ""]
     lines += [f"{n}. {step['name']}: `{step['command']}` (expected: {step['expected']})"
               for n, step in enumerate(steps, 1)]
@@ -453,6 +654,8 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
                 else f"NOT RUN by the procedure: {step['not_run_because']}")
         question.append(f"{n}. {step['name']}: {step['command']} -- expected {step['expected']}; "
                         f"{seen}")
+    if compare:
+        question += ["", DESIGN_LABEL, *compare]
     if not_run:
         question += [
             "",
@@ -466,6 +669,29 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         "comment": "\n".join(lines),
         "question": "\n".join(question),
     }
+
+
+def _at_address(page: str, address: str) -> bool:
+    """`page` is `address` or under it: a port or a path continuing past the address is another."""
+    base = address.rstrip("/")
+    return page == base or page[len(base):len(base) + 1] in ("/", "?", "#") and page.startswith(base)
+
+
+DESIGN_LABEL = "Open each page beside the design frame it is read against:"
+
+
+def _design_lines(steps: list[reader.Block]) -> list[str]:
+    """One line per page at a width with its frame, and one per visual step with no design."""
+    out: list[str] = []
+    for step in steps:
+        if step.get("kind") != VISUAL:
+            continue
+        if "no_design_because" in step:
+            out.append(f"{step['name']}: no design source: {step['no_design_because']}")
+            continue
+        for pair in reader.as_blocks(step.get("design")):
+            out.append(f"{pair['page']} at {pair['width']} <-> {pair['frame']}")
+    return out
 
 
 def form() -> reader.Block:
@@ -792,6 +1018,24 @@ def self_test() -> int:
         check_that("the comment the change carries names the head and every step",
                    head in reader.as_text(answer["comment"])
                    and "a disabled clinic is refused" in reader.as_text(answer["comment"]))
+        comment = reader.as_text(answer["comment"])
+        check_that("⛔ the comment opens on the marker naming the whole head, which the merge "
+                   "guard and the merge ask read",
+                   comment.split("\n", 1)[0] == RUN_MARKER.format(head=head), comment[:120])
+        check_that("and the run is read back off the change by its head",
+                   run_heads(["an unrelated comment", comment]) == [head],
+                   f"{run_heads([comment])}")
+        by_hand = comment.split("\n", 1)[1]
+        check_that("⛔ a `### Try-it run at` note written without the marker is no run",
+                   by_hand.startswith("### Try-it run at") and run_heads([by_hand]) == [],
+                   by_hand[:80])
+        check_that("⛔ a marker naming a short head is no run",
+                   run_heads([RUN_MARKER.format(head=head[:12])]) == [])
+        check_that("⛔ a marker below the first line is no run",
+                   run_heads([f"a note\n{RUN_MARKER.format(head=head)}"]) == [])
+        check_that("the configured target is read by name, and `none` reads as no target",
+                   target(on) == reader.TRY_IT_PLANTED_TARGET and target(unstated) is None,
+                   f"{target(on)}, {target(unstated)}")
         not_run = check(record(steps=steps_with(
             2, ran=False, observed=None, not_run_because="no disabled clinic in the seed data"
         )), decided, root)
@@ -868,6 +1112,172 @@ def self_test() -> int:
                    {READ, WRITE} <= set(step_kinds()), f"{step_kinds()}")
         check_that("the form names the format `check` reads",
                    "JSON" in reader.as_text(form()["format"]))
+
+        print("\nA visual step, and the design it is read against (§ 53, #802):")
+        frame_wide = "https://www.figma.com/design/k/page?node-id=1-2"
+        frame_narrow = "https://www.figma.com/design/k/page?node-id=1-3"
+
+        def visual(**over: reader.Value) -> reader.Block:
+            step: reader.Block = {
+                "name": "the clinics page against its frames", "kind": VISUAL,
+                "command": "open http://localhost:8000/clinics", "expected": "matches the frames",
+                "ran": True, "observed": "matches at both widths",
+                "design": [
+                    {"page": "http://localhost:8000/clinics", "width": 1440, "frame": frame_wide},
+                    {"page": "http://localhost:8000/clinics", "width": "375", "frame": frame_narrow},
+                ],
+            }
+            for key, value in over.items():
+                if value is None:
+                    step.pop(key, None)
+                else:
+                    step[key] = value
+            return step
+
+        with_visual = check(record(steps=[*steps_with(0), visual()]), decided, root)
+        asked = reader.as_text(with_visual["question"])
+        check_that("⛔ the ask pairs each page at its width with its frame, one to one",
+                   "http://localhost:8000/clinics at 1440 <-> " + frame_wide in asked
+                   and "http://localhost:8000/clinics at 375 <-> " + frame_narrow in asked, asked)
+        check_that("and the comment the change carries names the same pairs",
+                   frame_wide in reader.as_text(with_visual["comment"])
+                   and frame_narrow in reader.as_text(with_visual["comment"]))
+
+        def design_grouped(text: str) -> bool:
+            """The pairs are a group of their own: a blank line before their one label, each pair
+            under it, and the ask still last and alone (§ 8, grouped)."""
+            lines = text.split("\n")
+            if lines.count(DESIGN_LABEL) != 1:
+                return False
+            at = lines.index(DESIGN_LABEL)
+            return (lines[at - 1] == "" and "<->" in lines[at + 1]
+                    and lines[-1].endswith("?") and lines[-2] == "")
+
+        check_that("⛔ the pairs are a group of their own after the steps, the ask last (§ 8)",
+                   design_grouped(asked) and asked.index(steps_label) < asked.index(DESIGN_LABEL),
+                   asked)
+        check_that("⛔ pairs run onto the steps, with no blank line, are caught",
+                   not design_grouped(asked.replace(f"\n\n{DESIGN_LABEL}", f"\n{DESIGN_LABEL}")),
+                   asked)
+        undesigned = check(record(steps=[*steps_with(0), visual(
+            design=None, no_design_because="the page predates the design file")]), decided, root)
+        check_that("a visual step with no design source says so in the ask, with why",
+                   "no design source: the page predates the design file"
+                   in reader.as_text(undesigned["question"]), f"{undesigned}")
+        looked = check(record(steps=[steps_with(0)[0], visual()],
+                              only_reads_because="the change only restyles a page"),
+                       decided, root)
+        check_that("a visual step counts with the reads, so reads and a look state why",
+                   looked["all_run"] is True)
+        for name, planted_step, fragment in (
+            ("a visual step with neither design nor a reason", visual(design=None), "neither"),
+            ("a visual step with both", visual(no_design_because="x"), "both"),
+            ("a design on a step of another kind",
+             visual(kind="read", command="curl localhost:8000/x"), "only a `visual` step"),
+            ("a pair with no frame", visual(design=[
+                {"page": "http://localhost:8000/clinics", "width": "1440"}]), "`frame`"),
+            ("a pair with no width", visual(design=[
+                {"page": "http://localhost:8000/clinics", "frame": frame_wide}]), "`width`"),
+            ("a page at none of the tree's addresses", visual(design=[
+                {"page": "http://localhost:8001/clinics", "width": "1440",
+                 "frame": frame_wide}]), "none of the tree's addresses"),
+            ("a page on a port the tree's address is only a prefix of", visual(design=[
+                {"page": "http://localhost:80001/clinics", "width": "1440",
+                 "frame": frame_wide}]), "none of the tree's addresses"),
+            ("a page paired twice at one width", visual(design=[
+                {"page": "http://localhost:8000/clinics", "width": "1440", "frame": frame_wide},
+                {"page": "http://localhost:8000/clinics", "width": 1440,
+                 "frame": frame_narrow}]), "second time"),
+            ("an empty design", visual(design=[]), "`design`"),
+        ):
+            def run_visual(one: reader.Block = planted_step) -> reader.Block:
+                return check(record(steps=[*steps_with(0), one]), decided, root)
+            ok, detail = refused(run_visual, fragment)
+            check_that(f"⛔ {name} is refused", ok, detail)
+        check_that("the surface states the visual kind this module reads",
+                   VISUAL in step_kinds(), f"{step_kinds()}")
+
+        print("\nThe address a tree's stack answers on (§ 53, #802):")
+        ran_at = os.path.join(os.path.realpath(scratch), "addresses-ran-at")
+
+        def per_tree(addresses: str) -> reader.Config:
+            def mutate(data: reader.Block) -> reader.Block:
+                return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                    target_over={"command": f"pwd > {marker}"},
+                    try_it_over={
+                        "addresses": addresses, "services": [{"name": "api"}],
+                        "steps": [{"name": "health", "kind": "read",
+                                   "command": "curl {address:api}/health", "expected": "200"}],
+                    },
+                )(data)
+            return _resolved(root, mutate)
+
+        slotted = per_tree(
+            f'pwd > {ran_at}; printf "api\\thttp://localhost:81%s\\n" '
+            '"$(basename "$MJOLNIR_TREE" | wc -c | tr -d " ")"'
+        )
+        slot_address = f"http://localhost:81{len('item') + 1}"
+        up = start(slotted, item, head)
+        with open(ran_at, encoding="utf-8") as handle:
+            addresses_ran_in = handle.read().strip()
+        check_that("⛔ start names the tree's own address, read by the project's command",
+                   up["started"] is True
+                   and reader.as_blocks(up["services"]) == [{"name": "api",
+                                                             "address": slot_address}],
+                   f"{up}")
+        check_that("⛔ the command runs at the main checkout, told the tree, as § 10's do",
+                   addresses_ran_in == root, addresses_ran_in)
+        check_that("⛔ and a standing step's placeholder is the tree's address in what start lists",
+                   reader.as_blocks(up["steps"])[0]["command"] == f"curl {slot_address}/health",
+                   f"{up['steps']}")
+        slotted_decided = decide(slotted)
+        check_that("decide says the addresses are read per tree",
+                   "per tree" in reader.as_text(slotted_decided["addresses_read"]))
+        tree_record = record(steps=[
+            {"name": "health", "kind": "read", "command": f"curl {slot_address}/health",
+             "expected": "200", "ran": True, "observed": "200"},
+            visual(command=f"open {slot_address}/clinics",
+                   design=[{"page": f"{slot_address}/clinics", "width": "1440",
+                            "frame": frame_wide}]),
+        ], only_reads_because="the change only restyles a page")
+        on_tree = check(tree_record, slotted_decided, item)
+        tree_question = reader.as_text(on_tree["question"])
+        check_that("⛔ check's question names the tree's address, never a stated one",
+                   f"api: {slot_address}" in tree_question
+                   and "localhost:8000" not in tree_question, tree_question)
+        ok, detail = refused(lambda: check(record(
+            steps=[{"name": "health", "kind": "read", "command": "curl {address:api}/health",
+                    "expected": "200", "ran": True, "observed": "200"}],
+            only_reads_because="x"), slotted_decided, item), "recorded with command")
+        check_that("⛔ a standing step recorded with its placeholder unreplaced is refused",
+                   ok, detail)
+        ok, detail = refused(lambda: check(record(steps=[
+            reader.as_blocks(tree_record["steps"])[0],
+            visual()], only_reads_because="x"), slotted_decided, item),
+            "none of the tree's addresses")
+        check_that("⛔ a page at the stated address, not the tree's, is refused", ok, detail)
+        global ADDRESSES_SECONDS  # noqa: PLW0603 -- the timeout arm, shortened for the suite
+        kept_seconds = ADDRESSES_SECONDS
+        ADDRESSES_SECONDS = 1
+        try:
+            for name, command, fragment in (
+                ("a command that fails", "echo no slot >&2; exit 3", "exited 3"),
+                ("a command that does not return", "sleep 5", "did not return"),
+                ("a line with no tab", "echo api http://localhost:8100", "not a service's name"),
+                ("a service nobody names", 'printf "web\\thttp://x\\napi\\thttp://y\\n"',
+                 "does not name"),
+                ("a service left out", "true", "no address for api"),
+            ):
+                broken = per_tree(command)
+
+                def read_broken(config: reader.Config = broken) -> list[reader.Block]:
+                    return tree_services(decide(config), item)
+
+                ok, detail = refused(read_broken, fragment)
+                check_that(f"⛔ {name} is refused, so no address is read as some tree's", ok,
+                           detail)
+        finally:
+            ADDRESSES_SECONDS = kept_seconds
 
         print("\nThe exit a role reads:")
         unconfigured: list[tuple[str, Callable[[], reader.Block]]] = [

@@ -41,8 +41,9 @@ Usage:
     qa.py [--skills-root S] render --item N [--into BODY] [--root R]
                                                    the body's evidence section, printed or written
                                                    into BODY in place
-    qa.py [--skills-root S] ask --item N --body BODY --head SHA [--root R]
-                                                   whether the merge ask may be put over BODY
+    qa.py [--skills-root S] ask --item N --body BODY --head SHA --change OWNER/REPO#N [--root R]
+                                                   whether the merge ask may be put over BODY,
+                                                   reading the change's done checks on the host
     qa.py --self-test                              plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `read`: every criterion passing on
@@ -50,8 +51,9 @@ a reading at this state of the tree or uncovered with a reason, under a QA
 critic's pass read at this state; for `take`: the reading passed; for `ask`:
 the ask may be put), 1 a request was refused, `read` or `take` found a
 criterion open, or `ask` withdrew the ask, 2 the configuration, the tree, the
-ledger, the bundle, a body or a findings file could not be read, or the bundle
-on disk does not hold to the format.
+ledger, the bundle, a body or a findings file could not be read, the bundle
+on disk does not hold to the format, or `ask` could not read the change on the
+host.
 """
 
 from __future__ import annotations
@@ -186,6 +188,13 @@ class Reads(Protocol):
     """What the reading of a command needs of a configuration: one dotted key at a time."""
 
     def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
+
+
+class Reading(Reads, Protocol):
+    """What the guard's reading of a change's done checks needs: the key and the skills root."""
+
+    @property
+    def skills_root(self) -> str: ...
 
 
 class QAError(Exception):
@@ -1228,7 +1237,7 @@ def _trimmed(lines: list[str]) -> list[str]:
 
 
 def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str,
-        clean: bool) -> reader.Block:
+        clean: bool, held: list[str] | None = None) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1241,7 +1250,8 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     to tests (§ 55), withdrawn too over a tie that does not hold and over a
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing: it is shown in the section, and the person
-    reads it there.
+    reads it there. `held` is every reason the change's done checks hold the ask,
+    read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1281,6 +1291,7 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
         withdrawn.append(f"the body's `{SECTION}` section is not what the ledger and the bundle "
                          f"render at this state: it was written by hand or rendered at another "
                          f"state, and `qa.py render --into` writes it again")
+    withdrawn.extend(held or [])
     return {
         "item": answer.get("item") if answer is not None else None,
         "head": change_head,
@@ -1345,6 +1356,10 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="the change's body, as the host holds it")
             command.add_argument("--head", required=True,
                                  help="the change's head commit, whole, as the host reports it")
+            # ⛔ Required: an optional address is one a role skips, which is how a done check
+            # went unput before the ask (issue 801).
+            command.add_argument("--change", required=True,
+                                 help="the change's address on the host, <owner>/<repo>#<number>")
         if name in ("take", "uncover"):
             command.add_argument("--criterion", required=True, help="the ledger's id for it")
         if name == "take":
@@ -1371,7 +1386,26 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(argv: list[str]) -> int:
+def done_held(resolved: Reading, change: str, head: str,
+              host: Callable[[list[str], int], tuple[int, str]] | None = None) -> list[str]:
+    """Every reason the change's done checks withdraw the ask, read on the host (§ 7).
+
+    ⛔ The merge guard's own reading (`enforce.done_held`), never a second one: the
+    person-answered checks before `merged`, and a configured try-it target's run, at
+    the change's head. A host that does not answer is `Unreadable`, never no reason.
+    """
+    import enforce  # noqa: E402 -- imported here, since only `ask` reads the guard
+
+    held, unread = enforce.done_held(resolved, change, head, host=host)
+    if unread:
+        raise Unreadable(f"the change's done checks could not be read on the host: {unread}. "
+                         f"The ask is neither put nor withdrawn until the host answers "
+                         f"({CITATION}).")
+    return held
+
+
+def main(argv: list[str], *,
+         host: Callable[[list[str], int], tuple[int, str]] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     self_testing: object = args.self_test
@@ -1408,8 +1442,10 @@ def main(argv: list[str]) -> int:
                         "summary": rendered.splitlines()[0]})
                 return 0
             clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
-            verdict = ask(rendered_from, _body(_arg(args, "body") or ""), _arg(args, "head") or "",
-                          ledger.head(root), clean)
+            change_head = _arg(args, "head") or ""
+            held = done_held(resolved, _arg(args, "change") or "", change_head, host)
+            verdict = ask(rendered_from, _body(_arg(args, "body") or ""), change_head,
+                          ledger.head(root), clean, held)
             _print(verdict)
             return 0 if verdict["put"] else 1
         cap = passes_cap(resolved)
@@ -2029,18 +2065,73 @@ def self_test() -> int:
                    _quiet(lambda: main(["--skills-root", project, "render", "--item", "7",
                                         "--root", repo, "--into", body_file])) == 0
                    and _body(body_file) == body, _body(body_file))
-        check_that("`ask` exits 0 where the ask may be put",
-                   _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
-                                        "--root", repo, "--body", body_file,
-                                        "--head", head])) == 0, "")
+        import enforce  # noqa: E402 -- the guard's reading `ask` holds the change to
+        import try_it  # noqa: E402 -- § 53's run marker
+
+        a_change = "an-owner/a-repository#7"
+
+        def on_host(at: str, comments: list[str] | None = None,
+                    code: int = 0) -> Callable[[list[str], int], tuple[int, str]]:
+            return enforce._a_host(comments=comments, head=at, code=code)  # noqa: SLF001
+
+        def asked(at: str, host: Callable[[list[str], int], tuple[int, str]] | None = None,
+                  *, change: str | None = a_change) -> int:
+            argv = ["--skills-root", project, "ask", "--item", "7", "--root", repo,
+                    "--body", body_file, "--head", at]
+            if change is not None:
+                argv += ["--change", change]
+            try:
+                return _quiet(lambda: main(argv, host=host or on_host(at)))
+            except SystemExit as stopped:
+                return stopped.code if isinstance(stopped.code, int) else 2
+
+        check_that("`ask` exits 0 where the ask may be put", asked(head) == 0, "")
+        check_that("⛔ `ask` with no `--change` is refused at the command line, exit 2",
+                   asked(head, change=None) == 2, "")
+        check_that("⛔ `ask` exits 2 where the host does not answer, never 0",
+                   asked(head, on_host(head, code=1)) == 2, "")
+        check_that("⛔ `ask` exits 1 where the change's head on the host has moved",
+                   asked(head, on_host("b" * 40)) == 1, "")
+
+        print("the done checks the ask is held to (§ 7, issue 801)")
+        checked = "human_verification"
+        project_done = enforce._a_config([])  # noqa: SLF001 -- the guard's own stand-in
+        project_done.data["done"] = [{"check": checked, "answered_by": "human", "stop": "x"},
+                                     {"check": "merged", "answered_by": "procedure", "stop": "x"}]
+        answered = enforce.record_body(checked, "it works", "a-person", "x", head,
+                                       enforce.APPROVED)
+        withheld = done_held(project_done, a_change, head, on_host(head))
+        check_that("⛔ an unanswered `human_verification` withdraws the ask, naming the check and "
+                   "the command that records it",
+                   len(withheld) == 1 and f"`{checked}`" in withheld[0]
+                   and f"--question {checked}" in withheld[0] and " record " in withheld[0],
+                   f"{withheld}")
+        verdict = ask(None, into(draft, section(None)), head, head, True, withheld)
+        check_that("and the reason stands among the ask's withdrawals",
+                   verdict["put"] is False and withheld[0] in reader.as_texts(verdict["withdrawn"]),
+                   str(verdict))
+        project_done.data["try_it"] = {"target": "a-local-stack"}
+        withheld = done_held(project_done, a_change, head, on_host(head, [answered]))
+        check_that("⛔ with a target set, the answer alone withdraws it for the missing run, "
+                   "naming `try_it.py start`",
+                   len(withheld) == 1 and "no try-it run" in withheld[0]
+                   and "try_it.py start" in withheld[0], f"{withheld}")
+        run = try_it.RUN_MARKER.format(head=head) + "\n### Try-it run"
+        check_that("the run at the head and the answer: nothing withdraws it",
+                   done_held(project_done, a_change, head, on_host(head, [run, answered])) == [])
+        unread_ok, unread_detail = False, "held"
+        try:
+            done_held(project_done, a_change, head, on_host(head, code=1))
+        except Unreadable as error:
+            unread_ok, unread_detail = "could not be read on the host" in str(error), str(error)
+        check_that("⛔ a host that does not answer is unreadable, never no reason", unread_ok,
+                   unread_detail)
         dirt = os.path.join(repo, "dirt.txt")
         with open(dirt, "w", encoding="utf-8") as out:
             out.write("not committed\n")
         try:
             check_that("`ask` exits 1 where the tree carries a file beyond its head",
-                       _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
-                                            "--root", repo, "--body", body_file,
-                                            "--head", head])) == 1, "")
+                       asked(head) == 1, "")
         finally:
             os.remove(dirt)
 
@@ -2066,9 +2157,7 @@ def self_test() -> int:
         check_that("rendering the section again at the new head does not put the ask",
                    verdict["put"] is False and verdict["withdrawn"] != [], str(verdict))
         check_that("`ask` exits 1 where the bundle predates the head",
-                   _quiet(lambda: main(["--skills-root", project, "ask", "--item", "7",
-                                        "--root", repo, "--body", body_file,
-                                        "--head", moved_head])) == 1, "")
+                   asked(moved_head) == 1, "")
 
         print("a bundle edited by hand")
         with open(path, encoding="utf-8") as handle:

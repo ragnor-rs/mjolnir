@@ -32,14 +32,28 @@
   - **`start` exits 1** ⇒ a stop. Either the tree or the target was refused, or the target did not
     come up. No step ran, so the check is not put, and the reply carries the refusal or the exit
     and tail it printed.
-  - **Otherwise**, run every step against the running target. That is each step `decide` lists,
-    unchanged, then this change's own steps, which this role writes: its writes, its refusals and
-    its edge cases, not only its reads. Return what each write changed, and record the run in the
-    form `form` prints. A step that cannot be run is recorded as not run, with why.
+  - **Otherwise**, run every step against the running target. That is each step `start` lists,
+    unchanged, its addresses the tree's own, then this change's own steps, which this role writes:
+    its writes, its refusals and its edge cases, not only its reads. Every address a step names is
+    one `start` printed for this tree, never one the configuration states for another, by
+    [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on). Return what
+    each write changed, and record the run in the form `form` prints. A step that cannot be run is
+    recorded as not run, with why.
+  - ⛔ **A change read by eye against a design carries a `visual` step for each page and width a
+    person reads**, by
+    [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#a-visual-change-and-the-design-it-is-read-against).
+    The change is visual where a criterion or a plan line reads it against a design, where the
+    item links a design file, or where a document the project keeps names a design source for
+    what the change touches. Each step carries
+    `design`, one pair for each page at a width with the frame read from that source, or
+    `no_design_because` where no source exists. Under `none` the check composed by hand carries the
+    same pairs in a group of their own after the steps.
   - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
-  - **`check` holding** ⇒ post its `comment` on the change, then put its `question` as the check,
-    as printed and never reworded. Where it reports steps not run, the question already names
-    them, and it is put that way. A check put with no carrier composing it is laid out by
+  - **`check` holding** ⇒ post its `comment` on the change as printed, then put its `question` as
+    the check, as printed and never reworded. The comment's first line is the marker the merge
+    guard and step 8's precondition 6 read the run by, so a comment retyped without it is no
+    run. Where it reports steps not run, the question already names them, and it is put that
+    way. A check put with no carrier composing it is laid out by
     [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)'s
     grouping all the same: the change, what runs and how to reach it, what was observed, the ask.
 

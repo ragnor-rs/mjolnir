@@ -94,7 +94,8 @@ is the answer and a stop: a role with no number invents none.
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command
 locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits,
-pushes or writes the change — the first pass, or a conflict step 6 resolves. ⛔ Read
+pushes or writes the change — the first pass, or a conflict step 6 resolves: the change is opened
+through `open_change.py` there, and never by a create typed here. ⛔ Read
 [`references/person-route.md`](references/person-route.md) before it where
 `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
@@ -223,13 +224,17 @@ when this pass reaches the merge, before the sixth below.
 6. **That the evidence the person is shown is the evidence at this head**, by
    [`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
    Write the body as the host holds it to a file, and hand over the head commit the host reports,
-   whole:
+   whole, and the change's address:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <the item> --body <the body file> \
-     --head <the change's head commit> --root <work-root>
+     --head <the change's head commit> --change <owner>/<repo>#<number> --root <work-root>
    ```
 
+   It reads the change on the host too, and withdraws on every done check a person answers
+   before `merged` that has no passing answer at the head, and on a configured try-it target's run
+   missing there, by
+   [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
    ⛔ **Only an exit of 0 lets the ask be put.** Read
    [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 
@@ -393,6 +398,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide --root <code-root>
 
 ⛔ Read [`references/qa-batch.md`](references/qa-batch.md) when it exits 0, when it lists an item
 under `owed`, or when a person's verdict on a batch arrives.
+
+### The landing's artifact
+
+A landing is an occasion a save is owed at, and this role writes it, so no separate save is owed
+after a clean landing. ⛔ Read [`references/landing-artifact.md`](references/landing-artifact.md)
+when step 8 read the merge back, once the release and the batch reading are in, before the reply.
 
 ## 11. The reply
 
