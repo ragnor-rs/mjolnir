@@ -189,6 +189,7 @@ except Exception as unloaded:  # noqa: BLE001 -- a missing or broken reader, eit
 if TYPE_CHECKING:
     import subprocess
 
+    import holder
     import port
 
 
@@ -1812,6 +1813,9 @@ HELD_ELSEWHERE = "held_elsewhere"
 UNPUBLISHED = "unpublished"
 STARTING = "starting"
 POSSIBLY_ABANDONED = "possibly_abandoned"
+# § 10 → The session holding a claim: the session that took the claim marked it ended, and the
+# next session to go back to the tree takes it over.
+HOLDER_ENDED = "ended"
 # § 7's route to the person: a claim that would read `starting` or
 # `possibly_abandoned` on an item the person writes by hand is theirs, and is put
 # to nobody as an orphan.
@@ -2086,6 +2090,18 @@ def closing_paths(tracker: Closes, repo: Optional[str], run: HostRun | None = No
     return read
 
 
+def _recorded_holder(working_copy: str) -> "holder.Verdict | None":
+    """The holder record's reading of a working copy for this session, or None where it carries
+    none or could not be read."""
+    try:
+        import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+        reading = holder.verdict_for_tree(working_copy, holder.identity(), take_over=False)
+    except Exception:  # noqa: BLE001 -- an unread record leaves the other readings to answer
+        return None
+    return None if reading.kind == holder.FREE else reading
+
+
 def _held_by(
     held: "carrier.Status", working_copy: str | None, change: Change | None,
     mine: bool, occupants: Occupants,
@@ -2101,6 +2117,33 @@ def _held_by(
     # here is worded from it, so what it could not establish is left with it.
     missing = list(live.unestablished) if live else []
     landed = live is not None and live.landed
+    # ⛔ The holder record first, where the working copy carries one: it names the session that
+    # took the claim, which neither the working directory nor the open-file table can (§ 10 → The
+    # session holding a claim). A reading only: nothing is taken over here.
+    if working_copy:
+        recorded = _recorded_holder(working_copy)
+        if recorded is not None:
+            import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+            merged = "; its work is already merged" if landed else ""
+            if recorded.kind == holder.HOLDS:
+                return THIS_SESSION, f"held by this session{merged}", missing
+            if recorded.kind == holder.OTHER:
+                return ANOTHER_SESSION, (
+                    f"held by another session on this machine ({holder.short(recorded.holder)})"
+                    f"{merged}"), missing
+            if recorded.kind == holder.ENDED:
+                return HOLDER_ENDED, (
+                    f"its session ({holder.short(recorded.holder)}) ended; the next session to go "
+                    f"back to its working copy takes it over and says so{merged}"), missing
+            if recorded.kind == holder.CRASHED and not landed:
+                return POSSIBLY_ABANDONED, (
+                    f"possibly abandoned: session {holder.short(recorded.holder)} holds it and "
+                    "recorded no end, and its lease is stale. Whether to take it over "
+                    "(`holder.py adopt`) or leave it is yours to say"), missing
+            if recorded.kind == holder.NO_IDENTITY:
+                missing.append("which session holds it, this session carrying no readable "
+                               "identity")
     if working_copy and mine:
         return THIS_SESSION, (
             "held by this session; its work is already merged" if landed
@@ -4065,6 +4108,34 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               "holds it", _held_by(landed_now, second, None, True, nobody)[0] == THIS_SESSION)
         check("⛔ and a merged item another session occupies is not *nobody's*",
               _held_by(landed_now, second, None, False, in_the_second)[0] == ANOTHER_SESSION)
+        import holder  # noqa: PLC0415 -- the suite's
+
+        taken_now = carrier.Status(True, "a" * 40, carrier.Holder(),
+                                   carrier.Liveness(False, "no arm answered"), False)
+        inherited = os.environ.get(holder.SESSION_ENV)
+        holder_kept: Optional[Path] = None
+        try:
+            holder_kept = holder.record(second, "session-x")
+            os.environ[holder.SESSION_ENV] = "session-y"
+            check("⛔ the holder record is read before where the session stands: standing in "
+                  "another session's working copy is not holding it",
+                  _held_by(taken_now, second, None, True, nobody)[0] == ANOTHER_SESSION)
+            os.environ[holder.SESSION_ENV] = "session-x"
+            check("⛔ and the recorded holder holds it with no process found in the copy",
+                  _held_by(taken_now, second, None, False, nobody)[0] == THIS_SESSION)
+            holder.mark_ended("session-x", second)
+            os.environ[holder.SESSION_ENV] = "session-y"
+            ended = _held_by(taken_now, second, None, False, nobody)
+            check("an ended holder reads ended, and the reading takes nothing over",
+                  ended[0] == HOLDER_ENDED and holder.verdict_for_tree(
+                      second, "session-y", take_over=False).kind == holder.ENDED, repr(ended))
+        finally:
+            if inherited is None:
+                os.environ.pop(holder.SESSION_ENV, None)
+            else:
+                os.environ[holder.SESSION_ENV] = inherited
+            if holder_kept is not None:
+                holder_kept.unlink(missing_ok=True)
         unsure = carrier.Status(
             True, "a" * 40, carrier.Holder(),
             carrier.Liveness(False, "no arm answered",

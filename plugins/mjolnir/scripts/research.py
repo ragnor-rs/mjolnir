@@ -826,6 +826,21 @@ def binding(root: str) -> dict[str, str]:
         raise Unreadable(str(error)) from error
 
 
+def _hold(root: str, item: str, chosen: str) -> None:
+    """Refuse a write into the item's directory from a session not holding its claim.
+
+    ⛔ The directory is keyed by repository and item, so two sessions in one checkout share it,
+    and the later write would replace the holder's documents silently (§ 10 → The session holding
+    a claim). A dispatched planner's shell carries its parent's session, so it writes as the holder.
+    """
+    import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+    try:
+        holder.guard_write(root, item, f"`research.py {chosen}`")
+    except holder.HolderError as error:
+        raise ResearchError(str(error)) from error
+
+
 def item_dir(store: str, root: str, item: str) -> str:
     """The directory the item's research documents are kept in, outside every tree."""
     import ledger
@@ -1422,6 +1437,8 @@ def main(argv: list[str]) -> int:
             item_given = _arg(args, "item")
             if item_given is not None:
                 directory = item_dir(store, root, item_given)
+                if chosen != "rejected":
+                    _hold(root, item_given, chosen)
             else:
                 session = _arg(args, "session")
                 if session is None:
@@ -1453,6 +1470,8 @@ def main(argv: list[str]) -> int:
         if chosen == "path":
             _print({"item": item, "directory": directory})
             return 0
+        if chosen in ("draft", "write"):
+            _hold(root, item, chosen)
         if chosen == "draft":
             _print(draft(directory, _arg(args, "name") or "", _arg(args, "text") or ""))
             return 0

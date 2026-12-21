@@ -78,6 +78,18 @@
         ]
       },
       {
+        "matcher": "Bash|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/holder.py", "guard"],
+            "timeout": 10,
+            "statusMessage": "Reading whether this call reaches into a tree another session holds"
+          }
+        ]
+      },
+      {
         "matcher": "AskUserQuestion",
         "hooks": [
           {
@@ -155,6 +167,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
             "timeout": 10,
             "statusMessage": "Reading how full this session's window is"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/holder.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Refreshing the lease on the claims this session holds"
           }
         ]
       }
@@ -195,6 +214,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "release"],
             "timeout": 10,
             "statusMessage": "Giving back every place this session held"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/holder.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Marking the claims this session held as ended"
           }
         ]
       }

@@ -1305,6 +1305,10 @@ def _print(answer: reader.Block) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
 
+# The subcommands that write the ledger, each refused to a session not holding the item's claim.
+WRITES = ("init", "classify", "brief", "test", "confirm", "record", "uncover", "iterate")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line. ⚠️ The subcommand's dest is `operation`, never `command`, which
     `record --command` writes."""
@@ -1394,6 +1398,16 @@ def main(argv: list[str]) -> int:
         resolved = reader.load(_arg(args, "skills_root") or ".")
         path = path_for(resolved, root, item)
         ident = _arg(args, "criterion") or ""
+        if chosen in WRITES:
+            # ⛔ The ledger is one file for every tree of the repository, so a second session on a
+            # claimed item is refused here rather than writing over the holder's (§ 10 → The
+            # session holding a claim).
+            import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+            try:
+                holder.guard_write(root, item, f"`ledger.py {chosen}`")
+            except holder.HolderError as error:
+                raise LedgerError(str(error)) from error
         if chosen == "path":
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0

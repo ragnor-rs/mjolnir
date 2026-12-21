@@ -276,7 +276,11 @@ dispatched is still running with a shell, or the entry is refused naming agents.
 
 The path entered is the one the claim reported, never one composed again here: a path re-assembled
 at this step is a second derivation that may differ from the tree that exists, and entering a
-directory that is not a worktree is refused, which reads as a cut that failed.
+directory that is not a worktree is refused, which reads as a cut that failed. ⛔ **Only the tree
+of this session's own `claimed` line is entered**, the claim's `holder:` line naming this session:
+a tree another session's take cut is never entered, whatever its times read like beside this
+session's calls, and the entry guard refuses it
+([`§ 10 → The session holding a claim`](../../config/schema/13-s10-branch-model.md#the-session-holding-a-claim)).
 
 A project's own setup and teardown for a tree are its `mechanics` pointer — **named, never
 absorbed**. Where it is null there is nothing to run, and that is an answer.
