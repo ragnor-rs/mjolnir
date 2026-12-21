@@ -708,13 +708,23 @@ def _hold_writers(check: Checker) -> None:
         # A's for B to overwrite.
         for script, args in writers:
             run("session-a", script, *args)
-        before = _snapshot(temporary)
+        records = main / ".git" / "mjolnir" / "records"
+
+        def kept() -> dict[str, bytes]:
+            # The run records under the temporary directory, and the item's records the clone
+            # keeps in its git directory (§ 11).
+            held = _snapshot(temporary)
+            if records.is_dir():
+                held.update({f"records/{name}": data for name, data in _snapshot(records).items()})
+            return held
+
+        before = kept()
         for script, args in writers:
             said = run("session-b", script, *args)
             refused = said.returncode != 0 and "another session" in said.stdout + said.stderr
             check(f"`{script} {args[0]}` run as B is refused, naming another session", refused,
                   (said.stdout + said.stderr)[-400:])
-        check("⛔ and A's documents are byte-identical after every one", _snapshot(temporary)
+        check("⛔ and A's documents are byte-identical after every one", kept()
               == before and bool(before), f"{len(before)} file(s) before")
         for script, args in writers[:1] + writers[4:5]:
             said = run("", script, *args)

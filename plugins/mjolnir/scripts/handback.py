@@ -268,7 +268,7 @@ def store_of(cwd: str | None) -> tuple[str, str]:
     import ledger  # noqa: PLC0415
 
     tree = ledger.top(cwd or os.getcwd())
-    return reader.run_record_store(reader.load(tree)), ledger.repository_key(tree)
+    return ledger.record_store(reader.load(tree), tree), ledger.repository_key(tree)
 
 
 def _ours(payload: Block) -> tuple[str, str] | None:

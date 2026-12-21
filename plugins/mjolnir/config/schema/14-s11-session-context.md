@@ -204,9 +204,8 @@ yet is created by the first role that writes to it: unlike `roots.code` (§ 1), 
 stop.
 
 ⛔ **A command that writes a run's own records into the store resolves `dir` through one resolver,
-`config.run_record_store`, and never expands it itself** — the background deploy run, the live
-data step ([§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)) and the criteria ledger
-([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)) are the three. It
+`config.run_record_store`, and never expands it itself** — the background deploy run and the live
+data step ([§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)) are the two. It
 expands `~` and a shell variable, refuses a variable the environment does not set, reads a relative
 value against the skills root, and falls back to the system temporary directory where `dir` is
 absent. ⛔ **A
@@ -216,11 +215,30 @@ plan, so the in-tree arm above does not cover it: inside a repository it dirties
 `clean` condition reads, and a carrier that expanded `$VAR` but not `~` once wrote its records under
 a literal `./~` in the code root for exactly that reason. It is a fallback and not a refusal, because
 a committed in-tree store is legal for the plans it holds and its project still runs these steps.
-A ledger is state that crosses windows rather than process state, and goes the same way for a reason
-of its own: written inside a tree, its own writes would move the working-tree digest its evidence is
-bound to. Under `carrier: none` the ledger is still written, to the same temporary directory, since
-nothing else holds the count a goal has spent. A save artifact is not a run record: the compaction
-snapshot of
+
+⛔ **A record a merge, a review or a later leg is held to is kept in the clone's record store, never
+under `dir`**: the criteria ledger and its iteration count
+([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
+the evidence bundle, an item's research, practice note, critic records and kept reports, its ties
+and a grouping's records. One resolver, `ledger.record_store`, answers the directory for all of
+them: `mjolnir/records` under the directory `git rev-parse --git-common-dir` names, beside the plans
+a save keeps there. Four properties decide it, each one a way `dir` failed:
+
+- it outlives a reboot — the system temporary directory, which `dir` commonly names, is emptied on
+  one and cleaned of files untouched for days, and a ledger kept there was lost between the QA pass
+  and the merge it was confirmed for;
+- every tree of one clone reaches the same directory, so the ledger a start opened is the one the
+  review reads;
+- it is inside no work tree, so a record's own writes move neither the working-tree digest its
+  evidence is bound to nor a commit;
+- it names no environment variable, so no shell resolves it elsewhere.
+
+It is read whatever `carrier` states, `none` included, since nothing else holds the count a goal
+has spent. What an earlier version kept under `dir` is moved into it the first time it is resolved,
+under an exclusive lock, an entry already in the record store kept over its old copy; a `dir` that
+cannot be resolved moves nothing and refuses nothing.
+
+A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
 is read and written in the store the role writes its artifacts into, in-tree or not, and under
 `carrier: none`, or with no `dir` stated, it writes nothing.

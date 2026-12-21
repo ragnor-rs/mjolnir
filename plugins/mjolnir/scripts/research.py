@@ -1466,6 +1466,7 @@ def main(argv: list[str]) -> int:
         parser.print_usage(sys.stderr)
         return 2
     import config as reader
+    import ledger  # § 11's record store, never a second one
 
     try:
         resolved = reader.load(_arg(args, "skills_root") or ".")
@@ -1480,7 +1481,7 @@ def main(argv: list[str]) -> int:
             return 0 if decided.get("runs") is True else 3
         if chosen in ("reject", "outcome", "answer", "rejected"):
             root = os.path.abspath(_arg(args, "root") or ".")
-            store = reader.run_record_store(resolved)
+            store = ledger.record_store(resolved, root)
             item_given = _arg(args, "item")
             if item_given is not None:
                 directory = item_dir(store, root, item_given)
@@ -1513,7 +1514,7 @@ def main(argv: list[str]) -> int:
             return 0
         item = _arg(args, "item") or ""
         root = os.path.abspath(_arg(args, "root") or ".")
-        directory = item_dir(reader.run_record_store(resolved), root, item)
+        directory = item_dir(ledger.record_store(resolved, root), root, item)
         if chosen == "path":
             _print({"item": item, "directory": directory})
             return 0

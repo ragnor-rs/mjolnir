@@ -41,8 +41,8 @@ A tree carrying changes beyond its head is refused, since a run there is not of 
   never sees. ⛔ Not run is not passing.
 
 Each run is kept with its command, exit status, the count it printed (§ 16), the tail of its output
-and the head it ran at. The record is kept per version in § 11's store under `releases/`, bound to
-§ 44's binding, and is what a later reader of the release's evidence reads.
+and the head it ran at. The record is kept per version in § 11's record store under `releases/`,
+bound to § 44's binding, and is what a later reader of the release's evidence reads.
 
 ### What refuses the release
 

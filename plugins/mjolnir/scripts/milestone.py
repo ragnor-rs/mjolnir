@@ -208,7 +208,7 @@ def path_for(resolved: reader.Config, root: str, grouping: str, value: str) -> s
     except ledger.Unreadable as error:
         raise Unreadable(str(error)) from error
     leaf = f"{_safe(value)}-{hashlib.sha256(value.encode('utf-8')).hexdigest()[:8]}.json"
-    return os.path.join(reader.run_record_store(resolved), SUBDIR, repository, _safe(grouping),
+    return os.path.join(ledger.record_store(resolved, root), SUBDIR, repository, _safe(grouping),
                         leaf)
 
 
@@ -1133,8 +1133,9 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
         why = refused(lambda: path_for(running, root, "grouping", "Sprint 4"))
         check("⛔ no record is reached for a grouping the project keeps no contract for",
               why is not None and "no contract" in why, str(why))
-        check("the record is kept outside the tree, in the run-record store",
-              not os.path.abspath(path).startswith(root)
+        check("the record is kept outside the work tree, in the clone's record store",
+              os.path.abspath(path).startswith(
+                  os.path.join(ledger.common_dir(root), ledger.RECORDS) + os.sep)
               and os.path.join(SUBDIR, "") in path, path)
         check("an unwritten contract does not stand agreed",
               contract_read(load(path, "grouping", "Sprint 4"))["agreed"] is False)

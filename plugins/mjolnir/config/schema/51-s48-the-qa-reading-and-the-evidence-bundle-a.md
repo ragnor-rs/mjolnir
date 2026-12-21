@@ -137,8 +137,9 @@ with no reading is open.
 
 ### Where the bundle is kept
 
-Beside the item's ledger, in § 11's store under `qa/` and the same repository name, so every tree of
-one checkout reads one bundle and the teardown that removes a tree does not remove it. Artifacts are
+Beside the item's ledger, in § 11's record store under `qa/` and the same repository name, so every
+tree of one clone reads one bundle, and neither the teardown that removes a tree nor a reboot
+removes it. Artifacts are
 copied into a directory beside it. The bundle is never committed, for § 44's reason: a bundle
 committed into the tree it describes would move the head it is bound to.
 
