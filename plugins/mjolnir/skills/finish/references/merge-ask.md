@@ -79,6 +79,9 @@
   one is read, and where a try-it target is configured the run at the change's head holds it with
   `human_verification`, by
   [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  The newest run at the head of a gate reading the change's body holds it too, until it has
+  concluded green after the body's last edit, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks).
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves)),

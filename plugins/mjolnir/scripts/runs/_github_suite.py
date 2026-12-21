@@ -1347,6 +1347,55 @@ def self_test() -> int:
             f"got {str(through)!r}",
         )
 
+        # --- the re-run and its go -----------------------------------------
+        #
+        # ⛔ § 29's second write, held like the dispatch: a go naming the run's id
+        # as a whole token makes exactly one writing call, and every refusal
+        # happens before any call at all.
+        again = _Host({"run rerun": ""})
+        restarted = _port(again).invoke("rerun", A_RUN, f"yes, re-run {A_RUN}")
+        check("a re-run with a go naming its id goes through", restarted.performed,
+              str(restarted))
+        check(
+            "and it makes exactly one call, a writing one carrying `run rerun <run>`",
+            again.writing == again.asked and len(again.writing) == 1
+            and f"run rerun {A_RUN}" in again.asked[0],
+            f"asked {again.calls!r}",
+        )
+        check(
+            "and the answer says the same run is read again with settle",
+            answer(restarted)["find_it_with"] == "settle"
+            and answer(restarted)["run"] == A_RUN,
+            f"answered {answer(restarted)!r}",
+        )
+        shorter = A_RUN[: len(A_RUN) - 1]
+        reruns: tuple[tuple[str, tuple[str, str]], ...] = (
+            ("no go at all", (A_RUN, "")),
+            ("a go naming another run", (A_RUN, "yes, re-run 1")),
+            ("a go naming a run this id is a prefix of", (A_RUN, f"yes, re-run {A_RUN}7")),
+            ("a go naming a run that is a prefix of this id", (A_RUN, f"yes, re-run {shorter}")),
+            ("a blank run", ("", "yes")),
+            ("a run that is not a number", ("latest", "yes, re-run latest")),
+        )
+        for label, (a_run, a_go_for) in reruns:
+            attempted = _Host({"run rerun": ""})
+            reported = refused(_invoking(_port(attempted), "rerun", a_run, a_go_for))
+            check(
+                f"a re-run with {label} is refused, naming the operation",
+                reported == f"{operations}.rerun",
+                f"reported {reported!r}",
+            )
+            check(f"and {label} starts nothing", attempted.calls == [],
+                  f"asked {attempted.calls!r}")
+        said_rerun = message(lambda: _port(_Host({"run rerun": ""})).invoke(
+            "rerun", A_RUN, "yes, re-run 1"
+        ))
+        check(
+            "and the re-run's refusal does not compose the go that would satisfy it",
+            A_RUN not in said_rerun,
+            f"said {said_rerun!r}",
+        )
+
         # --- the host that does not answer ---------------------------------
         #
         # ⛔ A failed call and never the stated fallback: the capability is there

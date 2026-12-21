@@ -265,7 +265,7 @@ carries a `background` block: the command is then not run here at all.
 
 ⛔ **What came back is not what was delivered.** A command that exited zero, a build the host
 reported successful and a run that concluded green are each a fact about the invocation —
-[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go) states it
+[`§ 29`](../../config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go) states it
 for a dispatch and
 [`§ 33`](../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-a-deploy-verifies-and-what-it-reports) states it for this role.
 What a run delivered is read from its **log**, through the port's own operation, and reported

@@ -41,7 +41,7 @@
             "type": "command",
             "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "guard"],
-            "timeout": 30,
+            "timeout": 40,
             "statusMessage": "Reading the record this act is refused without"
           },
           {

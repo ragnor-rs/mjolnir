@@ -276,7 +276,7 @@ the route had the standing to decide for itself.
 Other sections add asks of their own, each held to the same test — a spend the person pays for
 ([§ 19 → What an approval is per](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)),
 a dispatch that does not happen without their go
-([§ 29 → A dispatch is the only write](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)),
+([§ 29 → A dispatch and a re-run are the only writes](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)),
 a judgement on the host that is theirs to record because this route holds the credential that would
 otherwise clear its own finding. **None of those is a question about how thoroughly this route
 works before it reaches the person's act.**
@@ -417,7 +417,7 @@ It does not fill one in: § 2's rule that absence of signal is not an answer.
 the harness's question tool, and acts on the answer in that pass.** The gos are the ones the
 sections above and below already make the person's — a spend
 ([§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)), a dispatch
-([§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-is-the-only-write-and-it-carries-its-own-go)), an agent dispatched on a model
+([§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)), an agent dispatched on a model
 family above the session's ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), a command a guard holds —
 and this adds none. The question states what the act spends and what it unblocks, beside
 [*Nothing is deferred*](#nothing-is-deferred)'s form, since a go asked without either is a go

@@ -10,5 +10,14 @@ and its reading for a check a person answers: the run is made and posted where i
 check is put on its own and its answer recorded, and then this step is run again. A reason naming
 a head that moved on the host is the head read again, and this step run at it.
 
+A reason naming a gate that reads the body is answered by its own kind. A run not yet concluded,
+or no run at the head, is waited out with the `settle` command the reason prints, asked to wait
+for the `edited` event, and then this step is run again. A run that concluded red is the reviewing
+role's, entered on the change. A green run that started before the body's last edit read an
+earlier body: re-running it is a host write, so it is put to the person as its own question, never
+in the merge ask. On a yes, the `rerun` command the reason prints is run with the go as given, then
+`settle` with the wait, then this step again. On a no, the change stays open and the reply says
+which run would answer for the body.
+
 Exit 2 is a body, ledger or bundle that could not be read, or a change the host did not answer for,
 which is a stop and never a pass.

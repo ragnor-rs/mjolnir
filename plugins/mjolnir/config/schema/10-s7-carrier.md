@@ -579,6 +579,43 @@ reads the change on the host through the guard's own reading and withdraws the a
 this section names, so the check left unput is caught before the ask is put rather than at the
 merge. A host that does not answer is no pass there either.
 
+### The newest run of a body-reading gate holds the merge beside the done checks
+
+**A workflow whose [§ 2](05-s2-code-host.md#2-code-host) `checks` triggers name a change's own
+`edited` type is read as one that reads the change's body when its job runs** — a
+`pull_request` or `pull_request_target` trigger, never a comment's `edited`. So only a run the
+change started after the last edit answers about the body that would merge, and an earlier green
+run at the same head answers about a body that is gone; a push run at that head reads no body at
+all and is not counted. ⛔ **For each such workflow the newest run at the head is read, never any
+green one**, and it holds every route above as the done checks do:
+
+- **no run of it at the head**, or **any run of it not yet concluded** — a queued re-run of an
+  older run included — refuses the merge, naming the run, its state and every green run it does not
+  count, with [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s
+  `settle` asked to wait for the `edited` event as the command that reads the runs again;
+- **the newest concluded run not green** refuses it, the earlier green not counted: what that run
+  found is the review's to fix;
+- **the newest run green but started before the change's last body edit**, as the host records it,
+  refuses it too: no run read the body that would merge. The refusal names that run and § 29's
+  `rerun`, a host write
+  [held to a go naming the run](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go),
+  so the re-run is put to the person first;
+- **a read that does not answer**, a listing that fills its whole page, or a concluded run stating
+  no start is no answer, and is refused rather than allowed.
+
+The newest run is the one that started last; a re-run keeps its id and its creation time on the host
+while its start moves, so the start is what ranks. ⚠️ The re-run answers only a workflow that reads
+the body over the host when its job runs. One that reads it out of its event's payload reads the
+same earlier body again on a re-run, since the host replays the payload; for such a workflow the
+answer is a fresh edit of the body, which fires a new run, and never the re-run this guard names:
+its green would read here as current though it read the earlier body. It is read after the done
+checks and before the merge record, so an `approved` ask, a policy's record and `unrecorded_merge:
+prompt` are refused alike. A project stating no workflow with an `edited` trigger is held to nothing
+here and asks the host nothing more. The merge ask's carrier,
+[`qa.py ask --change`](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
+reads the same runs through the same reading, so a body edited after the runs were last read is
+caught before the ask is put.
+
 ### A merge put to the person at the prompt, and the record it leaves
 
 A project states whether a merge no recorded approval covers is refused or put to the person through
