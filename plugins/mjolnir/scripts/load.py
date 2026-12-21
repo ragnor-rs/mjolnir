@@ -4115,9 +4115,9 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         inherited = {k: os.environ.get(k) for k in (holder.SESSION_ENV, "CLAUDE_PLUGIN_DATA")}
         # Outside the clone: a later check holds that nothing changes a file of it.
         os.environ["CLAUDE_PLUGIN_DATA"] = tempfile.mkdtemp()
-        kept: Optional[Path] = None
+        holder_kept: Optional[Path] = None
         try:
-            kept = holder.record(second, "session-x")
+            holder_kept = holder.record(second, "session-x")
             os.environ[holder.SESSION_ENV] = "session-y"
             check("⛔ the holder record is read before where the session stands: standing in "
                   "another session's working copy is not holding it",
@@ -4137,8 +4137,8 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
                     os.environ.pop(name, None)
                 else:
                     os.environ[name] = value
-            if kept is not None:
-                kept.unlink(missing_ok=True)
+            if holder_kept is not None:
+                holder_kept.unlink(missing_ok=True)
         unsure = carrier.Status(
             True, "a" * 40, carrier.Holder(),
             carrier.Liveness(False, "no arm answered",

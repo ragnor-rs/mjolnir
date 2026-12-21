@@ -1358,7 +1358,8 @@ def lease_reading(tree: str, now: "datetime | None" = None) -> str | None:
     held = holder.read_record(path) if path is not None else None
     if not held or not isinstance(held.get("session"), str) or held.get("ended"):
         return None
-    lease = moment(held.get("lease") if isinstance(held.get("lease"), str) else None)
+    stamp = held.get("lease")
+    lease = moment(stamp if isinstance(stamp, str) else None)
     if lease is None:
         return None
     at = now or datetime.now(timezone.utc)

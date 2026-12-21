@@ -37,7 +37,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import IO, Protocol
+from typing import Protocol
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -157,7 +157,8 @@ def read_record(path: Path) -> dict[str, object] | None:
 
 def _write(path: Path, record: Mapping[str, object]) -> None:
     scratch = path.with_name(path.name + ".tmp")
-    scratch.write_text(json.dumps(dict(record), indent=2) + "\n", encoding="utf-8")
+    written: dict[str, object] = dict(record)
+    scratch.write_text(json.dumps(written, indent=2) + "\n", encoding="utf-8")
     os.replace(scratch, path)
 
 
@@ -206,7 +207,8 @@ def _index_add(session: str, path: Path, store: str | None = None) -> None:
     target = _index_file(session, store)
     target.parent.mkdir(parents=True, exist_ok=True)
     scratch = target.with_name(target.name + ".tmp")
-    scratch.write_text(json.dumps([*listed, str(path)]) + "\n", encoding="utf-8")
+    paths: list[str] = [*listed, str(path)]
+    scratch.write_text(json.dumps(paths) + "\n", encoding="utf-8")
     os.replace(scratch, target)
 
 
@@ -336,7 +338,12 @@ def verdict(root: str | Path, item: str, session: str | None = None, *, take_ove
                 for tree in trees_for(root, item)]
     if not readings:
         return Verdict(FREE, session=asker)
-    return min(readings, key=lambda reading: RANK[reading.kind])
+    return min(readings, key=_rank)
+
+
+def _rank(reading: Verdict) -> int:
+    """A refusal before a takeover before holding before free: the strongest reading answers."""
+    return RANK[reading.kind]
 
 
 def require(root: str | Path, item: str, what: str, session: str | None = None,
@@ -446,7 +453,11 @@ def mark_ended(session: str, cwd: str = "", now: datetime | None = None,
     return count
 
 
-def hook(source: IO[str], store: str | None = None) -> int:
+class Readable(Protocol):
+    def read(self) -> str: ...
+
+
+def hook(source: Readable, store: str | None = None) -> int:
     """The PostToolUse and SessionEnd arms. ⛔ Never refuses and never raises: a lease that could
     not be refreshed reads, at worst, as a holder put to the person."""
     try:
@@ -675,12 +686,14 @@ def self_test() -> int:
 
         print("\nThe hook arms:")
         record(tree, a, t0, store)
-        hook(_Stream(json.dumps({"hook_event_name": "PostToolUse", "session_id": a})), store)
+        refreshing: dict[str, str] = {"hook_event_name": "PostToolUse", "session_id": a}
+        hook(_Stream(json.dumps(refreshing)), store)
         held = read_record(record_path(tree) or Path("/nonexistent")) or {}
         check("PostToolUse refreshes the payload session's lease", held.get("lease") != _stamp(t0),
               str(held))
-        hook(_Stream(json.dumps({"hook_event_name": "SessionEnd", "session_id": a,
-                                 "cwd": str(main)})), store)
+        ending: dict[str, str] = {"hook_event_name": "SessionEnd", "session_id": a,
+                                  "cwd": str(main)}
+        hook(_Stream(json.dumps(ending)), store)
         held = read_record(record_path(tree) or Path("/nonexistent")) or {}
         check("SessionEnd marks it ended", bool(held.get("ended")), str(held))
         check("a payload that does not parse is swallowed", hook(_Stream("{nope"), store) == 0)
