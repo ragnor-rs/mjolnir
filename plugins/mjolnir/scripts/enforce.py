@@ -8198,13 +8198,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # above is this arm's and no other's.
         this_module = sys.modules[__name__]
         kept_arm = create_change_guard
-        setattr(this_module, "create_change_guard", lambda _config, _command: {})
+
+        def no_arm(_config: Reading, _command: str) -> Block:
+            return {}
+
+        setattr(this_module, "create_change_guard", no_arm)
         try:
-            planted = filing_call(raw_create)
+            unarmed = filing_call(raw_create)
         finally:
             setattr(this_module, "create_change_guard", kept_arm)
         check("planted: with the arm removed, the raw create is no longer refused",
-              not denied(planted), reason(planted)[:200])
+              not denied(unarmed), reason(unarmed)[:200])
 
         out.append("")
         out.append("A merge made outside the finishing role's command is refused (§ 7):")

@@ -202,14 +202,15 @@ def _throttled(said: str) -> bool:
     return "rate limit" in said.lower()
 
 
-def _parsed(said: str) -> object:
+def _parsed(said: str) -> config.Value:
     try:
-        return config.as_value(json.loads(said or "null"))
+        loaded: object = json.loads(said or "null")
+        return config.as_value(loaded)
     except (json.JSONDecodeError, ValueError):
         return None
 
 
-def unstated(change: dict[str, object]) -> list[str]:
+def unstated(change: config.Block) -> list[str]:
     """Each field no step sets that the host reads as set on the change."""
     found: list[str] = []
     if change.get("milestone"):
@@ -236,13 +237,14 @@ def opened(args: _Arguments, base: str, run: Runner) -> dict[str, object]:
         # have opened the change before the call died.
         back, listed = run(["gh", "pr", "list", "--repo", slug, "--head", head, "--state",
                             "open", "--json", "number,url"], READ_TIMEOUT)
-        changes = _parsed(listed) if back == 0 else None
-        if not isinstance(changes, list):
+        parsed = _parsed(listed) if back == 0 else None
+        if not isinstance(parsed, list):
             report.update(opened=None, exit=UNREAD, read_back=(
                 "the host throttled the read; read it again after the host's reset, never at once"
                 if _throttled(listed) else
                 f"the host did not say whether a change is open on the head: {listed[-500:]}"))
             return report
+        changes = config.as_list(parsed)
         if not changes:
             report.update(opened=False, exit=NOT_OPENED,
                           read_back="no change is open on the head")
@@ -255,12 +257,13 @@ def opened(args: _Arguments, base: str, run: Runner) -> dict[str, object]:
         report["read_by_head"] = True
     back, viewed = run(["gh", "pr", "view", address, "--repo", slug, "--json", FIELDS],
                        READ_TIMEOUT)
-    change = _parsed(viewed) if back == 0 else None
-    if not isinstance(change, dict):
+    shown = _parsed(viewed) if back == 0 else None
+    if not isinstance(shown, dict):
         report.update(opened=None, exit=UNREAD, address=address, read_back=(
             "the host throttled the read; read it again after the host's reset, never at once"
             if _throttled(viewed) else f"the host's answer did not parse: {viewed[-500:]}"))
         return report
+    change = config.as_block(shown)
     differs = [f"{name}: {change.get(field)!r}, given {given!r}"
                for field, name, given in (("baseRefName", "base", base),
                                           ("headRefName", "head", head),
@@ -428,8 +431,9 @@ def self_test() -> int:
         args = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
                      "--body-file", str(Path(tmp) / "b.md"), "--repo-root", tmp,
                      "--source-root", tmp])
-        run, calls = host((1, "a client's own words"),
-                          (0, json.dumps([{"number": 7, "url": "https://example.test/p/pull/7"}])))
+        one_open: list[dict[str, object]] = [{"number": 7,
+                                               "url": "https://example.test/p/pull/7"}]
+        run, calls = host((1, "a client's own words"), (0, json.dumps(one_open)))
         report = opened(args, "release/x", run)
         check("a create that failed with a change open on the head reads as opened, not retried",
               report["exit"] == OPENED and report.get("read_by_head") is True
