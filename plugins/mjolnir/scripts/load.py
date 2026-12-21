@@ -4112,9 +4112,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
 
         taken_now = carrier.Status(True, "a" * 40, carrier.Holder(),
                                    carrier.Liveness(False, "no arm answered"), False)
-        inherited = {k: os.environ.get(k) for k in (holder.SESSION_ENV, "CLAUDE_PLUGIN_DATA")}
-        # Outside the clone: a later check holds that nothing changes a file of it.
-        os.environ["CLAUDE_PLUGIN_DATA"] = tempfile.mkdtemp()
+        inherited = os.environ.get(holder.SESSION_ENV)
         holder_kept: Optional[Path] = None
         try:
             holder_kept = holder.record(second, "session-x")
@@ -4125,18 +4123,17 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
             os.environ[holder.SESSION_ENV] = "session-x"
             check("⛔ and the recorded holder holds it with no process found in the copy",
                   _held_by(taken_now, second, None, False, nobody)[0] == THIS_SESSION)
-            holder.mark_ended("session-x")
+            holder.mark_ended("session-x", second)
             os.environ[holder.SESSION_ENV] = "session-y"
             ended = _held_by(taken_now, second, None, False, nobody)
             check("an ended holder reads ended, and the reading takes nothing over",
                   ended[0] == HOLDER_ENDED and holder.verdict_for_tree(
                       second, "session-y", take_over=False).kind == holder.ENDED, repr(ended))
         finally:
-            for name, value in inherited.items():
-                if value is None:
-                    os.environ.pop(name, None)
-                else:
-                    os.environ[name] = value
+            if inherited is None:
+                os.environ.pop(holder.SESSION_ENV, None)
+            else:
+                os.environ[holder.SESSION_ENV] = inherited
             if holder_kept is not None:
                 holder_kept.unlink(missing_ok=True)
         unsure = carrier.Status(

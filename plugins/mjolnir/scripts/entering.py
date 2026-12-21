@@ -26,6 +26,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -297,11 +298,18 @@ def holder_answer(payload: dict[str, object]) -> dict[str, object]:
     so an agent entering its parent's tree is the holder. A payload naming no session is refused
     on a tree whose claim names one: an unreadable identity is never the holder.
     """
-    path = _text(_block(payload.get("tool_input")).get("path"))
-    if not path or not Path(path).is_dir():
-        return {}
     import holder  # noqa: PLC0415 -- the one reader of the holder record
 
+    tool_input = _block(payload.get("tool_input"))
+    path = _text(tool_input.get("path"))
+    if not path:
+        # ⚠️ An entry by name is read as the tree that name would enter where one stands there:
+        # whether the harness enters an existing tree by name is unmeasured, and reading it costs
+        # nothing where it does not.
+        named = holder.tree_named(_text(payload.get("cwd")) or ".", _text(tool_input.get("name")))
+        path = str(named) if named else ""
+    if not path or not Path(path).is_dir():
+        return {}
     reading = holder.verdict_for_tree(path, holder.identity(payload, env={}))
     if reading.refused:
         return _deny(f"Entering {path} is refused. {reading.line()} Only the session holding a "
@@ -320,11 +328,13 @@ def guard_answer(payload: dict[str, object], home: Path | None = None) -> dict[s
     dispatched agent with a shell is running."""
     if payload.get("tool_name") != ENTERING_TOOL:
         return {}
-    held = holder_answer(payload)
-    if _block(held.get("hookSpecificOutput")).get("permissionDecision") == "deny":
-        return held
+    # ⛔ The agents first: the holder's reading may take an ended claim over, which is a write, and
+    # an entry the agents' reading then refuses would leave this session holding a claim it was
+    # never told it took.
     agents = _agents_answer(payload, home)
-    return agents or held
+    if agents:
+        return agents
+    return holder_answer(payload)
 
 
 def _agents_answer(payload: dict[str, object], home: Path | None = None) -> dict[str, object]:
@@ -576,46 +586,61 @@ def self_test() -> int:
     print("\nEntering a claimed tree, by the session holding the claim and by another:")
     import holder  # noqa: PLC0415 -- the suite's
 
-    stored = os.environ.get("CLAUDE_PLUGIN_DATA")
     with tempfile.TemporaryDirectory() as scratch:
-        os.environ["CLAUDE_PLUGIN_DATA"] = str(Path(scratch) / "data")
-        try:
-            _, tree = holder.plant_repository(Path(scratch))
-            holder.record(tree, "session-a")
+        main, tree = holder.plant_repository(Path(scratch))
+        holder.record(tree, "session-a")
+        quiet = Path(scratch) / "quiet.jsonl"
+        quiet.write_text("", encoding="utf-8")
+        busy = Path(scratch) / "busy.jsonl"
+        busy.write_text("\n".join([
+            _use("toolu_a", "Agent", {"description": "QA staging pages",
+                                      "subagent_type": "general-purpose", "prompt": "p"}),
+            _launch("toolu_a", "a1")]) + "\n", encoding="utf-8")
 
-            def enter(session: str | None) -> dict[str, object]:
-                payload: dict[str, object] = {"tool_name": ENTERING_TOOL,
-                                              "tool_input": {"path": str(tree)}}
-                if session is not None:
-                    payload["session_id"] = session
-                return holder_answer(payload)
+        def enter(session: str | None, **tool_input: str) -> dict[str, object]:
+            payload: dict[str, object] = {"tool_name": ENTERING_TOOL, "cwd": str(main),
+                                          "tool_input": tool_input or {"path": str(tree)}}
+            if session is not None:
+                payload["session_id"] = session
+            return holder_answer(payload)
 
-            def denied(result: dict[str, object]) -> bool:
-                return _block(result.get("hookSpecificOutput")).get("permissionDecision") == "deny"
+        def whole(session: str, transcript: Path) -> dict[str, object]:
+            return guard_answer({"tool_name": ENTERING_TOOL, "session_id": session,
+                                 "cwd": str(main), "transcript_path": str(transcript),
+                                 "tool_input": {"path": str(tree)}}, home=Path(scratch))
 
-            refused_b = enter("session-b")
-            check("another session's entry into the tree session A holds is refused",
-                  denied(refused_b), json.dumps(refused_b))
-            check("and the refusal names another session and the tree",
-                  "another session" in json.dumps(refused_b) and str(tree) in
-                  json.dumps(refused_b), json.dumps(refused_b))
-            check("session A's own entry passes", enter("session-a") == {})
-            check("a payload naming no session is refused (never read as the holder)",
-                  denied(enter(None)))
-            check("the whole guard refuses B too, before reading any transcript",
-                  denied(guard_answer({"tool_name": ENTERING_TOOL, "session_id": "session-b",
-                                       "tool_input": {"path": str(tree)}})))
-            holder.mark_ended("session-a")
-            taken = enter("session-b")
-            check("once A ended, B's entry takes the claim over and says so in context",
-                  not denied(taken) and holder.TOOK_OVER in json.dumps(taken)
-                  and "additionalContext" in json.dumps(taken), json.dumps(taken))
-            check("after which A is the one refused", denied(enter("session-a")))
-        finally:
-            if stored is None:
-                os.environ.pop("CLAUDE_PLUGIN_DATA", None)
-            else:
-                os.environ["CLAUDE_PLUGIN_DATA"] = stored
+        def denied(result: dict[str, object]) -> bool:
+            return _block(result.get("hookSpecificOutput")).get("permissionDecision") == "deny"
+
+        refused_b = enter("session-b")
+        check("another session's entry into the tree session A holds is refused",
+              denied(refused_b), json.dumps(refused_b))
+        check("and the refusal names another session and the tree",
+              "another session" in json.dumps(refused_b) and str(tree) in
+              json.dumps(refused_b), json.dumps(refused_b))
+        check("session A's own entry passes", enter("session-a") == {})
+        check("a payload naming no session is refused (never read as the holder)",
+              denied(enter(None)))
+        refused_whole = whole("session-b", quiet)
+        check("the whole guard, with no agent running, refuses B on the holder",
+              denied(refused_whole) and "another session" in json.dumps(refused_whole),
+              json.dumps(refused_whole))
+        named = main / ".claude" / "worktrees" / "9-y"
+        subprocess.run(["git", "-C", str(main), "worktree", "add", "-q", str(named), "-b",
+                        "feature/9-y"], capture_output=True, check=False)
+        holder.record(named, "session-a")
+        check("an entry naming the tree by name rather than path is read against its holder",
+              denied(enter("session-b", name="9-y")))
+        holder.mark_ended("session-a", str(main))
+        blocked = whole("session-b", busy)
+        record = holder.read_record(holder.record_path(tree) or Path("/x")) or {}
+        check("⛔ an entry the agents' reading refuses takes nothing over, even from an ended "
+              "holder", denied(blocked) and record.get("session") == "session-a", str(record))
+        taken = enter("session-b")
+        check("once A ended, B's entry takes the claim over and says so in context",
+              not denied(taken) and holder.TOOK_OVER in json.dumps(taken)
+              and "additionalContext" in json.dumps(taken), json.dumps(taken))
+        check("after which A is the one refused", denied(enter("session-a")))
 
     print("\nThe carrier and the surface:")
     check("hooks.json registers `entering.py guard` on PreToolUse matched on the entering tool",

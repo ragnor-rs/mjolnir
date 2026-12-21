@@ -2155,26 +2155,18 @@ def _goal_suite() -> int:
     tree = planted / "two-sessions" / "tree"
     subprocess.run(["git", "-C", root, "worktree", "add", "-q", str(tree), "-b",
                     "feature/7-held"], check=True, capture_output=True)
-    stored = os.environ.get("CLAUDE_PLUGIN_DATA")
-    os.environ["CLAUDE_PLUGIN_DATA"] = str(planted / "two-sessions" / "data")
-    try:
-        holder.record(tree, "session-a")
-        theirs = goal_reading(str(tree), person=lambda _item: None, session="session-b")
-        check("⛔ a stop by a session not holding the claim counts no return and hands nothing back",
-              "block" not in theirs and iterations(path) in (None, 0)
-              and "does not hold its claim" in _text(theirs.get("report")),
-              (theirs, iterations(path)))
-        mine = goal_reading(str(tree), person=lambda _item: None, session="session-a")
-        check("and the holder's own stop counts its return, as one",
-              mine.get("block") is True and iterations(path) == 1, (mine, iterations(path)))
-        goal_reading(str(tree), person=lambda _item: None, session="session-b")
-        check("after which the other session's stop still leaves the holder's count where it is",
-              iterations(path) == 1, iterations(path))
-    finally:
-        if stored is None:
-            os.environ.pop("CLAUDE_PLUGIN_DATA", None)
-        else:
-            os.environ["CLAUDE_PLUGIN_DATA"] = stored
+    holder.record(tree, "session-a")
+    theirs = goal_reading(str(tree), person=lambda _item: None, session="session-b")
+    check("⛔ a stop by a session not holding the claim counts no return and hands nothing back",
+          "block" not in theirs and iterations(path) in (None, 0)
+          and "does not hold its claim" in _text(theirs.get("report")),
+          (theirs, iterations(path)))
+    mine = goal_reading(str(tree), person=lambda _item: None, session="session-a")
+    check("and the holder's own stop counts its return, as one",
+          mine.get("block") is True and iterations(path) == 1, (mine, iterations(path)))
+    goal_reading(str(tree), person=lambda _item: None, session="session-b")
+    check("after which the other session's stop still leaves the holder's count where it is",
+          iterations(path) == 1, iterations(path))
 
     print("\nAsserting a stop over agents the session dispatched spends no return:")
     import entering  # noqa: PLC0415 -- the path is set at the top of this suite

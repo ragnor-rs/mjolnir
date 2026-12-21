@@ -4316,17 +4316,8 @@ def _hold_session_holder(suite: Suite) -> None:
     print("\ntwo sessions in one checkout, and the session holding a claim:")
     a, b = "session-a-816", "session-b-816"
     branch = "feature/81-shared"
-    stored = os.environ.get("CLAUDE_PLUGIN_DATA")
     with tempfile.TemporaryDirectory() as tmp:
-        # The per-session index goes under the scratch directory, never this machine's own store.
-        os.environ["CLAUDE_PLUGIN_DATA"] = str(Path(tmp) / "data")
-        try:
-            _hold_session_holder_in(suite, tmp, a, b, branch)
-        finally:
-            if stored is None:
-                os.environ.pop("CLAUDE_PLUGIN_DATA", None)
-            else:
-                os.environ["CLAUDE_PLUGIN_DATA"] = stored
+        _hold_session_holder_in(suite, tmp, a, b, branch)
 
 
 def _hold_session_holder_in(suite: Suite, tmp: str, a: str, b: str, branch: str) -> None:
@@ -4370,23 +4361,27 @@ def _hold_session_holder_in(suite: Suite, tmp: str, a: str, b: str, branch: str)
     # Bullet 6: the holder works in its tree through `cd` alone, so no process stands in it
     # -- this suite's own process included, its cwd being elsewhere.
     sha = remote_ref_sha(one, "origin", branch) or ""
-    holder.refresh(a)
+    holder.refresh(a, one)
     unleased = read_liveness(one, "origin", branch, "main", sha, lease_arm=False)
     suite.ok("with the lease arm planted away a holder outside its tree reads not live "
              "(so the lease is what sees it)", not unleased.live, unleased.reason)
     leased = read_liveness(one, "origin", branch, "main", sha)
     suite.ok("⛔ with it, the holder whose lease is fresh reads live",
              leased.live and "refreshed its lease" in leased.reason, leased.reason)
-    refused_again = False
+    refused_again = ""
     try:
         take(one, branch, str(Path(tmp) / "81-shared-c"), session=b)
-    except ClaimError:
-        refused_again = True
-    suite.ok("⛔ and a second take on it is refused", refused_again)
+    except ClaimError as exc:
+        refused_again = str(exc)
+    suite.ok("⛔ and a second take on it is refused, reading the holder live off its lease rather "
+             "than as an orphan to ask about",
+             refused_again.startswith("refused") and "refreshed its lease" in refused_again
+             and "orphaned-candidate" not in refused_again, refused_again)
 
-    # Bullet 2: two bare starts one second apart, each walking the same ordered candidates
-    # under the auto-picked rule -- a refusal moves to the next candidate, and nothing
-    # compares a ref's or a tree's times with the session's own calls.
+    # Bullet 2: two bare starts one second apart, each walking the same ordered candidates.
+    # ⛔ The loser moves on only where the refusal itself says the claim is another session's;
+    # a refusal leaving that open is read the way the measured session read it -- as possibly its
+    # own, the item kept -- so the check reddens with the wording gone.
     def start(session: str, candidates: list[str]) -> tuple[str, str]:
         for item in candidates:
             leaf = f"{item}-cand"
@@ -4394,8 +4389,10 @@ def _hold_session_holder_in(suite: Suite, tmp: str, a: str, b: str, branch: str)
                 take(one, f"feature/{leaf}", str(Path(tmp) / f"{leaf}-{session}"),
                      session=session)
                 return item, str(Path(tmp) / f"{leaf}-{session}")
-            except ClaimError:
-                continue
+            except ClaimError as exc:
+                if "taken by another session" in str(exc):
+                    continue
+                return item, ""
         return "", ""
 
     won = start(a, ["91", "92"])
