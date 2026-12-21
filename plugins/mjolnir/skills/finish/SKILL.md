@@ -224,13 +224,17 @@ when this pass reaches the merge, before the sixth below.
 6. **That the evidence the person is shown is the evidence at this head**, by
    [`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
    Write the body as the host holds it to a file, and hand over the head commit the host reports,
-   whole:
+   whole, and the change's address:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <the item> --body <the body file> \
-     --head <the change's head commit> --root <work-root>
+     --head <the change's head commit> --change <owner>/<repo>#<number> --root <work-root>
    ```
 
+   It reads the change on the host too, and withdraws on every done check a person answers
+   before `merged` that has no passing answer at the head, and on a configured try-it target's run
+   missing there, by
+   [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
    ⛔ **Only an exit of 0 lets the ask be put.** Read
    [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 

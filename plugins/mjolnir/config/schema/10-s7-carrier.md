@@ -547,12 +547,29 @@ verdict, a record naming no commit, and one given at an earlier head after a pus
 ⛔ **The guard refuses such a merge naming the check, whatever the merge ask's record says** — an
 `approved` ask and a policy's record included. Under `unrecorded_merge: prompt` it is refused rather
 than put to the person: the prompt asks about the merge, and an answer to it is no answer to the
-check. A done list carrying no such check before `merged` changes nothing here.
+check. A done list carrying no such check before `merged` changes nothing here. ⛔ The refusal names
+every check that does not pass, each with the command that records its answer, never the first
+alone.
+
+⛔ **Where `try_it.target` names a target and `human_verification` is such a check, the run is held
+with it**: the merge is refused until a run of the change is written on it at the head being merged,
+whatever is recorded for the check. The run is read off the marker
+[§ 53's carrier](56-s53-the-running-change-a-persons.md#the-try-it-carrier-and-what-it-holds) writes
+as its comment's first line, so a note written by hand is no run. `approval_covers: content` widens
+it as it widens the check's. The refusal names the run first, with the carrier's `start` and
+`check` commands. An answer to the check recorded before the run was written is refused too, since
+§ 53 puts the check once the run is on the change. A project stating no target, or no such check,
+is held to nothing more: the run is what that check is handed with, and nothing else stands one
+up, so holding it without the check would refuse every merge.
 
 ⛔ **The finishing role puts the merge ask only once every such check is recorded as passing, and
 never in the same question group as one of them.** An ask offering the merge beside an unanswered
 verification lets one answer stand for both. The enforcement suite holds the shipped skills to this
-by reddening on a sentence that puts the two in one question.
+by reddening on a sentence that puts the two in one question. The ask's own carrier,
+[`qa.py ask --change`](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
+reads the change on the host through the guard's own reading and withdraws the ask on every reason
+this section names, so the check left unput is caught before the ask is put rather than at the
+merge. A host that does not answer is no pass there either.
 
 ### A merge put to the person at the prompt, and the record it leaves
 
