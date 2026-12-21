@@ -188,9 +188,9 @@ not remove the ledger, and a reboot between the QA pass and the merge does not e
 never committed, because a ledger committed into the tree it describes would move the head it is
 bound to.
 
-⚠️ The count is exactly as durable as the clone. It names no variable and reads no configured
-directory, so every window of one clone finds the same ledger; one written under § 11's `dir` by an
-earlier version is moved there the first time the store is resolved. A clone removed and cloned
+⚠️ The count is exactly as durable as the clone. Where it is kept is not read off a variable or a
+configured directory, so every window of one clone finds the same ledger; § 11's `dir` is read
+only to move what an earlier version left there, by § 11. A clone removed and cloned
 again finds no ledger, and `read` reports none kept rather than an empty one; an `init` there opens
 a second ledger counting from zero. A second clone of the same remote is a second repository here.
 

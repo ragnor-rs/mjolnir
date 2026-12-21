@@ -235,7 +235,10 @@ a save keeps there. Four properties decide it, each one a way `dir` failed:
 
 It is read whatever `carrier` states, `none` included, since nothing else holds the count a goal
 has spent. What an earlier version kept under `dir` is moved into it the first time it is resolved,
-under an exclusive lock, an entry already in the record store kept over its old copy; a `dir` that
+under an exclusive lock and under the lock each record's writers take, and ⛔ **nothing is deleted
+on a guess**: an entry at both places is merged where both are directories, dropped where the bytes
+are the same, and otherwise the copy written later keeps the name and the other is kept beside it,
+since a session still on an earlier version may write the old copy after the move. A `dir` that
 cannot be resolved moves nothing and refuses nothing.
 
 A save artifact is neither a run record nor such a record: the compaction snapshot of

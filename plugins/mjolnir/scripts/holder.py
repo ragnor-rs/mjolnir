@@ -853,9 +853,11 @@ def self_test() -> int:
         scratch = Path(raw)
         main, tree = plant_repository(scratch)
         a, b = "session-a-0001", "session-b-0002"
-        # Now, never a fixed date: `require` reads the clock itself, so a lease planted at a fixed
-        # moment reads stale once that moment is a lease old, and the suite reddens on the date.
-        t0 = datetime.now(timezone.utc).replace(microsecond=0)
+        # Read off the clock, never a fixed date: `require` reads the clock itself, so a lease
+        # planted at a fixed moment reads stale once that moment is a lease old, and the suite
+        # reddens on the date. Five minutes back, well inside the lease, so a refresh the hook
+        # writes is a later stamp than the one planted, whichever second the suite runs in.
+        t0 = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=5)
 
         print("Identity:")
         check("the payload's session_id comes first",
