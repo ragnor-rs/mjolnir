@@ -300,6 +300,7 @@ def _run_record(
     created_at: str = "2026-03-04T10:00:00Z",
     conclusion: str | None = PASSED,
     run_attempt: int = 1,
+    event: str = "pull_request",
 ) -> config.Block:
     """A run record as the host answers one, each member a keyword of its own.
 
@@ -314,6 +315,7 @@ def _run_record(
         "created_at": created_at,
         "conclusion": conclusion,
         "run_attempt": run_attempt,
+        "event": event,
     }
 
 
@@ -1101,19 +1103,19 @@ def self_test() -> int:
             refused(lambda: here.invoke("conclusion", "  ")) == f"{operations}.conclusion",
         )
 
-        # --- supersession, read only where a group is stated ----------------
+        # --- supersession: any event where a group is stated, else the same event
 
         # ⚠️ No `host.runner` at all: § 2 states that as no run of this project's
-        # retiring another, so nothing is looked up. ⛔ Asserted on the **call**
-        # and not only on the reading: a lookup made and discarded would be this
-        # module asking a question the project already answered.
+        # retiring one of another event, and a green run sends nobody to a fix, so
+        # nothing is looked up. ⛔ Asserted on the **call** and not only on the
+        # reading: a lookup made and discarded spends the request budget for nothing.
         no_group = _Host(_answers({
-            f"actions/runs/{A_RUN}": _run_record(conclusion="cancelled"),
+            f"actions/runs/{A_RUN}": _run_record(conclusion=PASSED),
             f"actions/runs/{A_RUN}/jobs": _jobs([_step(PASSED)]),
         }))
         _port(no_group, {"host.runner": None}).invoke("conclusion", A_RUN)
         check(
-            "with no supersession group stated, no successor is looked up",
+            "with no supersession group stated, no successor is looked up for a green run",
             not any("actions/workflows/" in asked for asked in no_group.asked),
             f"asked {no_group.asked!r}",
         )
@@ -1561,18 +1563,46 @@ def self_test() -> int:
             and answer(later_page)["read_instead"] == A_SUCCESSOR,
             f"read {answer(later_page)!r}",
         )
-        # ⛔ A runner block stating no group looks nothing up either, which is the
-        # arm between *no block* and *a group*: § 2 makes the omission of
-        # `supersedes` the statement that no run of this project's retires another.
+        # ⛔ A runner block stating no group looks nothing up for a run that passed,
+        # which is the arm between *no block* and *a group*: § 2 makes the omission
+        # of `supersedes` the statement that no run retires one of another event,
+        # and a green reading sends nobody to a fix.
         ungrouped = _Host(_answers({
-            f"actions/runs/{A_RUN}": _run_record(conclusion=CANCELLED),
+            f"actions/runs/{A_RUN}": _run_record(conclusion=PASSED),
         }))
         _port(ungrouped, _runner(supersedes=None)).invoke("conclusion", A_RUN)
         check(
-            "a runner stated with no supersession group looks up no successor",
+            "a runner stated with no supersession group looks up no successor for a green run",
             position(ungrouped.asked, "actions/workflows/") < 0,
             f"asked {ungrouped.asked!r}",
         )
+        # ⛔ With no group, a newer run of the same event retires a failed one -- a body
+        # edit running a workflow again on an unmoved head -- and one of another
+        # event does not.
+        for label, event, retired in (
+                ("with no group, a newer run of the same event retires a failed one",
+                 "pull_request", True),
+                ("with no group, a newer run of another event retires nothing",
+                 "push", False)):
+            rerun = _port(
+                _Host(_answers({
+                    f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
+                    WORKFLOW_RUNS: {"workflow_runs": [
+                        _run_record(conclusion="failure"),
+                        _run_record(id=int(A_SUCCESSOR), created_at="2026-03-04T11:00:00Z",
+                                    event=event),
+                    ]},
+                })),
+                _runner(supersedes=None),
+            ).invoke("conclusion", A_RUN)
+            read_rerun = answer(rerun)
+            check(
+                label,
+                (read_rerun["reading"] == host_checks.SUPERSEDED
+                 and read_rerun["read_instead"] == A_SUCCESSOR) if retired
+                else read_rerun["reading"] != host_checks.SUPERSEDED,
+                f"read {read_rerun!r}",
+            )
 
         # --- what writes, read off the call and not off a keyword ------------
         #
@@ -1645,6 +1675,29 @@ def self_test() -> int:
         clock = _Clock()
         implementation.CLOCK = clock
         implementation.PAUSE = clock.pause
+        # ⛔ With no group stated, a failed run a newer run of the same workflow and
+        # event re-answered on the same commit reads superseded, never failed; one
+        # of another event still reads failed.
+        red: list[config.Block] = [{"status": "COMPLETED", "conclusion": "FAILURE"}]
+        for label, event, retired in (
+                ("settle reads a failed run re-answered by the same event as superseded",
+                 "pull_request", True),
+                ("settle reads a failed run beside another event's newer run as failed",
+                 "push", False)):
+            rerun_listing = _listing(
+                _suite(A_RUN, A_WORKFLOW, conclusion="FAILURE", steps=red),
+                _suite(A_SUCCESSOR, A_WORKFLOW, created_at="2026-03-04T11:00:00Z",
+                       event=event),
+                _suite(SECOND_RUN, SECOND_WORKFLOW))
+            rerun_answer = answer(_port(_Host(_settling(rerun_listing)), TWO_REACHING).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+            first = [run for run in _as_list(rerun_answer.get("runs"))
+                     if _member(run, "run") == A_RUN]
+            check(
+                label,
+                bool(first) and (_member(first[0], "reading") == host_checks.SUPERSEDED) is retired,
+                f"answered {rerun_answer!r}",
+            )
         both = _listing(_suite(A_RUN, A_WORKFLOW), _suite(SECOND_RUN, SECOND_WORKFLOW))
         host = _Host(_settling(both))
         settled = answer(_port(host, TWO_REACHING).invoke("settle", A_COMMIT, A_CHANGE))
