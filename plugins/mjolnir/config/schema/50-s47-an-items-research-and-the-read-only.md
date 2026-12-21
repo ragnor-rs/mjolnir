@@ -86,7 +86,10 @@ reads, the commands whose writes land in § 11's store or § 59's note and nowhe
 `research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
 `practices.py record` is not one, since the project's record is in the tree. It also admits
 `boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
-is sent them, which reads the file, prints a verdict and writes nothing. The planner holds no
+is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form only:
+`--file` with a value, `--surface 'a web search'` and a bare `--no-project`, each once and spelled
+whole. The same check aimed at any other surface, or carrying any other flag or an abbreviation
+the parser would accept, is refused. The planner holds no
 tool that writes a file, so a document reaches those carriers through `research.py draft`, which
 takes the text as one argument and keeps it under the item's directory. ⛔ Its arguments may carry
 any character inside single quotes, where the shell keeps every character literal, and the hook
