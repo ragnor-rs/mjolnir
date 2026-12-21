@@ -548,6 +548,68 @@ outcome, whether it was required, and which of them hold the advance. An outcome
 above is refused rather than read, since a word the carrier did not recognise and a check that
 passed must not come out alike.
 
+### Several targets in one run, and the one advance they share
+
+One release may go to several targets, and an item's status may follow one of them while the
+others carry the same work: target A stating `advances: deployed`, target B `advances: none`. Taken
+as two runs, the first advances the batch once A is verified, while B may still be building, and
+the deploy writer may not step an item back. **So an invocation may name several targets, and they
+are one run**: taken in the order named, and the batch advanced once, after the last.
+
+⛔ **Each target is taken as a run of one takes it**: preflighted, asked for its own go, its own
+live data step performed under § 35, invoked and verified. A target reads its own preflight
+immediately before its own go, since a command an earlier target ran may have changed the tree.
+What is new is only where the advance falls.
+
+**Every name is resolved before anything is asked or run.** A name the list does not carry, a
+target `not_implemented`, a name given twice and a refusal a run of one would make are each refused
+ahead of the first go, the refusal naming its target: a refusal after the first deploy is a
+release half made. A choice reaches every target of the run that declares it, written
+`<choice>=<value>`, or one target, written `<target>.<choice>=<value>`; a choice no target of the
+run declares, and a scoped one naming a target outside the run, are refused. The grouping value
+reaches every target of the run naming a grouping, and one handed where none does is refused.
+
+**Each target comes out of the run with one outcome, and only one releases the advance:**
+
+| outcome | what it means | releases the advance |
+|---|---|---|
+| `verified` | its delivery was read, its run ended, no check it reported is still `running`, its own `--advance-for` verdict holds nothing and no tree condition holding the advance is unmet | yes |
+| `held` | its own `--advance-for` verdict, or a tree condition holding the advance, holds | no |
+| `running` | a check, or the run put in the background, has not finished | no |
+| `unverified` | no log was read for it, or its run was lost | no |
+| `failed` | the invocation failed | no |
+| `declined` | its go was declined | no |
+| `unanswered` | its go went unanswered | no |
+| `stopped` | it stopped before its go | no |
+| `handed_over` | it is reached `by_hand`, so nothing was deployed or verified here | no |
+| `unread` | no outcome was handed for it — the reading of a target missing from the verdict | no |
+
+⛔ **No item moves until every target of the run is `verified`.** A target that holds holds the
+advance of the whole batch, and the role names it with its outcome. A target that fails, is
+declined or stops does not end the run: the next target is still taken, and its go shows the batch
+already held.
+
+⚠️ **A target stating `advances: none` contributes no move and still holds.** Its own
+`--advance-for` verdict cannot carry that: `advance_requires` is refused beside `none`, so such a
+target always takes the default, under which a still-running check holds nothing. The outcome above
+is the run's own reading and does not rest on that verdict alone.
+
+The batch is what the advancing targets assemble, and each advances by its own `advances`, in the
+order named, under [`What an advance requires`](#what-an-advance-requires-and-what-holds-it) and
+the advance's own rules unchanged. An item an `after` step of any target of the run is holding is
+not advanced. The grouping's mark follows the one advance, under
+[`Publishing a grouping`](#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)'s
+rules for each target that publishes.
+
+A single name is the run of one, and nothing here changes it. Nothing records a held run across
+sessions: a batch held because a later target was still running is advanced by a later run naming
+the targets again, as a held advance of one target is today.
+
+The plan and the verdict are a carrier's and not the role's: `deploy_targets.py plan` resolves the
+names, the routed choices and the grouping value, and `deploy_targets.py verdict` takes one outcome
+per target and answers whether the batch advances, every holding target named. An outcome outside
+the table is refused rather than read.
+
 ### What runs after a verified deploy, and what a failed step leaves standing
 
 ⛔ **A target may state the steps it runs once its verification is clean, and `after_verified`

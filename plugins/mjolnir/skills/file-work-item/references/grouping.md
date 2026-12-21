@@ -1,6 +1,7 @@
 # File a work item: the grouping
 
-Contents: what each answer of `--grouping-default` other than the refusal makes this role do.
+Contents: what each answer of `--grouping-default` other than the refusal makes this role do, and
+where the value goes in `create_item`.
 
 - **`--from-value` is the value handed or already on the item**, never one worked out — a map
   from the tier is not a licence to rank the work.
@@ -14,7 +15,7 @@ Contents: what each answer of `--grouping-default` other than the refusal makes 
     [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
   ```
 
-  `position` back ⇒ its `value` goes into the grouping's field in `create_item`'s own fields, and
+  `position` back ⇒ its `value` goes into the grouping's place in `create_item` (below), and
   the report names the rule and any `fallback` the answer carries. `none_open` ⇒ nothing is filed,
   and the reply says a grouping has to be created first. `ask` ⇒ asked for as below, with every
   open grouping the answer lists.
@@ -27,7 +28,12 @@ Contents: what each answer of `--grouping-default` other than the refusal makes 
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --current-of [<the grouping's name>]
   ```
 
-  One open value ⇒ its `value` goes into the grouping's field in `create_item`'s own fields, and
+  One open value ⇒ its `value` goes into the grouping's place in `create_item` (below), and
   the report names it by its `name`. None or several ⇒ the answer's `ask` says why, and the
   grouping is **asked for** with every open value listed by name; ⛔ never the first one. A
   capability that is absent takes its stated fallback, and the grouping is asked for the same way.
+
+**The grouping's place in `create_item`**: where the grouping is a milestone, the port's
+`--grouping-value "<the value>"` beside `--invoke create_item`, which the port requires where every
+grouping the project carries is a milestone and refuses where none is; otherwise the grouping's
+field in the create's own fields.

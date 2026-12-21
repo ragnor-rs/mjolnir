@@ -889,6 +889,31 @@ def self_test() -> int:
             f"reported {where!r}",
         )
 
+    # ⛔ A filing naming its grouping places the milestone in the create itself, by
+    # title, and a value this repository holds no milestone for is refused before
+    # anything is filed -- never an item created and left in no grouping (§ 3).
+    def creates(host: _Host) -> list[list[str]]:
+        return [args for args in host.sent if args[:2] == ["issue", "create"]]
+
+    placing = _with_milestones(HELD)
+    placing.answers["issue create"] = f"https://example.invalid/{A_REPO}/issues/{BLOCKED}"
+    with_host(placing, lambda: under_test.create_item(
+        "a title", "a body", grouping_value=A_RELEASE))
+    check(
+        "a filing naming its grouping places the milestone in the create, by title",
+        len(creates(placing)) == 1 and creates(placing)[0][-2:] == ["--milestone", A_RELEASE],
+        f"sent {creates(placing)!r}",
+    )
+    filing_unheld = _with_milestones(HELD)
+    filing_unheld.answers["issue create"] = f"https://example.invalid/{A_REPO}/issues/{BLOCKED}"
+    filing_where = with_host(filing_unheld, lambda: refused(lambda: under_test.create_item(
+        "a title", "a body", grouping_value="no such release")))
+    check(
+        "a grouping value no milestone answers to is refused, nothing filed",
+        filing_where is not None and not creates(filing_unheld),
+        f"refused on {filing_where!r} after {filing_unheld.sent!r}",
+    )
+
     # ⛔ The listing is asked across **both** states, which is this host's own
     # trap: it defaults to the open ones, so a release already marked would come
     # back absent and read as *no such milestone* rather than as already closed.

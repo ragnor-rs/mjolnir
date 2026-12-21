@@ -3036,6 +3036,69 @@ def placed(position: str, reading: dict[str, object]) -> dict[str, object]:
             "fallback": fallback, "report": report}
 
 
+FILED_INTO = "grouping_value"
+FILING_GROUPING_CITATION = "§ 3 → The operations, and what an absent capability does; § 4.8"
+
+
+def filing_grouping_refusal(
+    requires: bool, admits: bool, places_at_creation: bool, value: str | None
+) -> str | None:
+    """Why a `create_item` filing is refused for the grouping it names, or None.
+
+    `requires` is every grouping the project carries being a milestone, so the one
+    a filing resolved is one; `admits` is any of them being one.
+
+    ⛔ **A filing names its milestone where every grouping is one and the tracker
+    places it at creation.** An item created with none is on the tracker and in no
+    set, and nothing after the create reads that it was skipped -- the filing role
+    reads the value first (`config.py --grouping-default`), and a create made
+    through the port from anywhere else is held to the same answer. ⚠️ Where a
+    milestone sits beside another grouping, the port cannot tell which one the
+    filing resolved, so naming none is admitted there. ⚠️ A tracker whose create
+    takes no grouping places it through its own fields, and is not refused here.
+    """
+    if value is None:
+        if requires and places_at_creation:
+            return (
+                "this project plans its items into a milestone and the tracker places it at "
+                "creation, so a filing names it with `--grouping-value`; the filing role reads "
+                f"it with `config.py --grouping-default` first ({FILING_GROUPING_CITATION})"
+            )
+        return None
+    if not admits:
+        return (
+            f"`--grouping-value {value}` names a milestone, and this project plans its items "
+            f"into none ({FILING_GROUPING_CITATION})"
+        )
+    if not places_at_creation:
+        return (
+            f"`--grouping-value {value}` is placed at creation, and this tracker's create takes "
+            f"no grouping; it goes in the create's own fields ({FILING_GROUPING_CITATION})"
+        )
+    return None
+
+
+def filing_grouping(groupings: dict[str, config.Block], create: object) -> tuple[bool, bool, bool]:
+    """`filing_grouping_refusal`'s three readings: every grouping a milestone, any of
+    them one, and whether this tracker's create takes the value it places."""
+    milestones = [
+        config.as_block(block).get("carrier") == "native_milestone"
+        for block in groupings.values()
+    ]
+    places = callable(create) and FILED_INTO in inspect.signature(create).parameters
+    return bool(milestones) and all(milestones), any(milestones), places
+
+
+def _filing_grouping(answering: "Port") -> tuple[bool, bool, bool]:
+    """The readings for the port being invoked."""
+    adapter = answering.adapter
+    create = (
+        adapter.operations["create_item"]
+        if adapter is not None and adapter.implements("create_item") else None
+    )
+    return filing_grouping(answering.config.groupings, create)
+
+
 def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict[str, object]:
     """What performing one operation comes back as, for a role to read.
 
@@ -3942,6 +4005,62 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 "labels" in parameters and _takes_a_list(parameters["labels"]),
                 f"its parameters are {list(parameters)!r}",
             )
+    # ⛔ The parameter `_filing_grouping` reads is one some installed create takes, so
+    # renaming it in an implementation reddens here rather than turning the refusal off.
+    # No kind is named: this file names nothing behind the port.
+    filing_creates = [
+        filer
+        for _, implementation in sorted(load_adapters(spec).items())
+        if callable(filer := implementation.operations.get("create_item"))
+    ]
+    if filing_creates:
+        # Only a port whose implementations file anything has a create to read.
+        check(
+            f"some installed `create_item` takes `{FILED_INTO}`, which the filing reading "
+            "keys on",
+            any(FILED_INTO in inspect.signature(filer).parameters for filer in filing_creates),
+            "no installed create takes it",
+        )
+
+    def filing_create(
+        title: str, body: str, labels: list[str] | None = None, *,
+        grouping_value: str | None = None,
+    ) -> None:
+        return None
+
+    def filing_create_bare(title: str, body: str, labels: list[str] | None = None) -> None:
+        return None
+
+    filing_milestone_only: dict[str, config.Block] = {"release": {"carrier": "native_milestone"}}
+    filing_beside: dict[str, config.Block] = {
+        "release": {"carrier": "native_milestone"}, "sprint": {"carrier": "field"},
+    }
+    filing_elsewhere: dict[str, config.Block] = {"sprint": {"carrier": "field"}}
+    for filing_label, filing_readings, filing_value, filing_wanted in (
+        ("a filing naming no milestone, every grouping one, is refused",
+         filing_grouping(filing_milestone_only, filing_create), None, True),
+        ("a filing naming its milestone is admitted",
+         filing_grouping(filing_milestone_only, filing_create), "0.2.0", False),
+        ("a filing naming none beside another grouping is admitted",
+         filing_grouping(filing_beside, filing_create), None, False),
+        ("a milestone named beside another grouping is admitted",
+         filing_grouping(filing_beside, filing_create), "0.2.0", False),
+        ("a filing naming none with no milestone grouping is admitted",
+         filing_grouping(filing_elsewhere, filing_create), None, False),
+        ("a milestone named with no milestone grouping is refused",
+         filing_grouping(filing_elsewhere, filing_create), "0.2.0", True),
+        ("a filing naming none where the create takes no value is admitted",
+         filing_grouping(filing_milestone_only, filing_create_bare), None, False),
+        ("a milestone named where the create takes no value is refused",
+         filing_grouping(filing_milestone_only, filing_create_bare), "0.2.0", True),
+        ("a filing naming none with no grouping carried is admitted",
+         filing_grouping({}, filing_create), None, False),
+    ):
+        filing_answer = filing_grouping_refusal(*filing_readings, filing_value)
+        check(
+            filing_label, (filing_answer is not None) == filing_wanted,
+            f"read {filing_readings!r}: {filing_answer!r}",
+        )
     # The capability is still declared: a failure is not an absence, so the query
     # must keep answering yes. Reading it the other way would have a role give up
     # on an operation its tracker has because one call timed out.
@@ -6329,6 +6448,13 @@ def main(argv: list[str]) -> int:
         "no type refuses it",
     )
     parser.add_argument(
+        "--grouping-value",
+        metavar="VALUE",
+        help="the § 4.8 milestone a `create_item` filing places the item in, by its "
+        "own value. Required where every grouping the project carries is a "
+        "milestone and the tracker places it at creation; an operation that is not a filing refuses it",
+    )
+    parser.add_argument(
         "--advance-to",
         metavar="ROLE",
         help="ask for an advance to one of § 4.2's status **roles**, never to a "
@@ -6507,6 +6633,7 @@ def main(argv: list[str]) -> int:
     invoked: str | None = args.invoke
     arguments: list[str] = args.argument
     filed_type: str | None = args.type
+    filed_into: str | None = args.grouping_value
     advance_to: str | None = args.advance_to
     revert_on: str | None = args.revert_on
     mark_released: str | None = args.mark_released
@@ -6537,6 +6664,13 @@ def main(argv: list[str]) -> int:
         print(
             "Refused: `--type` is what a filing states, so it is asked for with "
             "`--invoke create_item` and nothing else reads it.",
+            file=sys.stderr,
+        )
+        return 2
+    if filed_into is not None and invoked != "create_item":
+        print(
+            "Refused: `--grouping-value` is what a filing places the item in, so it is "
+            "asked for with `--invoke create_item` and nothing else reads it.",
             file=sys.stderr,
         )
         return 2
@@ -6998,6 +7132,13 @@ def main(argv: list[str]) -> int:
                 check_paths=not no_check_paths,
             )
             stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
+            if invoked == "create_item":
+                unplaced = filing_grouping_refusal(*_filing_grouping(answering), filed_into)
+                if unplaced is not None:
+                    print(f"Refused: {unplaced}.", file=sys.stderr)
+                    return 2
+                if filed_into is not None:
+                    stated[FILED_INTO] = filed_into
             outcome = answering.invoke(
                 invoked,
                 *answering.from_command_line(invoked, arguments),

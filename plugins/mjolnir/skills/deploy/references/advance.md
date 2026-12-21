@@ -1,5 +1,10 @@
 # Deploy: advance the batch, step 8
 
+**In a run naming several targets this step is entered only on `deploy_targets.py verdict` exit
+0**, once, for each advancing target in the order named, and an item an `after` step of any target
+of the run is holding is not moved
+([`several-targets.md`](several-targets.md)).
+
 **Where the entry states a tree condition holding the advance, step 3's command is run again
 here, before any move**, by
 [`§ 33`](../../../config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md#what-the-tree-must-be-for-the-deploy-and-for-the-advance)'s rule

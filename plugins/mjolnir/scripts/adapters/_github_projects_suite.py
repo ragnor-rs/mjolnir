@@ -2254,6 +2254,40 @@ def self_test() -> int:
         not writes(host),
         f"called {host.calls}",
     )
+    # ⛔ A filing naming its grouping places the milestone in the issue's own create,
+    # by title, and a value the repository holds no milestone for is refused before
+    # anything is filed (§ 3).
+    def placing_host() -> _Host:
+        _boards.clear()
+        filed["n"] = 0
+        return _Host({
+            "Board": _board_payload_for(_page_of(FIELD_NODES)),
+            "issue create": "https://example.invalid/issues/31",
+            "Item": _filed_item,
+            "AddCard": {"addProjectV2ItemById": {"item": {"id": "PVTI_card"}}},
+        }, pages={"Milestones": lambda after: {"repository": {"milestones": _page_of(
+            [{"number": 30, "title": "a release", "state": "OPEN"}])}}})
+
+    def issue_creates(host: _Host) -> list[list[str]]:
+        return [args for args in host.sent if args[:2] == ["issue", "create"]]
+
+    placed = placing_host()
+    with_host(placed, lambda: create_item(
+        "a title", "a body", ["port"], grouping_value="a release"))
+    check(
+        "a filing naming its grouping places the milestone in the issue's create, by title",
+        len(issue_creates(placed)) == 1
+        and ["--milestone", "a release"] == issue_creates(placed)[0][-4:-2],
+        f"sent {issue_creates(placed)!r}",
+    )
+    unplaced = placing_host()
+    unheld = with_host(unplaced, lambda: refused(lambda: create_item(
+        "a title", "a body", ["port"], grouping_value="no such release")))
+    check(
+        "a grouping value no milestone answers to is refused, nothing filed",
+        unheld is not None and not issue_creates(unplaced),
+        f"answered {unheld!r} after {unplaced.sent!r}",
+    )
     # ⛔ The type is the issue's (§ 4.1), and the card is added whatever came of it.
     labelled = under_test._bound
     check(

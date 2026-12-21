@@ -341,6 +341,11 @@ host:
     - workflow: "Deploy tree carrier"
       mirrors: "python3 plugins/mjolnir/scripts/deploy_tree.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    # ⚠️ And on § 33's run over several targets: no target here states one, so this run holds the
+    # carrier's plan and verdict against configurations its suite states.
+    - workflow: "Deploy targets carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/deploy_targets.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Live data record"
       mirrors: "python3 plugins/mjolnir/scripts/check_live_data_record.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1672,6 +1677,7 @@ documents:
         - "plugins/mjolnir/skills/deploy/references/grouping-and-precondition.md"
         - "plugins/mjolnir/skills/deploy/references/live-data.md"
         - "plugins/mjolnir/skills/deploy/references/release-mark.md"
+        - "plugins/mjolnir/skills/deploy/references/several-targets.md"
         - "plugins/mjolnir/skills/deploy/references/the-go.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/advance.md"
@@ -1681,6 +1687,7 @@ documents:
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/skills/deploy/references/several-targets.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/after-steps.md"
       may_name: ["plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"]
@@ -1725,6 +1732,13 @@ documents:
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/deploy/references/several-targets.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/skills/deploy/references/advance.md"
+        - "plugins/mjolnir/skills/deploy/references/release-mark.md"
+        - "plugins/mjolnir/skills/deploy/references/the-go.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/the-go.md"
       may_name: []

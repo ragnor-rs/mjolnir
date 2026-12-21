@@ -1378,7 +1378,12 @@ def _write_value(card: str, field: Field, value: object) -> None:
 
 
 def create_item(
-    title: str, body: str, labels: list[str] | None = None, *, type: str | None = None
+    title: str,
+    body: str,
+    labels: list[str] | None = None,
+    *,
+    type: str | None = None,
+    grouping_value: str | None = None,
 ) -> Block:
     """A new item: the issue, then its card on the board.
 
@@ -1395,9 +1400,16 @@ def create_item(
 
     The type goes on with the issue where the filing states one (§ 4.1): it belongs
     to the issue, and a board draws its cards over it.
+
+    ⛔ So does the grouping, where the filing names one: the milestone § 4.8's
+    value names, resolved through the listing and refused by name before anything
+    is filed where this repository holds none (§ 3).
     """
     args = ["issue", "create", "--repo", _repo(), "--title", title, "--body", body]
     args += native_type.flags(_gh, _configuration(), _repo(), type)
+    if grouping_value is not None:
+        held = milestone.named(_repository_milestones(), grouping_value, _repo())
+        args += ["--milestone", str(held["title"])]
     for label in labels or []:
         args += ["--label", label]
     url = _gh(args, parse=False)
