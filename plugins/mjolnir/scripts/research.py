@@ -1769,6 +1769,11 @@ def self_test() -> int:
             "--file q --surface 'a web search' --surface 'the item' --no-project"),
         "no --file, which reads stdin": "--surface 'a web search' --no-project",
         "--file with no value": "--surface 'a web search' --no-project --file",
+        "--file joined to an empty value, which reads stdin": (
+            "--file= --surface 'a web search' --no-project"),
+        "--file given an empty word": "--file '' --surface 'a web search' --no-project",
+        "--file given a value opening on a dash": (
+            "--file -x --surface 'a web search' --no-project"),
         "--no-project carrying a value": "--file q --surface 'a web search' --no-project=1",
     }
     for name, tail in outward_planted.items():
