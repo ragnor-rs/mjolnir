@@ -1801,7 +1801,11 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
 
 
 def _grouped() -> bool:
-    """Whether the project states a supersession group, which widens a successor to any event."""
+    """Whether the project states a supersession group, which widens a successor to any event.
+
+    Either form of `host.runner.supersedes` is a group stated: a named group, or
+    `per: pull_request` -- one per workflow and pull request (§ 2).
+    """
     stated = host_checks.runner(_configuration())
     runner = stated["runner"]
     return bool(stated["stated"] and isinstance(runner, dict) and runner.get("supersedes"))

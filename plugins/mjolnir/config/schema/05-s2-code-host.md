@@ -278,7 +278,7 @@ host:
     label: "<the label every job of this project's workflows states>"
     concurrent_jobs: 1    # how many jobs the account's runners take at once
     budget_minutes: 30    # one job's budget, spent queued as well as running
-    supersedes: "<the group a newer run retires an older one in>"   # omitted where none does
+    supersedes: "<the group a newer run retires an older one in>"   # or `per: pull_request`
 ```
 
 **A generated workflow has to say where its jobs run, and `checks` above does not carry it.**
@@ -299,6 +299,14 @@ none of them is defaulted.** Each is a measurement of an account rather than a p
 made for another event. A newer run of the same workflow for the same commit and the same event
 retires an older one whatever this key says, since an event that runs a workflow again on an
 unmoved head — a body edit, a review — answers what the older run answered.
+
+**A named group is one group for the whole repository**, since the host's groups are: every
+workflow written with it serialises with every other, across every pull request, and a newer run of
+one cancels a running one of another. **`supersedes: {per: pull_request}` states a group per
+workflow and per pull request instead**, a run no pull request started — a manual one — taking a
+group of its own. The host kind writes that group as an expression, and the one text it stands for
+is the kind's: an installer writes it into every generated gate, and the comparison below holds a
+hand-written workflow's group to it as text.
 
 The account's capacity is on the surface because of a measurement on a project whose host account
 carries its own runners: they take **one job at a time**, and a job's budget is then spent
@@ -723,7 +731,13 @@ executes.
 - **A job whose runner, budget or supersession group the file states as something other than a
   plain value** — a label chosen by a matrix, a budget written as an expression the host evaluates
   at run time, a group built out of one: each is a fact about the run rather than about the file.
-  The job is reported by name, since the remedy is per job.
+  The job is reported by name, since the remedy is per job. A group built out of an expression is
+  unestablished only against a named group: against `per: pull_request`, whose group is itself
+  one, the file's group agrees or drifts as text, the spacing inside an expression aside.
+- **A workflow filtering its events differently from one another**, since an entry states one
+  `paths` for the whole event block. An event the host starts on no change, and which therefore
+  carries no path filter at all, is not a second filter: written bare beside a filtered event it
+  leaves the comparison to that event's filter.
 - **A supersession group the file states on a job rather than on the workflow.** The host carries
   the key at both levels and this facet states one group for the whole workflow. Read at the
   workflow alone such a file comes back as stating *no* group, which reports a correct project

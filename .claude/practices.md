@@ -263,3 +263,20 @@ refused
 
 Looked up at:
 https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+
+## A CI concurrency group names the workflow and the pull request, falling back to the run id
+
+issue 848: so it never cancels another workflow's or another pull request's run; the group
+install.py writes and check_host_checks.py compares, `${{ github.workflow }}-${{
+github.event.pull_request.number || github.run_id }}`
+
+Looked up at:
+https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs
+
+## A path filter applies only to push, pull_request and pull_request_target
+
+issue 848: so an event started by no change carries none, and check_host_checks.py leaves a bare
+workflow_dispatch out of the one-filter-per-event-block comparison
+
+Looked up at:
+https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions

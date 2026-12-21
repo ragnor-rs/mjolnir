@@ -13396,21 +13396,38 @@ def host_runner(data: Block) -> Block | None:
                 "one minute is a job cancelled before it can start.",
             )
     supersedes = block.get("supersedes")
-    if "supersedes" in block and (
-        not isinstance(supersedes, str) or not supersedes.strip()
-    ):
-        raise ConfigError(
-            "host.runner.supersedes",
-            f"is {supersedes!r}; § 2 states it as the group a newer run retires an "
-            "older one in, and omits the key where none does. Written blank it is "
-            "the same text as a group somebody meant to name, and the two readings "
-            "send a consumer meeting a cancelled run opposite ways.",
-        )
+    walked_supersedes: str | dict[str, str] | None = None
+    if isinstance(supersedes, dict):
+        # ⛔ The mapping form states a group per workflow and per pull request,
+        # which the host kind writes as an expression (§ 2). Exactly one key and
+        # exactly one value are admitted: a mapping carrying anything else reads
+        # as a statement and holds nothing a reader could compare a file with.
+        if set(supersedes) != {"per"} or supersedes.get("per") != "pull_request":
+            raise ConfigError(
+                "host.runner.supersedes",
+                f"is {supersedes!r}; § 2 states it as a group name, or as "
+                "`per: pull_request` -- a group per workflow and per pull request, "
+                "a manual run its own -- and omits the key where no run retires "
+                "another. A mapping stating anything else is no group a reader can "
+                "hold a workflow file to.",
+            )
+        walked_supersedes = {"per": "pull_request"}
+    elif "supersedes" in block:
+        if not isinstance(supersedes, str) or not supersedes.strip():
+            raise ConfigError(
+                "host.runner.supersedes",
+                f"is {supersedes!r}; § 2 states it as the group a newer run retires "
+                "an older one in, or as `per: pull_request`, and omits the key where "
+                "none does. Written blank it is the same text as a group somebody "
+                "meant to name, and the two readings send a consumer meeting a "
+                "cancelled run opposite ways.",
+            )
+        walked_supersedes = supersedes.strip()
     return {
         "label": label.strip(),
         "concurrent_jobs": block["concurrent_jobs"],
         "budget_minutes": block["budget_minutes"],
-        "supersedes": supersedes.strip() if isinstance(supersedes, str) else None,
+        "supersedes": walked_supersedes,
         # ⚠️ Derived and not a key: § 2 states that `concurrent_jobs` is what
         # gives the budget its meaning, so the one fact a consumer reads off the
         # pair is carried here rather than recomputed per reader.
@@ -19757,7 +19774,7 @@ def self_test() -> int:
     # § 2's runner statement, both arms held against the examples rather than
     # against a fixture. ⛔ The green side of the walk, which the plants above
     # cannot show: every refusal in `host_runner` is asserted there, and an arm
-    # widened until it rejected a legitimate block would pass all twelve of them
+    # widened until it rejected a legitimate block would pass every one of them
     # while making the facet unusable. ⚠️ Found by the condition and never
     # named, for the reason § 3's per-kind blocks are: a shape no example
     # carries has to fail here rather than be tested against whichever file this
@@ -19782,6 +19799,23 @@ def self_test() -> int:
             runner_read["budget_is_a_queue_budget"] == (runner_read["concurrent_jobs"] == 1),
             "the pair § 2 says gives the budget its meaning was not derived from it",
         )
+    # ⛔ Both forms of `supersedes` read back, written whole rather than borrowed:
+    # an arm widened until it refused the mapping would pass every refusal plant
+    # above while leaving § 2's per-pull-request group unstatable.
+    per_pull_request = _must_block(
+        host_runner(_a_runner_of(supersedes={"per": "pull_request"})({}))
+    )
+    check(
+        "a supersession group per pull request reads back as that mapping",
+        per_pull_request["supersedes"] == {"per": "pull_request"},
+        f"read {per_pull_request['supersedes']!r}",
+    )
+    literal_group = _must_block(host_runner(_a_runner_of(supersedes=" a-group ")({})))
+    check(
+        "and a named supersession group still reads back as its name",
+        literal_group["supersedes"] == "a-group",
+        f"read {literal_group['supersedes']!r}",
+    )
     runnerless = [c for c in loaded.values() if c.runner() is None]
     check(
         "an example states none, so the absent case is exercised too",
@@ -27966,6 +28000,14 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "host.runner.supersedes", _a_runner_of(supersedes="   ")),
         ("a supersession group that is no group at all", "host.runner.supersedes",
          _a_runner_of(supersedes=7)),
+        ("a supersession mapping stating no `per`", "host.runner.supersedes",
+         _a_runner_of(supersedes={"by": "pull_request"})),
+        ("a supersession mapping with a key beside `per`", "host.runner.supersedes",
+         _a_runner_of(supersedes={"per": "pull_request", "group": "a-group"})),
+        ("a supersession mapping per something no form states",
+         "host.runner.supersedes", _a_runner_of(supersedes={"per": "branch"})),
+        ("a supersession mapping whose `per` is written blank", "host.runner.supersedes",
+         _a_runner_of(supersedes={"per": None})),
         # § 2's title form. ⚠️ The first three fail in the direction that reads as
         # a stated form and renders or matches nothing; the `repeated` and `into`
         # plants are the permissive ones — each leaves a reader reporting a form

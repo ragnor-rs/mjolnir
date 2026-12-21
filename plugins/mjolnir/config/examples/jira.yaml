@@ -16,12 +16,15 @@ host:
   # asking for it never starts at all, which reads as a check that never reports rather than
   # one that fails. ⚠️ The runners take ONE job at a time, which is what makes `budget_minutes`
   # a queue budget — a short job at the back of the line is cancelled having never started, and
-  # the number of jobs a workflow splits into is what decides how long that line is.
+  # the number of jobs a workflow splits into is what decides how long that line is. Each
+  # workflow retires its own older run for the same pull request and nothing else: a named group
+  # would be one for the whole repository, cancelling across workflows and pull requests.
   runner:
     label: "<the label this account's runners carry>"
     concurrent_jobs: 1
     budget_minutes: 45
-    supersedes: "<the group a newer run retires an older one in>"
+    supersedes:
+      per: pull_request
   # A title here opens with the item's own key, and with more than one where a pull request closes
   # two items at once — which is why `repeated` is a flag and not an assumption: a form encoding
   # exactly one would refuse what the finishing role legitimately writes. ⚠️ This is NOT the

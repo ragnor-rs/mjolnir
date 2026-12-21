@@ -1652,6 +1652,25 @@ def self_test() -> int:
                 else read_rerun["reading"] != host_checks.SUPERSEDED,
                 f"read {read_rerun!r}",
             )
+        # ⛔ § 2's group per pull request is a group stated, so it widens a successor to
+        # any event exactly as a named group does -- the mapping is not read as absence.
+        per_pull_request = answer(_port(
+            _Host(_answers({
+                f"actions/runs/{A_RUN}": _run_record(conclusion="failure"),
+                WORKFLOW_RUNS: {"workflow_runs": [
+                    _run_record(conclusion="failure"),
+                    _run_record(id=int(A_SUCCESSOR), created_at="2026-03-04T11:00:00Z",
+                                event="push"),
+                ]},
+            })),
+            _runner(supersedes={"per": "pull_request"}),
+        ).invoke("conclusion", A_RUN))
+        check(
+            "with a group per pull request, a newer run of another event retires a failed one",
+            per_pull_request["reading"] == host_checks.SUPERSEDED
+            and per_pull_request["read_instead"] == A_SUCCESSOR,
+            f"read {per_pull_request!r}",
+        )
 
         # --- what writes, read off the call and not off a keyword ------------
         #

@@ -2255,26 +2255,32 @@ Each of the three answers is planted, and so is the fourth reading:
   definition no entry names, a trigger each side states and the other does not, a type clause and a
   ref the file does not state, a path filter on each side alone, two spellings of one filter, an
   excluding filter on each side alone, one filter written in the two senses, two excluding filters
-  spelled differently, a job no file defines, and a top-level key named as a job. And on the runner
-  dimension, each on a planted statement the files were first put in agreement with: a job on
-  another label, a job naming none, a job on another budget, a job with nothing bounding it, a
-  workflow in another group, a group that cancels nothing in progress and so retires nothing, and
-  a workflow with no group at all.
+  spelled differently, a job no file defines, a top-level key named as a job, and other paths than
+  the file's beside a bare `workflow_dispatch`. And on the runner dimension, each on a planted
+  statement the files were first put in agreement with: a job on another label, a job naming none,
+  a job on another budget, a job with nothing bounding it, a workflow in another group, a group
+  that cancels nothing in progress and so retires nothing, and a workflow with no group at all;
+  and under `supersedes: {per: pull_request}`, a named group, a group per ref, a group per head
+  branch, and the stated group cancelling nothing in progress.
 - **Absences that must be reported and must *not* arrive as drift**: a host kind whose definitions
   are not files, a definition stating no name, one that is not valid YAML, one that could not be
   opened, an event block filtered on a key no pattern can state, one stating both senses of a path
   filter at once, one whose path key carries no glob, a workflow filtering its events in one sense
-  each, a workflow filtering its events differently from one another, an entry stating no
-  `triggers`, a trigger the grammar does not parse, a job filter the host kind carries nowhere,
-  and — on the runner dimension — a label chosen when the run starts, a set of labels where the
-  facet states one, a budget the host evaluates, a concurrency group it evaluates, and a
+  each, a workflow filtering its events differently from one another — a filtered event beside one
+  the host starts on no change, written bare, is not that — an entry stating no `triggers`, a
+  trigger the grammar does not parse, a job filter the host kind carries nowhere, and — on the
+  runner dimension — a label chosen when the run starts, a set of labels where the facet states
+  one, a budget the host evaluates, a concurrency group it evaluates where the facet names a group,
+  and a
   concurrency group the file states on a job rather than on the workflow — the host carries the key
   at both levels, and read at the workflow alone such a file would report a correct project wrong.
 - **Subject readings**: nothing stated beside nothing defined, which is *no subject*; and an empty
   facet with definitions behind it, which is drift rather than a project standing down.
 - **Exemptions that must stay green**, among them a trigger list and a type clause in an order no
   file is in, since both sides state sets; a definition's own job that no member names; two
-  members naming one job; a runner stated with every job meeting it; and **no runner stated while
+  members naming one job; a runner stated with every job meeting it; a filtered `pull_request`
+  beside a bare `workflow_dispatch`; a group per pull request stated with every workflow in it, and
+  that group with its expressions spaced otherwise; and **no runner stated while
   the files say whatever they like**, which is the arm this repository is in and the one a guessed
   default would redden
   ([schema § 2](../plugins/mjolnir/config/schema/05-s2-code-host.md#where-the-hosts-jobs-run)).
