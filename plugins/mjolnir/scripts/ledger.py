@@ -2459,11 +2459,11 @@ def self_test() -> int:
             handle.write("# crossed\n")
         os.utime(os.path.join(crossing_dir, "research.md"), (1_000_000_000, 1_000_000_000))
         real_rename = os.rename
-        refused: list[str] = []
+        crossed: list[str] = []
 
         def across_filesystems(source: str, target: str) -> None:
             if source.startswith(old_store + os.sep):
-                refused.append(source)
+                crossed.append(source)
                 import errno  # noqa: PLC0415
 
                 raise OSError(errno.EXDEV, "Invalid cross-device link")
@@ -2477,7 +2477,7 @@ def self_test() -> int:
         crossed_dir_file = os.path.join(records, "research", key, "14", "research.md")
         check_that("⛔ a file on another filesystem is copied with its time, then removed from "
                    "the old store",
-                   bool(refused) and os.path.isfile(crossed_file)
+                   bool(crossed) and os.path.isfile(crossed_file)
                    and int(os.stat(crossed_file).st_mtime) == 1_000_000_000
                    and not os.path.exists(os.path.join(crossing, "13.json")), crossed_file)
         check_that("⛔ a directory on another filesystem is copied whole with its files' times, "
