@@ -7,6 +7,9 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
   that no exit was available and the tree is therefore reported rather than released;
+- after a landing, the artifact: where it was written, the boundary it names, that `save.py check`
+  held, and under `committed: true` that it was left uncommitted — or that no store is carried and
+  nothing was written;
 - found work with its fixing commits, by
   [`§ Nothing is deferred`](../../../config/schema/03-the-loop.md#nothing-is-deferred);
 - every one of § 2's preconditions that ran, and its verdict;

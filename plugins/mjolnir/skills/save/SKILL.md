@@ -241,7 +241,10 @@ Keep the artifact current as the work goes, so that one exists whichever boundar
 fires to hand this role a compaction
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)), so an instruction
 to write *before* one names no reachable moment; write one now, and again at every boundary this
-role does observe — a hand-over, a session's end, and whenever a person asks.
+role does observe — a hand-over, a session's end, and whenever a person asks. A landing is the
+finishing role's boundary, and that role writes its artifact
+([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
+so this role takes no save for it.
 
 The form is the carrier's
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)):

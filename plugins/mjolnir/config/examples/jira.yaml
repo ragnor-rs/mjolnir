@@ -887,8 +887,8 @@ qa_batch:
     changed_lines: 400
 
 try_it:
-  # § 53's absent case: no not-live target is named, so `human_verification` is put as before
-  # and the hand-over says no target is configured.
+  # § 53's absent case: no not-live target is named, so nothing is stood up for
+  # `human_verification`, which is put with the question `try_it.py decide` prints.
   target: none
 
 # § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.

@@ -89,6 +89,11 @@ In this order, before the check is put, at the change's head:
 3. **Data a step changed is returned to its prior state**, and the run records, step by step, how.
    A write recorded with no restoration is refused.
 4. **The run is written onto the change**, with the head it ran at and each step's observed result.
+   ⛔ It is the comment `check` prints, posted as printed: its first line is a marker naming the
+   whole head, and the merge guard and the merge ask read the run off the change by it alone, by
+   [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does). A
+   comment without the marker is no run, and one naming another head is none either unless
+   `approval_covers: content` reads that head as carrying the same change.
 
 ⛔ **A step that could not be run is named as not run, with why.** The check is then put as one
 whose steps were not all exercised, and says which. It is never put as though every step had been.
@@ -189,7 +194,7 @@ the stop under `none` names the key and not `human_verification`.
 | `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. Under `none`, with `--for finish`, `--tree` and `--change`, it also prints `listing`, `running` and the `question` `human_verification` is put with |
 | `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head |
 | `form` | prints the run record's format |
-| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked |
+| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
 
 `decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
 changes the wording of an answer and nothing that it holds.

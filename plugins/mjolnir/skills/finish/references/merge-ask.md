@@ -76,7 +76,8 @@
   ([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)), and its refusal
   names what would unblock it. What it establishes is that an approval is recorded, never that a
   person gave it. A `done:` check a person answers holds the merge on its own record before this
-  one is read, by
+  one is read, and where a try-it target is configured the run at the change's head holds it with
+  `human_verification`, by
   [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **Where the project states `prompt`, that guard puts such a merge to the person at the harness's
   own prompt instead of refusing it**

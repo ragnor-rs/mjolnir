@@ -43,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from typing import Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -62,6 +63,11 @@ REVIEW = "review"
 ROLES: tuple[str, ...] = (FINISH, REVIEW)
 START_SECONDS = 900
 TAIL_LINES = 20
+# The first line of the comment a run writes onto the change, naming the whole head it ran at.
+# ⛔ This module's own, written by `_render` and read by `run_heads`: the merge guard and the
+# merge ask read a run off the change through it, so a note written by hand is no run (§ 53).
+RUN_MARKER = "<!-- mjolnir:try-it-run {head} -->"
+RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -->$")
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
 # is only the spelling a role writes and this module reads.
@@ -89,6 +95,12 @@ REQUIRED = ("change", "head", "target", "started", "steps")
 STEP_REQUIRED = ("name", "kind", "command", "expected", "ran")
 
 
+class Reads(Protocol):
+    """What the reading of a target needs of a configuration: one dotted key at a time."""
+
+    def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
+
+
 class TryItError(Exception):
     """A target, a tree or a run record § 53 refuses, named so the role can fix it."""
 
@@ -107,6 +119,27 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
+def target(resolved: Reads) -> str | None:
+    """The configured target's name, or None where the project states none (§ 53)."""
+    stated = resolved.get(reader.TRY_IT_TARGET)
+    return stated if isinstance(stated, str) and stated != NONE else None
+
+
+def run_heads(comments: list[str]) -> list[str]:
+    """The head of each run written onto a change, oldest first, read off `RUN_MARKER`.
+
+    ⛔ Only a comment whose first line is the marker counts: a `### Try-it run at` heading
+    written by hand, or a marker naming a short head, is no run of this carrier's.
+    """
+    heads: list[str] = []
+    for body in comments:
+        first = body.lstrip().split("\n", 1)[0].strip()
+        found = RUN_MARKER_LINE.match(first)
+        if found:
+            heads.append(found.group("head"))
+    return heads
+
+
 def decide(
     resolved: reader.Config, role: str = FINISH, tree: str | None = None,
     change: str | None = None,
@@ -117,8 +150,8 @@ def decide(
     carries the `human_verification` question § 53's `none` arm states, read off § 10's
     `resources_running` and composed here so the role passes it on rather than wording it.
     """
-    target = resolved.get(reader.TRY_IT_TARGET)
-    if not isinstance(target, str) or target == NONE:
+    name = target(resolved)
+    if name is None:
         if role == REVIEW:
             return {"configured": False, "reason": (
                 "`try_it.target` is `none`, so the project states no source for a running "
@@ -143,15 +176,15 @@ def decide(
         return answer
     return {
         "configured": True,
-        "target": target,
+        "target": name,
         "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
         "reason": (
-            f"`try_it.target` is `{target}`, so the reviewing role starts it from the item's "
+            f"`try_it.target` is `{name}`, so the reviewing role starts it from the item's "
             "tree at the change's head and drives its plan against that running copy alone "
             "(§ 53 → The running change a review drives its plan against)."
             if role == REVIEW
-            else f"`try_it.target` is `{target}`, so the finishing role stands it up from the "
+            else f"`try_it.target` is `{name}`, so the finishing role stands it up from the "
             "item's tree, runs every step against it and writes the run onto the change before "
             "`human_verification` is put (§ 53)."
         ),
@@ -397,8 +430,8 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     """Refuse a record § 53 refuses; otherwise the comment and the question."""
     if not decided.get("configured"):
         raise NotConfigured(
-            "no target is configured, so there is no run to record; put the check saying "
-            "no target is configured (§ 53)."
+            "no target is configured, so there is no run to record; put the check with the "
+            "question `decide --for finish --tree --change` prints (§ 53)."
         )
     if not isinstance(record, dict):
         raise TryItError("the record is not a mapping of the fields `form` prints (§ 53).")
@@ -504,6 +537,7 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
     not_run = [step for step in steps if step["ran"] is False]
     where = [f"{one['name']}: {one['address']}" for one in reader.as_blocks(decided["services"])]
     lines = [
+        RUN_MARKER.format(head=head),
         f"### Try-it run at {head[:12]}",
         "",
         f"Target `{decided['target']}`, started from the item's tree at `{head}`.",
@@ -952,6 +986,24 @@ def self_test() -> int:
         check_that("the comment the change carries names the head and every step",
                    head in reader.as_text(answer["comment"])
                    and "a disabled clinic is refused" in reader.as_text(answer["comment"]))
+        comment = reader.as_text(answer["comment"])
+        check_that("⛔ the comment opens on the marker naming the whole head, which the merge "
+                   "guard and the merge ask read",
+                   comment.split("\n", 1)[0] == RUN_MARKER.format(head=head), comment[:120])
+        check_that("and the run is read back off the change by its head",
+                   run_heads(["an unrelated comment", comment]) == [head],
+                   f"{run_heads([comment])}")
+        by_hand = comment.split("\n", 1)[1]
+        check_that("⛔ a `### Try-it run at` note written without the marker is no run",
+                   by_hand.startswith("### Try-it run at") and run_heads([by_hand]) == [],
+                   by_hand[:80])
+        check_that("⛔ a marker naming a short head is no run",
+                   run_heads([RUN_MARKER.format(head=head[:12])]) == [])
+        check_that("⛔ a marker below the first line is no run",
+                   run_heads([f"a note\n{RUN_MARKER.format(head=head)}"]) == [])
+        check_that("the configured target is read by name, and `none` reads as no target",
+                   target(on) == reader.TRY_IT_PLANTED_TARGET and target(unstated) is None,
+                   f"{target(on)}, {target(unstated)}")
         not_run = check(record(steps=steps_with(
             2, ran=False, observed=None, not_run_because="no disabled clinic in the seed data"
         )), decided, root)

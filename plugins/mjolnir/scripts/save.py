@@ -144,6 +144,7 @@ class Form(TypedDict):
 
     fields: list[Field]
     boundary: list[str]
+    occasions: dict[str, str]
     shape: str
 
 
@@ -317,22 +318,40 @@ FIELDS = [
     ("asked", "every question this pass asked and its answer, or that it is open"),
 ]
 
-# The names this form gives § 23's four occasions, as the field's closed set. A
+# The names this form gives § 23's five occasions, as the field's closed set. A
 # save taken at a boundary this does not name is an artifact whose reader cannot
 # tell what it is holding, so the value is refused rather than passed through.
 #
 # ⛔ The spellings are **this form's** and the surface states none of them, which
 # is § 23's rule that the form is the carrier's rather than an omission. So a
 # refusal here names the form and never the section: a message citing § 23 for
-# these four tokens sends a person to a passage that does not carry them, which
+# these five tokens sends a person to a passage that does not carry them, which
 # is worse than carrying the set here.
 #
+# `landed` is the one value written after the work rather than mid-item: the
+# finishing role writes it once the merge is read back, the item moved and the
+# tree released, so a reader tells it from the other four by this field alone.
+#
+# ⛔ Each name is printed with the occasion it is taken at, so a writer picks
+# the value off what `form` prints rather than off this comment: a bare list
+# hands a writer five tokens and no way to tell which one a landing is.
+#
 # ⚠️ What that leaves open is stated rather than closed: § 23 states *when* a
-# save is owed in prose, and nothing holds these four names to that prose. A
-# fifth occasion there and this set fall out of step with no check reporting it
+# save is owed in prose, and nothing holds these five names to that prose. An
+# occasion added there and this set fall out of step with no check reporting it
 # -- the same limit `READS` above carries, and the reason neither is written as
 # though the surface decided it.
-BOUNDARIES = ["handoff", "compaction", "session_end", "asked"]
+OCCASIONS: dict[str, str] = {
+    "handoff": "one role hands the item to the next",
+    "compaction": "the window is about to be compacted",
+    "session_end": "the session ends",
+    "asked": "a person asks for a save",
+    "landed": (
+        "the item landed: the merge read back, the item moved and the tree "
+        "released -- written by the finishing role, never by a save"
+    ),
+}
+BOUNDARIES = list(OCCASIONS)
 
 # The fields of this form whose value comes from a set, and what a reader loses
 # where one is outside it. ⛔ Keyed by field so `_held` performs it for either
@@ -353,6 +372,7 @@ def form() -> Form:
     return {
         "fields": [{"field": name, "carries": what} for name, what in FIELDS],
         "boundary": list(BOUNDARIES),
+        "occasions": dict(OCCASIONS),
         "shape": (
             "one block of `field: value` pairs, the keys as spelled here and the "
             "values in the project's own language (§ 8)"
@@ -1739,6 +1759,10 @@ PLANTED: Planted = [
     ("the boundary left out", lambda: _without("boundary"), "`boundary` is missing"),
     ("a field written empty", lambda: _an_artifact(committed='""'), "`committed` is written and empty"),
     ("a boundary outside its set", lambda: _an_artifact(boundary="whenever"), "`boundary` is 'whenever'"),
+    # ⛔ The near miss for the landing: the merge is what a landing reads back,
+    # so `merged` is the spelling a writer reaches for, and the set refuses it.
+    ("a landing spelled outside the set", lambda: _an_artifact(boundary="merged"),
+     "`boundary` is 'merged'"),
     ("a field the form does not carry", lambda: _an_artifact(mood="hopeful"),
      "`mood` is not a field of the form"),
     ("a field carrying a block rather than an answer",
@@ -2632,6 +2656,26 @@ def self_test() -> int:
             (recovered or {}).get(name) is not None,
             f"recovered {recovered!r}",
         )
+
+    # ⛔ Every value of the set accepted by name, so a value added to it is held
+    # by an arm of its own rather than by the one boundary the fixture defaults to.
+    for value in BOUNDARIES:
+        _recovered, found = read(_an_artifact(boundary=value))
+        check(f"an artifact naming the boundary `{value}` holds", not found,
+              f"reported {found!r}")
+    printed = form()
+    check(
+        "the form prints the occasion of every boundary it names, and no other",
+        sorted(printed["occasions"]) == sorted(printed["boundary"])
+        and all(printed["occasions"].values()),
+        f"occasions {printed['occasions']!r} against {printed['boundary']!r}",
+    )
+    check(
+        "and a landing is placed by what the form prints, not by a comment",
+        "landed" in printed["occasions"]
+        and "landed" in printed["occasions"]["landed"],
+        f"occasions {printed['occasions']!r}",
+    )
 
     print()
     print("every way a written artifact fails the form")
