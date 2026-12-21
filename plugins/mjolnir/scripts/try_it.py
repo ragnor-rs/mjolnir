@@ -695,15 +695,24 @@ def _cell(value: reader.Value) -> str:
     return " ".join(reader.as_text(value).splitlines()).replace("|", "\\|")
 
 
+UNREAD_ADDRESSES = ("as each service states them, not read for this tree: the project sets no "
+                    "`try_it.addresses` (§ 53)")
+
+
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
     steps = reader.as_blocks(record["steps"])
     not_run = [step for step in steps if step["ran"] is False]
     where = [f"{one['name']}: {one['address']}" for one in reader.as_blocks(decided["services"])]
+    # Where the project sets no `try_it.addresses`, nothing read this tree's own addresses: a tree
+    # on another slot may run elsewhere, so the line says what it is rather than reading as the
+    # tree's (§ 53).
+    unread = "" if isinstance(decided.get("addresses"), str) else f" ({UNREAD_ADDRESSES})"
     lines = [
         RUN_MARKER.format(head=head),
         f"### Try-it run at {head[:12]}",
         "",
         f"Target `{decided['target']}`, started from the item's tree at `{head}`.",
+        *([] if not unread else ["", f"Addresses{unread}."]),
         "",
         "| Step | Kind | Ran | Observed |",
         "|---|---|---|---|",
@@ -732,7 +741,7 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
     # runs, then the steps under their one label, a blank line between the groups.
     question = [
         f"The change: {change}.",
-        "Running at: " + "; ".join(where) + ".",
+        "Running at: " + "; ".join(where) + unread + ".",
         "",
         "Repeat these steps; the procedure's own run observed what follows each:",
     ]
@@ -1151,6 +1160,14 @@ def self_test() -> int:
                    and "http://localhost:8000" in question
                    and "curl -X POST localhost:8000/clinics" in question
                    and "observed: 201 id 7" in question, f"{answer}")
+        running_line = next((line for line in question.split("\n")
+                             if line.startswith("Running at: ")), "")
+        check_that("⛔ with no `try_it.addresses` the running line says its addresses were not "
+                   "read for this tree, and the comment says so too",
+                   decided.get("addresses") is None
+                   and running_line.endswith(f"({UNREAD_ADDRESSES}).")
+                   and f"Addresses ({UNREAD_ADDRESSES})." in reader.as_text(answer["comment"]),
+                   running_line)
         asked_lines = question.split("\n")
         check_that("the ask is the question's last line, alone, after the facts it rests on "
                    "(§ 8)", asked_lines[-1].endswith("?") and asked_lines[-2] == "", question)
@@ -1405,6 +1422,9 @@ def self_test() -> int:
         check_that("⛔ check's question names the tree's address, never a stated one",
                    f"api: {slot_address}" in tree_question
                    and "localhost:8000" not in tree_question, tree_question)
+        check_that("addresses read for the tree carry no unread clause",
+                   UNREAD_ADDRESSES not in tree_question
+                   and UNREAD_ADDRESSES not in reader.as_text(on_tree["comment"]), tree_question)
         ok, detail = refused(lambda: check(record(
             steps=[{"name": "health", "kind": "read", "command": "curl {address:api}/health",
                     "expected": "200", "ran": True, "observed": "200"}],

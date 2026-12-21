@@ -2130,8 +2130,7 @@ def self_test() -> int:
         print("the newest run of a body-reading gate the ask is held to (§ 7, issue 839)")
 
         def gate_project(types: str) -> str:
-            # A project and a store of its own, so the suite's configuration, its digest and
-            # its ledger stay as they are, and the ask reads an item keeping no ledger.
+            # A project of its own, so the suite's configuration and its digest stay as they are.
             beside = os.path.join(where, f"gated-{len(types)}")
             os.makedirs(beside, exist_ok=True)
             made = ledger._scratch_project(beside, repo,  # noqa: SLF001
@@ -2169,7 +2168,9 @@ def self_test() -> int:
         def gate_asked(made: str, shape: str, code: int = 0) -> tuple[int, str]:
             host = enforce._a_host(head=head, gate=gate_shapes[shape],  # noqa: SLF001
                                    edited="2026-01-01T00:04:00Z", gate_code=code)
-            argv = ["--skills-root", made, "ask", "--item", "7", "--root", repo,
+            # Item 70 keeps no ledger: the store is the clone's (§ 11), so a configuration of
+            # its own no longer hides item 7's.
+            argv = ["--skills-root", made, "ask", "--item", "70", "--root", repo,
                     "--body", gate_body, "--head", head, "--change", a_change]
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed), \

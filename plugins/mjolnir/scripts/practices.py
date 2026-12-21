@@ -591,7 +591,7 @@ def store_path(resolved: reader.Config, root: str, item: str) -> str:
         repository = ledger.repository_key(root)
     except ledger.Unreadable as error:
         raise Unreadable(str(error)) from error
-    return note_path(reader.run_record_store(resolved), repository, item)
+    return note_path(ledger.record_store(resolved, root), repository, item)
 
 
 def _load(path: str | None) -> reader.Value:

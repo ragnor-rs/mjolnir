@@ -113,7 +113,7 @@ def research_kept(resolved: reader.Config, root: str, item: str) -> bool:
     import research
 
     try:
-        directory = research.item_dir(reader.run_record_store(resolved), root, item)
+        directory = research.item_dir(ledger.record_store(resolved, root), root, item)
         if not os.path.isfile(os.path.join(directory, research.FILES["research"])):
             return False
         return research.read(directory, root, item).get("stale") is not True
@@ -529,12 +529,13 @@ def self_test() -> int:
             check_that(f"{name} is refused", ok, said)
 
         print("\nThe order at the implementing leg:")
+        import ledger
         import research
 
         at_implement = finding(point=IMPLEMENT_POINT)
         check_that("a check at the implementing leg before any research holds",
                    check(at_implement, report, root)["holds"] is True)
-        kept = research.item_dir(reader.run_record_store(report), root, "7")
+        kept = research.item_dir(ledger.record_store(report, root), root, "7")
         os.makedirs(kept, exist_ok=True)
         try:
             with open(os.path.join(kept, research.FILES["research"]), "w",

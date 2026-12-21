@@ -181,18 +181,18 @@ not this section's.
 
 ### Where it is kept
 
-In § 11's store, resolved through `config.run_record_store`, under `ledger/` and a name for the
-repository that every work tree of one checkout shares. The file stays outside every tree, so the
-teardown that removes a tree does not remove the ledger. It is also never committed, because a
-ledger committed into the tree it describes would move the head it is bound to.
+In the clone's record store, which § 11 states and `ledger.record_store` resolves: under the
+clone's common git directory, then `ledger/` and a name for the repository that every work tree of
+one clone shares. The file stays outside every work tree, so the teardown that removes a tree does
+not remove the ledger, and a reboot between the QA pass and the merge does not either. It is also
+never committed, because a ledger committed into the tree it describes would move the head it is
+bound to.
 
-⚠️ The count is exactly as durable as that resolution. A window that resolves the store elsewhere —
-a store naming a variable its environment sets differently, or a configuration read at another
-skills root — finds no ledger, and `read` reports none kept rather than an empty one. An `init` there
-opens a second ledger counting from zero. The resolver's own fallbacks hold here as they hold for
-every record it places: where § 11 states no store, where its `carrier` is `none`, and where the
-store resolves inside a code root, the ledger goes to the system temporary directory, which does not
-survive a reboot. A second clone of the same remote is a second repository here.
+⚠️ The count is exactly as durable as the clone. Where it is kept is not read off a variable or a
+configured directory, so every window of one clone finds the same ledger; § 11's `dir` is read
+only to move what an earlier version left there, by § 11. A clone removed and cloned
+again finds no ledger, and `read` reports none kept rather than an empty one; an `init` there opens
+a second ledger counting from zero. A second clone of the same remote is a second repository here.
 
 ### What the ledger's carrier holds, and what it never decides
 

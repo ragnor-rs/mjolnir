@@ -263,3 +263,19 @@ refused
 
 Looked up at:
 https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html
+
+## State shared by every worktree of a clone lives under the git common directory
+
+The directory git rev-parse --git-common-dir prints, never one --git-path resolves. Issue 846:
+ledger.record_store keeps the ledger, bundle, ties, releases, research, practice notes, critic
+records, hand-backs and grouping records under mjolnir/records there, beside the plans
+
+Looked up at: https://git-scm.com/docs/git-worktree
+
+## State files are moved between directories under an exclusive lock
+
+An flock on a fixed lock file, each entry re-checked under the lock, renamed within a filesystem and
+copied then deleted across one. Issue 846: ledger._adopt moving the records from the old store into
+the git common directory
+
+Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html

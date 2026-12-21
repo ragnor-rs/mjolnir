@@ -663,7 +663,7 @@ def critic_ran(payload: reader.Block) -> str | None:
         import ledger  # noqa: PLC0415 -- loaded only where a critic ended
 
         tree = ledger.top(cwd)
-        store = reader.run_record_store(reader.load(tree))
+        store = ledger.record_store(reader.load(tree), tree)
         path = critic_file(store, ledger.repository_key(cwd), agent)
         record: reader.Block = {
             "agent_id": agent, "agent_type": CRITIC_TYPE,
@@ -733,7 +733,7 @@ def _item_state(resolved: reader.Config, root: str, item: str
         bundle = qa.load(qa.path_for(resolved, root, item), item)
         now = ledger.binding(root, ledger.config_digest(resolved))
         answer = qa.read(bundle, item_ledger, now)
-        return (answer, bundle, ledger.head(root), reader.run_record_store(resolved),
+        return (answer, bundle, ledger.head(root), ledger.record_store(resolved, root),
                 ledger.repository_key(root))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
@@ -1259,8 +1259,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             with open(kept, encoding="utf-8") as handle:
                 loaded: object = json.load(handle)
             content = reader.as_block(reader.as_value(loaded))
-        check_that("a critic's ending is recorded in the store, with its type and the tree's head",
-                   kept is not None and kept.startswith(hook_store + os.sep)
+        records = os.path.join(ledger.common_dir(repo), ledger.RECORDS)
+        check_that("a critic's ending is recorded in the clone's record store, with its type and "
+                   "the tree's head",
+                   kept is not None and kept.startswith(records + os.sep)
                    and content.get("agent_type") == CRITIC_TYPE
                    and content.get("head") == ledger.head(repo), str(kept))
         check_that("an ending whose answer could not be read carries no use and no digest",

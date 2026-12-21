@@ -4185,13 +4185,20 @@ The rule is
 - **The iteration count is in the file and the file is never reopened**, at
   [`schema.md § 44 → The iteration count`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-iteration-count-kept-outside-every-window).
   A count kept in a session resets at every compaction, and reopening the ledger would reset it by
-  another route. A store resolved differently in another window would too, which the section states
-  rather than claims away: the ledger is kept where the item asked for it, beside the save artifact,
-  and is exactly as durable as that store.
-- **It is kept outside every tree and never committed**, at
+  another route. A store resolved differently in another window would too, so the ledger is kept
+  where no window resolves it differently: the clone's common git directory, which names no
+  variable and reads no configured directory, and is exactly as durable as the clone.
+- **It is kept outside every work tree, inside the clone, and never committed**, at
   [`schema.md § 44 → Where it is kept`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#where-it-is-kept).
   Teardown removes a tree. A ledger committed into the tree it describes would move the head its
-  own evidence is bound to.
+  own evidence is bound to. It was first kept beside the save artifact, under the configured store,
+  which here and in the store setup offers by default is the system temporary directory: a reboot
+  between an item's QA pass and its merge emptied it on 2026-12-21, the confirmed `Evidence`
+  section no longer matched the render, and the merge ask was withdrawn at an unchanged head. The
+  other remedy, reading a missing ledger at an unchanged head as evidence rendered and gone, was
+  refused: with nothing left to compare against, any section would pass, typed by hand or rendered
+  at another state. The ledger, the bundle, the research, the critic records and every other record
+  a merge is held to moved together, since the reboot that took one took them all.
 - **The carrier holds the shape, the binding and the count, and never whether a test encodes its
   criterion**, at
   [`schema.md § 44 → What the ledger's carrier holds`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#what-the-ledgers-carrier-holds-and-what-it-never-decides).
