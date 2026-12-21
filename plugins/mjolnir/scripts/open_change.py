@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import io
 import json
 import re
@@ -164,6 +165,9 @@ def prepared(args: _Arguments) -> tuple[str, str, list[str]]:
         if verdict is False:
             raise Refused(f"the title: {why}")
         notes.append(f"the title: {why}")
+    else:
+        notes.append(f"the title's form is unread: `{args.skills_root}` states no configuration, "
+                     "so `--skills-root` names no project here (§ 2)")
     try:
         body = Path(str(args.body_file)).read_text(encoding="utf-8")
     except OSError as error:
@@ -200,6 +204,23 @@ def create_call(slug: str, base: str, head: str, title: str, body_file: str) -> 
 
 def _throttled(said: str) -> bool:
     return "rate limit" in said.lower()
+
+
+def _wait_named(run: Runner) -> str:
+    """The read-back's answer to a throttle: the host's own reset, read from its limit endpoint.
+
+    ⛔ Waited out by the wait the host names, never re-asked at once; the limit endpoint is not
+    counted against the limit, so asking it costs the throttled budget nothing.
+    """
+    back, said = run(["gh", "api", "rate_limit", "--jq",
+                      "[.resources.core.reset, .resources.graphql.reset] | max"], READ_TIMEOUT)
+    reset = said.strip()
+    if back == 0 and reset.isdigit():
+        at = datetime.datetime.fromtimestamp(int(reset), tz=datetime.timezone.utc)
+        return (f"the host throttled the read; read it again at the host's reset, "
+                f"{at:%Y-%m-%d %H:%M} UTC, never at once")
+    return ("the host throttled the read, and its reset could not be read; read the limit "
+            "endpoint before reading again, never at once")
 
 
 def _parsed(said: str) -> config.Value:
@@ -240,8 +261,7 @@ def opened(args: _Arguments, base: str, run: Runner) -> dict[str, object]:
         parsed = _parsed(listed) if back == 0 else None
         if not isinstance(parsed, list):
             report.update(opened=None, exit=UNREAD, read_back=(
-                "the host throttled the read; read it again after the host's reset, never at once"
-                if _throttled(listed) else
+                _wait_named(run) if _throttled(listed) else
                 f"the host did not say whether a change is open on the head: {listed[-500:]}"))
             return report
         changes = config.as_list(parsed)
@@ -260,8 +280,8 @@ def opened(args: _Arguments, base: str, run: Runner) -> dict[str, object]:
     shown = _parsed(viewed) if back == 0 else None
     if not isinstance(shown, dict):
         report.update(opened=None, exit=UNREAD, address=address, read_back=(
-            "the host throttled the read; read it again after the host's reset, never at once"
-            if _throttled(viewed) else f"the host's answer did not parse: {viewed[-500:]}"))
+            _wait_named(run) if _throttled(viewed)
+            else f"the host's answer did not parse: {viewed[-500:]}"))
         return report
     change = config.as_block(shown)
     differs = [f"{name}: {change.get(field)!r}, given {given!r}"
@@ -348,6 +368,8 @@ def self_test() -> int:
                 return create
             if list(argv[:3]) == ["gh", "pr", "list"]:
                 return listed
+            if list(argv[:3]) == ["gh", "api", "rate_limit"]:
+                return 0, "1798416000"
             return viewed or (0, _view())
 
         return run, calls
@@ -399,10 +421,22 @@ def self_test() -> int:
         check("the change is read back as opened, with nothing unstated",
               report["exit"] == OPENED and report["unstated"] == [] and report["differs"] == []
               and report["number"] == 7, repr(report))
-        planted = [*calls[0], "--milestone", "x"]
-        check("and a create carrying a milestone besides reads as not that call",
-              planted != create_call("an-owner/a-repo", "release/x", "feature/7-x", "T",
-                                     str(body)))
+        exact = calls[0]
+        this_module = sys.modules[__name__]
+        kept_call = create_call
+
+        def with_milestone(*given: str) -> list[str]:
+            return [*kept_call(*given), "--milestone", "x"]
+
+        setattr(this_module, "create_call", with_milestone)
+        try:
+            run, planted_calls = host((0, "https://example.test/an-owner/a-repo/pull/7"))
+            opened(args, base, run)
+        finally:
+            setattr(this_module, "create_call", kept_call)
+        check("planted: a create carrying a milestone besides is read as not that call",
+              planted_calls[0] != exact and planted_calls[0][-2:] == ["--milestone", "x"],
+              repr(planted_calls[0]))
         missing = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
                         "--body-file", str(body), "--repo-root", one, "--source-root", one,
                         "--skills-root", one])
@@ -445,8 +479,9 @@ def self_test() -> int:
               and sum(c[:3] == ["gh", "pr", "create"] for c in calls) == 1, repr(report))
         run, _ = host((124, ""), (1, "API rate limit exceeded"))
         report = opened(args, "release/x", run)
-        check("a throttled read-back is unread, naming the host's reset",
-              report["exit"] == UNREAD and "reset" in str(report["read_back"]), repr(report))
+        check("a throttled read-back is unread, naming the wait the host states",
+              report["exit"] == UNREAD and "2026-12-28 00:00 UTC" in str(report["read_back"]),
+              repr(report))
         run, _ = host((0, "https://example.test/p/pull/7"), viewed=(1, "Bad gateway"))
         check("a read-back the host did not answer is unread, never opened",
               opened(args, "release/x", run)["exit"] == UNREAD)

@@ -2499,7 +2499,7 @@ FILING_URL = re.compile(
 )
 CREATE_METHOD = "POST"
 BODY_FLAGS = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json",
-              "-F", "--form", "--form-string"}
+              "-F", "--form", "--form-string", "--post-data", "--post-file"}
 # `-d` inside a cluster of short flags, as in `-sd @a-body.json`.
 CLUSTERED_BODY = re.compile(r"^-[A-Za-z]*d")
 # A body a request sends as its query string instead, which leaves it a read.
@@ -2539,11 +2539,15 @@ def _states_a_create(name: str, words: list[str]) -> bool:
 
 def _request_targets(arguments: list[str],
                      pattern: re.Pattern[str] = FILING_URL) -> Iterator[str]:
-    """The create endpoints this request is addressed to, never one its text quotes."""
+    """The create endpoints this request is addressed to, never one its text quotes.
+
+    ⚠️ Only a quoting flag standing bare takes the next word as its value: one written with its
+    value inline, as `--data=@a-body.json`, has already taken it, and the word after is the
+    request's own.
+    """
     for index, word in enumerate(arguments):
         found = pattern.match(word)
-        if found and (index == 0 or arguments[index - 1].partition("=")[0]
-                      not in QUOTING_FLAGS):
+        if found and (index == 0 or arguments[index - 1] not in QUOTING_FLAGS):
             yield found.group(0)
 
 
@@ -2610,15 +2614,16 @@ CHANGE_MUTATIONS = ("createPullRequest",)
 # ⚠️ The pulls collection by its address, ending where the collection does: an
 # address under it -- one change, its comments, its reviewers -- is not a create.
 PULLS_URL = re.compile(
-    r"https?://[^\s'\"]+?/(?:api/v3/)?repos/[^/\s'\"]+/[^/\s'\"]+/pulls/?(?=$|[?\s'\"])"
+    r"(?:https?://[^\s'\"/]+|[^\s'\"/]+\.[^\s'\"/]+)/(?:api/v3/)?repos/[^/\s'\"]+/[^/\s'\"]+"
+    r"/pulls/?(?=$|[?\s'\"])"
 )
 OPEN_ROUTE = (
     "Open it through the finishing role, whose open is its own command: `python3 "
     "<plugin>/scripts/open_change.py --repo <owner>/<repo> --branch <the claim's branch> "
     "--title <the rendered title> --body-file <the body> --repo-root <code-root> "
-    "--source-root <the session's opening directory>`, with `--grouping-value` where the item "
-    "carries one. It derives the base, holds the title and the body, sets no other field and "
-    "reads the change back."
+    "--source-root <the session's opening directory> --skills-root <skills-root>`, with "
+    "`--grouping-value` where the item carries one. It derives the base, holds the title and the "
+    "body, sets no other field and reads the change back."
 )
 
 
@@ -8124,6 +8129,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "http https://a-site.invalid/rest/api/3/issue summary=a-summary",
                 f"gh api https://api.github.invalid/{issues} -f title=a-title",
                 f"curl -sd @a-body.json https://api.github.invalid/{issues}",
+                f"curl --data=@a-body.json https://api.github.invalid/{issues}",
                 "env GH_REPO=an-owner/a-repository gh issue create --title a-title",
                 "git status && gh issue create --title a-title"):
             answered = filing_call(refused_call)
@@ -8167,6 +8173,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "gh api graphql -f query='mutation { createPullRequest(input: {}) { id } }'",
                 f"curl -X POST https://api.github.invalid/{pulls} -d @a-body.json",
                 f"curl -sd @a-body.json https://api.github.invalid/{pulls}",
+                f"curl -d @a-body.json api.github.invalid/{pulls}",
+                f"wget --post-file=a-body.json https://api.github.invalid/{pulls}",
                 f"http POST https://api.github.invalid/{pulls} title=a-title",
                 "env GH_REPO=an-owner/a-repository gh pr create --fill",
                 "git push origin a-branch && gh pr create --fill"):
@@ -8190,6 +8198,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 f"gh api {pulls}/7/comments -f body=a-comment",
                 f"curl -s https://api.github.invalid/{pulls}",
                 "grep -rn 'gh pr create' plugins",
+                f"wget -qO- https://api.github.invalid/{pulls}",
                 "git commit -m 'gh pr create is refused'"):
             answered = filing_call(allowed_call)
             check(f"`{allowed_call[:60]}` opens nothing and is not refused",

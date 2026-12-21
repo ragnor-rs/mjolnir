@@ -468,8 +468,10 @@ refusal names the finishing role and its command as the route.
 | any client whose request is addressed to a repository's pulls collection | the request states a write: a `POST`, or a body with no read method stated; an address standing inside a body or a header is not the request's |
 
 - **The command sets nothing a step does not state.** Its grammar takes the repository, the
-  claim's branch as the head, the title, the body file, the code root and the session's opening
-  directory, with the grouping value the item carries; it refuses a word naming any other field.
+  claim's branch as the head, the title, the body file, the code root, the session's opening
+  directory and the root the configuration resolves at, with the remote, and the grouping value
+  the item carries and that grouping's name; it refuses a word naming any other field. A root
+  stating no configuration leaves the title's form unread, which it says.
 - **It derives the base itself**, by the same derivation `claim.py integration-branch` prints
   ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)), so the change is opened against the
   branch the claim was cut from and never one typed per pass. A recorded base the derivation no
@@ -480,8 +482,9 @@ refusal names the finishing role and its command as the route.
   ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)),
   which the hook cannot hold on a call naming no host client. A refusal opens nothing.
 - **It reads the change back from the host**, never from the call's exit status, and never retries
-  the create: a call that failed or ran out its bound is read back by its head. What it prints
-  names the change, the five fields no step sets, and under `unstated` each the host reads as set.
+  the create: a call that failed or ran out its bound is read back by its head, and a throttled
+  read names the reset the host states. What it prints names the change, the five fields no step
+  sets, and under `unstated` each the host reads as set.
 - **The calls that open no change stay free**: a read of a change or of the collection, an edit of
   an open change, a reopen, a comment, and a request for the client's help.
 
@@ -490,9 +493,11 @@ open needs no allowance, since the command makes the client call inside its own 
 
 ⚠️ What it does not reach: a create through a tool other than the shell, an MCP host tool
 included; a client or an endpoint not listed above; an address assembled at run time; a mutation
-read from a file rather than named on the call; a field set by a later edit of the open change,
-which this arm leaves free; and a change a person opens outside the session, on the host's
-interface included.
+read from a file rather than named on the call; an address naming its host by neither a scheme
+nor a dotted name; a field set by a later edit of the open change, which this arm leaves free; a
+project the change is added to, which the read-back does not ask for, that reading needing a scope
+a token may not hold; and a change a person opens outside the session, on the host's interface
+included.
 
 ### A merge made outside the finishing role's command, held at the call
 
