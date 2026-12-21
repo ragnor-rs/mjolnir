@@ -30,11 +30,12 @@ Usage:
         --outcome NAME=OUTCOME [...] [--skills-root DIR]
     deploy_targets.py --self-test
 
-Exit status: `plan` 0 every target resolved, 1 refused with the refusal named, 2
-the configuration could not be read. `verdict` 0 the batch advances, 4 the batch
-is held, 3 no target of the run advances anything (holds still reported), 1 an
-outcome outside the vocabulary or for a name outside the run, 2 the configuration
-could not be read.
+Exit status: `plan` 0 every target resolved, 1 refused with the refusal named.
+`verdict` 0 the batch advances, 4 the batch is held, 3 no target of the run
+advances anything (holds still reported), 1 an outcome outside the vocabulary or
+for a name outside the run. Either act: 2 the configuration could not be read, or
+the call itself could not be parsed (argparse's own status) -- a stop either way,
+told apart by what was printed.
 """
 
 from __future__ import annotations
@@ -55,23 +56,14 @@ from config import Block, Value, as_blocks, as_text  # noqa: E402
 HELD = 4
 NONE_ADVANCES = 3
 
-# § 33's outcome vocabulary for one target of a run, and what each one means. ⛔
-# Only the first releases the advance; the meaning of each is the surface's table
-# and is carried here only as the word a role hands over.
+# § 33's outcome vocabulary for one target of a run. ⛔ The words only: what each
+# means is the surface's table and is not copied here, and the suite holds this
+# set to that table's first column so a word added or dropped there reddens here.
 VERIFIED = "verified"
-OUTCOMES: dict[str, str] = {
-    VERIFIED: "its delivery was read, its run ended, no check is still running, "
-    "its own --advance-for verdict holds nothing and no tree condition holding "
-    "the advance is unmet",
-    "held": "its own --advance-for verdict, or a tree condition holding the advance, holds",
-    "running": "a check, or the run put in the background, has not finished",
-    "unverified": "no log was read for it, or its run was lost",
-    "failed": "the invocation failed",
-    "declined": "its go was declined",
-    "unanswered": "its go went unanswered",
-    "stopped": "it stopped before its go",
-    "handed_over": "it is reached by hand, so nothing was deployed or verified here",
-}
+OUTCOMES: tuple[str, ...] = (
+    VERIFIED, "held", "running", "unverified", "failed", "declined", "unanswered",
+    "stopped", "handed_over",
+)
 UNREAD = "unread"
 ACTS: list[str] = ["plan", "verdict"]
 
@@ -172,6 +164,14 @@ def plan(
             resolved = configuration.deploy_target(name, routed[name], value)
         except config.ConfigError as error:
             raise Refused(f"target {name!r}: {error}") from error
+        if resolved.get("grouping_unhanded"):
+            # ⛔ The reader answers this rather than raising, leaving the refusal to
+            # whatever runs the command -- which in a run of several is after the
+            # targets before it were deployed.
+            raise Refused(
+                f"target {name!r} places {{deploy:grouping}} and the run handed no "
+                "grouping value (§ 33)."
+            )
         advances = as_text(entries[name].get("advances", "none"))
         targets.append(
             {
@@ -233,7 +233,6 @@ def verdict(configuration: Targets, names: list[str], stated: list[str]) -> Bloc
     for name in names:
         outcome = outcomes.get(name, UNREAD)
         holds = outcome != VERIFIED
-        why = OUTCOMES.get(outcome, "no outcome was handed for it")
         targets.append(
             {
                 "target": name,
@@ -243,7 +242,7 @@ def verdict(configuration: Targets, names: list[str], stated: list[str]) -> Bloc
             }
         )
         if holds:
-            holding.append({"target": name, "outcome": outcome, "why": why})
+            holding.append({"target": name, "outcome": outcome})
     advancing: list[Value] = [
         name for name in names if as_text(entries[name].get("advances", "none")) != "none"
     ]
@@ -292,6 +291,38 @@ def _configuration(*entries: Block) -> config.Config:
     with config.open_surface(config.SURFACE) as handle:
         facts = config.surface_facts(handle.read())
     return config.Config({"deploy": [*entries]}, ".", facts)
+
+
+class _Unhanded:
+    """A configuration whose first target places the grouping and was handed none."""
+
+    def get(self, path: str, default: Value = None) -> Value:
+        return [_target("a", grouping="release_scope"), _target("b")]
+
+    def deploy_target(
+        self, target: str, chosen: list[str] | None = None, grouping: str | None = None
+    ) -> Block:
+        return {"not_live": False, "reached_by": "command",
+                "grouping_unhanded": target == "a" and grouping is None}
+
+
+def _surface_outcomes() -> list[str]:
+    """The first column of § 33's outcome table for a run of several, as the surface states it."""
+    part = os.path.join(
+        os.path.dirname(config.SURFACE), "schema",
+        "36-s33-the-deploy-targets-and-what-reaching-one.md",
+    )
+    with open(part, encoding="utf-8") as handle:
+        text = handle.read()
+    section = text[text.index("### Several targets in one run"):]
+    following = section.find("\n### ", 1)
+    if following != -1:
+        section = section[:following]
+    words: list[str] = []
+    for line in section.splitlines():
+        if line.startswith("| `"):
+            words.append(line.strip("| ").split("|")[0].strip().strip("`"))
+    return words
 
 
 def self_test() -> int:
@@ -373,6 +404,23 @@ def self_test() -> int:
         lambda: verdict(two, ["a", "b"], ["a=verified", "a=failed"]),
     )
     refused("a verdict over one target", lambda: verdict(two, ["a"], ["a=verified"]))
+
+    # A grouping placement with no value handed is refused in the plan, before any go.
+    refused(
+        "a grouping placement handed no value",
+        lambda: plan(_Unhanded(), ["a", "b"], [], None),
+    )
+    handed = plan(_Unhanded(), ["a", "b"], [], "1.0")
+    check("the same run handed the value plans", len(as_blocks(handed["targets"])) == 2, handed)
+
+    # The vocabulary is the surface's: every word it states and nothing else, plus the
+    # one reading of a target handed none.
+    stated = _surface_outcomes()
+    check(
+        "the outcomes are the surface table's first column",
+        sorted([*OUTCOMES, UNREAD]) == sorted(stated),
+        f"carrier {sorted([*OUTCOMES, UNREAD])}, surface {sorted(stated)}",
+    )
 
     for failure in failures:
         print(f"FAIL {failure}")

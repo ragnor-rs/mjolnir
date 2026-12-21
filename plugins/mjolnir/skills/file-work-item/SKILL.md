@@ -375,7 +375,7 @@ type** — the port's `--type` beside `--invoke create_item`, in the tracker's o
 refused by name is corrected before the create is asked for again, nothing having been filed.
 **The grouping § 0 resolved goes in the same call**, where
 [`references/grouping.md`](references/grouping.md) places it: the port refuses a create naming no
-milestone where the project plans in one.
+milestone where every grouping the project carries is one.
 **An item exists the moment that call returns**: a later label, relation or field call that fails
 leaves an item that is on the tracker and incomplete, not absent. Say that, and fix it — never
 retry the create.

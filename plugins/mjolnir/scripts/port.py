@@ -3041,27 +3041,31 @@ FILING_GROUPING_CITATION = "§ 3 → The operations, and what an absent capabili
 
 
 def filing_grouping_refusal(
-    plans_in_milestone: bool, places_at_creation: bool, value: str | None
+    requires: bool, admits: bool, places_at_creation: bool, value: str | None
 ) -> str | None:
     """Why a `create_item` filing is refused for the grouping it names, or None.
 
-    ⛔ **A filing names its grouping where the project plans in a milestone and the
-    tracker places one at creation.** An item created with none is on the tracker
-    and in no set, and nothing after the create reads that it was skipped -- the
-    filing role reads the value first (`config.py --grouping-default`), and a
-    create made through the port from anywhere else is held to the same answer.
-    ⚠️ A tracker whose create takes no grouping places it through its own fields,
-    and is not refused here for naming none.
+    `requires` is every grouping the project carries being a milestone, so the one
+    a filing resolved is one; `admits` is any of them being one.
+
+    ⛔ **A filing names its milestone where every grouping is one and the tracker
+    places it at creation.** An item created with none is on the tracker and in no
+    set, and nothing after the create reads that it was skipped -- the filing role
+    reads the value first (`config.py --grouping-default`), and a create made
+    through the port from anywhere else is held to the same answer. ⚠️ Where a
+    milestone sits beside another grouping, the port cannot tell which one the
+    filing resolved, so naming none is admitted there. ⚠️ A tracker whose create
+    takes no grouping places it through its own fields, and is not refused here.
     """
     if value is None:
-        if plans_in_milestone and places_at_creation:
+        if requires and places_at_creation:
             return (
                 "this project plans its items into a milestone and the tracker places it at "
                 "creation, so a filing names it with `--grouping-value`; the filing role reads "
                 f"it with `config.py --grouping-default` first ({FILING_GROUPING_CITATION})"
             )
         return None
-    if not plans_in_milestone:
+    if not admits:
         return (
             f"`--grouping-value {value}` names a milestone, and this project plans its items "
             f"into none ({FILING_GROUPING_CITATION})"
@@ -3074,19 +3078,25 @@ def filing_grouping_refusal(
     return None
 
 
-def _filing_grouping(answering: "Port") -> tuple[bool, bool]:
-    """Whether the project plans in a milestone, and whether this tracker's create places one."""
-    groupings = answering.config.groupings
-    plans = any(
+def filing_grouping(groupings: dict[str, Block], create: object) -> tuple[bool, bool, bool]:
+    """`filing_grouping_refusal`'s three readings: every grouping a milestone, any of
+    them one, and whether this tracker's create takes the value it places."""
+    milestones = [
         config.as_block(block).get("carrier") == "native_milestone"
         for block in groupings.values()
-    )
+    ]
+    places = callable(create) and FILED_INTO in inspect.signature(create).parameters
+    return bool(milestones) and all(milestones), any(milestones), places
+
+
+def _filing_grouping(answering: "Port") -> tuple[bool, bool, bool]:
+    """The readings for the port being invoked."""
     adapter = answering.adapter
-    places = False
-    if adapter is not None and adapter.implements("create_item"):
-        performs = adapter.operations["create_item"]
-        places = callable(performs) and FILED_INTO in inspect.signature(performs).parameters
-    return plans, places
+    create = (
+        adapter.operations["create_item"]
+        if adapter is not None and adapter.implements("create_item") else None
+    )
+    return filing_grouping(answering.config.groupings, create)
 
 
 def invocation_report(name: str, operation: str, outcome: "Outcome") -> dict[str, object]:
@@ -4009,30 +4019,42 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         bool(placing),
         "no installed create takes it",
     )
-    check(
-        "a filing naming no grouping is refused where a milestone is placed at creation",
-        filing_grouping_refusal(True, True, None) is not None,
-    )
-    check(
-        "a filing naming its milestone is admitted",
-        filing_grouping_refusal(True, True, "0.2.0") is None,
-    )
-    check(
-        "a filing naming no grouping is admitted where the project plans in no milestone",
-        filing_grouping_refusal(False, True, None) is None,
-    )
-    check(
-        "a filing naming no grouping is admitted where the create takes none",
-        filing_grouping_refusal(True, False, None) is None,
-    )
-    check(
-        "a milestone named where the project plans in none is refused",
-        filing_grouping_refusal(False, True, "0.2.0") is not None,
-    )
-    check(
-        "a milestone named where the create takes none is refused",
-        filing_grouping_refusal(True, False, "0.2.0") is not None,
-    )
+    def creating(
+        title: str, body: str, labels: list[str] | None = None, *,
+        grouping_value: str | None = None,
+    ) -> None:
+        return None
+
+    def creating_bare(title: str, body: str, labels: list[str] | None = None) -> None:
+        return None
+
+    milestone_only: dict[str, Block] = {"release": {"carrier": "native_milestone"}}
+    beside: dict[str, Block] = {
+        "release": {"carrier": "native_milestone"}, "sprint": {"carrier": "field"},
+    }
+    elsewhere: dict[str, Block] = {"sprint": {"carrier": "field"}}
+    for label, readings, value, refused_wanted in (
+        ("a filing naming no milestone, every grouping one, is refused",
+         filing_grouping(milestone_only, creating), None, True),
+        ("a filing naming its milestone is admitted",
+         filing_grouping(milestone_only, creating), "0.2.0", False),
+        ("a filing naming none beside another grouping is admitted",
+         filing_grouping(beside, creating), None, False),
+        ("a milestone named beside another grouping is admitted",
+         filing_grouping(beside, creating), "0.2.0", False),
+        ("a filing naming none with no milestone grouping is admitted",
+         filing_grouping(elsewhere, creating), None, False),
+        ("a milestone named with no milestone grouping is refused",
+         filing_grouping(elsewhere, creating), "0.2.0", True),
+        ("a filing naming none where the create takes no value is admitted",
+         filing_grouping(milestone_only, creating_bare), None, False),
+        ("a milestone named where the create takes no value is refused",
+         filing_grouping(milestone_only, creating_bare), "0.2.0", True),
+        ("a filing naming none with no grouping carried is admitted",
+         filing_grouping({}, creating), None, False),
+    ):
+        answer = filing_grouping_refusal(*readings, value)
+        check(label, (answer is not None) == refused_wanted, f"read {readings!r}: {answer!r}")
     # The capability is still declared: a failure is not an absence, so the query
     # must keep answering yes. Reading it the other way would have a role give up
     # on an operation its tracker has because one call timed out.
@@ -6423,8 +6445,8 @@ def main(argv: list[str]) -> int:
         "--grouping-value",
         metavar="VALUE",
         help="the § 4.8 milestone a `create_item` filing places the item in, by its "
-        "own value. Required where the project plans in a milestone and the "
-        "tracker places it at creation; an operation that is not a filing refuses it",
+        "own value. Required where every grouping the project carries is a "
+        "milestone and the tracker places it at creation; an operation that is not a filing refuses it",
     )
     parser.add_argument(
         "--advance-to",

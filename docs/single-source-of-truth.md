@@ -3608,11 +3608,13 @@ it does not allow — reaches the plan through `Config.deploy_target` rather tha
 
 **What the suite holds.** The order is the one named. `plan` refuses a run of one, a name given
 twice, a bare choice no target of the run declares, a scoped choice naming a target outside the
-run, and a grouping value no target of the run takes; a bare choice reaches every target declaring
-it and a scoped one reaches one. `verdict` releases only where every target is `verified`: target A
+run, a grouping value no target of the run takes, and a target placing the grouping when the run
+handed no value; a bare choice reaches every target declaring it and a scoped one reaches one. `verdict` releases only where every target is `verified`: target A
 stating `advances: deployed` verified while target B stating `advances: none` is still running
 holds and names B, each other outcome holds, a target handed none holds as `unread`, a run where no
-target advances answers 3, and an outcome outside the vocabulary is refused.
+target advances answers 3, and an outcome outside the vocabulary is refused. The carrier holds
+the words alone, and the suite holds them to the first column of the surface's table, so a word
+added or dropped there reddens here.
 
 No target in this repository states several, so a deploy against a project naming two is the first
 exercise of the role's half.

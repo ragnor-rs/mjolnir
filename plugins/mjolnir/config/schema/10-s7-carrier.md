@@ -444,9 +444,9 @@ the filing role as the route, run from the project whose tracker the item belong
 ⛔ **The filing role's own create is never refused, and needs no allowance to be**: the port makes
 its client call inside its own process, so the hook sees `port.py --invoke create_item` and never
 the call that writes. ⛔ **What that create still holds is the grouping**: the port refuses a filing
-naming no milestone where the project plans in one and the tracker places it at creation, so a
-create made through the port from outside the filing role cannot leave an item in no grouping
-either ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). ⚠️ **An address is a create only where the call states a write**, the
+naming no milestone where every grouping the project carries is one and the tracker places it at
+creation, so a create made through the port from outside the filing role cannot leave an item in
+no grouping either ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). ⚠️ **An address is a create only where the call states a write**, the
 opposite default from the merge arm's: reading an issue collection is a call a role makes often,
 and a request stating no method reads it.
 

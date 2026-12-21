@@ -7,8 +7,9 @@ batch advanced once, after the last.
 
 ## Before anything is asked or run
 
-⛔ **The plan is read first, and a refusal is a stop before any go**, nothing invoked and the
-refusal named as it came back:
+⛔ **The plan is read first, and anything but exit 0 is a stop before any go**, nothing invoked
+and what it printed named as it came back: exit 1 a refusal, exit 2 a configuration that could
+not be read or a call the carrier could not parse:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_targets.py" plan \
@@ -55,10 +56,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy_targets.py" verdict \
 
 - **It exits 0** ⇒ step 8 runs once, now, by [`advance.md`](advance.md), for each advancing target
   in the order named. An item an `after` step of any target of the run is holding is not moved.
-- **It exits 4** ⇒ nothing moves. Every holding target is named with its outcome and why.
+- **It exits 4** ⇒ nothing moves. Every holding target is named with its outcome.
 - **It exits 3** ⇒ no target of the run advances anything, and step 8 does not run.
 - **It exits 1** ⇒ an outcome this pass handed is refused; named as it came back, and nothing
   moves.
+- **It exits 2** ⇒ the configuration could not be read, or the call could not be parsed; named as
+  it printed, and nothing moves.
 
 Step 9 then runs for each target that publishes, under
 [`release-mark.md`](release-mark.md)'s rules, after the one advance.
