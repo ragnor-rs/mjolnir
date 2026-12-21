@@ -828,8 +828,9 @@ context:
     # transcript byte for byte, and one it only ever edited does not.
     dir: "$TMPDIR/mjolnir/artifacts"
     committed: false
-    # The session's figure (2026-12-21, #841): the person left it to the session. One save
-    # pass an hour on a long item, so a session that dies loses at most about an hour of work.
+    # The session's figure (2026-12-21, #841): the person left it to the session. A stop that
+    # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
+    # save about once an hour; a session that dies before it stops is not read at all.
     max_age_minutes: 60
   # The person's figure (2026-12-19, #788), against the session lengths measured in
   # docs/configuration-surface.md → The threshold the window is read against.
