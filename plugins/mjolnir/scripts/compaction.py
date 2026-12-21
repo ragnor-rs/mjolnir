@@ -37,12 +37,20 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, NamedTuple
+from typing import IO, TYPE_CHECKING, NamedTuple, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if TYPE_CHECKING:
-    from config import Block
+    from config import Block, Value
+
+    class Stores(Protocol):
+        """What `store_of` reads off a configuration: the store's key and its roots."""
+
+        @property
+        def code_root(self) -> str: ...
+
+        def get(self, path: str, default: Value = None) -> Value: ...
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. A reading: it refuses nothing.
@@ -93,9 +101,22 @@ def resolve(cwd: str) -> Project | None:
     loaded, _stop = reader.read_or_why(reader.hook_root(cwd, os.environ.get("CLAUDE_PROJECT_DIR")))
     if loaded is None:
         return None
-    store = (reader.run_record_store(loaded)
-             if loaded.get("context.artifacts.carrier") == "file" else None)
-    return Project(store, loaded.code_root, load.project_key(loaded.skills_root))
+    return Project(store_of(loaded), loaded.code_root, load.project_key(loaded.skills_root))
+
+
+def store_of(loaded: Stores) -> str | None:
+    """Where the role writes its save artifacts, which is where a snapshot goes and is read from.
+
+    ⛔ `artifact_store`, the store the bookkeeping role writes into and `save_owed.py` reads, and
+    never `run_record_store`, which moves a run's process records out of an in-tree store: a
+    snapshot is a save artifact, and read from anywhere else it would miss the role's fresh one.
+    None where the project carries no store, or states no directory for one.
+    """
+    import config as reader  # noqa: PLC0415
+
+    if loaded.get("context.artifacts.carrier") != "file":
+        return None
+    return reader.artifact_store(loaded)
 
 
 def _item(branch: str, key: str | None) -> str | None:
@@ -202,12 +223,14 @@ def hook(stream: IO[str], out: IO[str] | None = None,
 
         payload: object = json.load(stream)
         _written, said = answer(reader.as_block(reader.as_value(payload)), resolving=resolving)
+        if said:
+            # ⚠️ Plain text, not a JSON answer: on PreCompact the harness makes stdout
+            # instructions for the summary, measured reaching it on 2026-12-20
+            # (docs/configuration-surface.md). ⛔ Inside the guard too: a pipe that fails while
+            # this is written is not a reason to fail the compaction.
+            print(said, file=out)
     except Exception:  # noqa: BLE001 -- a compaction must not be stopped by this
         return 0
-    if said:
-        # ⚠️ Plain text, not a JSON answer: on PreCompact the harness makes stdout instructions
-        # for the summary, measured reaching it on 2026-12-20 (docs/configuration-surface.md).
-        print(said, file=out)
     return 0
 
 
@@ -236,20 +259,6 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
            for args in calls):
         return []
     return [f"no `{EVENT}` handler calls `compaction.py hook`"]
-
-
-def _repository(where: Path, branch: str) -> str:
-    past = str(int(datetime.datetime.now().timestamp()) - 3600)
-    env = {**os.environ, "GIT_AUTHOR_DATE": f"@{past} +0000",
-           "GIT_COMMITTER_DATE": f"@{past} +0000", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-           "GIT_COMMITTER_EMAIL": "t@t"}
-    where.mkdir(parents=True)
-    (where / "work.txt").write_text("work\n", encoding="utf-8")
-    os.utime(where / "work.txt", (float(past), float(past)))
-    for args in (["init", "-q", "-b", branch], ["add", "work.txt"],
-                 ["commit", "-q", "-m", "work: a # in a subject"]):
-        subprocess.run(["git", "-C", str(where), *args], check=True, env=env, capture_output=True)
-    return str(where.resolve())
 
 
 def _payload(cwd: str, event: str = EVENT, session: str = "abcdef0123456789") -> Block:
@@ -285,9 +294,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     def fixed() -> datetime.datetime:
         return datetime.datetime(2026, 12, 21, tzinfo=datetime.UTC)
 
+    root_of_suite = Path(tempfile.gettempdir()) / "compaction-suite-root"
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
-        tree = _repository(root / "tree", "feature/809-event-compaction")
+        tree = save.a_repository(str(root / "tree"), "feature/809-event-compaction",
+                                 "work: a # in a subject")
         store = root / "store"
         store.mkdir()
         project = Project(str(store), "code (/the/root)", None)
@@ -367,7 +378,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                   now=fixed)
         check("a project carrying no store writes nothing", none_store is None
               and not list(store.rglob("*.yaml")), f"wrote {none_store!r}")
-        other = _repository(root / "other", "main")
+        other = save.a_repository(str(root / "other"))
         none_item, said = answer(_payload(other), resolving=given, now=fixed)
         check("a branch naming no item writes nothing and says nothing",
               none_item is None and not said and not list(store.rglob("*.yaml")),
@@ -389,6 +400,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def boom(_cwd: str) -> Project:
             raise RuntimeError("planted")
 
+        class Broken(io.StringIO):
+            def write(self, _text: str) -> int:
+                raise BrokenPipeError("planted")
+
+        check("a pipe that breaks while the summary is told exits 0",
+              hook(io.StringIO(json.dumps(_payload(tree))), Broken(), resolving=given) == 0,
+              "a broken stdout raised out of the hook")
         out = io.StringIO()
         check("a failure inside the arm exits 0",
               hook(io.StringIO(json.dumps(_payload(tree))), out, resolving=boom) == 0,
@@ -423,6 +441,28 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             os.environ["PATH"] = path_was
         check("the shim is not vacuous: a git call through it is seen", marker.exists(),
               "the shim saw nothing, so its silence above proves nothing")
+
+    print()
+    print("where a snapshot is read and written")
+
+    class Stating:
+        code_root = str(root_of_suite)
+        skills_root = str(root_of_suite)
+
+        def __init__(self, **values: Value) -> None:
+            self.values = values
+
+        def get(self, path: str, default: Value = None) -> Value:
+            return self.values.get(path, default)
+
+    inside = str(root_of_suite / ".claude" / "artifacts")
+    check("an in-tree store is where the snapshot goes, as the role's own artifacts do",
+          store_of(Stating(**{"context.artifacts.carrier": "file",
+                              "context.artifacts.dir": inside})) == inside,
+          "the snapshot was sent to another store than the role writes into")
+    check("a project carrying no store has none",
+          store_of(Stating(**{"context.artifacts.carrier": "none"})) is None,
+          "a store was read where the project carries none")
 
     print()
     print("the hook file still calls this")

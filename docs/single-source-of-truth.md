@@ -3827,7 +3827,6 @@ the literal `measured`, a string written in the suite.
   already happened, which no local suite can see.
 - **Whatever is not committed**, and **issues and pull requests**.
 
-
 ## The compaction snapshot, and the arm that never blocks
 
 `plugins/mjolnir/scripts/compaction.py --self-test` runs in the `Compaction snapshot` workflow,
@@ -3852,6 +3851,7 @@ are facts about a live session: measured on 2026-12-20 and recorded in
 [`docs/configuration-surface.md`](configuration-surface.md#a-save-is-owed-at-a-compaction-boundary-and-a-script-leaves-one).
 Whether a snapshot is enough to resume from is the quoting kind of judgement the round trip above
 leaves to a reader.
+
 ## The restoring role's readings, and the negative no sibling suite asserts
 
 `plugins/mjolnir/scripts/load.py --self-test` runs in the `Session restore` workflow, with no

@@ -515,9 +515,12 @@ def writer_of(recovered: Block) -> str:
 
 # --- the artifacts an item has, and which one is fresh (§ 23) --------------
 #
-# ⛔ What a store holds for an item, and whether it is fresh, is read here once,
-# for every reader: the compaction script asks it before writing a snapshot, and
-# a check that a save is owed reads the same answer rather than a second one.
+# ⛔ What a store holds for an item, which one a resume reads, and whether one is
+# fresh enough that no snapshot is owed: the compaction script's question, read
+# here. ⚠️ The Stop hook's question is another one -- whether a save was written
+# for this tree within an age the project states -- and `save_owed.covered`
+# answers it with a reading of its own. What the two share is `writer_of`: a
+# snapshot never counts as the role's save for either.
 #
 # ⚠️ A store's layout is free: the role writes its artifact under a name of its
 # own choosing, at the store's top or under `SAVES_DIR`. So the item an artifact
@@ -1932,21 +1935,26 @@ PLANTED: Planted = [
 ]
 
 
-def _a_repository(where: str) -> str:
-    """A repository with one commit, dated an hour back so a file written now is later."""
+def a_repository(where: str, branch: str = "main", subject: str = "work") -> str:
+    """A planted repository with one commit, dated an hour back so a file written now is later.
+
+    Shared by every suite that plants an item's tree, so the planting is written once.
+    """
     import subprocess  # noqa: PLC0415
 
     os.makedirs(where, exist_ok=True)
     past = str(int(datetime.datetime.now().timestamp()) - 3600)
-    env = {**os.environ, "GIT_AUTHOR_DATE": f"@{past} +0000",
-           "GIT_COMMITTER_DATE": f"@{past} +0000", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-           "GIT_COMMITTER_EMAIL": "t@t"}
+    identity = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    env = {**os.environ, **identity,
+           "GIT_AUTHOR_DATE": f"@{past} +0000", "GIT_COMMITTER_DATE": f"@{past} +0000"}
     with open(os.path.join(where, "work.txt"), "w", encoding="utf-8") as handle:
         handle.write("work\n")
     os.utime(os.path.join(where, "work.txt"), (float(past), float(past)))
-    for args in (["init", "-q"], ["add", "work.txt"], ["commit", "-q", "-m", "work"]):
+    for args in (["init", "-q", "-b", branch], ["add", "work.txt"],
+                 ["commit", "-q", "-m", subject]):
         subprocess.run(["git", "-C", where, *args], check=True, env=env, capture_output=True)
-    return where
+    return os.path.realpath(where)
 
 
 def _write_at(path: str, text: str, offset: float) -> str:
@@ -1964,7 +1972,7 @@ def _freshness(check: Callable[[str, bool, str], None]) -> None:
     import tempfile  # noqa: PLC0415
 
     with tempfile.TemporaryDirectory() as scratch:
-        tree = _a_repository(os.path.join(scratch, "tree"))
+        tree = a_repository(os.path.join(scratch, "tree"))
         store = os.path.join(scratch, "store")
         role = _write_at(os.path.join(store, SAVES_DIR, "809.yaml"),
                          _an_artifact(item='"issue 809 — the item"'), -60)
