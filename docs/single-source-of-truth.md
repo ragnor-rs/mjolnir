@@ -3743,7 +3743,14 @@ What it holds, each being a derivation rather than a verdict about a project:
   required and that the boundary is drawn from a closed set are the **carrier's** statements, as
   [schema § 23 → The artifact's form](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)
   rules. The same answer serves the role that wrote the artifact and the pass that reads one back,
-  so there is one subcommand and not two.
+  so there is one subcommand and not two. The one optional field, `writer`, is drawn from a closed
+  set too, and its absence reads as the role's, the reading that fails safe.
+- **Which artifact an item has, whether it is fresh, and which one a resume reads.** Read off each
+  artifact's own `item` field, since a store's file names are free; fresh means written after the
+  tree's last commit and its newest uncommitted change; and a fresh artifact of the role's is chosen
+  over any snapshot, however much later. The suite plants the case that would break it — a role's
+  artifact, then a later snapshot — in a real repository, and shows a chooser preferring the newest
+  reddens it.
 
 - **Where the memory store is, and whether a working directory may write it.** Both are
   [schema § 25](../plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)'s,
@@ -3810,12 +3817,12 @@ the literal `measured`, a string written in the suite.
 
 ### What this check deliberately does not hold
 
-- **Whether a save happened at all.** Nothing fires when a window is compacted — the event is one
-  of two that never fired in the measurement behind
+- **Whether a save happened at all.** The event before a compaction fires — measured on 2026-12-20
+  under Claude Code 2.1.326 for a manual and an auto compaction, recorded beside
   [schema § 7's table](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
-  — so there is no act for a gate to read and no record for one to miss. The boundary field says
-  which boundary a save that *was* written was taken at, and a compaction nobody saved before is
-  invisible to this and to everything else.
+  — and the arm it runs leaves a snapshot where no fresh artifact exists. That is a script's act,
+  held by its own suite below; whether the *role* saved before a compaction is still no act for a
+  gate to read. The boundary field says which boundary a save that *was* written was taken at.
 - **Whether a third that ran did its work.** That the tracker is current, that memory was
   refreshed, that the commit carries what it should: each is the port's, the store's or § 6's. What
   this reports is which thirds the project runs and which of their mechanisms are absent.
@@ -3841,6 +3848,31 @@ the literal `measured`, a string written in the suite.
   and the reader reports it; whether a role respected it is a property of a tracker write that
   already happened, which no local suite can see.
 - **Whatever is not committed**, and **issues and pull requests**.
+
+## The compaction snapshot, and the arm that never blocks
+
+`plugins/mjolnir/scripts/compaction.py --self-test` runs in the `Compaction snapshot` workflow,
+with no credential and no network. The rule is
+[schema § 23 → When a save is owed](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names).
+
+What it holds, in repositories and stores it plants per run:
+
+- **A snapshot where the item has no fresh artifact**, which the save artifact's own reading holds,
+  naming `writer: script` and the compaction boundary, with a commit subject carrying `#` kept whole
+  and the two fields a script cannot answer stated as not established.
+- **Nothing written where an artifact is fresh**, by either writer, the store compared byte for
+  byte; and an existing file of the snapshot's name never written over.
+- **Nothing written with no store, no item on the branch, another event, or no configuration.**
+- **Exit 0 on every path**, a torn payload and a failure inside the arm included, and no fetch or
+  host call — read through a shim on `PATH` that is first shown seeing a git call, so its silence
+  is not vacuous.
+- **That `hooks.json` still registers the arm on `PreCompact`.**
+
+**What is not held.** Whether the harness fires the event, and what its stdout does to the summary,
+are facts about a live session: measured on 2026-12-20 and recorded in
+[`docs/configuration-surface.md`](configuration-surface.md#a-save-is-owed-at-a-compaction-boundary-and-a-script-leaves-one).
+Whether a snapshot is enough to resume from is the quoting kind of judgement the round trip above
+leaves to a reader.
 
 ## The restoring role's readings, and the negative no sibling suite asserts
 

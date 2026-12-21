@@ -256,6 +256,10 @@ def covered(store: str, age: int, tree: Tree, now: datetime.datetime | None = No
             fields, problems = save.read(text)
             if fields is None or problems:
                 continue
+            # ⛔ A snapshot the compaction arm wrote is no save: it carries none of what only
+            # the role knows, so it never stands for the save this hook says is owed (§ 23).
+            if save.writer_of(fields) == save.SCRIPT_WRITER:
+                continue
             named_tree = str(fields.get("tree") or "")
             named_branch = str(fields.get("branch") or "")
             if (any(_names(named_tree, one) for one in spellings)
@@ -459,11 +463,14 @@ def _repository(where: Path, branch: str) -> Path:
     return where
 
 
-def _artifact(store: Path, name: str, tree: str, branch: str, boundary: str = "handoff") -> Path:
+def _artifact(store: Path, name: str, tree: str, branch: str, boundary: str = "handoff",
+              writer: str | None = None) -> Path:
     import save  # noqa: PLC0415
 
     written = {field: f"what {field} carries" for field, _ in save.FIELDS}
     written.update({"boundary": boundary, "tree": tree, "branch": branch})
+    if writer is not None:
+        written["writer"] = writer
     path = store / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{field}: {value}\n" for field, value in written.items()),
@@ -632,6 +639,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("nor one naming a path under this tree rather than the tree",
           covered(str(store), age, read_tree(str(dirty))) == (False, None))
     nested.unlink()
+    snapshot = _artifact(store, "saves/snapshot.yaml", top_dirty, "main", boundary="compaction",
+                         writer="script")
+    check("⛔ nor a snapshot the compaction arm wrote for this tree: it is no save (#809)",
+          covered(str(store), age, read_tree(str(dirty))) == (False, None))
+    snapshot.unlink()
+    by_role = _artifact(store, "saves/role.yaml", top_dirty, "main", writer="role")
+    check("and the same artifact marked as the role's does count, so the arm above is not vacuous",
+          covered(str(store), age, read_tree(str(dirty))) == (True, None))
+    by_role.unlink()
     malformed = _artifact(store, "saves/bad.yaml", top_dirty, "main", boundary="whenever")
     check("nor one that fails the save form",
           covered(str(store), age, read_tree(str(dirty))) == (False, None))

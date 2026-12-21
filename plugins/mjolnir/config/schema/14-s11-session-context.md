@@ -219,7 +219,11 @@ a committed in-tree store is legal for the plans it holds and its project still 
 A ledger is state that crosses windows rather than process state, and goes the same way for a reason
 of its own: written inside a tree, its own writes would move the working-tree digest its evidence is
 bound to. Under `carrier: none` the ledger is still written, to the same temporary directory, since
-nothing else holds the count a goal has spent.
+nothing else holds the count a goal has spent. A save artifact is not a run record: the compaction
+snapshot of
+[§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
+is read and written in the store the role writes its artifacts into, in-tree or not, and under
+`carrier: none`, or with no `dir` stated, it writes nothing.
 
 `carrier: none` is a real configuration: a project that maps one role, so nothing is handed from one
 role to another, writes none, states why, and is not misconfigured for it. It accepts a cost: a

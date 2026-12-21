@@ -237,11 +237,13 @@ hand, once the staged paths are known and before the commit.
 
 ## 7. The artifact, and the boundary it names
 
-Keep the artifact current as the work goes, so that one exists whichever boundary arrives. Nothing
-fires to hand this role a compaction
-([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)), so an instruction
-to write *before* one names no reachable moment; write one now, and again at every boundary this
-role does observe — a hand-over, a session's end, and whenever a person asks. A landing is the
+Keep the artifact current as the work goes, so that one exists whichever boundary arrives. The
+event before a compaction runs a script, not this role
+([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)): where no
+fresh artifact exists it leaves a snapshot marked `writer: script`, which carries none of what only
+this role knows. So write one now, and again at every boundary this role does observe — a
+hand-over, a session's end, and whenever a person asks. An artifact this role writes states
+`writer: role` or no `writer` at all, and a resume reads it over any snapshot. A landing is the
 finishing role's boundary, and that role writes its artifact
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
 so this role takes no save for it.

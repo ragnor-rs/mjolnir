@@ -67,15 +67,33 @@ boundary writes what a save at session end would write; without the boundary nam
 the artifact can tell a save taken mid-item from one taken after the work was done, and the two
 license different next steps.
 
-⚠️ No event delivers the compaction boundary to this role. What is delivered is the warning before
+Two things meet the compaction boundary, and neither is the role. The first is the warning before
 it: past a project's `context.window.save_at`, a hook tells the session that the save is owed now
 ([§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)), so a session
-that acts on it takes the save before the harness compacts.
-[§ 7](10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under) records the event that fires
-before a window is compacted as one of two that **never fired** in the measurement behind that
-table, so what it carries is unestablished. The boundary is one the role takes when it observes it,
-never one it is handed: a compaction nobody saved before costs the window, and what keeps the item
-itself is the published claim ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)).
+that acts on it takes the save before the harness compacts. The second is the event that fires
+before a compaction, `PreCompact`, measured firing on 2026-12-20 under Claude Code 2.1.326 for a
+manual and an auto compaction
+([§ 7](10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)). It runs a
+script, not the role, so what it leaves is a **snapshot**: the save artifact's form, filled from
+what a script can read — the item the branch names, the branch with its claim ref as last fetched,
+the tree, the last commit and what is uncommitted — with the condition answered and the questions
+asked stated as not established rather than blank, and `writer: script` naming who wrote it. Its
+stdout reaches the compaction summary, so it also tells the summary the fields a resume needs kept.
+
+⛔ **The snapshot never replaces a richer artifact.** It is written only where the item has no fresh
+artifact in the store — one written after the tree's last commit and its newest uncommitted change —
+by either writer; it is created under a name of its own and never written over an existing file; and
+a resume reads a fresh artifact of the role's over any snapshot, however much later the snapshot is.
+An artifact stating no `writer` is the role's. Where no store is carried, nothing is written. A
+snapshot never stands for a save the role owes: a reading of whether a save covers the tree passes
+over it.
+
+⛔ **The event never blocks a compaction.** Its arm exits 0 on every path: an auto compaction runs
+because the window is full, and a session stalled there has no room left to save in (ruled
+2026-12-21, #809). The boundary is still one the role takes when it observes it, and the snapshot is
+what is left where it did not: a compaction nobody saved before costs the window's reasoning, and
+what keeps the item itself is the published claim
+([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)).
 
 The session's end is delivered no better, a session that stops for good being a stop like any
 other. What is delivered is the stop itself: where a project states `context.artifacts.max_age_minutes`,

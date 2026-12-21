@@ -1556,11 +1556,14 @@ it, and a guard at the call acts on the thing itself.
 The harness publishes three places a hook can act, and a fourth this facet does not use. A hook
 answering before a call may refuse it or replace its arguments outright; a hook answering after one
 may replace what the call returned. The fourth is the event that fires before a window is
-summarised: registered in every arm of the measurement recorded in the project store for this
-repository, it never fired, so what it carries is unestablished rather than empty, and
+summarised, `PreCompact`. It did not fire in the measurement recorded in the project store for this
+repository, which carries no date. It was measured firing on 2026-12-20 under Claude Code 2.1.326,
+for a manual and an auto compaction
+([below](#a-save-is-owed-at-a-compaction-boundary-and-a-script-leaves-one)), and
 [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
-states that a rule reaching it would be written against a measurement nobody has taken. So nothing
-here refuses a compaction, and the arms that ship are the three that answer on a call.
+records the result. It acts on the whole window rather than on a call, so it bounds nothing here:
+it leaves a save artifact and refuses no compaction, and the arms this facet ships are the three
+that answer on a call.
 
 **Why a result limit is a key.** A result's own length passes
 [the threshold test](#the-threshold-the-window-is-read-against): the event that fires after a call
@@ -2133,7 +2136,7 @@ with one entry per role that commits.
 The split does not touch the pair of rules that hold regardless; the strict copy of the `all`
 position names a credential file outright. So `all` is *no path filtering*, never *no scanning*.
 
-### A save is owed at a compaction boundary, and nothing delivers one
+### A save is owed at a compaction boundary, and a script leaves one
 
 A window is summarised without being asked, long before a session ends, and what the summary dropped
 is unrecoverable from inside the session — the measurements are
@@ -2141,12 +2144,29 @@ is unrecoverable from inside the session — the measurements are
 other:
 [`schema.md § 23 → When a save is owed`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names).
 
-The event that fires before a window is compacted is one of two that **never fired** in the
+The event that fires before a window is compacted, `PreCompact`, did not fire in the undated
 measurement that built
-[`schema.md § 7`'s table](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under),
-so what it carries is unestablished. The role therefore takes the boundary when it notices one, the
-artifact names which boundary it was, and the cost — a compaction nobody saved before costs the
-window — is stated on the surface.
+[`schema.md § 7`'s table](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under).
+It was measured again on 2026-12-20 under Claude Code 2.1.326 (#809), headless, in this
+repository, with a recorder registered for the run through `--settings` on `PreCompact` and on the
+session's start with matcher `compact`:
+
+| Compaction | Driven by | `PreCompact` | Transcript boundary | Summary |
+|---|---|---|---|---|
+| manual, 23:29:52 UTC | `claude -p "/compact" --resume <session>` | fired, `trigger: manual` | `compact_boundary`, `trigger: manual`, 37597 → 13372 tokens | carried the hook's stdout sentinel |
+| auto, 23:33:21 UTC | the same session resumed with `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=3` | fired, `trigger: auto` | `compact_boundary`, `trigger: auto`, 40800 → 13884 tokens | carried the sentinel |
+| auto attempt, 4 times | `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=1`, a threshold below the size after compacting | fired, `trigger: auto` | none written | no compaction happened |
+
+The payload carries `session_id`, `transcript_path`, `cwd`, `hook_event_name`, `trigger` and
+`custom_instructions`. The last row is why a payload is read as an attempt: an arm that writes on
+it has to be safe to run again with nothing compacted.
+
+So the boundary is met by a script as well as by the role. The role still takes it when it notices
+one. Where it did not, the arm on `PreCompact` writes a snapshot in the artifact's own form, marked
+`writer: script`, only where the item has no fresh artifact, and never over a file; it prints the
+fields a resume needs as instructions for the summary, and it never blocks, by the person's ruling
+of 2026-12-21. The rule is
+[`schema.md § 23`](../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)'s.
 
 What the carrier can decide here stops at the artifact's fields; that reach is recorded with every
 other check's —

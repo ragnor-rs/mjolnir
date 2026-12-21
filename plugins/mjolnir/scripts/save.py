@@ -113,6 +113,7 @@ import contextlib
 import datetime
 import json
 import os
+import re
 import sys
 from collections.abc import Iterator
 from typing import Callable, Optional, Protocol, TypedDict
@@ -145,6 +146,8 @@ class Form(TypedDict):
     fields: list[Field]
     boundary: list[str]
     occasions: dict[str, str]
+    optional: list[Field]
+    writer: list[str]
     shape: str
 
 
@@ -353,6 +356,20 @@ OCCASIONS: dict[str, str] = {
 }
 BOUNDARIES = list(OCCASIONS)
 
+# Who wrote an artifact: the bookkeeping role, or the script the event before a
+# compaction runs (§ 23), which reads only what a script can.
+#
+# ⛔ **Optional, and absent reads as `role`.** Every artifact written before this
+# field existed is a role's, so reading the absence as a script's would let a
+# snapshot outrank them; the absent reading is the one that fails safe. The
+# script always writes it, so a snapshot is never mistaken for a role's work.
+ROLE_WRITER = "role"
+SCRIPT_WRITER = "script"
+WRITERS = [ROLE_WRITER, SCRIPT_WRITER]
+OPTIONAL_FIELDS = [
+    ("writer", "who wrote the artifact: the bookkeeping role, or the compaction script"),
+]
+
 # The fields of this form whose value comes from a set, and what a reader loses
 # where one is outside it. ⛔ Keyed by field so `_held` performs it for either
 # form: a closed set is a property of a field rather than of a form, and a
@@ -364,6 +381,11 @@ CLOSED: Closed = {
         "A boundary a reader cannot place is a save it cannot tell mid-item from "
         "finished",
     ),
+    "writer": (
+        WRITERS,
+        "A writer a reader cannot place is a snapshot it cannot tell from the "
+        "role's own artifact",
+    ),
 }
 
 
@@ -373,6 +395,8 @@ def form() -> Form:
         "fields": [{"field": name, "carries": what} for name, what in FIELDS],
         "boundary": list(BOUNDARIES),
         "occasions": dict(OCCASIONS),
+        "optional": [{"field": name, "carries": what} for name, what in OPTIONAL_FIELDS],
+        "writer": list(WRITERS),
         "shape": (
             "one block of `field: value` pairs, the keys as spelled here and the "
             "values in the project's own language (§ 8)"
@@ -381,7 +405,11 @@ def form() -> Form:
 
 
 def _held(
-    text: str, fields: list[tuple[str, str]], closed: Closed, what: str
+    text: str,
+    fields: list[tuple[str, str]],
+    closed: Closed,
+    what: str,
+    optional: list[tuple[str, str]] | None = None,
 ) -> tuple[Block | None, list[str]]:
     """(the fields a reader recovers, the problems holding the text to the form).
 
@@ -418,8 +446,12 @@ def _held(
         ]
 
     problems: list[str] = []
-    known = {name for name, _ in fields}
-    for name, carries in fields:
+    # ⛔ An optional field may be left out, and nothing else about it is relaxed:
+    # written, it is held to every arm a required one is, so `writer: ""` is as
+    # empty as any other field written empty.
+    extra = list(optional or [])
+    known = {name for name, _ in fields + extra}
+    for name, carries in fields + [entry for entry in extra if entry[0] in document]:
         if name not in document:
             problems.append(f"`{name}` is missing, and it carries {carries}")
             continue
@@ -466,13 +498,128 @@ def _held(
             problems.append(
                 f"`{name}` is {value!r}; the form states {' | '.join(allowed)}. {why}"
             )
-    recovered = {name: document.get(name) for name, _ in fields}
+    recovered = {name: document.get(name) for name, _ in fields + extra}
     return recovered, problems
 
 
 def read(text: str) -> tuple[Block | None, list[str]]:
     """(the fields a resuming pass reads, the problems holding it to the form)."""
-    return _held(text, FIELDS, CLOSED, "the save artifact")
+    return _held(text, FIELDS, CLOSED, "the save artifact", OPTIONAL_FIELDS)
+
+
+def writer_of(recovered: Block) -> str:
+    """Who wrote an artifact `read` held: the field as written, `role` where absent."""
+    stated = recovered.get("writer")
+    return stated if isinstance(stated, str) and stated in WRITERS else ROLE_WRITER
+
+
+# --- the artifacts an item has, and which one is fresh (§ 23) --------------
+#
+# ⛔ What a store holds for an item, which one a resume reads, and whether one is
+# fresh enough that no snapshot is owed: the compaction script's question, read
+# here. ⚠️ The Stop hook's question is another one -- whether a save was written
+# for this tree within an age the project states -- and `save_owed.covered`
+# answers it with a reading of its own. What the two share is `writer_of`: a
+# snapshot never counts as the role's save for either.
+#
+# ⚠️ A store's layout is free: the role writes its artifact under a name of its
+# own choosing, at the store's top or under `SAVES_DIR`. So the item an artifact
+# is for is read off its own `item` field, never off its file name.
+SAVES_DIR = "saves"
+ARTIFACT_SUFFIXES = (".yaml", ".yml")
+# The first identifier an `item` field names: a tracker key, or a bare number.
+_FIRST_IDENTIFIER = re.compile(r"\b(?:[A-Z][A-Z0-9]+-[1-9]\d*|[1-9]\d*)\b")
+
+
+def _named_item(recovered: Block) -> str | None:
+    """The item an artifact names: the first identifier its `item` field carries."""
+    value = recovered.get("item")
+    if isinstance(value, bool) or value is None:
+        return None
+    found = _FIRST_IDENTIFIER.search(str(value))
+    return found.group(0) if found else None
+
+
+def _by_time_then_path(entry: tuple[float, str, Block]) -> tuple[float, str]:
+    return entry[0], entry[1]
+
+
+def artifacts_for(item: str, store: str) -> list[tuple[str, Block]]:
+    """Every artifact in `store` that the form holds and that names `item`, newest first.
+
+    ⛔ An artifact the form refuses is not one of them: a file a resume cannot read
+    is not a save, so it cannot make a snapshot unnecessary either.
+    """
+    found: list[tuple[float, str, Block]] = []
+    for directory in (store, os.path.join(store, SAVES_DIR)):
+        try:
+            names = os.listdir(directory)
+        except OSError:
+            continue
+        for name in names:
+            path = os.path.join(directory, name)
+            if not name.endswith(ARTIFACT_SUFFIXES) or not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    recovered, problems = read(handle.read())
+                stamp = os.path.getmtime(path)
+            except (OSError, UnicodeDecodeError):
+                continue
+            if recovered is None or problems or _named_item(recovered) != str(item):
+                continue
+            found.append((stamp, path, recovered))
+    found.sort(key=_by_time_then_path, reverse=True)
+    return [(path, recovered) for _stamp, path, recovered in found]
+
+
+def last_change(tree: str) -> float | None:
+    """The latest moment the tree's work moved: its last commit, or its newest uncommitted path.
+
+    None where git cannot answer, which `fresh` reads as *not fresh*: an artifact
+    whose freshness could not be read does not excuse a snapshot.
+    """
+    committed = _git(tree, "log", "-1", "--format=%ct")
+    if committed is None or not committed.strip().isdigit():
+        return None
+    latest = float(committed.strip())
+    # ⚠️ Paths only, from two lists, rather than one status line per path: the
+    # helper strips its output, which would eat the leading space of a status
+    # line and shift every path read off it.
+    worked = _git(tree, "ls-files", "--modified", "--others", "--exclude-standard", "-z")
+    staged = _git(tree, "diff", "--cached", "--name-only", "-z")
+    if worked is None or staged is None:
+        return None
+    for name in (worked + "\0" + staged).split("\0"):
+        if not name:
+            continue
+        with contextlib.suppress(OSError):
+            latest = max(latest, os.path.getmtime(os.path.join(tree, name)))
+    return latest
+
+
+def fresh(path: str, tree: str) -> bool:
+    """Whether the artifact at `path` was written after the tree's work last moved."""
+    moved = last_change(tree)
+    try:
+        return moved is not None and os.path.getmtime(path) > moved
+    except OSError:
+        return False
+
+
+def chosen(item: str, store: str, tree: str) -> tuple[str, Block] | None:
+    """The artifact a resume reads for `item`: a fresh role's over any snapshot, however later.
+
+    ⛔ **A snapshot never outranks a role's artifact.** The role's carries what a
+    script cannot read -- the condition answered, the questions asked -- so a
+    later, thinner snapshot is chosen only where no fresh artifact of the role's
+    exists. With none fresh at all, nothing is chosen.
+    """
+    current = [(path, block) for path, block in artifacts_for(item, store) if fresh(path, tree)]
+    for path, block in current:
+        if writer_of(block) == ROLE_WRITER:
+            return path, block
+    return current[0] if current else None
 
 
 # --- the memory store (§ 25) -----------------------------------------------
@@ -1783,7 +1930,89 @@ PLANTED: Planted = [
     ("an artifact of nothing but a comment", lambda: "# a save that did not happen\n",
      "the save artifact is empty"),
     ("an artifact that does not parse", lambda: "boundary: [unclosed\n", "the save artifact"),
+    ("a writer outside its set", lambda: _an_artifact(writer="robot"), "`writer` is 'robot'"),
+    ("a writer written empty", lambda: _an_artifact(writer='""'), "`writer` is written and empty"),
 ]
+
+
+def a_repository(where: str, branch: str = "main", subject: str = "work") -> str:
+    """A planted repository with one commit, dated an hour back so a file written now is later.
+
+    Shared by every suite that plants an item's tree, so the planting is written once.
+    """
+    import subprocess  # noqa: PLC0415
+
+    os.makedirs(where, exist_ok=True)
+    past = str(int(datetime.datetime.now().timestamp()) - 3600)
+    identity = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    env = {**os.environ, **identity,
+           "GIT_AUTHOR_DATE": f"@{past} +0000", "GIT_COMMITTER_DATE": f"@{past} +0000"}
+    with open(os.path.join(where, "work.txt"), "w", encoding="utf-8") as handle:
+        handle.write("work\n")
+    os.utime(os.path.join(where, "work.txt"), (float(past), float(past)))
+    for args in (["init", "-q", "-b", branch], ["add", "work.txt"],
+                 ["commit", "-q", "-m", subject]):
+        subprocess.run(["git", "-C", where, *args], check=True, env=env, capture_output=True)
+    return os.path.realpath(where)
+
+
+def _write_at(path: str, text: str, offset: float) -> str:
+    """Write `text` at `path`, its modification time `offset` seconds from now."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    stamp = datetime.datetime.now().timestamp() + offset
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def _freshness(check: Callable[[str, bool, str], None]) -> None:
+    """Which artifact an item has, whether it is fresh, and which one a resume reads."""
+    import tempfile  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as scratch:
+        tree = a_repository(os.path.join(scratch, "tree"))
+        store = os.path.join(scratch, "store")
+        role = _write_at(os.path.join(store, SAVES_DIR, "809.yaml"),
+                         _an_artifact(item='"issue 809 — the item"'), -60)
+        snapshot = _write_at(os.path.join(store, "save-snapshot-809.yaml"),
+                             _an_artifact(item='"issue 809"', writer="script"), -10)
+        _write_at(os.path.join(store, "810.yaml"), _an_artifact(item='"issue 810"'), -5)
+        _write_at(os.path.join(store, "broken-809.yaml"), "item: issue 809\n", -1)
+        named = [path for path, _ in artifacts_for("809", store)]
+        check("an item's artifacts are read off their own `item` field, newest first",
+              named == [snapshot, role], f"read {named!r}")
+        check("an artifact the form refuses is not one of them",
+              not any("broken" in path for path in named), f"read {named!r}")
+        with open(role, "rb") as handle:
+            before = handle.read()
+        picked = chosen("809", store, tree)
+        # ⛔ Planted (#809): a role-written artifact, then a later script snapshot. A
+        # chooser preferring the newest would hand back the snapshot.
+        check("a role's fresh artifact is chosen over a later snapshot",
+              picked is not None and picked[0] == role, f"chose {picked!r}")
+        with open(role, "rb") as handle:
+            check("and the role's artifact is left byte for byte as it was",
+                  handle.read() == before, "the role's artifact changed")
+        newest_first = artifacts_for("809", store)
+        check("the planted reading is not vacuous: the snapshot is the newer of the two",
+              newest_first[0][0] == snapshot and writer_of(newest_first[0][1]) == SCRIPT_WRITER,
+              f"read {newest_first!r}")
+        os.remove(role)
+        picked = chosen("809", store, tree)
+        check("with no role artifact, a fresh snapshot is chosen",
+              picked is not None and picked[0] == snapshot, f"chose {picked!r}")
+        _write_at(os.path.join(tree, "work.txt"), "changed\n", 0)
+        check("an artifact older than an uncommitted change is not fresh",
+              not fresh(snapshot, tree) and chosen("809", store, tree) is None,
+              "a snapshot written before the change read as fresh")
+        stale = _write_at(os.path.join(store, "old-809.yaml"), _an_artifact(item="809"), -7200)
+        check("an artifact older than the last commit is not fresh",
+              not fresh(stale, tree), "an artifact from before the commit read as fresh")
+        check("an artifact whose tree git cannot read is not fresh",
+              not fresh(snapshot, os.path.join(scratch, "nowhere")),
+              "an unreadable tree excused a snapshot")
 
 
 def _an_example_file_whose_carrier_is(carrier: str) -> str | None:
@@ -2686,6 +2915,17 @@ def self_test() -> int:
             any(named in problem for problem in found),
             f"reported {found!r}",
         )
+
+    print()
+    print("who wrote an artifact, and which one a resume reads (§ 23)")
+    scripted, problems = read(_an_artifact(writer="script"))
+    check("an artifact a script wrote holds, naming its writer",
+          not problems and scripted is not None and writer_of(scripted) == SCRIPT_WRITER,
+          f"reported {problems!r}")
+    check("an artifact stating no writer reads as the role's",
+          complete is not None and recovered is not None and writer_of(recovered) == ROLE_WRITER,
+          f"recovered {recovered!r}")
+    _freshness(check)
 
     print()
     print("the thirds, in the procedure's order rather than a configuration's")
