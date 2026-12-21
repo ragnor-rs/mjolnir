@@ -34,5 +34,6 @@ where the value goes in `create_item`.
   capability that is absent takes its stated fallback, and the grouping is asked for the same way.
 
 **The grouping's place in `create_item`**: where the grouping is a milestone, the port's
-`--grouping-value "<the value>"` beside `--invoke create_item`, which the port requires where
-every grouping the project carries is a milestone and refuses where none is; otherwise the grouping's field in the create's own fields.
+`--grouping-value "<the value>"` beside `--invoke create_item`, which the port requires where every
+grouping the project carries is a milestone and refuses where none is; otherwise the grouping's
+field in the create's own fields.

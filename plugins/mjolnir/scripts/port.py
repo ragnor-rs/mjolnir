@@ -4008,53 +4008,59 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
     # ⛔ The parameter `_filing_grouping` reads is one some installed create takes, so
     # renaming it in an implementation reddens here rather than turning the refusal off.
     # No kind is named: this file names nothing behind the port.
-    placing = [
-        kind
-        for kind, implementation in sorted(load_adapters(spec).items())
-        if callable(made := implementation.operations.get("create_item"))
-        and FILED_INTO in inspect.signature(made).parameters
+    filing_creates = [
+        filer
+        for _, implementation in sorted(load_adapters(spec).items())
+        if callable(filer := implementation.operations.get("create_item"))
     ]
-    check(
-        f"some installed `create_item` takes `{FILED_INTO}`, which the filing reading keys on",
-        bool(placing),
-        "no installed create takes it",
-    )
-    def creating(
+    if filing_creates:
+        # Only a port whose implementations file anything has a create to read.
+        check(
+            f"some installed `create_item` takes `{FILED_INTO}`, which the filing reading "
+            "keys on",
+            any(FILED_INTO in inspect.signature(filer).parameters for filer in filing_creates),
+            "no installed create takes it",
+        )
+
+    def filing_create(
         title: str, body: str, labels: list[str] | None = None, *,
         grouping_value: str | None = None,
     ) -> None:
         return None
 
-    def creating_bare(title: str, body: str, labels: list[str] | None = None) -> None:
+    def filing_create_bare(title: str, body: str, labels: list[str] | None = None) -> None:
         return None
 
-    milestone_only: dict[str, Block] = {"release": {"carrier": "native_milestone"}}
-    beside: dict[str, Block] = {
+    filing_milestone_only: dict[str, Block] = {"release": {"carrier": "native_milestone"}}
+    filing_beside: dict[str, Block] = {
         "release": {"carrier": "native_milestone"}, "sprint": {"carrier": "field"},
     }
-    elsewhere: dict[str, Block] = {"sprint": {"carrier": "field"}}
-    for label, readings, value, refused_wanted in (
+    filing_elsewhere: dict[str, Block] = {"sprint": {"carrier": "field"}}
+    for filing_label, filing_readings, filing_value, filing_wanted in (
         ("a filing naming no milestone, every grouping one, is refused",
-         filing_grouping(milestone_only, creating), None, True),
+         filing_grouping(filing_milestone_only, filing_create), None, True),
         ("a filing naming its milestone is admitted",
-         filing_grouping(milestone_only, creating), "0.2.0", False),
+         filing_grouping(filing_milestone_only, filing_create), "0.2.0", False),
         ("a filing naming none beside another grouping is admitted",
-         filing_grouping(beside, creating), None, False),
+         filing_grouping(filing_beside, filing_create), None, False),
         ("a milestone named beside another grouping is admitted",
-         filing_grouping(beside, creating), "0.2.0", False),
+         filing_grouping(filing_beside, filing_create), "0.2.0", False),
         ("a filing naming none with no milestone grouping is admitted",
-         filing_grouping(elsewhere, creating), None, False),
+         filing_grouping(filing_elsewhere, filing_create), None, False),
         ("a milestone named with no milestone grouping is refused",
-         filing_grouping(elsewhere, creating), "0.2.0", True),
+         filing_grouping(filing_elsewhere, filing_create), "0.2.0", True),
         ("a filing naming none where the create takes no value is admitted",
-         filing_grouping(milestone_only, creating_bare), None, False),
+         filing_grouping(filing_milestone_only, filing_create_bare), None, False),
         ("a milestone named where the create takes no value is refused",
-         filing_grouping(milestone_only, creating_bare), "0.2.0", True),
+         filing_grouping(filing_milestone_only, filing_create_bare), "0.2.0", True),
         ("a filing naming none with no grouping carried is admitted",
-         filing_grouping({}, creating), None, False),
+         filing_grouping({}, filing_create), None, False),
     ):
-        answer = filing_grouping_refusal(*readings, value)
-        check(label, (answer is not None) == refused_wanted, f"read {readings!r}: {answer!r}")
+        filing_answer = filing_grouping_refusal(*filing_readings, filing_value)
+        check(
+            filing_label, (filing_answer is not None) == filing_wanted,
+            f"read {filing_readings!r}: {filing_answer!r}",
+        )
     # The capability is still declared: a failure is not an absence, so the query
     # must keep answering yes. Reading it the other way would have a role give up
     # on an operation its tracker has because one call timed out.
