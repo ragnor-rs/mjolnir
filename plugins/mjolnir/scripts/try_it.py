@@ -1070,7 +1070,10 @@ def self_test() -> int:
 
         decided_code, decided_out = run_main("decide", "--tree", item)
         checked_code, checked_out = run_main("check", "--file", record_file, "--tree", item)
-        on_line = (json.loads(checked_out).get("question", "") if checked_code == 0 else "")
+        parsed: object = json.loads(checked_out) if checked_code == 0 else None
+        checked = reader.as_value(parsed)
+        on_line = (reader.as_text(checked.get("question", ""))
+                   if isinstance(checked, dict) else "")
         check_that("⛔ the command line's decide --tree and check --tree print the tree's address",
                    decided_code == 0 and tree_address in decided_out
                    and f"api: {tree_address}" in api_line(on_line),
