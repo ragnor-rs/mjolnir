@@ -506,9 +506,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for label, where in (("default", absent), ("temp", temp_store)):
             if where is None:
                 continue
-            written, said = answer(
-                _payload(clone), now=fixed,
-                resolving=lambda _cwd, where=where: Project(where, "code (the clone)", None))
+
+            def at_store(_cwd: str, store_path: str = where) -> Project | None:
+                return Project(store_path, "code (the clone)", None)
+
+            written, said = answer(_payload(clone), now=fixed, resolving=at_store)
             check(f"the snapshot is written into the {label} store", written is not None
                   and Path(os.path.realpath(written)).is_relative_to(os.path.realpath(where)),
                   f"wrote {written!r}; said {said!r}")

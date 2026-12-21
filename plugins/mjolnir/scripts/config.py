@@ -19039,14 +19039,16 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         clone_root = os.path.join(scratch, "clone")
         linked = os.path.join(scratch, "linked")
-        loose = os.path.join(scratch, "loose")
+        loose_dir = os.path.join(scratch, "loose_dir")
         os.makedirs(clone_root)
-        os.makedirs(loose)
-        quiet = {"capture_output": True, "check": True}
-        subprocess.run(["git", "-C", clone_root, "init", "-q"], **quiet)
-        subprocess.run(["git", "-C", clone_root, "-c", "user.name=t", "-c", "user.email=t@t",
-                        "commit", "-q", "--allow-empty", "-m", "root"], **quiet)
-        subprocess.run(["git", "-C", clone_root, "worktree", "add", "-q", linked], **quiet)
+        os.makedirs(loose_dir)
+        for git_call in (
+            ["init", "-q"],
+            ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty",
+             "-m", "root"],
+            ["worktree", "add", "-q", linked],
+        ):
+            subprocess.run(["git", "-C", clone_root, *git_call], capture_output=True, check=True)
         common = os.path.join(os.path.realpath(clone_root), ".git")
         from_main = save_store(_Saving(None, clone_root))
         from_linked = save_store(_Saving(None, linked))
@@ -19061,9 +19063,9 @@ def self_test() -> int:
         check("no store is carried where the carrier is not `file`",
               save_store(_Saving(None, clone_root, carrier="none")) is None)
         try:
-            outside: str | ConfigError | None = save_store(_Saving(None, loose))
-        except ConfigError as refused:
-            outside = refused
+            outside: str | ConfigError | None = save_store(_Saving(None, loose_dir))
+        except ConfigError as no_repository:
+            outside = no_repository
         check("an absent store outside every repository is refused, naming the key",
               isinstance(outside, ConfigError) and ARTIFACTS_DIR in str(outside), repr(outside))
         check("a run's records with no stated store still go to the system temporary directory",
