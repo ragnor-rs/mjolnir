@@ -1269,6 +1269,9 @@ DECIDE = re.compile(_RUNS.format(script="orchestrate", word="decide"))
 PIPELINE = re.compile(_RUNS.format(script="orchestrate", word="(?:script|plan|leg)"))
 ROUTE_FOR = re.compile(_RUNS.format(script="config", word="--route-for"))
 EDITING_TOOLS = ("Edit", "Write", "NotebookEdit")
+# What the entry arm keeps of the hook's budget for itself: a reading started with less is not
+# started, and the person is told why.
+ENTRY_RESERVE_SECONDS = 3
 ENTRY_ASK = ("Enter the next leg now, in this turn: invoke the carrier the starting role's step 7 "
              "names — the implementing role where the project maps one, the routed carrier where "
              "`config.py --route-for` named one, or the pipeline where `orchestrate.py decide` "
@@ -1283,6 +1286,9 @@ class Entry(TypedDict, total=False):
 
     missing: str
     report: str
+    # The prompt that opened the turn, which the one-hand-back guard is keyed on; empty where the
+    # transcript names none, and the payload's turn is the key then.
+    turn: str
 
 
 def _first_json(text: str) -> dict[str, object] | None:
@@ -1331,15 +1337,21 @@ def _skill_is(call_skill: str, names: set[str]) -> bool:
 
 
 def entry_reading(payload: Mapping[str, object],
-                  route: Callable[[str], tuple[str | None, set[str]]] | None = None) -> Entry:
+                  route: Callable[[str], tuple[str | None, set[str]]] | None = None,
+                  deadline: float | None = None) -> Entry:
     """Read whether a turn that took a claim and entered a tree went on. ⛔ Never raises.
 
     Nothing where the turn never got that far, where it entered a leg, or where it reached a
     stated stop. A transcript that could not be read is a report and never a hand-back, and
-    never read as entered either. The reply is not read at all.
+    never read as entered either. The reply is not read at all. ⛔ Inside the hook's one budget:
+    a reading the goal arm left no time for is not started, and says so.
     """
+    import time  # noqa: PLC0415 -- the budget is read only here and in `answer`
+
     if payload.get("stop_hook_active") is True or payload.get("agent_id"):
         return {}
+    if deadline is not None and time.monotonic() > deadline - ENTRY_RESERVE_SECONDS:
+        return {"report": "the hook's budget was spent before the turn's calls could be read"}
     named = payload.get("transcript_path")
     if not isinstance(named, str) or not named:
         return {"report": "the payload names no transcript"}
@@ -1356,6 +1368,11 @@ def entry_reading(payload: Mapping[str, object],
     if not read:
         return {"report": f"the transcript {named} holds no record that parses"}
     calls = entering.turn_calls(entering.turn_records(read))
+    # ⛔ The turn the guard keys on is the one the person's prompt opened, not the payload's: a
+    # turn a notification or a peer's message opens carries a `prompt_id` of its own and reads
+    # the same calls, so keyed on the payload the same start would be handed back once per
+    # notification (review finding on issue 810).
+    opener = entering.turn_opener(read)
 
     def shell(call: entering.Call, pattern: re.Pattern[str]) -> bool:
         return call.name == "Bash" and bool(pattern.search(_text(call.arguments.get("command"))))
@@ -1387,24 +1404,32 @@ def entry_reading(payload: Mapping[str, object],
                 return {}
             if call.error is False and _skill_is(skill, names):
                 return {}
-        elif call.name in EDITING_TOOLS and call.error is False and stated != "skill":
-            return {}
-        elif shell(call, DECIDE):
+            continue
+        if call.name in EDITING_TOOLS:
+            if call.error is False and stated != "skill":
+                return {}
+            continue
+        # ⛔ Every command one shell call runs is read, not the first that matches: `decide &&
+        # script` is one call that decided and entered (review finding on issue 810). Each is
+        # read off what the call printed, never its exit.
+        if shell(call, DECIDE):
             runs = (_first_json(call.text) or {}).get("runs")
             if runs is True:
                 decided = True
             elif runs is not False:
                 return {}
-        elif shell(call, PIPELINE) and decided and call.error is False:
+        if shell(call, PIPELINE) and decided and call.error is False:
             return {}
-        elif shell(call, ROUTE_FOR):
+        if shell(call, ROUTE_FOR):
             printed = _first_json(call.text)
             if printed is None or "routed" not in printed:
                 return {}
             person = person or printed.get("kind") == "person"
-        elif shell(call, BRIEF) and person and call.error is False:
+        # A brief that printed what it lacks exits 1, and is a stop all the same
+        # (start/references/person-route.md).
+        if shell(call, BRIEF) and person:
             return {}
-    return {"missing": ("This turn took a claim (`claim.py take`, claimed) and entered its tree "
+    return {"turn": opener, "missing": ("This turn took a claim (`claim.py take`, claimed) and entered its tree "
                         f"(`{ENTERING_TOOL}`), and no call after the entry entered the "
                         "next leg or reached a stated stop: no `Skill` call naming the "
                         "implementing role or a routed carrier, no pipeline run"
@@ -1446,7 +1471,7 @@ def answer(payload: Mapping[str, object]) -> Answer:
     said_before = bool(goal.get("ledger")) and not spent_stop_is_new(goal)
     # ⛔ The turn's tool calls, never the reply: a reply saying the work is under way is the
     # sentence this arm exists to see past (issue 810).
-    entry = entry_reading(payload)
+    entry = entry_reading(payload, deadline=deadline)
     if goal.get("block"):
         return goal_answer(goal, found, payload, entry)
     graded, entry_line = entry_answer(entry, found, payload, deadline)
@@ -1484,7 +1509,7 @@ def entry_answer(entry: Entry, found: list[str], payload: Mapping[str, object],
     missing = entry.get("missing", "")
     if not missing:
         return None, ""
-    turn = str(payload.get("prompt_id") or payload.get("session_id") or "")
+    turn = entry.get("turn") or str(payload.get("prompt_id") or payload.get("session_id") or "")
     if not turn:
         return None, (f"Entry: {missing} Nothing was handed back: no turn or session is named in "
                       "the payload, so the one-hand-back guard cannot be kept.")
@@ -1492,7 +1517,8 @@ def entry_answer(entry: Entry, found: list[str], payload: Mapping[str, object],
     if unguarded:
         return None, f"Entry: {missing} Nothing was handed back: {unguarded}."
     if handed_back:
-        return None, ""
+        # Told to the person, as the grammar arm tells a spent turn's findings (`told`).
+        return None, f"Entry: {missing} Nothing more is asked: this turn has had its one hand-back."
     cwd = payload.get("cwd")
     holding = held_item(cwd if isinstance(cwd, str) else None, deadline=deadline) if found else None
     return {
@@ -1558,6 +1584,9 @@ def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object],
     brief = goal.get("brief", "")
     turn = str(payload.get("prompt_id") or payload.get("session_id") or "")
     missing = (entry or {}).get("missing", "")
+    opened = (entry or {}).get("turn", "")
+    if missing and opened and opened != turn:
+        already_blocked(opened, record=True)
     if (found or missing) and turn and not already_blocked(turn, record=True)[0]:
         if missing:
             brief += "\n\n" + missing + "\n" + ENTRY_ASK
@@ -2636,12 +2665,24 @@ def _entry_suite(planted: Path) -> int:
           ask(root, decided_only, "e-p0").get("decision") == "block")
 
     print("\nAsserting each stated stop after the entry is answered with nothing:")
-    for code in (1, 2):
-        stop = [*shape_804[:5], *decide(f"orchestrate: refused (the stop, exit {code})")]
+    # What each exit prints, as `orchestrate.py main` prints it: exit 1 a `refused` object on
+    # stdout, exit 2 a configuration error on stderr and nothing on stdout.
+    for code, printed in ((1, '{\n  "refused": "a leg cannot be entered"\n}'),
+                          (2, "carriers.review: is `command` (the reader's refusal)")):
+        stop = [*shape_804[:5], *decide(printed)]
         check(f"orchestrate.py decide exiting {code}", ask(root, stop, f"e-d{code}") == {})
+    chained = [*shape_804[:5], *bash(
+        "d2", "python3 p/orchestrate.py decide && python3 p/orchestrate.py script --item 7",
+        '{"mode": "workflow", "runs": true}\n{"script": "..."}')]
+    check("decide and script chained in one shell call is the pipeline entered",
+          ask(root, chained, "e-chain") == {})
     person = [*shape_804[:5], *route('{"routed": true, "carrier": null, "kind": "person"}'),
               *bash("b1", "python3 p/scripts/claim.py brief --item 7", "brief: ...")]
     check("a route to the person, then claim.py brief", ask(root, person, "e-person") == {})
+    refused_brief = [*person[:-2], *bash("b1", "python3 p/scripts/claim.py brief --item 7",
+                                         "brief: lacks the tree path", True)]
+    check("a route to the person, then a claim.py brief that exited 1 naming what it lacks",
+          ask(root, refused_brief, "e-person-refused") == {})
     check("⛔ and a route to the person with no brief is still handed back",
           ask(root, person[:-2], "e-person0").get("decision") == "block")
     two = [*shape_804[:5], *route("config: carrier_routes: routes this item to `a` and to `b`")]
@@ -2700,6 +2741,25 @@ def _entry_suite(planted: Path) -> int:
     check("and said once per session",
           answer({"last_assistant_message": CLEAN, "prompt_id": "e-u4",
                   "session_id": "entry-unnamed", "cwd": root}) == {})
+
+    print("\nAsserting the guard is keyed on the turn the person's prompt opened:")
+    opened = [e._prompt("start", "p-opened"), *shape_804[1:]]
+    first = ask(root, opened, "e-opened-1")
+    check("the start turn is handed back once", first.get("decision") == "block", first)
+    notified = [*opened, e._record("user", "<task-notification>\n<task-id>a1</task-id>\n"
+                                           "<status>completed</status>\n</task-notification>")]
+    later = ask(root, notified, "e-opened-2")
+    check("a turn a notification opens, with its own prompt_id, is not handed back again",
+          "decision" not in later, later)
+    check("and the person is told nothing more is asked",
+          "Nothing more is asked" in later.get("systemMessage", ""), later)
+    import time  # noqa: PLC0415 -- only the budget assertion reads the clock
+
+    spent_budget = entry_reading({"transcript_path": _transcript(where, "budget", shape_804),
+                                  "cwd": root}, deadline=time.monotonic())
+    check("a reading the hook's budget leaves no time for is a report, not a hand-back",
+          "budget" in spent_budget.get("report", "") and "missing" not in spent_budget,
+          spent_budget)
 
     print("\nAsserting the route where no implementing role is mapped:")
     edit = [e._use("x1", "Edit", {"file_path": "/t/7/a.py"}), e._result("x1", "updated")]

@@ -297,6 +297,26 @@ def turn_records(read: list[dict[str, object]]) -> list[dict[str, object]]:
     return read[last + 1:]
 
 
+def turn_opener(read: list[dict[str, object]]) -> str:
+    """The prompt that opened the turn, by the harness's own `promptId`, else its record's `uuid`.
+
+    A prompt naming neither is keyed on where it stands and what it holds, which every later stop
+    of the same turn reads alike: a transcript only grows at its end. Empty where the transcript
+    holds no prompt a person sent.
+    """
+    import hashlib  # noqa: PLC0415 -- only a prompt naming no id needs a digest
+
+    found = [(i, record) for i, record in enumerate(read) if is_person_prompt(record)]
+    if not found:
+        return ""
+    at, prompt = found[-1]
+    named = _text(prompt.get("promptId")) or _text(prompt.get("uuid"))
+    if named:
+        return named
+    digest = hashlib.sha256(json.dumps(prompt, sort_keys=True).encode("utf-8")).hexdigest()
+    return f"prompt-{at}-{digest[:16]}"
+
+
 def turn_calls(turn: list[dict[str, object]]) -> list[Call]:
     """Each tool call in `turn`, in order, paired with its first result by id.
 
@@ -470,11 +490,13 @@ def _result(tool_use_id: str, text: str, is_error: bool = False) -> str:
     return _record("user", _result_part(tool_use_id, text, is_error))
 
 
-def _prompt(text: str = "start") -> str:
+def _prompt(text: str = "start", prompt_id: str = "") -> str:
     """One planted prompt a person typed, with the fields a live one carries (measured)."""
     origin: dict[str, object] = {"kind": "human"}
     record: dict[str, object] = {"type": "user", "message": {"role": "user", "content": text},
                                  "origin": origin, "promptSource": "typed"}
+    if prompt_id:
+        record["promptId"] = prompt_id
     return json.dumps(record)
 
 
@@ -704,6 +726,15 @@ def self_test() -> int:
     check("a typed slash command is a prompt and opens a turn",
           turn_calls(turn_records(records([*now, _prompt("<command-name>/mjolnir:start"
                                                          "</command-name>")]))) == [])
+    check("the turn's opener is the last person prompt's promptId",
+          turn_opener(records([_prompt("a", "p-1"), _meta("m"), _prompt("b", "p-2"), notified]))
+          == "p-2")
+    check("and empty where the transcript holds no prompt", turn_opener(records(now)) == "")
+    unnamed = records([_prompt("start"), *now])
+    check("a prompt naming no id is keyed alike on every later stop of its turn",
+          turn_opener(unnamed).startswith("prompt-0-")
+          and turn_opener(unnamed) == turn_opener([*unnamed, *records([notified])]),
+          turn_opener(unnamed))
     check("a transcript holding no prompt is one turn, whole",
           len(turn_calls(turn_records(records(now)))) == 4)
     side_use: dict[str, object] = {"type": "tool_use", "id": "s", "name": "Edit", "input": {}}

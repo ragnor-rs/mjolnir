@@ -1648,17 +1648,23 @@ whose result is no error. After that entry, the turn has gone on where it holds:
   the workflow mode enters by `script`, the subagents mode by `plan` and `leg`;
 - a stated stop: `decide` printing no answer (its exits 1 and 2), a `--route-for` that printed no
   route (two carriers, a missing carrier file), or a route of `kind: person` followed by
-  `claim.py brief`;
+  `claim.py brief`, whatever the brief exited, since one that printed what it lacks is a stop too;
 - where `carriers.implement` is absent, or names a `command` or `hook` carrier, an `Edit`, `Write`
   or `NotebookEdit` whose result is no error, by the person's ruling on #810.
 
 Otherwise the turn is handed back once, with `decision: block`, under the marker it shares with the
-grammar arm, asking for the leg entered in this turn. It says nothing where the payload sets
-`stop_hook_active` or names an `agent_id`. Each command is read by what it printed, never by its
-exit status: measured on a live start, `cmd; echo "exit $?"` and a `for` loop over takes each wrote
-a refused `claim.py take` and a non-zero `decide` as results with no error at all. A transcript that
-is not named, cannot be read or holds no record that parses is said to the person once per session
-and hands nothing back, so a reader failure is read as neither entered nor not entered.
+grammar arm, asking for the leg entered in this turn. That marker is keyed on the prompt that
+opened the turn rather than the payload's `prompt_id`: a turn a notification or a peer agent's
+message opens has an id of its own and reads the same calls, and keyed on the payload the same
+start would be handed back once per notification. A turn whose one hand-back is spent tells the
+person so in a `systemMessage`. It says nothing where the payload sets `stop_hook_active` or names
+an `agent_id`, and a reading the goal arm left no time for is reported rather than started. Every
+command a shell call runs is read, so `decide && script` in one call is the pipeline entered, and
+each is read by what it printed, never by its exit status: measured on a live start,
+`cmd; echo "exit $?"` and a `for` loop over takes each wrote a refused `claim.py take` and a
+non-zero `decide` as results with no error at all. A transcript that is not named, cannot be read
+or holds no record that parses is said to the person once per session and hands nothing back, so a
+reader failure is read as neither entered nor not entered.
 
 What it does not hold:
 
