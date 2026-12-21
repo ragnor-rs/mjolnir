@@ -12,7 +12,8 @@ What it implements, and the decisions that are this kind's rather than § 29's:
   * **Every operation § 29 states.** None of them is a capability this host
     lacks. ⛔ No count of them is carried: the list is closed and stated once, in
     § 29, and a number here would be wrong the next time it grows.
-  * ⛔ **Only the dispatch writes, and that is held rather than claimed.** Every
+  * ⛔ **Only the dispatch and the re-run write, and that is held rather than
+    claimed.** Every
     host call goes through `_host`, which reads off the call itself whether it
     writes and refuses a disagreement with what the operation declared -- so the
     property is about the command and not about a keyword somebody remembered.
@@ -1589,22 +1590,37 @@ def rerun(run: str, go: str) -> config.Block:
 
 
 def _hold_the_rerun_go(go: object, run: str) -> None:
-    """Refuse a re-run whose go does not name the run's id as a whole token."""
-    stated = "" if go is None else str(go).strip()
-    if not stated:
-        raise config.ConfigError(
-            f"{_operations()}.rerun",
-            "was asked to start a run again with no go for it. § 29 holds a "
-            "re-run to a go per run, as it holds a dispatch: ask, and pass what "
-            "was approved -- it has to name the run this call starts again.",
-        )
-    if run not in _tokens(stated):
+    """Refuse a re-run whose go does not name the run's id as a whole token.
+
+    The dispatch's own rule (`_held_tokens`), never a second copy of it: the go is
+    required and read as whole tokens, and only what it has to name differs.
+    """
+    named = _held_tokens(
+        go, "rerun",
+        "was asked to start a run again with no go for it. § 29 holds a re-run to a go "
+        "per run, as it holds a dispatch: ask, and pass what was approved -- it has to "
+        "name the run this call starts again.",
+    )
+    if run not in named:
         raise config.ConfigError(
             f"{_operations()}.rerun",
             "was given a go that does not name the run's id, so it is not an "
             "approval of this re-run. § 29 binds a go to the run it was given "
             "for: an approval for another run does not clear this call.",
         )
+
+
+def _held_tokens(go: object, operation: str, unstated: str) -> set[str]:
+    """What a go names, as whole tokens, refused where no go was passed at all.
+
+    ⛔ The one reading of a go for both of § 29's writes: an empty go is refused,
+    keyed `<operations>.<operation>`, with the operation's own words.
+    """
+    stated = "" if go is None else str(go).strip()
+    if not stated:
+        raise config.ConfigError(f"{_operations()}.{operation}", unstated)
+    return _tokens(stated)
+
 
 def _tokens(text: str) -> set[str]:
     """What a go names, as whole tokens and never as a run of characters.
@@ -1637,17 +1653,14 @@ def _hold_the_go(go: object, workflow: str, ref: str, values: list[tuple[str, st
     is a false one -- and exempting it let an approval for one dispatch clear a
     dispatch that flipped every defaulted input. Measured.
     """
-    stated = "" if go is None else str(go).strip()
-    if not stated:
-        raise config.ConfigError(
-            f"{_operations()}.dispatch",
-            "was asked to start a run with no go for this dispatch. § 29 makes "
-            "the confirmation the one rail between a routine command and a "
-            "production write, and it is per dispatch: ask, and pass what was "
-            "approved -- it has to name this workflow, this ref and every input "
-            "this call sends.",
-        )
-    named = _tokens(stated)
+    named = _held_tokens(
+        go, "dispatch",
+        "was asked to start a run with no go for this dispatch. § 29 makes "
+        "the confirmation the one rail between a routine command and a "
+        "production write, and it is per dispatch: ask, and pass what was "
+        "approved -- it has to name this workflow, this ref and every input "
+        "this call sends.",
+    )
     wanted: list[tuple[str, str]] = [("the workflow", workflow), ("the ref", ref)]
     for name, value in values:
         wanted.append((f"the `{name}` input", name))

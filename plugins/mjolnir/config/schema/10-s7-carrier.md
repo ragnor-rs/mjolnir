@@ -578,10 +578,12 @@ merge. A host that does not answer is no pass there either.
 
 ### The newest run of a body-reading gate holds the merge beside the done checks
 
-**A workflow whose [§ 2](05-s2-code-host.md#2-code-host) `checks` triggers name the `edited` type
-reads the change's body as it stands when its job runs.** So only a run that started after the last
-edit answers about the body that would merge, and an earlier green run at the same head answers
-about a body that is gone. ⛔ **For each such workflow the newest run at the head is read, never any
+**A workflow whose [§ 2](05-s2-code-host.md#2-code-host) `checks` triggers name a change's own
+`edited` type is read as one that reads the change's body when its job runs** — a
+`pull_request` or `pull_request_target` trigger, never a comment's `edited`. So only a run the
+change started after the last edit answers about the body that would merge, and an earlier green
+run at the same head answers about a body that is gone; a push run at that head reads no body at
+all and is not counted. ⛔ **For each such workflow the newest run at the head is read, never any
 green one**, and it holds every route above as the done checks do:
 
 - **no run of it at the head**, or **any run of it not yet concluded** — a queued re-run of an
@@ -599,7 +601,11 @@ green one**, and it holds every route above as the done checks do:
   no start is no answer, and is refused rather than allowed.
 
 The newest run is the one that started last; a re-run keeps its id and its creation time on the
-host while its start moves, so the start is what ranks. It is read after the done checks and before
+host while its start moves, so the start is what ranks. ⚠️ The re-run answers only a workflow that
+reads the body over the host when its job runs. One that reads it out of its event's payload reads
+the same earlier body again on a re-run, since the host replays the payload; for such a workflow
+the answer is a fresh edit of the body, which fires a new run, and never the re-run this guard
+names: its green would read here as current though it read the earlier body. It is read after the done checks and before
 the merge record, so an `approved` ask, a policy's record and `unrecorded_merge: prompt` are
 refused alike. A project stating no workflow with an `edited` trigger is held to nothing here and
 asks the host nothing more. The merge ask's carrier,

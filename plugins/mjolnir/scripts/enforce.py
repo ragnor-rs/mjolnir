@@ -447,6 +447,9 @@ GATE_CITATION = (
 )
 # The event type whose trigger makes a workflow one that reads the body as it stands.
 BODY_EDITED = "edited"
+# The events whose `edited` is the change's own, and whose runs read the change: a run of
+# any other event at the same head -- a push -- is not a reading of the body.
+CHANGE_EVENTS = ("pull_request", "pull_request_target")
 # ⛔ What the gate's reads share, in seconds, beside the done checks' reads: the guard's
 # carrier timeout holds HOST_TIMEOUT x MERGE_READS + GATE_BUDGET, which `--self-test`
 # asserts, since a hook killed at its limit lets the merge through unheld.
@@ -3026,29 +3029,31 @@ def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
 
 
 def _body_readers(config: Reading, slug: str) -> list[str]:
-    """The workflows whose `host.checks` triggers name `edited`, in the change's repository.
+    """The workflows whose `host.checks` triggers name a change's `edited`, in its repository.
 
-    ⛔ Read off the facet and never off a name: such a workflow reads the change's body as
-    it stands when its job runs, so only its newest run at the head answers about the body
-    that would merge. A stand-in configuration carrying no records names none.
+    ⛔ Read off the facet's entries and never off a name, a mirrored command or none: such a
+    workflow reads the change's body when its job runs, so only its newest run at the head
+    answers about the body that would merge. Only a change's own events count -- an
+    `edited` comment is not the body -- and the repository is matched as the host matches
+    it, without regard to case. A configuration stating no such entry names none.
     """
     names: list[str] = []
+    wanted = slug.lower()
     for view in [*_views(config), config]:
         try:
-            if view.get("host.repo") != slug:
+            if str(view.get("host.repo") or "").lower() != wanted:
                 continue
-            reads = getattr(view, "mirrors", None)
-            records = as_blocks(as_value(reads())) if callable(reads) else []
+            entries = as_blocks(as_value(view.get("host.checks")))
         except Exception:  # noqa: BLE001 -- a root that cannot be read names nothing
             continue
-        for record in records:
-            name = str(record.get("workflow") or "")
-            stated = as_value(record.get("triggers"))
+        for entry in entries:
+            name = str(entry.get("workflow") or "")
+            stated = as_value(entry.get("triggers"))
             for pattern in [stated] if isinstance(stated, str) else as_texts(stated):
                 parsed = parse_trigger(pattern)
-                if parsed is not None and BODY_EDITED in (parsed[1] or []) and name:
-                    if name not in names:
-                        names.append(name)
+                if (parsed is not None and parsed[0] in CHANGE_EVENTS
+                        and BODY_EDITED in (parsed[1] or []) and name and name not in names):
+                    names.append(name)
     return names
 
 
@@ -3081,7 +3086,8 @@ def _gate_runs(slug: str, head: str, workflow: str, runner: HostRun,
     if code != 0:
         return [], _throttled(out, what) or f"the host did not answer for {what}"
     try:
-        parsed = as_value(json.loads(out or "[]"))
+        loaded: object = json.loads(out or "[]")
+        parsed = as_value(loaded)
     except (json.JSONDecodeError, TypeError, ValueError):
         return [], f"the host's answer about {what} did not parse"
     runs = [as_block(item) for item in parsed if isinstance(item, dict)] \
@@ -3109,7 +3115,8 @@ def _body_edited_at(slug: str, number: str, runner: HostRun,
     if code != 0:
         return None, _throttled(out, what) or f"the host did not answer for {what}"
     try:
-        data = as_block(as_value(json.loads(out)))
+        answered: object = json.loads(out)
+        data = as_block(as_value(answered))
         change = as_block(as_block(as_block(data.get("data")).get("repository"))
                           .get("pullRequest"))
     except (json.JSONDecodeError, TypeError, ValueError):
@@ -3167,6 +3174,8 @@ def gate_unread(config: Reading, slug: str, number: str, head: str, *,
         if unread:
             return [], unread
         opening = f"{acting} {slug}#{number} at {head}, and `{name}` reads the change's body"
+        # ⛔ Only a run the change started reads it: a push at the same head does not.
+        runs = [run for run in runs if str(run.get("event") or "").startswith("pull_request")]
         if not runs:
             held.append(
                 f"{opening}, and no run of it is at this head ({GATE_CITATION}). ⛔ Refused "
@@ -3198,7 +3207,10 @@ def gate_unread(config: Reading, slug: str, number: str, head: str, *,
             except ValueError:
                 ident = 0
             timed.append((started, created, ident, run))
-        newest = max(timed, key=lambda each: each[:3])
+        newest = timed[0]
+        for each in timed[1:]:
+            if (each[0], each[1], each[2]) > (newest[0], newest[1], newest[2]):
+                newest = each
         run = newest[3]
         if run.get("conclusion") != "success":
             ignored = (f" The green {', '.join(_named(each) for each in greens)} is not "
@@ -7983,19 +7995,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("The newest run of a body-reading gate holds the merge (issue 839):")
 
-        class _Gated(_Loaded):
-            """`_a_config` carrying one workflow whose triggers name `edited`, or not."""
+        def gate_entry(types: str, event: str = "pull_request") -> list[Value]:
+            # A host-only entry, mirroring no command: § 2 allows one, and it is the body lint.
+            return [{"workflow": "A body-reading workflow",
+                     "triggers": [f"{event}({types}) -> *"]}]
 
-            def __init__(self, types: str) -> None:
-                super().__init__(_a_config([]).data, ".")
-                self.types = types
+        def gate_listing(types: str, prompt: bool = False,
+                         event: str = "pull_request") -> _Loaded:
+            project = _a_config([])
+            as_block(project.data["host"])["checks"] = gate_entry(types, event)
+            if prompt:
+                as_block(project.data["host"])["landing"] = {
+                    "unrecorded_merge": UNRECORDED_PROMPT}
+            return project
 
-            def mirrors(self) -> list[Block]:
-                return [{"workflow": "A body-reading workflow",
-                         "triggers": [f"pull_request({self.types}) -> *"]}]
-
-        gated = _Gated("opened, edited, synchronize")
-        unedited = _Gated("opened, synchronize")
+        gated = gate_listing("opened, edited, synchronize")
+        unedited = gate_listing("opened, synchronize")
+        # ⛔ And once through the shared reader, so the facet's own reading is what is held.
+        loaded_gate = _a_project(gate_entry("opened, edited, synchronize"))
 
         def a_gate_run(ident: int, status: str, conclusion: str, started: str) -> Block:
             return {"databaseId": ident, "status": status, "conclusion": conclusion,
@@ -8014,10 +8031,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # The body was edited at 00:04: after the early green, before the newer run.
         edit_at = "2026-01-01T00:04:00Z"
 
-        def gate_merge(project: Reading, shape: str, mode: str = "default") -> Block:
+        def gate_merge(project: Configuration, shape: str, mode: str = "default",
+                       comments: list[str] | None = None) -> Block:
             return guard_answer(_call(_land_call(), mode=mode), config=project, now=1000.0,
                                 store=fresh("gate"),
-                                host=_a_host(comments=recorded, gate=shapes[shape],
+                                host=_a_host(comments=recorded if comments is None
+                                             else comments, gate=shapes[shape],
                                              edited=edit_at))
 
         answered = gate_merge(gated, "queued")
@@ -8056,6 +8075,30 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for shape in ("queued", "green", "red", "stale"):
             check(f"a workflow whose triggers do not name `edited` holds nothing ({shape})",
                   gate_merge(unedited, shape) == {})
+        check("⛔ through the shared reader, a host-only entry naming `edited` holds the merge",
+              denied(gate_merge(loaded_gate, "queued"))
+              and gate_merge(loaded_gate, "green") == {})
+        check("⛔ an `edited` comment is not the change's body: a comment event's entry holds "
+              "nothing",
+              gate_merge(gate_listing("created, edited", event="issue_comment"), "none") == {})
+        shapes["pushed"] = [a_gate_run(25, "completed", "failure", "2026-01-01T00:05:00Z"),
+                            {**a_gate_run(26, "completed", "success", "2026-01-01T00:06:00Z"),
+                             "event": "push"}]
+        check("⛔ a push run at the same head is not a reading of the body: the red change run "
+              "still holds", denied(gate_merge(gated, "pushed")))
+        cased, cased_unread = gate_unread(gated, "AN-OWNER/A-Repository", "7", A_HEAD,
+                                          host=_a_host(gate=shapes["queued"], edited=edit_at))
+        check("⛔ a change address in another case reaches the same repository's gate",
+              cased_unread is None and len(cased) == 1, f"{cased} {cased_unread}")
+        check("⛔ under `prompt` the gate's hold is refused, never put to the person",
+              denied(answered := gate_merge(gate_listing("opened, edited", prompt=True),
+                                            "queued"))
+              and "--invoke settle" in reason(answered), reason(answered)[:200])
+        policy_record = [record_body(MERGE_QUESTION, "admitted by the policy", POLICY_BY,
+                                     "2026-01-01T00:00:00Z", A_HEAD, APPROVED)]
+        check("⛔ over a policy's record the gate's hold is refused too",
+              denied(answered := gate_merge(gated, "queued", comments=policy_record))
+              and "--invoke settle" in reason(answered), reason(answered)[:200])
         asked_gate: list[list[str]] = []
 
         def counting(args: list[str], timeout: int) -> tuple[int, str]:

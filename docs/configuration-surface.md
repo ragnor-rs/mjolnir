@@ -2906,7 +2906,7 @@ refusal stays unconditional beside it: it sits on the operation and reads no fac
 survey is both dispatching and not live.
 
 The go has to name something a gate can read back — the binding at
-[`schema.md § 29 → A dispatch is the only write`](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go).
+[`schema.md § 29 → A dispatch and a re-run are the only writes`](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go).
 Four of the seven state what the question must carry (the version, the flags, the target, the
 batch), and in one the record is written only when the answer names the version, with a guard
 refusing the act without it. That project's act is a tag push, not a dispatch, so the binding is a
