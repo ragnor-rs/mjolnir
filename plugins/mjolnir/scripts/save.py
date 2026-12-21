@@ -537,6 +537,10 @@ def _named_item(recovered: Block) -> str | None:
     return found.group(0) if found else None
 
 
+def _by_time_then_path(entry: tuple[float, str, Block]) -> tuple[float, str]:
+    return entry[0], entry[1]
+
+
 def artifacts_for(item: str, store: str) -> list[tuple[str, Block]]:
     """Every artifact in `store` that the form holds and that names `item`, newest first.
 
@@ -562,7 +566,7 @@ def artifacts_for(item: str, store: str) -> list[tuple[str, Block]]:
             if recovered is None or problems or _named_item(recovered) != str(item):
                 continue
             found.append((stamp, path, recovered))
-    found.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
+    found.sort(key=_by_time_then_path, reverse=True)
     return [(path, recovered) for _stamp, path, recovered in found]
 
 
@@ -1983,7 +1987,7 @@ def _freshness(check: Callable[[str, bool, str], None]) -> None:
         with open(role, "rb") as handle:
             check("and the role's artifact is left byte for byte as it was",
                   handle.read() == before, "the role's artifact changed")
-        newest_first = sorted(artifacts_for("809", store), key=lambda e: e[0] != snapshot)
+        newest_first = artifacts_for("809", store)
         check("the planted reading is not vacuous: the snapshot is the newer of the two",
               newest_first[0][0] == snapshot and writer_of(newest_first[0][1]) == SCRIPT_WRITER,
               f"read {newest_first!r}")

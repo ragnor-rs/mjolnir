@@ -155,8 +155,7 @@ def _instructions(item: str, branch: str, tree: str, written: str | None, kept: 
 
 
 def answer(payload: Block, *, resolving: Callable[[str], Project | None] = resolve,
-           now: Callable[[], datetime.datetime] = lambda: datetime.datetime.now(datetime.UTC),
-           ) -> tuple[str | None, str]:
+           now: Callable[[], datetime.datetime] | None = None) -> tuple[str | None, str]:
     """(the snapshot path written or None, the instructions for the summary or "")."""
     import save  # noqa: PLC0415
 
@@ -181,7 +180,8 @@ def answer(payload: Block, *, resolving: Callable[[str], Project | None] = resol
     if kept is not None:
         return None, _instructions(item, branch, tree, None, kept[0])
     session = str(payload.get("session_id") or "unknown")[:8]
-    name = f"save-{now():%Y-%m-%d}-{item}-snapshot-{session}.yaml"
+    stamp = now() if now is not None else datetime.datetime.now(datetime.UTC)
+    name = f"save-{stamp:%Y-%m-%d}-{item}-snapshot-{session}.yaml"
     path = os.path.join(project.store, save.SAVES_DIR, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     try:
@@ -227,7 +227,8 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """The hook file registers `compaction.py hook` on PreCompact."""
     import config as reader  # noqa: PLC0415
 
-    registered = reader.as_block(reader.as_block(reader.as_value(json.loads(text))).get("hooks"))
+    loaded: object = json.loads(text)
+    registered = reader.as_block(reader.as_block(reader.as_value(loaded)).get("hooks"))
     calls = [reader.as_texts(arm.get("args"))
              for entry in reader.as_blocks(registered.get(EVENT))
              for arm in reader.as_blocks(entry.get("hooks"))]
@@ -260,6 +261,14 @@ def _files(store: Path) -> dict[str, bytes]:
             for path in sorted(store.rglob("*")) if path.is_file()}
 
 
+def _no_store(_cwd: str) -> Project | None:
+    return Project(None, "c", None)
+
+
+def _unresolved(_cwd: str) -> Project | None:
+    return None
+
+
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
     import io  # noqa: PLC0415
     import tempfile  # noqa: PLC0415
@@ -273,7 +282,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + ("" if held else f": {why}"))
         failures += 0 if held else 1
 
-    fixed = lambda: datetime.datetime(2026, 12, 21, tzinfo=datetime.UTC)  # noqa: E731
+    def fixed() -> datetime.datetime:
+        return datetime.datetime(2026, 12, 21, tzinfo=datetime.UTC)
 
     with tempfile.TemporaryDirectory() as scratch:
         root = Path(scratch)
@@ -281,7 +291,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         store = root / "store"
         store.mkdir()
         project = Project(str(store), "code (/the/root)", None)
-        given = lambda _cwd: project  # noqa: E731
+
+        def given(_cwd: str) -> Project | None:
+            return project
+
 
         print("the snapshot, where no fresh artifact exists")
         written, said = answer(_payload(tree), resolving=given, now=fixed)
@@ -350,7 +363,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         print()
         print("where nothing is written at all")
-        none_store, said = answer(_payload(tree), resolving=lambda _c: Project(None, "c", None),
+        none_store, said = answer(_payload(tree), resolving=_no_store,
                                   now=fixed)
         check("a project carrying no store writes nothing", none_store is None
               and not list(store.rglob("*.yaml")), f"wrote {none_store!r}")
@@ -362,7 +375,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         stop, said = answer(_payload(tree, event="PostToolUse"), resolving=given, now=fixed)
         check("another event is answered with nothing", stop is None and not said,
               f"wrote {stop!r}")
-        unresolved, said = answer(_payload(tree), resolving=lambda _c: None, now=fixed)
+        unresolved, said = answer(_payload(tree), resolving=_unresolved, now=fixed)
         check("a configuration that does not resolve writes nothing", unresolved is None
               and not said, f"wrote {unresolved!r}")
 
@@ -417,7 +430,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           not check_the_carrier_still_calls_this(CARRIER.read_text(encoding="utf-8")),
           "; ".join(check_the_carrier_still_calls_this(CARRIER.read_text(encoding="utf-8"))))
     check("and an unregistered one is caught",
-          bool(check_the_carrier_still_calls_this(json.dumps({"hooks": {}}))),
+          bool(check_the_carrier_still_calls_this('{"hooks": {}}')),
           "an empty hook file passed")
 
     with contextlib.suppress(Exception):

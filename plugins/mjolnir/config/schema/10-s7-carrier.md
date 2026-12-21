@@ -189,7 +189,7 @@ on 2026-12-20 under Claude Code 2.1.326, for a manual `/compact` and for an auto
 payload carrying the session, the transcript, the working directory and a `trigger` of `manual` or
 `auto` — and no turn's role. Its stdout reached the compaction summary. An auto payload also arrived
 with no compaction following, so the event marks an attempt, not a compaction. What it runs is
-[§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)'s.
+§ 23's, under *When a save is owed, and the boundary it names*.
 
 That is not the question a rule scoped to the loop needs. A role spans turns — a role that asks a
 question is answered in a later one — and no event fires when a role ends and no record marks it, so
