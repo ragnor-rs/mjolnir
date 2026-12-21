@@ -224,6 +224,142 @@ def dispatches(lines: list[str]) -> list[Dispatch]:
     return order
 
 
+# --- the turn, read off the same records -------------------------------------
+#
+# What the `Stop` hook's entry arm reads (`check_reply_defers_nothing.entry_reading`): which tools
+# the turn called and what each one's result said. It is drawn from the same records `dispatches`
+# walks, so there is one walker of a transcript's tool parts rather than two.
+
+# What a user record no person typed opens on, once the reminders appended to it are stripped: the
+# harness's own echo of a local command. Measured on this repository's session transcripts.
+_LOCAL_COMMAND = ("<local-command-stdout>", "<local-command-stderr>", "<local-command-caveat>")
+_REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
+
+
+@dataclass
+class Call:
+    """One tool call the turn made, and its first result.
+
+    ⚠️ `error` is the result's own flag, and None where no result is written. A shell call's flag
+    is its last command's exit: measured on a live session, `cmd; echo "exit $?"` wrote a refused
+    `claim.py take` as no error at all, so a reader of what a command did reads its `text`.
+    """
+
+    tool_use_id: str
+    name: str
+    arguments: dict[str, object]
+    error: bool | None = None
+    text: str = ""
+
+
+def is_person_prompt(record: dict[str, object]) -> bool:
+    """Whether this record is a prompt a person sent, which is what opens a turn.
+
+    Not one: a record the harness marks `isMeta` (a skill's expanded body, a peer agent's message,
+    measured both), a sidechain, a compaction summary, a tool result, a harness notification, a
+    queued prompt (an `attachment` record, so never a `user` one), and the echo of a local command.
+    A typed slash command is a prompt: its `<command-name>` record is what the person sent.
+    """
+    if record.get("type") != "user":
+        return False
+    if record.get("isMeta") or record.get("isSidechain") or record.get("isCompactSummary"):
+        return False
+    if any(part.get("type") == "tool_result" for part in _parts(record)):
+        return False
+    if _notifications(record) or _block(record.get("origin")).get("kind") == NOTIFICATION_KIND:
+        return False
+    content = _block(record.get("message")).get("content")
+    said = content if isinstance(content, str) else " ".join(_strings(content))
+    return not _REMINDER.sub("", said).lstrip().startswith(_LOCAL_COMMAND)
+
+
+def records(lines: list[str]) -> list[dict[str, object]]:
+    """Every line that parses as a JSON object, in order; a line that does not is skipped."""
+    out: list[dict[str, object]] = []
+    for line in lines:
+        try:
+            loaded: object = json.loads(line)
+        except ValueError:
+            continue
+        record = _block(loaded)
+        if record:
+            out.append(record)
+    return out
+
+
+def turn_records(read: list[dict[str, object]]) -> list[dict[str, object]]:
+    """The records after the last prompt a person sent: the turn a `Stop` event ends.
+
+    ⚠️ A transcript holding no prompt is one turn, whole. A prompt this does not recognise moves
+    the boundary earlier, never later, which reads calls of an earlier turn as this one's.
+    """
+    last = max((i for i, record in enumerate(read) if is_person_prompt(record)), default=-1)
+    return read[last + 1:]
+
+
+def turn_opener(read: list[dict[str, object]]) -> str:
+    """The prompt that opened the turn, by the harness's own `promptId`, else its record's `uuid`.
+
+    A prompt naming neither is keyed on where it stands and what it holds, which every later stop
+    of the same turn reads alike: a transcript only grows at its end. Empty where the transcript
+    holds no prompt a person sent.
+    """
+    import hashlib  # noqa: PLC0415 -- only a prompt naming no id needs a digest
+
+    found = [(i, record) for i, record in enumerate(read) if is_person_prompt(record)]
+    if not found:
+        return ""
+    at, prompt = found[-1]
+    named = _text(prompt.get("promptId")) or _text(prompt.get("uuid"))
+    if named:
+        return named
+    digest = hashlib.sha256(json.dumps(prompt, sort_keys=True).encode("utf-8")).hexdigest()
+    return f"prompt-{at}-{digest[:16]}"
+
+
+def turn_calls(turn: list[dict[str, object]]) -> list[Call]:
+    """Each tool call in `turn`, in order, paired with its first result by id.
+
+    A call written to the transcript twice is one call, as `dispatches` reads it, and a result
+    written again later answers nothing. A sidechain's calls are an agent's, not the session's.
+    """
+    by_use: dict[str, Call] = {}
+    order: list[Call] = []
+    answered: set[str] = set()
+    for record in turn:
+        if record.get("isSidechain"):
+            continue
+        for part in _parts(record):
+            kind = part.get("type")
+            if kind == "tool_use":
+                use = _text(part.get("id"))
+                if use in by_use:
+                    continue
+                call = Call(use, _text(part.get("name")), _block(part.get("input")))
+                by_use[use] = call
+                order.append(call)
+            elif kind == "tool_result":
+                use = _text(part.get("tool_use_id"))
+                found = by_use.get(use)
+                if found is None or use in answered:
+                    continue
+                answered.add(use)
+                found.error = part.get("is_error") is True
+                found.text = _result_text(part.get("content"))
+    return order
+
+
+def _result_text(content: object) -> str:
+    """What a result says: its string, or its text parts joined; never a part's own keys."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    items: list[object] = content
+    return "\n".join(_text(_block(part).get("text")) for part in items
+                     if _block(part).get("type") == "text")
+
+
 def _definition_tools(path: Path) -> list[str] | None:
     """The `tools:` a definition names, `[]` where it names none (it inherits all), None if absent.
 
@@ -340,11 +476,35 @@ def _record(kind: str, content: object, structured: dict[str, object] | None = N
     return json.dumps(record)
 
 
-def _result_part(tool_use_id: str, text: str) -> list[object]:
+def _result_part(tool_use_id: str, text: str, is_error: bool = False) -> list[object]:
     inner: dict[str, object] = {"type": "text", "text": text}
     part: dict[str, object] = {"type": "tool_result", "tool_use_id": tool_use_id,
                                "content": [inner]}
+    if is_error:
+        part["is_error"] = True
     return [part]
+
+
+def _result(tool_use_id: str, text: str, is_error: bool = False) -> str:
+    """One planted tool result, as the harness writes it: a `user` record carrying the part."""
+    return _record("user", _result_part(tool_use_id, text, is_error))
+
+
+def _prompt(text: str = "start", prompt_id: str = "") -> str:
+    """One planted prompt a person typed, with the fields a live one carries (measured)."""
+    origin: dict[str, object] = {"kind": "human"}
+    record: dict[str, object] = {"type": "user", "message": {"role": "user", "content": text},
+                                 "origin": origin, "promptSource": "typed"}
+    if prompt_id:
+        record["promptId"] = prompt_id
+    return json.dumps(record)
+
+
+def _meta(text: str) -> str:
+    """One planted user record no person typed: a skill's body, a peer agent's message."""
+    record: dict[str, object] = {"type": "user", "isMeta": True,
+                                 "message": {"role": "user", "content": text}}
+    return json.dumps(record)
 
 
 def _use(tool_use_id: str, name: str, arguments: dict[str, object]) -> str:
@@ -533,6 +693,57 @@ def self_test() -> int:
         check("of two agents, the one still running is the one named",
               refused(result) and "code slice" in reason(result)
               and "QA staging pages" not in reason(result), reason(result))
+
+    print("\nThe turn a Stop event ends, read off the same records:")
+    earlier = [_prompt("first"), _use("t-old", "Bash", {"command": "ls"}), _result("t-old", "a")]
+    notified = _record("user", "<task-notification>\n<task-id>x</task-id>\n</task-notification>")
+    queued_attachment: dict[str, object] = {"type": QUEUED, "prompt": "later"}
+    queued_record: dict[str, object] = {"type": "attachment", "attachment": queued_attachment}
+    queued = json.dumps(queued_record)
+    echo = _record("user", "<system-reminder>r</system-reminder><local-command-stdout>x"
+                           "</local-command-stdout>")
+    now = [_use("t-1", "Bash", {"command": "claim.py take"}),
+           _result("t-1", "claimed `feature/7`"),
+           _meta("Base directory for this skill"), notified, queued, echo,
+           _use("t-2", "Skill", {"skill": "mjolnir:implement"}),
+           _use("t-2", "Skill", {"skill": "mjolnir:implement"}),
+           _result("t-2", "Launching skill: mjolnir:implement"),
+           _result("t-2", "written again", is_error=True),
+           _use("t-3", "EnterWorktree", {"path": "/x"}),
+           _result("t-3", "refused", is_error=True),
+           _use("t-4", "Edit", {})]
+    calls = turn_calls(turn_records(records([*earlier, _prompt("start"), *now, "not json"])))
+    check("the turn is the calls after the last person prompt, an earlier turn's excluded",
+          [c.tool_use_id for c in calls] == ["t-1", "t-2", "t-3", "t-4"],
+          str([c.tool_use_id for c in calls]))
+    check("a skill body, a notification, a queued prompt and a command echo open no turn",
+          calls[0].name == "Bash", str([c.name for c in calls]))
+    check("a call written twice is one, and its first result is its answer",
+          calls[1].error is False and calls[1].text == "Launching skill: mjolnir:implement",
+          str((calls[1].error, calls[1].text)))
+    check("an error result is read as one", calls[2].error is True, str(calls[2].error))
+    check("a call with no result written has no answer", calls[3].error is None, str(calls[3].error))
+    check("a typed slash command is a prompt and opens a turn",
+          turn_calls(turn_records(records([*now, _prompt("<command-name>/mjolnir:start"
+                                                         "</command-name>")]))) == [])
+    check("the turn's opener is the last person prompt's promptId",
+          turn_opener(records([_prompt("a", "p-1"), _meta("m"), _prompt("b", "p-2"), notified]))
+          == "p-2")
+    check("and empty where the transcript holds no prompt", turn_opener(records(now)) == "")
+    unnamed = records([_prompt("start"), *now])
+    check("a prompt naming no id is keyed alike on every later stop of its turn",
+          turn_opener(unnamed).startswith("prompt-0-")
+          and turn_opener(unnamed) == turn_opener([*unnamed, *records([notified])]),
+          turn_opener(unnamed))
+    check("a transcript holding no prompt is one turn, whole",
+          len(turn_calls(turn_records(records(now)))) == 4)
+    side_use: dict[str, object] = {"type": "tool_use", "id": "s", "name": "Edit", "input": {}}
+    side_message: dict[str, object] = {"role": "assistant", "content": [side_use]}
+    side_record: dict[str, object] = {"type": "assistant", "isSidechain": True,
+                                      "message": side_message}
+    side = json.dumps(side_record)
+    check("a sidechain's call is an agent's and not the turn's",
+          turn_calls(turn_records(records([_prompt(), side]))) == [])
 
     print("\nThe carrier and the surface:")
     check("hooks.json registers `entering.py guard` on PreToolUse matched on the entering tool",

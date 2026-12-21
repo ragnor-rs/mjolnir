@@ -413,6 +413,9 @@ here**. ⛔ **A stop is a stop**, and never the implementing role entered in the
 last line offers the work rather than reporting it under way. The reply register forbids it too
 ([`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)): a reply that names work
 the turn does not do hands the turn back.
+A turn that ends at the claim, with none of these ends entered and no stated stop reached, is
+handed back once by the `Stop` hook, read from the turn's tool calls
+([`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)).
 
 **Where the pass does stop, it stops before this step rather than in it**, and the stops are the
 ones already stated above: a gate that refused and an orphaned claim on a *named* item are reached
