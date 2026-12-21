@@ -185,6 +185,10 @@ def _run(argv: Sequence[str], timeout: int) -> tuple[int, str]:
         return 124, f"stopped at its {timeout} s bound"
     except OSError as error:
         return 127, f"{type(error).__name__}: {error}"
+    # ⛔ On a clean exit the answer is stdout alone: the host's client prints hints on stderr,
+    # a banner read with the answer leaves a JSON read-back unparsed and a landing unread.
+    if proc.returncode == 0:
+        return 0, proc.stdout.strip()
     return proc.returncode, (proc.stdout + proc.stderr).strip()
 
 
@@ -450,6 +454,17 @@ def self_test() -> int:
               report["unstated"] == ["milestone", "labels", "assignees", "requested reviewers",
                                      "draft"], repr(report))
 
+
+    print("\nA client's hint on stderr is not read as its answer:")
+    hinted = [sys.executable, "-c", "import json, sys; print(json.dumps({'state': 'OPEN'})); "
+              "print('hint: a banner', file=sys.stderr)"]
+    code, said = _run(hinted, READ_TIMEOUT)
+    check("a clean exit's answer is stdout alone, and parses",
+          code == 0 and said == '{"state": "OPEN"}', repr(said))
+    failed = [sys.executable, "-c", "import sys; print('a reason', file=sys.stderr); sys.exit(3)"]
+    code, said = _run(failed, READ_TIMEOUT)
+    check("a failed call still carries what it printed on stderr",
+          code == 3 and "a reason" in said, repr(said))
     print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s).")
     return 1 if failures else 0
 
