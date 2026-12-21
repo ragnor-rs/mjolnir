@@ -600,15 +600,15 @@ green one**, and it holds every route above as the done checks do:
 - **a read that does not answer**, a listing that fills its whole page, or a concluded run stating
   no start is no answer, and is refused rather than allowed.
 
-The newest run is the one that started last; a re-run keeps its id and its creation time on the
-host while its start moves, so the start is what ranks. ⚠️ The re-run answers only a workflow that
-reads the body over the host when its job runs. One that reads it out of its event's payload reads
-the same earlier body again on a re-run, since the host replays the payload; for such a workflow
-the answer is a fresh edit of the body, which fires a new run, and never the re-run this guard
-names: its green would read here as current though it read the earlier body. It is read after the done checks and before
-the merge record, so an `approved` ask, a policy's record and `unrecorded_merge: prompt` are
-refused alike. A project stating no workflow with an `edited` trigger is held to nothing here and
-asks the host nothing more. The merge ask's carrier,
+The newest run is the one that started last; a re-run keeps its id and its creation time on the host
+while its start moves, so the start is what ranks. ⚠️ The re-run answers only a workflow that reads
+the body over the host when its job runs. One that reads it out of its event's payload reads the
+same earlier body again on a re-run, since the host replays the payload; for such a workflow the
+answer is a fresh edit of the body, which fires a new run, and never the re-run this guard names:
+its green would read here as current though it read the earlier body. It is read after the done
+checks and before the merge record, so an `approved` ask, a policy's record and `unrecorded_merge:
+prompt` are refused alike. A project stating no workflow with an `edited` trigger is held to nothing
+here and asks the host nothing more. The merge ask's carrier,
 [`qa.py ask --change`](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
 reads the same runs through the same reading, so a body edited after the runs were last read is
 caught before the ask is put.

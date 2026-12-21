@@ -8094,10 +8094,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(answered := gate_merge(gate_listing("opened, edited", prompt=True),
                                             "queued"))
               and "--invoke settle" in reason(answered), reason(answered)[:200])
-        policy_record = [record_body(MERGE_QUESTION, "admitted by the policy", POLICY_BY,
+        gate_policy = [record_body(MERGE_QUESTION, "admitted by the policy", POLICY_BY,
                                      "2026-01-01T00:00:00Z", A_HEAD, APPROVED)]
         check("⛔ over a policy's record the gate's hold is refused too",
-              denied(answered := gate_merge(gated, "queued", comments=policy_record))
+              denied(answered := gate_merge(gated, "queued", comments=gate_policy))
               and "--invoke settle" in reason(answered), reason(answered)[:200])
         asked_gate: list[list[str]] = []
 
