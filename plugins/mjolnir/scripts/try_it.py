@@ -1122,7 +1122,9 @@ def self_test() -> int:
 
         decided_code, decided_out = run_main("decide", "--tree", item)
         checked_code, checked_out = run_main("check", "--file", record_file, "--tree", item)
-        parsed: object = json.loads(checked_out) if checked_code == 0 else None
+        parsed: object = None
+        if checked_code == 0:
+            parsed = json.loads(checked_out)
         checked = reader.as_value(parsed)
         on_line = (reader.as_text(checked.get("question", ""))
                    if isinstance(checked, dict) else "")
