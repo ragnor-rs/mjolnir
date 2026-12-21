@@ -598,7 +598,7 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
                             f"{', '.join(MODES)} ({CITATION}).")
     else:
         mode, why = str(stated), f"the project states `orchestration.research: {stated}`"
-    answer: reader.Block = {"mode": mode, "point": point}
+    answer: reader.Block = {"mode": mode, "point": point, "scripts": HERE}
     window = ("the research is done in the role's own window, and its plan, research and "
               "implementation plan are kept all the same")
     if mode == "none":
@@ -644,7 +644,6 @@ def decide(data: reader.Block, undeclared: list[str], point: str, estimate: str 
     if web:
         workers.append({"slice": "web"})
     answer.update({"runs": True, "workers": workers, "estimate": estimate,
-                   "scripts": HERE,
                    "reason": f"{why}; {code} code reader(s) and the slices listed run "
                              f"({CITATION})."})
     return answer
@@ -667,8 +666,10 @@ FORM: dict[str, object] = {
         "mode": " | ".join(PLAN_MODES) + ": `none` where the research is done in the role's "
                 "own window, and then `workers` is empty; `deeper` for a deeper round, which "
                 "names a code reader, the tracker reader and the web reader",
-        "scripts": "the absolute path of the plugin's scripts directory, which every brief "
-                   "names because a worker's shell does not set CLAUDE_PLUGIN_ROOT",
+        "scripts": "the absolute path of the loaded plugin's scripts directory, "
+                   "`${CLAUDE_PLUGIN_ROOT}/scripts`, as `research.py decide` prints it and "
+                   "never an item tree's copy of it, which every brief names because a "
+                   "worker's shell does not set CLAUDE_PLUGIN_ROOT",
         "skills_root": "the absolute path of the skills root, which every brief names so a "
                        "worker's script reads this project's configuration whatever directory "
                        "its shell starts in",
@@ -709,11 +710,14 @@ PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "worker
 BRIEF_KEYS = {"id", "slice", "objective", "boundaries", "output"}
 
 
-def validate_plan(value: object, item: str, root: str | None = None) -> dict[str, object]:
+def validate_plan(value: object, item: str, root: str | None = None,
+                  scripts_dir: str | None = None) -> dict[str, object]:
     """The research plan, held to the format whole; refused otherwise.
 
     Where `root` is given, the plan's tree must be that root: a worker handed another directory
-    works from one an entry can cut its shell in (schema.md § 10).
+    works from one an entry can cut its shell in (schema.md § 10). Where `scripts_dir` is given,
+    which only a plan being written passes, the plan's scripts must be that directory: a plan kept
+    under an earlier plugin location is still read, or the item's documents could not be.
     """
     plan = _block(value)
     if not plan:
@@ -736,6 +740,11 @@ def validate_plan(value: object, item: str, root: str | None = None) -> dict[str
         raise ResearchError(f"the plan's scripts is not the absolute path of the plugin's scripts "
                             f"directory, which a worker's shell cannot resolve for itself "
                             f"({CITATION}).")
+    if scripts_dir is not None and os.path.realpath(scripts) != os.path.realpath(scripts_dir):
+        raise ResearchError(f"the plan's scripts is `{scripts}`, not the loaded plugin's scripts "
+                            f"directory `{scripts_dir}`, the only one research.py guard admits "
+                            f"a worker or the planner running a script from "
+                            f"({CITATION} → What a brief carries).")
     skills_root = plan.get("skills_root")
     if not isinstance(skills_root, str) or not os.path.isabs(skills_root):
         raise ResearchError(f"the plan's skills_root is not an absolute path ({CITATION}).")
@@ -925,7 +934,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             loaded: object = json.loads(text)
         except ValueError as error:
             raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
-        validate_plan(loaded, item, root)
+        validate_plan(loaded, item, root, scripts_dir=HERE)
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
         if REJECTED in removes:
             raise ResearchError(f"keeping a new plan would remove the rejected-set record, which "
@@ -1538,6 +1547,8 @@ def self_test() -> int:
     for command in admitted:
         check_that(f"a worker may run: {command[-60:]}", refusal(command, here) is None,
                    str(refusal(command, here)))
+    # ⛔ § 47 → What a brief carries: an item tree's copy of these scripts is refused.
+    tree_copy = "/elsewhere/.claude/worktrees/items/9-x/plugins/mjolnir/scripts"
     planted = {
         "a chain": (f"python3 {script} --invoke read_item; touch x", "chains"),
         "a pipe": ("git log | tee out", "chains"),
@@ -1583,6 +1594,8 @@ def self_test() -> int:
         "a subcommand after an end-of-options marker": (
             f"python3 {os.path.join(HERE, 'ledger.py')} -- record", "admitted only as"),
         "a script elsewhere": ("python3 /tmp/port.py --invoke read_item", "own scripts"),
+        "a tree copy of this plugin's scripts": (
+            f"python3 {tree_copy}/port.py --invoke read_item --argument 7", "own scripts"),
         "python -c": ("python3 -c print", "with a flag"),
         "a writing port operation": (f"python3 {script} --invoke comment --argument 7",
                                      "only reads"),
@@ -1628,6 +1641,8 @@ def self_test() -> int:
                refusal(planner_admitted[0], here) is not None)
     planner_planted = {
         "a commit": ("git commit -m x", "only reads"),
+        "a tree copy of this plugin's research.py": (
+            f"python3 {tree_copy}/research.py write --item 7 --kind plan --file p", "own scripts"),
         "a redirect into the tree": (f"python3 {research_script} read --item 7 > notes.md",
                                      "outside single quotes"),
         "a tracker write": (f"python3 {script} --invoke comment --argument 7",
@@ -1843,6 +1858,9 @@ def self_test() -> int:
                decided("always", None, undeclared=["orchestration.typo"]).get("runs") is True)
     ok, detail = refused(lambda: decided("sometimes", None), "none of")
     check_that("a mode outside the alternation is refused", ok, detail)
+    check_that("decide names the loaded plugin's scripts directory in every mode",
+               all(answer.get("scripts") == HERE for answer in (
+                   decided("none", "13"), decided("auto", "2"), decided("always", None))))
 
     # --- the documents ---
     with tempfile.TemporaryDirectory() as where:
@@ -1853,7 +1871,12 @@ def self_test() -> int:
         ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
                              "no plan is kept")
         check_that("the research is refused before a plan is kept", ok, detail)
+        copy = os.path.join(where, "copy", "plugins", "mjolnir", "scripts")
+        os.makedirs(copy)
+        open(os.path.join(copy, "research.py"), "w", encoding="utf-8").close()
         for name, bad, fragment in (
+                ("a plan naming a scripts directory other than the loaded plugin's",
+                 {**_plan("7"), "scripts": copy}, "loaded plugin"),
                 ("a plan for another item", _plan("8"), "not 7"),
                 ("a plan with no worker", _plan("7", []), "no worker"),
                 ("a plan whose brief states no boundaries",
@@ -1881,6 +1904,12 @@ def self_test() -> int:
                 shaped.setdefault("tree", root)
             ok, detail = refused(_writer(directory, root, json.dumps(shaped)), fragment)
             check_that(f"{name} is refused", ok, detail)
+        try:
+            validate_plan({**_plan("7"), "scripts": copy, "tree": root}, "7", root)
+            held_on_read = True
+        except ResearchError:
+            held_on_read = False
+        check_that("a kept plan naming an earlier plugin location is still read", held_on_read)
         # ⛔ § 7's route to the person: the implementing leg's first write is refused on an
         # item the person writes by hand, and on one whose route went unread.
         ok, detail = refused(lambda: write(directory, root, "7", "plan", plan, person=True),

@@ -84,7 +84,9 @@ stdout reaches the compaction summary, so it also tells the summary the fields a
 artifact in the store — one written after the tree's last commit and its newest uncommitted change —
 by either writer; it is created under a name of its own and never written over an existing file; and
 a resume reads a fresh artifact of the role's over any snapshot, however much later the snapshot is.
-An artifact stating no `writer` is the role's. Where no store is carried, nothing is written.
+An artifact stating no `writer` is the role's. Where no store is carried, nothing is written. A
+snapshot never stands for a save the role owes: a reading of whether a save covers the tree passes
+over it.
 
 ⛔ **The event never blocks a compaction.** Its arm exits 0 on every path: an auto compaction runs
 because the window is full, and a session stalled there has no room left to save in (ruled
@@ -92,6 +94,14 @@ because the window is full, and a session stalled there has no room left to save
 what is left where it did not: a compaction nobody saved before costs the window's reasoning, and
 what keeps the item itself is the published claim
 ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)).
+
+The session's end is delivered no better, a session that stops for good being a stop like any
+other. What is delivered is the stop itself: where a project states `context.artifacts.max_age_minutes`,
+a stop that leaves work in the tree or a held claim with no artifact written within that age
+covering it is blocked once,
+with the reason that the save is owed
+([§ 11](14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)), so the session takes
+it before it goes.
 
 None of this widens the rule above: a save still persists what happened and decides nothing.
 

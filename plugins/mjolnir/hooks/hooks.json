@@ -282,7 +282,7 @@
             "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/check_reply_defers_nothing.py"],
             "timeout": 60,
-            "statusMessage": "Holding the reply to leaving no work unfinished, and the item to its goal"
+            "statusMessage": "Holding the reply to leaving no work unfinished, the item to its goal, and a started item to its next leg"
           },
           {
             "type": "command",
@@ -290,6 +290,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
             "timeout": 10,
             "statusMessage": "Reading how full this session's window is"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/save_owed.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Reading whether this stop leaves work no save covers"
           },
           {
             "type": "command",

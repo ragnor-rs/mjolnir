@@ -88,6 +88,8 @@ except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is d
     raise
 # After the reader, which it imports, so a reader that cannot load still exits as above.
 import land  # noqa: E402 -- the finishing role's merge command, and its one grammar
+import open_change  # noqa: E402 -- the finishing role's open command, and its own suite
+import try_it  # noqa: E402 -- § 53's run marker and target, never a second reading of either
 
 # --- the shapes a guard reads and the readers it is handed -----------------
 #
@@ -435,6 +437,10 @@ DONE_VOCABULARY = "done.check"
 DONE_BY_PERSON = "human"
 DONE_MERGED = "merged"
 DONE_CITATION = "schema § 7 → A done check a person answers holds the merge before the ask does"
+# The person-answered check a configured try-it target's run is handed with (§ 53).
+TRY_IT_CHECK = "human_verification"
+TRY_IT_CITATION = "schema § 53 → What the finishing role does with it"
+MERGES = "This command merges"
 
 # § 49's merge policy: the name a record it writes carries in `answered by`, the
 # setting under which a guard holds such a record, and the digest of the bundle
@@ -2493,7 +2499,7 @@ FILING_URL = re.compile(
 )
 CREATE_METHOD = "POST"
 BODY_FLAGS = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json",
-              "-F", "--form", "--form-string"}
+              "-F", "--form", "--form-string", "--post-data", "--post-file"}
 # `-d` inside a cluster of short flags, as in `-sd @a-body.json`.
 CLUSTERED_BODY = re.compile(r"^-[A-Za-z]*d")
 # A body a request sends as its query string instead, which leaves it a read.
@@ -2531,12 +2537,17 @@ def _states_a_create(name: str, words: list[str]) -> bool:
     return bool(stated_body) and not sent_as_query and not _states_a_read(words)
 
 
-def _request_targets(arguments: list[str]) -> Iterator[str]:
-    """The create endpoints this request is addressed to, never one its text quotes."""
+def _request_targets(arguments: list[str],
+                     pattern: re.Pattern[str] = FILING_URL) -> Iterator[str]:
+    """The create endpoints this request is addressed to, never one its text quotes.
+
+    ⚠️ Only a quoting flag standing bare takes the next word as its value: one written with its
+    value inline, as `--data=@a-body.json`, has already taken it, and the word after is the
+    request's own.
+    """
     for index, word in enumerate(arguments):
-        found = FILING_URL.match(word)
-        if found and (index == 0 or arguments[index - 1].partition("=")[0]
-                      not in QUOTING_FLAGS):
+        found = pattern.match(word)
+        if found and (index == 0 or arguments[index - 1] not in QUOTING_FLAGS):
             yield found.group(0)
 
 
@@ -2581,6 +2592,83 @@ def filing_guard(config: Reading, command: str) -> Block:
                     f"role, so the item skips its duplicate search, grouping and classification "
                     f"({FILING_CITATION}). File it through the filing role, whose create is the "
                     f"port's `create_item`, from the project whose tracker the item belongs in.")
+    return {}
+
+
+# --- a change opened outside the finishing role's command (§ 7) -------------
+#
+# ⛔ The finishing role's own open is never seen here: `open_change.py` makes its
+# client call inside its own process, so the hook reads that command and nothing
+# that writes. What reaches this arm is a create a session wrote by hand, which
+# can carry a field no step states -- a milestone, a label, a reviewer, a draft.
+
+CREATE_CITATION = ("schema § 7 → A change opened outside the finishing role's command, held at "
+                   "the call")
+# Each client's create of a change, as the words that follow the client's own name.
+CHANGE_CLIENTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "gh": (("pr", "create"), ("pr", "new")),
+}
+PULLS_API = re.compile(
+    r"^(?:https?://[^/]+/(?:api/v3/)?|/)?repos/[^/]+/[^/]+/pulls/?(?:\?.*)?$")
+CHANGE_MUTATIONS = ("createPullRequest",)
+# ⚠️ The pulls collection by its address, ending where the collection does: an
+# address under it -- one change, its comments, its reviewers -- is not a create.
+PULLS_URL = re.compile(
+    r"(?:https?://[^\s'\"/]+|[^\s'\"/]+\.[^\s'\"/]+)/(?:api/v3/)?repos/[^/\s'\"]+/[^/\s'\"]+"
+    r"/pulls/?(?=$|[?\s'\"])"
+)
+OPEN_ROUTE = (
+    "Open it through the finishing role, whose open is its own command: `python3 "
+    "<plugin>/scripts/open_change.py --repo <owner>/<repo> --branch <the claim's branch> "
+    "--title <the rendered title> --body-file <the body> --repo-root <code-root> "
+    "--source-root <the session's opening directory> --skills-root <skills-root>`, with "
+    "`--grouping-value` where the item carries one. It derives the base, holds the title and the "
+    "body, sets no other field and reads the change back."
+)
+
+
+def _change_create_in(called: str, arguments: list[str]) -> str | None:
+    """The change create this one command position makes, as the call spelled it, or None."""
+    name = os.path.basename(called)
+    leading = _positionals(arguments, FILING_VALUE_FLAGS)
+    for form in CHANGE_CLIENTS.get(name, ()):
+        if tuple(leading[:len(form)]) == form and not HELP_FLAGS & set(arguments):
+            return " ".join([name, *form])
+    if name == "gh":
+        raw = _positionals(arguments, API_VALUE_FLAGS)
+        if raw[:1] == ["api"]:
+            method = _flag_value(arguments, *METHOD_FLAGS)
+            writes = (method.upper() == CREATE_METHOD if method
+                      else any(w.partition("=")[0] in FIELD_FLAGS for w in arguments))
+            if writes and any(PULLS_API.match(path) for path in raw[1:]):
+                return "gh api " + next(p for p in raw[1:] if PULLS_API.match(p))
+            if raw[1:2] == ["graphql"]:
+                for mutation in CHANGE_MUTATIONS:
+                    if any(mutation in word for word in arguments):
+                        return f"gh api graphql {mutation}"
+    for target in _request_targets(arguments, PULLS_URL):
+        if _states_a_create(name, arguments):
+            return f"{name} {CREATE_METHOD} {target}"
+    return None
+
+
+def create_change_guard(config: Reading, command: str) -> Block:
+    """Refuse a change a session opens by hand, else `{}` (§ 7).
+
+    Read at every command position of the call, a listed launcher's included, so
+    the words of a create inside a search pattern, a message or the finishing
+    role's own command line are not one.
+    """
+    launchers = position.launchers_of(config)
+    for segment in position.segments(command, launchers):
+        for called, arguments in position.command_chain(segment, launchers):
+            made = _change_create_in(called, arguments)
+            if made:
+                return _deny(
+                    f"This command opens a change by hand (`{made}`), outside the finishing "
+                    f"role's command, so the change can carry a field no step states -- a "
+                    f"milestone, labels, assignees, reviewers or a draft state -- and nothing "
+                    f"reads that it was set ({CREATE_CITATION}). {OPEN_ROUTE}")
     return {}
 
 
@@ -2679,17 +2767,16 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         )
     # ⛔ Before the merge ask is read, and refused rather than prompted: an approval
     # of the merge is no answer to a check the merge waits on (issue 712).
-    pending, unread = person_checks(config)
+    held, unread = done_unpassed(config, slug, number, base, head, comments, host=host)
     if unread:
         return _deny(
             f"This command merges {slug}#{number}, and which checks a person answers before "
             f"the merge could not be established: {unread}. ⛔ Refused rather than allowed: a "
             f"merge is not undone ({DONE_CITATION})."
         )
-    for check in pending:
-        refused = check_unpassed(config, slug, number, base, head, comments, check, host=host)
-        if refused:
-            return _deny(refused)
+    if held:
+        # ⛔ Every one named, the run first: a change failing two checks hears about both.
+        return _deny("\n\n".join(held))
     known = verdicts()
     again = (
         f"  python3 {Path(__file__).resolve()} record \\\n"
@@ -2778,8 +2865,12 @@ def person_checks(config: Reading) -> tuple[list[str], str | None]:
 
 
 def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
-                   comments: list[str], check: str, *, host: HostRun | None = None) -> str:
-    """Why a person-answered done check does not pass at this head; empty where it does."""
+                   comments: list[str], check: str, *, host: HostRun | None = None,
+                   acting: str = MERGES) -> str:
+    """Why a person-answered done check does not pass at this head; empty where it does.
+
+    `acting` opens the refusal: the merge guard's command, or the merge ask `qa.py ask` holds.
+    """
     answer = recorded_answer(comments, check)
     remedy = (
         f"Put `{check}` to a person about {head}, on its own and before the merge ask, then "
@@ -2802,7 +2893,7 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
                 return ""
             if same is None:
                 return (
-                    f"This command merges {slug}#{number} at {head}, and whether it carries the "
+                    f"{acting} {slug}#{number} at {head}, and whether it carries the "
                     f"change `{check}` was answered for at {given} could not be established: "
                     f"{why}. ⛔ Refused rather than allowed ({DONE_CITATION})."
                 )
@@ -2813,11 +2904,138 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
     else:
         found = "has no complete answer recorded on it"
     return (
-        f"This command merges {slug}#{number} at {head}, and the done check `{check}`, which a "
+        f"{acting} {slug}#{number} at {head}, and the done check `{check}`, which a "
         f"person answers before the merge, {found} ({DONE_CITATION}). ⛔ Refused whatever the "
         f"merge ask's record says, and never put to the person as the merge: only a recorded "
         f"`{APPROVED}` at this head passes it. {remedy}"
     )
+
+
+def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
+                 comments: list[str], *, host: HostRun | None = None,
+                 acting: str = MERGES) -> str:
+    """Why a configured target's run does not hold at this head; empty where it does.
+
+    ⛔ Read off the marker `try_it.py` writes as the run comment's first line, so a note
+    written by hand is no run. Under `approval_covers: content` a run at an earlier head of
+    the same change passes, as an answer given there does. ⛔ And the run comes first: an
+    answer to `human_verification` recorded before the run was written is no answer about
+    it (§ 53's order), so it is put again once the run is on the change.
+    """
+    name = try_it.target(config)
+    if name is None:
+        return ""
+    runs = [(at, ran) for at, body in enumerate(comments) for ran in try_it.run_heads([body])]
+    heads = [ran for _, ran in runs]
+    passing = next((at for at, ran in reversed(runs) if ran == head), None)
+    script = Path(try_it.__file__).resolve()
+    remedy = (
+        f"Stand the target up from the item's tree at {head}, run every step against it, hold "
+        "the run record to § 53, post the `comment` it prints onto the change as printed -- its "
+        f"first line is the marker this reads -- then put `{TRY_IT_CHECK}`:\n"
+        f"  python3 {script} start --tree <the item's tree> --head {head}\n"
+        f"  python3 {script} check --file <the run record> --tree <the item's tree>"
+    )
+    if passing is None and runs and approval_covers(config, slug) == COVERS_CONTENT:
+        unread = ""
+        for at, ran in reversed(runs):
+            same, why = same_content(slug, base, ran, head, run=host)
+            if same:
+                passing = at
+                break
+            if same is None and not unread:
+                unread = why
+        if passing is None and unread:
+            return (
+                f"{acting} {slug}#{number} at {head}, and whether it carries the change the "
+                f"try-it run at {heads[-1]} ran could not be established: {unread}. ⛔ Refused "
+                f"rather than allowed ({TRY_IT_CITATION})."
+            )
+    if passing is None:
+        found = (f"the last try-it run written on it is at {heads[-1]}" if heads
+                 else "no try-it run is written on it")
+        return (
+            f"{acting} {slug}#{number} at {head}, and `try_it.target` is `{name}`, so "
+            f"`{TRY_IT_CHECK}` is handed with a run of the change at its head, and {found} "
+            f"({TRY_IT_CITATION}). ⛔ Refused whatever is recorded for `{TRY_IT_CHECK}`: an "
+            f"answer given without the run is an answer about nothing the person could repeat. "
+            f"{remedy}"
+        )
+    answered = next((at for at in range(len(comments) - 1, -1, -1)
+                     if recorded_answer([comments[at]], TRY_IT_CHECK)), None)
+    if answered is not None and answered < passing:
+        return (
+            f"{acting} {slug}#{number} at {head}, and the answer recorded for `{TRY_IT_CHECK}` "
+            f"was written before the try-it run it is handed with ({TRY_IT_CITATION}). ⛔ The "
+            "check is put once the run is on the change, so an answer given before it is about "
+            f"nothing the person could repeat. Put `{TRY_IT_CHECK}` to a person again with the "
+            "run's question, then record their answer:\n"
+            f"  python3 {Path(__file__).resolve()} record \\\n"
+            f"    --change {slug}#{number} --question {TRY_IT_CHECK} --head {head} \\\n"
+            f"    --verdict '<the verdict>' --given '<the answer as it came back>' "
+            "--by '<who answered>'"
+        )
+    return ""
+
+
+def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
+                  comments: list[str], *, host: HostRun | None = None,
+                  acting: str = MERGES) -> tuple[list[str], str | None]:
+    """Every reason the done checks a person answers hold this head, or why they are unread.
+
+    ⛔ The one reading the merge guard and the merge ask share (issue 801): the try-it run
+    first, where a target is set and `human_verification` is a person check before `merged`,
+    then every person-answered check that does not pass -- all of them, never the first.
+    """
+    pending, unread = person_checks(config)
+    if unread:
+        return [], unread
+    held: list[str] = []
+    if TRY_IT_CHECK in pending:
+        refused = try_it_unrun(config, slug, number, base, head, comments, host=host,
+                               acting=acting)
+        if refused:
+            held.append(refused)
+    for check in pending:
+        refused = check_unpassed(config, slug, number, base, head, comments, check, host=host,
+                                 acting=acting)
+        if refused:
+            held.append(refused)
+    return held, None
+
+
+ASKS = "This merge ask would merge"
+
+
+def done_held(config: Reading, change: str, head: str, *,
+              host: HostRun | None = None) -> tuple[list[str], str | None]:
+    """Every reason the merge ask on `change` at `head` is withdrawn, or why none could be read.
+
+    ⛔ The host is read, so an unread host answers the reason and never an empty list: the
+    ask's carrier (`qa.py ask --change`) exits 2 on it, never 0.
+    """
+    matched = CHANGE_ADDRESS.match(change)
+    if not matched:
+        return [], f"`{change}` is not a change's address, `<owner>/<repo>#<number>`"
+    slug, number = matched.group("slug"), matched.group("number")
+    comments, unread = host_comments(slug, number, run=host)
+    if unread:
+        return [], unread
+    actual, base, unread = change_head(slug, number, run=host)
+    if unread:
+        return [], unread
+    held: list[str] = []
+    if actual != head:
+        held.append(
+            f"{ASKS} {slug}#{number} at {actual}, its head on the host, and the ask was "
+            f"prepared at {head}: push, or prepare the ask again at the head that would merge "
+            f"({DONE_CITATION})."
+        )
+    found, unread = done_unpassed(config, slug, number, base, actual, comments, host=host,
+                                  acting=ASKS)
+    if unread:
+        return [], unread
+    return [*held, *found], None
 
 
 # A sentence putting the merge ask in one question with a person-answered done
@@ -4069,6 +4287,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     filed = filing_guard(loaded, command)
     if filed:
         return filed
+    created = create_change_guard(loaded, command)
+    if created:
+        return created
     asked: dict[str, str] = {}
     # ⛔ Before the record and the prompt are read: a merge made by hand is
     # refused over an approval, and never put to the person (§ 7).
@@ -7331,10 +7552,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         a_check = "human_verification"
 
         def done_listing(*entries: tuple[str, str], prompt: bool = False,
-                         covers: str = "") -> _Loaded:
+                         covers: str = "", target: str = "") -> _Loaded:
             project = _a_config([])
             project.data["done"] = [{"check": name, "answered_by": by, "stop": "a stop"}
                                     for name, by in entries]
+            if target:
+                project.data["try_it"] = {"target": target}
             landing: Block = {}
             if prompt:
                 landing["unrecorded_merge"] = UNRECORDED_PROMPT
@@ -7343,8 +7566,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             as_block(project.data["host"])["landing"] = landing
             return project
 
-        done_held = done_listing(("gate_green", "procedure"), (a_check, "human"),
-                            ("merged", "procedure"))
+        person_held = done_listing(("gate_green", "procedure"), (a_check, "human"),
+                              ("merged", "procedure"))
 
         def done_verified(verdict: str = APPROVED, head: str = A_HEAD) -> str:
             return record_body(a_check, "I ran it and it works", "a-person",
@@ -7356,7 +7579,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                 now=1000.0, store=fresh("done-check"),
                                 host=_a_host(comments=comments, head=head, diffs=diffs))
 
-        answered = done_merge(done_held, recorded)
+        answered = done_merge(person_held, recorded)
         check("an approved merge ask with the person's check unrecorded: refused, naming it",
               denied(answered) and f"`{a_check}`" in reason(answered)
               and f"--question {a_check}" in reason(answered), reason(answered)[:200])
@@ -7380,13 +7603,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                                       APPROVED)),
             ("approved, then declined", done_verified() + "\n\n" + done_verified("declined")),
         ):
-            answered = done_merge(done_held, [*recorded, record])
+            answered = done_merge(person_held, [*recorded, record])
             check(f"the check recorded {label}: refused", denied(answered)
                   and f"`{a_check}`" in reason(answered), reason(answered)[:200])
         check("the check recorded approved at this head: the approved merge is allowed",
-              done_merge(done_held, [done_verified(), *recorded]) == {})
+              done_merge(person_held, [done_verified(), *recorded]) == {})
         check("and the merge ask is still read after it: no ask recorded is refused",
-              denied(answered := done_merge(done_held, [done_verified()]))
+              denied(answered := done_merge(person_held, [done_verified()]))
               and f"--question {MERGE_QUESTION}" in reason(answered), repr(answered)[:200])
         widened = done_listing((a_check, "human"), covers=COVERS_CONTENT)
         check("under `approval_covers: content` the same change at a later head passes",
@@ -7408,6 +7631,108 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("`checklist_ticked` answered by a person holds the merge the same way",
               denied(done_merge(done_listing(("checklist_ticked", "human")), recorded))
               and done_merge(done_listing(("checklist_ticked", "procedure")), recorded) == {})
+
+        both = done_listing((a_check, "human"), ("checklist_ticked", "human"),
+                            ("merged", "procedure"))
+        answered = done_merge(both, recorded)
+        check("⛔ two person checks unrecorded: one refusal names both, never the first alone",
+              denied(answered) and f"--question {a_check}" in reason(answered)
+              and "--question checklist_ticked" in reason(answered), reason(answered)[:300])
+
+        out.append("")
+        out.append("A configured try-it target's run holds the merge with the check (issue 801):")
+        a_target = "a-local-stack"
+
+        def a_run(head: str = A_HEAD) -> str:
+            return (try_it.RUN_MARKER.format(head=head)
+                    + f"\n### Try-it run at {head[:12]}\n\nTarget `{a_target}`.")
+
+        with_target = done_listing(("gate_green", "procedure"), (a_check, "human"),
+                                   ("merged", "procedure"), target=a_target)
+        answered = done_merge(with_target, [done_verified(), *recorded])
+        check("⛔ both answers recorded and no run on the change: refused, naming the start",
+              denied(answered) and "no try-it run is written on it" in reason(answered)
+              and "start --tree <the item's tree>" in reason(answered)
+              and f"--head {A_HEAD}" in reason(answered), reason(answered)[:300])
+        answered = done_merge(with_target, recorded)
+        check("⛔ neither the run nor the check: one refusal names both, the run first",
+              denied(answered) and "no try-it run" in reason(answered)
+              and f"--question {a_check}" in reason(answered)
+              and reason(answered).index("no try-it run")
+              < reason(answered).index(f"--question {a_check}"), reason(answered)[:300])
+        answered = done_merge(with_target, [a_run(A_LATER_HEAD), done_verified(), *recorded])
+        check("a run at an earlier head: refused, naming the head it ran at",
+              denied(answered) and f"last try-it run written on it is at {A_LATER_HEAD}"
+              in reason(answered), reason(answered)[:300])
+        unmarked = a_run().split("\n", 1)[1]
+        check("⛔ a run note written without the marker is no run: refused",
+              denied(done_merge(with_target, [unmarked, done_verified(), *recorded])))
+        check("the run at this head and both answers: the approved merge is allowed",
+              done_merge(with_target, [a_run(), done_verified(), *recorded]) == {})
+        answered = done_merge(with_target, [done_verified(), a_run(), *recorded])
+        check("⛔ the check answered before the run was written: refused, the check put again",
+              denied(answered) and "written before the try-it run" in reason(answered)
+              and f"--question {a_check}" in reason(answered), reason(answered)[:300])
+        check("and the check answered again after the run: allowed",
+              done_merge(with_target, [done_verified(), a_run(), done_verified(),
+                                       *recorded]) == {})
+        answered = done_merge(done_listing((a_check, "human"), prompt=True, target=a_target),
+                              [done_verified(), *recorded])
+        check("⛔ under `prompt` a merge with no run is refused, never put to the person",
+              denied(answered) and "no try-it run" in reason(answered), repr(answered)[:200])
+        run_widened = done_listing((a_check, "human"), covers=COVERS_CONTENT, target=a_target)
+        check("under `approval_covers: content` a run at a later head of the same change passes",
+              done_merge(run_widened, [a_run(A_LATER_HEAD), done_verified(), *recorded],
+                         diffs=moved) == {})
+        check("and a run of a different change is refused",
+              denied(done_merge(run_widened, [a_run(A_LATER_HEAD), done_verified(), *recorded],
+                                diffs={**moved, A_LATER_HEAD: _a_diff("+another line")})))
+        check("and an unread comparison is refused as unestablished",
+              "could not be established" in reason(done_merge(
+                  run_widened, [a_run(A_LATER_HEAD), done_verified(), *recorded], diffs={})))
+        check("a target with no `human_verification` before `merged` holds nothing more",
+              done_merge(done_listing(("gate_green", "procedure"), ("merged", "procedure"),
+                                      target=a_target), recorded) == {}
+              and done_merge(done_listing(("merged", "procedure"), (a_check, "human"),
+                                          target=a_target), recorded) == {})
+        check("and a target stated `none` merges as before once the check is answered",
+              done_merge(done_listing((a_check, "human"), target="none"),
+                         [done_verified(), *recorded]) == {})
+        answered = guard_answer(_call(_land_local("a-work-branch")), config=with_target,
+                                now=1000.0, store=fresh("done-check"),
+                                host=_a_host(comments=[done_verified(), *recorded]),
+                                git=_a_git(commits={"a-work-branch": A_HEAD}))
+        check("⛔ the same landing made locally is refused for the missing run",
+              denied(answered) and "no try-it run" in reason(answered), repr(answered)[:200])
+
+        out.append("")
+        out.append("The merge ask reads the same checks off the change (`done_held`, issue 801):")
+        ask_change = "an-owner/a-repository#7"
+        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
+                                         host=_a_host(comments=[a_run(), done_verified()]))
+        check("the run and the check at the head: nothing withdraws the ask",
+              ask_held == [] and ask_unread is None, f"{ask_held} {ask_unread}")
+        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
+                                         host=_a_host(comments=[]))
+        check("⛔ neither recorded: two reasons, the run first, each worded as the ask",
+              ask_unread is None and len(ask_held) == 2 and "no try-it run" in ask_held[0]
+              and f"--question {a_check}" in ask_held[1]
+              and all(one.startswith(ASKS) for one in ask_held), f"{ask_held}")
+        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
+                                         host=_a_host(comments=[a_run(), done_verified()],
+                                                      head=A_LATER_HEAD))
+        check("⛔ a head moved since the ask was prepared withdraws it, naming both heads",
+              ask_unread is None
+              and any(A_LATER_HEAD in one and A_HEAD in one for one in ask_held), f"{ask_held}")
+        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD, host=_a_host(code=1))
+        check("⛔ a host that does not answer is unread, never an empty list",
+              ask_held == [] and bool(ask_unread), f"{ask_held} {ask_unread}")
+        ask_held, ask_unread = done_held(with_target, "not-an-address", A_HEAD, host=_a_host())
+        check("an address that is not a change's is unread, naming the form",
+              ask_held == [] and "<owner>/<repo>#<number>" in str(ask_unread), f"{ask_unread}")
+        ask_held, ask_unread = done_held(_a_config([]), ask_change, A_HEAD, host=_a_host())
+        check("a project with no person check withdraws nothing",
+              ask_held == [] and ask_unread is None, f"{ask_held} {ask_unread}")
 
         def done_record(question: str, verdict: str, head: str) -> tuple[str, int]:
             return write_record("an-owner/a-repository#7", question, "it works", "a-person",
@@ -7804,6 +8129,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "http https://a-site.invalid/rest/api/3/issue summary=a-summary",
                 f"gh api https://api.github.invalid/{issues} -f title=a-title",
                 f"curl -sd @a-body.json https://api.github.invalid/{issues}",
+                f"curl --data=@a-body.json https://api.github.invalid/{issues}",
                 "env GH_REPO=an-owner/a-repository gh issue create --title a-title",
                 "git status && gh issue create --title a-title"):
             answered = filing_call(refused_call)
@@ -7824,7 +8150,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "curl -G https://a-site.invalid/rest/api/3/issue -d fields=summary",
                 "http https://a-site.invalid/rest/api/3/issue fields==summary",
                 f"gh api {issues}/7/comments -F 'body=see https://api.github.invalid/{issues}'",
-                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
                 f"curl -d @a-body.json -H 'Link: https://api.github.invalid/{issues}' "
                 "https://a-site.invalid/a-hook",
                 "gh issue create --help",
@@ -7833,6 +8158,66 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             answered = filing_call(allowed_call)
             check(f"`{allowed_call[:60]}` creates nothing and is not refused",
                   not denied(answered), reason(answered)[:200])
+
+        out.append("")
+        out.append("A change opened outside the finishing role's command is refused (§ 7):")
+        pulls = "repos/an-owner/a-repository/pulls"
+        raw_create = "gh pr create --repo an-owner/a-repository --base main --body-file b.md"
+        for refused_call in (
+                raw_create,
+                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
+                "gh pr -R an-owner/a-repository create --fill",
+                "gh pr new --fill",
+                f"gh api {pulls} -f title=a-title -f head=a -f base=main",
+                f"gh api -X POST /{pulls} --input a-body.json",
+                "gh api graphql -f query='mutation { createPullRequest(input: {}) { id } }'",
+                f"curl -X POST https://api.github.invalid/{pulls} -d @a-body.json",
+                f"curl -sd @a-body.json https://api.github.invalid/{pulls}",
+                f"curl -d @a-body.json api.github.invalid/{pulls}",
+                f"wget --post-file=a-body.json https://api.github.invalid/{pulls}",
+                f"http POST https://api.github.invalid/{pulls} title=a-title",
+                "env GH_REPO=an-owner/a-repository gh pr create --fill",
+                "git push origin a-branch && gh pr create --fill"):
+            answered = filing_call(refused_call)
+            check(f"`{refused_call[:60]}` is refused, naming the finishing role and its command",
+                  denied(answered) and CREATE_CITATION in reason(answered)
+                  and "finishing role" in reason(answered)
+                  and "open_change.py" in reason(answered), reason(answered)[:200])
+        for allowed_call in (
+                "python3 plugins/mjolnir/scripts/open_change.py --repo an-owner/a-repository "
+                "--branch feature/7-x --title 'gh pr create is refused' --body-file b.md "
+                "--repo-root . --source-root .",
+                "gh pr view 7 --json milestone",
+                "gh pr list --head feature/7-x",
+                "gh pr edit 7 --body-file b.md",
+                "gh pr reopen 7",
+                "gh pr create --help",
+                f"gh api {pulls}",
+                f"gh api {pulls} --jq '.[].number'",
+                f"gh api -X PATCH {pulls}/7 -f title=a-title",
+                f"gh api {pulls}/7/comments -f body=a-comment",
+                f"curl -s https://api.github.invalid/{pulls}",
+                "grep -rn 'gh pr create' plugins",
+                f"wget -qO- https://api.github.invalid/{pulls}",
+                "git commit -m 'gh pr create is refused'"):
+            answered = filing_call(allowed_call)
+            check(f"`{allowed_call[:60]}` opens nothing and is not refused",
+                  not denied(answered), reason(answered)[:200])
+        # ⛔ Planted: with the arm removed, the raw create reads as allowed, so the refusal
+        # above is this arm's and no other's.
+        this_module = sys.modules[__name__]
+        kept_arm = create_change_guard
+
+        def no_arm(_config: Reading, _command: str) -> Block:
+            return {}
+
+        setattr(this_module, "create_change_guard", no_arm)
+        try:
+            unarmed = filing_call(raw_create)
+        finally:
+            setattr(this_module, "create_change_guard", kept_arm)
+        check("planted: with the arm removed, the raw create is no longer refused",
+              not denied(unarmed), reason(unarmed)[:200])
 
         out.append("")
         out.append("A merge made outside the finishing role's command is refused (§ 7):")
@@ -9737,6 +10122,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The finishing role's merge command (land.py):")
     if land.self_test() != 0:
         failures.append("land.py's own self-test")
+    print()
+    # ⛔ Likewise the finishing role's open command, the half of the create rule
+    # this guard admits.
+    print("The finishing role's open command (open_change.py):")
+    if open_change.self_test() != 0:
+        failures.append("open_change.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))

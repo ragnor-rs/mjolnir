@@ -7,6 +7,7 @@ context:
     dir: "<path the branch model's teardown cannot take>"   # when carrier is file
     committed: false                                        # default
     absent_reason: "…"                                      # required when carrier is none
+    max_age_minutes: 60      # optional: minutes past which an artifact no longer covers the work in a tree; absent reads no stop
   window:
     save_at: 400000          # optional: tokens past which a session is told to save; absent reads no window
 ```
@@ -18,8 +19,8 @@ spending it is the loop's business, not the harness's. The measurements are in
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends),
 and the threshold a project states is read while the window fills, below.
 
-Its rules bind everywhere and have no setting; two facts are a project's: one store, and the
-threshold the window is held to.
+Its rules bind everywhere and have no setting; three facts are a project's: one store, the age past
+which an artifact in it no longer covers the work, and the threshold the window is held to.
 
 This is a facet and not one of the axes: whether an in-tree store is legal at all is decided by
 `branch_model.kind` (§ 10), and the rule below is read off that key.
@@ -141,6 +142,37 @@ answers into the session and blocks nothing.
 This reverses the window half of ruling 79, which kept the window unbudgeted because no hook could
 read it as it filled; every assistant record carries its usage, and every hook is handed the
 transcript (ruling 90).
+
+### A stop that leaves work no save covers
+
+`artifacts.max_age_minutes` is the age, in whole minutes, past which a save artifact no longer
+covers the work in a tree. The number is the project's and nowhere else: the hook that reads it
+carries none. Absent, no stop is read, nothing is said, and the reader names the key as unavailable.
+It is refused where it is no positive whole number, and where `artifacts.carrier` is `none` — there
+is no store a save could write, so an age would read as a check somebody set while none can run.
+
+The reading is taken at every stop, by `save_owed.py hook`, in the directory the stop names:
+
+- **work in the tree** — the tree has uncommitted or untracked changes;
+- **a claim held** — the branch checked out there is a claim's, its leaf an item's identifier as
+  § 10 names a claim's branch, read from the tree and never from the host, inside the hook's
+  budget;
+- **a save covering it** — an artifact anywhere under the store that holds the save form
+  ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)),
+  was written within the age, and names this tree's path in its `tree` field — or, where a claim
+  is held, that branch in its `branch` field. A branch no claim names is checked out in other trees
+  and other projects, so it covers nothing alone. The store has no naming rule, so it is walked
+  rather than looked up, within a bound; a walk that runs past it is unread.
+
+⛔ **Work or a claim, and no save covering it, blocks the stop once per condition**, with the reason
+that a save is owed ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names))
+and is taken through the bookkeeping role. A stop that finds nothing owed clears the condition, so
+the next one is told again — a turn that goes on working past the age is told once per age, which
+is the save role's own rule that the artifact is kept current as the work goes. A stop already
+continued by a stop hook, and a subagent's stop, are answered with nothing.
+
+⛔ **A store, a tree or a branch that could not be read is said as unread**, once per session, and
+never as *no save owed*. Under `artifacts.carrier: none` nothing is read and nothing is said.
 
 ### The store, and when an in-tree store is safe
 
