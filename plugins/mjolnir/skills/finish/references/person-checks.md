@@ -15,10 +15,10 @@
   with how to confirm it. Its result is read back before the check is put, and it is never part of
   the check's question. A step not done is put again, and the check is not.
   ⛔ Where that step would start something an exclusive resource covers, run
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" held` and hand over the claiming route and
-  the holders it prints, never a bare command, by the same section, whose § 10 rule also holds
-  this role to stopping, pausing or starting nothing such a resource covers outside a claiming
-  call.
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" held --skills-root <skills root>`
+  and hand over the claiming route and the holders it prints, never a bare command, by the same
+  section, whose § 10 rule also holds this role to stopping, pausing or starting nothing such a
+  resource covers outside a claiming call.
 - ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
   where the project names a target for it.
   [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)

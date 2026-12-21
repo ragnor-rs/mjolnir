@@ -109,8 +109,7 @@ The release stops it, by the teardown above.
 **Under `none` the check is still put, and nothing is stood up for it.** This was measured on
 2026-12-20 (#818). With no target, the question gave no indication of what the interface the person
 would read was serving: a deploy from the item's tree had already handed the shared stack back to
-the main checkout. Asked to stand the change up, the session stopped that stack and started the
-tree's, and the restart it could not take was left to the person.
+the main checkout. Asked to stand the change up, the session stood the tree's own stack up itself.
 
 - ⛔ **The finishing role composes no launch, and stops or starts nothing to stand the change up.**
   What a person stands up by their own means is theirs; the procedure states only what it read.

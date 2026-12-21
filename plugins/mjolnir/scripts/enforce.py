@@ -2929,11 +2929,17 @@ def _sentences(text: str) -> list[str]:
     return found
 
 
-def _unnegated(sentence: str, act: re.Match[str]) -> bool:
-    """No negation stands within a few words before `act` in its own clause."""
+def _unnegated(sentence: str, act: re.Match[str], beside: re.Pattern[str] | None = None) -> bool:
+    """No negation stands within a few words before `act` in its own clause.
+
+    `beside` is a phrase the probe keys on that carries a negating word of its own (`no
+    target`), set aside before the clause is read so it does not read as negating the act.
+    """
     before = sentence[:act.start()]
     clause = before[max(before.rfind(";"), before.rfind(":"), before.rfind(","),
                         before.rfind("—")) + 1:]
+    if beside is not None:
+        clause = beside.sub(" ", clause)
     return not CLAUSE_NEGATING_WORDS.search(clause)
 
 
@@ -2968,7 +2974,8 @@ def composed_launches(text: str) -> list[str]:
     return [
         sentence for sentence in _sentences(text)
         if NO_TARGET_WORDS.search(sentence)
-        and any(_unnegated(sentence, act) for act in STAND_UP_WORDS.finditer(sentence))
+        and any(_unnegated(sentence, act, NO_TARGET_WORDS)
+                for act in STAND_UP_WORDS.finditer(sentence))
     ]
 
 
@@ -2988,23 +2995,38 @@ RESOURCE_ACT_WORDS = re.compile(
     r"(?:stacks?|containers?|services?|daemons?|exclusive resources?)\b",
     re.IGNORECASE)
 CLAIMING_WORDS = re.compile(
-    r"claimed_by|\bclaiming (?:call|command)\b|`enforce\.py held`|"
-    r"\b(?:put|handed|hand(?:s|ed)? over|given) to the person\b|\bask(?:s|ed)? the person\b",
-    re.IGNORECASE)
+    r"claimed_by|\bclaiming (?:call|command)\b|`enforce\.py held`", re.IGNORECASE)
+HANDED_OVER_WORDS = re.compile(
+    r"\b(?:put|handed|hand(?:s|ed)? over|given) to the person\b", re.IGNORECASE)
+# Where one act ends and the next begins: a claiming call names the act in its own clause.
+ACT_BOUNDARY = re.compile(r"[;:,—]|\b(?:and|then|before|after|once)\b", re.IGNORECASE)
 
 
 def unclaimed_acts(text: str) -> list[str]:
     """Every sentence in `text` directing a stop, pause or start of what a resource covers
     outside a claiming call.
 
-    A sentence with such an act no negation stands within a few words before in its own
-    clause, naming no claiming call and no hand-over to the person.
+    Each act is read in its own clause: no negation within a few words before it, and no
+    claiming call named in that clause. A claiming call beside another act claims nothing for
+    this one. The one act read as a step handed over rather than taken is a gerund (`such as
+    starting a stopped stack`) in a sentence putting that step to the person, which is § 53's
+    refused-step route.
     """
-    return [
-        sentence for sentence in _sentences(text)
-        if not CLAIMING_WORDS.search(sentence)
-        and any(_unnegated(sentence, act) for act in RESOURCE_ACT_WORDS.finditer(sentence))
-    ]
+    found: list[str] = []
+    for sentence in _sentences(text):
+        handed = bool(HANDED_OVER_WORDS.search(sentence))
+        for act in RESOURCE_ACT_WORDS.finditer(sentence):
+            if not _unnegated(sentence, act):
+                continue
+            if handed and act.group(0).split()[0].lower().endswith("ing"):
+                continue
+            ends = [m.start() for m in ACT_BOUNDARY.finditer(sentence, act.end())]
+            starts = [m.end() for m in ACT_BOUNDARY.finditer(sentence, 0, act.start())]
+            clause = sentence[max(starts, default=0):min(ends, default=len(sentence))]
+            if not CLAIMING_WORDS.search(clause):
+                found.append(sentence)
+                break
+    return found
 
 
 def unclaimed_act_lines() -> list[str]:
@@ -7621,6 +7643,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "check is put.",
             "Where `try_it.target` is `none`, launch the services so the person can read the "
             "change.",
+            # The arm's own `no` is not a negation of the act (review of #818).
+            "Where no target is configured stand the change up from the item's tree.",
         ):
             check(f"the planted {prose[:40]!r} reddens", bool(composed_launches(prose)),
                   repr(composed_launches(prose)))
@@ -7647,6 +7671,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "Stop the shared stack and start this tree's own.",
             "Pause the main checkout's containers, then run the selective deploy from the tree.",
             "Restart the standing services once the person has read the change.",
+            # A claiming call beside another act claims nothing for this one, and a hand-over
+            # elsewhere in the sentence clears no act the role takes (review of #818).
+            "Stop the shared stack and start this tree's own through the claiming command.",
+            "Stop the shared stack and ask the person to check the change.",
         ):
             check(f"the planted {prose[:40]!r} reddens", bool(unclaimed_acts(prose)),
                   repr(unclaimed_acts(prose)))

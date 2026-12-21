@@ -199,8 +199,8 @@ def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> r
         question.append(f"What is running: unanswered, the `resources_running` listing {why}.")
     elif not running:
         question.append(
-            "What is running: nothing, by the `resources_running` listing. No stack serves "
-            "this change or any other tree."
+            "What is running: the `resources_running` listing names nothing, for this "
+            "change's tree or any other."
         )
     else:
         question.append("What is running, by the `resources_running` listing:")
@@ -740,8 +740,15 @@ def self_test() -> int:
                    and change in asked, asked)
         check_that("⛔ the ask is last and alone, after a blank line (§ 8)",
                    asked_lines[-1].endswith("?") and asked_lines[-2] == "", asked)
-        check_that("⛔ deciding starts nothing: only the project's own listing ran",
-                   not os.path.exists(marker) and answer["configured"] is False, asked)
+        check_that("the project's own listing is what was read, run once for the question",
+                   os.path.exists(f"{marker}-listed") and answer["configured"] is False, asked)
+        check_that("⛔ deciding starts nothing: a planted target's command is never run by it",
+                   decide(on, FINISH, item, change)["configured"] is True
+                   and not os.path.exists(marker), marker)
+        empty = decide(_resolved(root, listing("true")), FINISH, item, change)
+        check_that("an empty listing says it names nothing, and claims nothing beyond it",
+                   empty["listing"] == READ and "listing names nothing" in reader.as_text(
+                       empty["question"]), f"{empty}")
         away = decide(_resolved(root, listing(f"printf '{other}\\tstack-b\\n'")),
                       FINISH, item, change)
         check_that("a listing naming only another tree says nothing listed serves this change",

@@ -853,11 +853,9 @@ claiming call take it over, never a licence for any other call to.
 refused to recreate. The guard reads one call at a time, so it cannot see that the act in front of
 it is half of a pair whose other half no role here may take; this rule is what holds the pair.
 
-A step such a call would take, refused to the session, is handed to the person by § 53's
-refused-step route, naming the claiming call as the route rather than a bare command. Measured
-(#818): a session stopped a standing stack the probe leaves uncounted to stand a tree's own up, was
-denied the restart, and the restart ran from the person's shell while another tree's claiming call
-held the one place.
+How a step the session is refused reaches the person is § 53's to state. Measured (#818): a
+session stopped a standing stack the probe leaves uncounted, was denied the restart, and the restart
+ran from the person's shell while another tree's claiming call held the one place.
 
 ### The teardown a removal runs first
 
