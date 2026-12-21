@@ -422,6 +422,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             f"touch '{marker}';; esac; done\nexec '{real_git}' \"$@\"\n", encoding="utf-8")
         for shim in shims.iterdir():
             shim.chmod(0o755)
+        # ⚠️ The arms above leave a fresh snapshot, which would make this run write nothing and
+        # read as a command that left the machine. The store starts empty here.
+        for path in store.rglob("*.yaml"):
+            path.unlink()
         path_was = os.environ["PATH"]
         os.environ["PATH"] = f"{shims}{os.pathsep}{path_was}"
         try:
