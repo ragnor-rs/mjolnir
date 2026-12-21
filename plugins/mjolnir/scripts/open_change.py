@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""The finishing role's open: the one command a change is opened through.
+
+The rule is `plugins/mjolnir/config/schema.md § 7 -> A change opened outside the finishing role's
+command, held at the call`, cited and not restated. This module makes the host's create call inside
+its own process, as `land.py` makes the merge, so the guard sees this command and never the client
+call it makes, and refuses the same create typed by hand.
+
+Usage:
+    open_change.py --repo OWNER/REPO --branch BRANCH --title TEXT --body-file FILE \
+        --repo-root DIR --source-root DIR [--remote NAME] \
+        [--grouping-value VALUE [--grouping NAME]] [--skills-root DIR]
+    open_change.py --self-test
+
+A change carries the base, the head, the title and the body, and nothing else (§ 6 -> The pull
+request title and body). The base is derived here, by `claim.change_base`, from the claim's branch
+and the grouping value the item carries, so it is the branch the claim was cut from and never one
+typed per pass. The title is held to the project's form and the title and body to the outward check
+before anything is written; a refusal opens nothing. No word sets any other field: a milestone, a
+label, an assignee, a reviewer, a project or a draft state is refused on the command line, since no
+step states when a change carries one.
+
+The change is read back from the host after the create and never from the call's exit status, and
+the create is never retried: a call that died after the host opened the change is read back by its
+head. The output is one JSON document naming the change, the five fields no step sets, and under
+`unstated` each one the host reads as set.
+
+Exit status: 0 the change is read back as open; 4 it is read back as not opened, the call's own
+output named; 2 whether it opened could not be read back; 1 the command line, the base, the title
+or the body was refused.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import NoReturn, Optional
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import boundary  # noqa: E402 -- the outward check on what the change carries
+import claim  # noqa: E402 -- the one derivation of a change's base
+import config  # noqa: E402 -- the one typing of a parsed document
+import title_form  # noqa: E402 -- what a title opens with
+
+OPENED = 0
+REFUSED = 1
+UNREAD = 2
+NOT_OPENED = 4
+
+CITATION = "schema § 7 → A change opened outside the finishing role's command, held at the call"
+# The file name the guard and the finishing role's step 5 know this command by.
+NAME = "open_change.py"
+SLUG = re.compile(r"^[^/\s#]+/[^/\s#]+$")
+ADDRESS = re.compile(r"https?://\S+/pull/(?P<number>\d+)")
+# ⚠️ Generous, since a host's create can be slow; a call cut short is read back by its head.
+CREATE_TIMEOUT = 120
+READ_TIMEOUT = 60
+# What the read-back asks the host for: the change, and every field no step sets.
+FIELDS = ("number,url,state,baseRefName,headRefName,title,isDraft,milestone,labels,assignees,"
+          "reviewRequests")
+SURFACE = "the change"
+
+# A runner: the argument list, the timeout, and back the exit status and the combined output.
+Runner = Callable[[Sequence[str], int], tuple[int, str]]
+
+
+class _Arguments(argparse.Namespace):
+    self_test: bool = False
+    repo: Optional[str] = None
+    branch: Optional[str] = None
+    title: Optional[str] = None
+    body_file: Optional[str] = None
+    repo_root: Optional[str] = None
+    source_root: Optional[str] = None
+    remote: str = "origin"
+    grouping_value: Optional[str] = None
+    grouping: Optional[str] = None
+    skills_root: str = "."
+
+
+class Refused(Exception):
+    """The command line, the base, the title or the body is not one this command opens."""
+
+
+class _Parser(argparse.ArgumentParser):
+    """A parser that raises rather than exits, so a refused word is this command's refusal."""
+
+    def error(self, message: str) -> NoReturn:
+        raise Refused(message)
+
+
+def parser() -> _Parser:
+    """The one grammar of this command. ⛔ It takes no word that sets another field."""
+    made = _Parser(prog=NAME, add_help=False, allow_abbrev=False,
+                   description=(__doc__ or "").splitlines()[0])
+    made.add_argument("--self-test", action="store_true")
+    made.add_argument("--repo", default=None, help="OWNER/REPO, the repository the change is in")
+    made.add_argument("--branch", default=None, help="the claim's branch, the change's head")
+    made.add_argument("--title", default=None, help="the title `title_form.py render` produced")
+    made.add_argument("--body-file", default=None, help="the body file step 5 wrote")
+    made.add_argument("--repo-root", default=None, help="the code root, stated and never inherited")
+    made.add_argument("--source-root", default=None,
+                      help="the session's opening directory, for the outward check")
+    made.add_argument("--remote", default="origin")
+    made.add_argument("--grouping-value", default=None,
+                      help="the value the item carries for a grouping the project plans in")
+    made.add_argument("--grouping", default=None, help="that grouping's name, where several")
+    made.add_argument("--skills-root", default=".",
+                      help="the root the configuration is resolved relative to")
+    return made
+
+
+def read(argv: Sequence[str]) -> _Arguments:
+    """The arguments, or `Refused` naming what is wrong."""
+    args = parser().parse_args(list(argv), namespace=_Arguments())
+    if args.self_test:
+        return args
+    for flag, value in (("--repo", args.repo), ("--branch", args.branch),
+                        ("--title", args.title), ("--body-file", args.body_file),
+                        ("--repo-root", args.repo_root), ("--source-root", args.source_root)):
+        if value is None or not value.strip():
+            raise Refused(f"{flag} is required")
+    if not SLUG.match(str(args.repo)):
+        raise Refused(f"--repo {args.repo!r} is not OWNER/REPO")
+    if str(args.branch).startswith("-"):
+        raise Refused("--branch names no branch")
+    if args.grouping is not None and args.grouping_value is None:
+        raise Refused("--grouping names the grouping a --grouping-value belongs to")
+    return args
+
+
+# --- before the write: the base, the title and the body ---------------------
+
+
+def prepared(args: _Arguments) -> tuple[str, str, list[str]]:
+    """`(the base, the body's text, notes)`, or `Refused` before any host call."""
+    try:
+        base, note = claim.change_base(
+            str(args.repo_root), args.remote, branch=args.branch,
+            grouping_value=args.grouping_value, grouping=args.grouping,
+            skills_root=args.skills_root,
+        )
+    except claim.ClaimError as error:
+        raise Refused(f"the base: {error}") from None
+    notes = [note] if note else []
+    if config.configured(args.skills_root):
+        try:
+            loaded = config.load(args.skills_root)
+        except (config.ConfigError, OSError) as error:
+            raise Refused(f"the configuration did not resolve, so the title's form is "
+                          f"unread: {error}") from None
+        verdict, why = title_form.holds(loaded, str(args.title))
+        if verdict is False:
+            raise Refused(f"the title: {why}")
+        notes.append(f"the title: {why}")
+    else:
+        notes.append(f"the title's form is unread: `{args.skills_root}` states no configuration, "
+                     "so `--skills-root` names no project here (§ 2)")
+    try:
+        body = Path(str(args.body_file)).read_text(encoding="utf-8")
+    except OSError as error:
+        raise Refused(f"the body file could not be read: {error}") from None
+    said, code = boundary.write_report(f"{args.title}\n\n{body}", SURFACE,
+                                       args.skills_root, args.source_root)
+    if code != 0:
+        raise Refused(f"the outward check refused the title or the body:\n{said}")
+    return base, body, notes
+
+
+# --- the create, and reading it back ------------------------------------------
+
+
+def _run(argv: Sequence[str], timeout: int) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(list(argv), capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return 124, f"stopped at its {timeout} s bound"
+    except OSError as error:
+        return 127, f"{type(error).__name__}: {error}"
+    # ⛔ On a clean exit the answer is stdout alone: the host's client prints hints on stderr,
+    # a banner read with the answer leaves a JSON read-back unparsed and a landing unread.
+    if proc.returncode == 0:
+        return 0, proc.stdout.strip()
+    return proc.returncode, (proc.stdout + proc.stderr).strip()
+
+
+def create_call(slug: str, base: str, head: str, title: str, body_file: str) -> list[str]:
+    """⛔ The one create this command makes: the base, the head, the title, the body, no more."""
+    return ["gh", "pr", "create", "--repo", slug, "--base", base, "--head", head,
+            "--title", title, "--body-file", body_file]
+
+
+def _throttled(said: str) -> bool:
+    return "rate limit" in said.lower()
+
+
+def _wait_named(run: Runner) -> str:
+    """The read-back's answer to a throttle: the host's own reset, read from its limit endpoint.
+
+    ⛔ Waited out by the wait the host names, never re-asked at once; the limit endpoint is not
+    counted against the limit, so asking it costs the throttled budget nothing.
+    """
+    back, said = run(["gh", "api", "rate_limit", "--jq",
+                      "[.resources.core.reset, .resources.graphql.reset] | max"], READ_TIMEOUT)
+    reset = said.strip()
+    if back == 0 and reset.isdigit():
+        at = datetime.datetime.fromtimestamp(int(reset), tz=datetime.timezone.utc)
+        return (f"the host throttled the read; read it again at the host's reset, "
+                f"{at:%Y-%m-%d %H:%M} UTC, never at once")
+    return ("the host throttled the read, and its reset could not be read; read the limit "
+            "endpoint before reading again, never at once")
+
+
+def _parsed(said: str) -> config.Value:
+    try:
+        loaded: object = json.loads(said or "null")
+        return config.as_value(loaded)
+    except (json.JSONDecodeError, ValueError):
+        return None
+
+
+def unstated(change: config.Block) -> list[str]:
+    """Each field no step sets that the host reads as set on the change."""
+    found: list[str] = []
+    if change.get("milestone"):
+        found.append("milestone")
+    for field, name in (("labels", "labels"), ("assignees", "assignees"),
+                        ("reviewRequests", "requested reviewers")):
+        if change.get(field):
+            found.append(name)
+    if change.get("isDraft") is True:
+        found.append("draft")
+    return found
+
+
+def opened(args: _Arguments, base: str, run: Runner) -> dict[str, object]:
+    """Make the create once, then read the change back from the host."""
+    slug, head, title = str(args.repo), str(args.branch), str(args.title)
+    code, said = run(create_call(slug, base, head, title, str(args.body_file)), CREATE_TIMEOUT)
+    report: dict[str, object] = {"repo": slug, "base": base, "head": head, "call_exit": code,
+                                 "call_said": said[-2000:]}
+    found = ADDRESS.search(said) if code == 0 else None
+    address: Optional[str] = found.group(0) if found else None
+    if address is None:
+        # ⛔ A failed or timed-out create is read back by its head, never retried: the host may
+        # have opened the change before the call died.
+        back, listed = run(["gh", "pr", "list", "--repo", slug, "--head", head, "--state",
+                            "open", "--json", "number,url"], READ_TIMEOUT)
+        parsed = _parsed(listed) if back == 0 else None
+        if not isinstance(parsed, list):
+            report.update(opened=None, exit=UNREAD, read_back=(
+                _wait_named(run) if _throttled(listed) else
+                f"the host did not say whether a change is open on the head: {listed[-500:]}"))
+            return report
+        changes = config.as_list(parsed)
+        if not changes:
+            report.update(opened=False, exit=NOT_OPENED,
+                          read_back="no change is open on the head")
+            return report
+        if len(changes) > 1:
+            report.update(opened=None, exit=UNREAD,
+                          read_back=f"{len(changes)} changes are open on the head")
+            return report
+        address = str(config.as_block(changes[0]).get("url") or "")
+        report["read_by_head"] = True
+    back, viewed = run(["gh", "pr", "view", address, "--repo", slug, "--json", FIELDS],
+                       READ_TIMEOUT)
+    shown = _parsed(viewed) if back == 0 else None
+    if not isinstance(shown, dict):
+        report.update(opened=None, exit=UNREAD, address=address, read_back=(
+            _wait_named(run) if _throttled(viewed)
+            else f"the host's answer did not parse: {viewed[-500:]}"))
+        return report
+    change = config.as_block(shown)
+    differs = [f"{name}: {change.get(field)!r}, given {given!r}"
+               for field, name, given in (("baseRefName", "base", base),
+                                          ("headRefName", "head", head),
+                                          ("title", "title", title))
+               if change.get(field) != given]
+    report.update(
+        opened=change.get("state") == "OPEN",
+        exit=OPENED if change.get("state") == "OPEN" else NOT_OPENED,
+        number=change.get("number"), address=change.get("url"), state=change.get("state"),
+        fields={"milestone": change.get("milestone"), "labels": change.get("labels"),
+                "assignees": change.get("assignees"),
+                "requested_reviewers": change.get("reviewRequests"),
+                "draft": change.get("isDraft")},
+        unstated=unstated(change), differs=differs,
+    )
+    return report
+
+
+# --- self-test ---------------------------------------------------------------
+
+
+def _view(**over: object) -> str:
+    """What the host's read of a change prints, in the fields this command reads."""
+    shown: dict[str, object] = {
+        "number": 7, "url": "https://example.test/an-owner/a-repo/pull/7", "state": "OPEN",
+        "baseRefName": "release/x", "headRefName": "feature/7-x", "title": "T", "isDraft": False,
+        "milestone": None, "labels": [], "assignees": [], "reviewRequests": [],
+    }
+    shown.update(over)
+    return json.dumps(shown)
+
+
+def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
+    """A clone whose claim `feature/7-x` was cut from `release/x`, the grouping value `x`'s branch.
+
+    Built as `claim.py`'s own suite builds it, with a shipped example as the configuration, so the
+    base is derived the way a role's call derives it and not handed in. The directory is handed
+    back with the clone, since the world is removed once nothing holds it.
+    """
+    stack = tempfile.TemporaryDirectory(dir=tmp)
+    origin, one, _two = claim._bare_world(stack)
+    del origin
+    claim.git(one, "config", "user.email", "one")
+    claim.git(one, "config", "user.name", "One")
+    claim.git(one, "checkout", "--quiet", "-b", "release/x")
+    (Path(one) / "release.txt").write_text("x\n")
+    claim.git(one, "add", "release.txt")
+    claim.git(one, "commit", "--quiet", "-m", "release x")
+    claim.git(one, "push", "--quiet", "origin", "release/x")
+    claim.git(one, "checkout", "--quiet", "-b", "feature/7-x")
+    claim.record_base(one, "feature/7-x", "release/x")
+    stated = Path(one) / ".claude" / "mjolnir.yaml"
+    stated.parent.mkdir()
+    shipped = HERE.parent / "config" / "examples" / "github-issues.yaml"
+    stated.write_text(shipped.read_text())
+    return one, stack
+
+
+def self_test() -> int:
+    failures = 0
+
+    def check(label: str, ok: bool, detail: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f" -- {detail}"))
+        if not ok:
+            failures += 1
+
+    def refused(words: list[str]) -> bool:
+        try:
+            read(words)
+        except Refused:
+            return True
+        return False
+
+    def host(create: tuple[int, str], listed: tuple[int, str] = (0, "[]"),
+             viewed: Optional[tuple[int, str]] = None) -> tuple[Runner, list[list[str]]]:
+        calls: list[list[str]] = []
+
+        def run(argv: Sequence[str], _timeout: int) -> tuple[int, str]:
+            calls.append(list(argv))
+            if list(argv[:3]) == ["gh", "pr", "create"]:
+                return create
+            if list(argv[:3]) == ["gh", "pr", "list"]:
+                return listed
+            if list(argv[:3]) == ["gh", "api", "rate_limit"]:
+                return 0, "1798416000"
+            return viewed or (0, _view())
+
+        return run, calls
+
+    print("The command line states the change and no other field:")
+    with tempfile.TemporaryDirectory() as tmp:
+        body = Path(tmp) / "body.md"
+        body.write_text("A summary.\n")
+        words = ["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                 "--body-file", str(body), "--repo-root", tmp, "--source-root", tmp]
+        check("a full command line reads", not refused(words))
+        for label, extra in (("a milestone", ["--milestone", "0.2.0"]),
+                             ("a label", ["--label", "x"]),
+                             ("an assignee", ["--assignee", "x"]),
+                             ("a reviewer", ["--reviewer", "x"]),
+                             ("a project", ["--project", "x"]),
+                             ("a draft state", ["--draft"]),
+                             ("a base typed per pass", ["--base", "main"])):
+            check(f"refused: {label}", refused([*words, *extra]))
+        for flag in ("--repo", "--branch", "--title", "--body-file", "--repo-root",
+                     "--source-root"):
+            at = words.index(flag)
+            check(f"refused: no {flag}", refused(words[:at] + words[at + 2:]))
+        check("refused: a repository that is not OWNER/REPO",
+              refused(["--repo", "a-repo", *words[2:]]))
+
+    print("\n⛔ The base is the branch the claim was cut from, never the host's default:")
+    with tempfile.TemporaryDirectory() as tmp:
+        one, _kept = _world(tmp)
+        body = Path(tmp) / "body.md"
+        body.write_text("A summary of the change.\n")
+        args = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                     "--body-file", str(body), "--repo-root", one, "--source-root", one,
+                     "--grouping-value", "x", "--skills-root", one])
+        try:
+            base, _body, _notes = prepared(args)
+        except Refused as error:
+            base = f"refused: {error}"
+        check("the base derived from the claim and the grouping value is `release/x`",
+              base == "release/x", base)
+        run, calls = host((0, "https://example.test/an-owner/a-repo/pull/7"))
+        report = opened(args, base, run)
+        # ⛔ The exact call: a create carrying any other field reads as not this one.
+        check("⛔ the recorded create carries the base, the head, the title and the body file, "
+              "and no other field",
+              calls[0] == ["gh", "pr", "create", "--repo", "an-owner/a-repo", "--base",
+                           "release/x", "--head", "feature/7-x", "--title", "T",
+                           "--body-file", str(body)], repr(calls[0]))
+        check("the change is read back as opened, with nothing unstated",
+              report["exit"] == OPENED and report["unstated"] == [] and report["differs"] == []
+              and report["number"] == 7, repr(report))
+        exact = calls[0]
+        this_module = sys.modules[__name__]
+        kept_call = create_call
+
+        def with_milestone(*given: str) -> list[str]:
+            return [*kept_call(*given), "--milestone", "x"]
+
+        setattr(this_module, "create_call", with_milestone)
+        try:
+            run, planted_calls = host((0, "https://example.test/an-owner/a-repo/pull/7"))
+            opened(args, base, run)
+        finally:
+            setattr(this_module, "create_call", kept_call)
+        check("planted: a create carrying a milestone besides is read as not that call",
+              planted_calls[0] != exact and planted_calls[0][-2:] == ["--milestone", "x"],
+              repr(planted_calls[0]))
+        missing = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                        "--body-file", str(body), "--repo-root", one, "--source-root", one,
+                        "--skills-root", one])
+        try:
+            prepared(missing)
+            check("with no grouping value, the recorded base refuses rather than the default",
+                  False, "it was not refused")
+        except Refused as error:
+            check("with no grouping value, the recorded base refuses rather than the default",
+                  "release/x" in str(error) and "person's call" in str(error), str(error))
+        secret = Path(tmp) / "secret.md"
+        secret.write_text("token ghp_" + "a" * 36 + "\n")
+        leaking = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                        "--body-file", str(secret), "--repo-root", one, "--source-root", one,
+                        "--grouping-value", "x", "--skills-root", one])
+        try:
+            prepared(leaking)
+            check("a body carrying a credential is refused before any host call", False,
+                  "it was not refused")
+        except Refused as error:
+            check("a body carrying a credential is refused before any host call",
+                  "outward check" in str(error), str(error))
+
+    print("\nThe change is read back from the host, never from the call's exit status:")
+    with tempfile.TemporaryDirectory() as tmp:
+        args = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                     "--body-file", str(Path(tmp) / "b.md"), "--repo-root", tmp,
+                     "--source-root", tmp])
+        one_open: list[dict[str, object]] = [{"number": 7,
+                                               "url": "https://example.test/p/pull/7"}]
+        run, calls = host((1, "a client's own words"), (0, json.dumps(one_open)))
+        report = opened(args, "release/x", run)
+        check("a create that failed with a change open on the head reads as opened, not retried",
+              report["exit"] == OPENED and report.get("read_by_head") is True
+              and sum(c[:3] == ["gh", "pr", "create"] for c in calls) == 1, repr(report))
+        run, calls = host((124, "stopped at its 120 s bound"), (0, "[]"))
+        report = opened(args, "release/x", run)
+        check("a create cut short with nothing open on the head is not opened, and not retried",
+              report["exit"] == NOT_OPENED
+              and sum(c[:3] == ["gh", "pr", "create"] for c in calls) == 1, repr(report))
+        run, _ = host((124, ""), (1, "API rate limit exceeded"))
+        report = opened(args, "release/x", run)
+        check("a throttled read-back is unread, naming the wait the host states",
+              report["exit"] == UNREAD and "2026-12-28 00:00 UTC" in str(report["read_back"]),
+              repr(report))
+        run, _ = host((0, "https://example.test/p/pull/7"), viewed=(1, "Bad gateway"))
+        check("a read-back the host did not answer is unread, never opened",
+              opened(args, "release/x", run)["exit"] == UNREAD)
+        run, _ = host((0, "https://example.test/p/pull/7"), viewed=(0, _view(
+            milestone={"title": "0.2.0"}, labels=[{"name": "x"}], assignees=[{"login": "x"}],
+            reviewRequests=[{"login": "y"}], isDraft=True)))
+        report = opened(args, "release/x", run)
+        check("each of the five fields the host reads as set is named under `unstated`",
+              report["unstated"] == ["milestone", "labels", "assignees", "requested reviewers",
+                                     "draft"], repr(report))
+
+
+    print("\nA client's hint on stderr is not read as its answer:")
+    hinted = [sys.executable, "-c", "import json, sys; print(json.dumps({'state': 'OPEN'})); "
+              "print('hint: a banner', file=sys.stderr)"]
+    code, said = _run(hinted, READ_TIMEOUT)
+    check("a clean exit's answer is stdout alone, and parses",
+          code == 0 and said == '{"state": "OPEN"}', repr(said))
+    failed = [sys.executable, "-c", "import sys; print('a reason', file=sys.stderr); sys.exit(3)"]
+    code, said = _run(failed, READ_TIMEOUT)
+    check("a failed call still carries what it printed on stderr",
+          code == 3 and "a reason" in said, repr(said))
+    print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s).")
+    return 1 if failures else 0
+
+
+def main(argv: list[str]) -> int:
+    try:
+        args = read(argv)
+    except Refused as error:
+        print(f"refused: {error} ({CITATION})", file=sys.stderr)
+        return REFUSED
+    if args.self_test:
+        # ⚠️ The fixtures' git chatter is the suite's, not the reader's.
+        with contextlib.redirect_stderr(io.StringIO()):
+            return self_test()
+    try:
+        base, _body, notes = prepared(args)
+    except Refused as error:
+        print(f"refused: {error} ({CITATION})", file=sys.stderr)
+        return REFUSED
+    report = opened(args, base, _run)
+    report["notes"] = notes
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    code = report.get("exit")
+    return code if isinstance(code, int) else UNREAD
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
