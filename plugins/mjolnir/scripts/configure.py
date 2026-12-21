@@ -456,8 +456,14 @@ ANSWERED_BY: dict[str, Answer] = {
     "host.runner.concurrent_jobs": ask(
         "How many jobs can run at once on this runner?",
     ),
-    "host.runner.supersedes": ask(
-        "Which group does a newer run of this workflow supersede a running one in?",
+    # ⛔ Keyed on the mapping form's leaf, `supersedes` itself being a block once
+    # the surface declares that form -- and the one question offers both forms,
+    # as `host.checks.paths.excluding` is the question for its key's two shapes.
+    "host.runner.supersedes.per": ask(
+        "Does a newer run retire an older one, and in which group: `per: pull_request` "
+        "(one group per workflow and pull request, a manual run its own), a named "
+        "group written as `supersedes` itself and shared by every workflow written "
+        "with it, or none (omit `supersedes`)?",
     ),
     "host.pull_request_title.reference": ask(
         "What does a change's title open with, to name the work item it carries?",
@@ -5724,8 +5730,8 @@ PROPOSED_FIX: dict[str, dict[str, str]] = {
         "every job carries the stated budget":
             "give the job the timeout `host.runner.budget_minutes` states, or change that key",
         "the supersession group is the stated one":
-            "set the workflow's concurrency group to `host.runner.supersedes`, or "
-            "change that key",
+            "set the workflow's concurrency group to the one `host.runner.supersedes` "
+            "states, with `cancel-in-progress: true`, or change that key",
     },
 }
 
