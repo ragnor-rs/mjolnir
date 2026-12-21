@@ -4858,7 +4858,21 @@ the reads before handing over steps that also covered writes and refusals. The r
   - a write records its restoration;
   - a step not run carries its reason;
   - a record of reads alone says why;
-  - the run is of the head the person is asked about.
+  - the run is of the head the person is asked about;
+  - a visual step carries its design pairs, or why no design source exists.
+- **Every address a run names is the tree's own, read from the project**, at
+  [`schema.md § 53 → The address a tree's stack answers on`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on).
+  On 2026-12-19 (#802) a tree on its third slot was handed the first slot's addresses, because the
+  carrier printed the configured ones. How a tree is placed on its ports differs per project, so
+  `try_it.addresses` asks the project through a command told the tree, as § 10's commands are,
+  rather than the toolkit assuming a slot scheme. A standing step names a service's address by a
+  placeholder, so one stated command serves every tree.
+- **A change read by eye against a design carries the frames into the check**, at
+  [`schema.md § 53 → A visual change`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#a-visual-change-and-the-design-it-is-read-against).
+  On the same run a page built from design frames was handed over with addresses and no frame. A
+  visual step is a kind of its own rather than a flag, so the carrier can hold every step the role
+  marks visual to its pairs or a stated reason. Whether a change is visual is a reading of its
+  criteria, which no carrier can take, so that reading stays the finishing role's.
 
 ## A static type check on the code mjolnir runs, stated rather than defaulted
 

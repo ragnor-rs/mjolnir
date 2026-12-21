@@ -2086,16 +2086,12 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "try_it.services.name": ask(
         "Which services does that target stand up, and at what address does each answer, so "
-        "the ask can say where the change is running? Where a service's address depends on the "
-        "tree it was started from, give the command that prints it for that tree instead, the "
-        "tree's path in MJOLNIR_TREE (§ 53).",
+        "the ask can say where the change is running? Where each tree runs its stack on ports "
+        "of its own, name the services alone: the next question asks for the command that "
+        "reads their addresses per tree (§ 53).",
     ),
     "try_it.services.address": skip(
         "Asked with `try_it.services.name`: the address is the second half of the same answer.",
-    ),
-    "try_it.services.resolve": skip(
-        "Asked with `try_it.services.name`: a service whose address depends on the tree is "
-        "answered with the command that prints it, in place of the address.",
     ),
     "try_it.steps.name": ask(
         "Are there steps every run should include whatever the change, such as a health "
@@ -2110,6 +2106,12 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "try_it.steps.expected": skip(
         "Asked with `try_it.steps.name`, whose answer gives what each step should answer.",
+    ),
+    "try_it.addresses": ask(
+        "Does each tree run its stack on ports of its own? If so, which command prints, for the "
+        "tree named in MJOLNIR_TREE, each service's name, a tab and the address it answers on "
+        "there? Stated, it is the one source of every address and each service is named alone. "
+        "Unstated, each service's address is read as you wrote it, whatever tree runs (§ 53).",
     ),
 
     # --- § 58. The batch a person is asked to QA ---------------------------

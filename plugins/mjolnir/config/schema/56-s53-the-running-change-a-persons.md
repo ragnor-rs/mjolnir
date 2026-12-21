@@ -5,6 +5,7 @@ try_it:
   target: none             # default
   services: []             # default
   steps: []                # default
+  addresses: null          # default
 ```
 
 The vocabulary an entry of the two lists draws on, stated under the key it belongs to, as
@@ -14,11 +15,10 @@ The vocabulary an entry of the two lists draws on, stated under the key it belon
 try_it:
     services:
       name:     "<the service, as a person would call it>"
-      address:  "<where it answers once the target is up>"
-      resolve:  "<the command that prints where it answers, for the tree in MJOLNIR_TREE>"
+      address:  "<where it answers once the target is up; absent where `addresses` is stated>"
     steps:
       name:     "<the step, in a few words>"
-      kind:     read | write | refusal | edge
+      kind:     read | write | refusal | edge | visual
       command:  "<the whole command a person runs to repeat it>"
       expected: "<what a working change answers>"
 ```
@@ -48,20 +48,9 @@ observed.
 | key | what it states |
 |---|---|
 | `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
-| `services` | each service the target stands up, by `name` and where it answers, so the ask says where the stack is running. Where it answers is `address` for a service answering at the same address for every tree, or `resolve` for one whose address depends on the tree: exactly one of the two |
-| `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name |
-
-⛔ **The addresses the ask carries are those of the stack started from the item's tree.** A service
-stating `resolve` is resolved by that command, run at the root of the tree the target was started
-from with the tree in `MJOLNIR_TREE`: the one line it prints within 10 seconds, exiting 0, is the
-address. An address the carrier cannot resolve for that tree is printed as not resolved, with why
-and what would resolve it, and never as a configured value standing for the tree's. It cannot be
-resolved where the command exits otherwise, runs out of time, or prints nothing or more than one
-line, where no tree is named, or where the target did not come up from the tree. A static address
-cannot name a tree: an address chosen when the tree is cut is known to no configuration. This was
-measured from 2026-12-19 to 2026-12-21 (#822). A project running one stack per tree stated its
-first tree's addresses, while its steps reached the item's tree's stack, and five questions in a
-row named addresses that served nothing or another tree.
+| `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running. Where `addresses` is stated, by `name` alone |
+| `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name. A command may write `{address:<service>}` for a service's address, which is the tree's own where `addresses` is stated |
+| `addresses` | `null`, the default, or a command printing, for the tree named in `MJOLNIR_TREE`, one line per service: its `name`, a tab, and the address it answers on for that tree. It runs at the main checkout, as § 10's commands told the tree do, and returns within 10 seconds. Stated, it is the one source of every address: a `services` entry carries `name` alone, and an `address` beside it is refused. Unstated, each entry's `address` is read as written |
 
 ⛔ **The target is one a session may stand up alone, from the item's tree, with a command that
 returns.** It is refused unless its entry states `not_live: true` and `invoke: command`. A live
@@ -82,8 +71,50 @@ unless the project states
 teardown before it removes a tree, and keeps the tree while `resource_up` still prints what it
 started. So the stack is stopped before the tree goes, and a stop that did not take keeps the tree
 rather than orphaning the stack. A second stop command here would state the same fact twice.
-Under a target, `services` is required. Under `none`, `services` and `steps` are refused by name,
-since nothing would read them.
+Under a target, `services` is required. Under `none`, `services`, `steps` and `addresses` are
+refused by name, since nothing would read them.
+
+### The address a tree's stack answers on
+
+This was measured on 2026-12-19 (#802). A project runs one stack per tree, each tree on its own
+ports. The carrier printed the addresses the configuration states, which are one tree's, so a tree
+on its third slot was handed the first slot's addresses: the question named a stack serving another
+change.
+
+⛔ **Every address a run names is the tree's own.** Only the project knows how a tree is placed on
+its ports, so the procedure asks it through `addresses`, told the tree as § 10's commands are, and
+assumes no slot scheme of its own. `start` and `check` read it for the tree they are handed, and
+the question, the comment and a visual step's page name those addresses. A command that fails, does
+not return, prints a line with no tab, names a service `services` does not carry, or omits one it
+does carry is refused, exit 1, so no address is read as some tree's by default. A standing step
+naming `{address:<service>}` is run and handed over with the tree's address in its place, so its
+command, written once, serves every tree.
+
+### A visual change, and the design it is read against
+
+This was measured on 2026-12-19 (#802). A page built from design frames was handed to the person
+with the stack's addresses and the steps, and its criteria read the page against the frames at two
+widths. The question named no frame, so the person had nothing to compare the page with.
+
+⛔ **A change whose result is read by eye against a design carries that design into the check.**
+The change is visual where any of these holds:
+
+- a criterion or a plan line reads the result against a design;
+- the item links a design file;
+- a document the project keeps, such as its readme or its practice record, names a design
+  source for what the change touches.
+
+The run then carries one step of kind `visual` for each page and width a person reads, and each
+such step carries either of two fields:
+
+- `design`: pairs, one for each page at a width, each naming the page, the width and the frame it
+  is read against, one to one;
+- `no_design_because`: that no design source exists for it, and why.
+
+A visual step changes nothing, so it counts with the reads. The ask pairs each page's address with
+its frame, in a group of its own after the steps, so the person opens the two side by side. Under
+`none` the check is put without the carrier, and the role lays out the same pairs in the same group
+by hand.
 
 ### What the finishing role does with it
 
@@ -115,8 +146,9 @@ whose steps were not all exercised, and says which. It is never put as though ev
 
 - the change's address, by
   [§ The loop](03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host);
-- where the stack is running;
+- where the stack is running, at the tree's own addresses;
 - the steps to repeat;
+- for a visual step, each page at its width beside the frame it is read against;
 - what the procedure's own run observed.
 
 The person's answer is recorded as § 13 states.
@@ -179,18 +211,20 @@ the stop under `none` names the key and not `human_verification`.
 
 | subcommand | what it does |
 |---|---|
-| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. With `--tree`, its services carry the addresses resolved for that tree |
-| `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head, and prints the addresses resolved for that tree |
+| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is |
+| `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head, and names the services at that tree's addresses |
 | `form` | prints the run record's format |
-| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked, naming the addresses resolved for its tree. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
+| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked, both at the tree's addresses. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
 
 `decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
 changes the wording of an answer and nothing that it holds.
 
 The carrier runs no step itself: which steps exercise a change is the role's reading of it. What the
 carrier holds is that the record is complete. That means a head that is the tree's, the project's
-steps present as stated, a write with its restoration, and a step not run with its reason.
+steps present as stated, a write with its restoration, a step not run with its reason, and a
+visual step with its design pairs, each page at one of the tree's addresses, or its reason for
+none. Whether a change is visual is the role's reading, which no carrier can take: it holds the
+step the role marks `visual`.
 
-What was measured: the carrier's own suite, and the questions one project's finishing passes put,
-which named its first tree's addresses (#822). No project states a `resolve` yet, and this
+What was measured: the carrier's own suite only. No project states a target yet, and this
 repository has no deploy target to state.

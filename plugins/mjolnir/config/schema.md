@@ -89,6 +89,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Which way a branch's history moves, held at the call
   - A commit in the shared checkout with no claim, held at the call
   - An item created by hand, outside the filing role, held at the call
+  - A change opened outside the finishing role's command, held at the call
   - A merge made outside the finishing role's command, held at the call
   - A done check a person answers holds the merge before the ask does
   - A merge put to the person at the prompt, and the record it leaves
@@ -409,6 +410,8 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 53. The running change a person's verification is handed with
   [56-s53-the-running-change-a-persons.md](schema/56-s53-the-running-change-a-persons.md)
   - What the project states
+  - The address a tree's stack answers on
+  - A visual change, and the design it is read against
   - What the finishing role does with it
   - The running change as the role found it, and a step it cannot take
   - The running change a review drives its plan against

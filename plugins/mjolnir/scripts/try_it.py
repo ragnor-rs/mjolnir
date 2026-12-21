@@ -13,9 +13,8 @@ before the check is put. Stopping the stack is § 10's teardown, which the relea
 runs, so this module stops nothing.
 
 Usage:
-    try_it.py decide [--tree T]               whether a target is configured, and what
-                                              it is (exit 3 where none is), its services'
-                                              addresses resolved for tree T
+    try_it.py decide                          whether a target is configured, and what
+                                              it is (exit 3 where none is)
     try_it.py start --tree T --head SHA       stand the target up from tree T, which is
                                               clean and at SHA, the change's head
     try_it.py form                            the run record's format and fields
@@ -53,6 +52,7 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 NONE = reader.TRY_IT_NONE
 READ = "read"
 WRITE = "write"
+VISUAL = "visual"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 SUBCOMMANDS: tuple[str, ...] = ("decide", "start", "form", "check")
 # The two roles that stand a change up: the finishing role before `human_verification`, and
@@ -61,8 +61,7 @@ FINISH = "finish"
 REVIEW = "review"
 ROLES: tuple[str, ...] = (FINISH, REVIEW)
 START_SECONDS = 900
-# How long a service's `resolve` may take to print its address for a tree (§ 53).
-RESOLVE_SECONDS = 10
+ADDRESSES_SECONDS = 10
 TAIL_LINES = 20
 # The first line of the comment a run writes onto the change, naming the whole head it ran at.
 # ⛔ This module's own, written by `_render` and read by `run_heads`: the merge guard and the
@@ -78,7 +77,8 @@ FORM: reader.Block = {
     "target": "the configured target's name",
     "started": "{command, exit}: what `start` ran and how it exited",
     "steps": "a list, one entry per step run or meant to be run: the project's own steps as "
-    "`decide` lists them, kind, command and expected answer unchanged, then this change's own",
+    "`start` lists them, each address the tree's, kind, command and expected answer unchanged, "
+    "then this change's own",
     "only_reads_because": "where every step is a read: why the change has nothing else to "
     "try. Refused beside any step that is not a read",
 }
@@ -91,7 +91,11 @@ STEP_FORM: reader.Block = {
     "observed": "ran only: what the running target answered",
     "restored": "a write that ran: how the data it changed was returned, and what that answered",
     "not_run_because": "not run only: why",
+    "design": "a visual step: a list of {page, width, frame}, one for each page read at a width, "
+    "the page at one of the tree's addresses and the frame it is read against",
+    "no_design_because": "a visual step with no design source: why none exists",
 }
+DESIGN_PAIR = ("page", "width", "frame")
 REQUIRED = ("change", "head", "target", "started", "steps")
 STEP_REQUIRED = ("name", "kind", "command", "expected", "ran")
 
@@ -120,63 +124,6 @@ def step_kinds() -> list[str]:
 # --- the configured target --------------------------------------------------
 
 
-def _resolve_one(service: reader.Block, tree: str | None, why_not: str | None) -> reader.Block:
-    """One service stating `resolve`, resolved for `tree`, or marked not resolved with why.
-
-    ⛔ The command runs at the root of the tree the target was started from, with the
-    tree in `MJOLNIR_TREE`, as § 10 runs `teardown` and `resource_up`, so a file the
-    tree keeps is found. Never the configured value in its place (§ 53, #822).
-    """
-    command = reader.as_text(service[reader.TRY_IT_SERVICE_RESOLVE])
-    out: reader.Block = {"name": service["name"], reader.TRY_IT_SERVICE_RESOLVE: command,
-                         "address": None}
-    resolves_once = (
-        f"it resolves once `{command}` prints the address on one line, exit 0, within "
-        f"{RESOLVE_SECONDS} seconds, for the tree in MJOLNIR_TREE"
-    )
-    if why_not is None and tree is None:
-        why_not = "no tree was named, so there is no tree to resolve it for"
-    if why_not is None and tree is not None:
-        try:
-            done = subprocess.run(
-                command, shell=True, cwd=tree, env={**os.environ, "MJOLNIR_TREE": tree},
-                capture_output=True, text=True, timeout=RESOLVE_SECONDS, check=False,
-            )
-        except subprocess.TimeoutExpired:
-            why_not = f"`{command}` ran past {RESOLVE_SECONDS} seconds"
-        except OSError as error:
-            why_not = f"`{command}` could not be run: {error}"
-        else:
-            printed = [line.strip() for line in done.stdout.splitlines() if line.strip()]
-            errors = done.stderr.strip().splitlines()
-            if done.returncode != 0:
-                why_not = f"`{command}` exited {done.returncode}" + (
-                    f": {errors[-1]}" if errors else "")
-            elif not printed:
-                why_not = f"`{command}` printed nothing"
-            elif len(printed) > 1:
-                why_not = f"`{command}` printed {len(printed)} lines, not one"
-            else:
-                out["address"] = printed[0]
-                return out
-    out["unresolved"] = f"{why_not}; {resolves_once}"
-    return out
-
-
-def services_for(
-    resolved: reader.Config, tree: str | None, why_not: str | None = None
-) -> list[reader.Value]:
-    """The configured services as the ask prints them for `tree`: a fixed `address` unchanged,
-    a `resolve` run in that tree, or marked not resolved with why (§ 53)."""
-    printed: list[reader.Value] = []
-    for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES)):
-        if reader.TRY_IT_SERVICE_RESOLVE in one:
-            printed.append(_resolve_one(one, tree, why_not))
-        else:
-            printed.append(dict(one))
-    return printed
-
-
 def target(resolved: Reads) -> str | None:
     """The configured target's name, or None where the project states none (§ 53)."""
     stated = resolved.get(reader.TRY_IT_TARGET)
@@ -198,10 +145,8 @@ def run_heads(comments: list[str]) -> list[str]:
     return heads
 
 
-def decide(resolved: reader.Config, role: str = FINISH, tree: str | None = None) -> reader.Block:
-    """Whether a target is configured, and everything a run of it reads, worded for `role`.
-
-    Its services carry the addresses resolved for `tree`, where one is named (§ 53)."""
+def decide(resolved: reader.Config, role: str = FINISH) -> reader.Block:
+    """Whether a target is configured, and everything a run of it reads, worded for `role`."""
     name = target(resolved)
     if name is None:
         reason = (
@@ -216,11 +161,19 @@ def decide(resolved: reader.Config, role: str = FINISH, tree: str | None = None)
             "(§ 53)."
         )
         return {"configured": False, "reason": reason}
+    addresses = resolved.get(reader.TRY_IT_ADDRESSES)
     return {
         "configured": True,
         "target": name,
-        "services": services_for(resolved, os.path.realpath(tree) if tree else None),
+        "services": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_SERVICES))],
         "steps": [dict(one) for one in reader.as_blocks(resolved.get(reader.TRY_IT_STEPS))],
+        "addresses": addresses if isinstance(addresses, str) else None,
+        "addresses_read": (
+            f"per tree, by `{addresses}` told the tree in MJOLNIR_TREE: `start` and `check` "
+            "name the tree's own (§ 53)."
+            if isinstance(addresses, str)
+            else "as each service states it, whatever tree runs (§ 53)."
+        ),
         "reason": (
             f"`try_it.target` is `{name}`, so the reviewing role starts it from the item's "
             "tree at the change's head and drives its plan against that running copy alone "
@@ -351,6 +304,79 @@ def _mechanism_present(runs_at: str) -> None:
         )
 
 
+def main_checkout(tree: str) -> str:
+    """The repository's main checkout, which git lists first, whichever tree `tree` is."""
+    for line in _git(tree, "worktree", "list", "--porcelain").splitlines():
+        if line.startswith("worktree "):
+            return line[len("worktree "):]
+    raise TryItError(f"the main checkout of `{tree}` could not be read.")
+
+
+def tree_services(decided: reader.Block, tree: str) -> list[reader.Block]:
+    """Each service at the address it answers on for `tree`.
+
+    ⛔ Where `try_it.addresses` is stated it is the one source: run at the main
+    checkout, told the tree, as § 10's commands are. Anything but one well-formed
+    line for every service is refused, so no address is read as some tree's by
+    default (§ 53 → The address a tree's stack answers on).
+    """
+    services = [dict(one) for one in reader.as_blocks(decided.get("services"))]
+    command = decided.get("addresses")
+    if not isinstance(command, str):
+        return services
+    tree = os.path.realpath(tree)
+    at = main_checkout(tree)
+    try:
+        done = subprocess.run(
+            command, shell=True, cwd=at, env={**os.environ, "MJOLNIR_TREE": tree},
+            capture_output=True, text=True, timeout=ADDRESSES_SECONDS, check=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise TryItError(
+            f"`try_it.addresses` (`{command}`) did not return within {ADDRESSES_SECONDS} "
+            f"seconds for the tree `{tree}`, so no address is known for it (§ 53)."
+        ) from None
+    if done.returncode != 0:
+        tail = (done.stderr or done.stdout).strip().splitlines()[-TAIL_LINES:]
+        raise TryItError(
+            f"`try_it.addresses` (`{command}`) exited {done.returncode} for the tree `{tree}`, "
+            f"so no address is known for it (§ 53): {' / '.join(tail) or 'nothing printed'}"
+        )
+    names = [reader.as_text(one["name"]) for one in services]
+    read: dict[str, str] = {}
+    for line in done.stdout.splitlines():
+        if not line.strip():
+            continue
+        name, tab, address = line.partition("\t")
+        if not tab or not name.strip() or not address.strip():
+            raise TryItError(
+                f"`try_it.addresses` printed {line!r}, which is not a service's name, a tab and "
+                "its address (§ 53)."
+            )
+        if name.strip() not in names:
+            raise TryItError(
+                f"`try_it.addresses` printed an address for {name.strip()!r}, which "
+                f"`try_it.services` does not name; it names {', '.join(names)} (§ 53)."
+            )
+        read[name.strip()] = address.strip()
+    missing = [name for name in names if name not in read]
+    if missing:
+        raise TryItError(
+            f"`try_it.addresses` printed no address for {', '.join(missing)} for the tree "
+            f"`{tree}`, so the ask could not say where it runs (§ 53)."
+        )
+    return [{**one, "address": read[reader.as_text(one["name"])]} for one in services]
+
+
+def placed(command: str, services: list[reader.Block]) -> str:
+    """A standing step's command with each `{address:<service>}` replaced by its address."""
+    at = {reader.as_text(one["name"]): reader.as_text(one.get("address", "")) for one in services}
+    def swap(found: re.Match[str]) -> str:
+        return at.get(found.group(1), found.group(0))
+
+    return reader.TRY_IT_ADDRESS_PLACEHOLDER.sub(swap, command)
+
+
 def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> reader.Block:
     decided = decide(resolved, role)
     if not decided["configured"]:
@@ -362,6 +388,15 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
     ran = _run(reader.as_text(invocation["command"]), reader.as_text(invocation["runs_at"]),
                START_SECONDS, {"MJOLNIR_TREE": tree})
     started = ran["exit"] == 0
+    # The tree's addresses are read once the stack is up, so a project reading its ports off
+    # what it started answers the same as one deriving them from the tree (§ 53).
+    services = (tree_services(decided, tree) if started
+                else [dict(one) for one in reader.as_blocks(decided["services"])])
+    listed: list[reader.Value] = [*services]
+    standing: list[reader.Value] = [
+        {**one, "command": placed(reader.as_text(one["command"]), services)}
+        for one in reader.as_blocks(decided["steps"])
+    ]
     if started:
         reason = (
             "the target is up; drive the change's plan against it and nothing else (§ 53)."
@@ -386,10 +421,8 @@ def start(resolved: reader.Config, tree: str, head: str, role: str = FINISH) -> 
         "target": decided["target"],
         "head": head,
         **ran,
-        "services": services_for(
-            resolved, tree,
-            None if started else "the target did not come up from this tree",
-        ),
+        "services": listed,
+        "steps": standing,
         "reason": reason,
     }
 
@@ -444,6 +477,8 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     if not isinstance(steps, list) or not steps:
         raise TryItError("`steps` is empty; the person would be handed nothing to repeat (§ 53).")
     kinds = step_kinds()
+    services = tree_services(decided, tree)
+    addresses = [reader.as_text(one["address"]) for one in services]
     seen: list[str] = []
     stated: dict[str, reader.Block] = {}
     for index, step in enumerate(steps):
@@ -483,6 +518,7 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                     )
         else:
             raise TryItError(f"{where}`ran` is {ran!r}; it is true or false.")
+        _visual(step, where, addresses)
     for own in reader.as_blocks(decided.get("steps")):
         name = reader.as_text(own["name"])
         if name not in stated:
@@ -490,6 +526,7 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                 f"the project's own step {name!r} is not in the record; every run includes it "
                 "(§ 53)."
             )
+        own = {**own, "command": placed(reader.as_text(own["command"]), services)}
         for key in ("kind", "command", "expected"):
             if stated[name].get(key) != own.get(key):
                 raise TryItError(
@@ -497,12 +534,73 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
                     f"{stated[name].get(key)!r}, where the project states {own.get(key)!r}. A "
                     "standing step is run and handed over as stated (§ 53)."
                 )
-    only_reads = all(step.get("kind") == READ for step in reader.as_blocks(steps))
+    # A visual step changes nothing, so it counts with the reads (§ 53).
+    only_reads = all(step.get("kind") in (READ, VISUAL) for step in reader.as_blocks(steps))
     if only_reads:
         _text(record, "only_reads_because", "")
     elif "only_reads_because" in record:
         raise TryItError("`only_reads_because` is stated beside a step that is not a read.")
-    return _render(change, head, record, decided)
+    resolved_services: list[reader.Value] = [*services]
+    return _render(change, head, record, {**decided, "services": resolved_services})
+
+
+def _visual(step: reader.Block, where: str, addresses: list[str]) -> None:
+    """A visual step carries its design pairs or why there are none; no other step carries either.
+
+    ⛔ Each page opens on one of the tree's addresses, so the frame is compared with the
+    stack serving this change, and no page is read at one width twice (§ 53 → A visual
+    change, and the design it is read against).
+    """
+    carried = [key for key in ("design", "no_design_because") if key in step]
+    if step["kind"] != VISUAL:
+        if carried:
+            raise TryItError(
+                f"{where}`{carried[0]}` is stated on a step of kind {step['kind']!r}; only a "
+                f"`{VISUAL}` step is read against a design (§ 53)."
+            )
+        return
+    if len(carried) != 1:
+        raise TryItError(
+            f"{where}a `{VISUAL}` step carries "
+            + ("both `design` and `no_design_because`" if carried else "neither `design` nor "
+               "`no_design_because`")
+            + "; it carries the frames each page is read against, or why no design source "
+            "exists (§ 53)."
+        )
+    if carried == ["no_design_because"]:
+        _text(step, "no_design_because", where)
+        return
+    pairs = step["design"]
+    if not isinstance(pairs, list) or not pairs:
+        raise TryItError(f"{where}`design` is {pairs!r}; it lists each page at a width beside "
+                         "its frame (§ 53).")
+    paired: set[tuple[str, str]] = set()
+    for index, pair in enumerate(pairs):
+        at = f"{where}design[{index}]."
+        if not isinstance(pair, dict):
+            raise TryItError(f"{at[:-1]} is not a mapping of {', '.join(DESIGN_PAIR)} (§ 53).")
+        for key in pair:
+            if key not in DESIGN_PAIR:
+                raise TryItError(f"{at}`{key}` is not a field of a pair; it carries "
+                                 f"{', '.join(DESIGN_PAIR)}.")
+        page = _text(pair, "page", at)
+        _text(pair, "frame", at)
+        width = pair.get("width")
+        if isinstance(width, int) and not isinstance(width, bool) and width > 0:
+            width = str(width)
+        if not isinstance(width, str) or not width.strip():
+            raise TryItError(f"{at}`width` is {width!r}; it is the width the page is read at "
+                             "(§ 53).")
+        if not any(_at_address(page, address) for address in addresses):
+            raise TryItError(
+                f"{at}`page` is {page!r}, at none of the tree's addresses "
+                f"({', '.join(addresses)}), so the frame would be compared with a stack serving "
+                "another change (§ 53)."
+            )
+        if (page, width.strip()) in paired:
+            raise TryItError(f"{at}pairs {page!r} at {width} a second time; a page at a width is "
+                             "read against one frame (§ 53).")
+        paired.add((page, width.strip()))
 
 
 def _cell(value: reader.Value) -> str:
@@ -513,15 +611,7 @@ def _cell(value: reader.Value) -> str:
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
     steps = reader.as_blocks(record["steps"])
     not_run = [step for step in steps if step["ran"] is False]
-    # ⛔ One line whatever a `resolve` command spans: the «Running at» line stays in the
-    # question's first group (§ 8), as a table cell stays in its row.
-    where = [
-        " ".join((
-            f"{one['name']}: {one['address']}" if one.get("address") is not None
-            else f"{one['name']}: NOT RESOLVED for this tree ({one.get('unresolved')})"
-        ).splitlines())
-        for one in reader.as_blocks(decided["services"])
-    ]
+    where = [f"{one['name']}: {one['address']}" for one in reader.as_blocks(decided["services"])]
     lines = [
         RUN_MARKER.format(head=head),
         f"### Try-it run at {head[:12]}",
@@ -544,6 +634,10 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         )
     if record.get("only_reads_because"):
         lines += ["", f"Every step is a read: {record['only_reads_because']}"]
+    compare = _design_lines(steps)
+    if compare:
+        lines += ["", "Each page beside the design frame it is read against:", ""]
+        lines += [f"- {line}" for line in compare]
     lines += ["", "Steps for a person to repeat:", ""]
     lines += [f"{n}. {step['name']}: `{step['command']}` (expected: {step['expected']})"
               for n, step in enumerate(steps, 1)]
@@ -560,6 +654,8 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
                 else f"NOT RUN by the procedure: {step['not_run_because']}")
         question.append(f"{n}. {step['name']}: {step['command']} -- expected {step['expected']}; "
                         f"{seen}")
+    if compare:
+        question += ["", DESIGN_LABEL, *compare]
     if not_run:
         question += [
             "",
@@ -573,6 +669,29 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         "comment": "\n".join(lines),
         "question": "\n".join(question),
     }
+
+
+def _at_address(page: str, address: str) -> bool:
+    """`page` is `address` or under it: a port or a path continuing past the address is another."""
+    base = address.rstrip("/")
+    return page == base or page[len(base):len(base) + 1] in ("/", "?", "#") and page.startswith(base)
+
+
+DESIGN_LABEL = "Open each page beside the design frame it is read against:"
+
+
+def _design_lines(steps: list[reader.Block]) -> list[str]:
+    """One line per page at a width with its frame, and one per visual step with no design."""
+    out: list[str] = []
+    for step in steps:
+        if step.get("kind") != VISUAL:
+            continue
+        if "no_design_because" in step:
+            out.append(f"{step['name']}: no design source: {step['no_design_because']}")
+            continue
+        for pair in reader.as_blocks(step.get("design")):
+            out.append(f"{pair['page']} at {pair['width']} <-> {pair['frame']}")
+    return out
 
 
 def form() -> reader.Block:
@@ -631,7 +750,7 @@ def main(argv: list[str]) -> int:
     role = _arg(args, "role") or FINISH
     try:
         if command == "decide":
-            answer = decide(resolved, role, tree)
+            answer = decide(resolved, role)
             code = 0 if answer["configured"] else 3
         elif command == "start":
             answer = start(resolved, tree or "", head or "", role)
@@ -643,7 +762,7 @@ def main(argv: list[str]) -> int:
             except (OSError, ValueError) as error:
                 print(f"the record could not be read: {error}", file=sys.stderr)
                 return 2
-            answer = check(reader.as_value(loaded), decide(resolved, tree=tree), tree or "")
+            answer = check(reader.as_value(loaded), decide(resolved), tree or "")
             code = 0
     except TryItError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
@@ -695,11 +814,7 @@ def self_test() -> int:
             subprocess.run(["git", "-C", root, *args], check=True)
         with open(os.path.join(root, "app.txt"), "w", encoding="utf-8") as handle:
             handle.write("app\n")
-        # The tree keeps the port its stack answers on in an ignored file, as a project
-        # running one stack per tree does, so writing it leaves the tree clean (#822).
-        with open(os.path.join(root, ".gitignore"), "w", encoding="utf-8") as handle:
-            handle.write("slot\n")
-        subprocess.run(["git", "-C", root, "add", "app.txt", ".gitignore"], check=True)
+        subprocess.run(["git", "-C", root, "add", "app.txt"], check=True)
         subprocess.run(["git", "-C", root, "commit", "-q", "-m", "app"], check=True)
         head = tree_head(root)
         # The item's tree is a tree of its own, so a start that ran at the checkout instead
@@ -998,151 +1113,171 @@ def self_test() -> int:
         check_that("the form names the format `check` reads",
                    "JSON" in reader.as_text(form()["format"]))
 
-        print("\nThe addresses the ask carries are the item tree's (§ 53, #822):")
-        with open(os.path.join(item, "slot"), "w", encoding="utf-8") as handle:
-            handle.write("8010\n")
-        fixed_address = "http://localhost:8000"
-        tree_address = "http://localhost:8010"
+        print("\nA visual step, and the design it is read against (§ 53, #802):")
+        frame_wide = "https://www.figma.com/design/k/page?node-id=1-2"
+        frame_narrow = "https://www.figma.com/design/k/page?node-id=1-3"
 
-        def per_tree(resolve: str, command: str | None = None) -> reader.Config:
+        def visual(**over: reader.Value) -> reader.Block:
+            step: reader.Block = {
+                "name": "the clinics page against its frames", "kind": VISUAL,
+                "command": "open http://localhost:8000/clinics", "expected": "matches the frames",
+                "ran": True, "observed": "matches at both widths",
+                "design": [
+                    {"page": "http://localhost:8000/clinics", "width": 1440, "frame": frame_wide},
+                    {"page": "http://localhost:8000/clinics", "width": "375", "frame": frame_narrow},
+                ],
+            }
+            for key, value in over.items():
+                if value is None:
+                    step.pop(key, None)
+                else:
+                    step[key] = value
+            return step
+
+        with_visual = check(record(steps=[*steps_with(0), visual()]), decided, root)
+        asked = reader.as_text(with_visual["question"])
+        check_that("⛔ the ask pairs each page at its width with its frame, one to one",
+                   "http://localhost:8000/clinics at 1440 <-> " + frame_wide in asked
+                   and "http://localhost:8000/clinics at 375 <-> " + frame_narrow in asked, asked)
+        check_that("and the comment the change carries names the same pairs",
+                   frame_wide in reader.as_text(with_visual["comment"])
+                   and frame_narrow in reader.as_text(with_visual["comment"]))
+
+        def design_grouped(text: str) -> bool:
+            """The pairs are a group of their own: a blank line before their one label, each pair
+            under it, and the ask still last and alone (§ 8, grouped)."""
+            lines = text.split("\n")
+            if lines.count(DESIGN_LABEL) != 1:
+                return False
+            at = lines.index(DESIGN_LABEL)
+            return (lines[at - 1] == "" and "<->" in lines[at + 1]
+                    and lines[-1].endswith("?") and lines[-2] == "")
+
+        check_that("⛔ the pairs are a group of their own after the steps, the ask last (§ 8)",
+                   design_grouped(asked) and asked.index(steps_label) < asked.index(DESIGN_LABEL),
+                   asked)
+        check_that("⛔ pairs run onto the steps, with no blank line, are caught",
+                   not design_grouped(asked.replace(f"\n\n{DESIGN_LABEL}", f"\n{DESIGN_LABEL}")),
+                   asked)
+        undesigned = check(record(steps=[*steps_with(0), visual(
+            design=None, no_design_because="the page predates the design file")]), decided, root)
+        check_that("a visual step with no design source says so in the ask, with why",
+                   "no design source: the page predates the design file"
+                   in reader.as_text(undesigned["question"]), f"{undesigned}")
+        looked = check(record(steps=[steps_with(0)[0], visual()],
+                              only_reads_because="the change only restyles a page"),
+                       decided, root)
+        check_that("a visual step counts with the reads, so reads and a look state why",
+                   looked["all_run"] is True)
+        for name, planted_step, fragment in (
+            ("a visual step with neither design nor a reason", visual(design=None), "neither"),
+            ("a visual step with both", visual(no_design_because="x"), "both"),
+            ("a design on a step of another kind",
+             visual(kind="read", command="curl localhost:8000/x"), "only a `visual` step"),
+            ("a pair with no frame", visual(design=[
+                {"page": "http://localhost:8000/clinics", "width": "1440"}]), "`frame`"),
+            ("a pair with no width", visual(design=[
+                {"page": "http://localhost:8000/clinics", "frame": frame_wide}]), "`width`"),
+            ("a page at none of the tree's addresses", visual(design=[
+                {"page": "http://localhost:8001/clinics", "width": "1440",
+                 "frame": frame_wide}]), "none of the tree's addresses"),
+            ("a page on a port the tree's address is only a prefix of", visual(design=[
+                {"page": "http://localhost:80001/clinics", "width": "1440",
+                 "frame": frame_wide}]), "none of the tree's addresses"),
+            ("a page paired twice at one width", visual(design=[
+                {"page": "http://localhost:8000/clinics", "width": "1440", "frame": frame_wide},
+                {"page": "http://localhost:8000/clinics", "width": 1440,
+                 "frame": frame_narrow}]), "second time"),
+            ("an empty design", visual(design=[]), "`design`"),
+        ):
+            def run_visual(one: reader.Block = planted_step) -> reader.Block:
+                return check(record(steps=[*steps_with(0), one]), decided, root)
+            ok, detail = refused(run_visual, fragment)
+            check_that(f"⛔ {name} is refused", ok, detail)
+        check_that("the surface states the visual kind this module reads",
+                   VISUAL in step_kinds(), f"{step_kinds()}")
+
+        print("\nThe address a tree's stack answers on (§ 53, #802):")
+        ran_at = os.path.join(os.path.realpath(scratch), "addresses-ran-at")
+
+        def per_tree(addresses: str) -> reader.Config:
             def mutate(data: reader.Block) -> reader.Block:
                 return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
-                    target_over={"command": command or f"pwd > {marker}"},
-                    try_it_over={"services": [{"name": "api", "resolve": resolve}]},
+                    target_over={"command": f"pwd > {marker}"},
+                    try_it_over={
+                        "addresses": addresses, "services": [{"name": "api"}],
+                        "steps": [{"name": "health", "kind": "read",
+                                   "command": "curl {address:api}/health", "expected": "200"}],
+                    },
                 )(data)
             return _resolved(root, mutate)
 
-        tree_resolved = per_tree('printf "http://localhost:%s\\n" "$(cat slot)"')
+        slotted = per_tree(
+            f'pwd > {ran_at}; printf "api\\thttp://localhost:81%s\\n" '
+            '"$(basename "$MJOLNIR_TREE" | wc -c | tr -d " ")"'
+        )
+        slot_address = f"http://localhost:81{len('item') + 1}"
+        up = start(slotted, item, head)
+        with open(ran_at, encoding="utf-8") as handle:
+            addresses_ran_in = handle.read().strip()
+        check_that("⛔ start names the tree's own address, read by the project's command",
+                   up["started"] is True
+                   and reader.as_blocks(up["services"]) == [{"name": "api",
+                                                             "address": slot_address}],
+                   f"{up}")
+        check_that("⛔ the command runs at the main checkout, told the tree, as § 10's do",
+                   addresses_ran_in == root, addresses_ran_in)
+        check_that("⛔ and a standing step's placeholder is the tree's address in what start lists",
+                   reader.as_blocks(up["steps"])[0]["command"] == f"curl {slot_address}/health",
+                   f"{up['steps']}")
+        slotted_decided = decide(slotted)
+        check_that("decide says the addresses are read per tree",
+                   "per tree" in reader.as_text(slotted_decided["addresses_read"]))
+        tree_record = record(steps=[
+            {"name": "health", "kind": "read", "command": f"curl {slot_address}/health",
+             "expected": "200", "ran": True, "observed": "200"},
+            visual(command=f"open {slot_address}/clinics",
+                   design=[{"page": f"{slot_address}/clinics", "width": "1440",
+                            "frame": frame_wide}]),
+        ], only_reads_because="the change only restyles a page")
+        on_tree = check(tree_record, slotted_decided, item)
+        tree_question = reader.as_text(on_tree["question"])
+        check_that("⛔ check's question names the tree's address, never a stated one",
+                   f"api: {slot_address}" in tree_question
+                   and "localhost:8000" not in tree_question, tree_question)
+        ok, detail = refused(lambda: check(record(
+            steps=[{"name": "health", "kind": "read", "command": "curl {address:api}/health",
+                    "expected": "200", "ran": True, "observed": "200"}],
+            only_reads_because="x"), slotted_decided, item), "recorded with command")
+        check_that("⛔ a standing step recorded with its placeholder unreplaced is refused",
+                   ok, detail)
+        ok, detail = refused(lambda: check(record(steps=[
+            reader.as_blocks(tree_record["steps"])[0],
+            visual()], only_reads_because="x"), slotted_decided, item),
+            "none of the tree's addresses")
+        check_that("⛔ a page at the stated address, not the tree's, is refused", ok, detail)
+        global ADDRESSES_SECONDS  # noqa: PLW0603 -- the timeout arm, shortened for the suite
+        kept_seconds = ADDRESSES_SECONDS
+        ADDRESSES_SECONDS = 1
+        try:
+            for name, command, fragment in (
+                ("a command that fails", "echo no slot >&2; exit 3", "exited 3"),
+                ("a command that does not return", "sleep 5", "did not return"),
+                ("a line with no tab", "echo api http://localhost:8100", "not a service's name"),
+                ("a service nobody names", 'printf "web\\thttp://x\\napi\\thttp://y\\n"',
+                 "does not name"),
+                ("a service left out", "true", "no address for api"),
+            ):
+                broken = per_tree(command)
 
-        def api_line(text: str) -> str:
-            return next((line for line in text.split("\n") if line.startswith("Running at:")), "")
+                def read_broken(config: reader.Config = broken) -> list[reader.Block]:
+                    return tree_services(decide(config), item)
 
-        def names_tree(services: reader.Value, question: str | None = None) -> bool:
-            """The api service, and the question's line, carry the tree's address alone."""
-            listed = reader.as_blocks(services)
-            ok = [one.get("address") for one in listed] == [tree_address]
-            if question is not None:
-                line = api_line(question)
-                ok = ok and f"api: {tree_address}" in line and fixed_address not in line
-            return ok
-
-        by_decide = decide(tree_resolved, tree=item)
-        by_start = start(tree_resolved, item, head)
-        by_check = check(record(), decide(tree_resolved, tree=item), item)
-        check_that("⛔ decide, start and check print the address resolved in the item's tree, "
-                   "never the one a fixed configuration states",
-                   names_tree(by_decide["services"]) and by_start["started"] is True
-                   and names_tree(by_start["services"])
-                   and names_tree(by_decide["services"], reader.as_text(by_check["question"])),
-                   f"{by_decide['services']}; {by_start['services']}; {by_check['question']}")
-        planted_list: list[reader.Value] = [{"name": "api", "address": fixed_address}]
-        planted_question = reader.as_text(by_check["question"]).replace(tree_address,
-                                                                       fixed_address)
-        check_that("and a services list, or a question, naming the configured address is caught",
-                   not names_tree(planted_list)
-                   and not names_tree(by_decide["services"], planted_question),
-                   planted_question)
-
-        marker_text = "api: NOT RESOLVED for this tree ("
-
-        def marked(services: reader.Value, question: str) -> bool:
-            """An unresolved address is no address, and the question marks it with why."""
-            listed = reader.as_blocks(services)
-            return (all(one.get("address") is None and one.get("unresolved") for one in listed)
-                    and marker_text in api_line(question)
-                    and "it resolves once" in api_line(question))
-
-        for name, unresolved, fragment in (
-            ("a resolve that exits nonzero", decide(per_tree("exit 3"), tree=item), "exited 3"),
-            ("a resolve that prints nothing", decide(per_tree("true"), tree=item),
-             "printed nothing"),
-            ("a resolve that prints two lines",
-             decide(per_tree("echo http://a; echo http://b"), tree=item), "printed 2 lines"),
-            ("a decide naming no tree", decide(tree_resolved), "no tree was named"),
-            ("a start that did not come up",
-             {**decide(tree_resolved),
-              "services": start(per_tree("cat slot", "exit 4"), item, head)["services"]},
-             "did not come up from this tree"),
-        ):
-            asked = reader.as_text(check(record(), unresolved, item)["question"])
-            check_that(f"⛔ {name} prints the address as not resolved, with why",
-                       marked(unresolved["services"], asked) and fragment in api_line(asked),
-                       api_line(asked))
-        bare = reader.as_text(check(record(), decide(per_tree("exit 3"), tree=item),
-                                    item)["question"])
-        bare_planted = bare.replace(api_line(bare), f"Running at: api: {fixed_address}.")
-        check_that("and a question printing a bare address for an unresolved service is caught",
-                   not marked([{"name": "api", "address": None, "unresolved": "x"}],
-                              bare_planted), bare_planted)
-        # The tree reaches the command through MJOLNIR_TREE as well as its working directory:
-        # a command leaving the tree's root finds the tree only through the variable.
-        through_variable = decide(per_tree(
-            'cd / && printf "http://localhost:%s\\n" "$(cat "$MJOLNIR_TREE/slot")"'), tree=item)
-        check_that("⛔ a resolve finds the tree through MJOLNIR_TREE, wherever it runs from",
-                   names_tree(through_variable["services"]), f"{through_variable['services']}")
-
-        def grouped_where(question: str) -> bool:
-            """The «Running at» line is one line, the blank before the steps right after it."""
-            lines = question.split("\n")
-            at = next((n for n, line in enumerate(lines) if line.startswith("Running at:")), -1)
-            return at >= 0 and lines[at + 1] == "" and lines[at + 2] == steps_label
-        spanning = reader.as_text(check(record(), decide(per_tree("exit 3\n# a second line"),
-                                                         tree=item), item)["question"])
-        check_that("⛔ an unresolved command over several lines keeps «Running at» on one line",
-                   grouped_where(spanning) and marker_text in api_line(spanning), spanning)
-        check_that("and a «Running at» line broken across lines is caught",
-                   not grouped_where(spanning.replace("exit 3 # a", "exit 3\n# a", 1)), spanning)
-
-        # The command line the finishing role runs, end to end: `decide --tree` and `check
-        # --tree` resolve in the tree they are named, as the functions do.
-        import contextlib  # noqa: PLC0415 -- the suite's own capture
-        import io  # noqa: PLC0415
-        import yaml  # noqa: PLC0415 -- the suite's own fixture writer
-
-        kit = os.path.join(os.path.realpath(scratch), "kit")
-        os.makedirs(os.path.join(kit, ".claude"))
-        with open(os.path.join(HERE, "..", "config", "examples", "github-issues.yaml"),
-                  encoding="utf-8") as handle:
-            stated = reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
-                try_it_over={"services": [
-                    {"name": "api", "resolve": 'printf "http://localhost:%s\\n" "$(cat slot)"'}]},
-            )(yaml.safe_load(handle))
-        stated["roots"] = {"code": root}
-        with open(os.path.join(kit, reader.CONFIG_PATH), "w", encoding="utf-8") as handle:
-            yaml.safe_dump(stated, handle)
-        record_file = os.path.join(os.path.realpath(scratch), "record.json")
-        with open(record_file, "w", encoding="utf-8") as handle:
-            json.dump(record(), handle)
-
-        def run_main(*argv: str) -> tuple[int, str]:
-            printed = io.StringIO()
-            with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(io.StringIO()):
-                code = main([*argv, "--skills-root", kit])
-            return code, printed.getvalue()
-
-        decided_code, decided_out = run_main("decide", "--tree", item)
-        checked_code, checked_out = run_main("check", "--file", record_file, "--tree", item)
-        parsed: object = None
-        if checked_code == 0:
-            parsed = json.loads(checked_out)
-        checked = reader.as_value(parsed)
-        on_line = (reader.as_text(checked.get("question", ""))
-                   if isinstance(checked, dict) else "")
-        check_that("⛔ the command line's decide --tree and check --tree print the tree's address",
-                   decided_code == 0 and tree_address in decided_out
-                   and f"api: {tree_address}" in api_line(on_line),
-                   f"decide {decided_code}: {decided_out[:300]}; check {checked_code}: "
-                   f"{checked_out[:300]}")
-
-        fixed_list: list[reader.Value] = [{"name": "api", "address": fixed_address}]
-        check_that("⛔ a fixed address is printed as today, byte for byte, whatever the tree",
-                   decide(on)["services"] == fixed_list
-                   and decide(on, tree=item)["services"] == fixed_list
-                   and start(on, item, head)["services"] == fixed_list
-                   and api_line(reader.as_text(check(record(), decide(on, tree=item),
-                                                     item)["question"]))
-                   == f"Running at: api: {fixed_address}.",
-                   f"{decide(on, tree=item)['services']}")
+                ok, detail = refused(read_broken, fragment)
+                check_that(f"⛔ {name} is refused, so no address is read as some tree's", ok,
+                           detail)
+        finally:
+            ADDRESSES_SECONDS = kept_seconds
 
         print("\nThe exit a role reads:")
         unconfigured: list[tuple[str, Callable[[], reader.Block]]] = [

@@ -88,6 +88,7 @@ except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is d
     raise
 # After the reader, which it imports, so a reader that cannot load still exits as above.
 import land  # noqa: E402 -- the finishing role's merge command, and its one grammar
+import open_change  # noqa: E402 -- the finishing role's open command, and its own suite
 import try_it  # noqa: E402 -- § 53's run marker and target, never a second reading of either
 
 # --- the shapes a guard reads and the readers it is handed -----------------
@@ -2498,7 +2499,7 @@ FILING_URL = re.compile(
 )
 CREATE_METHOD = "POST"
 BODY_FLAGS = {"-d", "--data", "--data-raw", "--data-binary", "--data-urlencode", "--json",
-              "-F", "--form", "--form-string"}
+              "-F", "--form", "--form-string", "--post-data", "--post-file"}
 # `-d` inside a cluster of short flags, as in `-sd @a-body.json`.
 CLUSTERED_BODY = re.compile(r"^-[A-Za-z]*d")
 # A body a request sends as its query string instead, which leaves it a read.
@@ -2536,12 +2537,17 @@ def _states_a_create(name: str, words: list[str]) -> bool:
     return bool(stated_body) and not sent_as_query and not _states_a_read(words)
 
 
-def _request_targets(arguments: list[str]) -> Iterator[str]:
-    """The create endpoints this request is addressed to, never one its text quotes."""
+def _request_targets(arguments: list[str],
+                     pattern: re.Pattern[str] = FILING_URL) -> Iterator[str]:
+    """The create endpoints this request is addressed to, never one its text quotes.
+
+    ⚠️ Only a quoting flag standing bare takes the next word as its value: one written with its
+    value inline, as `--data=@a-body.json`, has already taken it, and the word after is the
+    request's own.
+    """
     for index, word in enumerate(arguments):
-        found = FILING_URL.match(word)
-        if found and (index == 0 or arguments[index - 1].partition("=")[0]
-                      not in QUOTING_FLAGS):
+        found = pattern.match(word)
+        if found and (index == 0 or arguments[index - 1] not in QUOTING_FLAGS):
             yield found.group(0)
 
 
@@ -2586,6 +2592,83 @@ def filing_guard(config: Reading, command: str) -> Block:
                     f"role, so the item skips its duplicate search, grouping and classification "
                     f"({FILING_CITATION}). File it through the filing role, whose create is the "
                     f"port's `create_item`, from the project whose tracker the item belongs in.")
+    return {}
+
+
+# --- a change opened outside the finishing role's command (§ 7) -------------
+#
+# ⛔ The finishing role's own open is never seen here: `open_change.py` makes its
+# client call inside its own process, so the hook reads that command and nothing
+# that writes. What reaches this arm is a create a session wrote by hand, which
+# can carry a field no step states -- a milestone, a label, a reviewer, a draft.
+
+CREATE_CITATION = ("schema § 7 → A change opened outside the finishing role's command, held at "
+                   "the call")
+# Each client's create of a change, as the words that follow the client's own name.
+CHANGE_CLIENTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "gh": (("pr", "create"), ("pr", "new")),
+}
+PULLS_API = re.compile(
+    r"^(?:https?://[^/]+/(?:api/v3/)?|/)?repos/[^/]+/[^/]+/pulls/?(?:\?.*)?$")
+CHANGE_MUTATIONS = ("createPullRequest",)
+# ⚠️ The pulls collection by its address, ending where the collection does: an
+# address under it -- one change, its comments, its reviewers -- is not a create.
+PULLS_URL = re.compile(
+    r"(?:https?://[^\s'\"/]+|[^\s'\"/]+\.[^\s'\"/]+)/(?:api/v3/)?repos/[^/\s'\"]+/[^/\s'\"]+"
+    r"/pulls/?(?=$|[?\s'\"])"
+)
+OPEN_ROUTE = (
+    "Open it through the finishing role, whose open is its own command: `python3 "
+    "<plugin>/scripts/open_change.py --repo <owner>/<repo> --branch <the claim's branch> "
+    "--title <the rendered title> --body-file <the body> --repo-root <code-root> "
+    "--source-root <the session's opening directory> --skills-root <skills-root>`, with "
+    "`--grouping-value` where the item carries one. It derives the base, holds the title and the "
+    "body, sets no other field and reads the change back."
+)
+
+
+def _change_create_in(called: str, arguments: list[str]) -> str | None:
+    """The change create this one command position makes, as the call spelled it, or None."""
+    name = os.path.basename(called)
+    leading = _positionals(arguments, FILING_VALUE_FLAGS)
+    for form in CHANGE_CLIENTS.get(name, ()):
+        if tuple(leading[:len(form)]) == form and not HELP_FLAGS & set(arguments):
+            return " ".join([name, *form])
+    if name == "gh":
+        raw = _positionals(arguments, API_VALUE_FLAGS)
+        if raw[:1] == ["api"]:
+            method = _flag_value(arguments, *METHOD_FLAGS)
+            writes = (method.upper() == CREATE_METHOD if method
+                      else any(w.partition("=")[0] in FIELD_FLAGS for w in arguments))
+            if writes and any(PULLS_API.match(path) for path in raw[1:]):
+                return "gh api " + next(p for p in raw[1:] if PULLS_API.match(p))
+            if raw[1:2] == ["graphql"]:
+                for mutation in CHANGE_MUTATIONS:
+                    if any(mutation in word for word in arguments):
+                        return f"gh api graphql {mutation}"
+    for target in _request_targets(arguments, PULLS_URL):
+        if _states_a_create(name, arguments):
+            return f"{name} {CREATE_METHOD} {target}"
+    return None
+
+
+def create_change_guard(config: Reading, command: str) -> Block:
+    """Refuse a change a session opens by hand, else `{}` (§ 7).
+
+    Read at every command position of the call, a listed launcher's included, so
+    the words of a create inside a search pattern, a message or the finishing
+    role's own command line are not one.
+    """
+    launchers = position.launchers_of(config)
+    for segment in position.segments(command, launchers):
+        for called, arguments in position.command_chain(segment, launchers):
+            made = _change_create_in(called, arguments)
+            if made:
+                return _deny(
+                    f"This command opens a change by hand (`{made}`), outside the finishing "
+                    f"role's command, so the change can carry a field no step states -- a "
+                    f"milestone, labels, assignees, reviewers or a draft state -- and nothing "
+                    f"reads that it was set ({CREATE_CITATION}). {OPEN_ROUTE}")
     return {}
 
 
@@ -4204,6 +4287,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     filed = filing_guard(loaded, command)
     if filed:
         return filed
+    created = create_change_guard(loaded, command)
+    if created:
+        return created
     asked: dict[str, str] = {}
     # ⛔ Before the record and the prompt are read: a merge made by hand is
     # refused over an approval, and never put to the person (§ 7).
@@ -8043,6 +8129,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "http https://a-site.invalid/rest/api/3/issue summary=a-summary",
                 f"gh api https://api.github.invalid/{issues} -f title=a-title",
                 f"curl -sd @a-body.json https://api.github.invalid/{issues}",
+                f"curl --data=@a-body.json https://api.github.invalid/{issues}",
                 "env GH_REPO=an-owner/a-repository gh issue create --title a-title",
                 "git status && gh issue create --title a-title"):
             answered = filing_call(refused_call)
@@ -8063,7 +8150,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 "curl -G https://a-site.invalid/rest/api/3/issue -d fields=summary",
                 "http https://a-site.invalid/rest/api/3/issue fields==summary",
                 f"gh api {issues}/7/comments -F 'body=see https://api.github.invalid/{issues}'",
-                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
                 f"curl -d @a-body.json -H 'Link: https://api.github.invalid/{issues}' "
                 "https://a-site.invalid/a-hook",
                 "gh issue create --help",
@@ -8072,6 +8158,66 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             answered = filing_call(allowed_call)
             check(f"`{allowed_call[:60]}` creates nothing and is not refused",
                   not denied(answered), reason(answered)[:200])
+
+        out.append("")
+        out.append("A change opened outside the finishing role's command is refused (§ 7):")
+        pulls = "repos/an-owner/a-repository/pulls"
+        raw_create = "gh pr create --repo an-owner/a-repository --base main --body-file b.md"
+        for refused_call in (
+                raw_create,
+                f"gh pr create -d --title a-title --body 'see https://api.github.invalid/{issues}'",
+                "gh pr -R an-owner/a-repository create --fill",
+                "gh pr new --fill",
+                f"gh api {pulls} -f title=a-title -f head=a -f base=main",
+                f"gh api -X POST /{pulls} --input a-body.json",
+                "gh api graphql -f query='mutation { createPullRequest(input: {}) { id } }'",
+                f"curl -X POST https://api.github.invalid/{pulls} -d @a-body.json",
+                f"curl -sd @a-body.json https://api.github.invalid/{pulls}",
+                f"curl -d @a-body.json api.github.invalid/{pulls}",
+                f"wget --post-file=a-body.json https://api.github.invalid/{pulls}",
+                f"http POST https://api.github.invalid/{pulls} title=a-title",
+                "env GH_REPO=an-owner/a-repository gh pr create --fill",
+                "git push origin a-branch && gh pr create --fill"):
+            answered = filing_call(refused_call)
+            check(f"`{refused_call[:60]}` is refused, naming the finishing role and its command",
+                  denied(answered) and CREATE_CITATION in reason(answered)
+                  and "finishing role" in reason(answered)
+                  and "open_change.py" in reason(answered), reason(answered)[:200])
+        for allowed_call in (
+                "python3 plugins/mjolnir/scripts/open_change.py --repo an-owner/a-repository "
+                "--branch feature/7-x --title 'gh pr create is refused' --body-file b.md "
+                "--repo-root . --source-root .",
+                "gh pr view 7 --json milestone",
+                "gh pr list --head feature/7-x",
+                "gh pr edit 7 --body-file b.md",
+                "gh pr reopen 7",
+                "gh pr create --help",
+                f"gh api {pulls}",
+                f"gh api {pulls} --jq '.[].number'",
+                f"gh api -X PATCH {pulls}/7 -f title=a-title",
+                f"gh api {pulls}/7/comments -f body=a-comment",
+                f"curl -s https://api.github.invalid/{pulls}",
+                "grep -rn 'gh pr create' plugins",
+                f"wget -qO- https://api.github.invalid/{pulls}",
+                "git commit -m 'gh pr create is refused'"):
+            answered = filing_call(allowed_call)
+            check(f"`{allowed_call[:60]}` opens nothing and is not refused",
+                  not denied(answered), reason(answered)[:200])
+        # ⛔ Planted: with the arm removed, the raw create reads as allowed, so the refusal
+        # above is this arm's and no other's.
+        this_module = sys.modules[__name__]
+        kept_arm = create_change_guard
+
+        def no_arm(_config: Reading, _command: str) -> Block:
+            return {}
+
+        setattr(this_module, "create_change_guard", no_arm)
+        try:
+            unarmed = filing_call(raw_create)
+        finally:
+            setattr(this_module, "create_change_guard", kept_arm)
+        check("planted: with the arm removed, the raw create is no longer refused",
+              not denied(unarmed), reason(unarmed)[:200])
 
         out.append("")
         out.append("A merge made outside the finishing role's command is refused (§ 7):")
@@ -9976,6 +10122,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("The finishing role's merge command (land.py):")
     if land.self_test() != 0:
         failures.append("land.py's own self-test")
+    print()
+    # ⛔ Likewise the finishing role's open command, the half of the create rule
+    # this guard admits.
+    print("The finishing role's open command (open_change.py):")
+    if open_change.self_test() != 0:
+        failures.append("open_change.py's own self-test")
     print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))
