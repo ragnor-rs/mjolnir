@@ -882,33 +882,13 @@ def sweep(
 def _listed(
     root: str | Path, command: str, left: float
 ) -> tuple[list[tuple[str, str]], list[str], str | None]:
-    """`(each (tree, resource) the listing printed, lines naming no tree, why it went unanswered)`.
-
-    A line is the tree's path, a tab, and the resource. A relative path is read against the main
-    checkout, where the command runs.
-    """
+    """`claim.resources_listed` within what is left of this run's time, never under the floor."""
     bound = min(claim.RESOURCE_UP_SECONDS, left)
     if bound < claim.RESOURCE_UP_FLOOR_SECONDS:
         return [], [], (
             f"it was not asked: {max(bound, 0):.0f}s were left of the time this run may take"
         )
-    said, complained, why = claim.run_at_checkout(root, command, bound)
-    if why is not None:
-        return [], [], why + claim._ended(complained)  # noqa: SLF001 -- the sibling's own cut
-    base = claim.main_checkout(root)
-    pairs: list[tuple[str, str]] = []
-    unread: list[str] = []
-    for line in said.splitlines():
-        if not line.strip():
-            continue
-        tree, tab, resource = line.partition("\t")
-        if not tab or not tree.strip() or not resource.strip():
-            unread.append(" ".join(line.split()))
-            continue
-        pairs.append(
-            (os.path.realpath(os.path.join(base, tree.strip())), " ".join(resource.split()))
-        )
-    return pairs, unread, None
+    return claim.resources_listed(root, command, bound)
 
 
 def _gone_trees(

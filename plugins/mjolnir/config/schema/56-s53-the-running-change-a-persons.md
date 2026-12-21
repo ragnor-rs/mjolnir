@@ -47,7 +47,7 @@ observed.
 
 | key | what it states |
 |---|---|
-| `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is put as before, and the hand-over says that no target is configured |
+| `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is still put, with the question `decide` prints, by the next subsection |
 | `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running. Where `addresses` is stated, by `name` alone |
 | `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name. A command may write `{address:<service>}` for a service's address, which is the tree's own where `addresses` is stated |
 | `addresses` | `null`, the default, or a command printing, for the tree named in `MJOLNIR_TREE`, one line per service: its `name`, a tab, and the address it answers on for that tree. It runs at the main checkout, as § 10's commands told the tree do, and returns within 10 seconds. Stated, it is the one source of every address: a `services` entry carries `name` alone, and an `address` beside it is refused. Unstated, each entry's `address` is read as written |
@@ -113,8 +113,8 @@ such step carries either of two fields:
 
 A visual step changes nothing, so it counts with the reads. The ask pairs each page's address with
 its frame, in a group of its own after the steps, so the person opens the two side by side. Under
-`none` the check is put without the carrier, and the role lays out the same pairs in the same group
-by hand.
+`none` the question is the one `decide` prints, its lines kept as printed, and the role adds the
+same pairs as a group of their own before its ask.
 
 ### What the finishing role does with it
 
@@ -156,6 +156,26 @@ The person's answer is recorded as § 13 states.
 The stack stays up until the tree is released, so the person tests against the same running copy.
 The release stops it, by the teardown above.
 
+**Under `none` the check is still put, and nothing is stood up for it.** This was measured on
+2026-12-20 (#818). With no target, the question gave no indication of what the interface the person
+would read was serving: a deploy from the item's tree had already handed the shared stack back to
+the main checkout. Asked to stand the change up, the session stood the tree's own stack up itself.
+
+- ⛔ **The finishing role composes no launch, and stops or starts nothing to stand the change up.**
+  What a person stands up by their own means is theirs; the procedure states only what it read.
+- **The question names what is running and from which tree**, read through § 10's
+  `resources_running` where the project states it and said to be unread otherwise, never assumed.
+  It says no target is configured, that the procedure stands nothing up, and that `try_it.target`
+  is what would make the change runnable here. `try_it.py decide --for finish --tree --change`
+  prints it; the role passes it on as printed and never rewords it, adding only a visual change's
+  design pairs, as a group before the ask.
+- ⛔ **A person asking, at that check, for the change to be stood up is answered with the same
+  statement and the key**, never with a launch.
+
+This is #760's ruling carried over whole, with one difference: the review's plan item is the role's
+own and is not run, while `human_verification` is the person's, who can stand the change up by means
+no role is asked to take. So the check is put rather than stopped.
+
 ### The running change as the role found it, and a step it cannot take
 
 This holds whether or not a target is configured. It was measured on 2026-12-15 (#732). A
@@ -171,12 +191,18 @@ target the try-it carrier starts for the check is that state, and stays up as ab
 
 ⛔ **A step the session is refused is handed to the person on its own, before the check, and is
 never part of the check's question.** The role names the step, why it is needed and how to confirm
-it, and asks once. It then reads the result back itself, and only a reading showing the change as it
-was found lets the check be put, once. A reading showing the step not done puts the step again, not
-the check.
+it, and asks once. ⛔ A step that would start something a § 10 exclusive resource covers is handed
+over as the project's claiming call — each `claimed_by` route, with the probe's current holders,
+as `enforce.py held` prints them — and never as a bare command, by
+[§ 10](13-s10-branch-model.md#what-a-role-may-do-to-what-an-exclusive-resource-covers): a start
+the person runs outside that call takes no place, and the queue does not see it. The role then
+reads the result back itself, and only a reading showing the change as it was found lets the check
+be put, once. A reading showing the step not done puts the step again, not the check.
 
 The enforcement carrier holds the shipped text, not a question composed at run time: a skill
-sentence folding a setup step into a person-answered check's question reddens its suite.
+sentence folding a setup step into a person-answered check's question reddens its suite, and so does
+one that under `none` stands the change up, or stops or starts what an exclusive resource covers
+outside a claiming call.
 
 ### The running change a review drives its plan against
 
@@ -211,7 +237,7 @@ the stop under `none` names the key and not `human_verification`.
 
 | subcommand | what it does |
 |---|---|
-| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is |
+| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. Under `none`, with `--for finish`, `--tree` and `--change`, it also prints `listing`, `running` and the `question` `human_verification` is put with |
 | `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head, and names the services at that tree's addresses |
 | `form` | prints the run record's format |
 | `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked, both at the tree's addresses. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |

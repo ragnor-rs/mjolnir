@@ -14,6 +14,11 @@
   the session is refused, such as starting a stopped stack, is put to the person on its own, once,
   with how to confirm it. Its result is read back before the check is put, and it is never part of
   the check's question. A step not done is put again, and the check is not.
+  ⛔ Where that step would start something an exclusive resource covers, run
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py" held --skills-root <skills root>`
+  and hand over the claiming route and the holders it prints, never a bare command, by the same
+  section, whose § 10 rule also holds this role to stopping, pausing or starting nothing such a
+  resource covers outside a claiming call.
 - ⛔ **`human_verification` is put only after this role has exercised the running change itself**,
   where the project names a target for it.
   [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)
@@ -21,14 +26,18 @@
   that order, before the check is put:
 
   ```bash
-  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" decide --for finish --tree <tree> --change <the change's address>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" start --tree <tree> --head <the change's head>
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" form
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/try_it.py" check --file <the run record> --tree <tree>
   ```
 
-  - **`decide` exits 3** ⇒ no target is configured. The check is put as before, and the question
-    says that no target is configured.
+  - **`decide` exits 3** ⇒ no target is configured. Put the check with the `question` it printed,
+    as printed and never reworded: it says what `resources_running` reported and from which tree,
+    that the procedure stands nothing up, and that `try_it.target` would make the change runnable.
+    ⛔ This role composes no launch and stops or starts nothing to stand the change up. A person
+    asking, at that check, for the change to be stood up is answered with the same statement and
+    `try_it.target`, never with a launch.
   - **`start` exits 1** ⇒ a stop. Either the tree or the target was refused, or the target did not
     come up. No step ran, so the check is not put, and the reply carries the refusal or the exit
     and tail it printed.
@@ -46,8 +55,8 @@
     item links a design file, or where a document the project keeps names a design source for
     what the change touches. Each step carries
     `design`, one pair for each page at a width with the frame read from that source, or
-    `no_design_because` where no source exists. Under `none` the check composed by hand carries the
-    same pairs in a group of their own after the steps.
+    `no_design_because` where no source exists. Under `none` the question `decide` printed is put
+    with its lines as printed, and the same pairs are added as a group of their own before its ask.
   - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
   - **`check` holding** ⇒ post its `comment` on the change as printed, then put its `question` as
     the check, as printed and never reworded. The comment's first line is the marker the merge

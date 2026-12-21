@@ -837,6 +837,26 @@ live decides whether an exclusive resource is ever contended.
 [§ 7 → A lease on an exclusive resource](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
 states what happens *on* contention, how the count is read and what releases a place.
 
+### What a role may do to what an exclusive resource covers
+
+⛔ **A role does not stop, pause or start anything an exclusive resource covers, nor a holder its
+`probe` leaves uncounted, except through a call the resource's `claimed_by` matches.** That call
+takes a place, so the queue sees the act and the call's own release hands the place back; an act
+taken any other way is one the count never saw, and the restart it leaves owed falls to whoever
+comes next, outside the queue. A holder the probe leaves out on purpose — a standing stack the
+claiming command hands over itself — is covered all the same: leaving it uncounted is what lets the
+claiming call take it over, never a licence for any other call to.
+
+⛔ **And a role does not take an act whose inverse
+[§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
+`spend_guard.deny` denies it** — stopping what it is refused to start again, removing what it is
+refused to recreate. The guard reads one call at a time, so it cannot see that the act in front of
+it is half of a pair whose other half no role here may take; this rule is what holds the pair.
+
+How a step the session is refused reaches the person is § 53's to state. Measured (#818): a
+session stopped a standing stack the probe leaves uncounted, was denied the restart, and the restart
+ran from the person's shell while another tree's claiming call held the one place.
+
 ### The teardown a removal runs first
 
 **Where `teardown` is stated, the release and the sweep each run it before removing a tree**, after
