@@ -1372,6 +1372,17 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+The age past which a save artifact no longer covers a tree's work passes the same test, at a
+different event (#808). A stop hands every hook its working directory, so the tree's state, the
+branch checked out there and the age of every artifact in the store are each read at the moment a
+session would leave work no save covers — before, a session stopped with uncommitted work or a
+held claim and the next `load` found no artifact, or one older than the tree, with nobody told. So
+[`schema § 11 → A stop that leaves work no save covers`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)
+states `context.artifacts.max_age_minutes`, again the number in a project's configuration and the
+hook carrying none. It blocks, where the window's reading only tells, because the stop is the
+moment the work is left: a block holds the session until the save is taken, where a message leaves
+taking it to whatever the session does next.
+
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something
 already reads it — the spend guard's own bar at
