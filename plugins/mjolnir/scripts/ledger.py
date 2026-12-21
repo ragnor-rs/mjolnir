@@ -2325,7 +2325,7 @@ def self_test() -> int:
                    worktree_digest(root) == before_keep)
 
         print("\nWhat an earlier version kept in the configured store:")
-        planted = init(item_file(old_store, key, "12"), "12", ["one", "two", "three"])
+        left_behind = init(item_file(old_store, key, "12"), "12", ["one", "two", "three"])
         old_ledger = item_file(old_store, key, "12")
         os.utime(old_ledger, (1_000_000_000, 1_000_000_000))
         old_research = os.path.join(old_store, "research", key, "12")
@@ -2341,7 +2341,7 @@ def self_test() -> int:
         check_that("⛔ a ledger left in the old store is moved, with its criteria and its time",
                    os.path.isfile(adopted) and not os.path.exists(old_ledger)
                    and len(reader.as_blocks(load(adopted, "12").get("criteria")))
-                   == len(reader.as_blocks(planted.get("criteria")))
+                   == len(reader.as_blocks(left_behind.get("criteria")))
                    and int(os.stat(adopted).st_mtime) == 1_000_000_000, adopted)
         check_that("a research directory is moved whole",
                    os.path.isfile(os.path.join(records, "research", key, "12", "research.md"))
@@ -2365,11 +2365,10 @@ def self_test() -> int:
                 raise OSError(errno.EXDEV, "Invalid cross-device link")
             real_rename(source, target)
 
-        os.rename = across_filesystems  # type: ignore[assignment]
-        try:
+        from unittest import mock  # noqa: PLC0415 -- the suite's one planted cross-device rename
+
+        with mock.patch.object(os, "rename", across_filesystems):
             record_store(resolved, root)
-        finally:
-            os.rename = real_rename  # type: ignore[assignment]
         check_that("an entry on another filesystem is copied, then removed from the old store",
                    bool(refused_once)
                    and os.path.isfile(os.path.join(records, "ties", key, "13.json"))

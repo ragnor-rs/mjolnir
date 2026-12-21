@@ -853,7 +853,9 @@ def self_test() -> int:
         scratch = Path(raw)
         main, tree = plant_repository(scratch)
         a, b = "session-a-0001", "session-b-0002"
-        t0 = datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)
+        # Now, never a fixed date: `require` reads the clock itself, so a lease planted at a fixed
+        # moment reads stale once that moment is a lease old, and the suite reddens on the date.
+        t0 = datetime.now(timezone.utc).replace(microsecond=0)
 
         print("Identity:")
         check("the payload's session_id comes first",
