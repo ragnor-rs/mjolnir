@@ -179,6 +179,14 @@ return is made, and a red met by a finishing pass on a head the reviewing leg re
 stop for the person naming both. This bound is separate from §2's, which counts the fix cycles
 *inside* one reviewing pass and is unchanged by it.
 
+⛔ **The same hook holds the starting role to entering the work, and that hand-back is no return.**
+A turn that took a claim and entered its tree, and then entered no next leg and reached none of
+the stops the starting role's step 7 states, is handed back once, read from the turn's tool calls
+and never from the reply, an unmapped implementing leg reading as entered by a file written. It is
+none of the three readings above, so it spends nothing of `goal.budget`; its bound is the one
+hand-back per turn it shares with the reply's own check. Its reading and its limits are
+[the single-source record's](../../../../docs/single-source-of-truth.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply).
+
 **What follows a return is the route from the hand-over again**: the implementing leg hands over on
 the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
 entered on the new head, which carries no review of its own.

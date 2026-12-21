@@ -169,7 +169,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent planner --mod
 The planner is a fresh agent and sees none of the conversation, so ⛔ **its brief carries**: the
 item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion
 step surfaced, the specification report's first line, `<work-root>` as the tree it works from,
-the absolute plugin root, scripts directory and skills root, whether the person asked for a web
+the absolute plugin root, the scripts directory `research.py decide` printed — the loaded
+plugin's `${CLAUDE_PLUGIN_ROOT}/scripts`, never the item tree's copy
+([§ 47](../../config/schema/50-s47-an-items-research-and-the-read-only.md#what-a-brief-carries)) —
+and the skills root, whether the person asked for a web
 reader on the invocation or chose a design question's rejection option, and every answer the
 person has already given about the item's content.
 

@@ -1,0 +1,742 @@
+#!/usr/bin/env python3
+"""Read whether a stop leaves work no save covers, and block it once where it does.
+
+The rule is `schema.md § 11 -> A stop that leaves work no save covers`: the key, its absent case,
+the reading and what is said. This script is its carrier, run on `Stop`:
+
+    hook    a hook payload on stdin: read the tree the stop names, whether a claim is checked out
+            there, and whether the store holds a save artifact covering it written within the
+            project's age; with work or a claim and no such artifact, block the stop once with the
+            reason that a save is owed (§ 23), taken through the bookkeeping role
+
+⛔ **No age is written below.** The age is the project's `context.artifacts.max_age_minutes`,
+read through the shared reader; the self-test reddens on any numeric literal outside the suite
+other than zero, one, the bounds the hook's own calls are held to and a position in a sequence.
+
+⛔ **What could not be read is said as unread, never as no save owed**: a tree whose state git
+cannot give, a branch it cannot name, a store that cannot be walked or whose address names a
+variable the environment does not set. Each is said once per session. A configuration that does
+not resolve is said once per session too, in the reader's own sentence (§ 19).
+
+⛔ **It never loops.** A stop already continued by a stop hook is answered with nothing, and so is
+a subagent's stop: its payload carries the parent's session, and an agent that cannot save would
+take the parent's once-per-condition marker.
+
+Usage:
+    save_owed.py hook             a hook payload on stdin
+    save_owed.py read --cwd DIR   the reading alone, as JSON, for a person or a probe
+    save_owed.py --self-test
+"""
+
+from __future__ import annotations
+
+import ast
+import datetime
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import IO, TYPE_CHECKING, TypedDict
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+if TYPE_CHECKING:
+    from config import Block, Config
+
+# What this carrier is, read from this file and declared nowhere else, by schema.md
+# § Whether a project can adopt this procedure at all.
+CARRIER_CLASS = "guard"
+
+CITATION = "schema § 11 → A stop that leaves work no save covers"
+KEY = "context.artifacts.max_age_minutes"
+EVENT = "Stop"
+# What each git call is held to. ⚠️ Three calls run in the hook's budget, so the hook file's
+# timeout is asserted above three of these by the suite.
+TREE_SECONDS = 2
+GIT_CALLS = 3
+# What the store walk is held to, beside the git calls: a walk that runs out is unread, never a
+# store holding nothing.
+WALK_SECONDS = 2
+# The names whose assigned value is a bound and not an age, by `ages_written` below.
+BOUNDS = ("TREE_SECONDS", "GIT_CALLS", "WALK_SECONDS")
+CARRIER = Path(__file__).resolve().parent.parent / "hooks" / "hooks.json"
+
+
+class Settings(TypedDict):
+    """What the project states for this reading, or why it states nothing usable."""
+
+    age: int | None
+    store: str | None
+    store_why: str | None
+    stop: str
+
+
+class Tree(TypedDict):
+    """The tree a stop names: its top, whether it carries work, the branch checked out."""
+
+    top: str | None
+    dirty: bool | None
+    branch: str | None
+    claim: bool
+    why: str | None
+
+
+class Reading(TypedDict):
+    """The whole reading: the tree, and whether an artifact covers it."""
+
+    tree: Tree
+    covered: bool | None
+    store_why: str | None
+
+
+def settings_of(cwd: str | None) -> Settings:
+    """The project's age and store, through the shared reader, as every guard reads them.
+
+    ⛔ Absent and unreadable are two answers (§ 7): an unconfigured project, one carrying no store
+    or one stating no age answers no age and no stop; a configuration that does not resolve answers
+    the reader's stop, which the hook says once. A store address the environment cannot expand is
+    a store that could not be read, never no store.
+    """
+    nothing: Settings = {"age": None, "store": None, "store_why": None, "stop": ""}
+    try:
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        loaded, stop = reader.read_or_why(reader.hook_root(cwd))
+    except Exception as error:  # noqa: BLE001 -- said once, never read as no age stated
+        return {**nothing, "stop": f" The configuration reader failed ({type(error).__name__}), "
+                                   "so whether this stop leaves work no save covers is unread."}
+    if loaded is None:
+        return {**nothing, "stop": f" {reader.REFUSAL_PREFACE} {stop}" if stop else ""}
+    return settings_from(loaded)
+
+
+def settings_from(loaded: Config) -> Settings:
+    """The age and store a resolved configuration states, or nothing where it states no check."""
+    import config as reader  # noqa: PLC0415
+
+    nothing: Settings = {"age": None, "store": None, "store_why": None, "stop": ""}
+    if loaded.get("context.artifacts.carrier") != "file":
+        return nothing
+    stated = loaded.get(KEY)
+    if isinstance(stated, bool) or not isinstance(stated, int):
+        return nothing
+    try:
+        store = reader.artifact_store(loaded)
+    except reader.ConfigError as error:
+        return {**nothing, "age": stated, "store_why": str(error)}
+    if store is None:
+        return {**nothing, "age": stated,
+                "store_why": "`context.artifacts.dir` states no directory to walk"}
+    return {**nothing, "age": stated, "store": store}
+
+
+def _git(cwd: str, *args: str) -> tuple[int, str, str] | None:
+    """(exit, stdout, stderr) of one git call at `cwd`, or None where it could not be run."""
+    try:
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                              timeout=TREE_SECONDS, check=False,
+                              env={**os.environ, "LC_ALL": "C"})
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return done.returncode, done.stdout, done.stderr
+
+
+def read_tree(cwd: str | None) -> Tree:
+    """Whether the tree at `cwd` carries work, and whether the branch checked out is a claim's.
+
+    ⛔ Read from the tree alone, never the host, inside the hook's budget: the claim is the branch
+    checked out, its leaf an item's identifier (§ 10). A directory in no repository is no tree; a
+    repository git cannot read, a status or a branch it cannot give, is unread -- never clean.
+    """
+    import check_reply_defers_nothing as replies  # noqa: PLC0415 -- the one claim-leaf pattern
+
+    tree: Tree = {"top": None, "dirty": None, "branch": None, "claim": False, "why": None}
+    if not cwd or not os.path.isdir(cwd):
+        tree["why"] = f"the stop named no directory that exists ({cwd!r})"
+        return tree
+    top = _git(cwd, "rev-parse", "--show-toplevel")
+    if top is not None and top[0] != 0 and not _inside_a_repository(cwd):
+        return tree
+    if top is None or top[0] != 0 or not top[1].strip():
+        said = top[2].strip() if top is not None else "git could not be run in time"
+        tree["why"] = f"git could not name the tree at {cwd} ({said})"
+        return tree
+    tree["top"] = top[1].strip()
+    status = _git(cwd, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+    if status is None or status[0] != 0:
+        said = status[2].strip() if status is not None else "git could not be run in time"
+        tree["why"] = f"git could not read the state of the tree at {tree['top']} ({said})"
+    else:
+        tree["dirty"] = bool(status[1].strip("\0").strip())
+    head = _git(cwd, "symbolic-ref", "--short", "-q", "HEAD")
+    if head is not None and head[0] == 0 and head[1].strip():
+        branch = head[1].strip()
+        tree["branch"] = branch
+        tree["claim"] = bool(replies.CLAIM_LEAF.match(branch.rsplit("/", 1)[-1]))
+    elif head is None or head[0] != 1:
+        said = head[2].strip() if head is not None else "git could not be run in time"
+        tree["why"] = (tree["why"] or "") + (
+            f"{'; ' if tree['why'] else ''}git could not name the branch at {tree['top']} "
+            f"({said})")
+    return tree
+
+
+def _inside_a_repository(cwd: str) -> bool:
+    """Whether `cwd` or any directory above it holds a `.git`: read off the disk, not git's words.
+
+    ⛔ Git's refusal is worded in the locale it runs under and differs at a filesystem boundary, so
+    no tree and a repository git cannot read are told apart here instead.
+    """
+    here = Path(cwd).resolve()
+    return any((folder / ".git").exists() for folder in (here, *here.parents))
+
+
+def _names(text: str, what: str) -> bool:
+    """Whether `text` carries `what` whole, not as part of a longer path or branch.
+
+    ⚠️ A trailing slash, or a full stop ending the sentence, still names it; a path below it or a
+    longer name beside it does not.
+    """
+    pattern = rf"(?<![\w/.-]){re.escape(what)}/?(?![\w/-])(?!\.[\w/-])"
+    return re.search(pattern, text) is not None
+
+
+def _spellings(top: str) -> set[str]:
+    """The ways an artifact may write a tree's path: as git gives it, resolved, and under `~`."""
+    spelled = {top, os.path.realpath(top)}
+    home = os.path.expanduser("~")
+    spelled |= {"~" + one[len(home):] for one in set(spelled)
+                if home not in ("", "~") and (one + os.sep).startswith(home + os.sep)}
+    return spelled
+
+
+def covered(store: str, age: int, tree: Tree, now: datetime.datetime | None = None,
+            bound: float = WALK_SECONDS) -> tuple[bool | None, str | None]:
+    """Whether the store holds an artifact covering this tree, written within `age` minutes.
+
+    ⛔ The store has no naming rule (§ 11), so it is walked: an artifact counts where it holds the
+    save form (§ 23), was written within the age and names this tree's top in its `tree` field --
+    or, where the branch checked out is a claim's, that branch in its `branch` field. A branch no
+    claim names, `main` for one, is checked out in other trees and other projects, so it covers
+    nothing alone. A missing store holds none; one that cannot be walked, a recent file in it that
+    cannot be read, or a walk that runs past its bound, is unread -- never no artifact.
+    """
+    import save  # noqa: PLC0415 -- the one reading of the save form
+
+    if not os.path.isdir(store):
+        if os.path.exists(store):
+            return None, f"the store at {store} is not a directory"
+        return False, None
+    moment = (now or datetime.datetime.now(datetime.timezone.utc)).timestamp()
+    window = datetime.timedelta(minutes=age).total_seconds()
+    deadline = time.monotonic() + bound
+    spellings = _spellings(tree["top"]) if tree["top"] else set()
+    errors: list[OSError] = []
+    for folder, _dirs, files in os.walk(store, onerror=errors.append):
+        if time.monotonic() > deadline:
+            return None, f"the store at {store} was not walked within {bound} s"
+        for name in files:
+            path = os.path.join(folder, name)
+            try:
+                if moment - os.stat(path).st_mtime > window:
+                    continue
+                with open(path, encoding="utf-8") as handle:
+                    text = handle.read()
+            except UnicodeDecodeError:
+                continue
+            except OSError as error:
+                errors.append(error)
+                continue
+            fields, problems = save.read(text)
+            if fields is None or problems:
+                continue
+            named_tree = str(fields.get("tree") or "")
+            named_branch = str(fields.get("branch") or "")
+            if (any(_names(named_tree, one) for one in spellings)
+                    or (tree["claim"] and tree["branch"]
+                        and _names(named_branch, tree["branch"]))):
+                return True, None
+    if errors:
+        return None, f"the store at {store} could not be walked ({errors[0]})"
+    return False, None
+
+
+def read(cwd: str | None, settings: Settings,
+         now: datetime.datetime | None = None) -> Reading:
+    """The tree at `cwd`, and whether the stated store holds an artifact covering it."""
+    tree = read_tree(cwd)
+    if settings["age"] is None:
+        return {"tree": tree, "covered": None, "store_why": None}
+    if settings["store"] is None:
+        return {"tree": tree, "covered": None, "store_why": settings["store_why"]}
+    found, why = covered(settings["store"], settings["age"], tree, now)
+    return {"tree": tree, "covered": found, "store_why": why}
+
+
+def _inert(session: str, stop: str) -> Block:
+    """The reader's own once-per-session answer where the configuration did not resolve (§ 19)."""
+    try:
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        return reader.inert_report(session, stop)
+    except Exception:  # noqa: BLE001 -- an unreachable reader answers nothing
+        return {}
+
+
+def _unread(session: str, fact: str, said: str) -> Block:
+    """An unread reading, said once per session, into the session and to the person."""
+    import config as reader  # noqa: PLC0415
+
+    if not reader.said_once(session, fact):
+        return {}
+    text = (f"Save reading: unread -- {said}. ⛔ Not \"no save owed\": whether this stop leaves "
+            f"work no save covers is unknown ({CITATION}).")
+    return {"hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": text},
+            "systemMessage": text}
+
+
+def save_answer(payload: Block, *, settings: Callable[[str | None], Settings] | None = None,
+                now: datetime.datetime | None = None) -> Block:
+    """The answer for one `Stop` payload, empty where nothing is to be said."""
+    import config as reader  # noqa: PLC0415
+
+    if str(payload.get("hook_event_name") or "") != EVENT:
+        return {}
+    if payload.get("stop_hook_active") is True:
+        return {}
+    if str(payload.get("agent_id") or "").strip():
+        return {}
+    session = str(payload.get("session_id") or "")
+    named = payload.get("cwd")
+    cwd = named if isinstance(named, str) else None
+    stated = (settings or settings_of)(cwd)
+    if stated["age"] is None:
+        return _inert(session, stated["stop"]) if stated["stop"] else {}
+    reading = read(cwd, stated, now)
+    tree = reading["tree"]
+    if tree["top"] is None and tree["why"] is None:
+        return {}
+    held: list[str] = []
+    if tree["dirty"]:
+        held.append(f"uncommitted or untracked changes in the tree at {tree['top']}")
+    if tree["claim"]:
+        held.append(f"the claim `{tree['branch']}` checked out there")
+    if not held:
+        if tree["why"] is not None:
+            return _unread(session, "save-owed-tree-unread", tree["why"])
+        reader.said_while(session, f"save-owed {tree['top']}", False)
+        return {}
+    if reading["covered"] is None:
+        return _unread(session, "save-owed-store-unread",
+                       reading["store_why"] or "the store could not be read")
+    if reading["covered"]:
+        reader.said_while(session, f"save-owed {tree['top']}", False)
+        return {}
+    if not reader.said_while(session, f"save-owed {tree['top']}", True):
+        return {}
+    age = stated["age"]
+    minutes = f"{age} minute{'' if age == 1 else 's'}"
+    return {
+        "decision": "block",
+        "reason": (
+            f"A save is owed (§ 23): this stop leaves {' and '.join(held)}, and no save artifact "
+            f"in the store covers it written within the last {minutes} (`{KEY}`). Take the "
+            "save through the bookkeeping role (mjolnir:save), then stop. This is said once "
+            f"while the condition holds ({CITATION})."),
+        "systemMessage": (
+            f"This stop leaves {' and '.join(held)}, with no save in the last {minutes}; the "
+            "session was told to save before it stops."),
+    }
+
+
+def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
+    """Answer one payload. ⛔ Fails open and says nothing on an error of its own."""
+    out = out if out is not None else sys.stdout
+    try:
+        import config as reader  # noqa: PLC0415
+
+        payload: object = json.load(stream)
+        answered = answer(reader.as_block(reader.as_value(payload)))
+    except Exception:  # noqa: BLE001 -- a session must not be interrupted by this
+        return 0
+    if answered:
+        print(json.dumps(answered), file=out)
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    if argv == ["hook"]:
+        return hook(sys.stdin, save_answer)
+    match argv:
+        case ["read", "--cwd", cwd]:
+            stated = settings_of(cwd)
+            report: dict[str, object] = {"settings": stated, "reading": read(cwd, stated)}
+            print(json.dumps(report))
+            return 0
+        case _:
+            pass
+    print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
+    return 1
+
+
+# ---- The suite. Each case is held by a check that is first shown a planted violation. ----
+
+
+def ages_written(source: str) -> list[str]:
+    """Every numeric literal in `source` other than zero and one, by line: an age, however used.
+
+    ⛔ Not only a compared one: an age bound to a name, written as a fallback for the key or
+    handed to a duration, is the same hardcoded age. Two kinds are not ages and are skipped: the
+    value assigned to one of `BOUNDS` -- the literal itself, not its line -- and a position read out
+    of a sequence.
+    """
+    found: list[str] = []
+    allowed: set[int] = set()
+    tree = ast.parse(source)
+    # ⚠️ A position read out of a sequence is no age, so a subscript's own literals are skipped.
+    indices = {id(inner) for node in ast.walk(tree) if isinstance(node, ast.Subscript)
+               for inner in ast.walk(node.slice)}
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id in BOUNDS
+                and isinstance(node.value, ast.Constant)):
+            allowed.add(id(node.value))
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Constant) and isinstance(node.value, (int, float))
+                and not isinstance(node.value, bool) and node.value not in (0, 1)
+                and id(node) not in allowed and id(node) not in indices):
+            found.append(f"line {node.lineno}: {node.value}")
+    return found
+
+
+def outside_the_suite(source: str) -> str:
+    """The script with its suite blanked out, line numbers kept: the code an age is refused in."""
+    start = re.search(r"^# ---- The suite\.", source, re.MULTILINE)
+    end = re.search(r"^# ---- End of the suite\..*$", source, re.MULTILINE)
+    if start is None or end is None or end.start() < start.start():
+        return source
+    cut = source[start.start():end.end()]
+    return source[:start.start()] + "\n" * cut.count("\n") + source[end.end():]
+
+
+def check_the_carrier_still_calls_this(text: str) -> list[str]:
+    """The hook file registers `save_owed.py hook` on `Stop`, with room for its git calls."""
+    import config as reader  # noqa: PLC0415
+
+    loaded: object = json.loads(text)
+    registered = reader.as_block(reader.as_block(reader.as_value(loaded)).get("hooks"))
+    arms = [arm for entry in reader.as_blocks(registered.get(EVENT))
+            for arm in reader.as_blocks(entry.get("hooks"))
+            if any(part.endswith("/save_owed.py") for part in reader.as_texts(arm.get("args")))
+            and "hook" in reader.as_texts(arm.get("args"))]
+    if not arms:
+        return [f"no `{EVENT}` handler calls `save_owed.py hook`"]
+    timeout = arms[0].get("timeout")
+    if not isinstance(timeout, int) or timeout <= GIT_CALLS * TREE_SECONDS + WALK_SECONDS:
+        return [f"the `{EVENT}` handler's timeout {timeout!r} leaves no room for "
+                f"{GIT_CALLS} git calls of {TREE_SECONDS} s each and a walk of {WALK_SECONDS} s"]
+    return []
+
+
+def _repository(where: Path, branch: str) -> Path:
+    """A scratch repository with one commit, on `branch`."""
+    where.mkdir(parents=True, exist_ok=True)
+    for args in (["init", "-q", "-b", branch], ["config", "user.email", "t"],
+                 ["config", "user.name", "t"], ["config", "commit.gpgsign", "false"]):
+        subprocess.run(["git", *args], cwd=where, check=True, capture_output=True)
+    (where / "a.txt").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "add", "a.txt"], cwd=where, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "a"], cwd=where, check=True, capture_output=True)
+    return where
+
+
+def _artifact(store: Path, name: str, tree: str, branch: str, boundary: str = "handoff") -> Path:
+    import save  # noqa: PLC0415
+
+    written = {field: f"what {field} carries" for field, _ in save.FIELDS}
+    written.update({"boundary": boundary, "tree": tree, "branch": branch})
+    path = store / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(f"{field}: {value}\n" for field, value in written.items()),
+                    encoding="utf-8")
+    return path
+
+
+def _stated(age: int | None, store: Path | None, store_why: str | None = None,
+            stop: str = "") -> Callable[[str | None], Settings]:
+    return lambda _cwd: {"age": age, "store": str(store) if store else None,
+                         "store_why": store_why, "stop": stop}
+
+
+def _stop(cwd: Path | str, session: str, **extra: object) -> Block:
+    payload: Block = {"hook_event_name": EVENT, "session_id": session, "cwd": str(cwd)}
+    payload.update({key: value for key, value in extra.items()
+                    if isinstance(value, (str, bool))})
+    return payload
+
+
+def _said(answer: Block) -> str:
+    import config as reader  # noqa: PLC0415
+
+    inner = reader.as_block(answer.get("hookSpecificOutput"))
+    return " ".join(str(part) for part in (inner.get("additionalContext"),
+                                           answer.get("reason"), answer.get("systemMessage"))
+                    if part)
+
+
+def _an_example(carrier: str, **artifacts: object) -> Config | None:
+    """The first example whose store is carried by `carrier`, resolved with `artifacts` set.
+
+    ⚠️ A value of None removes the key. Found by the value rather than named, so no file this code
+    points at is one project's configuration.
+    """
+    import config as reader  # noqa: PLC0415
+
+    for name in sorted(os.listdir(reader.EXAMPLES)):
+        if not name.endswith((".yaml", ".yml")):
+            continue
+        with open(os.path.join(reader.EXAMPLES, name), encoding="utf-8") as handle:
+            data = reader.as_block(reader._load_yaml(handle.read(), reader.CONFIG_PATH))
+        block = reader.as_block(reader.as_block(data.get("context")).get("artifacts"))
+        if block.get("carrier") != carrier:
+            continue
+        for key, value in artifacts.items():
+            if value is None:
+                block.pop(key, None)
+            else:
+                block[key] = reader.as_value(value)
+        with reader.open_surface(reader.SURFACE) as handle:
+            facts = reader.surface_facts(handle.read())
+        return reader._resolve(data, reader.EXAMPLES, facts, False)
+    return None
+
+
+def _unavailable_names_the_key(age: int | None) -> bool | None:
+    """Whether the reader names the key as unavailable, over an example carrying a store."""
+    resolved = _an_example("file", max_age_minutes=age)
+    return None if resolved is None else any(KEY in line for line in resolved.unavailable())
+
+
+def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    failures = 0
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + ("" if held else f" -- {why}"))
+        if not held:
+            failures += 1
+
+    os.environ["CLAUDE_PLUGIN_DATA"] = tempfile.mkdtemp()
+    scratch = Path(tempfile.mkdtemp())
+    store = scratch / "store"
+    store.mkdir()
+    dirty = _repository(scratch / "dirty", "main")
+    (dirty / "b.txt").write_text("work\n", encoding="utf-8")
+    top_dirty = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=dirty,
+                               capture_output=True, text=True, check=True).stdout.strip()
+    clean = _repository(scratch / "clean", "main")
+    claim = _repository(scratch / "claim", "feature/808-a-claim")
+    plain = scratch / "plain"
+    plain.mkdir()
+    broken = scratch / "broken"
+    broken.mkdir()
+    (broken / ".git").write_text(f"gitdir: {scratch / 'nowhere'}\n", encoding="utf-8")
+    age = 30
+    stated = _stated(age, store)
+
+    print("planted violations:")
+    check("⛔ an age bound to a name inside the script is caught",
+          ages_written("AGE = 30\ndef f(x):\n    return x > AGE\n") == ["line 1: 30"],
+          repr(ages_written("AGE = 30\n")))
+    check("a position read out of a sequence is no age, and is not caught",
+          ages_written("def f(t):\n    return t[2], t[:2]\n") == [],
+          repr(ages_written("def f(t):\n    return t[2]\n")))
+    check("⛔ and so is one compared, written as a fallback for the key, or handed to a duration",
+          ages_written("def f(x):\n    return x > 30\n") == ["line 2: 30"]
+          and ages_written("def g(c):\n    return c.get(KEY) or 45\n") == ["line 2: 45"]
+          and ages_written("import datetime\nd = datetime.timedelta(minutes=60)\n")
+          == ["line 2: 60"],
+          repr(ages_written("def g(c):\n    return c.get(KEY) or 45\n")))
+    late = "x = 1\n# ---- The suite.\ny = 30\n# ---- End of the suite.\nz = 30\n"
+    check("a literal after the suite, where `hook` and `main` could sit, is scanned",
+          ages_written(outside_the_suite(late)) == ["line 5: 30"],
+          repr(ages_written(outside_the_suite(late))))
+    arm: dict[str, object] = {"args": ["x/save_owed.py", "hook"], "timeout": TREE_SECONDS}
+    entry: dict[str, object] = {"hooks": [arm]}
+    tight: dict[str, object] = {"hooks": {EVENT: [entry]}}
+    check("a hook file whose timeout leaves no room for the git calls is caught",
+          check_the_carrier_still_calls_this(json.dumps(tight)) != [])
+    no_handler: dict[str, dict[str, object]] = {"hooks": {}}
+    check("a hook file with no `Stop` handler for this script is caught",
+          check_the_carrier_still_calls_this(json.dumps(no_handler)) != [])
+    check("⛔ no repository is read off the disk, not off git's words, so no locale changes it",
+          not _inside_a_repository(str(plain)) and _inside_a_repository(str(broken)))
+    planted_clean: Tree = {"top": top_dirty, "dirty": False, "branch": "main", "claim": False,
+                           "why": None}
+    check("⛔ a reader that takes an unreadable tree as clean is caught",
+          read_tree(str(broken)) != planted_clean and read_tree(str(broken))["why"] is not None,
+          repr(read_tree(str(broken))))
+
+    print("\nthe rule, held:")
+    told = save_answer(_stop(dirty, "a"), settings=stated)
+    check("⛔ a dirty tree with no artifact blocks the stop, with a reason naming the save "
+          "and the save role",
+          told.get("decision") == "block" and "A save is owed (§ 23)" in str(told.get("reason"))
+          and "mjolnir:save" in str(told.get("reason")) and f"{age} minutes" in _said(told),
+          repr(told))
+    check("⛔ a second stop on the same condition in the same session is answered with nothing",
+          save_answer(_stop(dirty, "a"), settings=stated) == {})
+    check("⛔ a stop already continued by a stop hook is answered with nothing",
+          save_answer(_stop(dirty, "b", stop_hook_active=True), settings=stated) == {})
+    check("a subagent's stop is answered with nothing, and leaves the condition to the parent",
+          save_answer(_stop(dirty, "c", agent_id="sub1"), settings=stated) == {}
+          and save_answer(_stop(dirty, "c"), settings=stated).get("decision") == "block")
+    fresh = _artifact(store, "saves/808.yaml", top_dirty, "main")
+    check("⛔ the same tree with an artifact for it written within the age leaves the hook silent",
+          save_answer(_stop(dirty, "d"), settings=stated) == {}
+          and save_answer(_stop(dirty, "a"), settings=stated) == {})
+    fresh.unlink()
+    again = save_answer(_stop(dirty, "a"), settings=stated)
+    check("a stop that found a save covering it cleared the condition, so it is told again",
+          again.get("decision") == "block", repr(again))
+    old = _artifact(store, "saves/old.yaml", top_dirty, "main")
+    later = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=age + 1)
+    check("an artifact older than the age does not count",
+          covered(str(store), age, read_tree(str(dirty)), later) == (False, None))
+    old.unlink()
+    other = _artifact(store, "elsewhere/other.yaml", str(scratch / "another-tree"),
+                      "feature/9-another")
+    check("an artifact naming another tree and another branch does not count",
+          covered(str(store), age, read_tree(str(dirty))) == (False, None))
+    other.unlink()
+    elsewhere_on_main = _artifact(store, "elsewhere/main.yaml", str(scratch / "another-tree"),
+                                  "main")
+    check("⛔ nor one naming another tree on a branch no claim names, `main` here",
+          covered(str(store), age, read_tree(str(dirty))) == (False, None))
+    elsewhere_on_main.unlink()
+    for written in (f"{top_dirty}/", f"the tree at {top_dirty}."):
+        spelled = _artifact(store, "saves/spelled.yaml", written, "a branch written as prose")
+        check(f"an artifact writing the tree as {written!r} still names it",
+              covered(str(store), age, read_tree(str(dirty))) == (True, None))
+        spelled.unlink()
+    nested = _artifact(store, "elsewhere/nested.yaml", f"{top_dirty}/deeper", "x")
+    check("nor one naming a path under this tree rather than the tree",
+          covered(str(store), age, read_tree(str(dirty))) == (False, None))
+    nested.unlink()
+    malformed = _artifact(store, "saves/bad.yaml", top_dirty, "main", boundary="whenever")
+    check("nor one that fails the save form",
+          covered(str(store), age, read_tree(str(dirty))) == (False, None))
+    malformed.unlink()
+    held = save_answer(_stop(claim, "e"), settings=stated)
+    check("⛔ a clean tree with a claim checked out and no artifact blocks the stop",
+          held.get("decision") == "block" and "feature/808-a-claim" in str(held.get("reason")),
+          repr(held))
+    by_branch = _artifact(store, "saves/claim.yaml", "a tree written as prose",
+                          "feature/808-a-claim")
+    check("and an artifact naming that branch covers it",
+          save_answer(_stop(claim, "f"), settings=stated) == {})
+    by_branch.unlink()
+    check("a clean tree on no claim owes nothing", save_answer(_stop(clean, "g"),
+                                                               settings=stated) == {})
+    check("a directory in no repository owes nothing", save_answer(_stop(plain, "h"),
+                                                                   settings=stated) == {})
+    unread_tree = save_answer(_stop(broken, "i"), settings=stated)
+    check("⛔ a tree git cannot read is said as unread, never as no save owed",
+          "unread" in _said(unread_tree) and "Not \"no save owed\"" in _said(unread_tree)
+          and "decision" not in unread_tree, repr(unread_tree))
+    check("and said once per session",
+          save_answer(_stop(broken, "i"), settings=stated) == {})
+    walled = scratch / "walled"
+    walled.mkdir()
+    (walled / "inner").mkdir()
+    os.chmod(walled / "inner", 0)
+    try:
+        unwalkable = save_answer(_stop(dirty, "j"), settings=_stated(age, walled))
+    finally:
+        os.chmod(walled / "inner", 0o700)
+    check("⛔ a store that cannot be walked is said as unread, never as no save owed",
+          "unread" in _said(unwalkable) and "could not be walked" in _said(unwalkable)
+          and "decision" not in unwalkable, repr(unwalkable))
+    os.environ.pop("UNSET_808", None)
+    unset_example = _an_example("file", max_age_minutes=age, dir="$UNSET_808/artifacts")
+    unset_settings = settings_from(unset_example) if unset_example else None
+    unset = (save_answer(_stop(dirty, "k"), settings=lambda _cwd: unset_settings)
+             if unset_settings else {})
+    check("⛔ and so is a store whose address names a variable nobody set, read through the reader",
+          "unread" in _said(unset) and "UNSET_808" in _said(unset), repr(unset))
+    slow = covered(str(store), age, read_tree(str(dirty)), bound=-1)
+    check("⛔ a walk that runs past its bound is unread, never a store holding nothing",
+          slow[0] is None and "not walked within" in str(slow[1]), repr(slow))
+    os.environ["PLANTED_808"] = str(scratch)
+    stated_example = _an_example("file", max_age_minutes=age, dir="$PLANTED_808/a-planted-store")
+    from_reader = settings_from(stated_example) if stated_example else None
+    check("the reader's age and its store, its variable expanded, come through for a configuration",
+          from_reader is not None and from_reader["age"] == age
+          and from_reader["store"] == str(scratch / "a-planted-store"), repr(from_reader))
+    no_age = _an_example("file", max_age_minutes=None)
+    check("a configuration carrying a store and stating no age states no check",
+          no_age is not None and settings_from(no_age)["age"] is None)
+    no_store = _an_example("none")
+    check("⛔ under `context.artifacts.carrier: none` nothing is read and nothing is said",
+          no_store is not None and settings_from(no_store)["age"] is None
+          and save_answer(_stop(dirty, "p"), settings=lambda _cwd: settings_from(no_store))
+          == {} if no_store is not None else False)
+    import config as reader  # noqa: PLC0415
+
+    real_root = reader.hook_root
+
+    def broken_root(cwd: str | None, project_dir: str | None = None) -> str:
+        raise RuntimeError("planted")
+
+    reader.hook_root = broken_root
+    try:
+        crashed = settings_of(str(dirty))
+    finally:
+        reader.hook_root = real_root
+    check("⛔ a reader that fails is said, never read as a configuration stating no age",
+          crashed["age"] is None and "reader failed" in crashed["stop"], repr(crashed))
+    check("a configuration stating no age gets no check",
+          save_answer(_stop(dirty, "l"), settings=_stated(None, None)) == {})
+    check("⛔ and the reader names the key as unavailable, and not once an age is stated",
+          _unavailable_names_the_key(None) is True and _unavailable_names_the_key(age) is False,
+          repr((_unavailable_names_the_key(None), _unavailable_names_the_key(age))))
+    unresolved = save_answer(_stop(dirty, "m"),
+                             settings=_stated(None, None, None, " The reader refused: planted."))
+    check("⛔ a configuration that does not resolve is said once, in the reader's sentence",
+          "planted" in str(unresolved.get("systemMessage")), repr(unresolved))
+    check("an event that is not a stop is answered with nothing",
+          save_answer({**_stop(dirty, "n"), "hook_event_name": "PostToolUse"},
+                      settings=stated) == {})
+    own = outside_the_suite(Path(__file__).read_text(encoding="utf-8"))
+    check("⛔ the script writes no age of its own, outside the suite", ages_written(own) == [],
+          repr(ages_written(own)))
+    problems = check_the_carrier_still_calls_this(CARRIER.read_text(encoding="utf-8"))
+    check("the hook file registers `save_owed.py hook` on Stop, with room for its git calls",
+          not problems, "; ".join(problems))
+    out = io.StringIO()
+    hook(io.StringIO(json.dumps(_stop(dirty, "o"))), lambda payload:
+         save_answer(payload, settings=stated), out)
+    check("the hook prints one JSON answer", '"decision": "block"' in out.getvalue(),
+          out.getvalue())
+    print()
+    if failures:
+        print(f"{failures} check(s) failed.")
+        return 1
+    print("All checks held.")
+    return 0
+
+
+# ---- End of the suite. ----
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

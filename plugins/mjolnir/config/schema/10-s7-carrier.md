@@ -451,6 +451,54 @@ and a request stating no method reads it.
 included; a client or an endpoint not listed above; an address assembled at run time; a mutation
 read from a file rather than named on the call; and a create a person runs outside the session.
 
+### A change opened outside the finishing role's command, held at the call
+
+**A change is opened through the finishing role's own open command, `open_change.py`, and the same
+guard refuses a change a session opens by any other route.** A change carries the base, the head,
+the title and the body ([§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)), and a
+create composed by hand can carry anything else besides — a milestone, labels, assignees,
+reviewers, a project or a draft state — each set on one pass's reading of the moment and read by
+nothing after it. Measured on PR 834, opened with `--milestone 0.2.0` that no step called for. The
+refusal names the finishing role and its command as the route.
+
+| the call | refused where |
+|---|---|
+| the host client's own create — `gh pr create`, `gh pr new` | it stands in a command position of the call, a launcher's included, and is not a request for its help |
+| the host client's raw arm — `gh api` | its path is a repository's pulls collection and it writes, by a stated method or by a field; or it is `graphql` and a field names `createPullRequest` |
+| any client whose request is addressed to a repository's pulls collection | the request states a write: a `POST`, or a body with no read method stated; an address standing inside a body or a header is not the request's |
+
+- **The command sets nothing a step does not state.** Its grammar takes the repository, the
+  claim's branch as the head, the title, the body file, the code root, the session's opening
+  directory and the root the configuration resolves at, with the remote, and the grouping value
+  the item carries and that grouping's name; it refuses a word naming any other field. A root
+  stating no configuration leaves the title's form unread, which it says.
+- **It derives the base itself**, by the same derivation `claim.py integration-branch` prints
+  ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)), so the change is opened against the
+  branch the claim was cut from and never one typed per pass. A recorded base the derivation no
+  longer answers is refused, the base being the person's call.
+- **It holds the title and the body before it writes**: the title to the project's form
+  ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with)), and the title and body to the
+  outward check
+  ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)),
+  which the hook cannot hold on a call naming no host client. A refusal opens nothing.
+- **It reads the change back from the host**, never from the call's exit status, and never retries
+  the create: a call that failed or ran out its bound is read back by its head, and a throttled
+  read names the reset the host states. What it prints names the change, the five fields no step
+  sets, and under `unstated` each the host reads as set.
+- **The calls that open no change stay free**: a read of a change or of the collection, an edit of
+  an open change, a reopen, a comment, and a request for the client's help.
+
+No key configures it: it is procedure, as the filing and merge guards are. The finishing role's own
+open needs no allowance, since the command makes the client call inside its own process.
+
+⚠️ What it does not reach: a create through a tool other than the shell, an MCP host tool
+included; a client or an endpoint not listed above; an address assembled at run time; a mutation
+read from a file rather than named on the call; an address naming its host by neither a scheme
+nor a dotted name; a field set by a later edit of the open change, which this arm leaves free; a
+project the change is added to, which the read-back does not ask for, that reading needing a scope
+a token may not hold; and a change a person opens outside the session, on the host's interface
+included.
+
 ### A merge made outside the finishing role's command, held at the call
 
 **A change lands through the finishing role's own merge command, and the same guard refuses a

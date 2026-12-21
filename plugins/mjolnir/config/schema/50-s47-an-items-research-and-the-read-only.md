@@ -71,10 +71,11 @@ The researcher holds a shell because its slices are answered by the plugin's own
 port's reads, the specification carrier, the built check's form. ⛔ **Every shell call a researcher
 makes goes through `research.py guard`**, a `PreToolUse` hook that reads the call's agent type and
 admits only one command that reads: a git subcommand from the carrier's list, or one of the
-plugin's own scripts with a subcommand and flags the carrier lists as reading. A refused flag is
-refused in every spelling its parser accepts, an abbreviation included, and the subcommand is read
-where the script's parser reads it, after the one flag that comes before it. A git subcommand that
-writes the index, as `status`, `diff` and `describe` each can, is not on the list. A command that
+loaded plugin's own scripts with a subcommand and flags the carrier lists as reading. A refused
+flag is refused in every spelling its parser accepts, an abbreviation included, and the subcommand
+is read where the script's parser reads it, after the one flag that comes before it. A git
+subcommand that writes the index, as `status`, `diff` and `describe` each can, is not on the list.
+A command that
 chains, redirects, substitutes or expands is refused whatever it runs, so the command the hook read
 is the command that runs. The hook answers nothing for any other agent's call. It fails closed for
 a worker's or the planner's call it cannot read and open for everybody else's, because a hook that
@@ -115,6 +116,18 @@ project's configuration whatever directory the worker's shell starts in; and the
 dispatching role stands in, which is the worker's working directory and is held by
 [§ 10](13-s10-branch-model.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched). A worker can invoke the
 plugin's skills, and a skill's text reaches it with every script path already absolute.
+
+⛔ **The scripts directory is the loaded plugin's, `${CLAUDE_PLUGIN_ROOT}/scripts`, which
+`research.py decide` prints in every mode, and never an item tree's copy of it** — the planner's
+brief names it as a worker's does. The guard refuses a script run from a tree's copy as not one of
+this plugin's own scripts, and `research.py write` refuses a plan naming any other scripts
+directory. A plan already kept is read whatever directory it names, so documents kept before the
+plugin moved still hold. Two reasons hold the scripts there. The guard and every other hook run
+from the loaded plugin, so the documents are kept by the same carriers the session and the
+reviewing role read them with; a tree's newer carrier could keep a document the loaded one refuses
+or misreads. And a tree's scripts are the code under change, unreviewed and possibly mid-edit,
+which a planner holding the store's write would otherwise run. A shared checkout lagging the tree
+is met by bringing the checkout forward after each landing, not by admitting the copy.
 
 What a worker returns reaches the lead as the file a hook kept of it, one per worker
 ([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)),

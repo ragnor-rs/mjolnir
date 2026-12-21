@@ -43,12 +43,15 @@ What it implements, and the decisions that are this kind's rather than § 29's:
     carrying the wait. ⚠️ **The wait lives here and in no role**: `settle` and
     `conclusion` pause it out inside their own bound, serially, and an operation
     not asked to wait hands it back as the port's throttled failure.
-  * ⚠️ **A supersession is read only where the project states a group.** § 2
-    makes the omission of `host.runner.supersedes` a statement -- no run of this
-    project's retires another -- so this kind asks nothing where it is absent.
+  * ⚠️ **A supersession across events is read only where the project states a
+    group.** § 2 makes the omission of `host.runner.supersedes` a statement -- no
+    run of this project's retires one made for another event -- so where it is
+    absent the successor is the newest run of the same workflow for the same
+    commit *and the same event*: an event that runs a workflow again on an
+    unmoved head, a body edit or a review, answers what the older run answered.
     Where it is stated, the successor is the newest run of the same workflow for
-    the same commit, and ⛔ **a group keyed on anything else is not readable from
-    the host at all**: the concurrency expression lives in the workflow file and
+    the same commit whatever its event, and ⛔ **a group keyed on anything else is
+    not readable from the host at all**: the concurrency expression lives in the workflow file and
     the host publishes no *retired by* field. A supersession this misses reads as
     never-started rather than as green, which sends a reader to the queue instead
     of to the successor -- the wrong remedy, and not coverage.
@@ -1182,20 +1185,18 @@ def _successor_in(listed: list[config.Block], run: config.Block) -> str | None:
     """The run that retired this one, read off the commit's own listing.
 
     `_superseded_by`'s rule -- the newest run of the same workflow for the same
-    commit, ties broken on the run's id -- with the listing already in hand, so
-    no request is made for it. Asked nothing where no group is stated.
+    commit, of the same event where no group is stated, ties broken on the run's
+    id -- with the listing already in hand, so no request is made for it.
     """
-    stated = host_checks.runner(_configuration())
-    runner = stated["runner"]
-    if not stated["stated"] or not isinstance(runner, dict) or not runner.get("supersedes"):
-        return None
-    workflow, created = run.get("workflow_id"), run.get("created_at")
-    if not workflow or not isinstance(created, str):
+    grouped = _grouped()
+    workflow, created, event = run.get("workflow_id"), run.get("created_at"), run.get("event")
+    if not workflow or not isinstance(created, str) or (not grouped and not event):
         return None
     newer = [
         other for other in listed
         if other.get("workflow_id") == workflow
         and other["run"] != run["run"]
+        and (grouped or other.get("event") == event)
         and _later({"created_at": other.get("created_at"), "id": other["run"]},
                    created, run["run"])
     ]
@@ -1728,11 +1729,13 @@ def _steps(repo: str, run: str) -> int | None:
 
 
 def _superseded_by(repo: str, record: config.Block) -> str | None:
-    """The run that retired this one, where the project states a group.
+    """The run that retired this one: of the same event, or any where a group is stated.
 
-    ⚠️ Asked nothing where `host.runner.supersedes` is absent: § 2 states that
-    omission as *no run of this project's retires another*, so a lookup there
-    would be this module answering a question the project already answered.
+    ⚠️ Where `host.runner.supersedes` is absent, § 2 states that omission as *no
+    run of this project's retires one made for another event*, so only a newer
+    run of the same event is a successor, and ⛔ **a run that passed asks nothing
+    there**: a green reading sends nobody to a fix, so the lookup is spent only
+    where a retired red would cost a fix cycle (§ 29's request budget).
 
     ⛔ And the successor is the newest run of the same workflow for the same
     commit, which is the whole of what this host publishes: the concurrency
@@ -1753,9 +1756,9 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
     truthy, so it passes the blank-successor refusal one module over and the
     reading says *read the newer run* about a run nobody can open.
     """
-    stated = host_checks.runner(_configuration())
-    runner = stated["runner"]
-    if not stated["stated"] or not isinstance(runner, dict) or not runner.get("supersedes"):
+    grouped = _grouped()
+    event = record.get("event")
+    if not grouped and (record.get("conclusion") == PASSED or not event):
         return None
     commit, workflow = record.get("head_sha"), record.get("workflow_id")
     created, mine = record.get("created_at"), record.get("id")
@@ -1776,11 +1779,19 @@ def _superseded_by(repo: str, record: config.Block) -> str | None:
         if isinstance(run, dict)
         and run.get("id")
         and run.get("id") != mine
+        and (grouped or run.get("event") == event)
         and _later(run, created, mine)
     ]
     if not newer:
         return None
     return str(max(newer, key=_newest)["id"])
+
+
+def _grouped() -> bool:
+    """Whether the project states a supersession group, which widens a successor to any event."""
+    stated = host_checks.runner(_configuration())
+    runner = stated["runner"]
+    return bool(stated["stated"] and isinstance(runner, dict) and runner.get("supersedes"))
 
 
 def _newest(run: config.Block) -> tuple[str, int]:

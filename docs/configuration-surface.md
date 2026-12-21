@@ -1372,6 +1372,17 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+The age past which a save artifact no longer covers a tree's work passes the same test, at a
+different event (#808). A stop hands every hook its working directory, so the tree's state, the
+branch checked out there and the age of every artifact in the store are each read at the moment a
+session would leave work no save covers — before, a session stopped with uncommitted work or a
+held claim and the next `load` found no artifact, or one older than the tree, with nobody told. So
+[`schema § 11 → A stop that leaves work no save covers`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)
+states `context.artifacts.max_age_minutes`, again the number in a project's configuration and the
+hook carrying none. It blocks, where the window's reading only tells, because the stop is the
+moment the work is left: a block holds the session until the save is taken, where a message leaves
+taking it to whatever the session does next.
+
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something
 already reads it — the spend guard's own bar at
@@ -4858,7 +4869,21 @@ the reads before handing over steps that also covered writes and refusals. The r
   - a write records its restoration;
   - a step not run carries its reason;
   - a record of reads alone says why;
-  - the run is of the head the person is asked about.
+  - the run is of the head the person is asked about;
+  - a visual step carries its design pairs, or why no design source exists.
+- **Every address a run names is the tree's own, read from the project**, at
+  [`schema.md § 53 → The address a tree's stack answers on`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on).
+  On 2026-12-19 (#802) a tree on its third slot was handed the first slot's addresses, because the
+  carrier printed the configured ones. How a tree is placed on its ports differs per project, so
+  `try_it.addresses` asks the project through a command told the tree, as § 10's commands are,
+  rather than the toolkit assuming a slot scheme. A standing step names a service's address by a
+  placeholder, so one stated command serves every tree.
+- **A change read by eye against a design carries the frames into the check**, at
+  [`schema.md § 53 → A visual change`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#a-visual-change-and-the-design-it-is-read-against).
+  On the same run a page built from design frames was handed over with addresses and no frame. A
+  visual step is a kind of its own rather than a flag, so the carrier can hold every step the role
+  marks visual to its pairs or a stated reason. Whether a change is visual is a reading of its
+  criteria, which no carrier can take, so that reading stays the finishing role's.
 
 ## A static type check on the code mjolnir runs, stated rather than defaulted
 

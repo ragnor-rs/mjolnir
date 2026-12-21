@@ -4773,6 +4773,13 @@ class Config:
                 "No window threshold is stated (`context.window.save_at`), so no hook reads how "
                 "full a session's window is and nobody is told to save before it compacts (§ 11)."
             )
+        if (self.get("context.artifacts.carrier") == "file"
+                and self.get("context.artifacts.max_age_minutes") is None):
+            out.append(
+                "No artifact age is stated (`context.artifacts.max_age_minutes`), so no hook "
+                "reads whether a stop leaves work no save covers, and nobody is told a save is "
+                "owed when one does (§ 11)."
+            )
         if self.get("context.artifacts.carrier") == "none":
             reason = self.get("context.artifacts.absent_reason")
             out.append(
@@ -5808,8 +5815,14 @@ TRY_IT_KEY = "try_it"
 TRY_IT_TARGET = f"{TRY_IT_KEY}.target"
 TRY_IT_SERVICES = f"{TRY_IT_KEY}.services"
 TRY_IT_STEPS = f"{TRY_IT_KEY}.steps"
+TRY_IT_ADDRESSES = f"{TRY_IT_KEY}.addresses"
 TRY_IT_NONE = "none"
 TRY_IT_SERVICE_KEYS = ("name", "address")
+# Where `addresses` is stated a service carries its name alone: the command is the one
+# source of every address, read for the tree a run is in (§ 53, #802).
+TRY_IT_SERVICE_NAME_KEYS = ("name",)
+# A standing step names a service's address by this form, so its command serves every tree.
+TRY_IT_ADDRESS_PLACEHOLDER = re.compile(r"\{address:([^{}]+)\}")
 TRY_IT_STEP_KEYS = ("name", "kind", "command", "expected")
 # § 58's batch QA facet: whether a person is asked to QA landed work as a batch,
 # where landings are counted from, and what closes one.
@@ -10397,7 +10410,7 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
     """
     target = _get(data, TRY_IT_TARGET)
     if target is None or target == TRY_IT_NONE:
-        for key in (TRY_IT_SERVICES, TRY_IT_STEPS):
+        for key in (TRY_IT_SERVICES, TRY_IT_STEPS, TRY_IT_ADDRESSES):
             if _get(data, key) not in (None, []):
                 raise ConfigError(
                     key,
@@ -10471,7 +10484,27 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
             f"is {services!r}; under a target it lists each service the target stands up, "
             "with the address it answers on, so the ask says where the stack runs (§ 53).",
         )
-    _try_it_entries(services, TRY_IT_SERVICES, TRY_IT_SERVICE_KEYS, None)
+    addresses = _get(data, TRY_IT_ADDRESSES)
+    if addresses is not None and (not isinstance(addresses, str) or not addresses.strip()):
+        raise ConfigError(
+            TRY_IT_ADDRESSES,
+            f"is {addresses!r}; it is a command printing each service's name, a tab and its "
+            "address for the tree in `MJOLNIR_TREE`, or `null` where each address is read as "
+            "written (§ 53).",
+        )
+    if addresses is not None:
+        for index, service in enumerate(services):
+            if isinstance(service, dict) and "address" in service:
+                raise ConfigError(
+                    f"{TRY_IT_SERVICES}[{index}].address",
+                    f"is stated beside `{TRY_IT_ADDRESSES}`, which is the one source of every "
+                    "address, read for the tree a run is in. Take the address out (§ 53).",
+                )
+    _try_it_entries(
+        services, TRY_IT_SERVICES,
+        TRY_IT_SERVICE_KEYS if addresses is None else TRY_IT_SERVICE_NAME_KEYS, None,
+    )
+    names = {as_text(service.get("name")) for service in services if isinstance(service, dict)}
     steps = _absent_as(_get(data, TRY_IT_STEPS), [])
     if not isinstance(steps, list):
         raise ConfigError(
@@ -10481,6 +10514,16 @@ def _validate_try_it(data: Block, facts: Facts) -> None:
         )
     kinds = vocabulary(facts, f"{TRY_IT_STEPS}.kind", "a try-it step's kind")
     _try_it_entries(steps, TRY_IT_STEPS, TRY_IT_STEP_KEYS, kinds)
+    for index, stated_step in enumerate(as_blocks(steps)):
+        command = as_text(stated_step.get("command"))
+        for found in TRY_IT_ADDRESS_PLACEHOLDER.finditer(command):
+            named = found.group(1)
+            if named not in names:
+                raise ConfigError(
+                    f"{TRY_IT_STEPS}[{index}].command",
+                    f"names `{{address:{named}}}`, and no service is named {named!r}. It names "
+                    f"{', '.join(repr(one) for one in sorted(names))} (§ 53).",
+                )
 
 
 def _validate_qa_batch(data: Block) -> None:
@@ -13304,7 +13347,7 @@ def host_runner(data: Block) -> Block | None:
     ⛔ **Presence and never truthiness**, which is § 2's rule for every key here
     whose absence is itself an answer: `supersedes:` written with nothing after
     it is the same text as one somebody meant to fill in, and the omission that
-    means *no run of this project's retires another* is the key not being there.
+    means *no run retires one made for another event* is the key not being there.
     """
     block = _get(data, "host.runner")
     if block is None:
@@ -17051,6 +17094,26 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "count reads as a threshold somebody set while nothing could ever cross it.",
         )
 
+    # § 11's artifact age, a count of whole minutes. ⚠️ The boolean arm runs first, for the bar's
+    # reason above: `true` would otherwise be read as an age of one minute.
+    max_age = _get(data, "context.artifacts.max_age_minutes")
+    if isinstance(max_age, bool) or (
+            max_age is not None and (not isinstance(max_age, int) or max_age <= 0)):
+        raise ConfigError(
+            "context.artifacts.max_age_minutes",
+            f"is {max_age!r}; § 11 states it as the age, in whole minutes, past which a save "
+            "artifact no longer covers the work in a tree, and absent where no stop is read. A "
+            "value that is no positive whole number reads as an age somebody set while no "
+            "artifact could ever be inside it.",
+        )
+    if max_age is not None and _get(data, "context.artifacts.carrier") == "none":
+        raise ConfigError(
+            "context.artifacts.max_age_minutes",
+            f"is {max_age!r} under `context.artifacts.carrier: none`; § 11 reads no stop where "
+            "no store is carried, since there is nowhere a save could write, so the age reads as "
+            "a check somebody set while none can run.",
+        )
+
     # § 21. The commands that open a session elsewhere, held key by key -- and
     # every refusal here is in the permissive direction, which is the one that
     # matters: an entry a guard cannot act on is a connection nothing ever puts
@@ -17654,6 +17717,47 @@ def said_once(session: str, fact: str) -> bool:
             os.O_CREAT | os.O_EXCL | os.O_WRONLY,
             0o600,
         )
+    except FileExistsError:
+        return False
+    except OSError:
+        return True
+    os.close(claim)
+    return True
+
+
+def said_while(session: str, fact: str, holds: bool) -> bool:
+    """Whether to say `fact` to this session: once each time it comes to hold (§ 11).
+
+    ⛔ **Once per condition, never once per session**, which is what separates this from
+    `said_once`: a condition that holds, stops holding and holds again is news the second time.
+    So the claim is a marker created exclusively while `holds`, and a call where it does not hold
+    removes it -- the next time it holds is told again.
+
+    ⛔ **Every way of not knowing answers yes where it holds**, for `said_once`'s reason: an event
+    naming no session, a store that cannot be created or written. Where it does not hold the
+    answer is always no, whether or not the marker could be removed.
+
+    ⚠️ Nothing prunes it: one empty file per session per condition holding.
+    """
+    if not session.strip():
+        return holds
+    import hashlib  # noqa: PLC0415 -- deliberately not at module load, per `_yaml`
+
+    where = session_store("said-while")
+    keyed = hashlib.sha256(f"{session.strip()}\x00{fact}".encode("utf-8")).hexdigest()[:24]
+    path = os.path.join(where, f"{keyed}.holds")
+    if not holds:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        return False
+    try:
+        os.makedirs(where, exist_ok=True)
+    except OSError:
+        return True
+    try:
+        claim = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError:
         return False
     except OSError:
@@ -18501,6 +18605,41 @@ if TYPE_CHECKING:
         def get(self, path: str, default: Value = None) -> Value: ...
 
 
+def artifact_store(configuration: _Stores) -> str | None:
+    """The store `context.artifacts.dir` names, expanded and absolute, or None where none is stated.
+
+    ⛔ **The one expansion of the key** (§ 11): `run_record_store` reads it for a run's records and
+    `save_owed.py` for the artifacts a save writes. `~` and shell variables are expanded, a
+    variable the environment does not set is refused rather than left as a directory named for it,
+    and a relative value is relative to the skills root (§ 1), never to wherever the process
+    stands. Whether a run record may be written there is `run_record_store`'s question, not this.
+    """
+    stated = configuration.get(ARTIFACTS_DIR)
+    if stated is None or (isinstance(stated, str) and not stated.strip()):
+        return None
+    if not isinstance(stated, str):
+        raise ConfigError(
+            ARTIFACTS_DIR,
+            f"is {stated!r}, which is not a directory. § 11 states this key as the store's "
+            "address, and an address is written as a string.",
+        )
+    expanded = os.path.expanduser(os.path.expandvars(stated.strip()))
+    unexpanded: list[str] = _UNEXPANDED.findall(expanded)
+    if unexpanded:
+        raise ConfigError(
+            ARTIFACTS_DIR,
+            f"is {stated!r} and names {', '.join(sorted(set(unexpanded)))}, which the "
+            "environment this role runs in does not set. The role's own command expands a "
+            "variable (§ 11), so an unset one is a store with no address -- never a directory "
+            "of that name.",
+        )
+    if not os.path.isabs(expanded):
+        skills_root: object = getattr(configuration, "skills_root", None)
+        base = skills_root if isinstance(skills_root, str) and skills_root else configuration.code_root
+        expanded = os.path.join(os.path.abspath(base), expanded)
+    return os.path.normpath(os.path.abspath(expanded))
+
+
 def run_record_store(configuration: _Stores) -> str:
     """The directory a carrier writes a run's own records into, expanded and checked (§ 11).
 
@@ -18523,30 +18662,9 @@ def run_record_store(configuration: _Stores) -> str:
       step at all. The fallback is a function of the configuration alone, so every session and
       every tree of the project resolves the same directory.
     """
-    stated = configuration.get(ARTIFACTS_DIR)
-    if stated is None or (isinstance(stated, str) and not stated.strip()):
+    resolved = artifact_store(configuration)
+    if resolved is None:
         return tempfile.gettempdir()
-    if not isinstance(stated, str):
-        raise ConfigError(
-            ARTIFACTS_DIR,
-            f"is {stated!r}, which is not a directory. § 11 states this key as the store's "
-            "address, and an address is written as a string.",
-        )
-    expanded = os.path.expanduser(os.path.expandvars(stated.strip()))
-    unexpanded: list[str] = _UNEXPANDED.findall(expanded)
-    if unexpanded:
-        raise ConfigError(
-            ARTIFACTS_DIR,
-            f"is {stated!r} and names {', '.join(sorted(set(unexpanded)))}, which the "
-            "environment this role runs in does not set. The role's own command expands a "
-            "variable (§ 11), so an unset one is a store with no address -- never a directory "
-            "of that name.",
-        )
-    if not os.path.isabs(expanded):
-        skills_root: object = getattr(configuration, "skills_root", None)
-        base = skills_root if isinstance(skills_root, str) and skills_root else configuration.code_root
-        expanded = os.path.join(os.path.abspath(base), expanded)
-    resolved = os.path.normpath(os.path.abspath(expanded))
     stated_views: object = getattr(configuration, "views", None)
     views: dict[object, object] = stated_views if isinstance(stated_views, dict) else {}
     roots: list[str] = []
@@ -19045,6 +19163,29 @@ def self_test() -> int:
                 handle.write("")
             check("and so is one whose own path is a file",
                   all(said_anew("a-session", "a-subject", "an-answer") for _ in range(3)))
+            os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(directory, "a-plugin-store")
+
+            # § 11's cadence for a stop: once each time a condition comes to hold.
+            check("a condition is said when it comes to hold and not again while it holds",
+                  said_while("a-session", "a-condition", True)
+                  and not said_while("a-session", "a-condition", True))
+            check("a call where it does not hold is never said",
+                  not said_while("a-session", "a-condition", False))
+            check("and clears it, so the condition holding again is said again",
+                  said_while("a-session", "a-condition", True))
+            check("the same condition in another session is said",
+                  said_while("another-session", "a-condition", True))
+            check("an event naming no session is never silenced where it holds",
+                  all(said_while("", "a-condition", True) for _ in range(3))
+                  and not said_while("", "a-condition", False))
+            os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(blocked, "a-store")
+            check("a store that cannot be created is spoken past where the condition holds",
+                  all(said_while("a-session", "a-condition", True) for _ in range(3)))
+            os.environ["CLAUDE_PLUGIN_DATA"] = taken
+            with open(os.path.join(taken, "said-while"), "w", encoding="utf-8") as handle:
+                handle.write("")
+            check("and so is one whose own path is a file",
+                  all(said_while("a-session", "a-condition", True) for _ in range(3)))
             os.environ["CLAUDE_PLUGIN_DATA"] = os.path.join(directory, "a-plugin-store")
 
             # ⛔ The four arms driven in one session, which is the claim no
@@ -22769,6 +22910,14 @@ def self_test() -> int:
     # no `human_verification` entry loads too.
     green_refused = _refused(_with_try_it(human=False)(_a_valid_example()))
     check("⛔ a target serving only the review, beside no human_verification check, loads",
+          green_refused is None, f"refused {green_refused!r}")
+    # And the tree's addresses from the green side (#802): services named alone beside the
+    # command, and a standing step naming a service's address by the placeholder.
+    green_refused = _refused(_with_try_it(try_it_over={
+        "addresses": "make addresses", "services": [{"name": "api"}],
+        "steps": [{"name": "health", "kind": "read", "command": "curl {address:api}/health",
+                   "expected": "200"}]})(_a_valid_example()))
+    check("⛔ a target whose addresses a command reads per tree loads, its services named alone",
           green_refused is None, f"refused {green_refused!r}")
     # And § 5's `clears_at` from the green side (#748): a bar every list maps loads.
     stated_bar = copy.deepcopy(_a_valid_example())
@@ -27543,6 +27692,18 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a try-it key stated beside no target", TRY_IT_SERVICES,
          at(TRY_IT_KEY, {"target": "none",
                          "services": [{"name": "api", "address": "http://localhost"}]})),
+        ("a try-it addresses command stated beside no target", TRY_IT_ADDRESSES,
+         at(TRY_IT_KEY, {"target": "none", "addresses": "make addresses"})),
+        ("a try-it addresses command that is empty text", TRY_IT_ADDRESSES,
+         _with_try_it(try_it_over={"addresses": " ", "services": [{"name": "api"}]})),
+        ("a try-it address stated beside the addresses command",
+         f"{TRY_IT_SERVICES}[0].address",
+         _with_try_it(try_it_over={"addresses": "make addresses"})),
+        ("a try-it step naming the address of a service nobody states",
+         f"{TRY_IT_STEPS}[0].command",
+         _with_try_it(try_it_over={"steps": [
+             {"name": "health", "kind": "read", "command": "curl {address:web}/health",
+              "expected": "200"}]})),
 
         # § 54. Each arm no marker reaches. ⚠️ The base example states a checker
         # and the `done:` check reading it, so each plant breaks one half.
@@ -28863,6 +29024,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("context.window.save_at", "400k")),
         ("a window threshold nothing can cross", "context.window.save_at",
          at("context.window.save_at", 0)),
+        ("an artifact age written as a flag, which reads as one minute",
+         "context.artifacts.max_age_minutes", at("context.artifacts.max_age_minutes", True)),
+        ("an artifact age that is no whole number of minutes",
+         "context.artifacts.max_age_minutes", at("context.artifacts.max_age_minutes", 1.5)),
+        ("an artifact age no artifact can be inside", "context.artifacts.max_age_minutes",
+         at("context.artifacts.max_age_minutes", 0)),
+        ("an artifact age stated where no store is carried", "context.artifacts.max_age_minutes",
+         lambda data: at("context.artifacts", {
+             "carrier": "none", "absent_reason": "a planted reason",
+             "max_age_minutes": 60})(data)),
         # § 21's entries, and every one of these refusals is permissive too: each
         # leaves a reader reporting the guard as configured while the entry holds
         # no call, or leaves the names it would clear with nowhere to live.

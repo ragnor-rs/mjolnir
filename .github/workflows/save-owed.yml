@@ -1,0 +1,51 @@
+name: Save owed
+
+# The hook that reads, at every stop, whether the tree carries work or a claim and whether the store
+# holds a save artifact covering it within the age a project states, and blocks the stop once where
+# none does. What a gate can hold about it is every arm that needs no session of anybody's: a dirty
+# tree and a checked-out claim blocked, an artifact within the age, naming the tree or the branch,
+# leaving it silent, a stop already continued or a subagent's answered with nothing, an unreadable
+# tree or store said unread rather than clean, no age read as no check, and no age written in the
+# script.
+#
+# ⚠️ The trees and the store are the suite's own, planted per run. What stays unheld is stated
+# rather than assumed away: whether a live session shows the block is read on a live run (§ 11).
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: the suite reads the configuration examples and scratch repositories.
+permissions: {}
+
+jobs:
+  save-owed:
+    name: Save owed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each unread tree and uncovered stop, and assert what the hook says
+        run: python3 plugins/mjolnir/scripts/save_owed.py --self-test

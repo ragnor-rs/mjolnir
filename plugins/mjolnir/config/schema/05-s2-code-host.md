@@ -295,7 +295,10 @@ its own template's label, which is where the per-kind fact already lives.
 
 **Stated, the block states all three of `label`, `concurrent_jobs` and `budget_minutes`, and
 none of them is defaulted.** Each is a measurement of an account rather than a preference about it.
-`supersedes` is the one key whose omission is a statement: no run of this project's retires another.
+`supersedes` is the one key whose omission is a statement: no run of this project's retires one
+made for another event. A newer run of the same workflow for the same commit and the same event
+retires an older one whatever this key says, since an event that runs a workflow again on an
+unmoved head — a body edit, a review — answers what the older run answered.
 
 The account's capacity is on the surface because of a measurement on a project whose host account
 carries its own runners: they take **one job at a time**, and a job's budget is then spent
@@ -374,7 +377,7 @@ somewhere else entirely.
 | **green** | the run executed steps and concluded green — preconditions 3 and 4 both met | a statement about any other commit, by precondition 2 |
 | **failed** | it executed steps and did not pass: the only one of the four that reaches the change at all | ⛔ a *finding*. A run that executed a step and then lost its credential lands here too, and which of the two it is the paragraph below settles — from the log, never from the conclusion |
 | **no answer, never started** | it concluded having executed no step — cancelled in the queue, billing suspended, a runner the label never reached | a failing check. ⛔ Reported as the queue or the environment it was, naming which |
-| **no answer, superseded — read the newer run** | a newer run for the same group retired it, which a `supersedes` arranges deliberately | an outcome of the code. ⛔ The consumer is sent to the successor, never to a verdict |
+| **no answer, superseded — read the newer run** | a newer run of the same workflow, commit and event retired it, or of any event for the same group, which a `supersedes` arranges deliberately | an outcome of the code. ⛔ The consumer is sent to the successor, never to a verdict |
 
 **The four divide on whether a step ran and whether a successor exists, never on whether the
 failure was the change's.** That second question is the paragraph below's and it cuts *across*

@@ -89,6 +89,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Which way a branch's history moves, held at the call
   - A commit in the shared checkout with no claim, held at the call
   - An item created by hand, outside the filing role, held at the call
+  - A change opened outside the finishing role's command, held at the call
   - A merge made outside the finishing role's command, held at the call
   - A done check a person answers holds the merge before the ask does
   - The newest run of a body-reading gate holds the merge beside the done checks
@@ -131,6 +132,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a source establishes, and the hole a distillation reads over
   - A report names what it could not establish
   - The window a session spends, read while it fills
+  - A stop that leaves work no save covers
   - The store, and when an in-tree store is safe
 - 12. Ordering
   [15-s12-ordering.md](schema/15-s12-ordering.md)
@@ -410,6 +412,8 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 53. The running change a person's verification is handed with
   [56-s53-the-running-change-a-persons.md](schema/56-s53-the-running-change-a-persons.md)
   - What the project states
+  - The address a tree's stack answers on
+  - A visual change, and the design it is read against
   - What the finishing role does with it
   - The running change as the role found it, and a step it cannot take
   - The running change a review drives its plan against
