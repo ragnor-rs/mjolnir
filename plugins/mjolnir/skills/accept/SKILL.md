@@ -32,6 +32,11 @@ and this file states none of it again.**
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets verify deploy language carriers tracker
 ```
 
+⛔ In the same request as the reader, each a call of its own: step 2's `port.py`, and step 3's bare
+`verify.py` where the invocation names no target. None is acted on before the reader's `unavailable`
+list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
@@ -55,6 +60,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py"
 Where `read_item` is unavailable
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)) this role
 **stops**: there are no criteria to judge against.
+
+⛔ The item's `read_item`, its `read_comments` and `ledger.py path` below go in one request, each a
+call of its own
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 The comments are the port's to read, and comments that could not be read are reported unread
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#an-items-comments-and-what-an-unread-one-is)):

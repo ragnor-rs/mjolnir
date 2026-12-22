@@ -80,6 +80,10 @@ standing in the item's tree.
 
 ## 3. The item, and the condition the work is driven to
 
+⛔ `port.py`, its `read_item` and its `read_comments` go in one request, each a call of its own. An
+operation the tracker lacks answers with its stated fallback, so none of them waits on `port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 What the tracker can tell you about the item is the port's
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)):
 
@@ -139,6 +143,10 @@ first edit, and no bullet becomes a follow-up item: steps 6 and 7 hold the condi
 found beside it whole.
 
 ### The design stage, before the first edit
+
+⛔ `research.py read`, `approach.py decide` and step 6's `ledger.py path` take nothing from each
+other, so they go in one request, and each answer is acted on at its own step
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ⛔ **Four steps, in this order, on every item, and no edit before the last of them.**
 [`§ 47 → The design stage`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order) states the

@@ -895,6 +895,14 @@ whole either way. Then:
    dispatched at that level where the session falls short. A role whose level is `inherit` for
    both halves reads nothing there.
 
+**What may share the reader's request.** A reading goes in the same request as the reader, by
+[§ 11](14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request), only where
+it writes nothing and none of its arguments comes from the reader's output or names an item: the
+reader is what says which project was resolved, and one identifier is another item in another
+project. The role's file names those calls. ⛔ No answer in that request is acted on before the
+resolved project and the `unavailable` list are read, and where either stops the role the other
+answers are dropped.
+
 **Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
 ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role
 takes the fallback the port states and says in its reply which one it took.

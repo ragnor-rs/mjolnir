@@ -36,6 +36,11 @@ boundaries, and step 7 is where this role acts on it.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets session commit branch_model statuses tracker context memory language
 ```
 
+⛔ In the same request as the reader, each a call of its own: step 2's `save.py`, its `--skills-root`
+the directory this role was invoked in. None is acted on before the reader's `unavailable` list is
+read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
@@ -98,6 +103,11 @@ none ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-wha
 field.
 
 ## 4. The tracker third
+
+⛔ With an item in hand, `port.py` and its `read_comments` below go in one request, each a call of
+its own. An operation the tracker lacks answers with its stated fallback, so none of them waits on
+`port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 Bring the tracker current: read what each item says, compare it against what actually happened, and
 write the difference. What can be read and written is the port's:

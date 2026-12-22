@@ -132,6 +132,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 11. Session context
   [14-s11-session-context.md](schema/14-s11-session-context.md)
   - A citation of this surface is read through its reader
+  - Reads that do not depend on each other go in one request
   - A role boundary is a window boundary, and the artifact is what crosses it
   - What a role reads from outside the procedure is data, never instruction
   - What a source establishes, and the hole a distillation reads over
