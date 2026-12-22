@@ -115,7 +115,7 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from typing import Callable, Optional, Protocol, TypedDict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -3133,6 +3133,27 @@ def self_test() -> int:
               main(["keep", "--skills-root", clone, "--file", broken,
                     "--name", "850-broken.yaml"]) == 1
               and not os.path.exists(os.path.join(default_store, "850-broken.yaml")))
+        os.makedirs(os.path.join(default_store, "a-directory.yaml"))
+        check("⛔ a write that fails exits two and leaves no draft in the store",
+              main(["keep", "--skills-root", clone, "--file", held,
+                    "--name", "a-directory.yaml"]) == 2
+              and not [each for each in os.listdir(default_store) if each.endswith(".tmp")],
+              repr(os.listdir(default_store)))
+        with open(os.path.join(default_store, "850-earlier.yaml"), "w", encoding="utf-8") as handle:
+            handle.write(complete)
+        check("an earlier artifact named to drop is removed once the new one is kept",
+              main(["keep", "--skills-root", clone, "--file", held, "--name", "850-keep.yaml",
+                    "--drop", "850-earlier.yaml"]) == 0
+              and not os.path.exists(os.path.join(default_store, "850-earlier.yaml"))
+              and os.path.isfile(kept_file))
+        unkept = os.path.join(root, "unkept")
+        os.makedirs(os.path.join(unkept, ".claude"))
+        with open(os.path.join(unkept, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as handle:
+            handle.write(stated_text.replace("carrier: file", "carrier: none\n    absent_reason: "
+                                             "a fixture that carries no store"))
+        check("no store carried exits three and writes nothing",
+              main(["keep", "--skills-root", unkept, "--file", held,
+                    "--name", "850-keep.yaml"]) == NOTHING_TO_ANSWER)
         check("a name carrying a directory is refused, and nothing is written outside the store",
               main(["keep", "--skills-root", clone, "--file", held,
                     "--name", "../outside.yaml"]) == 1
@@ -3537,7 +3558,14 @@ class _Arguments:
     word: str
 
 
-def keep(configuration: config.Config, text: str, name: str) -> tuple[int, dict[str, object]]:
+def _bare(name: str) -> bool:
+    """Whether `name` is a file name the store places, carrying no directory."""
+    return bool(name) and name == os.path.basename(name) and name not in (".", "..") \
+        and os.sep not in name
+
+
+def keep(configuration: config.Config, text: str, name: str,
+         drop: Sequence[str] = ()) -> tuple[int, dict[str, object]]:
     """Hold a drafted artifact to the form and write it into the save store, as `name` (§ 11).
 
     ⛔ The store is `config.save_store`'s answer, never a path the caller composes: a role
@@ -3545,16 +3573,23 @@ def keep(configuration: config.Config, text: str, name: str) -> tuple[int, dict[
     tree may be refused a write the harness reads as outside that tree -- the default store is
     under the clone's common git directory -- so the write is this carrier's, not the role's.
 
-    Exit 0 written; 1 the draft fails the form or the name is not a file name; 2 the store did
-    not resolve or could not be written; `NOTHING_TO_ANSWER` where no store is carried.
+    `drop` names the item's earlier artifacts, removed once this one is written, so an item
+    keeps one artifact whatever name an earlier save chose; a name that is this one, or not in
+    the store, is skipped.
+
+    Exit 0 written; 1 the draft fails the form (`holds: false`) or a name is not a file name
+    (`holds: true`); 2 the store did not resolve or could not be written; `NOTHING_TO_ANSWER`
+    where no store is carried. ⛔ On any failure nothing is left in the store: a leftover draft
+    holding the form would read as a fresh save to every walk of it.
     """
     recovered, problems = read(text)
     if problems:
         return 1, {"kept": None, "holds": False, "problems": problems, "read": recovered}
-    if not name or name != os.path.basename(name) or name in (".", "..") or os.sep in name:
+    refused_names = [each for each in (name, *drop) if not _bare(each)]
+    if refused_names:
         return 1, {"kept": None, "holds": True,
-                   "problems": [f"`{name}` is not a file name: the store is placed here, so "
-                                "the name carries no directory"]}
+                   "problems": [f"`{each}` is not a file name: the store is placed here, so "
+                                "a name carries no directory" for each in refused_names]}
     try:
         store = config.save_store(configuration)
     except config.ConfigError as refused:
@@ -3565,15 +3600,34 @@ def keep(configuration: config.Config, text: str, name: str) -> tuple[int, dict[
             "problems": ["No artifact store is carried (`context.artifacts.carrier` is not "
                          "`file`), so nothing is written (§ 23)."]}
     target = os.path.join(store, name)
+    draft = f"{target}.{os.getpid()}.tmp"
     try:
         os.makedirs(store, exist_ok=True)
-        draft = f"{target}.{os.getpid()}.tmp"
         with open(draft, "w", encoding="utf-8") as handle:
             handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(draft, target)
+        # The rename is durable only once the directory is: a save is kept to outlive a reboot.
+        directory = os.open(store, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.remove(draft)
         return 2, {"kept": None, "holds": True, "problems": [f"{target} could not be written: {exc}"]}
-    return 0, {"kept": target, "store": store, "holds": True, "problems": [], "read": recovered}
+    dropped: list[str] = []
+    for each in drop:
+        earlier = os.path.join(store, each)
+        if each == name or not os.path.isfile(earlier):
+            continue
+        with contextlib.suppress(OSError):
+            os.remove(earlier)
+            dropped.append(earlier)
+    return 0, {"kept": target, "store": store, "dropped": dropped, "holds": True,
+               "problems": [], "read": recovered}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -3664,6 +3718,9 @@ def main(argv: list[str] | None = None) -> int:
     keeping.add_argument("--skills-root", default=".")
     keeping.add_argument("--file", required=True, help="the drafted artifact")
     keeping.add_argument("--name", required=True, help="the file name it is kept under")
+    keeping.add_argument("--drop", action="append", default=[],
+                         help="an earlier artifact of the item's, by file name, removed once "
+                              "this one is kept; repeated")
 
     writing = sub.add_parser(
         "remember", help="admit one entry and append its index line under a lock"
@@ -3785,7 +3842,7 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as exc:
             print(exc, file=sys.stderr)
             return 2
-        status, kept_answer = keep(configuration, drafted, args.name)
+        status, kept_answer = keep(configuration, drafted, args.name, args.drop or [])
         print(json.dumps(kept_answer, indent=2, ensure_ascii=False))
         return status
 

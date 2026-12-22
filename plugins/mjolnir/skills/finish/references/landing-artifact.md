@@ -24,7 +24,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets context
   [`§ 11`](../../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
   ⛔ It is written through `save.py keep --skills-root <skills-root> --file <the draft> --name
   <the file name>`, the draft written outside the tree, never by a direct write into the store:
-  from an item tree the default store is outside the tree, which the harness may refuse.
+  from an item tree the default store is outside the tree, which the harness may refuse. Each of
+  `keep`'s exits is read as the save role's step 7 reads it, and an earlier artifact of this
+  item's under another name is handed as `--drop`.
   The file is the one the store keeps for this item: an earlier save's artifact for it is replaced,
   so the item has one artifact and it says what is true now. A file another item's save wrote is
   never touched.
@@ -56,10 +58,10 @@ item: choosing one is the starting role's, from the ordering.
 ## Reading it back
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the path `keep` printed as kept>
 ```
 
 What each answer means is the bookkeeping role's step 7, cited and not restated:
 [`skills/save/` → step 7](../../save/SKILL.md#7-the-artifact-and-the-boundary-it-names). An
-artifact that does not hold is fixed and read back again before the reply, never reported as
-written. What the reply says of it is [`reply.md`](reply.md)'s.
+artifact that does not hold has its draft fixed and handed to `keep` again, then read back again
+before the reply, never reported as written. What the reply says of it is [`reply.md`](reply.md)'s.
