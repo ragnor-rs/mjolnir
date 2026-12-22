@@ -18,9 +18,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session_figures.py" read --root <the proj
 ```
 
 - **Exit 0** ⇒ the figures cover every session of the range.
-- **Exit 1** ⇒ there is no session to read. The criterion says no before figure exists, and why.
+- **Exit 1** ⇒ there is no figure: no session began in the range, or none that did could be read,
+  and then `unread` lists each. The criterion says no before figure exists, and which of the two.
 - **Exit 2** ⇒ the call was refused, and the sentence it printed says for what.
 - **Exit 4** ⇒ a transcript was not read. Its count goes beside the figure, never in it.
+- **Exit 5** ⇒ the reading stopped on an error it names. ⛔ That is no reading, never an absence of
+  sessions: the reply says so, and the criterion says the before figure was not read.
 
 **Then write the criterion**, one bullet of the acceptance condition: the figure by the name the
 command prints it under, pooled or per session; the way it has to move, and the amount where one is

@@ -4374,6 +4374,8 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
   roles, and an item neither recognises is held by nothing.
 - **Whether a before reading was taken, or its range fairly chosen.** The criterion states both, and
   nothing compares them with the command's output.
+- **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
+  again, so the reading waits on a person naming it, which the merge ask says.
 - **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
 - **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
   another machine or one whose transcript the harness has deleted.

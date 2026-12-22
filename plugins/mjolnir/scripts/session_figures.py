@@ -6,9 +6,10 @@ command and one definition give the figure an item is filed on and the figure re
 
 ⛔ **It prints numbers and nothing a transcript says.** A transcript holds prompts, replies,
 commands, paths and tool results. What leaves here is counts, sizes, times the caller stated,
-session identifiers, harness versions, and model and tool names of a known shape; any other name is
-counted under `other`. A transcript that could not be read is named by its identifier with one of
-the fixed reasons in `REASONS`, and an exception prints its type's name alone.
+session identifiers, harness versions, and the tool and model names the harness and its vendor
+publish; any other name is counted under `other`. A transcript that could not be read is named by
+its identifier with one of the fixed reasons in `REASONS`, and an exception prints its type's name
+alone.
 
 ⛔ **It counts requests, never records.** The harness writes one request as several assistant
 records, each repeating the same usage, so requests are grouped by the message's id.
@@ -17,14 +18,15 @@ records, each repeating the same usage, so requests are grouped by the message's
 
 What a figure is read over:
     a session   a main transcript of the root, or of a directory under it, whose first request is
-                stamped from `since` up to `until`. One begun earlier is counted and gives no figure
+                stamped from `since` up to `until`. One begun earlier with a request in the range is
+                counted and gives no figure
     a step      a request that calls a tool. It carries text where any of its text parts says
                 anything; the reply that ends a turn calls no tool, so it is no step
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
 
-Subagents' transcripts are counted and not read, and output tokens are not reported: the count the
-harness writes on a step is a placeholder.
+The transcripts of those sessions' subagents are counted and not read, and output tokens are not
+reported: the count the harness writes on a step is a placeholder.
 
 Usage:
     session_figures.py read --root DIR [--root DIR ...] --since TIME [--until TIME]
@@ -32,9 +34,10 @@ Usage:
                                 each `--root` a checkout of one project; a time carries its zone
     session_figures.py --self-test
 
-Exit status: 0 every transcript in range was read, 1 there is no figure to give, 2 the call was
-refused, 3 fewer sessions than `--at-least`, 4 the figures leave out a transcript that was not read
-(3 is answered over 4, and the unread are listed in both).
+Exit status: 0 every transcript in range was read, 1 there is no figure, no session of the range
+having been read, 2 the call was refused, 3 fewer sessions than `--at-least`, 4 the figures leave
+out a transcript that was not read, 5 the reading stopped on an error. 3 is answered over 1 and 4,
+and wherever a transcript was not read it is listed.
 """
 
 from __future__ import annotations
@@ -74,13 +77,24 @@ REASONS = (UNOPENED, NOT_TEXT, TORN, NO_ID, NO_TIME, NO_COUNT)
 
 SESSION_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 UNNAMED = "(a file whose name is no session identifier)"
-TOOL = re.compile(r"[A-Za-z]+")
+# The tools the harness itself ships. ⛔ Named one by one and never by a shape: a call carries the
+# name the model wrote, so a private or an invented name can have any shape these have.
+TOOLS = frozenset((
+    "Agent", "AskUserQuestion", "Bash", "BashOutput", "CronCreate", "CronDelete", "CronList",
+    "Edit", "EnterPlanMode", "EnterWorktree", "ExitPlanMode", "ExitWorktree", "Glob", "Grep",
+    "KillShell", "LS", "LSP", "ListAgents", "ListMcpResourcesTool", "Monitor", "MultiEdit",
+    "NotebookEdit", "NotebookRead", "PowerShell", "Read", "ReadMcpResourceTool", "RemoteTrigger",
+    "ReportFindings", "ScheduleWakeup", "SendMessage", "Skill", "SlashCommand",
+    "StructuredOutput", "SubagentHandback", "Task", "TaskCreate", "TaskGet", "TaskList",
+    "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch",
+    "Workflow", "Write"))
 MCP = "mcp"
-MODEL = re.compile(r"claude-(?:[a-z]+(?:-[0-9]+){1,3}|[0-9]+(?:-[0-9]+)?-[a-z]+(?:-[0-9]+)?)")
+FAMILY = "(?:fable|haiku|opus|sonnet)"
+MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 OTHER = "other"
 
-READ_ALL, NOTHING, REFUSED, TOO_FEW, SOME_UNREAD = range(5)
+READ_ALL, NOTHING, REFUSED, TOO_FEW, SOME_UNREAD, STOPPED = range(6)
 
 
 class Refused(Exception):
@@ -114,6 +128,7 @@ class Transcript:
     """What one transcript answers, in numbers, or the fixed reason it answers nothing."""
 
     session: str
+    path: Path
     cwd: str | None = None
     unread: str | None = None
     requests: list[Request] = field(default_factory=list)
@@ -140,10 +155,10 @@ def _parts(record: reader.Block) -> list[reader.Block]:
 
 
 def tool_name(name: str) -> str:
-    """The name a tool's results are counted under: its own only where it is letters alone."""
+    """The name a tool's results are counted under: its own only where the harness ships it."""
     if name.startswith("mcp__"):
         return MCP
-    return name if TOOL.fullmatch(name) else OTHER
+    return name if name in TOOLS else OTHER
 
 
 def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str]) -> str | None:
@@ -182,7 +197,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
     after `until` changes no figure. After a line that makes the transcript unread, only its
     working directory is still looked for, since that says whose transcript went unread.
     """
-    found = Transcript(session=path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED)
+    found = Transcript(path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED, path)
     requests: dict[str, Request] = {}
     calls: dict[str, str] = {}
     kept: list[dict[str, object]] = []
@@ -224,7 +239,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
     except OSError:
         found.unread = UNOPENED
     if found.unread:
-        return Transcript(session=found.session, cwd=found.cwd, unread=found.unread)
+        return Transcript(found.session, path, cwd=found.cwd, unread=found.unread)
     found.requests = list(requests.values())
     # `error` is None where the call has no result in the transcript, so nothing was sent back.
     found.results = [ToolResult(calls.get(call.tool_use_id, ""), tool_name(call.name),
@@ -244,7 +259,6 @@ class Selection:
     copies: list[Transcript] = field(default_factory=list)
     unread: list[Transcript] = field(default_factory=list)
     begun_before: int = 0
-    without_request: int = 0
     subagents: int = 0
 
 
@@ -268,9 +282,24 @@ def _candidates(roots: Sequence[str], store: str | None) -> list[Path]:
                   if one.is_dir() and one.name.startswith(prefixes))
 
 
+def _begun(path: Path, until: datetime) -> bool:
+    """Whether a subagent's transcript opens before `until`; one that says no time is counted."""
+    with contextlib.suppress(OSError, ValueError, RecursionError), path.open("rb") as handle:
+        for raw in handle:
+            loaded: object = json.loads(raw)
+            at = moment(reader.as_block(reader.as_value(loaded)).get("timestamp"))
+            if at is not None:
+                return at < until
+    return True
+
+
 def select(roots: Sequence[str], since: datetime, until: datetime,
            store: str | None = None) -> Selection:
-    """The range's sessions, each request counted in the first transcript that holds it."""
+    """The range's sessions, each request counted in the first transcript that holds it.
+
+    ⛔ A transcript with no request before `until` is in no count at all: it may be a session
+    begun since, and counting it would change what a past range prints.
+    """
     real = [os.path.realpath(root) for root in roots]
     chosen = Selection()
     opened: list[Transcript] = []
@@ -282,20 +311,17 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             one = read_one(path, until)
             if one.cwd is not None and not _under(one.cwd, real):
                 continue
-            chosen.subagents += len(list((directory / path.stem / "subagents").glob("*.jsonl")))
             if one.unread:
                 chosen.unread.append(one)
             elif one.requests:
                 opened.append(one)
-            else:
-                chosen.without_request += 1
     counted: set[str] = set()
     for one in sorted(opened, key=lambda each: (each.requests[0].at, each.session)):
         copy = one.requests[0].id in counted
         fresh = [request for request in one.requests if request.id not in counted]
         counted.update(request.id for request in fresh)
         if one.requests[0].at < since:
-            chosen.begun_before += 1
+            chosen.begun_before += any(request.at >= since for request in one.requests)
             continue
         if copy:
             new = {request.id for request in fresh}
@@ -304,6 +330,9 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             chosen.copies.append(one)
         else:
             chosen.sessions.append(one)
+    chosen.subagents = sum(
+        _begun(each, until) for one in (*chosen.sessions, *chosen.copies)
+        for each in (one.path.with_suffix("") / "subagents").glob("*.jsonl"))
     return chosen
 
 
@@ -363,7 +392,6 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
         "roots": roots, "since": since.isoformat(), "until": until.isoformat(),
         "sessions": len(chosen.sessions), "requests": len(requests),
         "sessions_begun_before": chosen.begun_before,
-        "sessions_with_no_request": chosen.without_request,
         "copies": len(chosen.copies), "subagent_transcripts_not_read": chosen.subagents,
         "first_request_window": _spread(first),
         "peak_window": _spread(peak),
@@ -416,12 +444,13 @@ def _read(args: _Arguments, now: datetime) -> int:
     if not args.at_least.isdecimal():
         raise Refused("`--at-least` is no count")
     chosen = select(args.root, since, until, args.store)
-    if not chosen.sessions and not chosen.copies and not chosen.unread:
-        print("No figure: no session of these roots began in the range.", file=sys.stderr)
-        return TOO_FEW if int(args.at_least) else NOTHING
     print(json.dumps(figures(chosen, len(args.root), since, until), indent=2))
     if len(chosen.sessions) < int(args.at_least):
         return TOO_FEW
+    if not chosen.sessions and not chosen.copies:
+        print("No figure: no session of these roots that began in the range was read.",
+              file=sys.stderr)
+        return NOTHING
     return SOME_UNREAD if chosen.unread else READ_ALL
 
 
@@ -448,7 +477,7 @@ def main(argv: Sequence[str], now: datetime | None = None) -> int:
         return REFUSED
     except Exception as error:  # noqa: BLE001 -- its text may quote the transcript
         print(f"No figure: the reading stopped on {type(error).__name__}.", file=sys.stderr)
-        return NOTHING
+        return STOPPED
 
 
 # --- the suite -----------------------------------------------------------------
@@ -613,12 +642,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           _ran(store.command())[1] == out)
     early, late = SINCE - timedelta(minutes=1), UNTIL
     store.write(_named(3), _asked("c1", 500, 0, day=early), _asked("c2", 600, 0, day=SINCE))
-    store.write(_named(4), _asked("d1", 500, 0, day=late))
     edged = _printed(_ran(store.command())[1])
     check("a session begun before `since` is counted and gives no figure",
           edged["sessions"] == 2 and edged["requests"] == 5
           and edged["sessions_begun_before"] == 1, repr(edged))
-    check("and one begun at `until` is in no figure", edged["sessions_with_no_request"] == 1)
+    out = _ran(store.command())[1]
+    store.write(_named(4), _asked("d1", 500, 0, day=late))
+    older = store.write(_named(7), _asked("g1", 500, 0, day=early), _asked("g2", 600, 0, day=late))
+    spawned = older.with_name(_named(1)) / "subagents"
+    spawned.mkdir(parents=True)
+    (spawned / "agent-9.jsonl").write_text(json.dumps(_asked("h1", 5, 0, day=late)) + "\n", "utf-8")
+    check("⛔ a session begun at `until`, an older one resumed after it, and a subagent begun after "
+          "it change nothing a past range prints", _ran(store.command())[1] == out)
     store.write(_named(5), _asked("e1", 500, 0, day=SINCE))
     check("one begun at `since` is in the range",
           _printed(_ran(store.command())[1])["sessions"] == 3)
@@ -698,15 +733,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _answered("um1", MARK, 1), _asked("m2", 120, 2, _call("um2", "Read", file_path=MARK)),
         _answered("um2", MARK, 3), _asked("m3", 130, 4, _call("um3", MARK)),
         _answered("um3", MARK, 5), _asked("m4", 130, 6, _call("um4", "mcp__" + MARK + "__do")),
-        _answered("um4", MARK, 7)]
+        _answered("um4", MARK, 7), _asked("m5", 130, 8, _call("um5", "ZqPrivateTool"),
+                                          model="claude-zqprivate-1"),
+        _answered("um5", MARK, 9)]
     marked = store.root / MARK
     store.write(_named(1), *spoken, cwd=marked)
     code, out, err = _ran(store.command())
     got = _printed(out)
-    check("on success", code == READ_ALL and MARK not in out + err and "zq" not in out + err, out)
-    check("a tool, a model and a version of no known shape are counted under `other`",
+    check("on success", code == READ_ALL and "zq" not in (out + err).lower(), out)
+    check("a tool, a model and a version nobody publishes are counted under `other`",
           set(reader.as_block(got["tool_results"])) == {"Bash", "Read", OTHER, MCP}
-          and OTHER in reader.as_block(got["requests_by_model"])
+          and reader.as_block(got["requests_by_model"])[OTHER] == 2
           and OTHER in reader.as_texts(got["harness_versions"]), out)
     store.write(MARK, *spoken, no_count, cwd=marked)
     store.write(_named(2), *spoken, '{"type": "' + MARK, cwd=marked)
@@ -733,13 +770,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         code, out, err = _ran(store.command())
     finally:
         setattr(window, "window_of", real)
-    check("on an exception, which prints its type's name", code == NOTHING and not out
+    check("on an exception, which prints its type's name and has an exit of its own",
+          code == STOPPED and not out
           and "RuntimeError" in err and "zq" not in err, f"{code} {err}")
 
     print("\nthe answers that give no figure, or not enough:")
     store = fresh()
     store.write(_named(1), _asked("z1", 100, 0, day=UNTIL))
     check("no session in the range exits 1", _ran(store.command())[0] == NOTHING)
+    torn_alone = fresh()
+    torn_alone.write(_named(1), "{ torn")
+    code, out, _err = _ran(torn_alone.command())
+    check("⛔ and so does a range whose every transcript was not read, each one listed",
+          code == NOTHING and len(reader.as_list(_printed(out)["unread"])) == 1
+          and _ran(torn_alone.command("--at-least", "1"))[0] == TOO_FEW, f"{code} {out}")
     store.write(_named(2), *_session_a())
     check("fewer sessions than asked for exits 3, with the figures",
           _ran(store.command("--at-least", "2"))[0] == TOO_FEW

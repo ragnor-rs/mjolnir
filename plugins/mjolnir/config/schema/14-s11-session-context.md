@@ -174,7 +174,10 @@ separates that from the change. A reading never names an adopting project.
 What keeps the item from reading as complete is the hold of
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
 with `--on sessions`: the finishing role writes it before the change is opened, and the starting
-role, which meets the open item again, takes the reading before any claim.
+role takes the reading before any claim. Where open and closed are the tracker's only record the
+item stays open, so the ordering offers it to that role again. ⚠️ Where the tracker keeps a status
+the item waits short of its last one and no ordering offers it, so it is read when a person names
+it to the starting role, and the merge ask says so.
 
 ### A stop that leaves work no save covers
 
