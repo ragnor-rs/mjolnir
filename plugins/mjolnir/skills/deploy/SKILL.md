@@ -27,6 +27,11 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets deploy language carriers statuses body_sections
 ```
 
+⛔ In the same request as the reader, each a call of its own: step 2's `port.py`, and
+`references/several-targets.md` where the invocation names more than one target. None is acted on
+before the reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.

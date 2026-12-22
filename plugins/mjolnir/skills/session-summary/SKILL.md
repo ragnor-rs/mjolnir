@@ -25,6 +25,10 @@ by running the shared reader:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets language
 ```
 
+⛔ In the same request as the reader, each a call of its own: section 2's `port.py`. None is acted on
+before the reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 ## 1. Who the summary is for
 
 The summary's language, register and audience are

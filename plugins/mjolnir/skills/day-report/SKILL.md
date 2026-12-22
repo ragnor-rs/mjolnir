@@ -18,6 +18,11 @@ Read the project's configuration first, by running the shared reader:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets day_log language
 ```
 
+⛔ In the same request as the reader, each a call of its own: the destination port's reading below,
+`port.py --port day_log.destination.kind`. None is acted on before the reader's `unavailable` list
+is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 It resolves `.claude/mjolnir.yaml` against the skills root, applies the defaults the surface
 marks, and refuses a configuration the surface does not allow — naming the key that is wrong.
 

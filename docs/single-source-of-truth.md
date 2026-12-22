@@ -1349,8 +1349,9 @@ covers the budget **plus** what one tree is allowed to cost.
 
 ## The rules loaded rather than checked
 
-`plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
-matched on the tool that enters a tree. It reads a table out of the
+`plugins/mjolnir/scripts/load_the_rules.py`, on two `SessionStart` hooks, one for the rules live
+everywhere and one for the tree rule, and on a `PostToolUse` hook matched on the tool that enters a
+tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -1360,6 +1361,8 @@ the parts a reply is made of below them,
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes),
 how a citation of the surface is read,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
+how independent reads are issued,
+[schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
@@ -1381,6 +1384,20 @@ One loader serves every rule, unlike the gates here, which are one script per qu
 table in a subsection, read at an event that reaches a writer before it writes, with the same
 failure mode. What is held per rule is the assertion — the self-test runs its plants once per
 anchor, and asserts that a rule it cannot read leaves the others loaded.
+
+**A context past the harness's limit does not arrive.** The harness puts one hook's context into the
+window whole up to 10,000 characters; past that it saves the text to a file and shows a preview of
+about 2,000. It was measured on 2026-12-22 on Claude Code 2.1.355 with a probe plugin: 10,000
+arrived and 10,001 did not, the count is of characters and not bytes, and two hooks of 6,000 on one
+event both arrived, so the limit is each registration's own. One registration for every rule printed
+about 12,000. In [the range measured](configuration-surface.md#how-many-calls-a-request-carries), 128
+main sessions made a request, those begun earlier and resumed in it included. Every one read the
+register table and none of the rules after it, while the self-test, asserting what the script
+prints, was green. So the opening event registers the script once per scope, and the run asserts
+that each registered call is under the limit with a long tree path in it, that each prints its own
+scope's rules from the command line on, that the scopes together carry each rule once, and that a
+carrier missing either registration is red. The limit asserts delivery and is no size budget: a
+scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
 register on every entry would re-send a rule the session has had since it opened. The matcher is
@@ -2459,13 +2476,14 @@ lease's release was registered on six events in one script and on none in the ot
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
-| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
+| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
-| `held` | the leases and the probe | **computed** | reports what is held, and what it could not establish |
+| `held` | the leases, the probe, and what each project sharing a resource states about it | **computed** | reports what is held and by which project, where two projects differ, and what it could not establish |
 
 Both hook arms answer nothing at all in a project that states no configuration, by
-[schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration).
+[schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration),
+where `release` still gives back in silence a place the session took on a shared resource elsewhere.
 A project whose configuration does not *resolve* gets a different answer: there the call proceeds
 and the guard reports that it held nothing, the reversible direction of the fail rule beside it.
 The suite plants both — an absent file, and a file that is there and is not a block of keys.
@@ -2593,6 +2611,15 @@ skipped, one concluding neutral having started nothing, one listing no job at al
 never executed, a job that executed no step, a conflicted change, a `never_guard` command, an escape
 set to a reason, and a probe answering anything but the stated word.
 
+A resource several projects share is planted over two real repositories. On the red side: a call and
+a wait in the second while the first holds the only place, a later wait and a call that never waited
+behind an earlier one, one session running one command in both, the smaller of two stated caps, and
+two processes with different `TMPDIR` and `HOME`. On the green side: the same two without
+`shared_as`, a lease past its own project's grace, and a process its project recorded and that has
+ended. Every exit event is driven from the other project, from a directory stating no configuration
+and from one whose configuration does not load. The shared directory is planted as a link, a file,
+open to others and of another user, and a damaged record is put in a store of somebody else's.
+
 Each green plant naming an exclusion reddens when that exclusion is switched off, on the assertion
 written for it: the sum, the backgrounded skip, the expiry, the subject, the record's marker, the
 refusal ordering and the unestablished-count arm, and the already-run arm's eleven — the
@@ -2645,13 +2672,19 @@ can silently disable.
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
-  session and the command, there being no call identifier on either event, so two identical
-  commands share one place and the first release gives it back. A project whose claiming commands
+  session and the command, so two identical commands share one place and the first release gives it
+  back. The harness's identifier of a call is read for one thing only, the release of a place on a
+  resource several projects share. A project whose claiming commands
   differ by their arguments is unaffected.
-- **A lease store shared by two checkouts of one project.** The store is keyed by a digest of the
-  skills root, so a second checkout of the same project at another path has its own places. That
-  is right for a resource bound to a tree and wrong for a machine-wide one, and which of the two a
-  given resource is is the project's `subject`.
+- **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
+  clones of one project, or two projects, each admit their own full number until every one of them
+  states the same `shared_as`. A name one of them spells differently counts apart in silence:
+  nothing here knows the two were meant to meet.
+- **What a shared count cannot see.** Two users of one machine count apart, and a holder with no
+  lease is unseen where no stated probe reaches the machine.
+- **A shared count between live sessions of two adopting projects.** The suite plants two real
+  repositories, separate processes with different `TMPDIR` and `HOME`, and every exit event, and
+  nothing here has run it between two projects at work.
 
 ## The host's own runs, read by one consumer
 
@@ -4493,6 +4526,9 @@ rule it serves is
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+It also holds which shell commands count as reading, for the share of lone consecutive reads: a
+command is one only where every part of it is in a list of what reads, and a redirection into a file
+ends it.
 Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.
 
 ### What this check deliberately does not hold
@@ -4504,6 +4540,9 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
   again, so the reading waits on a person naming it, which the merge ask says.
 - **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
+- **That a lone read could have been joined.** The figure counts single reads straight after
+  another, and a transcript does not say which of them needed the answer before it, so it is an
+  upper bound.
 - **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
   another machine or one whose transcript the harness has deleted.
 

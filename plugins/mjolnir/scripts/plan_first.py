@@ -36,6 +36,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,15 @@ STALE = "plan_stale"
 AUTO_PICKED = "auto-picked"
 NAMED_PICK = "named"
 PERSON_NAMES = "Take an item the person names"
+# The most options the harness's question tool takes in one question. The tool adds a free-text
+# answer of its own, which is where `PERSON_NAMES` goes once two items are offered.
+OPTIONS_MOST = 4
+RETIRES = "Retire the plan: the start goes on as if it were not recorded"
+# What a command recording an answer is filled with (§ 24).
+ANSWERED = "<when the person answered, ISO 8601 with its zone>"
+TYPED = "An item no answer here offers is taken by typing its identifier as the answer."
+UNFINISHABLE = ("No step names an item or a grouping value, so no reading can finish this plan: it "
+                "stays until the person retires or replaces it.")
 
 # The remote a claim is published to, as `claim.py take` defaults it.
 REMOTE = "origin"
@@ -208,10 +218,15 @@ Lander = Callable[[str, "Optional[datetime.datetime]"], Landing]
 
 
 class Question(TypedDict):
-    """The one question a recorded plan puts before any claim."""
+    """The one question a recorded plan puts before any claim.
+
+    `typed_enters` is how an item the person types as the answer enters the gate and the claim,
+    whether or not an option offers taking one.
+    """
 
     question: str
     options: list[Option]
+    typed_enters: str
     recommended_item: Optional[str]
     recommended_from_step: Optional[int]
     recommended_unchecked: bool
@@ -418,6 +433,14 @@ def finished_steps(steps: list[str], finished: Optional[Finished],
     return said
 
 
+def retire_option(home: str) -> Option:
+    """The answer that retires the plan: it claims nothing and records the person's word (§ 24)."""
+    save_py = str(HERE / "save.py")
+    return {"label": RETIRES, "claims": None, "recommended": False,
+            "records": f'python3 "{save_py}" retire-plan --standing-in "{home}" '
+                       f'--said "{ANSWERED}" --word "<the person\'s words>"'}
+
+
 def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  name: Optional[Namer] = None, gate: Optional[Gate] = None,
                  ungated: str = UNGATED, yielding: Sequence[str] = (),
@@ -425,8 +448,10 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                  titles: Optional[Titler] = None, key: Optional[str] = None,
                  held: Optional[tuple[str, Sequence[tuple[str, str]]]] = None,
                  values: Sequence[str] = (), released: Optional[Released] = None,
-                 ordered: Optional[Sequence[str]] = None) -> Question:
-    """The question a recorded plan puts: the plan's item, the ordering's candidate, or other work.
+                 ordered: Optional[Sequence[str]] = None,
+                 home: str = ".", unfinishable: bool = False) -> Question:
+    """The question a recorded plan puts: the plan's item, the ordering's candidate, an item the
+    person names, other work, or retiring the plan.
 
     ⛔ Nothing here decides whether the ordering's candidate serves the plan: that is the
     person's call on their own words (§ 12). ⛔ Whether a step is done is read, by `finished`: a
@@ -442,7 +467,11 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     ⛔ `held` confines the question to the grouping value the plan's current step names, where
     none of its items can be taken: a heading line, then each item with why it cannot be taken
     (titled there, and pointed at from a step naming it), and no item of the ordering or of
-    the plan is offered, and the only answers are an item the person names or other work (§ 12).
+    the plan is offered, and the only answers are an item the person names, other work, or
+    retiring the plan (§ 12).
+    ⛔ At most `OPTIONS_MOST` options: where two items are offered, taking an item the person names
+    is left to the question tool's free-text answer, and the question says so. Retiring the plan,
+    run at `home`, is never the answer left out. `unfinishable` says no reading can finish it.
     """
     import load  # noqa: PLC0415 -- the one walk of the ordering through the gate
 
@@ -493,12 +522,15 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             unchecked = unchecked or (item_unread is not None and not stopped)
     recommended = item is not None and not stopped
     options: list[Option] = []
-    if recommended and item is not None and first is not None and _bare(item) == _bare(first):
+    if item is not None and first is not None and _bare(item) == _bare(first):
+        # ⛔ One item is one answer. A stopped one is here only where a yielding label is all that
+        # holds it, so it is not said to be admitted.
         gated = f" (not gated: {first_unchecked})" if first_unchecked else ""
+        admits = "" if stopped else " the readiness list admits"
         options.append({
             "label": f"Take {naming(first)}: step {place} of the plan names it and it is the "
-                     f"ordering's first candidate the readiness list admits{gated}",
-            "claims": first, "recommended": True,
+                     f"ordering's first candidate{admits}{gated}",
+            "claims": first, "recommended": recommended,
         })
     else:
         if item is not None:
@@ -518,13 +550,16 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
                 "label": f"Take {naming(first)}, the ordering's first candidate{gated}",
                 "claims": first, "recommended": False,
             })
-    options.append({
-        "label": PERSON_NAMES, "claims": None, "recommended": False,
-    })
+    folded = len(options) + 3 > OPTIONS_MOST
+    if not folded:
+        options.append({
+            "label": PERSON_NAMES, "claims": None, "recommended": False,
+        })
     options.append({
         "label": "Do other work the plan names; nothing is claimed",
         "claims": None, "recommended": False,
     })
+    options.append(retire_option(home))
     # ⛔ Laid out in lines, the ask last and alone (§ 8, a question laid out in lines): the
     # steps are what the choice turns on, so they are shown. Each item a step names is titled
     # once: an item an option offers is titled there, and its step points at it.
@@ -543,14 +578,19 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     lines = [f"A plan stated {plan['stated']} is recorded:"]
     lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
     lines += [f"Of these, {one.split(':')[0]}." for one in done_steps]
+    if unfinishable:
+        lines.append(UNFINISHABLE)
     if held:
         # A second group, so a blank line sets it apart from the plan's (§ 8, grouped).
         lines += ["", held[0]]
         lines += [f"- {naming(one)}: {why}" for one, why in held[1]]
+    if folded:
+        lines += ["", TYPED]
     lines += ["", "Which work does this start take?"]
     return {
         "question": "\n".join(lines),
         "options": options,
+        "typed_enters": NAMED_PICK,
         "recommended_item": item if recommended else None,
         "recommended_from_step": place if recommended else None,
         "recommended_unchecked": recommended and unchecked,
@@ -718,6 +758,20 @@ def spent(steps: list[str], values: Optional[list[str]],
 def spent_values(grouping: Grouping) -> Optional[list[str]]:
     """The values `spent` reads: the grouping's, none where it keeps none, None where unread."""
     return grouping["values"] if grouping["why"] in ("read", NO_GROUPING) else None
+
+
+def names_no_work(steps: Sequence[str], values: Optional[Sequence[str]],
+                  key: Optional[str] = None) -> bool:
+    """Whether no step names an item or a grouping value, so no reading can finish the plan (§ 24).
+
+    ⛔ Over every identifier a step names, as `spent` reads them, so a plan `spent` can finish is
+    never one of these, and over the work the question titles (`named_work`, *issue 5*), so it
+    never says a step it titles names none. With the values unread (None) a step may name one, so
+    the answer is no.
+    """
+    return values is not None and not any(
+        identifiers_in(step) or named_work.occurrences(step, key)
+        or values_in(step, list(values)) for step in steps)
 
 
 def where_stated(stated_on: Optional[str], from_checkout: bool) -> str:
@@ -1226,8 +1280,8 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
     """The one question a start puts where its plan's value step was stated before a landing (§ 12).
 
     Laid out in groups, the ask last and alone (§ 8). Its answers: the plan stands, which takes
-    `take` as the start would have and records the confirmation; retire it; or an item the person
-    names. ⛔ No item of another value is offered.
+    `take` as the start would have and records the confirmation; retire the plan; or an item
+    the person names. ⛔ No item of another value is offered.
     """
     save_py = str(HERE / "save.py")
 
@@ -1261,7 +1315,6 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
         lines.append(f"Step {place} names {value}. The latest landing on `{landing['branch']}` "
                      f"is at {landing['at']}, after {moment}.")
     lines += ["", f"Does the plan stated {stated} still stand?"]
-    said = "<when the person answered, ISO 8601 with its zone>"
     return {
         "question": "\n".join(lines),
         "options": [
@@ -1269,13 +1322,11 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
                       "the plan stands",
              "claims": take, "recommended": False,
              "records": f'python3 "{save_py}" confirm-plan --standing-in "{home}" '
-                        f'--said "{said}"'},
-            {"label": "Retire it: the start goes on the ordering as if no plan were recorded",
-             "claims": None, "recommended": False,
-             "records": f'python3 "{save_py}" retire-plan --standing-in "{home}" '
-                        f'--said "{said}" --word "<the person\'s words>"'},
+                        f'--said "{ANSWERED}"'},
+            retire_option(home),
             {"label": PERSON_NAMES, "claims": None, "recommended": False},
         ],
+        "typed_enters": NAMED_PICK,
         "recommended_item": None, "recommended_from_step": None,
         "recommended_unchecked": False, "recommended_stopped": [], "named_not_offered": [],
         "finished": [], "offered_item": take, "offered_unchecked": None, "passed_over": [],
@@ -1377,6 +1428,9 @@ def _decide(
         blank["report"] = [spent_said(plan, where, all_done, name)
                            + " So the start goes on the ordering."]
         return blank
+    home = plan_home(root, found["from_checkout"])
+    unfinishable = names_no_work(plan["steps"], spent_values(grouping),
+                                 named_work.project_key(root))
     candidates, why = (orderer or read_ordering)(root)
     blank["plan"] = plan
     blank["ordering_unread"] = None if candidates is not None else why
@@ -1393,7 +1447,7 @@ def _decide(
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
                             read, named_work.project_key(root), values=values, released=shipped,
-                            ordered=candidates)
+                            ordered=candidates, home=home, unfinishable=unfinishable)
     blank["question"] = question
     confined_to: Optional[str] = None
     dropped_lines = [f"Candidate {name(one['item'])} is not offered: {one['why']}."
@@ -1434,7 +1488,8 @@ def _decide(
             takeable = admitted
         # ⛔ With no item of the value left to take, the question stays inside the value: an item
         # of a later value -- the next milestone -- is reached only by the person naming it
-        # (§ 12). Each open item of the value is named with what keeps it from being taken.
+        # or retiring the plan (§ 12). Each open item of the value is named with what keeps it from
+        # being taken.
         offered = {_bare(one) for one in candidates or []}
         for one in takeable:
             why_not[_bare(one)] = "the readiness list stopped it when the start came to claim it"
@@ -1460,7 +1515,7 @@ def _decide(
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
                                 read, named_work.project_key(root), held=(heading, items),
-                                values=values, released=shipped, ordered=candidates)
+                                values=values, released=shipped, ordered=candidates, home=home)
         confined_to = value
         blank["question"] = question
         take = takeable[0] if takeable else None
@@ -1480,7 +1535,7 @@ def _decide(
                               "takeable": takeable})
                 blank["question"] = stale_question(
                     plan, where, place, value, take, since, landed, name,
-                    plan_home(root, found["from_checkout"]), read, named_work.project_key(root))
+                    home, read, named_work.project_key(root))
                 why = (f"`stated` ({since[1]}) is not a time with its zone" if since[0] is None
                        else f"the landing went unread ({landed['why']})" if landed["why"]
                        else f"`{landed['branch']}` moved at {landed['at']}, after {since[1]}")
@@ -1507,7 +1562,7 @@ def _decide(
             f"Step {place} names {value}, and no free candidate of the ordering is in it"
             + ("" if listed is not None else f" that could be read ({listed_why})")
             + f", so the question is put. It offers no item outside {value}: a later value is "
-            "reached only by an item the person names.")
+            "reached only by an item the person names, or by retiring the plan.")
     blank["case"] = RECORDED
     blank["exit"] = ASKS
     said = [
@@ -1962,9 +2017,11 @@ def _holds_grouping_takes(decider: Full) -> bool:
 
 
 def _confined(question: Question) -> bool:
-    """The question offers nothing to claim: only an item the person names, or other work."""
+    """Nothing is offered to claim: only an item the person names, other work, or retiring."""
     return [one["label"] for one in question["options"]] == [
-        "Take an item the person names", "Do other work the plan names; nothing is claimed"]
+        "Take an item the person names", "Do other work the plan names; nothing is claimed",
+        "Retire the plan: the start goes on as if it were not recorded",
+    ] and not any(one["claims"] for one in question["options"])
 
 
 def _holds_value_confined(decider: Full) -> bool:
@@ -2095,7 +2152,7 @@ def _holds_stale(decider: StaleDecider) -> bool:
         and len(options) == 3
         and labels[0].startswith('It stands: take #12 "Read the plan first"')
         and options[0]["claims"] == "12" and "confirm-plan" in options[0].get("records", "")
-        and labels[1].startswith("Retire it") and options[1]["claims"] is None
+        and labels[1].startswith("Retire the plan") and options[1]["claims"] is None
         and "retire-plan" in options[1].get("records", "")
         and labels[2] == "Take an item the person names" and options[2]["claims"] is None
         and "#30" not in question["question"]
@@ -2290,6 +2347,122 @@ def _holds_grouped(question: HeldQuestioner) -> bool:
             and members[1].endswith(": the ordering does not offer it")
             and sum(_HELD_HEADING in line for line in lines) == 1
             and lines[-1] == "Which work does this start take?" and lines[-2] == "")
+
+
+Held = Optional[tuple[str, Sequence[tuple[str, str]]]]
+# An arm of `question_for`: the plan, the ordering's candidates, the value it is confined to.
+ArmQuestioner = Callable[[save.Plan, Optional[list[str]], Held], Question]
+
+
+def _arm_question(plan: save.Plan, candidates: Optional[list[str]], held: Held) -> Question:
+    return question_for(plan, candidates, None, _gate, held=held)
+
+
+def _retiring(question: Question) -> list[Option]:
+    """The options of a question whose command retires the plan."""
+    return [one for one in question["options"] if "retire-plan" in one.get("records", "")]
+
+
+def _holds_retire_offered(question: ArmQuestioner) -> bool:
+    """Every arm offers retiring the plan, last, within the four options the question tool takes.
+
+    Where two items are offered, taking an item the person names is left to the tool's free-text
+    answer, and the question says so; an item typed in enters as named either way.
+    """
+    held: Held = (_HELD_HEADING, [("5", "held")])
+    arms: list[tuple[save.Plan, Optional[list[str]], Held, list[str]]] = [
+        (_plan("then #12"), ["12", "5"], None, ["12"]),
+        (_plan("then #12"), ["5", "12"], None, ["12", "5"]),
+        (_plan("then #65"), ["65", "78"], None, ["65", "78"]),
+        (_plan("then #12"), None, None, ["12"]),
+        (_plan("upkeep"), ["5"], None, ["5"]),
+        (_plan("upkeep"), [], None, []),
+        (_plan("work 0.9.0", "then #12"), ["12"], held, []),
+    ]
+    for plan, candidates, confined, claims in arms:
+        got = question(plan, candidates, confined)
+        options, retiring = got["options"], _retiring(got)
+        listed = any(one["label"] == PERSON_NAMES for one in options)
+        if not (2 <= len(options) <= 4 and len(retiring) == 1 and options[-1] is retiring[0]
+                and retiring[0]["claims"] is None and not retiring[0]["recommended"]
+                and [one["claims"] for one in options if one["claims"]] == claims
+                and any("nothing is claimed" in one["label"] for one in options)
+                and listed is (len(claims) < 2)
+                and ("typing its identifier" in got["question"]) is not listed
+                and got.get("typed_enters") == NAMED_PICK):
+            return False
+    return True
+
+
+def _holds_yielding_once(question: Question) -> bool:
+    """An item a yielding label holds, named by the plan and first in the order: one answer."""
+    claimed = [one for one in question["options"] if one["claims"]]
+    return (len(claimed) == 1 and claimed[0]["claims"] == "65" and not claimed[0]["recommended"]
+            and "yields only where" in claimed[0]["label"]
+            and any(one["label"] == PERSON_NAMES for one in question["options"])
+            and len(_retiring(question)) == 1)
+
+
+def _holds_unfinishable_said(decider: Full) -> bool:
+    """A plan naming no work says no reading can finish it; one naming any, or unread, does not."""
+    cases: list[tuple[tuple[str, ...], Grouper, bool]] = [
+        (("upkeep", "then the release"), _grouping("0.2.0"), True),
+        (("upkeep",), lambda _root: {"values": [], "why": NO_GROUPING}, True),
+        (("upkeep", "then #99"), _grouping("0.2.0"), False),
+        # Named in words, as the question titles it, which `identifiers_in` does not read.
+        (("finish issue 5",), _grouping("0.2.0"), False),
+        (("work 0.2.0",), _grouping("0.2.0"), False),
+        # Two values put the general question, where one puts the confined one.
+        (("leave 0.2.0 for 0.3.0",), _grouping("0.2.0", "0.3.0"), False),
+        (("upkeep",), lambda _root: {"values": [], "why": "planted: unread"}, False),
+    ]
+    for steps, grouper, wanted in cases:
+        got = decider(_recorded(*steps), _ordering_of(["5"]), _claims({}), grouper, _members({}))
+        question = got["question"]
+        if question is None or got["exit"] != ASKS or len(_retiring(question)) != 1 \
+                or ("no reading can finish this plan" in question["question"]) is not wanted:
+            return False
+    return True
+
+
+# A start over the plan the store holds, asked from one root.
+StoreDecider = Callable[[str], Decision]
+
+
+def _store_real(root: str) -> Decision:
+    return decide(root, None, None, _ordering_of(["5"]), titles=_titles,
+                  gating=lambda _root: (None, "planted: no list read"), claims=_claims({}),
+                  grouper=_grouping("0.2.0"), members=_members({}), finished=_finished({}),
+                  released=lambda _value: None)
+
+
+def _holds_retired(decider: StoreDecider, tmp: str) -> bool:
+    """A tree shown the checkout's plan retires it there, and no later start asks about it.
+
+    The command is run as the question printed it, its two placeholders filled. Asking leaves the
+    plan's file as it was.
+    """
+    main, side = _repository(tmp)
+    save.record_plan(main, ["pause for today", "then go on with the work in flight"],
+                     PLANTED_STATED, "r")
+    located = Path(str(save.plan_path(main)))
+    before = located.read_bytes()
+    got = decider(side)
+    question = got["question"]
+    if question is None or got["exit"] != ASKS or located.read_bytes() != before:
+        return False
+    retiring = _retiring(question)
+    if len(retiring) != 1 or retiring[0]["claims"] is not None:
+        return False
+    words = shlex.split(retiring[0].get("records", ""))
+    place = words[words.index("--standing-in") + 1]
+    answered = {"--said": "2026-12-22T10:00:00+00:00", "--word": "drop that plan"}
+    filled = [answered.get(words[at - 1], word) for at, word in enumerate(words)]
+    ran = subprocess.run([sys.executable, *filled[1:]], capture_output=True, text=True, check=False)
+    after = [decider(side), decider(main)]
+    # Real paths, since git prints a resolved one where the temporary directory is a link.
+    return (os.path.realpath(place) == os.path.realpath(main) and ran.returncode == 0
+            and all(one["case"] == NO_PLAN and one["exit"] == GOES_ON for one in after))
 
 
 TitledQuestioner = Callable[[save.Plan, list[str], Finished, Titler], Question]
@@ -3160,6 +3333,81 @@ def self_test() -> int:
                  "value holds a free one is caught",
                  not _holds_unordered_pool(asks_at_once),
                  "the pool check held a start that asked with an item claimable")
+
+        def no_retire(plan: save.Plan, candidates: Optional[list[str]], held: Held) -> Question:
+            got = _arm_question(plan, candidates, held)
+            got["options"] = [one for one in got["options"]
+                              if "retire-plan" not in one.get("records", "")]
+            return got
+
+        suite.ok("a question with no answer retiring the plan is caught",
+                 not _holds_retire_offered(no_retire),
+                 "the retire check held a question whose every answer keeps the plan")
+
+        def five_options(plan: save.Plan, candidates: Optional[list[str]],
+                         held: Held) -> Question:
+            got = _arm_question(plan, candidates, held)
+            if all(one["label"] != PERSON_NAMES for one in got["options"]):
+                got["options"].insert(0, {"label": PERSON_NAMES, "claims": None,
+                                          "recommended": False})
+            return got
+
+        suite.ok("a question of five options is caught",
+                 not _holds_retire_offered(five_options),
+                 "the retire check held more options than the question tool takes")
+
+        def folds_in_silence(plan: save.Plan, candidates: Optional[list[str]],
+                             held: Held) -> Question:
+            got = _arm_question(plan, candidates, held)
+            got["question"] = "\n".join(line for line in got["question"].split("\n")
+                                        if "typing its identifier" not in line)
+            return got
+
+        suite.ok("an answer folded without the question saying so is caught",
+                 not _holds_retire_offered(folds_in_silence),
+                 "the retire check held a question that hides an answer")
+
+        def unread_as_read(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
+                           members: Members) -> Decision:
+            return _full_real(reader, orderer, claims,
+                              lambda root: {"values": grouper(root)["values"], "why": "read"},
+                              members)
+
+        suite.ok("values that went unread taken for a plan naming none is caught",
+                 not _holds_unfinishable_said(unread_as_read),
+                 "the unfinishable check held a plan whose steps may name a value")
+
+        def values_dropped(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
+                           members: Members) -> Decision:
+            def valueless(root: str) -> Grouping:
+                got = grouper(root)
+                return {"values": [], "why": got["why"]}
+            return _full_real(reader, orderer, claims, valueless, members)
+
+        suite.ok("a plan naming a grouping value said to name no work is caught",
+                 not _holds_unfinishable_said(values_dropped),
+                 "the unfinishable check held a plan a value's release finishes")
+
+        def retires_from_the_tree(root: str) -> Decision:
+            def this_tree(_found: re.Match[str]) -> str:
+                return f'--standing-in "{root}"'
+
+            got = _store_real(root)
+            for one in (got["question"] or {"options": []})["options"]:
+                if "records" in one:
+                    one["records"] = re.sub(r'--standing-in "[^"]*"', this_tree, one["records"])
+            return got
+
+        suite.ok("a retire run from the tree that only shows the plan is caught",
+                 not _holds_retired(retires_from_the_tree, os.path.join(tmp, "retired-wrong")),
+                 "the retired check held a command naming the wrong checkout")
+        suite.ok("every arm of the question offers retiring the plan within four options, and "
+                 "says where a folded answer went", _holds_retire_offered(_arm_question))
+        suite.ok("a plan naming no work says no reading can finish it; one naming an item or a "
+                 "value, or values unread, does not", _holds_unfinishable_said(_full_real))
+        suite.ok("the retire a tree is offered runs in the main checkout, asking wrote nothing, "
+                 "and the next start reads no plan",
+                 _holds_retired(_store_real, os.path.join(tmp, "retired")))
         suite.ok("a step naming the grouping takes its first free candidate, quoting the step",
                  _holds_grouping_takes(_full_real))
         suite.ok("a step whose value has no free item offers nothing outside it, naming each "
@@ -3192,6 +3440,14 @@ def self_test() -> int:
                  and yielded_by_hand["offered_item"] == "65"
                  and "yields only where" in str(yielded_by_hand["offered_unchecked"]),
                  repr([held_by_hand["offered_item"], yielded_by_hand["offered_unchecked"]]))
+        suite.ok("the plan's item offered back as the only candidate, held by a yielding label, is "
+                 "one answer, so taking an item the person names stays listed",
+                 _holds_yielding_once(question_for(_plan("then #65"), ["65"], None, _gate,
+                                                   yielding=["hands-on"])))
+        suite.ok("a question offering two answers to claim, where one item is held, is caught",
+                 not _holds_yielding_once(question_for(_plan("then #65"), ["65", "78"], None,
+                                                       _gate)),
+                 "the yielding check held two answers")
         suite.ok("the candidate offered is the first the readiness list admits, each one passed "
                  "over named with what stopped it", _holds_gated(_gated_question))
         suite.ok("a candidate offered ungated, or unread by the gate, says it was not gated",

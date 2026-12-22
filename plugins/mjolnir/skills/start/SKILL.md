@@ -32,6 +32,12 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness branch_model ordering language roots carriers
 ```
 
+⛔ In the same request as the reader, each a call of its own: `boundary.py env` and
+`qa_batch.py decide` below, and the reference of step 2 the invocation already selects,
+`nothing-named.md` or `grouping-run.md`. None is acted on before the reader's `unavailable` list is
+read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.
@@ -90,6 +96,11 @@ states the cases and the question, cited and not restated.
 
 ⛔ Read [`references/nothing-named.md`](references/nothing-named.md) when nothing is named on the
 invocation.
+
+⛔ Once the item is known, `port.py`, its `read_item` and its `read_comments` go in one request, each
+a call of its own. An operation the tracker lacks answers with its stated fallback, so none of them
+waits on `port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 What the tracker can tell you about the item is the port's:
 
@@ -164,6 +175,10 @@ ordering, which § 5 forbids. Ask the port.
 several code roots, or the code-root facet's carrier is `none`: the item's root is resolved there,
 before the checks that read a ref in its repository.
 
+⛔ The list answered, `spec_corpus.py` and `built.py decide` below go in one request and are acted on
+in the order written
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 **Then the specification copy that governs the item, after the list and before the claim** —
 [`§ 39 → The roles that read it while the work is done`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
 states who reads it, when and what each outcome means. **The version is read off the item and
@@ -228,6 +243,9 @@ claim that races and a refusal that leaves a branch behind for every later pass 
 for a grouping the project plans in, before the command is run: what it is handed is there.
 ⛔ Read [`references/assignee-map.md`](references/assignee-map.md) when the project carries a
 role-to-person map, before the command is run: which role `--assign-role` names is there.
+
+Where both conditions hold, the two are read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \

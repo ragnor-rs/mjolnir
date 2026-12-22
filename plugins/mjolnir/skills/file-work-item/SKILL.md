@@ -17,6 +17,11 @@ Read the project's configuration first, by running the shared reader:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item tracker language spec_corpus contract
 ```
 
+⛔ In the same request as the reader, each a call of its own: `port.py` and `levels.py check` below,
+and `references/priority.md` where `$ARGUMENTS` carries a priority; the request itself is still read
+after the level is. None is acted on before the reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*. The skills root
@@ -263,6 +268,9 @@ condition states an outcome where a request states a task.
 
 ⛔ Read [`references/no-checklist.md`](references/no-checklist.md) where the checklist capabilities
 are unavailable, before concluding there is no parent.
+
+⛔ `built.py decide` of 3b and `fit.py decide` of 3c go in one request, and 3b is acted on first
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 **3b. Whether the work is already built, where the project runs that step here.**
 [`§ 42`](../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)

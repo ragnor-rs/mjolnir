@@ -318,6 +318,13 @@ through --facets context (issue 850)
 
 Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
+## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+
+issue 879: the start's plan question folds *Take an item the person names* where two items are
+offered, and says so
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
@@ -331,6 +338,26 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A per-user directory shared by sessions sits at a fixed path and is checked before it is trusted
+
+issue 877: the shared lease store under /tmp/mjolnir-<uid>, made 0700 and refused by lstat where it
+is a symlink, another user's or open to others; TMPDIR is never read for it
+
+Looked up at: https://raw.githubusercontent.com/tmux/tmux/master/tmux.c
+
+## Each holder's stated limit is kept beside the holders, and a difference is named with both values
+
+issue 877: the per-project statement of cap and waits in a shared store; where Consul refuses the
+acquirer, the smallest stated cap holds here and is reported
+
+Looked up at: https://raw.githubusercontent.com/hashicorp/consul/main/api/semaphore.go
+
+## A lock file is written whole under another name, then linked to its final one
+
+issue 877: enforce.py publishing a lease, since a reader deletes a lease file it cannot parse
+
+Looked up at: https://man7.org/linux/man-pages/man2/link.2.html
 
 ## A notice about an optional setting names what silences it, and a stated setting turns it off
 
@@ -407,3 +434,10 @@ issue 857: a start refused over a rules file's ceiling names the split, taken wi
 the next start after it lands is admitted
 
 Looked up at: https://sre.google/workbook/error-budget-policy/
+
+## A document form with readers grows by an optional field before a new listed value
+
+issue 888: a built-check finding marks a bullet read only after landing with read_on; its three
+verdicts stay
+
+Looked up at: https://google.aip.dev/180

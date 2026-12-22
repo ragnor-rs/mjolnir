@@ -272,9 +272,16 @@
           {
             "type": "command",
             "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--scope", "always"],
             "timeout": 10,
             "statusMessage": "Putting the rules held by being read into the session"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--scope", "tree"],
+            "timeout": 10,
+            "statusMessage": "Putting the rule a tree holds into the session"
           },
           {
             "type": "command",
