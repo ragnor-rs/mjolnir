@@ -372,12 +372,12 @@ def stores_for(root: str, tree_dir: str | None) -> tuple[tuple[str, ...], int]:
         trees = {os.path.normpath(os.path.join(place, stated)) for place in places}
         places |= trees
         # Trees kept beside the checkout share no name with it, so no glob above reaches one.
-        refused += tuple(sorted(
+        refused += tuple(sorted({
             found for tree in trees for found in glob.glob(
                 glob.escape(day_log.store_of(tree)) + "-*")
-            if os.path.isdir(found) and found not in kept and found not in refused))
+            if os.path.isdir(found) and found not in kept and found not in refused}))
     own, unplaced = list(kept), 0
-    for store in dict.fromkeys(refused):
+    for store in refused:
         ran_in, unopened = _first_directory(store)
         if ran_in is None:
             unplaced += unopened
@@ -991,6 +991,10 @@ class Planted:
     def session(self, *records: dict[str, object], name: str = "one", where: str | None = None,
                 sidecar: str = "", version: str = TRIED_ON) -> str:
         """One stored transcript: an opening request, then these records."""
+        # A store made after a reading in the same process is otherwise not seen: which stores a
+        # project has is remembered for the length of a run.
+        day_log.working_copies.cache_clear()
+        day_log.session_stores.cache_clear()
         ran_in = where or self.root
         store = os.path.join(self.home, "projects", re.sub(r"[^A-Za-z0-9]", "-", ran_in))
         path = os.path.join(store, f"{name}.jsonl")
@@ -1324,7 +1328,7 @@ def self_test() -> int:
     def worktree(base: str) -> None:
         planted = two_of_each(base)
         _git(planted.root, "init", "-q")
-        _git(planted.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit",
+        _git(planted.root, "-c", "user.name=t", "-c", "user.email=t", "commit",
              "-q", "--allow-empty", "-m", "base")
         tree = os.path.join(planted.base, "linked")
         _git(planted.root, "worktree", "add", "-q", tree)

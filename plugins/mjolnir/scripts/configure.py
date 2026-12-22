@@ -8383,8 +8383,9 @@ def _main(argv: list[str] | None) -> int:
             print(json.dumps(wrote, indent=2, ensure_ascii=False))
             return 0 if wrote["holds"] else 1
         reading = session_start.read(root)
-        print(json.dumps({**reading, "said": session_start.lines(reading)}, indent=2,
-                         ensure_ascii=False))
+        shown: dict[str, object] = dict(reading)
+        shown["said"] = session_start.lines(reading)
+        print(json.dumps(shown, indent=2, ensure_ascii=False))
         return 0
 
     if what == "measure-always-loaded":

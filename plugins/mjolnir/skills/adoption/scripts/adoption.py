@@ -1654,23 +1654,23 @@ def self_test() -> int:
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.
-        planted = session_start.Planted(os.path.join(stage, "session-start"), root=served)
+        begun = session_start.Planted(os.path.join(stage, "session-start"), root=served)
         cfg_before = os.environ["CLAUDE_CONFIG_DIR"]
         try:
-            os.environ["CLAUDE_CONFIG_DIR"] = planted.home
+            os.environ["CLAUDE_CONFIG_DIR"] = begun.home
             shutil.copytree(os.path.join(cfg_before, "plugins"),
-                            os.path.join(planted.home, "plugins"), dirs_exist_ok=True)
-            planted.plugins("idle", "busy")
-            with open(os.path.join(planted.home, "settings.json"), encoding="utf-8") as handle:
+                            os.path.join(begun.home, "plugins"), dirs_exist_ok=True)
+            begun.plugins("idle", "busy")
+            with open(os.path.join(begun.home, "settings.json"), encoding="utf-8") as handle:
                 enabled_there = config.as_block(json_value(handle))
             config.as_block(enabled_there["enabledPlugins"])[PLUGIN_ID] = True
-            planted.put(os.path.join(planted.home, "settings.json"), enabled_there)
+            begun.put(os.path.join(begun.home, "settings.json"), enabled_there)
             argv = [served, "--carriers", carriers_file, "--no-host"]
             code, text = run(argv)
             check("a target with no stored transcript has its session start unread, still READY",
                   code == 0 and "session start             unread" in text
                   and "may be switched off" not in text)
-            planted.session(
+            begun.session(
                 *session_start.listed("Quiet Notes", "Loud Notes", plugins=("idle", "busy")),
                 session_start.called("mcp__Loud_Notes__lookup"),
                 session_start.called("Skill", skill="busy:do"), session_start.answered())
@@ -1685,8 +1685,8 @@ def self_test() -> int:
                   session_start.MARKER not in text)
             check("and no file of the target or of the harness moved",
                   session_start.every_file(stage) == before)
-            planted.session(*session_start.listed("claude.ai Dates", tool="list_events"))
-            session_start.with_calendars(planted, "a-calendar")
+            begun.session(*session_start.listed("claude.ai Dates", tool="list_events"))
+            session_start.with_calendars(begun, "a-calendar")
             _, text = run(argv)
             check("a configured calendar's connector is said and not proposed",
                   "claude.ai Dates" in text and "server:claude.ai Dates" not in text)
