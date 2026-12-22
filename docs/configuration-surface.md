@@ -1372,6 +1372,29 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+A key nobody is asked for is a reading that runs nowhere (#860). Measured over 145 main sessions
+of this repository and three adopting projects, from 2026-12-19 17:30 UTC to 2026-12-22, in tokens:
+
+| | this repository | A | B | C |
+|---|---|---|---|---|
+| average window a request was sent with | 213k | 318k | 199k | 209k |
+| share of input tokens in requests over 200k | 74 % | 87 % | 67 % | 67 % |
+| share of input tokens in requests over 400k | 9 % | 44 % | 2 % | 11 % |
+| `context.window.save_at` | 400000 | not stated | not stated | not stated |
+
+So the absent case is told where it stands. The adoption check alone would not reach it, since
+nobody runs that check in a project already adopted; a session's start is the one event every
+project passes through. The person's line is a `systemMessage`, and the session's is one sentence
+or two of `additionalContext`, against a window of about 200k tokens. Setup asks for the key and
+suggests 200000, and this repository's own 400000 was lowered to that figure: about 65 % of its
+input tokens fell between the two, where nothing was said.
+
+A suggestion fits a model's window or it is never crossed. By default a model with a 1M window is
+compacted at about 367k tokens, so a threshold of 400000 is normally reached by nothing, and one
+with a 200k window is compacted at that boundary, so 200000 is not crossed there.
+<https://code.claude.com/docs/en/model-config.md> No hook is handed the model's window, so the
+question says this rather than deriving the figure.
+
 The age past which a save artifact no longer covers a tree's work passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
 branch checked out there and the age of every artifact in the store are each read at the moment a

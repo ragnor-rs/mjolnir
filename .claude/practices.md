@@ -331,3 +331,17 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A notice about an optional setting names what silences it, and a stated setting turns it off
+
+issue 860: the once-per-session notice that no window threshold is stated names
+context.window.absent_reason as the way to decline, and a declined project is told nothing
+
+Looked up at: https://git-scm.com/docs/git-config#Documentation/git-config.txt-advice
+
+## A save threshold sits below the size at which the harness compacts, or it is never crossed
+
+issue 860: the suggested context.window.save_at of 200000 against a default compaction near 367K
+tokens on a 1M model; a project on a 200k model answers lower
+
+Looked up at: https://code.claude.com/docs/en/model-config.md

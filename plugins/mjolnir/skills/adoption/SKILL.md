@@ -61,6 +61,11 @@ Each target's `always-loaded` line is its total, a `CLAUDE.md` above the tree re
 a project whose own file states no ceiling is not ready, naming the key —
 [`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
 
+The `window threshold` line of a target with its own configuration is the number it states, the
+reason it declined one, or that it states neither —
+[`§ 11`](../../config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills).
+It changes no verdict. ⛔ The reply names each target reading *not stated*, with what is not read there.
+
 Read the report before concluding anything, and do not re-derive its figures by hand. Every number
 comes from the trees, the reader, the port or the host.
 
