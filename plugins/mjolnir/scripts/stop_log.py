@@ -89,6 +89,7 @@ REASONS: dict[str, tuple[str, ...]] = {
         "would_run_again", "would_fix", "source_marker", "open_items_section",
         "still_open_section"),
 }
+ARMS: tuple[str, ...] = tuple(REASONS)
 
 Event = dict[str, object]
 
@@ -230,6 +231,10 @@ def _append(where: Path, lines: Callable[[list[Event]], Sequence[Event]]) -> boo
         os.close(held)
 
 
+def _when(back: HandBack) -> datetime:
+    return back.at
+
+
 def fold(read: Sequence[Event]) -> list[HandBack]:
     """The hand-backs `read` holds, oldest first, each with its outcome and its verdicts."""
     kept: dict[str, HandBack] = {}
@@ -253,7 +258,7 @@ def fold(read: Sequence[Event]) -> list[HandBack]:
         elif back is not None and kind == "judged" and isinstance(event.get("right"), bool):
             back.verdicts[_text(event.get("arm"))] = (event.get("right") is True,
                                                       _text(event.get("by")))
-    return sorted(kept.values(), key=lambda one: one.at)
+    return sorted(kept.values(), key=_when)
 
 
 # --- what the hooks call -------------------------------------------------------
@@ -278,7 +283,8 @@ def record(payload: Mapping[str, object], script: str, arms: Mapping[str, Sequen
         reply = _text(payload.get("last_assistant_message"))
         digest = hashlib.sha256("\0".join((session, turn, reply)).encode("utf-8")).hexdigest()[:24]
         named = {arm if arm in REASONS else UNNAMED:
-                 [one if one in REASONS.get(arm, ()) else UNNAMED for one in dict.fromkeys(reasons)]
+                 [one if one in REASONS.get(arm, ()) else UNNAMED
+                  for one in dict.fromkeys(reasons, True)]
                  for arm, reasons in arms.items()}
         event: Event = {"event": "handed", "at": _now().isoformat(timespec="microseconds"),
                         "session": session, "turn": turn,
@@ -286,10 +292,12 @@ def record(payload: Mapping[str, object], script: str, arms: Mapping[str, Sequen
                         "script": script, "arms": named, "answer": answer}
 
         def numbered(read: list[Event]) -> list[Event]:
-            under = [one for one in fold(read) if one.id.startswith(digest + "-")]
-            latest = max(under, key=lambda one: int(one.id.rsplit("-", 1)[1]), default=None)
-            again = latest is not None and bool(set(latest.arms) & set(named))
-            return [{**event, "id": f"{digest}-{max(len(under), 1) + again}"}]
+            under = {one.id: one for one in fold(read) if one.id.startswith(digest + "-")}
+            number = max(len(under), 1)
+            latest = under.get(f"{digest}-{number}")
+            if latest is not None and set(latest.arms) & set(named):
+                number += 1
+            return [{**event, "id": f"{digest}-{number}"}]
 
         _append(where, numbered)
     except Exception:  # noqa: BLE001 -- a log is never why a stop is answered otherwise
@@ -512,10 +520,10 @@ def main(argv: list[str]) -> int:
         one.add_argument("--root", default=".")
         if name == "list":
             one.add_argument("--unjudged", action="store_true", required=True)
-            one.add_argument("--arm", choices=tuple(REASONS))
+            one.add_argument("--arm", choices=ARMS)
         if name == "judge":
             one.add_argument("--id", required=True)
-            one.add_argument("--arm", choices=tuple(REASONS), required=True)
+            one.add_argument("--arm", choices=ARMS, required=True)
             answer = one.add_mutually_exclusive_group(required=True)
             answer.add_argument("--right", action="store_true")
             answer.add_argument("--wrong", action="store_true")
@@ -549,8 +557,10 @@ def _repository(where: Path) -> str:
 def _stamped(line: str, at: datetime, **extra: object) -> str:
     """A planted transcript line, stamped as the harness stamps one."""
     loaded: object = json.loads(line)
-    return json.dumps({**(_object(loaded) or {}), **extra,
-                       "timestamp": at.isoformat(timespec="milliseconds").replace("+00:00", "Z")})
+    stamped: Event = _object(loaded) or {}
+    stamped.update(extra)
+    stamped["timestamp"] = at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    return json.dumps(stamped)
 
 
 def _bytes_under(where: Path) -> bytes:
@@ -627,7 +637,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("a call naming no arm writes nothing", len(backs_of(where)) == 3)
 
     print("\nwhat followed:")
-    at = now - timedelta(minutes=5)
+    # Whole seconds, because a transcript states its times to the millisecond and no closer.
+    at = now.replace(microsecond=0) - timedelta(minutes=5)
 
     def later(seconds: int) -> datetime:
         return at + timedelta(seconds=seconds)

@@ -894,7 +894,7 @@ def _log(payload: Mapping[str, object], arms: Mapping[str, Sequence[str]], answe
 def _forms(payload: Mapping[str, object]) -> list[str]:
     """The name of every form the reply was found on, each once: what the log keeps of a finding."""
     reply = _text(payload.get("last_assistant_message"))
-    return list(dict.fromkeys(form for form, _ in parked_forms(reply)))
+    return list(dict.fromkeys((form for form, _ in parked_forms(reply)), True))
 
 
 def findings(reply: str) -> list[str]:
@@ -3312,8 +3312,8 @@ def _log_suite(planted: Path) -> int:
     root = project("filled")
     ask(root, "l8", plain, parked)
     call: object = json.loads(e._use("u1", "Bash", {"command": "true"}))
-    after: dict[str, object] = {**_block(call),
-                                "timestamp": "2999-01-01T00:00:00.000Z"}
+    after = _block(call)
+    after["timestamp"] = "2999-01-01T00:00:00.000Z"
     lived = _transcript(where, "one-prompt", [e._prompt("a question"), json.dumps(after)])
     code = hook(io.StringIO(json.dumps({
         "last_assistant_message": CLEAN, "prompt_id": "l8", "session_id": "log", "cwd": root,
