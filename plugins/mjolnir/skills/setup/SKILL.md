@@ -24,8 +24,9 @@ the carrier**, reported by its own suite, and never a facet this role asks a per
 whole proposed configuration, and what they are asked is the handful of decisions it could not
 infer — the rule, and what makes a proposed value the person's own decision, are that section's.
 
-This role writes one file, and a second only where
-[`§ 28`](../../config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) applies. While it
+This role writes one configuration file, a second only where
+[`§ 28`](../../config/schema/31-s28-a-configured-value-a-repository-may-not.md#28-a-configured-value-a-repository-may-not-hold) applies, and
+the person's own harness settings only on their yes (step 5). While it
 asks, every reading it takes is a read. Once the file is written, it **prepares the project** the
 file describes (step 5): adopting a project changes it, and § What a project is asked states what
 is changed and on what confirmation.
@@ -234,6 +235,32 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" measure-always-loaded --ski
 Its `held`, `parts`, each `parents` file reported and not held, and any `above_target` line are
 shown with the `proposed` block, put as one question, and written on a yes through step 4's write.
 
+**What a session here starts with and never called** is read once the configuration is written, by
+[`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" session-start --skills-root <skills-root>
+```
+
+Its `said` lines are shown as they came back. With `proposals` empty, nothing is asked. Otherwise
+put **one** question that takes several answers, naming the `file` it writes and each proposal's
+names, cost and `id`, `connectors` in place of the single connectors it covers unless the person
+asks for them one by one. On the yes, pass each accepted id and no other:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" session-start --skills-root <skills-root> \
+  --switch-off "<an accepted id>" [--switch-off "<another>"]
+```
+
+- **A no writes nothing** and is not asked again in the pass.
+- **`refused`** is said as it came back: the reading moved, or the file is not one to write. Nothing
+  was written.
+- **Where the harness refuses the call**, show the `setting` and the `file` for the person to add,
+  and never write it by another route.
+- Say that a session opened from now on is what shows the effect.
+
+⛔ These names are the person's own: they go in the reply and never on the tracker or the host.
+
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 
 ```bash
@@ -285,6 +312,8 @@ the content enumerates. Beyond the shared rules, it states:
   and the burn-down items offered and whether the person said to file them;
 - **the always-loaded total**: `held`, each parent file reported, the ceiling and target proposed,
   and whether they were written;
+- **what a session starts with**: the `said` lines, which ids the person accepted, and the file
+  written, or that nothing was;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is
   one the reader accepts; which roles of the loop it maps is `carriers`' own answer, and a role a
   project did not map is a legitimate configuration, not a partial install

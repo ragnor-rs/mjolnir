@@ -73,6 +73,7 @@ try:
     import config  # noqa: E402
     import documents  # noqa: E402
     import port  # noqa: E402
+    import session_start  # noqa: E402
     import yaml  # noqa: E402
 except ModuleNotFoundError as error:  # pragma: no cover - environment, not logic
     sys.exit(f"adoption.py cannot import what it measures with: {error}")
@@ -724,6 +725,22 @@ def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     return loaded is not None and loaded.get(ALWAYS_LOADED_CEILING) is None
 
 
+def session_start_lines(project_dir: str) -> None:
+    """Print what a session of the target starts with and no stored transcript shows called.
+
+    ⛔ Reported and nothing else: it is one person's harness on one machine, so it reaches neither
+    the verdict nor the exit status, and an unread store is said on this line alone.
+    """
+    reading = session_start.read(project_dir)
+    first, *rest = session_start.lines(reading)
+    print(line("session start", first))
+    for said in rest:
+        print(line("", said))
+    if reading["proposals"]:
+        print(line("", "nothing is written from here: setup, run in that project, puts the "
+                       "question and writes what is accepted"))
+
+
 # --- the configuration, and the port over it --------------------------------
 
 
@@ -1126,6 +1143,7 @@ def main(argv: list[str]) -> int:
             print(line("tracker kind", "none passed, and the project wrote no file"))
         print(line("tracker in carriers", tracker_evidence(claude_dir)))
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
+        session_start_lines(project_dir)
 
         adapter: str | None = None
         if loaded is not None:
@@ -1633,6 +1651,50 @@ def self_test() -> int:
               code == 0 and "VERDICT                   READY" in text)
         check("and it is not reported for a missing always-loaded ceiling, which it states",
               ALWAYS_LOADED_CEILING not in text)
+
+        # What a session of the target starts with is reported beside the verdict and moves
+        # neither it nor the exit status, and nothing is written to a settings file for it.
+        planted = session_start.Planted(os.path.join(stage, "session-start"), root=served)
+        cfg_before = os.environ["CLAUDE_CONFIG_DIR"]
+        try:
+            os.environ["CLAUDE_CONFIG_DIR"] = planted.home
+            shutil.copytree(os.path.join(cfg_before, "plugins"),
+                            os.path.join(planted.home, "plugins"), dirs_exist_ok=True)
+            planted.plugins("idle", "busy")
+            with open(os.path.join(planted.home, "settings.json"), encoding="utf-8") as handle:
+                enabled_there = config.as_block(json_value(handle))
+            config.as_block(enabled_there["enabledPlugins"])[PLUGIN_ID] = True
+            planted.put(os.path.join(planted.home, "settings.json"), enabled_there)
+            argv = [served, "--carriers", carriers_file, "--no-host"]
+            code, text = run(argv)
+            check("a target with no stored transcript has its session start unread, still READY",
+                  code == 0 and "session start             unread" in text
+                  and "may be switched off" not in text)
+            planted.session(
+                *session_start.listed("Quiet Notes", "Loud Notes", plugins=("idle", "busy")),
+                session_start.called("mcp__Loud_Notes__lookup"),
+                session_start.called("Skill", skill="busy:do"), session_start.answered())
+            before = session_start.every_file(stage)
+            code, text = run(argv)
+            check("a target's uncalled server and plugin are named and the called ones are not",
+                  "plugin idle@market" in text and "server Quiet Notes" in text
+                  and "busy@market" not in text and "Loud Notes" not in text)
+            check("with the finding there it is READY and exits 0 all the same",
+                  code == 0 and "VERDICT                   READY" in text)
+            check("nothing of a call's arguments or result is printed",
+                  session_start.MARKER not in text)
+            check("and no file of the target or of the harness moved",
+                  session_start.every_file(stage) == before)
+            planted.session(*session_start.listed("claude.ai Dates", tool="list_events"))
+            session_start.with_calendars(planted, "a-calendar")
+            _, text = run(argv)
+            check("a configured calendar's connector is said and not proposed",
+                  "claude.ai Dates" in text and "server:claude.ai Dates" not in text)
+        finally:
+            os.environ["CLAUDE_CONFIG_DIR"] = cfg_before
+            with open(os.path.join(served, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(example_text)
 
         # ⛔ The same project with a ~120k-character `CLAUDE.md` and no always-loaded ceiling
         # (§ 38, the person's ruling on issue 787): not ready, naming the key. ⚠️ The count

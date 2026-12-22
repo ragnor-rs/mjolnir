@@ -61,6 +61,12 @@ Each target's `always-loaded` line is its total, a `CLAUDE.md` above the tree re
 a project whose own file states no ceiling is not ready, naming the key —
 [`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
 
+Each target's `session start` lines name the plugins and servers no stored transcript of it shows
+called, or read `unread` —
+[`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
+They move no verdict, and this role writes no setting: setup, run in that project, asks and writes.
+⛔ The names are the person's own, so they go in the reply and never on the tracker or the host.
+
 Read the report before concluding anything, and do not re-derive its figures by hand. Every number
 comes from the trees, the reader, the port or the host.
 
@@ -177,6 +183,7 @@ The shape of the reply here:
 - For each, the shortest honest statement of what is missing — unshipped roles by name, the
   adapter's work item, the configuration's absence, and the second plugin where the project states
   the value that needs it.
+- Each target's `session start` lines, beside the verdict and never as a gap in it.
 - The critical path's open items, as numbers with their titles.
 - Anything the run could not establish, stated as such and not as a gap in the toolkit, including
   which of the causes in § 4 it was, since one of them is the invocation's and the rest are a

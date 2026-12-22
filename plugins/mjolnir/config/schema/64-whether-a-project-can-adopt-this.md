@@ -75,6 +75,12 @@ Every target's always-loaded total is reported beside it, through the same count
 holds, with each `CLAUDE.md` above the tree and the units to move where the total is above a
 stated target.
 
+**What a session of the target starts with and never called is reported beside that total**, by
+[§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
+⛔ It moves no verdict and no exit status, an unread store included: it is one person's harness on
+one machine, and nothing about the project. The check writes no setting; setup, run in that
+project, does.
+
 A project's own facts and a probe of the port are kept apart. A target that has written
 no configuration can still have its port asked, through a configuration the invocation names or the
 shipped example for a kind — and ⛔ **nothing read that way is ever reported as that project's own**.
