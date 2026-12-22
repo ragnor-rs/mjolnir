@@ -382,8 +382,9 @@ takeable again rules the edge — and its assignee still holds a later take unti
 it ([below](#what-the-tracker-says-before-a-claim-is-taken)). The ask is made only over an item read in `in_flight` at the
 release: one a person closed, dropped or moved on while it was claimed is not where the claim put
 it, and is left alone. A release whose work landed asks for nothing, the item's move being the
-merge's, and so does one that keeps the ref, whose claim still stands. A landing that could not be
-read is not an unlanded one, and no step back is asked on it.
+merge's, and so does one that keeps the ref, whose claim still stands. That reading asks nothing
+about who occupies the tree: the releasing session's own lease reads live whatever landed. A
+landing that could not be read is not an unlanded one, and no step back is asked on it.
 
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an

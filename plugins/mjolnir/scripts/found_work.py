@@ -210,7 +210,8 @@ _COUNT = r"(?:an?|another|new|separate|some|one|two|three|four|five|\d+|follow[-
 # Where the noun ends its phrase, so *a card component* and *a bug fix release* name neither.
 _ENDS = (r"(?=\W*$|\s*[.,;:!?()/—–+&]|\s+(?:for|and|or|to|in|with|about|under|per|now|later|on|as|"
          r"that|which|instead|covering|so|then|first|afterwards|after|please|here|there|from|of|"
-         r"by|at|when|where|because|since|against|again|too|also|describing|saying|titled)\b)")
+         r"by|at|when|where|because|since|against|again|too|also|describing|saying|titled|upstream|"
+         r"today|tomorrow|before|once|if|is|are|was|were)\b)")
 _THEM = r"(?:it|this|that|these|those|them|both|all|everything|the\s+rest)"
 _FILE = (rf"\bfile\s+(?:{_THEM}\b|(?:the|{_COUNT})\s+\w|{_WORK}\b)")
 _MAKE = rf"\b(?:create|open|raise|log|report|submit|write\s+up)\s+(?:{_COUNT}\s+){_A_FEW}{_WORK}{_ENDS}"

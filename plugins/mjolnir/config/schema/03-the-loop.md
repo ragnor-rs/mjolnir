@@ -506,14 +506,14 @@ smallest form of it.
 what the reply named, in the same turn, under the current branch, pull request and item — or by
 asking the one question that blocks it, in this section's form and where the next section puts
 it. ⛔ Where the session's item has landed, the work was found under it and is still its: the item
-was not delivered whole, so it is reopened, taken again through the starting role, and the work is done
-there. Only a session that has neither held nor landed an item files the work as a new one and
-starts it, and no session does it with no item, claim or tree. The reply
-itself is not rewritten and no span of it is replaced: the sentence that named the work stands,
-and what comes back is what the work did. A check that asked for the parked span and its
-replacement got the cheapest compliant answer — deleting the sentence naming the parked work, with
-no work item moved. **So no rule here bounds the length of a correction**, because no correction
-here is prose; the figures are recorded beside the check that holds this.
+was not delivered whole, so it is reopened, taken again through the starting role, and the work is
+done there. Only a session that has neither held nor landed an item files the work as a new one and
+starts it, and no session does it with no item, claim or tree. The reply itself is not rewritten
+and no span of it is replaced: the sentence that named the work stands, and what comes back is what
+the work did. A check that asked for the parked span and its replacement got the cheapest compliant
+answer — deleting the sentence naming the parked work, with no work item moved. **So no rule here
+bounds the length of a correction**, because no correction here is prose; the figures are recorded
+beside the check that holds this.
 
 **There is no exception for separate work.** Work a role finds while an item is in hand, or after it
 landed in the same session, is done in that item, and before the merge where it has not landed: a
