@@ -5269,8 +5269,10 @@ def _hold_status(suite: Suite) -> None:
         # clone does not carry the work and the releasing session's own lease is fresh.
         client = Path(world) / "client"
         client.mkdir()
-        merged_request = json.dumps([{"number": 9, "state": "MERGED",
-                                      "mergedAt": "2026-12-02T00:00:00Z"}])
+        request: dict[str, object] = {"number": 9, "state": "MERGED",
+                                      "mergedAt": "2026-12-02T00:00:00Z"}
+        requests: list[object] = [request]
+        merged_request = json.dumps(requests)
         (client / "gh").write_text(f"#!/bin/sh\ncat <<'E'\n{merged_request}\nE\n")
         (client / "gh").chmod(0o755)
         this_module = sys.modules[__name__]
