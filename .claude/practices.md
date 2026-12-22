@@ -317,3 +317,17 @@ Every path passed on is absolute: save_store is the single resolver the scripts 
 through --facets context (issue 850)
 
 Looked up at: https://specifications.freedesktop.org/basedir/latest/
+
+## A person's approval of a high-impact action is enforced by the system that performs it
+
+issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
+trusting a flag the agent sets
+
+Looked up at: https://genai.owasp.org/llmrisk/llm062025-excessive-agency/
+
+## A prompt-submit event is no evidence a person typed: it also fires on turns nobody typed
+
+issue 854: found_work.py reads the person's typed prompts from the transcript's own origin marking,
+never from a UserPromptSubmit hook
+
+Looked up at: https://code.claude.com/docs/en/hooks

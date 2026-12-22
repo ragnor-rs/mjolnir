@@ -60,6 +60,10 @@ CITATION = "§ 58"
 KEY = reader.QA_BATCH_KEY
 ON_CLOSE = reader.QA_BATCH_ON_CLOSE
 TRIGGER = "qa_rejected"
+# The edge a landed item's found work is reopened on (§ Nothing is deferred), which a failed verdict
+# is too: a project ruling it alone has already said a landed item goes back rather than being
+# answered by a new one.
+REOPEN_TRIGGER = "work_added_under_a_finished_item"
 REMOTE = "origin"
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not_checked"
 VERDICTS = (PASSED, FAILED, NOT_CHECKED)
@@ -367,9 +371,11 @@ def batch_id(changes: list[reader.Block]) -> str:
             f"{reader.as_text(changes[0]['commit'])[:12]}")
 
 
-def _ruled(resolved: reader.Config) -> bool:
-    return any(entry.get("trigger") == TRIGGER
-               for entry in reader.as_blocks(resolved.get("reversals") or []))
+def _ruled(resolved: reader.Config) -> str | None:
+    """The reverse edge a failed item is stepped back on: the first of the two the project rules."""
+    ruled = {reader.as_text(entry.get("trigger") or "")
+             for entry in reader.as_blocks(resolved.get("reversals") or [])}
+    return next((one for one in (TRIGGER, REOPEN_TRIGGER) if one in ruled), None)
 
 
 def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
@@ -845,8 +851,9 @@ def record(resolved: reader.Config, tracker: Tracker, root: str,
         "reason": (
             "every verdict is on its item." if not failed else
             f"{len(failed)} item(s) failed. ⛔ Each is stepped back (`follow --step-back`) where "
-            f"`reversals` rules `{TRIGGER}`, or answered by an item filed through the filing role "
-            f"and named with `follow --filed`; a failure is never left as a remark ({CITATION})."
+            f"`reversals` rules `{TRIGGER}` or `{REOPEN_TRIGGER}`; where it rules neither, the "
+            f"person is asked to reopen it, or types the request an item is filed on, which "
+            f"`follow --filed` names. A failure is never left as a remark ({CITATION})."
         ),
     }
 
@@ -868,11 +875,12 @@ def follow(resolved: reader.Config, tracker: Tracker, root: str, item: str,
         and reader.as_block(entry["fields"]).get("batch") == owed[0]["batch"]
         for named in _listed(reader.as_text(reader.as_block(entry["fields"]).get("changes") or "")))
     if step_back:
-        outcome = tracker.revert_to(TRIGGER, item)
+        outcome = tracker.revert_to(_ruled(resolved) or TRIGGER, item)
         if not outcome.performed:
             raise BatchError(
-                f"item {item} was not stepped back: {outcome.detail} File an item for the failure "
-                f"through the filing role and name it with `follow --filed` ({CITATION})."
+                f"item {item} was not stepped back: {outcome.detail} Ask the person to reopen it "
+                f"on the tracker; an item is filed for the failure, and named with `follow "
+                f"--filed`, only on a request they typed ({CITATION})."
             )
         fields = [("changes", changes), ("did", STEPPED_BACK), ("at", _now())]
         answer: reader.Block = {"followed": True, "item": item, "did": STEPPED_BACK}
@@ -1067,8 +1075,10 @@ class _FakeTracker:
         return _Outcome(True, {"moved": True})
 
 
-def _resolved(root: str, block: reader.Block | None, ruled: bool = False) -> reader.Config:
-    """The GitHub Issues example over a scratch root, with § 58's block replaced by `block`."""
+def _resolved(root: str, block: reader.Block | None, ruled: bool = False,
+              trigger: str = TRIGGER) -> reader.Config:
+    """The GitHub Issues example over a scratch root, with § 58's block replaced by `block`, and
+    `reversals` stated as the edge on `trigger` where `ruled` or as none, never as the example's."""
     import yaml  # noqa: PLC0415 -- the suite's own fixture writer
 
     example = os.path.join(HERE, "..", "config", "examples", "github-issues.yaml")
@@ -1078,9 +1088,8 @@ def _resolved(root: str, block: reader.Block | None, ruled: bool = False) -> rea
     data.pop(KEY, None)
     if block is not None:
         data[KEY] = block
-    if ruled:
-        edge: reader.Block = {"trigger": TRIGGER, "to_role": "initial", "writer": "procedure"}
-        data["reversals"] = [*reader.as_list(data.get("reversals") or []), edge]
+    edge: reader.Block = {"trigger": trigger, "to_role": "initial", "writer": "procedure"}
+    data["reversals"] = [edge] if ruled else []
     return reader.load_text(yaml.safe_dump(data), root, check_paths=False)
 
 
@@ -1319,6 +1328,10 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         ruled = _resolved(root, block(), ruled=True)
         check_that("where the project rules the edge, the failure owes a step back",
                    reader.as_blocks(read_batch(ruled, tracker, root)["owed"])[0]["owes"] == STEP_BACK)
+        reopens = _resolved(root, block(), ruled=True, trigger=REOPEN_TRIGGER)
+        check_that("⛔ and where it rules only the edge a landed item is reopened on, the same",
+                   reader.as_blocks(read_batch(reopens, tracker, root)["owed"])[0]["owes"]
+                   == STEP_BACK and _ruled(reopens) == REOPEN_TRIGGER)
         stepped = follow(ruled, tracker, root, "4", True, None)
         check_that("⛔ the step back is asked for on its own trigger, and written beside the verdict",
                    stepped["did"] == STEPPED_BACK and tracker.reverts == [f"{TRIGGER}:4"]

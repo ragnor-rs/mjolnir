@@ -64,6 +64,12 @@ import tempfile
 from pathlib import Path
 from typing import IO, Callable, Mapping, Sequence, TypedDict
 
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import holder  # noqa: E402 -- the path is set two lines up
+
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
 # the role's: a role's carrier declares itself in its own file, and one script can be both.
@@ -100,15 +106,26 @@ _ASK_TAIL = ("— or ask the one question that blocks it, with its options and w
              "named the work stands, and what comes back is what the work did. Where the finding "
              "is wrong, one sentence naming why nothing is parked is the whole answer.")
 ASK = "Do the work in this turn, under the current branch, pull request and item " + _ASK_TAIL
-# ⛔ The route where the session holds no open item, or its item has landed (issue 736): there is
-# no current branch, pull request or item to put the work under, and the cheapest reading of the
-# held-item route was then a branch cut by hand in the shared checkout and merged against a closed
-# item, with neither the filing nor the starting role entered. So the route names the loop's own
-# way in, and nothing else.
+# ⛔ The route where the session has neither held nor landed an item (issue 736): there is no current
+# branch, pull request or item to put the work under, and the cheapest reading of the held-item
+# route was then a branch cut by hand in the shared checkout, with neither the filing nor the
+# starting role entered. So the route names the loop's own way in, and nothing else.
 ASK_NO_ITEM = ("This session holds no open item ({why}), so the work is not done here with no "
                "item, claim or tree. In this turn, file it as a new item through the filing role "
                "and start that item through the starting role, then do the work in the tree the "
                "start cuts " + _ASK_TAIL)
+# ⛔ The route where the session's item has landed (issue 854): the work was found under that item, so
+# the item was not delivered whole, and it is reopened rather than answered by a new one. Measured in
+# 12 sessions sent to the filing route above over a landed item: each filed the work and stopped.
+REOPEN_TRIGGER = "work_added_under_a_finished_item"
+ASK_LANDED = ("Item {item} landed ({why}) and this work was found under it, so the item was not "
+              "delivered whole and the work belongs to it: never to an item of its own. In this "
+              "turn, reopen item {item} -- `port.py --revert-on " + REOPEN_TRIGGER + " --argument "
+              "{item}`, or, where the port refuses because the project rules no such edge, by "
+              "asking the person to reopen it on the tracker -- add the work to its body where its "
+              "acceptance condition does not state it already, release its old claim if one still "
+              "stands, take item {item} again by its number through the starting role, and do the "
+              "work in the tree the start cuts " + _ASK_TAIL)
 DEFERRALS = ("the next reply", "a later reply", "written knowing", "next time")
 
 # The carrier that calls this script, and the event it registers for. Grammar:
@@ -946,11 +963,8 @@ def _git_branch(cwd: str, timeout: float = 10) -> str | None:
     return done.stdout.strip() or None
 
 
-# The leaf of a branch that is a claim on an item: the item's number, or a tracker's upper-case key
-# and its number, at the head of the leaf, then the slug or nothing — the shape `claim.branch_for`
-# cuts. ⚠️ Wider than `claim.item_in_branch`, which reads numbers only, so a keyed item's branch is
-# held; and no wider, so a hand-cut `chore/bump-3-deps` or a bot's `…/checkout-4` holds nothing.
-CLAIM_LEAF = re.compile(r"^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*(?:-|$)")
+# The leaf of a branch that is a claim on an item, which `holder.py` states.
+CLAIM_LEAF = holder.CLAIM_LEAF
 
 # What the hook spends in all, its goal arm included, held under the carrier's timeout with room to
 # answer: a hook the harness kills answers nothing, so the reply is held to nothing. The self-test
@@ -966,6 +980,9 @@ class Holding(TypedDict, total=False):
     """Whether the session holds an open item, read where a hand-back needs its route."""
 
     held: bool
+    landed: bool  # where nothing is held because the session's item landed
+    item: str     # the item held elsewhere, or landed
+    tree: str     # where the held item's tree is not where the session stands
     why: str      # where nothing is held: what was read that says so
     unread: str   # where held only because the landing could not be read
 
@@ -1013,12 +1030,33 @@ def _branch_landed(cwd: str, branch: str, seconds: float) -> tuple[bool | None, 
     return False, ""
 
 
+def _stood(cwd: str | None, session: str, why: str) -> Holding:
+    """What a session standing on no claim holds elsewhere or has landed, by the claims it took.
+
+    ⛔ A session that landed its item stands on the integration branch once its tree is gone, which
+    reads as a session that never held one: the record of its claims is what tells them apart
+    (issue 854). ⚠️ A record that cannot be read answers as none, with `why`.
+    """
+    try:
+        stood = holder.standing(session, [cwd or "."])
+    except Exception:  # noqa: BLE001 -- an unreadable record is no record, never a failed hook
+        stood = []
+    if not stood:
+        return {"held": False, "why": why}
+    first = stood[0]
+    if first.held:
+        return {"held": True, "item": first.item, "tree": first.tree}
+    return {"held": False, "landed": True, "item": first.item,
+            "why": f"this session took it on {first.branch}, whose tree is gone"}
+
+
 def held_item(cwd: str | None, landed: LandedReader | None = None,
-              deadline: float | None = None) -> Holding:
+              deadline: float | None = None, session: str = "") -> Holding:
     """Whether the session standing at `cwd` holds an open item. ⛔ Never raises.
 
-    Nothing is held where the branch there names no item — the shared checkout on the
-    integration branch, or a branch cut by hand — or where the item's branch has landed. A landing
+    Where the branch there names no item — the shared checkout on the integration branch, or a
+    branch cut by hand — the claims `session` took answer, by `_stood`; the session is the
+    payload's, never the environment's. Where the item's branch has landed, it is landed. A landing
     that could not be read keeps the item held, with why, so a hand-back never sends the work of
     an open change to a new item on a reading nobody took. `deadline` is the monotonic instant the
     hook's budget ends; no read starts with less than a second of it left.
@@ -1032,9 +1070,9 @@ def held_item(cwd: str | None, landed: LandedReader | None = None,
         return {"held": True, "unread": "the hook's time ran out before the branch was read"}
     branch = _git_branch(cwd or ".", timeout=min(10.0, left()))
     if not branch:
-        return {"held": False, "why": "no branch is checked out where it stands"}
+        return _stood(cwd, session, "no branch is checked out where it stands")
     if not CLAIM_LEAF.match(branch.rsplit("/", 1)[-1]):
-        return {"held": False, "why": f"it stands on {branch}, which is a claim on no item"}
+        return _stood(cwd, session, f"it stands on {branch}, which is a claim on no item")
     if left() < 1:
         return {"held": True, "unread": "the hook's time ran out before the host was read"}
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -1043,7 +1081,8 @@ def held_item(cwd: str | None, landed: LandedReader | None = None,
     found, unread = (landed or _branch_landed)(
         cwd or ".", branch, min(claim.ROUTE_TIMEOUT_SECONDS, left()))
     if found:
-        return {"held": False, "why": f"its branch {branch} has landed"}
+        return {"held": False, "landed": True, "item": holder.item_of(branch),
+                "why": f"its branch {branch} has landed"}
     if found is None and unread:
         return {"held": True, "unread": unread}
     return {"held": True}
@@ -1536,7 +1575,8 @@ def entry_answer(entry: Entry, found: list[str], payload: Mapping[str, object],
         # Told to the person, as the grammar arm tells a spent turn's findings (`told`).
         return None, f"Entry: {missing} Nothing more is asked: this turn has had its one hand-back."
     cwd = payload.get("cwd")
-    holding = held_item(cwd if isinstance(cwd, str) else None, deadline=deadline) if found else None
+    holding = held_item(cwd if isinstance(cwd, str) else None, deadline=deadline,
+                        session=session) if found else None
     return {
         "decision": "block",
         "reason": ("The turn took a claim and entered its tree, and entered no next leg "
@@ -1652,7 +1692,8 @@ def grammar_answer(found: list[str], payload: Mapping[str, object],
     out: Answer = {
         "hookSpecificOutput": {
             "hookEventName": "Stop",
-            "additionalContext": context(found, block, unguarded, held_item(where, deadline=deadline)),
+            "additionalContext": context(found, block, unguarded, held_item(
+                where, deadline=deadline, session=_text(payload.get("session_id")))),
         }
     }
     if block:
@@ -1688,16 +1729,22 @@ def told(found: list[str], handed_back: bool) -> str:
 
 
 def route(holding: Holding | None) -> str:
-    """The ask the holding reading puts: the held item's route, or a new item's (issue 736).
+    """The ask the holding reading puts: the held item's route, the landed one's (issue 854), or a
+    new item's where the session has had neither (issue 736).
 
     ⚠️ No reading at all is the held route, unchanged: every caller that has none is one standing
     on an item's own goal, and a landing that could not be read says so beside the ask.
     """
     if holding is None or holding.get("held", True):
         unread = (holding or {}).get("unread")
-        note = (f" Whether this item has landed was not read ({unread}); where it has, the "
-                "work is a new item filed and started instead." if unread else "")
+        note = (f" Whether this item has landed was not read ({unread}); where it has, the item is "
+                "reopened and taken again for this work." if unread else "")
+        elsewhere = (holding or {}).get("tree")
+        if elsewhere:
+            note += f" The item held is {(holding or {}).get('item')}, in its tree {elsewhere}."
         return ASK + note
+    if holding.get("landed"):
+        return ASK_LANDED.format(item=holding.get("item"), why=holding.get("why"))
     return ASK_NO_ITEM.format(why=holding.get("why", "nothing names one"))
 
 
@@ -2129,6 +2176,13 @@ def _on_branch(root: Path, branch: str) -> None:
         subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
 
 
+def _reopens(said: str, item: str) -> bool:
+    """Whether an ask sends the work back to `item`, reopened and taken again, and files nothing."""
+    return (f"reopen item {item}" in said and f"--revert-on {REOPEN_TRIGGER} --argument {item}" in said
+            and "starting role" in said and "filing role" not in said
+            and "as a new item" not in said)
+
+
 def _holding_suite(planted: Path) -> int:
     """Assert the route a hand-back names follows whether the session holds an open item."""
     import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
@@ -2197,6 +2251,10 @@ def _holding_suite(planted: Path) -> int:
     check("an item's branch the host records as landed holds nothing, and names the branch",
           landed.get("held") is False and "has landed" in route(landed)
           and "feature/51-eval-table" in route(landed), landed)
+    check("⛔ and its route reopens that item, and files nothing",
+          _reopens(route(landed), "51"), route(landed))
+    check("a planted route back to a new item is not read as reopening",
+          not _reopens(ASK_NO_ITEM.format(why="its branch has landed"), "51"))
     open_item = held_item(str(root), never)
     check("an item's branch not landed is held, and the ask is unchanged",
           open_item == {"held": True} and route(open_item) == ASK, open_item)
@@ -2208,6 +2266,24 @@ def _holding_suite(planted: Path) -> int:
     keyed = held_item(str(root), never)
     check("a keyed item's branch is held as well", keyed.get("held") is True, keyed)
     check("no reading at all is the held route, unchanged", route(None) == ASK, route(None))
+
+    # The claims the session took, once the tree is gone and it stands on the integration branch.
+    main = planted / "taken"
+    main.mkdir()
+    checkout, tree = holder.plant_repository(main)
+    holder.record(tree, "session-a")
+    elsewhere = held_item(str(checkout), never, session="session-a")
+    check("⛔ an item held in a tree elsewhere is held, and the ask names its tree",
+          elsewhere.get("held") is True and route(elsewhere).startswith(ASK)
+          and str(tree.resolve()) in route(elsewhere), elsewhere)
+    subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
+                   check=True, capture_output=True)
+    gone = held_item(str(checkout), never, session="session-a")
+    check("⛔ an item whose tree is gone reads landed from the integration branch, and is reopened",
+          gone.get("landed") is True and _reopens(route(gone), "7"), (gone, route(gone)))
+    other = held_item(str(checkout), never, session="session-b")
+    check("a session that took nothing keeps the new item's route",
+          route(other).startswith("This session holds no open item"), other)
 
     # The host's record itself, through a planted client: a merged request carrying the tree's
     # commit lands the branch whether that commit is its head or one behind it, and a request
@@ -2241,6 +2317,9 @@ def _holding_suite(planted: Path) -> int:
     blocked = context(["Completeness: a"], True, "", on_main)
     defers = [phrase for phrase in DEFERRALS if phrase in blocked.lower()]
     check("the new item's ask defers nothing", not defers, defers)
+    reopened = context(["Completeness: a"], True, "", gone)
+    defers = [phrase for phrase in DEFERRALS if phrase in reopened.lower()]
+    check("nor does the landed item's", not defers, defers)
     return failures
 
 
@@ -2847,6 +2926,8 @@ def self_test() -> int:
     one, and the whole ruling behind this change is that no answer here asks for
     prose.
     """
+    import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
+
     failures = 0
 
     print("Asserting each planted parking reddens:")
@@ -2917,6 +2998,26 @@ def self_test() -> int:
         print("  ok                     a payload naming no turn asks, and says it could not guard")
     else:
         print(f"  FAIL                   an unguardable payload answered wrong: {unguardable}")
+        failures += 1
+
+    # ⛔ The whole answer over a landed item, through the payload the harness hands: a repository
+    # stating a configuration, the session's tree gone, the reply naming work it does not do.
+    landed_root = Path(_goal_project(Path(planted) / "landed", "", branch="trunk"))
+    taken = Path(planted) / "landed" / "trees" / "7-x"
+    subprocess.run(["git", "-C", str(landed_root), "worktree", "add", "-q", str(taken), "-b",
+                    "feature/7-x"], check=True, capture_output=True)
+    holder.record(taken, "session-landed")
+    subprocess.run(["git", "-C", str(landed_root), "worktree", "remove", "--force", str(taken)],
+                   check=True, capture_output=True)
+    over_landed = answer({"last_assistant_message": reply, "prompt_id": "turn-landed",
+                          "session_id": "session-landed", "cwd": str(landed_root),
+                          "transcript_path": quiet})
+    handed = over_landed.get("hookSpecificOutput", {}).get("additionalContext", "")
+    if over_landed.get("decision") == "block" and _reopens(handed, "7"):
+        print("  ok                     a landed item's reply naming work not done is handed back "
+              "to reopen it")
+    else:
+        print(f"  FAIL                   a landed item was not routed to reopening: {over_landed}")
         failures += 1
 
     print("\nAsserting no answer asks for text, and none defers:")

@@ -446,12 +446,15 @@ the filing role as the route, run from the project whose tracker the item belong
 | the host client's raw arm — `gh api` | its path is a repository's issue collection and it writes, by a stated method or by a field; or it is `graphql` and a field names `createIssue` or `addProjectV2DraftIssue` |
 | any client whose request is addressed to a create endpoint — a repository's issue collection, Jira's `rest/api/<n>/issue` or `issue/bulk`, Trello's `1/cards` | the request states a write: a `POST`, or a body with no read method stated; an address standing inside a body or a header is not the request's |
 
-⛔ **The filing role's own create is never refused, and needs no allowance to be**: the port makes
-its client call inside its own process, so the hook sees `port.py --invoke create_item` and never
-the call that writes. ⛔ **What that create still holds is the grouping**: the port refuses a filing
+⛔ **The filing role's own create is not refused by this guard, and needs no allowance from it**: the
+port makes its client call inside its own process, so the hook sees `port.py --invoke create_item`
+and never the call that writes. ⛔ **What that create still holds is the port's own two refusals.**
+One is the grouping: the port refuses a filing
 naming no milestone where every grouping the project carries is one and the tracker places it at
 creation, so a create made through the port from outside the filing role cannot leave an item in
-no grouping either ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). ⚠️ **An address is a create only where the call states a write**, the
+no grouping either ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). The
+other is the item in hand: work found under an item the session holds or has landed is not filed as
+another ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)). ⚠️ **An address is a create only where the call states a write**, the
 opposite default from the merge arm's: reading an issue collection is a call a role makes often,
 and a request stating no method reads it.
 

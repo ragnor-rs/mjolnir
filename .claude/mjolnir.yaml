@@ -412,6 +412,9 @@ host:
     - workflow: "Named work"
       mirrors: "python3 plugins/mjolnir/scripts/named_work.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Found work"
+      mirrors: "python3 plugins/mjolnir/scripts/found_work.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Role levels"
       mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -608,13 +611,12 @@ statuses:
   # which no merge reaches (§ 4 → An item answered with no change).
   - { name: "closed", role: terminal, writers: [{ writer: automation, rest: true }, { writer: procedure, empty: true }] }
 
-# § 32. No reverse edge is ruled here, and the honest reason is that the one case this
-# repository has is answered a different way: an item whose unmet bullet turns up after it
-# closed is reopened and edited by hand, and this project's two statuses give a reverse move
-# nowhere to go that a reopen does not already reach. ⚠️ So `[]` — and ⛔ that is this
-# project's answer about itself and never a statement about the trigger set, whose own
-# criterion § 32 states and this comment does not restate.
-reversals: []
+# § 32. One edge: an item found undelivered after it landed is reopened, and the work found is done
+# under it (§ Nothing is deferred). `initial` is the one status here a closed item can go back to,
+# and the starting role takes it again from there. The other triggers are left unruled: with two
+# statuses, a claim given up and a rejected acceptance move an item nowhere this edge does not.
+reversals:
+  - { trigger: work_added_under_a_finished_item, to_role: initial, writer: procedure }
 
 # § 33. This repository deploys nothing. What it ships is a plugin served out of a directory
 # source, so a merge to the integration branch is the whole of how a change reaches whoever runs

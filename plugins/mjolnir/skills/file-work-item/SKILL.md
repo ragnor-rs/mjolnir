@@ -62,6 +62,13 @@ finding, a defect met while an item is in hand. That work is done in the change 
 [§ Nothing is deferred](../../config/schema/03-the-loop.md#nothing-is-deferred), and this role is not entered
 for it.
 
+⛔ **While this session holds an item, or after it landed one, the request is words the person typed
+as a prompt**, by
+[§ Nothing is deferred](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item): a pick
+from an option is not one, and the port refuses the create without it. Every question this role puts
+then quotes those words in its text, in quotation marks, and section 5 passes them. Where there are
+none, this role is not entered and the work is done under that item.
+
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.
 
@@ -376,6 +383,9 @@ refused by name is corrected before the create is asked for again, nothing havin
 **The grouping § 0 resolved goes in the same call**, where
 [`references/grouping.md`](references/grouping.md) places it: the port refuses a create naming no
 milestone where every grouping the project carries is one.
+**Where section 0 has the request be the person's typed words, they go in it too**, as
+`--asked '<the words>'` beside `--invoke create_item`, the same words on every create of that one
+request. A refusal over them is never answered by other words than the person's.
 **An item exists the moment that call returns**: a later label, relation or field call that fails
 leaves an item that is on the tracker and incomplete, not absent. Say that, and fix it — never
 retry the create.
@@ -421,7 +431,8 @@ It carries:
   could carry a half, the harness refused the dispatch, or a setting of the harness overrode it. A
   half the check could not read is reported **unread**, never as the configured one
   ([`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level));
-- every item filed or rewritten, with its identifier and title;
+- every item filed or rewritten, with its identifier and title, and the person's words its create
+  was admitted on, where `--asked` carried any;
 - **the duplicate-search coverage**: every query with its hit count and the texts its answer says
   it searched and did not, the sweep in 2b and its bound,
   and every candidate above Low with its tier and its relationship. Where a candidate was found and

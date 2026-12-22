@@ -130,11 +130,15 @@ they were given, who gave them and when.
 ⛔ **A failed verdict is work, and never only a remark.** One of two things follows it, and the
 carrier reports the item as owed until one has:
 
-- **The item is stepped back**, where the project rules a reverse edge for `qa_rejected`
+- **The item is stepped back**, where the project rules a reverse edge for `qa_rejected`, or for
+  `work_added_under_a_finished_item` where it rules none for the first
   ([§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)). The ask is made on that trigger and the edge decides
   where the item goes.
-- **A new item is filed** through the filing role, where the project rules none or the step back was
-  refused, and named beside the verdict.
+- **The person is asked to reopen it, or types a request to file it**, where the project rules
+  neither or the step back was refused. A failure is found work of the item that failed, so a new
+  item is filed through the filing role only as
+  [§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item) admits one, and it is
+  named beside the verdict.
 
 Either way the failure is on the tracker: the verdict on the item it is about, and then the status
 or the item it led to.

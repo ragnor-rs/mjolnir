@@ -93,6 +93,8 @@ import sys
 from typing import Callable, Mapping, Protocol, Sequence
 
 import config
+import found_work
+import holder
 import throttle
 from config import ConfigError
 
@@ -6278,11 +6280,11 @@ def self_test() -> int:
                 f"handed {handed!r}, empty change {emptied!r}",
             )
             # ⛔ The reverse direction's own route, which had no invocation at
-            # all until § 39's role came to ask for one. ⚠️ This project rules
-            # `reversals: []`, so what is asserted is that the ask **reaches the
-            # facet and is refused by it** -- never that a move was made, which
-            # would be an assertion about a configuration this arm must not
-            # depend on.
+            # all until § 39's role came to ask for one. ⚠️ This project rules no
+            # edge for this trigger, so what is asserted is that the ask
+            # **reaches the facet and is refused by it** -- never that a move was
+            # made, which would be an assertion about a configuration this arm
+            # must not depend on.
             by_trigger = _ran(
                 "--revert-on", "acceptance_rejected", "--argument", "1"
             )
@@ -6381,9 +6383,110 @@ def self_test() -> int:
                 f"stdout {short.stdout.strip()[:160]!r}",
             )
 
+    _hold_filing(check)
+
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
     return 1 if failures else 0
+
+
+def _hold_filing(check: Callable[[str, object, str], None]) -> None:
+    """`create_item` through the command, while a planted session holds item 7 and after it landed.
+
+    ⛔ The port runs as a child, as a role runs it, with the session, the harness's store and the
+    working directory planted: nothing of the session running this suite reaches it. A create that
+    passes this refusal is met by the configuration's own, the planted project stating none, so
+    nothing is ever asked of a host.
+    """
+    import tempfile
+    from pathlib import Path
+
+    words = "file an issue for the export bug"
+    with tempfile.TemporaryDirectory() as raw:
+        scratch = Path(raw)
+        checkout, tree = holder.plant_repository(scratch)
+        other = scratch / "another-repository"
+        other.mkdir()
+        holder.record(tree, "session-a")
+        home = scratch / "home"
+        store = home / config.HARNESS_STORE
+        here = found_work.prompt("go on", cwd=str(checkout))
+        found_work.write_transcript(store / "-p" / "session-a.jsonl", [
+            here, found_work.pick(words)])
+        found_work.write_transcript(store / "-p" / "session-b.jsonl", [here])
+
+        def create(session: str = "session-a", asked: str | None = None,
+                   skills_root: Path = checkout, cwd: Path = checkout) -> tuple[int, str]:
+            env = {**os.environ, holder.SESSION_ENV: session, "CLAUDE_CONFIG_DIR": str(home)}
+            words_given = [] if asked is None else [found_work.ASKED_FLAG, asked]
+            done = subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--skills-root", str(skills_root),
+                 "--invoke", "create_item", "--argument", "A title", *words_given],
+                capture_output=True, text=True, env=env, cwd=str(cwd), timeout=60, check=False)
+            return done.returncode, done.stdout + done.stderr
+
+        def refused(answer: tuple[int, str]) -> bool:
+            return (answer[0] == 2 and "Refused: a new item is not filed" in answer[1]
+                    and "belongs to item 7" in answer[1])
+
+        def passed(answer: tuple[int, str]) -> bool:
+            return "belongs to item 7" not in answer[1] and "Traceback" not in answer[1]
+
+        def hold(state: str) -> None:
+            bare_create = create()
+            check(f"⛔ {state}: a create is refused, naming item 7 and that the work is its",
+                  refused(bare_create), bare_create[1][-300:])
+            picked = create(asked=words)
+            check(f"⛔ {state}: refused where the only ask is the person's pick from a question",
+                  refused(picked), picked[1][-300:])
+            check(f"{state}: a session that took no item files, and files again",
+                  passed(create("session-b")) and passed(create("session-b")), "")
+
+        print("\n  a filing while a session holds an item, and after it landed:")
+        hold("held")
+        holder.record(tree, "session-c")
+        unread = create("session-c")
+        check("⛔ held, the transcript missing: refused, saying the prompts could not be read",
+              refused(unread) and "could not be read" in unread[1], unread[1][-300:])
+        holder.record(tree, "session-a")
+        this_module = sys.modules[__name__]
+        kept: object = getattr(found_work, "create_refusal")
+        setattr(found_work, "create_refusal", _never_refused)
+        printed = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(printed), contextlib.redirect_stdout(printed):
+                getattr(this_module, "main")(["--skills-root", str(checkout), "--invoke",
+                                              "create_item", "--argument", "A title"])
+        finally:
+            setattr(found_work, "create_refusal", kept)
+        check("with the refusal planted away the same create goes on (so it is what refuses)",
+              "belongs to item" not in printed.getvalue(), printed.getvalue()[-300:])
+        subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
+                       check=True, capture_output=True)
+        hold("landed")
+
+        found_work.write_transcript(store / "-p" / "session-a.jsonl", [
+            here, found_work.prompt(f"Good. {words}.")])
+        check("landed: admitted on the person's typed words", passed(create(asked=words)), "")
+        subprocess.run(["git", "-C", str(checkout), "worktree", "add", "-q", str(tree),
+                        "feature/7-x"], check=True, capture_output=True)
+        holder.record(tree, "session-a")
+        check("held: admitted on the person's typed words", passed(create(asked=words)), "")
+        abroad = create(asked=words, skills_root=other, cwd=other)
+        check("⛔ and in another repository, on the same typed words", passed(abroad),
+              abroad[1][-300:])
+        unasked = create(skills_root=other, cwd=other)
+        check("where without them it is refused, the item held elsewhere still found",
+              refused(unasked), unasked[1][-300:])
+        beside = subprocess.run(
+            [sys.executable, os.path.abspath(__file__), "--invoke", "read_item", "--argument", "1",
+             found_work.ASKED_FLAG, words], capture_output=True, text=True, timeout=60, check=False)
+        check("the words are refused beside any other operation",
+              beside.returncode == 2 and found_work.ASKED_FLAG in beside.stderr, beside.stderr)
+
+
+def _never_refused(*_args: object, **_kwargs: object) -> str | None:
+    return None
 
 
 # --- entry point -----------------------------------------------------------
@@ -6453,6 +6556,14 @@ def main(argv: list[str]) -> int:
         help="the § 4.8 milestone a `create_item` filing places the item in, by its "
         "own value. Required where every grouping the project carries is a "
         "milestone and the tracker places it at creation; an operation that is not a filing refuses it",
+    )
+    parser.add_argument(
+        found_work.ASKED_FLAG,
+        metavar="WORDS",
+        help="the person's own typed words asking for a `create_item` filing, quoted as "
+        "they typed them. Required where this session holds an item or has landed one, "
+        "since work found then belongs to that item (§ Nothing is deferred), and held to "
+        "the session's transcript; any other operation refuses it",
     )
     parser.add_argument(
         "--advance-to",
@@ -6664,6 +6775,14 @@ def main(argv: list[str]) -> int:
         print(
             "Refused: `--type` is what a filing states, so it is asked for with "
             "`--invoke create_item` and nothing else reads it.",
+            file=sys.stderr,
+        )
+        return 2
+    asked_words: str | None = args.asked
+    if asked_words is not None and invoked != "create_item":
+        print(
+            f"Refused: `{found_work.ASKED_FLAG}` quotes what admits a filing, so it is "
+            "asked for with `--invoke create_item` and nothing else reads it.",
             file=sys.stderr,
         )
         return 2
@@ -7124,6 +7243,16 @@ def main(argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return 2
+        if invoked == "create_item":
+            # ⛔ Before the port is loaded: a filing this session may not make is refused
+            # whatever its configuration says, and before anything is asked of the host.
+            unasked = found_work.create_refusal(
+                asked_words, session=holder.identity(), cwd=os.getcwd(),
+                skills_root=skills_root,
+            )
+            if unasked is not None:
+                print(f"Refused: {unasked}.", file=sys.stderr)
+                return 2
         try:
             answering = load(
                 skills_root,
@@ -7158,9 +7287,13 @@ def main(argv: list[str]) -> int:
                 )
             )
             return 1
+        said = invocation_report(answering.name, invoked, outcome)
+        if asked_words is not None:
+            # The words that admitted the filing, so whoever reads the reply can judge them.
+            said["asked"] = asked_words
         print(
             json.dumps(
-                invocation_report(answering.name, invoked, outcome),
+                said,
                 indent=2,
                 ensure_ascii=False,
                 default=str,

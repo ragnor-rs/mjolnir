@@ -241,7 +241,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <s
 ```
 
 Its `items` are shown, one per group with its files, and put as one question: file them or not. ⛔
-Nothing is filed without the person's yes. On it, each item is filed through the filing role,
+Nothing is filed without the person's yes — and where this session holds an item or has landed one,
+without the request typed as a prompt, by
+[`§ Nothing is deferred`](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item). On it, each item is filed through the filing role,
 [`skills/file-work-item/`](../file-work-item/), with the title and acceptance check `burn-down`
 proposed.
 

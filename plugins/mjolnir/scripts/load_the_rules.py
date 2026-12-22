@@ -184,8 +184,8 @@ RULES: list[dict[str, str]] = [
         "live": (
             "One property is also held by a check, being an act rather than prose: a reply "
             "naming work the turn does not do is handed back for the work — under the item "
-            "held, or a new item filed and started — or the one question that blocks it, never "
-            "for a rewrite."
+            "held, by reopening the one that landed, or as a new item only where the session "
+            "has had none — or the one question that blocks it, never for a rewrite."
         ),
     },
     {

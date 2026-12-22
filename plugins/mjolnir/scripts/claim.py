@@ -3033,6 +3033,18 @@ def landed_before_release(
     return False if standing.taken else None
 
 
+def given_up(root: str | Path, branch: str, landed: bool | None) -> None:
+    """Take a claim released before its work landed off what its session is read as standing on.
+
+    ⛔ On a landing read as *no* alone: one that landed, or went unread, stays the session's, since
+    work found after it belongs to that item (§ Nothing is deferred).
+    """
+    if landed is False:
+        import holder  # noqa: PLC0415 -- the release alone asks for it
+
+        holder.forget(root, branch)
+
+
 def released_status_line(
     branch: str, landed: bool | None, *, keep_ref: bool, skills_root: str | Path = "."
 ) -> str:
@@ -5196,8 +5208,14 @@ def _hold_status(suite: Suite) -> None:
                  code == 1 and not moved and not gone and held["13"] == "Todo"
                  and STATUS_LINE not in out, out + err)
 
+        import holder  # noqa: PLC0415 -- the suite's
+
+        holder.record(Path(trees) / "12-x", "session-a")
+        stood = [one.state for one in holder.standing("session-a", [one])]
         moved.clear()
         code, out, err = ran(tracker, release)
+        suite.ok("⛔ an unlanded release leaves its session standing on nothing",
+                 stood == [holder.HELD] and holder.standing("session-a", [one]) == [], repr(stood))
         suite.ok("⛔ releasing an unlanded claim steps the item back where the project rules it",
                  code == 0 and moved == [("12", "Todo")] and "released `feature/12-x`" in out
                  and f"{STATUS_LINE} item 12 stepped back to" in out, out + err)
@@ -7864,12 +7882,15 @@ def main(argv: list[str]) -> int:
                 # re-run reads no claim to call unlanded -- so the step back is asked for here
                 # or nowhere. A refusal moved nothing and asks for nothing.
                 if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
+                    given_up(args.repo_root, args.branch or "", landed)
                     line = released_status_line(
                         args.branch or "", landed, keep_ref=False, skills_root=args.skills_root
                     )
                     raise ClaimError(f"{stopped}\n{line}") from stopped
                 raise
             print(said + (f" {unread}." if unread else ""))
+            if not args.keep_ref:
+                given_up(args.repo_root, args.branch or "", landed)
             print(
                 released_status_line(
                     args.branch or "", landed, keep_ref=args.keep_ref,

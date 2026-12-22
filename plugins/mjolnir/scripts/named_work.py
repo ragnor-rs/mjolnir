@@ -39,7 +39,12 @@ reads those two declarations where it puts them and no wording. A declared desig
 its rejection is refused, named. ⚠️ A question that declares no kind is admitted, however its
 wording reads, and so is one whose options or last label the hook cannot read: the kind is never
 guessed, a question can be asked again, and a role that forgets to declare is not caught here. The
-two refusals are independent, and one answer names both.
+refusals are independent, and one answer names each that stands.
+
+**A third reading, on the question alone: no option offers to file found work.** The rule is
+`schema.md § Nothing is deferred -> What holds found work to its item`, and the reading is
+`found_work.question_refusal`'s: while the session holds an item, or has landed one, a question
+offering to file work as an item of its own, or to leave it, is refused, named.
 
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
@@ -437,10 +442,21 @@ def _deny(reason: str) -> dict[str, object]:
                                    "permissionDecisionReason": reason}}
 
 
+def _filing_refusal(payload: Mapping[str, object]) -> Optional[str]:
+    """What `found_work` refuses the question for, or None. ⚠️ A reading that fails lets the
+    question through, as an unreadable payload does: the port still holds the filing itself."""
+    try:
+        import found_work  # noqa: PLC0415 -- the path is set at the top
+        return found_work.question_refusal(payload)
+    except Exception:  # noqa: BLE001 -- a hook that raises would stop every question
+        return None
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
-    """The `PreToolUse` answer: a refusal where the question names work by number alone, or
-    where a declared design question carries no option rejecting every proposal.
+    """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
+    declared design question carries no option rejecting every proposal, or where an option offers
+    to file work found under the session's item.
 
     ⛔ Silent in a project that states no configuration (§ 7), and on any other tool. ⚠️ A
     payload it cannot read lets the question through: the question is not a safety boundary,
@@ -466,6 +482,9 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
             "the last option, worded for the question -- `None of these: look further` -- with "
             "its cost."
         )
+    filing = _filing_refusal(payload)
+    if filing:
+        reasons.append(filing)
     if not reasons:
         return {}
     return _deny(" ".join(reasons) + " Then ask the question again.")
@@ -565,6 +584,58 @@ def _states_change_forms(unit: str) -> bool:
 def _states_rejection(unit: str) -> bool:
     """Whether the design question's unit states the rejection's mark and names this carrier."""
     return "opens with the word `None`" in unit and "named_work.py" in unit
+
+
+def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
+    """The measured questions offering to file found work, put while an item is held and after it
+    landed; and the questions about the work itself, which must still reach the person."""
+    import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
+
+    import found_work  # noqa: PLC0415 -- the path is set at the top
+    import holder  # noqa: PLC0415
+
+    scratch = Path(tempfile.mkdtemp())
+    checkout, tree = holder.plant_repository(scratch)
+    holder.record(tree, "session-a")
+    typed = "file an issue for the export bug"
+    transcript = found_work.write_transcript(scratch / "t.jsonl", [found_work.prompt(typed)])
+
+    def put(tool_input: dict[str, object], session: str = "session-a") -> dict[str, object]:
+        return answer({"tool_name": QUESTION_TOOL, "cwd": str(checkout), "session_id": session,
+                       "transcript_path": str(transcript), "tool_input": tool_input},
+                      key=key, configured=True)
+
+    module = sys.modules[__name__]
+    for state in ("held", "landed"):
+        print(f"\nQuestions offering to file found work, the session's item {state}:")
+        for options in found_work.MEASURED:
+            said = put(found_work.question(*options))
+            check(f"{' / '.join(options)}: refused, naming the item",
+                  _refused(said) and "belongs to item 7" in _reason(said), json.dumps(said))
+            check("and admitted for a session that took no item",
+                  put(found_work.question(*options), "session-b") == {}, "refused")
+        for label, tool_input in (
+            ("ways of doing the work under the item",
+             found_work.question("Fix it in the reader", "Fix it in the writer")),
+            ("a merge ask", found_work.question("Merge now", "Later: leave the PR open")),
+            ("the filing the person typed a request for, quoted", found_work.question(
+                "File it as one item", "File it as two", text=f'You asked to "{typed}". Which?')),
+        ):
+            said = put(tool_input)
+            check(f"{label}: admitted", said == {}, json.dumps(said))
+        kept: object = getattr(module, "_filing_refusal")
+        setattr(module, "_filing_refusal", _no_refusal)
+        planted = put(found_work.question(*found_work.MEASURED[0]))
+        setattr(module, "_filing_refusal", kept)
+        check("with the reading planted away the measured question passes (so it is what refuses)",
+              planted == {}, json.dumps(planted))
+        if state == "held":
+            subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
+                           check=True, capture_output=True)
+
+
+def _no_refusal(_payload: Mapping[str, object]) -> Optional[str]:
+    return None
 
 
 def self_test() -> int:
@@ -758,6 +829,8 @@ def self_test() -> int:
                  configured=True) == {})
     check("a design question in a project stating no configuration is answered with nothing",
           answer(put(asked("Design", "A")), key=key, configured=False) == {})
+
+    _hold_filing(check, key)
 
     print("\nThe naming a carrier prints:")
     check("a title read is quoted after the number", named("4", "Read it") == '#4 "Read it"')

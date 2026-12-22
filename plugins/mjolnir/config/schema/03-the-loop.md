@@ -505,16 +505,18 @@ smallest form of it.
 **The correction is the work, never the text.** A finding against a reply is answered by doing
 what the reply named, in the same turn, under the current branch, pull request and item — or by
 asking the one question that blocks it, in this section's form and where the next section puts
-it. ⛔ Where the session holds no open item, or its item has landed, there is no current one: the
-work is filed as a new item and started, and never done with no item, claim or tree. The reply
+it. ⛔ Where the session's item has landed, the work was found under it and is still its: the item was
+not delivered whole, so it is reopened, taken again through the starting role, and the work is done
+there. Only a session that has neither held nor landed an item files the work as a new one and
+starts it, and no session does it with no item, claim or tree. The reply
 itself is not rewritten and no span of it is replaced: the sentence that named the work stands,
 and what comes back is what the work did. A check that asked for the parked span and its
 replacement got the cheapest compliant answer — deleting the sentence naming the parked work, with
 no work item moved. **So no rule here bounds the length of a correction**, because no correction
 here is prose; the figures are recorded beside the check that holds this.
 
-**There is no exception for separate work.** Work a role finds while an item is in hand is done in
-that item, before the merge — a review finding, a dormant defect, a gap in a neighbouring path —
+**There is no exception for separate work.** Work a role finds while an item is in hand, or after it
+landed in the same session, is done in that item — before the merge, where it has not landed — a review finding, a dormant defect, a gap in a neighbouring path —
 whatever outcome it could be argued to belong to. A role does not file it as an item of its own: an
 item filed out of a pass is the same deferral with a number on it. The test this section once
 carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
@@ -522,7 +524,8 @@ findings, which are the ones nobody returns to — measured on #639, where a rep
 finding was being filed under it. Where the work needs a decision, the one question that blocks it
 is asked where the next section puts it, and filing is not an answer to that question. An item a
 person asks to have filed is the filing role's request and not a role's own, and nothing here stops
-it. The gate on the change reads the body and its threads for work handed to another item, and
+it: the person asks by **typing the request as a prompt**. ⛔ Their pick from a role's own option is
+not that request, since the role wrote the words. The gate on the change reads the body and its threads for work handed to another item, and
 refuses the merge over it.
 
 **A failure whose remedy is a change to a file the repository holds is found work**, whatever it
@@ -550,6 +553,40 @@ gives for authorship: a defect a project can configure away is a defect the tool
 a gap *reads* as diligence, so a role that writes a thorough known-costs section scores better with
 a reader than one that stops and asks, and that version of the defect is the one that survives
 review.
+
+### What holds found work to its item
+
+**Three mechanisms hold *There is no exception for separate work*, one at each route the work was
+measured leaving by** — a create made mid-item, a question offering to file, and a hand-back over a
+landed item, in 289 tracker creates across nine projects. Each reads the item the session holds or
+has landed off the claims it took
+([§ 10](13-s10-branch-model.md#the-session-holding-a-claim)), so the item is still known once its
+tree and its claim are gone.
+
+| the mechanism | what it does while the session holds an item, or after it landed one |
+|---|---|
+| the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it |
+| the question hook — `named_work.py` | refuses a question with an option offering to file the work as an item, a follow-up or a separate change, or to leave it undone; an option that does the work under the item passes |
+| the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it |
+
+**What admits a filing is the person's typed request, quoted.** The role passes the words as they
+were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the words
+are held to the session's transcript: they stand in a prompt the harness marks as the person's, and
+the sentence they stand in asks for a filing. The filing role typed as a slash command is such a
+request. The same words admit every create of one request, whichever repository it is filed in, and
+the port's answer prints them. ⛔ Not such a request: a pick from a question, text typed into a
+question's free-text answer, a skill's or a hook's text, a pasted block beside the person's own
+words, and a message or a brief from another agent. The person types it as a prompt.
+
+**Where something cannot be read, the filing is what waits.** With an item held or landed and the
+transcript unreadable, the create is refused, saying so. A call with no readable session is refused
+from a tree whose claim a session holds, an unreadable identity being never the holder, and admitted
+elsewhere. A session that took no item is asked for nothing.
+
+⚠️ What they do not reach: whether the quoted request is about the work being filed, which the
+printed words leave to whoever reads the answer; a request typed in another language than English,
+the slash command apart, which is refused until it is retyped; an option worded in none of the forms
+the hook reads; and a create through an MCP tracker tool.
 
 ### A design question is asked before the first edit, and never after it
 

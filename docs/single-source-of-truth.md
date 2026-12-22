@@ -1494,9 +1494,12 @@ rewritten, and **no work item moved**.
 
 The work it asks for goes under the item the session holds, read off where the session stands:
 a branch whose leaf opens with an item's number or key, which the host does not record as landed.
-On the integration branch, on a branch naming no item, or on one whose commit a merged request on
-the host carries, it asks for a new item filed and started instead, since there is no current item
-to put the work under. Its reads share one budget under the carrier's timeout, and none starts
+On the integration branch or a branch naming no item, the claims the session took answer instead: an
+item held in a tree elsewhere keeps the held route, naming the tree. Where the item landed — its
+tree is gone, or its commit is one a merged request on the host carries — the hand-back reopens it
+and takes it again, by
+[§ What holds found work to its item](../plugins/mjolnir/config/schema/03-the-loop.md#what-holds-found-work-to-its-item).
+Only a session that has had no item is asked for a new one filed and started. Its reads share one budget under the carrier's timeout, and none starts
 without time left. Three limits are measured rather than closed: a landing the host could not be
 read for keeps the held route and says so, while a project with no code host to ask keeps it
 silently; a tree that committed past the merged head reads as held; and an item closed with no
