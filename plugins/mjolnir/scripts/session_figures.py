@@ -988,7 +988,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           and reader.as_block(reader.as_block(got["tool_results"])["Read"])["characters"] == 45,
           repr(got))
     print("\nthe toolkit's own text, opened by hand:")
-    held = fresh()
+    by_hand = fresh()
     base = "/p/mjolnir/skills/start"
     where, tree = f"{base}/references", "/w/.claude/worktrees/items/9/skills/start/SKILL.md"
     role = _call("r1", "Skill", skill="mjolnir:start")
@@ -1007,8 +1007,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _asked("r8", 100, 7, _call("r9", "Skill", skill="other:start")),
         _asked("r9", 100, 8, _call("r10", "Bash", command=(
             "cd /p/mjolnir; grep x config/schema/03-the-loop.md")))]
-    held.write(_named(1), *asked)
-    got = _printed(_ran(held.command())[1])
+    by_hand.write(_named(1), *asked)
+    got = _printed(_ran(by_hand.command())[1])
     check("⛔ five hand reads, four alone, over two role runs: not a tree's copy, a diff or another "
           "plugin's role", got["toolkit_text"] == {
               "hand_reads": 5, "alone": 4, "role_runs": 2, "hand_reads_per_role_run": 2.5,
@@ -1036,9 +1036,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         key = "file_path" if name == "Read" else "command"
         check(f"{what} is {'a hand read' if counted else 'no hand read'}",
               reads_toolkit_text(name, {key: given}, where_from) is counted, given)
-    held.write(_named(2), *asked, _asked("n1", 100, 30, _call(
+    by_hand.write(_named(2), *asked, _asked("n1", 100, 30, _call(
         "n1", "Read", file_path=f"{where}/a.md")))
-    got = reader.as_block(_printed(_ran(held.command())[1])["toolkit_text"])
+    got = reader.as_block(_printed(_ran(by_hand.command())[1])["toolkit_text"])
     check("and a branched copy adds its new read alone",
           got["hand_reads"] == 6 and got["role_runs"] == 2, repr(got))
     check("no role run gives no figure per run", reader.as_block(_printed(_ran(

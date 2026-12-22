@@ -1108,12 +1108,12 @@ def self_test() -> int:
         # ⛔ Read back out of the answer: the path has to exist and the root has to be the one the
         # payload resolves to, and neither is asserted by comparing two renderings of one function.
         given = re.search(r'`python3 "([^"]+)" "<the citation>" --root "([^"]+)"`', reached)
-        script, opened = (str(given[1]), str(given[2])) if given else ("", "")
-        if Path(script).is_file() and opened == str(adopted.resolve()):
+        script, for_root = (str(given[1]), str(given[2])) if given else ("", "")
+        if Path(script).is_file() and for_root == str(adopted.resolve()):
             print("  ok                     and the surface's reader is given as a whole command")
         else:
             print(f"  FAIL                   the reader's command is not whole: "
-                  f"{script!r}, {opened!r}")
+                  f"{script!r}, {for_root!r}")
             failures += 1
         if "systemMessage" not in answered:
             print("  ok                     with nothing said to the person who configured it")
