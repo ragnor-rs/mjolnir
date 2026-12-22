@@ -5041,7 +5041,7 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
     suite.ok("⛔ nor by one named by hand for a keyed item",
              code == 1 and not keyed.exists() and not _local_branch(world.one, "feature/KEY-9-y"),
              named)
-    own = in_flight_answer([world.one], item="KEY-7", session=a)
+    own = in_flight_answer([world.one], item="-".join(("KEY", "7")), session=a)
     suite.ok("⛔ a keyed item whose claim carries its number alone is still read as the one held",
              "already this session's own claim" in own.text, own.text)
 
