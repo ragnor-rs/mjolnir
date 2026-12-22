@@ -1349,8 +1349,9 @@ covers the budget **plus** what one tree is allowed to cost.
 
 ## The rules loaded rather than checked
 
-`plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
-matched on the tool that enters a tree. It reads a table out of the
+`plugins/mjolnir/scripts/load_the_rules.py`, on two `SessionStart` hooks, one for the rules live
+everywhere and one for the tree rule, and on a `PostToolUse` hook matched on the tool that enters a
+tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -1360,6 +1361,8 @@ the parts a reply is made of below them,
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes),
 how a citation of the surface is read,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
+how independent reads are issued,
+[schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
@@ -1381,6 +1384,20 @@ One loader serves every rule, unlike the gates here, which are one script per qu
 table in a subsection, read at an event that reaches a writer before it writes, with the same
 failure mode. What is held per rule is the assertion — the self-test runs its plants once per
 anchor, and asserts that a rule it cannot read leaves the others loaded.
+
+**A context past the harness's limit does not arrive.** The harness puts one hook's context into the
+window whole up to 10,000 characters; past that it saves the text to a file and shows a preview of
+about 2,000. It was measured on 2026-12-22 on Claude Code 2.1.355 with a probe plugin: 10,000
+arrived and 10,001 did not, the count is of characters and not bytes, and two hooks of 6,000 on one
+event both arrived, so the limit is each registration's own. One registration for every rule printed
+about 12,000, and in all 128 main sessions counted
+[in the same measurement](configuration-surface.md#how-many-calls-a-request-carries) the session
+read the register table and none of the rules after it, while the self-test, asserting what the
+script prints, was green. So the opening event registers the script once per scope, and the run
+asserts that each registered call is under the limit with a long tree path in it, that the scopes
+together carry each rule once, and that a carrier missing either registration is red. The limit
+asserts delivery and is no size budget: a scope that outgrows it takes another registration, and no
+rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
 register on every entry would re-send a rule the session has had since it opened. The matcher is
@@ -4401,6 +4418,9 @@ rule it serves is
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+It also holds which shell commands count as reading, for the share of lone consecutive reads: a
+command is one only where every part of it is in a list of what reads, and a redirection into a file
+ends it.
 Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.
 
 ### What this check deliberately does not hold
@@ -4412,6 +4432,8 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
   again, so the reading waits on a person naming it, which the merge ask says.
 - **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
+- **That a lone read could have been joined.** The figure counts single reads straight after another,
+  and a transcript does not say which of them needed the answer before it, so it is an upper bound.
 - **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
   another machine or one whose transcript the harness has deleted.
 

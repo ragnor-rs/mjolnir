@@ -1350,6 +1350,54 @@ edit to it, so every change to the surface rewrote the index, which
 now refuses; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
+### How many calls a request carries
+
+Every request a session makes carries its whole window again, so a reading taken alone costs the
+window once more. [`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)
+states which calls go together and which stay apart, and `session_figures.py` reads two figures of
+it off a project's transcripts:
+
+- **the share of requests carrying one tool call**, over every request;
+- **the share of window tokens spent on lone consecutive reads**: requests holding one read and
+  nothing else, straight after another such request. It is an upper bound on what joining saves,
+  since some of those reads needed the answer before them.
+
+Before the rule, over sessions begun from 2026-12-19 17:30 UTC to 2026-12-22 14:00 UTC, in this
+repository and three adopting projects:
+
+| project | sessions | requests | one call, all requests | one call, median session | lone consecutive reads, of window tokens |
+|---|---|---|---|---|---|
+| this repository | 63 | 6,055 | 78.4 % | 75.0 % | 9.0 % |
+| A | 30 | 5,620 | 77.6 % | 77.9 % | 4.7 % |
+| B | 20 | 2,917 | 72.1 % | 68.9 % | 4.4 % |
+| C | 8 | 1,354 | 73.9 % | 52.6 % | 6.2 % |
+
+The share depends on the model more than on the project: 74–81 % of requests on Opus 5.5 carried
+one call, and 29–50 % on Opus 5.6. A later figure is therefore compared model by model, which
+`pooled_percent_by_model` gives.
+
+The rule was then tried against the text before it, in headless sessions on 2026-12-22 with Claude
+Code 2.1.355 at medium effort: five sessions in each cell, each in a clone of its own. *Load* asks
+for the restoring role, and *question* asks what runs each of seven scripts and what each reports.
+
+| model | prompt | requests, before → after | one call, before → after | window tokens, before → after |
+|---|---|---|---|---|
+| Opus 5.5 | load | 64 → 51 | 54.7 % → 51.0 % | 4.05 M → 2.83 M |
+| Opus 5.5 | question | 18 → 10 | 5.6 % → 0 % | 1.35 M → 1.07 M |
+| Opus 5.6 | load | 44 → 48 | 2.3 % → 27.1 % | 3.22 M → 3.36 M |
+| Opus 5.6 | question | 25 → 24 | 8.0 % → 4.2 % | 2.00 M → 1.76 M |
+
+- **On Opus 5.5 both prompts took fewer requests and fewer tokens.**
+- **On Opus 5.6 the restoring role took slightly more.** That model already read together. Of the
+  13 requests with one call after the rule, 9 were the role's closing pair, a file written and then
+  the command that records it. Before the rule three sessions issued that pair in one request; the
+  rule keeps a write apart from what rests on it. The other 4 read back a result the harness had
+  saved to a file.
+- **Five sessions a cell is a small sample**, and the copy with the rule also delivers four tables
+  the harness had been withholding
+  ([`single-source-of-truth.md`](single-source-of-truth.md)), so the difference is not the rule's
+  alone.
+
 ### The threshold the window is read against
 
 The test a key must pass is whether there is a run-time reading to enforce it against: a number
@@ -1374,8 +1422,8 @@ states `context.window.save_at`: the number in a project's configuration, the ho
 
 A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
-grew, tool-result sizes and the share of steps carrying text, each beside its session and request
-counts.
+grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
+call and the token share of lone consecutive reads, each beside its session and request counts.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 

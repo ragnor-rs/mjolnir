@@ -99,6 +99,10 @@ through `open_change.py` there, and never by a create typed here. ⛔ Read
 [`references/person-route.md`](references/person-route.md) before it where
 `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
+The references above whose conditions already hold are read in one request, and each is acted on
+where its own sentence places it
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 ## 6. The host's answer about the change
 
 Four preconditions, in order, all required before any of this reads as green —
@@ -194,6 +198,9 @@ check.
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a
 person answers.
 
+Those whose conditions hold are read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 - **A check that could not be answered is reported as unanswered, never as passed**
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 - **The order decides whether the next step happens.** A check before `merged` that failed, or that
@@ -215,6 +222,10 @@ own list, and this file does not carry a second copy of it.
 establishment 5 passes a subject. Under any method that is not `squash` there is no such subject
 to pass — the branch's own commit messages are what lands — so the title is corrected on the change
 itself or not at all.
+
+Where this pass reaches the merge, those of the two whose conditions hold and
+`references/pre-merge.md` below are read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 Before the merge, each cheap now and expensive after, five things are established — the
 dependents, the base, a clean tree, a tracker that answers, and what the merge closes — and the
