@@ -3291,8 +3291,11 @@ question is still put; the shortfall naming every key at once rather than one pe
 each of the four ways a configuration can be short; a private-marked value routed out of the
 tracked block and a private value with no layer stated refusing the write with nothing written;
 every shipped example written into a fresh tree and accepted by the reader; a second write leaving
-the file byte-identical; a configured project's own comment surviving an edit of one key; and the
-head marker at the head alone, carrying nothing that moves, removable, and absent from a file a
+the file byte-identical; a configured project's own comment surviving an edit of one key; a key
+the surface marks `# suggested` asked with its value, of an unconfigured project and of one
+configured earlier, a sibling's answer offered beside it, a declined one asked of nobody, the
+write refused while it is undecided, and an answer changed later taking the other key's place; and
+the head marker at the head alone, carrying nothing that moves, removable, and absent from a file a
 person wrote.
 
 The two read-back conditions need two fixtures. A file that stops loading is the first; a file that

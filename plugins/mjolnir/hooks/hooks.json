@@ -307,6 +307,13 @@
           {
             "type": "command",
             "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Reading whether this project states a window threshold"
+          },
+          {
+            "type": "command",
+            "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/rules_files.py", "hook"],
             "timeout": 30,
             "statusMessage": "Reading the size of each rules file every session is handed"
