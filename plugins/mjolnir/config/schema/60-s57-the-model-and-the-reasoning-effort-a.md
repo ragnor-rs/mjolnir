@@ -39,10 +39,10 @@ starts the family at, and a project that measures a gain worth a higher effort's
 entry. The test writer's tests are what the implementation is judged against, so it is placed like
 composing work. The planner composes the implementation plan every later leg is built to and
 reviewed against
-([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), so it is placed
-like composing work too; a project whose measurement says otherwise for its executor states an
-entry. The researcher and the web reader each answer a question their brief bounds, and report to a
-role that writes at its own level. That is the well-scoped agent work the guidance gives `sonnet`,
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), so it is
+placed like composing work too; a project whose measurement says otherwise for its executor states
+an entry. The researcher and the web reader each answer a question their brief bounds, and report to
+a role that writes at its own level. That is the well-scoped agent work the guidance gives `sonnet`,
 at the effort it starts that family at, which puts them on `sonnet` at `medium`. The readings behind
 each row are in
 [the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
@@ -110,9 +110,9 @@ session that runs for hours, which is what it gives the top family for. Its guid
 work on Opus and moves to the top family only where Opus at `xhigh` or `max` still falls short. It
 starts Opus at `medium` and takes a higher effort where the gain is worth the cost. The default
 judges that it is for a text every later leg pays for, and no measurement stands behind that
-judgement. It calibrates effort per model, so a level read off one model's guidance says nothing of
-another's, a newer model of the same family included. A project that wants more states it. The
-readings behind the default, and their date, are
+judgement. The guidance calibrates effort per model, so a level read off one model's guidance says
+nothing of another's, a newer model of the same family included. A project that wants more states
+it. The readings behind the default, and their date, are
 [the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### What applies a level, place by place
