@@ -22,6 +22,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets context
   the stated `dir` expanded, or the default under the clone's common git directory where none is
   stated — and this role never expands `dir` itself, by
   [`§ 11`](../../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
+  ⛔ It is written through `save.py keep --skills-root <skills-root> --file <the draft> --name
+  <the file name>`, the draft written outside the tree, never by a direct write into the store:
+  from an item tree the default store is outside the tree, which the harness may refuse.
   The file is the one the store keeps for this item: an earlier save's artifact for it is replaced,
   so the item has one artifact and it says what is true now. A file another item's save wrote is
   never touched.

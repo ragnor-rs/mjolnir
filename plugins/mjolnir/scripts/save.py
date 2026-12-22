@@ -3102,6 +3102,41 @@ def self_test() -> int:
             "a file that could not be opened has not failed the form, and a role "
             "told it failed would rewrite a file that is already right",
         )
+        # ⛔ Issue 850: `keep` writes a held draft into the store the reader resolves -- the
+        # default under the clone's common git directory where no `dir` is stated -- and
+        # nothing else: a draft failing the form, or a name carrying a directory, is not written.
+        import subprocess  # noqa: PLC0415 -- a scratch clone for the default store
+
+        clone = os.path.join(root, "clone")
+        os.makedirs(os.path.join(clone, ".claude"))
+        subprocess.run(["git", "init", "-q", clone], capture_output=True, check=True)
+        example = os.path.join(config.EXAMPLES, "none.yaml")
+        with open(example, encoding="utf-8") as handle:
+            stated_text = handle.read()
+        stated_text = re.sub(r"(?m)^context:\n(?:  .*\n)*", "", stated_text)
+        stated_text += "context:\n  artifacts:\n    carrier: file\n    committed: false\n"
+        with open(os.path.join(clone, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as handle:
+            handle.write(stated_text)
+        default_store = os.path.join(
+            str(config.common_directory(clone)), config.SAVE_STORE_DEFAULT)
+        kept_status = main(["keep", "--skills-root", clone, "--file", held,
+                            "--name", "850-keep.yaml"])
+        kept_file = os.path.join(default_store, "850-keep.yaml")
+        kept_text = ""
+        if os.path.isfile(kept_file):
+            with open(kept_file, encoding="utf-8") as handle:
+                kept_text = handle.read()
+        check("⛔ a held draft is kept in the default store under the clone's git directory",
+              kept_status == 0 and kept_text == complete,
+              f"exit {kept_status}, {kept_file}")
+        check("a draft failing the form is not kept, and exits one",
+              main(["keep", "--skills-root", clone, "--file", broken,
+                    "--name", "850-broken.yaml"]) == 1
+              and not os.path.exists(os.path.join(default_store, "850-broken.yaml")))
+        check("a name carrying a directory is refused, and nothing is written outside the store",
+              main(["keep", "--skills-root", clone, "--file", held,
+                    "--name", "../outside.yaml"]) == 1
+              and not os.path.exists(os.path.join(os.path.dirname(default_store), "outside.yaml")))
         check("the form is answered with no configuration at all", main(["form"]) == 0)
         check(
             "and so is the entry form, which is procedure the same way",
@@ -3502,6 +3537,45 @@ class _Arguments:
     word: str
 
 
+def keep(configuration: config.Config, text: str, name: str) -> tuple[int, dict[str, object]]:
+    """Hold a drafted artifact to the form and write it into the save store, as `name` (§ 11).
+
+    ⛔ The store is `config.save_store`'s answer, never a path the caller composes: a role
+    hands over the draft and the file name, and this writes it. A session standing in an item
+    tree may be refused a write the harness reads as outside that tree -- the default store is
+    under the clone's common git directory -- so the write is this carrier's, not the role's.
+
+    Exit 0 written; 1 the draft fails the form or the name is not a file name; 2 the store did
+    not resolve or could not be written; `NOTHING_TO_ANSWER` where no store is carried.
+    """
+    recovered, problems = read(text)
+    if problems:
+        return 1, {"kept": None, "holds": False, "problems": problems, "read": recovered}
+    if not name or name != os.path.basename(name) or name in (".", "..") or os.sep in name:
+        return 1, {"kept": None, "holds": True,
+                   "problems": [f"`{name}` is not a file name: the store is placed here, so "
+                                "the name carries no directory"]}
+    try:
+        store = config.save_store(configuration)
+    except config.ConfigError as refused:
+        return 2, {"kept": None, "holds": True, "problems": [f"No save store resolves: {refused}"]}
+    if store is None:
+        return NOTHING_TO_ANSWER, {
+            "kept": None, "holds": True,
+            "problems": ["No artifact store is carried (`context.artifacts.carrier` is not "
+                         "`file`), so nothing is written (§ 23)."]}
+    target = os.path.join(store, name)
+    try:
+        os.makedirs(store, exist_ok=True)
+        draft = f"{target}.{os.getpid()}.tmp"
+        with open(draft, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(draft, target)
+    except OSError as exc:
+        return 2, {"kept": None, "holds": True, "problems": [f"{target} could not be written: {exc}"]}
+    return 0, {"kept": target, "store": store, "holds": True, "problems": [], "read": recovered}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="The bookkeeping role's thirds, and the form of its artifact.",
@@ -3583,6 +3657,13 @@ def main(argv: list[str] | None = None) -> int:
         "--said", required=True,
         help="when the person said the plan stands, ISO 8601 with its zone -- never the save time",
     )
+
+    keeping = sub.add_parser(
+        "keep", help="hold a drafted artifact to the form and write it into the save store"
+    )
+    keeping.add_argument("--skills-root", default=".")
+    keeping.add_argument("--file", required=True, help="the drafted artifact")
+    keeping.add_argument("--name", required=True, help="the file name it is kept under")
 
     writing = sub.add_parser(
         "remember", help="admit one entry and append its index line under a lock"
@@ -3696,6 +3777,17 @@ def main(argv: list[str] | None = None) -> int:
         if answer.get("carrier") == "none":
             return NOTHING_TO_ANSWER
         return 1
+
+    if args.what == "keep":
+        try:
+            with open(args.file, encoding="utf-8") as handle:
+                drafted = handle.read()
+        except OSError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        status, kept = keep(configuration, drafted, args.name)
+        print(json.dumps(kept, indent=2, ensure_ascii=False))
+        return status
 
     if args.what == "remember":
         status, written = remember(

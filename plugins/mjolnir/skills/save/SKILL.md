@@ -255,17 +255,27 @@ The form is the carrier's
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" form
 ```
 
-Write what comes back, as a block of those fields, into the directory step 1's
-`artifact_store.path` names — the one resolution of the store, the stated `dir` expanded or the
-default under the clone's common git directory, and never `dir` expanded by this role
+Write what comes back, as a block of those fields, into a draft file outside the tree, then
+hand the draft over with the file name the store keeps it under. The carrier holds it to the form
+and writes it into the store step 1's `artifact_store.path` names — the one resolution of the store,
+the stated `dir` expanded or the default under the clone's common git directory — so this role
+neither expands `dir` nor composes a path in the store
 ([`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)).
-Where step 2's report says no store is carried, say so and write nothing. Where
-`artifact_store.path` is null the store did not resolve: write nothing, never `dir` expanded in its
-place, and the reply quotes the `unavailable` entry beginning *No save store resolves*. Then read
-it back:
+⛔ Never a direct write: from an item tree a write to the default store is outside the tree, which
+the harness may refuse.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" keep --skills-root <skills-root> \
+  --file <the draft> --name <the file name>
+```
+
+Exit 3 is no store carried, and exit 2 with *No save store resolves* is a store that did not
+resolve: in either case nothing is written, never `dir` expanded in its place, and the reply says
+which, quoting the reason. Exit 1 is the draft failing the form, read as `check` below reads it.
+Then read the kept file back:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the path `keep` printed as kept>
 ```
 
 - **It holds** ⇒ what it printed back is exactly what a later pass will read.
