@@ -32,13 +32,14 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -65,6 +66,17 @@ PAYLOAD_KEY = "session_id"
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 
 RECORD_NAME = "mjolnir-holder.json"
+
+# Where the claims a session took are kept, under the clone's common directory: one file a session.
+# The holder record above dies with its tree, and what a session held or landed is asked after that.
+SESSIONS_DIR = ("mjolnir", "sessions")
+HELD, LANDED = "held", "landed"
+
+# The leaf of a branch that is a claim on an item: the item's number, or a tracker's upper-case key
+# and its number, at the head of the leaf, then the slug or nothing — the shape `claim.branch_for`
+# cuts. ⚠️ Wider than `claim.item_in_branch`, which reads numbers only, so a keyed item's branch is
+# held; and no wider, so a hand-cut `chore/bump-3-deps` or a bot's `…/checkout-4` holds nothing.
+CLAIM_LEAF = re.compile(r"^(?P<item>(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*)(?:-|$)")
 
 # The tools whose calls the guard arm reads for a path into a tree, and the input keys naming one.
 GUARDED_TOOLS = ("Bash", "Edit", "Write", "NotebookEdit")
@@ -208,8 +220,11 @@ def _common_dir(start: str | Path) -> Path | None:
     except (OSError, RuntimeError):
         return None
     gitdir = _gitdir_of(top) if top is not None else None
-    if gitdir is None:
-        return None
+    return _common_of(gitdir) if gitdir is not None else None
+
+
+def _common_of(gitdir: Path) -> Path | None:
+    """The common metadata directory a metadata directory names: itself, for the main checkout's."""
     pointer = gitdir / "commondir"
     if pointer.is_file():
         try:
@@ -282,9 +297,191 @@ def record(tree: str | Path, session: str, now: datetime | None = None) -> Path 
     path = record_path(tree)
     if path is None or not session:
         return None
+    at = now or _now()
     with _locked(path):
-        _write(path, _fresh(session, now or _now(), None))
+        _write(path, _fresh(session, at, None))
+    _note_taken(path, session, at)
     return path
+
+
+# --- the claims a session took ------------------------------------------------
+#
+# ⛔ The state is derived where it is read and never written: a teardown, a sweep and a tree removed
+# by hand write nothing here, so none of them can leave an item reading as held. What is written is
+# that the session took the claim; `forget` drops it where the claim was given up unlanded.
+
+
+def item_of(branch: str) -> str:
+    """The item a branch is a claim on, by the shape of its leaf. Empty where it is none."""
+    found = CLAIM_LEAF.match(branch.rsplit("/", 1)[-1])
+    return found.group("item") if found else ""
+
+
+def _branch_at(gitdir: Path) -> str:
+    """The branch a metadata directory's HEAD names, or empty where it names none."""
+    try:
+        head = (gitdir / "HEAD").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    opening = "ref: refs/heads/"
+    return head[len(opening):] if head.startswith(opening) else ""
+
+
+def _tree_at(gitdir: Path) -> str:
+    """The linked tree a metadata directory is for, or empty where it cannot be read."""
+    try:
+        pointer = (gitdir / "gitdir").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return str((gitdir / pointer).resolve().parent) if pointer else ""
+
+
+def sessions_path(start: str | Path, session: str) -> Path | None:
+    """The file keeping what `session` took in the clone `start` is in, or None."""
+    common = _common_dir(start)
+    return _sessions_in(common, session) if common is not None else None
+
+
+def _sessions_in(common: Path, session: str) -> Path | None:
+    leaf = re.sub(r"[^A-Za-z0-9_-]", "_", session)
+    return common.joinpath(*SESSIONS_DIR, f"{leaf}.json") if leaf else None
+
+
+def _claims(path: Path) -> list[dict[str, object]]:
+    return [_block(one) for one in _list((read_record(path) or {}).get("claims"))]
+
+
+def _note_taken(record_at: Path, session: str, at: datetime, previous: str = "") -> None:
+    """Add the claim whose holder record is `record_at` to what `session` took, and take it off
+    `previous`, the session it was taken over from. ⚠️ Never raises: a claim that stands is not
+    undone by a note that could not be written, and `standing` still reads it off the record."""
+    gitdir = record_at.parent
+    common, branch = _common_of(gitdir), _branch_at(gitdir)
+    path = _sessions_in(common, session) if common is not None else None
+    if common is None or path is None or not item_of(branch):
+        return
+    entry: dict[str, object] = {"item": item_of(branch), "branch": branch,
+                                "tree": _tree_at(gitdir), "taken": _stamp(at)}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _locked(path):
+            kept: list[object] = [one for one in _claims(path) if one.get("branch") != branch]
+            _write(path, {"session": session, "claims": [*kept, entry]})
+        if previous and previous != session:
+            _drop(_sessions_in(common, previous), branch)
+    except OSError:
+        return
+
+
+def _drop(path: Path | None, branch: str) -> bool:
+    """Take `branch` off one session's file. Whether it was there."""
+    if path is None or not path.is_file():
+        return False
+    with _locked(path):
+        claims = _claims(path)
+        kept: list[object] = [one for one in claims if one.get("branch") != branch]
+        if len(kept) == len(claims):
+            return False
+        _write(path, {**(read_record(path) or {}), "claims": kept})
+    return True
+
+
+def forget(root: str | Path, branch: str) -> int:
+    """Drop a claim given up before its work landed from every session's file. The count.
+
+    ⛔ Called on that alone: a claim whose work landed, or whose landing nobody could read, stays,
+    since work found after it belongs to the item it was."""
+    common = _common_dir(root)
+    if common is None:
+        return 0
+    count = 0
+    for path in sorted(common.joinpath(*SESSIONS_DIR).glob("*.json")):
+        try:
+            count += 1 if _drop(path, branch) else 0
+        except OSError:
+            continue
+    return count
+
+
+@dataclass(frozen=True)
+class Stood:
+    """An item this session holds, or held until its tree was gone."""
+
+    item: str
+    state: str
+    branch: str
+    tree: str
+    taken: str = ""
+
+    @property
+    def held(self) -> bool:
+        return self.state == HELD
+
+
+def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
+    """What `session` holds or has landed in the clones `roots` are in: held first, newest first.
+
+    *Held* where the tree's holder record names the session; nothing where it names another, whose
+    claim it then is; *landed* where the tree is gone. ⚠️ A landing nobody could read counts as one:
+    a tree is removed over landed work, and a claim given up is dropped by `forget`. A holder
+    record naming the session with no entry beside it — a claim taken before the entries were
+    kept — is held.
+    """
+    if not session:
+        return []
+    found: dict[tuple[str, str], Stood] = {}
+    seen: set[Path] = set()
+    for root in roots:
+        common = _common_dir(root)
+        if common is None or common in seen:
+            continue
+        seen.add(common)
+        for path in sorted((common / "worktrees").glob(f"*/{RECORD_NAME}")):
+            holding, branch = read_record(path) or {}, _branch_at(path.parent)
+            if _text(holding.get("session")) == session and item_of(branch):
+                found[(str(common), item_of(branch))] = Stood(
+                    item_of(branch), HELD, branch, _tree_at(path.parent),
+                    _text(holding.get("taken")))
+        kept = _sessions_in(common, session)
+        # The newest first: an item taken again under another branch stands as it was last taken.
+        for entry in reversed(_claims(kept)) if kept is not None else []:
+            item, tree = _text(entry.get("item")), _text(entry.get("tree"))
+            if not item or (str(common), item) in found:
+                continue
+            other = _holder_of(tree)
+            if other and other != session:
+                continue
+            # A tree standing with this session's record in it is held, though its HEAD is detached
+            # and so names no branch above: a rebase under way is not a landing.
+            found[(str(common), item)] = Stood(item, HELD if other else LANDED,
+                                               _text(entry.get("branch")), tree,
+                                               _text(entry.get("taken")))
+    newest = sorted(found.values(), key=_taken_at, reverse=True)
+    return [one for one in newest if one.held] + [one for one in newest if not one.held]
+
+
+def unread(session: str, roots: Iterable[str | Path]) -> Path | None:
+    """The file keeping what `session` took, where it is there and cannot be read, or None. ⛔ Asked
+    where `standing` found nothing: a damaged file reads there as a session that took nothing."""
+    for root in roots:
+        path = sessions_path(root, session) if session else None
+        if path is not None and path.exists() and not isinstance(
+                (read_record(path) or {}).get("claims"), list):
+            return path
+    return None
+
+
+def _taken_at(one: Stood) -> str:
+    return one.taken
+
+
+def _holder_of(tree: str) -> str:
+    """The session recorded at `tree` itself. ⚠️ Empty for a directory left where a tree stood,
+    which resolves to the checkout around it."""
+    place = tree_of(tree) if tree else None
+    if place is None or place[0] != Path(tree).resolve():
+        return ""
+    return _text((read_record(place[1]) or {}).get("session"))
 
 
 # --- the verdict --------------------------------------------------------------
@@ -392,6 +589,7 @@ def verdict_at(path: Path, tree: str, session: str, *, take_over: bool = True,
             _write(path, held)
         if kind == ENDED and take_over:
             _write(path, _fresh(session, at, holder))
+            _note_taken(path, session, at, holder)
             kind = TAKEN_OVER
         return Verdict(kind, tree, holder, session, age)
 
@@ -464,6 +662,7 @@ def adopt(root: str | Path, item: str, session: str | None = None,
             kind, holder, age = classify(read_record(path), asker, at)
             if kind in (CRASHED, ENDED):
                 _write(path, _fresh(asker, at, holder))
+                _note_taken(path, asker, at, holder)
                 return Verdict(TAKEN_OVER, tree, holder, asker, age)
             if kind == OTHER:
                 raise HolderError(f"refused: adopting item {item}'s claim. "
@@ -800,6 +999,89 @@ def _no_lock(_path: Path) -> Iterator[None]:
     yield
 
 
+def _hold_standing(check: Checker) -> None:
+    """What a session holds or has landed, read once its tree and its holder record are gone."""
+
+    def read(session: str, root: Path) -> list[tuple[str, str]]:
+        return [(one.item, one.state) for one in standing(session, [root])]
+
+    def git(root: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+
+    with tempfile.TemporaryDirectory() as raw:
+        main, tree = plant_repository(Path(raw))
+        a, b = "session-a", "session-b"
+        check("a session that took nothing stands on nothing", read(a, main) == [])
+        record(tree, a)
+        check("a claim taken reads held, from the main checkout", read(a, main) == [("7", HELD)],
+              str(read(a, main)))
+        git(tree, "checkout", "-q", "--detach")
+        check("⛔ and while its tree's HEAD is detached, as in a rebase, it is still held",
+              read(a, main) == [("7", HELD)], str(read(a, main)))
+        git(tree, "checkout", "-q", "feature/7-x")
+        kept = sessions_path(main, a)
+        text = kept.read_text(encoding="utf-8") if kept else ""
+        if kept:
+            kept.unlink()
+        check("a holder record with no entry beside it reads held too",
+              read(a, main) == [("7", HELD)], str(read(a, main)))
+        git(main, "worktree", "remove", "--force", str(tree))
+        check("with the session's entry planted away, a tree gone reads as nothing (so the entry is "
+              "what the landing is read off)", read(a, main) == [])
+        if kept:
+            kept.write_text(text, encoding="utf-8")
+        check("⛔ with it, the item reads landed once its tree is gone",
+              read(a, main) == [("7", LANDED)], str(read(a, main)))
+        tree.mkdir(parents=True)
+        check("and a directory left behind where the tree stood changes nothing",
+              read(a, main) == [("7", LANDED)], str(read(a, main)))
+        tree.rmdir()
+        check("another session reads nothing of it", read(b, main) == [])
+        git(main, "worktree", "add", "-q", str(tree), "feature/7-x")
+        record(tree, a)
+        check("the item taken again reads held again", read(a, main) == [("7", HELD)],
+              str(read(a, main)))
+        keyed_branch = "feature/KEY-9-y"
+        keyed = item_of(keyed_branch)
+        other = tree.parent / keyed_branch.rsplit("/", 1)[-1]
+        git(main, "worktree", "add", "-q", str(other), "-b", keyed_branch)
+        record(other, a)
+        git(main, "worktree", "remove", "--force", str(other))
+        check("a keyed item is read, and the held one comes before the landed one",
+              read(a, main) == [("7", HELD), (keyed, LANDED)], str(read(a, main)))
+        mark_ended(a, main)
+        verdict(main, "7", b)
+        check("⛔ once another session took the claim over it is that session's and not this one's",
+              read(a, main) == [(keyed, LANDED)] and read(b, main) == [("7", HELD)],
+              f"{read(a, main)} {read(b, main)}")
+        git(main, "worktree", "remove", "--force", str(tree))
+        check("and its landing is the second session's alone",
+              read(a, main) == [(keyed, LANDED)] and read(b, main) == [("7", LANDED)],
+              f"{read(a, main)} {read(b, main)}")
+        again = sessions_path(main, "session-d")
+        if again:
+            taken: list[object] = [
+                {"item": item, "branch": branch, "tree": str(tree.parent / "gone"), "taken": day}
+                for item, branch, day in (("7", "feature/7-x", "2026-01-01"),
+                                          ("8", "feature/8-x", "2026-01-02"),
+                                          ("7", "feature/7-again", "2026-01-03"))]
+            _write(again, {"session": "session-d", "claims": taken})
+        check("an item landed twice stands as it was last taken, ahead of one landed between",
+              read("session-d", main) == [("7", LANDED), ("8", LANDED)], str(read("session-d", main)))
+        check("a readable record is not reported unread", unread("session-d", [main]) is None)
+        if again:
+            again.write_text("{", encoding="utf-8")
+        check("⛔ and a damaged one is", unread("session-d", [main]) == again)
+        check("a claim given up is forgotten", forget(main, "feature/7-x") == 1
+              and read(b, main) == [])
+        check("a session id is made safe as a file name",
+              str(sessions_path(main, "../../x")).endswith("/mjolnir/sessions/______x.json"),
+              str(sessions_path(main, "../../x")))
+        check("a branch that is no claim names no item",
+              [item_of(one) for one in ("chore/bump-3-deps", "feature/12-x", "main")]
+              == ["", "12", ""] and keyed == "-".join(("KEY", "9")), keyed)
+
+
 def _hold_guard(check: Checker) -> None:
     """The routes around the entry tool: a shell `cd`, a command naming the tree, an edit by path."""
     with tempfile.TemporaryDirectory() as raw:
@@ -952,6 +1234,9 @@ def self_test() -> int:
         held = read_record(record_path(tree) or Path("/nonexistent")) or {}
         check("SessionEnd marks it ended", bool(held.get("ended")), str(held))
         check("a payload that does not parse is swallowed", hook(_Stream("{nope")) == 0)
+
+    print("\nWhat a session holds or has landed:")
+    _hold_standing(check)
 
     print("\nA shell, edit or write call reaching into a tree:")
     _hold_guard(check)

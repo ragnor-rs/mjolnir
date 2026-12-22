@@ -23,8 +23,9 @@ Usage:
     qa_batch.py form                the verdict file's format and fields
     qa_batch.py record --file F [--root R]
                                     hold a verdict file to § 58 and write it onto each item
-    qa_batch.py follow --item N (--step-back | --filed M) [--root R]
-                                    step a failed item back, or name the item filed for it
+    qa_batch.py follow --item N (--step-back | --reopened | --filed M) [--root R]
+                                    step a failed item back, record that the person reopened
+                                    it, or name the item filed for it
     qa_batch.py --self-test         plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `decide`: a batch closed and its ask
@@ -60,11 +61,15 @@ CITATION = "§ 58"
 KEY = reader.QA_BATCH_KEY
 ON_CLOSE = reader.QA_BATCH_ON_CLOSE
 TRIGGER = "qa_rejected"
+# The edge a landed item's found work is reopened on (§ Nothing is deferred), which a failed verdict
+# is too: a project ruling it alone has already said a landed item goes back rather than being
+# answered by a new one.
+REOPEN_TRIGGER = "work_added_under_a_finished_item"
 REMOTE = "origin"
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not_checked"
 VERDICTS = (PASSED, FAILED, NOT_CHECKED)
 STEP_BACK, FILE, RECORD = "step_back", "file", "record"
-STEPPED_BACK, FILED = "stepped_back", "filed"
+STEPPED_BACK, REOPENED, FILED = "stepped_back", "reopened", "filed"
 CLOSED, OPEN, PENDING, EMPTY = "closed", "open", "pending", "empty"
 EXITS = {CLOSED: 0, OPEN: 4, EMPTY: 4, PENDING: 5}
 FIELD, RECORD = "\x1f", "\x1e"
@@ -123,6 +128,8 @@ class Tracker(Protocol):
     def invoke(self, operation: str, *args: str) -> Answered: ...
 
     def revert_to(self, trigger: str, *args: object) -> Answered: ...
+
+    def standing(self, role: str, item: reader.Value) -> reader.Block: ...
 
 
 # --- what the project states ------------------------------------------------
@@ -367,9 +374,11 @@ def batch_id(changes: list[reader.Block]) -> str:
             f"{reader.as_text(changes[0]['commit'])[:12]}")
 
 
-def _ruled(resolved: reader.Config) -> bool:
-    return any(entry.get("trigger") == TRIGGER
-               for entry in reader.as_blocks(resolved.get("reversals") or []))
+def _ruled(resolved: reader.Config) -> str | None:
+    """The reverse edge a failed item is stepped back on: the first of the two the project rules."""
+    ruled = {reader.as_text(entry.get("trigger") or "")
+             for entry in reader.as_blocks(resolved.get("reversals") or [])}
+    return next((one for one in (TRIGGER, REOPEN_TRIGGER) if one in ruled), None)
 
 
 def read_batch(resolved: reader.Config, tracker: Tracker, root: str,
@@ -845,14 +854,15 @@ def record(resolved: reader.Config, tracker: Tracker, root: str,
         "reason": (
             "every verdict is on its item." if not failed else
             f"{len(failed)} item(s) failed. ⛔ Each is stepped back (`follow --step-back`) where "
-            f"`reversals` rules `{TRIGGER}`, or answered by an item filed through the filing role "
-            f"and named with `follow --filed`; a failure is never left as a remark ({CITATION})."
+            f"`reversals` rules `{TRIGGER}` or `{REOPEN_TRIGGER}`; where it rules neither, the "
+            f"person is asked to reopen it, which `follow --reopened` records, or types the "
+            f"request an item is filed on, which `follow --filed` names. A failure is never left as a remark ({CITATION})."
         ),
     }
 
 
 def follow(resolved: reader.Config, tracker: Tracker, root: str, item: str,
-           step_back: bool, filed: str | None) -> reader.Block:
+           step_back: bool, filed: str | None, reopened: bool = False) -> reader.Block:
     """Perform or record what a failed verdict owes, and write it beside the verdict."""
     held = Items(tracker)
     batch = read_batch(resolved, tracker, root, items=held)
@@ -868,14 +878,28 @@ def follow(resolved: reader.Config, tracker: Tracker, root: str, item: str,
         and reader.as_block(entry["fields"]).get("batch") == owed[0]["batch"]
         for named in _listed(reader.as_text(reader.as_block(entry["fields"]).get("changes") or "")))
     if step_back:
-        outcome = tracker.revert_to(TRIGGER, item)
+        outcome = tracker.revert_to(_ruled(resolved) or TRIGGER, item)
         if not outcome.performed:
             raise BatchError(
-                f"item {item} was not stepped back: {outcome.detail} File an item for the failure "
-                f"through the filing role and name it with `follow --filed` ({CITATION})."
+                f"item {item} was not stepped back: {outcome.detail} Ask the person to reopen it "
+                f"on the tracker, and record it with `follow --reopened`; an item is filed for the "
+                f"failure, and named with `follow --filed`, only on a request they typed "
+                f"({CITATION})."
             )
         fields = [("changes", changes), ("did", STEPPED_BACK), ("at", _now())]
         answer: reader.Block = {"followed": True, "item": item, "did": STEPPED_BACK}
+    elif reopened:
+        # ⛔ Read off the tracker, never taken on the word of the pass recording it.
+        stands = tracker.standing(reader.TERMINAL_ROLE, held.item(item))
+        back = stands.get("reached") is False if stands.get("closed") is None \
+            else stands.get("closed") is False and stands.get("reached") is not True
+        if not back:
+            raise BatchError(
+                f"item {item} does not read as reopened on the tracker (status "
+                f"{stands.get('status')!r}, closed {stands.get('closed')!r}), so it is not recorded "
+                f"as reopened ({CITATION}).")
+        fields = [("changes", changes), ("did", REOPENED), ("at", _now())]
+        answer = {"followed": True, "item": item, "did": REOPENED}
     else:
         other = (filed or "").strip()
         if not other or other == item:
@@ -912,7 +936,7 @@ def run(resolved: reader.Config, tracker: Tracker, root: str, command: str, *,
         grouping_done: str | None = None, bodies: dict[str, str] | None = None,
         grouping_qa: reader.Block | None = None, ident: str = "",
         verdicts: reader.Value = None, item: str = "", step_back: bool = False,
-        filed: str | None = None) -> tuple[int, reader.Block]:
+        filed: str | None = None, reopened: bool = False) -> tuple[int, reader.Block]:
     """One subcommand's answer and the exit status a role branches on."""
     try:
         if command == "decide":
@@ -924,7 +948,7 @@ def run(resolved: reader.Config, tracker: Tracker, root: str, command: str, *,
             return 0, mark_asked(resolved, tracker, root, ident)
         if command == "record":
             return 0, record(resolved, tracker, root, verdicts)
-        return 0, follow(resolved, tracker, root, item, step_back, filed)
+        return 0, follow(resolved, tracker, root, item, step_back, filed, reopened)
     except NotAsked as error:
         return 3, {"runs": False, "reason": str(error)}
     except BatchError as error:
@@ -945,6 +969,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--file")
     parser.add_argument("--item")
     parser.add_argument("--step-back", action="store_true")
+    parser.add_argument("--reopened", action="store_true")
     parser.add_argument("--filed")
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
@@ -960,14 +985,16 @@ def main(argv: list[str]) -> int:
         parser.print_usage(sys.stderr)
         return 2
     stepping: object = args.step_back
+    reopening: object = args.reopened
     filed, item, ident, file = (_arg(args, "filed"), _arg(args, "item"), _arg(args, "batch"),
                                 _arg(args, "file"))
     if command == "asked" and not ident:
         parser.error("`asked` takes --batch, as `checklist` named it")
     if command == "record" and not file:
         parser.error("`record` takes --file, the verdict file")
-    if command == "follow" and (not item or bool(stepping) == bool(filed)):
-        parser.error("`follow` takes --item and exactly one of --step-back and --filed")
+    if command == "follow" and (
+            not item or [bool(stepping), bool(reopening), bool(filed)].count(True) != 1):
+        parser.error("`follow` takes --item and exactly one of --step-back, --reopened and --filed")
     skills_root = _arg(args, "skills_root") or "."
     try:
         resolved = reader.load(skills_root)
@@ -990,7 +1017,8 @@ def main(argv: list[str]) -> int:
                 grouping_qa=reader.as_block(_json(given_qa, "the grouping's QA"))
                 if given_qa else None,
                 ident=ident or "", verdicts=_json(file, "the verdict file") if file else None,
-                item=item or "", step_back=bool(stepping), filed=filed)
+                item=item or "", step_back=bool(stepping), filed=filed,
+                reopened=bool(reopening))
     except (reader.ConfigError, Unreadable) as error:
         print(f"{reader.REFUSAL_PREFACE} {error}" if isinstance(error, reader.ConfigError)
               else str(error), file=sys.stderr)
@@ -1011,6 +1039,9 @@ class _NoTracker:
     def revert_to(self, trigger: str, *args: object) -> Answered:
         raise NotAsked(f"`{trigger}` was asked of a project that states no batch QA ({CITATION}).")
 
+    def standing(self, role: str, item: reader.Value) -> reader.Block:
+        raise NotAsked(f"`{role}` was asked of a project that states no batch QA ({CITATION}).")
+
 
 # --- the suite --------------------------------------------------------------
 
@@ -1029,6 +1060,7 @@ class _FakeTracker:
         self.comments: dict[str, list[reader.Block]] = {}
         self.unreadable: set[str] = set()
         self.reverts: list[str] = []
+        self.reopened: set[str] = set()
         self.rules_edge = True
         self.composes = True
         self.refuses_comments_on: set[str] = set()
@@ -1066,9 +1098,16 @@ class _FakeTracker:
         self.reverts.append(f"{trigger}:{args[0]}")
         return _Outcome(True, {"moved": True})
 
+    def standing(self, role: str, item: reader.Value) -> reader.Block:
+        closed = str(reader.as_block(item).get("number")) not in self.reopened
+        return {"status": "Done" if closed else "In Progress", "closed": closed,
+                "reached": closed}
 
-def _resolved(root: str, block: reader.Block | None, ruled: bool = False) -> reader.Config:
-    """The GitHub Issues example over a scratch root, with § 58's block replaced by `block`."""
+
+def _resolved(root: str, block: reader.Block | None, ruled: bool = False,
+              trigger: str = TRIGGER) -> reader.Config:
+    """The GitHub Issues example over a scratch root, with § 58's block replaced by `block`, and
+    `reversals` stated as the edge on `trigger` where `ruled` or as none, never as the example's."""
     import yaml  # noqa: PLC0415 -- the suite's own fixture writer
 
     example = os.path.join(HERE, "..", "config", "examples", "github-issues.yaml")
@@ -1078,9 +1117,8 @@ def _resolved(root: str, block: reader.Block | None, ruled: bool = False) -> rea
     data.pop(KEY, None)
     if block is not None:
         data[KEY] = block
-    if ruled:
-        edge: reader.Block = {"trigger": TRIGGER, "to_role": "initial", "writer": "procedure"}
-        data["reversals"] = [*reader.as_list(data.get("reversals") or []), edge]
+    edge: reader.Block = {"trigger": trigger, "to_role": "initial", "writer": "procedure"}
+    data["reversals"] = [edge] if ruled else []
     return reader.load_text(yaml.safe_dump(data), root, check_paths=False)
 
 
@@ -1319,6 +1357,30 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         ruled = _resolved(root, block(), ruled=True)
         check_that("where the project rules the edge, the failure owes a step back",
                    reader.as_blocks(read_batch(ruled, tracker, root)["owed"])[0]["owes"] == STEP_BACK)
+        reopens = _resolved(root, block(), ruled=True, trigger=REOPEN_TRIGGER)
+        check_that("⛔ and where it rules only the edge a landed item is reopened on, the same",
+                   reader.as_blocks(read_batch(reopens, tracker, root)["owed"])[0]["owes"]
+                   == STEP_BACK and _ruled(reopens) == REOPEN_TRIGGER)
+
+        def followed(under: reader.Config, step: bool, reopened: bool) -> tuple[reader.Block, int]:
+            """One follow-up, what it wrote taken back, and how many were owed after it."""
+            did = follow(under, tracker, root, "4", step, None, reopened)
+            left = len(reader.as_blocks(read_batch(under, tracker, root)["owed"]))
+            tracker.comments["4"].pop()
+            return did, left
+
+        did, left = followed(reopens, True, False)
+        check_that("⛔ and the step back is asked for on that edge, never on the one not ruled",
+                   did["did"] == STEPPED_BACK and left == 0
+                   and tracker.reverts == [f"{REOPEN_TRIGGER}:4"], tracker.reverts)
+        tracker.reverts.clear()
+        ok, detail = refused(lambda: follow(asks, tracker, root, "4", False, None, True),
+                             "does not read as reopened")
+        check_that("⛔ a reopening the tracker does not show is refused", ok, detail)
+        tracker.reopened.add("4")
+        did, left = followed(asks, False, True)
+        check_that("⛔ where the project rules no edge, the person's reopening answers the failure",
+                   did["did"] == REOPENED and left == 0, (did, left))
         stepped = follow(ruled, tracker, root, "4", True, None)
         check_that("⛔ the step back is asked for on its own trigger, and written beside the verdict",
                    stepped["did"] == STEPPED_BACK and tracker.reverts == [f"{TRIGGER}:4"]

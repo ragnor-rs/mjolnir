@@ -1444,11 +1444,15 @@ def read_liveness(
     tree_dir: str | Path | None = None,
     base_unread: str | None = None,
     lease_arm: bool = True,
+    occupant_arms: bool = True,
 ) -> Liveness:
     """`created_at` is when *this* ref came into existence, read from the host's own record.
 
     `lease_arm` exists for the suite alone, which plants the holder's lease arm away to show it
     is what sees a holder whose process stands outside its tree.
+
+    `occupant_arms` is left off by a caller asking only whether the work landed: who works in the
+    tree answers before the host's record of the merge is read, and says nothing about it.
 
     `base_unread` is why the branch the claim was cut from could not be read, where it could not.
     ⛔ The content arm is then not taken at all, rather than taken against a stale tip or the
@@ -1541,7 +1545,7 @@ def read_liveness(
     # arm or the arm goes blind: for a project whose trees are nested, the fallback reading
     # resolves none of them, and a live sibling's tree stops being visible here at all -- which is
     # one of the two protections § 10 keeps against two sessions on one item.
-    tree = tree_for_branch(root, branch, tree_dir)
+    tree = tree_for_branch(root, branch, tree_dir) if occupant_arms else None
     if tree:
         occupied = process_in(tree)
         if occupied:
@@ -1749,6 +1753,7 @@ def status(
     remote: str = "origin",
     integration: str | None = None,
     tree_dir: str | Path | None = None,
+    occupant_arms: bool = True,
 ) -> Status:
     url = remote_url(root, remote)
     integration, base_unread = reading_base(root, remote, branch, integration)
@@ -1763,7 +1768,7 @@ def status(
             holder=Holder(unestablished=["the project has no remote, so the claim is local-only"]),
             liveness=(
                 read_liveness(root, remote, branch, integration, sha, tree_dir=tree_dir,
-                              base_unread=base_unread)
+                              base_unread=base_unread, occupant_arms=occupant_arms)
                 if sha
                 else None
             ),
@@ -1801,7 +1806,7 @@ def status(
             ),
             liveness=(
                 read_liveness(root, remote, branch, integration, here, tree_dir=tree_dir,
-                              base_unread=base_unread)
+                              base_unread=base_unread, occupant_arms=occupant_arms)
                 if here
                 else None
             ),
@@ -1817,7 +1822,7 @@ def status(
         holder=holder,
         liveness=read_liveness(
             root, remote, branch, integration, sha, holder.since, tree_dir=tree_dir,
-            base_unread=base_unread,
+            base_unread=base_unread, occupant_arms=occupant_arms,
         ),
         local_only=False,
         session=session_line(root, branch, tree_dir),
@@ -3021,9 +3026,13 @@ def landed_before_release(
     `None` where no claim is standing to read or the reading stopped: an unread landing is not
     an unlanded one, and a step back is asked for on the second alone (§ 2's rule that absence of
     signal is not an answer).
+
+    ⛔ Who occupies the tree is not asked: the session releasing its own landed claim holds a fresh
+    lease on it, which reads live before the host's record of the merge is reached, and the landing
+    then read as *no* wherever the base had moved on since.
     """
     try:
-        standing = status(root, branch, remote, integration, tree_dir)
+        standing = status(root, branch, remote, integration, tree_dir, occupant_arms=False)
     except ClaimError:
         return None
     if standing.liveness is None:
@@ -3031,6 +3040,18 @@ def landed_before_release(
     if standing.liveness.landed:
         return True
     return False if standing.taken else None
+
+
+def given_up(root: str | Path, branch: str, landed: bool | None) -> None:
+    """Take a claim released before its work landed off what its session is read as standing on.
+
+    ⛔ On a landing read as *no* alone: one that landed, or went unread, stays the session's, since
+    work found after it belongs to that item (§ Nothing is deferred).
+    """
+    if landed is False:
+        import holder  # noqa: PLC0415 -- the release alone asks for it
+
+        holder.forget(root, branch)
 
 
 def released_status_line(
@@ -4971,6 +4992,14 @@ def _hold_identifier(suite: Suite) -> None:
                  and not ref_is_for_item(f"feature/{project}-9-x", "9"), "")
 
 
+def _planted_slug(_url: str) -> str | None:
+    return "owner/repo"
+
+
+def _planted_record(_root: str | Path, _remote: str, _branch: str) -> Holder:
+    return Holder(since="2026-12-01T00:00:00Z")
+
+
 def _hold_status(suite: Suite) -> None:
     """The item's status beside the claim: advanced where it is taken, stepped back only as ruled."""
     import port  # noqa: PLC0415 -- see `_load_tracker_port`
@@ -5196,11 +5225,81 @@ def _hold_status(suite: Suite) -> None:
                  code == 1 and not moved and not gone and held["13"] == "Todo"
                  and STATUS_LINE not in out, out + err)
 
+        import holder  # noqa: PLC0415 -- the suite's
+
+        holder.record(Path(trees) / "12-x", "session-a")
+        stood = [one.state for one in holder.standing("session-a", [one])]
         moved.clear()
         code, out, err = ran(tracker, release)
+        suite.ok("⛔ an unlanded release leaves its session standing on nothing",
+                 stood == [holder.HELD] and holder.standing("session-a", [one]) == [], repr(stood))
         suite.ok("⛔ releasing an unlanded claim steps the item back where the project rules it",
                  code == 0 and moved == [("12", "Todo")] and "released `feature/12-x`" in out
                  and f"{STATUS_LINE} item 12 stepped back to" in out, out + err)
+
+        # What the release leaves the session standing on, by what became of the work.
+        ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees, "--skills-root", one])
+        holder.record(Path(trees) / "12-x", "session-a")
+        code, out, err = ran(tracker, [*release, "--keep-ref"])
+        suite.ok("⛔ an unlanded release that keeps its ref leaves its session on nothing too",
+                 code == 0 and holder.standing("session-a", [one]) == [], out + err)
+        git(one, "push", "-q", "origin", "--delete", "feature/12-x")
+        git(one, "fetch", "-q", "--prune", "origin")
+        moved.clear()
+        held["12"] = "Todo"
+        code, out, err = ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees,
+                                       "--skills-root", one])
+        suite.ok("and once that ref is gone the item is taken again", code == 0, out + err)
+        worked = Path(trees) / "12-x"
+        holder.record(worked, "session-a")
+        (worked / "work.txt").write_text("done\n")
+        for key, value in (("user.email", "one"), ("user.name", "One")):
+            git(str(worked), "config", key, value)
+        git(str(worked), "add", "work.txt")
+        git(str(worked), "commit", "-q", "-m", "the work")
+        git(str(worked), "push", "-q", "origin", "HEAD:refs/heads/feature/12-x")
+        # Squashed by the other clone: a branch at the base's own tip reads as a fresh claim.
+        git(two, "fetch", "-q", "origin", "feature/12-x")
+        git(two, "merge", "--squash", "FETCH_HEAD", check=False)
+        for key, value in (("user.email", "two"), ("user.name", "Two")):
+            git(two, "config", key, value)
+        git(two, "commit", "-q", "-m", "squashed")
+        git(two, "push", "-q", "origin", "HEAD:refs/heads/main")
+        # The host's record of the merge, read through a planted client, while the base in this
+        # clone does not carry the work and the releasing session's own lease is fresh.
+        client = Path(world) / "client"
+        client.mkdir()
+        request: dict[str, object] = {"number": 9, "state": "MERGED",
+                                      "mergedAt": "2026-12-02T00:00:00Z"}
+        requests: list[object] = [request]
+        merged_request = json.dumps(requests)
+        (client / "gh").write_text(f"#!/bin/sh\ncat <<'E'\n{merged_request}\nE\n")
+        (client / "gh").chmod(0o755)
+        this_module = sys.modules[__name__]
+        slug_of: object = getattr(this_module, "host_slug")
+        record_of: object = getattr(this_module, "host_record")
+        path_before = os.environ.get("PATH", "")
+        setattr(this_module, "host_slug", _planted_slug)
+        setattr(this_module, "host_record", _planted_record)
+        os.environ["PATH"] = f"{client}{os.pathsep}{path_before}"
+        try:
+            occupied = status(one, "feature/12-x", tree_dir=trees).liveness
+            read_landed = landed_before_release(one, "feature/12-x", tree_dir=trees)
+        finally:
+            os.environ["PATH"] = path_before
+            setattr(this_module, "host_slug", slug_of)
+            setattr(this_module, "host_record", record_of)
+        suite.ok("⛔ a session releasing its own landed claim reads the landing past its own lease",
+                 read_landed is True and occupied is not None and occupied.live
+                 and not occupied.landed, f"{read_landed!r} {occupied!r}")
+        git(one, "fetch", "-q", "origin")
+        git(one, "merge", "-q", "--ff-only", "origin/main")
+        code, out, err = ran(tracker, release)
+        kept_at = [(one_stood.item, one_stood.state)
+                   for one_stood in holder.standing("session-a", [one])]
+        suite.ok("⛔ a landed release leaves its session standing on the landed item",
+                 code == 0 and kept_at == [("12", holder.LANDED)], repr(kept_at) + out + err)
+        held["12"] = "Todo"
 
         # ⛔ A release that stops after the ref went has given the claim up, and its re-run reads
         # no claim to call unlanded: the step back is asked for on the stopped run, once. The tree
@@ -7863,6 +7962,8 @@ def main(argv: list[str]) -> int:
                 # ⛔ A release that stopped after the ref went has given the claim up, and its
                 # re-run reads no claim to call unlanded -- so the step back is asked for here
                 # or nowhere. A refusal moved nothing and asks for nothing.
+                if str(stopped).startswith(NOT_RELEASED_WHOLE):
+                    given_up(args.repo_root, args.branch or "", landed)
                 if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
                     line = released_status_line(
                         args.branch or "", landed, keep_ref=False, skills_root=args.skills_root
@@ -7870,6 +7971,8 @@ def main(argv: list[str]) -> int:
                     raise ClaimError(f"{stopped}\n{line}") from stopped
                 raise
             print(said + (f" {unread}." if unread else ""))
+            # ⛔ A kept ref included: the tree is gone, and an entry left would read as a landing.
+            given_up(args.repo_root, args.branch or "", landed)
             print(
                 released_status_line(
                     args.branch or "", landed, keep_ref=args.keep_ref,

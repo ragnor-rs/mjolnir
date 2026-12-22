@@ -30,6 +30,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --
 - **Every item `record` or `decide` lists under `owed` is followed up in the same pass**, by
   [`§ 58 → What a failed item becomes`](../../../config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes). Where it
   owes `step_back`: `qa_batch.py follow --root <code-root> --item <N> --step-back`. Where it owes
-  `file`, or the step back was refused: the filing role at [`skills/file-work-item/`](../../file-work-item/)
-  files the failure from the person's words, and
+  `file`, or the step back was refused: ask the person to reopen the item on the tracker, and
+  record it with
+  `qa_batch.py follow --root <code-root> --item <N> --reopened`. Where they
+  type a request to file it instead, the filing role at [`skills/file-work-item/`](../../file-work-item/)
+  files the failure from their words, and
   `qa_batch.py follow --root <code-root> --item <N> --filed <the new item>` names it.

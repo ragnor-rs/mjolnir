@@ -163,7 +163,8 @@ gets no seed, and exit 3.
 stated baseline by directory and proposes one item per group, each with the files it covers and its
 acceptance check. The setup role offers it once the baseline is written, and the adoption role
 offers it for a project that already carries one. Each files through the filing role only on the
-person's go.
+person's go — their typed request, where the session holds an item or has landed one
+([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)).
 
 ⛔ **The end state is the key removed.** A change taking the last file off the baseline removes
 `baseline` itself, and the ratchet goes with it. An empty list is refused rather than kept, so it

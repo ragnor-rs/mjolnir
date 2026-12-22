@@ -382,8 +382,9 @@ takeable again rules the edge — and its assignee still holds a later take unti
 it ([below](#what-the-tracker-says-before-a-claim-is-taken)). The ask is made only over an item read in `in_flight` at the
 release: one a person closed, dropped or moved on while it was claimed is not where the claim put
 it, and is left alone. A release whose work landed asks for nothing, the item's move being the
-merge's, and so does one that keeps the ref, whose claim still stands. A landing that could not be
-read is not an unlanded one, and no step back is asked on it.
+merge's, and so does one that keeps the ref, whose claim still stands. That reading asks nothing
+about who occupies the tree: the releasing session's own lease reads live whatever landed. A
+landing that could not be read is not an unlanded one, and no step back is asked on it.
 
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an
@@ -623,6 +624,14 @@ refused its writes as another session's, and a cleared window that ends its sess
 claim over by the end mark below. A take by a session with no readable identity records no holder,
 and its claim is read as every claim was before the record existed.
 
+**What the session took is kept beside it**, one file a session in the clone's common git directory
+(`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
+asked after that. Taking a claim writes the item, the branch and the tree; taking one over moves the
+entry to the session that did; a release whose work was read as unlanded drops it. The state is
+derived at the read and written nowhere: *held* while the tree's record names the session, *landed*
+once the tree is gone, and nothing where the record names another session. ⚠️ A landing nobody could
+read counts as one.
+
 **What reads it.** One verdict, keyed by the repository and the item rather than by the tree a call
 names, answers each of these, and each refuses a session that does not hold the claim:
 
@@ -633,6 +642,7 @@ names, answers each of these, and each refuses a session that does not hold the 
 | a shell, edit or write call reaching into the tree — standing in it, a word of a command naming a path in it, or a file path in it | another session's call: a shell `cd` and a path are the routes around the entry tool |
 | the per-item store writers — `research.py`, `practices.py keep`, `ledger.py`'s writes, `qa.py`'s writes | another session's write, before anything is written |
 | the Stop hook's goal-return count | another session's return: the budget is the claim's, not the item's |
+| what holds found work to its item | a filing, or a question offering one, by the session that holds the item or landed it ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)) |
 | the liveness test | nothing: a lease refreshed within its bound reads **live** (the table above) |
 
 ⛔ **A caller with no readable identity is refused** on a claim that names a session: an
