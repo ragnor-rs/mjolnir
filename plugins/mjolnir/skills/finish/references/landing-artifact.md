@@ -5,7 +5,13 @@ before the reply. A landing is an occasion a save is owed at, and the save is th
 than the bookkeeping role's
 ([`§ 23`](../../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)):
 a session that stops after the landing leaves the next one this artifact to resume from, and no
-separate save is owed for it.
+separate save is owed for it. It is the one save an item owes on its own route, none being owed
+while its change was unmerged.
+
+⛔ A release that was refused, or could not be made, does not hold the artifact back: it is written
+all the same and says how the release came back. Once the tree is gone, a stop with no such artifact
+is handed back once, where the project states an age
+([`§ 11`](../../../config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)).
 
 ## Where it goes
 

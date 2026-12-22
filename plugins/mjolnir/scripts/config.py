@@ -4839,8 +4839,8 @@ class Config:
                 and self.get("context.artifacts.max_age_minutes") is None):
             out.append(
                 "No artifact age is stated (`context.artifacts.max_age_minutes`), so no hook "
-                "reads whether a stop leaves work no save covers, and nobody is told a save is "
-                "owed when one does (§ 11)."
+                "reads whether a stop leaves a landed item or work no item holds with no save, "
+                "and nobody is told a save is owed when one does (§ 11)."
             )
         if self.get("context.artifacts.carrier") == "none":
             reason = self.get("context.artifacts.absent_reason")
@@ -17344,7 +17344,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
         raise ConfigError(
             "context.artifacts.max_age_minutes",
             f"is {max_age!r}; § 11 states it as the age, in whole minutes, past which a save "
-            "artifact no longer covers the work in a tree, and absent where no stop is read. A "
+            "artifact no longer covers work no item holds, and absent where no stop is read. A "
             "value that is no positive whole number reads as an age somebody set while no "
             "artifact could ever be inside it.",
         )

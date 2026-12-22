@@ -847,9 +847,10 @@ context:
     # clone's common git directory: outside every tree, reached from each of them, and kept
     # across a reboot, which the temp directory this repository named before #850 was not.
     committed: false
-    # The session's figure (2026-12-21, #841): the person left it to the session. A stop that
-    # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
-    # save about once an hour; a session that dies before it stops is not read at all.
+    # The session's figure (2026-12-21, #841): the person left it to the session. It applies to work
+    # no item holds: a stop leaving some that no save from the last hour covers is blocked once. An
+    # item in work is asked for none; stating the figure is also what has a landed one asked for its
+    # landing save. A session that dies before it stops is not read at all.
     max_age_minutes: 60
   # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
   # measured in docs/configuration-surface.md → The threshold the window is read against.

@@ -1462,16 +1462,20 @@ boundary for one of 200k, so 200000 is not crossed there; a setting moves either
 passing 400k all the same, so the documented default does not say where a given session compacts.
 No hook is handed that size, so the question says this rather than deriving the figure.
 
-The age past which a save artifact no longer covers a tree's work passes the same test, at a
+The age past which a save artifact no longer covers work no item holds passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
-branch checked out there and the age of every artifact in the store are each read at the moment a
-session would leave work no save covers — before, a session stopped with uncommitted work or a
-held claim and the next `load` found no artifact, or one older than the tree, with nobody told. So
+branch checked out there, the claims the session took and the age of every artifact in the store are
+each read at the moment a session would leave work no save covers. So
 [`schema § 11 → A stop that leaves work no save covers`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)
 states `context.artifacts.max_age_minutes`, again the number in a project's configuration and the
 hook carrying none. It blocks, where the window's reading only tells, because the stop is the
 moment the work is left: a block holds the session until the save is taken, where a message leaves
 taking it to whatever the session does next.
+
+What a stop cannot say is that the session is over: the event runs at the end of every turn, one
+that ends to wait for a background agent included. <https://code.claude.com/docs/en/hooks> So an
+item in work is asked for nothing (#898). The reading asks after a landing, which the clone shows by the
+claim's tree being gone, and over work no item holds, which no landing will ever save.
 
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something

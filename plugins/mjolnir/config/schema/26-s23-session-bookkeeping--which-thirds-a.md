@@ -51,8 +51,14 @@ no count of copies is written here, since a restated count drifts from the measu
 A window is compacted long before a session ends, so a compaction boundary is a save point like any
 other. [§ 11](14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it) states the
 durable half — what the summary dropped is unrecoverable from inside the session, so the artifact is
-the handoff and the transcript is only evidence. A save is owed at a role boundary, at a compaction
-boundary, when an item lands, at the session's end, and whenever a person asks.
+what crosses it and the transcript is only evidence. A save is owed at a compaction boundary, when
+an item lands, at the end of a session with no item in hand, and whenever a person asks.
+
+⛔ **An item in work owes no save for a hand-over, a stop or a session's end**: none where one of its
+roles hands to the next, and none while its change is unmerged because a turn or the session is
+over. The save its route owes is the landing's. What that gives up: a session that dies mid-item
+leaves its claim, its commits and its tree, but no save, unless a person asked for one, the window
+threshold prompted one, or a compaction snapshot was written.
 
 The landing's save is the finishing role's, not this role's: once the merge is read back, the item
 moved and the tree released, it writes the artifact itself, in this one form, so a session that
@@ -96,12 +102,11 @@ what keeps the item itself is the published claim
 ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)).
 
 The session's end is delivered no better, a session that stops for good being a stop like any
-other. What is delivered is the stop itself: where a project states `context.artifacts.max_age_minutes`,
-a stop that leaves work in the tree or a held claim with no artifact written within that age
-covering it is blocked once,
-with the reason that the save is owed
-([§ 11](14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)), so the session takes
-it before it goes.
+other. What is delivered is the stop itself, and where a project states
+`context.artifacts.max_age_minutes` two of them are blocked once with the reason that a save is
+owed: one after an item this session landed has no landing save, and one that leaves work no item
+holds with no artifact written within that age covering it
+([§ 11](14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)).
 
 None of this widens the rule above: a save still persists what happened and decides nothing.
 

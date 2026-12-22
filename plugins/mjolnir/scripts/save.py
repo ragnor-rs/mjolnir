@@ -345,9 +345,12 @@ FIELDS = [
 # -- the same limit `READS` above carries, and the reason neither is written as
 # though the surface decided it.
 OCCASIONS: dict[str, str] = {
-    "handoff": "one role hands the item to the next",
+    "handoff": (
+        "one role handed the item to the next: read in artifacts already "
+        "written, and taken by no save"
+    ),
     "compaction": "the window is about to be compacted",
-    "session_end": "the session ends",
+    "session_end": "the session ends with no item in hand",
     "asked": "a person asks for a save",
     "landed": (
         "the item landed: the merge read back, the item moved and the tree "

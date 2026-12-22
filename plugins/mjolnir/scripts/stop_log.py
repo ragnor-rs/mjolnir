@@ -79,7 +79,10 @@ JUDGES = ("session", "person")
 REASONS: dict[str, tuple[str, ...]] = {
     "goal": ("open_goal",),
     "entry": ("no_next_leg",),
-    "save": ("uncommitted_changes", "claim_held", "tree_unread", "store_unread"),
+    # No arm gives `claim_held`: records written while a held claim was itself asked for a save
+    # carry it, and a name left out of this list is printed as unnamed.
+    "save": ("uncommitted_changes", "landed_unsaved", "claim_held", "tree_unread", "store_unread",
+             "claims_unread"),
     "window": ("past_threshold", "window_unread"),
     "grammar": (
         "open_item", "deliberately", "stated_plainly", "left_later", "left_undone", "left_out",
