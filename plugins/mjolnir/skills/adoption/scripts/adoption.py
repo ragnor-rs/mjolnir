@@ -724,6 +724,21 @@ def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     return loaded is not None and loaded.get(ALWAYS_LOADED_CEILING) is None
 
 
+def window_threshold(loaded: config.Config) -> str:
+    """Which of § 11's three answers a target's own configuration gives for the window threshold.
+
+    ⛔ Reported and never part of the verdict: the loop runs without one, and a project already
+    adopted, which runs no adoption check, is told by its own session's start.
+    """
+    stated, declined = loaded.get(config.WINDOW_THRESHOLD), loaded.get(config.WINDOW_DECLINED)
+    if stated is not None:
+        return f"{stated} tokens"
+    if declined is not None:
+        return f"declined — {' '.join(str(declined).split())}"
+    return (f"not stated (`{config.WINDOW_THRESHOLD}`), so nothing reads how full a session's "
+            f"window is there; setup asks for it, and `{config.WINDOW_DECLINED}` declines it")
+
+
 # --- the configuration, and the port over it --------------------------------
 
 
@@ -1126,6 +1141,8 @@ def main(argv: list[str]) -> int:
             print(line("tracker kind", "none passed, and the project wrote no file"))
         print(line("tracker in carriers", tracker_evidence(claude_dir)))
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
+        if own_config and loaded is not None:
+            print(line("window threshold", window_threshold(loaded)))
 
         adapter: str | None = None
         if loaded is not None:
@@ -1633,6 +1650,27 @@ def self_test() -> int:
               code == 0 and "VERDICT                   READY" in text)
         check("and it is not reported for a missing always-loaded ceiling, which it states",
               ALWAYS_LOADED_CEILING not in text)
+
+        # § 11: the window threshold's three answers, each reported and none a verdict.
+        check("and its window threshold is reported as the number it states",
+              "window threshold          200000 tokens" in text)
+        for how, window, wanted in (
+                ("not stated, naming the key", None,
+                 f"not stated (`{config.WINDOW_THRESHOLD}`)"),
+                ("declined, with its reason", "a planted reason", "declined — a planted reason")):
+            answering = os.path.join(stage, f"window-{'declined' if window else 'undecided'}")
+            shutil.copytree(served, answering)
+            replanted = config.as_block(yaml.safe_load(example_text))
+            context = config.as_block(replanted.get("context"))
+            context.pop("window", None)
+            if window is not None:
+                context["window"] = {"absent_reason": window}
+            with open(os.path.join(answering, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(replanted, sort_keys=False, allow_unicode=True))
+            code, text = run([answering, "--carriers", carriers_file, "--no-host"])
+            check(f"a window threshold is reported {how}, and the project stays READY",
+                  code == 0 and wanted in text and "VERDICT                   READY" in text)
 
         # ⛔ The same project with a ~120k-character `CLAUDE.md` and no always-loaded ceiling
         # (§ 38, the person's ruling on issue 787): not ready, naming the key. ⚠️ The count
