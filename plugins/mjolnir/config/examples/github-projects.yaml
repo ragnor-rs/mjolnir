@@ -358,8 +358,8 @@ context:
     carrier: file
     # Outside every tree, which is the shape for a project that keeps per-item working papers
     # out of its history: `committed: false` with an in-tree path is what § 11 refuses, since
-    # a teardown takes whatever git does not have.
-    dir: "$TMPDIR/<project>/artifacts"
+    # a teardown takes whatever git does not have. No `dir` is stated, so the store is the
+    # default under the clone's common git directory, which outlives a reboot.
     committed: false
 
 ordering:

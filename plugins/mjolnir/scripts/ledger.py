@@ -324,11 +324,13 @@ ADOPT_LOCK = ".adopt.lock"
 def common_dir(root: str) -> str:
     """The repository's common git directory, which every work tree of one clone shares.
 
-    ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
-    tree's own administrative directory, which is removed with the tree.
+    The reader's `common_directory` resolves it, so the record store and the save store beside it
+    are read off one resolution; this only turns its None into the refusal a record read raises.
     """
-    common = _git(root, "rev-parse", "--git-common-dir").decode("utf-8").strip()
-    return os.path.realpath(os.path.join(root, common))
+    common = reader.common_directory(root)
+    if common is None:
+        raise Unreadable(f"{root} is in no git repository, so it has no common git directory")
+    return common
 
 
 def record_store(resolved: reader.Config, root: str) -> str:
@@ -348,17 +350,55 @@ def record_store(resolved: reader.Config, root: str) -> str:
 
     What an earlier version kept under `context.artifacts.dir` is moved here the first time the
     store is resolved, by `_adopt`; an old store that cannot be resolved adopts nothing and never
-    fails the caller. A run's own process records (a deploy run, a live data step) stay under
-    `config.run_record_store`.
+    fails the caller. Each old store is listed in `ADOPTED_FROM` and adopted from on every later
+    resolve as well, so a record left there is still moved once the configuration no longer names
+    that directory (issue 850). A run's own process records (a deploy run, a live data step) stay
+    under `config.run_record_store`.
     """
     new = os.path.join(common_dir(root), RECORDS)
     try:
         old: str | None = reader.run_record_store(resolved)
     except (reader.ConfigError, OSError):
         old = None
+    olds = _adopted_from(new)
     if old is not None and os.path.realpath(old) != os.path.realpath(new):
-        _adopt(old, new, repository_key(root))
+        if old not in olds:
+            _remember(new, old)
+            olds.append(old)
+    repository = repository_key(root)
+    for each in olds:
+        if os.path.realpath(each) != os.path.realpath(new):
+            _adopt(each, new, repository)
     return new
+
+
+# The old stores `record_store` has adopted from, one absolute path a line, under `RECORDS`.
+ADOPTED_FROM = "adopted-from"
+
+
+def _adopted_from(new: str) -> list[str]:
+    """Every old store `new` has adopted from, in the order first seen; empty where none."""
+    try:
+        with open(os.path.join(new, ADOPTED_FROM), encoding="utf-8") as handle:
+            return [line.strip() for line in handle if line.strip()]
+    except OSError:
+        return []
+
+
+def _remember(new: str, old: str) -> None:
+    """List `old` under `new`, once, under the adoption lock; a failure lists nothing."""
+    try:
+        os.makedirs(new, exist_ok=True)
+        with open(os.path.join(new, ADOPT_LOCK), "a", encoding="utf-8") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                if old not in _adopted_from(new):
+                    with open(os.path.join(new, ADOPTED_FROM), "a", encoding="utf-8") as listed:
+                        listed.write(old + "\n")
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        return
 
 
 def _holds_files(path: str) -> bool:
@@ -1691,15 +1731,20 @@ def _scratch_repository(where: str) -> str:
     return root
 
 
-def _scratch_project(where: str, code_root: str, store: str) -> str:
-    """A skills root holding a configuration whose code root is `code_root` and store `store`."""
+def _scratch_project(where: str, code_root: str, store: str | None) -> str:
+    """A skills root holding a configuration whose code root is `code_root` and store `store`.
+
+    A `store` of None states no directory, so the save store is the default (§ 11).
+    """
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
         text = handle.read()
     text = re.sub(r"(?m)^context:\n(?:  .*\n)*", "", text)
     text = re.sub(r"(?m)^roots:\n(?:  .*\n)*", "", text)
     text += (f"\nroots:\n  code: {json.dumps(code_root)}\n"
-             f"context:\n  artifacts:\n    carrier: file\n    dir: {json.dumps(store)}\n")
+             "context:\n  artifacts:\n    carrier: file\n")
+    if store is not None:
+        text += f"    dir: {json.dumps(store)}\n"
     project = os.path.join(where, "project")
     os.makedirs(os.path.join(project, ".claude"))
     with open(os.path.join(project, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as handle:
@@ -2491,6 +2536,33 @@ def self_test() -> int:
         os.environ.pop("MJOLNIR_846_UNSET", None)
         check_that("an old store that cannot be resolved adopts nothing and the path still answers",
                    path_for(unset, root, "9") == cli_path, path_for(unset, root, "9"))
+
+        # ⛔ Issue 850: once the configuration drops the directory, the store it named is still
+        # adopted from, since `run_record_store` then answers the system temporary directory.
+        check_that("the configured store is listed among the stores adopted from",
+                   old_store in _adopted_from(records), repr(_adopted_from(records)))
+        dropped_at = os.path.join(scratch, "dropped")
+        os.makedirs(dropped_at)
+        dropped = reader.load(_scratch_project(dropped_at, root, None))
+        late_critic = os.path.join(old_store, "critics", key, "15.json")
+        late_handback = os.path.join(old_store, "handbacks", key, "16.json")
+        for late in (late_critic, late_handback):
+            os.makedirs(os.path.dirname(late), exist_ok=True)
+            with open(late, "w", encoding="utf-8") as handle:
+                handle.write("{\"left\": \"by an earlier version\"}")
+        check_that("with the directory dropped, run records no longer name the old store",
+                   reader.run_record_store(dropped) != old_store,
+                   reader.run_record_store(dropped))
+        record_store(dropped, root)
+        check_that("⛔ and a critic and a hand-back left there are still moved into the records",
+                   os.path.isfile(os.path.join(records, "critics", key, "15.json"))
+                   and os.path.isfile(os.path.join(records, "handbacks", key, "16.json"))
+                   and not os.path.exists(late_critic) and not os.path.exists(late_handback))
+        listed_once = _adopted_from(records)
+        record_store(dropped, root)
+        check_that("and each old store is listed once, however often the store resolves",
+                   _adopted_from(records) == listed_once
+                   and len(listed_once) == len(set(listed_once)), repr(listed_once))
         import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
         import merge_policy  # noqa: PLC0415
         import milestone  # noqa: PLC0415

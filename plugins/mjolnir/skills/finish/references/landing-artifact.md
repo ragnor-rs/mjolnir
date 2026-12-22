@@ -18,11 +18,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets context
 - **`context.artifacts.carrier: none`** ⇒ there is nowhere to write one. Write nothing, invent no
   path, and the reply says no store is carried
   ([`§ 23`](../../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)).
-- **Any other carrier** ⇒ the store is its `dir`, which this role expands, by
+- **Any other carrier** ⇒ the store is the directory the report's `artifact_store.path` names —
+  the stated `dir` expanded, or the default under the clone's common git directory where none is
+  stated — and this role never expands `dir` itself, by
   [`§ 11`](../../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
   The file is the one the store keeps for this item: an earlier save's artifact for it is replaced,
   so the item has one artifact and it says what is true now. A file another item's save wrote is
   never touched.
+- **`artifact_store.path` null** ⇒ the store did not resolve, and the report's `unavailable` entry
+  beginning *No save store resolves* says why. Write nothing, never `dir` expanded in its place,
+  and the reply quotes that entry.
 
 Under `committed: true` the artifact is left uncommitted: the change has landed, and a commit made
 now is a second change nobody reviewed.

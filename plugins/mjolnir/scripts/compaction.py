@@ -107,16 +107,15 @@ def resolve(cwd: str) -> Project | None:
 def store_of(loaded: Stores) -> str | None:
     """Where the role writes its save artifacts, which is where a snapshot goes and is read from.
 
-    ⛔ `artifact_store`, the store the bookkeeping role writes into and `save_owed.py` reads, and
+    ⛔ `save_store`, the store the bookkeeping role writes into and `save_owed.py` reads, and
     never `run_record_store`, which moves a run's process records out of an in-tree store: a
     snapshot is a save artifact, and read from anywhere else it would miss the role's fresh one.
-    None where the project carries no store, or states no directory for one.
+    None where the project carries no store; where it states no directory, the default under the
+    clone's common git directory (§ 11).
     """
     import config as reader  # noqa: PLC0415
 
-    if loaded.get("context.artifacts.carrier") != "file":
-        return None
-    return reader.artifact_store(loaded)
+    return reader.save_store(loaded)
 
 
 def _item(branch: str, key: str | None) -> str | None:
@@ -467,6 +466,63 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("a project carrying no store has none",
           store_of(Stating(**{"context.artifacts.carrier": "none"})) is None,
           "a store was read where the project carries none")
+
+    # ⛔ Issue 850: with no stated directory the snapshot goes to the default store under the
+    # clone's common git directory, which outlives an emptied temporary folder.
+    import shutil  # noqa: PLC0415
+
+    import config as reader  # noqa: PLC0415
+
+    with tempfile.TemporaryDirectory() as scratch:
+        clone = save.a_repository(str(Path(scratch) / "clone"), "feature/850-a-durable-store",
+                                  "work: the durable store")
+        # The session's temporary folder, apart from the clone, so emptying it is the reboot.
+        standing_temp = Path(scratch) / "standing-temp"
+        standing_temp.mkdir()
+        temp_was = os.environ.get("TMPDIR")
+        os.environ["TMPDIR"] = str(standing_temp)
+        try:
+            defaulted = Stating(**{"context.artifacts.carrier": "file"})
+            defaulted.skills_root = defaulted.code_root = clone
+            in_temp = Stating(**{"context.artifacts.carrier": "file",
+                                 "context.artifacts.dir": "$TMPDIR/a-project/artifacts"})
+            in_temp.skills_root = in_temp.code_root = clone
+            common = reader.common_directory(clone)
+            absent = store_of(defaulted)
+            temp_store = store_of(in_temp)
+        finally:
+            if temp_was is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = temp_was
+        check("with no directory stated the snapshot store is the default under the common "
+              "git directory",
+              common is not None and absent == str(Path(common) / reader.SAVE_STORE_DEFAULT),
+              f"answered {absent!r}")
+        check("a stated `$TMPDIR` store resolves inside the session's temporary folder",
+              temp_store == str(standing_temp / "a-project" / "artifacts"),
+              f"answered {temp_store!r}")
+        found: dict[str, list[str]] = {}
+        for label, where in (("default", absent), ("temp", temp_store)):
+            if where is None:
+                continue
+
+            def at_store(_cwd: str, store_path: str = where) -> Project | None:
+                return Project(store_path, "code (the clone)", None)
+
+            written, said = answer(_payload(clone), now=fixed, resolving=at_store)
+            check(f"the snapshot is written into the {label} store", written is not None
+                  and Path(os.path.realpath(written)).is_relative_to(os.path.realpath(where)),
+                  f"wrote {written!r}; said {said!r}")
+        shutil.rmtree(standing_temp)
+        standing_temp.mkdir()
+        for label, where in (("default", absent), ("temp", temp_store)):
+            found[label] = ([path for path, _ in save.artifacts_for("850", where)]
+                            if where is not None else [])
+        check("once the temporary folder is emptied the default store still holds the snapshot",
+              len(found["default"]) == 1, f"found {found!r}")
+        check("and the `$TMPDIR` store has lost it, so the reading above is not vacuous",
+              found["temp"] == [], f"found {found!r}")
 
     print()
     print("the hook file still calls this")

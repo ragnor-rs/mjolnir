@@ -160,7 +160,12 @@ the rule, and which disagreements are tells, are
 
 The artifact first, the transcript only as evidence — the order is
 [`§ 11`](../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s,
-the form the bookkeeping carrier's:
+the form the bookkeeping carrier's. ⛔ The artifact is looked for in the directory step 1's
+`artifact_store.path` names, the one resolution of the store
+([`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)):
+this role never expands `context.artifacts.dir` itself. Where it is null the store did not
+resolve: no artifact is looked for, the reply quotes the `unavailable` entry beginning *No save
+store resolves*, and the transcript is read as evidence alone.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
