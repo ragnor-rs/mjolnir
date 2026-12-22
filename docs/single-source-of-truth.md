@@ -1106,6 +1106,7 @@ with no remote claims locally and says so.
 | 16 | A ref **gone between the listing and the read** holds the item against nobody, and the report says it is gone rather than printing `free` under a `taken` verdict | one reading, constructed | computed |
 | 17 | The **window in front of the orphaned reading**, held on both sides of its bound and on the half it declines on — planted by setting the bound to zero, which is the carrier as the defect was measured on it | two clones, with both instants stated | computed |
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
+| 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
 
 Check 0 is run once per arm. Two sessions claiming one item push the **same** integration tip, so
 git declines to send the push at all — exit zero, no update attempted, the lease requiring the ref
@@ -1125,6 +1126,9 @@ Check 11's plant removes the **bound**: the bound-free derivation answers the lo
 session published, for two of the three items. An assertion that two hardcoded branch names differ
 reads only the table of measured names and stays green with the derivation replaced by a constant
 — a planted violation that does not reach the mechanism.
+
+Check 19 does not hold two takes one session issues at the same moment, which both read nothing in
+flight, nor a live run of a grouping's set: three takes carrying one run's value are what it reads.
 
 Check 15 is held without a host. The failure is a ref reading *landed* on a pull request that
 merged before the ref existed, against a deleted ref of the same name — a comparison never made —

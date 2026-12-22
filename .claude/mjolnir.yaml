@@ -2463,6 +2463,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/env-report.md"
         - "plugins/mjolnir/skills/start/references/grouping-run.md"
         - "plugins/mjolnir/skills/start/references/held-reading.md"
+        - "plugins/mjolnir/skills/start/references/in-flight.md"
         - "plugins/mjolnir/skills/start/references/ingestion-finding.md"
         - "plugins/mjolnir/skills/start/references/nothing-named.md"
         - "plugins/mjolnir/skills/start/references/person-route.md"
@@ -2482,7 +2483,8 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
-                 "plugins/mjolnir/config/schema/15-s12-ordering.md"]
+                 "plugins/mjolnir/config/schema/15-s12-ordering.md",
+                 "plugins/mjolnir/skills/start/references/in-flight.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/decide-stop.md"
       may_name: []
@@ -2499,6 +2501,9 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/in-flight.md"
+      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/ingestion-finding.md"
       may_name: []

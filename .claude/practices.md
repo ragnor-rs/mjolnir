@@ -450,6 +450,13 @@ transcript's text or path
 
 Looked up at: https://cwe.mitre.org/data/definitions/209.html
 
+## A command that refuses names what stopped it and ends on the specific step that recovers
+
+issue 895: the refusal of a second start names the held item, its branch and its tree and how to
+resume it, and an unread state is said as unread
+
+Looked up at: https://primer.style/accessibility/foundations/cli-accessibility/
+
 ## A session transcript's format is internal and changes, so an unknown shape is unread
 
 issue 859: session_figures.py names such a transcript unread, prints the harness versions, and
