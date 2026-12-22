@@ -638,7 +638,7 @@ names, answers each of these, and each refuses a session that does not hold the 
 
 | the check | what it refuses |
 |---|---|
-| `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so a refusal is never this session's claim, and a provisional reading is another session mid-start |
+| `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so its refusal is never this session's claim, and a provisional reading is another session mid-start. The exception is an item this session itself holds, or landed with its ref still standing: the refusal says the claim is **this session's own** ([below](#an-item-in-flight-in-the-session-and-the-start-it-stops)) |
 | entering the item's tree | another session's entry, by path or by name; the holder's passes |
 | a shell, edit or write call reaching into the tree — standing in it, a word of a command naming a path in it, or a file path in it | another session's call: a shell `cd` and a path are the routes around the entry tool |
 | the per-item store writers — `research.py`, `practices.py keep`, `ledger.py`'s writes, `qa.py`'s writes | another session's write, before anything is written |

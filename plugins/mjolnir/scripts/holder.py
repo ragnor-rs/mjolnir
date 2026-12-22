@@ -513,12 +513,13 @@ def in_flight(session: str, root: str | Path) -> InFlight:
         if recorded == session:
             if _text(holding.get("previous")):
                 previous[tree] = _text(holding.get("previous"))
-            if branch or any(one.tree == tree for one in held):
+            if any(one.tree == tree for one in held):
                 continue
-            # A detached HEAD names no branch, and no entry names the item: the tree's leaf does.
+            # A detached HEAD, or a branch named by hand, names no item and has no entry: the
+            # tree's leaf does.
             item = item_of(Path(tree).name) if tree else ""
             if item:
-                held.append(Stood(item, HELD, "", tree, _text(holding.get("taken"))))
+                held.append(Stood(item, HELD, branch, tree, _text(holding.get("taken"))))
             else:
                 missing.append(f"which item the tree {tree or path.parent} holds could not be read")
         elif not recorded:
@@ -1191,6 +1192,18 @@ def _hold_in_flight(check: Checker) -> None:
         git(tree, "checkout", "-q", "--detach")
         check("⛔ a detached tree with no entry is held by its leaf, where `standing` misses it",
               standing(a, [main]) == [] and read(a, main) == ["7"], str(in_flight(a, main)))
+        git(tree, "checkout", "-q", "-b", "feature/by-hand")
+        check("⛔ and so is one on a branch whose name carries no item",
+              [(one.item, one.branch) for one in in_flight(a, main).held]
+              == [("7", "feature/by-hand")], str(in_flight(a, main)))
+        other = tree.parent / "by-hand"
+        git(main, "worktree", "add", "-q", str(other), "-b", "chore/by-hand")
+        record(other, b)
+        unnamed = in_flight(b, main)
+        check("⛔ a record of this session's naming no item anywhere is unread, never nothing",
+              unnamed.held == [] and any("by-hand" in line for line in unnamed.unread),
+              str(unnamed))
+        git(main, "worktree", "remove", "--force", str(other))
         git(tree, "checkout", "-q", "feature/7-x")
         kept.write_text(entry, encoding="utf-8")
 

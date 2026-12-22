@@ -2759,6 +2759,7 @@ documents:
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/14-s11-session-context.md"
       may_name:
@@ -2783,6 +2784,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
       may_name:
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md"
       derived_from: []

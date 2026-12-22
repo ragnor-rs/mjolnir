@@ -274,7 +274,8 @@ role-to-person map, before the command is run: which role `--assign-role` names 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \
   --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
-  [--assign-role "<the role this work is for, where the gate names none>"]
+  [--assign-role "<the role this work is for, where the gate names none>"] \
+  [--grouping-run "<the grouping value this start runs as a set, and in no other start>"]
 ```
 
 The success line names the branch the claim was cut from, and the reply carries it.

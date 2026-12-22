@@ -2127,9 +2127,10 @@ def claim_ended(
     )
     if merged:
         return True, ""
+    reasons = [f"the base it was cut from, `{name}`, could not be read ({unread})"] if unread else []
     if merged is None:
-        return False, why or "no code host answered whether its change was merged"
-    return False, ""
+        reasons.append(why or "no code host answered whether its change was merged")
+    return False, "; ".join(reasons)
 
 
 def claim_roots(repo_root: str | Path | None, skills_root: str | Path) -> tuple[list[str], str]:
@@ -2137,7 +2138,7 @@ def claim_roots(repo_root: str | Path | None, skills_root: str | Path) -> tuple[
 
     The root stated, and every code root the configuration names, each clone once: a session may
     hold an item in another repository of the project. A configured root no repository is at has
-    no claim in it and is left out.
+    no claim in it and is left out; ⛔ one git refuses to read is unread, never left out in silence.
     """
     import config as reader  # noqa: PLC0415 -- every other subcommand runs without it
 
@@ -2148,17 +2149,24 @@ def claim_roots(repo_root: str | Path | None, skills_root: str | Path) -> tuple[
         views = [str(skills_root)]
     roots: list[str] = []
     clones: set[str] = set()
+    missing = ([f"the configuration could not be read, so other code roots were not asked: {stop}"]
+               if stop else [])
     for one in [*named, *views]:
         if not Path(one).is_dir():
             continue
         found = git(one, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
         clone = found.stdout.strip()
-        if found.returncode != 0 or not clone or clone in clones:
+        if found.returncode != 0 or not clone:
+            at = Path(one).resolve()
+            if any((where / ".git").exists() for where in (at, *at.parents)):
+                missing.append(f"the repository at {one} could not be read "
+                               f"({found.stderr.strip() or 'no output'})")
+            continue
+        if clone in clones:
             continue
         clones.add(clone)
         roots.append(one)
-    unread = f"the configuration could not be read, so other code roots were not asked: {stop}"
-    return roots, unread if stop else ""
+    return roots, "; ".join(missing)
 
 
 def _resume_line(stood: "holder.Stood") -> str:
@@ -2208,7 +2216,10 @@ def in_flight_answer(
                 f"an unfinished item is unknown ({FLIGHT_CITATION})."))
         return InFlightAnswer(NOTHING_HELD, (
             f"{FLIGHT_LINE} none: this session holds no unfinished item."))
-    own = next((stood for stood, _, _ in held if item and stood.item == str(item)), None)
+    # By the one test of whether a claim is an item's: a keyed item's may carry its number alone.
+    own = next((stood for stood, _, _ in held
+                if item and (stood.item == str(item) or ref_is_for_item(stood.item, str(item)))),
+               None)
     if own is not None:
         lines = [f"refused: item {own.item} is already this session's own claim, so there is no "
                  f"second claim to take. Nothing was published or cut ({FLIGHT_CITATION})."]
@@ -2252,13 +2263,28 @@ def require_run(skills_root: str | Path, value: str) -> None:
                      f"and no set is run here: {why} (§ 51).")
 
 
-def _own_standing_claim(root: str | Path, item: str | None, session: str | None) -> bool:
-    """Whether the claim standing on `item` is the asking session's own. ⛔ Takes nothing over."""
-    if not item:
+def _own_standing_claim(
+    root: str | Path, remote: str, branch: str, session: str | None
+) -> bool:
+    """Whether the ref standing on `branch` is the asking session's own. ⛔ Takes nothing over.
+
+    ⛔ Read of the ref refused and never of its item: another clone may hold the same item under
+    another name, or have published this name again, and calling that one *own* would send this
+    session to release it. So this session's tree holds the branch, and one of the two tips carries
+    the other, which a ref published again from the base does not.
+    """
+    tree = _checked_out_at(root, branch)
+    published = remote_ref_sha(root, remote, branch) if tree else None
+    if not tree or not published:
         return False
     import holder  # noqa: PLC0415 -- the one reader of the holder record
 
-    return holder.verdict(root, item, session, take_over=False).kind == holder.HOLDS
+    asker = holder.identity() if session is None else session
+    if holder.verdict_for_tree(tree, asker, take_over=False).kind != holder.HOLDS:
+        return False
+    here = REFS_PREFIX + branch
+    return any(git(root, "merge-base", "--is-ancestor", *pair, check=False).returncode == 0
+               for pair in ((published, here), (here, published)))
 
 
 def _local_branch(root: str | Path, branch: str) -> bool:
@@ -2467,7 +2493,7 @@ def take(
             holding = status(root, branch, remote, integration)
             # The one refusal over this session's own claim: `in_flight_answer` let the item
             # through because its work landed, and its ref still stands.
-            if _own_standing_claim(root, item, session):
+            if _own_standing_claim(root, remote, branch, session):
                 raise ClaimError(
                     f"refused: the claim on `{branch}` is this session's own, and its ref still "
                     "stands. Release it, then take the item again.\n"
@@ -4869,22 +4895,24 @@ def _hold_in_flight(suite: Suite) -> None:
     """Issue 895: a start in a session holding an unfinished item is declined, through `main`."""
     print("\nan item in flight in the session, and the start it stops:")
     this_module = sys.modules[__name__]
-    planted: list[tuple[str, object]] = [
-        ("_load_tracker_port", _fake_tracker({
-            "assign": lambda number, who=AUTHENTICATED: {"number": number, "assignees": [who]},
-            "read_item": _free_item})),
-        ("_sleep", lambda _seconds: None),
-    ]
-    kept = [(name, getattr(this_module, name)) for name, _ in planted]
-    for name, value in planted:
-        setattr(this_module, name, value)
+
+    def assigns(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+        return {"number": number, "assignees": [who]}
+
+    def at_once(_seconds: float) -> None:
+        return None
+
+    kept_port, kept_sleep = _load_tracker_port, _sleep
+    setattr(this_module, "_load_tracker_port",
+            _fake_tracker({"assign": assigns, "read_item": _free_item}))
+    setattr(this_module, "_sleep", at_once)
     try:
         for hold in (_hold_second_item, _hold_ended_items, _hold_grouping_run, _hold_unread_flight):
             with tempfile.TemporaryDirectory() as tmp:
                 hold(suite, tmp)
     finally:
-        for name, value in kept:
-            setattr(this_module, name, value)
+        setattr(this_module, "_load_tracker_port", kept_port)
+        setattr(this_module, "_sleep", kept_sleep)
     _hold_in_flight_text(suite)
 
 
@@ -4946,6 +4974,12 @@ class _Starts:
         git(self.tree(item), "commit", "--quiet", "-m", f"item {item}")
         git(self.tree(item), "push", "--quiet", "origin", f"feature/{item}-x")
 
+    def work_again(self, item: str) -> None:
+        """A second commit on the claim, over whatever its ref was moved to."""
+        (self.tree(item) / f"{item}.txt").write_text("again\n")
+        git(self.tree(item), "commit", "--quiet", "-am", f"item {item} again")
+        git(self.tree(item), "push", "--quiet", "--force", "origin", f"feature/{item}-x")
+
     def squash(self, item: str, *, moved_on: bool) -> None:
         """The item squash-merged on the host, from another clone; then its file changed again."""
         git(self.two, "fetch", "--quiet", "origin")
@@ -4964,8 +4998,11 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
 
     # ⛔ The plant: with the reading taken away, the second claim is taken beside the first.
     reading = in_flight_answer
-    setattr(this_module, "in_flight_answer",
-            lambda *_args, **_named: InFlightAnswer(NOTHING_HELD, ""))
+
+    def nothing_held(*_args: object, **_named: object) -> InFlightAnswer:
+        return InFlightAnswer(NOTHING_HELD, "")
+
+    setattr(this_module, "in_flight_answer", nothing_held)
     try:
         first, second = world.take("session-p-895", "1"), world.take("session-p-895", "2")
     finally:
@@ -4998,6 +5035,15 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
     code, named = world.run(a, "take", "--repo-root", world.one, "--branch", "feature/8-x",
                             "--tree", str(world.tree("8")))
     suite.ok("⛔ nor by a branch named by hand", code == 1 and world.left("8") == [], named)
+    keyed = world.trees / "by-key"
+    code, named = world.run(a, "take", "--repo-root", world.one, "--branch", "feature/KEY-9-y",
+                            "--tree", str(keyed))
+    suite.ok("⛔ nor by one named by hand for a keyed item",
+             code == 1 and not keyed.exists() and not _local_branch(world.one, "feature/KEY-9-y"),
+             named)
+    own = in_flight_answer([world.one], item="KEY-7", session=a)
+    suite.ok("⛔ a keyed item whose claim carries its number alone is still read as the one held",
+             "already this session's own claim" in own.text, own.text)
 
     code, said = world.take(a, "7")
     suite.ok("⛔ naming the held item points at resuming it, and never calls it another session's",
@@ -5087,6 +5133,29 @@ def _hold_ended_items(suite: Suite, tmp: str) -> None:
     suite.ok("⛔ the session's own landed claim, its ref standing, is said to be its own and to "
              "need a release", code == 1 and "this session's own" in said and "Release it" in said
              and "taken by another session" not in said, said)
+    git(world.two, "push", "--quiet", "origin", "HEAD:refs/heads/feature/11-y")
+    code, said = world.run(a, "take", "--repo-root", world.one, "--branch-prefix", "feature",
+                           "--item", "11", "--title", "y", "--tree-dir", str(world.trees))
+    suite.ok("⛔ but another clone's claim on that item, under another name, is never called its own",
+             code == 1 and "this session's own" not in said, said)
+    git(world.two, "push", "--quiet", "--force", "origin", "HEAD:refs/heads/feature/11-x")
+    suite.ok("⛔ nor is the same name published again from the base",
+             not _own_standing_claim(world.one, "origin", "feature/11-x", a))
+    git(world.two, "push", "--quiet", "origin", "--delete", "feature/11-y")
+    world.work_again("11")
+
+    record_base(world.one, "feature/11-x", "release/gone")
+
+    def unmerged(*_args: object, **_named: object) -> tuple[bool | None, str]:
+        return False, ""
+
+    setattr(this_module, "merged_with_commit", unmerged)
+    try:
+        code, said = world.run(a, "in-flight")
+    finally:
+        setattr(this_module, "merged_with_commit", reading)
+    suite.ok("⛔ a base that could not be read is said, though the host answers that nothing merged",
+             code == 1 and "unread: the base it was cut from, `release/gone`" in said, said)
 
     git(world.one, "remote", "set-url", "origin", str(Path(tmp) / "nowhere.git"))
     code, said = world.run(a, "in-flight")
@@ -5158,6 +5227,18 @@ def _hold_unread_flight(suite: Suite, tmp: str) -> None:
     code, said = world.take(b, "9")
     suite.ok("⛔ and that session's start goes on, saying so",
              code == 0 and f"{FLIGHT_LINE} unread" in said and "8-x" in said, said)
+
+    plain = Path(tmp) / "plain"
+    plain.mkdir()
+    suite.ok("a root no repository is at is left out, with nothing said",
+             claim_roots(plain, world.one)[1] == "")
+    head = Path(world.two) / ".git" / "HEAD"
+    head.write_text("garbage\n")
+    roots, unread = claim_roots(world.two, world.one)
+    suite.ok("⛔ a root git refuses to read is unread, so none is never said beside it",
+             world.two in unread
+             and in_flight_answer(roots, session="session-z-895", unread=unread).kind
+             == HELD_UNREAD, f"{roots} {unread}")
 
 
 def _hold_in_flight_text(suite: Suite) -> None:
@@ -8739,7 +8820,11 @@ def main(argv: list[str]) -> int:
         elif args.command == "take":
             # ⛔ Before `take` and never inside it: a claim is refused here with nothing read of the
             # item and nothing written, and a caller of `take` builds the claims it is asked for.
-            wanted = args.item or item_in_branch(args.branch or "")
+            # A branch named by hand is read by the shape the holder's records are kept under, so a
+            # claim counted as an item once it is taken is counted as one here.
+            import holder  # noqa: PLC0415 -- the one reading of what names a held item
+
+            wanted = args.item or holder.item_of(args.branch or "")
             if wanted:
                 roots, unread_roots = claim_roots(args.repo_root, args.skills_root)
                 answer = in_flight_answer(
