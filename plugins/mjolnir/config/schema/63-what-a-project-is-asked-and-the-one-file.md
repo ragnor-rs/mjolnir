@@ -176,6 +176,8 @@ pass.
 | A transcript, a settings file or the project's configuration that could not be read | What was found, with every proposal withheld and why |
 | A plugin that ships a part whose use no transcript attributes to it, a hook above all | *Its use is not readable*, and it is never proposed |
 | A server a configured role may need: `day_log.evidence.calendars` names a calendar | Kept, with the reason and never the calendar's name. Where no server is recognised as the one that answers it, no server is proposed |
+| A connector called in any stored session, whether or not a recent one lists it | Every other uncalled connector is proposed alone. The one switch for all of them is not, since it would turn that one off too |
+| No recent session that stored which servers it was handed | *Went unread*, in place of a count of none |
 | A listed server whose exact name was not read | Listed with no setting, since a denial matches the exact name |
 | The cost | A floor, from the names and instructions the session was handed. A transcript holds no tool's schema, so only a fresh session measures it |
 

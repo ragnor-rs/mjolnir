@@ -98,7 +98,8 @@ ATTRIBUTED_KEYS = frozenset({
     "mcpServers"})
 UNATTRIBUTED_PARTS = {"hooks": "hooks", "output-styles": "an output style",
                       "monitors": "a monitor", "bin": "a bin directory",
-                      "themes": "a theme", ".lsp.json": "a language server"}
+                      "themes": "a theme", ".lsp.json": "a language server",
+                      "settings.json": "default settings"}
 UNATTRIBUTED_KEYS = ("hooks", "lspServers", "outputStyles", "monitors", "themes")
 
 CALENDARS = "day_log.evidence.calendars"
@@ -145,6 +146,7 @@ class Reading(TypedDict):
     since: str | None
     version: str | None
     tried_on: str
+    servers_read: bool
     things: list[Thing]
     proposals: list[Proposal]
     notes: list[str]
@@ -293,6 +295,7 @@ class Listing:
     """What one stored session was handed at its start."""
 
     when: dt.datetime | None = None
+    servers_said: bool = False
     tools: dict[str, list[str]] = field(default_factory=dict)
     display: set[str] = field(default_factory=set)
     instructions: dict[str, int] = field(default_factory=dict)
@@ -331,27 +334,38 @@ def _when(record: config.Block) -> dt.datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.timezone.utc)
 
 
-def _first_directory(store: str) -> str | None:
-    """The first working directory a store's transcripts record."""
-    for path in sorted(glob.glob(os.path.join(glob.escape(store), "*.jsonl"))):
+def sidecars(stores: tuple[str, ...]) -> list[str]:
+    """Every subagent's own transcript, at whatever depth: a workflow's agents sit a level lower."""
+    return sorted(path for store in stores for path in glob.glob(
+        os.path.join(glob.escape(store), "*", "subagents", "**", "agent-*.jsonl"),
+        recursive=True))
+
+
+def _first_directory(store: str) -> tuple[str | None, int]:
+    """The first working directory a store's transcripts record, and how many would not open."""
+    unopened = 0
+    for path in [*day_log.transcripts((store,))[0], *sidecars((store,))]:
         try:
             with open(path, "rb") as handle:
                 for raw in handle:
                     if b'"cwd"' in raw:
                         where = config.as_text(_record(raw).get("cwd"))
                         if where:
-                            return where
+                            return where, unopened
         except OSError:
-            continue
-    return None
+            unopened += 1
+    return None, unopened
 
 
 def _under(path: str, place: str) -> bool:
     return path == place or path.startswith(place.rstrip(os.sep) + os.sep)
 
 
-def stores_for(root: str, tree_dir: str | None) -> tuple[str, ...]:
+def stores_for(root: str, tree_dir: str | None) -> tuple[tuple[str, ...], int]:
     """Every session store of this project's checkouts, a tree since removed included.
+
+    With them, how many transcripts would not open in a store nothing else could place: whether
+    those were this project's is unknown, so they count as unread.
 
     ⛔ A removed tree's store is refused by the day log's own reading, and a call made only there
     would then read as never made. Its transcripts record where they ran, which tells it apart
@@ -361,13 +375,21 @@ def stores_for(root: str, tree_dir: str | None) -> tuple[str, ...]:
     places = set(day_log.working_copies(root))
     if tree_dir:
         stated = os.path.expanduser(tree_dir)
-        places |= {os.path.normpath(os.path.join(place, stated)) for place in list(places)}
-    own = list(kept)
-    for store in refused:
-        ran_in = _first_directory(store)
-        if ran_in is not None and any(_under(ran_in, place) for place in places):
+        trees = {os.path.normpath(os.path.join(place, stated)) for place in places}
+        places |= trees
+        # Trees kept beside the checkout share no name with it, so no glob above reaches one.
+        refused += tuple(sorted(
+            found for tree in trees for found in glob.glob(
+                glob.escape(day_log.store_of(tree)) + "-*")
+            if os.path.isdir(found) and found not in kept and found not in refused))
+    own, unplaced = list(kept), 0
+    for store in dict.fromkeys(refused):
+        ran_in, unopened = _first_directory(store)
+        if ran_in is None:
+            unplaced += unopened
+        elif any(_under(ran_in, place) for place in places):
             own.append(store)
-    return tuple(own)
+    return tuple(own), unplaced
 
 
 def _count_calls(record: config.Block, calls: Calls) -> None:
@@ -407,7 +429,8 @@ def _count_calls(record: config.Block, calls: Calls) -> None:
 def read_calls(stores: tuple[str, ...]) -> tuple[Calls, list[str]]:
     """Every call in these stores, subagents' own transcripts included, and the sessions' files."""
     calls = Calls()
-    top, side = day_log.transcripts(stores)
+    top, _ = day_log.transcripts(stores)
+    side = sidecars(stores)
     sessions: list[str] = []
     for path in [*top, *side]:
         counted = path in side
@@ -465,6 +488,7 @@ def read_listing(path: str) -> tuple[Listing, str | None]:
             kind = given.get("type")
             if kind == "deferred_tools_delta":
                 listing.when = listing.when or _when(record)
+                listing.servers_said = True
                 tools += [tool for tool in config.as_texts(given.get("addedNames"))
                           if tool.startswith(TOOL)]
                 for key in ("pendingMcpServers", "needsAuthMcpServers", "failedMcpServers"):
@@ -521,15 +545,29 @@ def _says_calendar(names: list[str]) -> bool:
     return any(word in name.lower() for name in names for word in CALENDAR_WORDS)
 
 
+def _installed(plugin: str, home: str | None) -> list[str]:
+    """Where a plugin is installed, as the harness records it."""
+    if home is None:
+        return []
+    recorded = _json_file(os.path.join(home, "plugins", "installed_plugins.json")) or {}
+    places = [config.as_text(one.get("installPath")) for one in config.as_blocks(
+        config.as_block(recorded.get("plugins")).get(plugin))]
+    return [place for place in places if os.path.isdir(place)]
+
+
+def _shipped_servers(plugin: str, home: str | None) -> bool:
+    """Whether a plugin ships an MCP server, listed by a recent session or not."""
+    return any(os.path.exists(os.path.join(place, MCP_FILE)) or "mcpServers" in (
+        _json_file(os.path.join(place, ".claude-plugin", "plugin.json")) or {})
+        for place in _installed(plugin, home))
+
+
 def _unattributed(plugin: str, home: str | None) -> str | None:
     """The part of a plugin whose use no transcript would attribute to it, or None."""
     if home is None:
         return "where it is installed could not be read"
     try:
-        installed = _json_file(os.path.join(home, "plugins", "installed_plugins.json")) or {}
-        places = [config.as_text(one.get("installPath")) for one in config.as_blocks(
-            config.as_block(installed.get("plugins")).get(plugin))]
-        places = [place for place in places if os.path.isdir(place)]
+        places = _installed(plugin, home)
         if not places:
             return "where it is installed could not be read"
         for place in places:
@@ -569,13 +607,21 @@ def _plugin_calls(plugin: str, calls: Calls, listings: list[Listing]) -> int:
             + sum(count for server, count in calls.servers.items() if server.startswith(inside)))
 
 
-def _server_calls(prefix: str, display: str | None, calls: Calls) -> int:
+def _server_calls(prefix: str, display: str | None, calls: Calls, known: set[str]) -> int:
+    """The calls to one server. ⛔ A tool is its longest known server's, as a listing reads it."""
     typed = {prefix, display or prefix}
     return (calls.servers[prefix]
             + sum(count for tool, count in calls.tools.items()
-                  if tool.startswith(f"{TOOL}{prefix}__"))
+                  if _server_of(tool, known) == prefix)
             + sum(count for said, count in calls.named.items()
-                  if said.partition(":")[0] in typed or said.startswith(f"{TOOL}{prefix}__")))
+                  if said.partition(":")[0] in typed
+                  or (said.startswith(TOOL) and _server_of(said, known) == prefix)))
+
+
+def _connector_called(calls: Calls) -> bool:
+    """Whether any account connector was called at all, one no recent session listed included."""
+    return any(name.removeprefix(TOOL).startswith(CONNECTOR_PREFIX)
+               for name in [*calls.tools, *calls.servers, *calls.named])
 
 
 def _things(settings: Settings, calls: Calls, listings: list[Listing],
@@ -622,10 +668,15 @@ def _things(settings: Settings, calls: Calls, listings: list[Listing],
         verdict, why = (CALLED, "") if count else (UNCALLED, "")
         if unknown:
             verdict, why = NOT_READABLE, unknown
-        elif not count:
+        elif not count and calendar:
             held = [said for said in map(may_answer_a_calendar, servers) if said]
+            parts = [key for one in listings for key in [*one.skills, *one.agents]
+                     if key.partition(":")[0] == name]
             if held:
                 verdict, why = HELD, held[0]
+            elif _says_calendar([plugin, *parts]) or (
+                    not servers and _shipped_servers(plugin, home)):
+                verdict, why = HELD, f"`{CALENDARS}` names a calendar it may answer"
         things.append({"id": PLUGIN_ID + plugin, "kind": "plugin", "name": plugin,
                        "verdict": verdict, "calls": count, "tokens": _tokens(size), "why": why})
 
@@ -635,7 +686,7 @@ def _things(settings: Settings, calls: Calls, listings: list[Listing],
             continue
         spelled = sorted(name for name in shown if as_prefix(name) == prefix)
         display = spelled[0] if len(spelled) == 1 else None
-        count = _server_calls(prefix, display, calls)
+        count = _server_calls(prefix, display, calls, prefixes)
         verdict, why = (CALLED, "") if count else (UNCALLED, "")
         if not count and may_answer_a_calendar(prefix):
             verdict, why = HELD, may_answer_a_calendar(prefix)
@@ -659,11 +710,16 @@ def setting_of(identifier: str) -> config.Block | None:
     return None
 
 
-def _proposals(things: list[Thing]) -> list[Proposal]:
-    """The switches put to the person, every account connector at once first where all qualify."""
+def _proposals(things: list[Thing], connector_called: bool) -> list[Proposal]:
+    """The switches put to the person, every account connector at once first where all qualify.
+
+    ⛔ None qualifies as *every* one while a stored call names any connector: the one switch turns
+    off those no recent session listed too.
+    """
     found: list[Proposal] = []
     connectors = [one for one in things if one["kind"] == "connector"]
-    if len(connectors) > 1 and all(one["verdict"] == UNCALLED for one in connectors):
+    if len(connectors) > 1 and not connector_called and all(
+            one["verdict"] == UNCALLED for one in connectors):
         known = [one["tokens"] for one in connectors if one["tokens"] is not None]
         found.append({"id": ALL_CONNECTORS, "names": [one["name"] for one in connectors],
                       "tokens": sum(known) or None, "setting": {CONNECTORS_OFF: True}})
@@ -717,12 +773,14 @@ def read(root: str) -> Reading:
     """What a session of the project at `root` starts with, and what no transcript shows called."""
     path = settings_file(root)
     answer: Reading = {"state": UNREAD, "why": [], "file": path, "sessions": 0, "since": None,
-                       "version": None, "tried_on": TRIED_ON, "things": [], "proposals": [],
-                       "notes": []}
+                       "version": None, "tried_on": TRIED_ON, "servers_read": False, "things": [],
+                       "proposals": [], "notes": []}
     settings = read_settings(root)
     calendar, tree_dir, stop = _needs_a_calendar(root)
     try:
-        calls, sessions = read_calls(stores_for(os.path.abspath(root), tree_dir))
+        stores, unplaced = stores_for(os.path.abspath(root), tree_dir)
+        calls, sessions = read_calls(stores)
+        calls.unopened += unplaced
     except day_log.Unavailable as error:
         answer["why"].append(str(error))
         return answer
@@ -743,6 +801,7 @@ def read(root: str) -> Reading:
         listing, version = read_listing(one)
         listings.append(listing)
         answer["version"] = answer["version"] or version
+    answer["servers_read"] = any(one.servers_said for one in listings)
     things = _things(settings, calls, listings, calendar)
     answer["things"] = things
     answer["notes"] += [
@@ -751,7 +810,7 @@ def read(root: str) -> Reading:
     answer["state"], answer["why"] = (WITHHELD, withheld) if withheld else (READ, [])
     if withheld:
         return answer
-    proposals = _proposals(things)
+    proposals = _proposals(things, _connector_called(calls))
     refused = _unwritable(path) if proposals else None
     if refused:
         answer["notes"].append(f"no setting is proposed: {refused}")
@@ -781,6 +840,11 @@ def lines(reading: Reading) -> list[str]:
     uncalled = [one for one in reading["things"] if one["verdict"] != CALLED]
     said = [f"{len(reading['things'])} plugin(s) and server(s) enabled, {len(uncalled)} with no "
             f"call found in {reading['sessions']} session(s) since {since}"]
+    if not reading["servers_read"]:
+        said = [f"which servers are enabled went unread: none of the newest {LISTINGS_READ} "
+                f"sessions stored what it was handed. Of the {len(reading['things'])} plugin(s) "
+                f"and server(s) read elsewhere, {len(uncalled)} have no call found in "
+                f"{reading['sessions']} session(s) since {since}"]
     for one in uncalled:
         tail = f"; {one['why']}" if one["why"] else ""
         what = "its use is not readable" if one["verdict"] == NOT_READABLE else basis
@@ -932,13 +996,13 @@ class Planted:
                  {"version": 2, "plugins": places})
 
     def session(self, *records: dict[str, object], name: str = "one", where: str | None = None,
-                sidecar: bool = False, version: str = TRIED_ON) -> str:
+                sidecar: str = "", version: str = TRIED_ON) -> str:
         """One stored transcript: an opening request, then these records."""
         ran_in = where or self.root
         store = os.path.join(self.home, "projects", re.sub(r"[^A-Za-z0-9]", "-", ran_in))
         path = os.path.join(store, f"{name}.jsonl")
         if sidecar:
-            path = os.path.join(store, name, "subagents", "agent-a.jsonl")
+            path = os.path.join(store, name, "subagents", sidecar)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         opening: dict[str, object] = {"type": "assistant", "message": {"content": []}}
         with open(path, "w", encoding="utf-8") as handle:
@@ -1000,7 +1064,8 @@ def harness_at(home: str) -> Iterator[None]:
                 os.environ[name] = before
 
 
-def with_calendars(planted: Planted, value: str, private: bool = False) -> None:
+def with_calendars(planted: Planted, value: str, private: bool = False,
+                   tree_dir: str | None = None) -> None:
     """The shipped example as this project's configuration, with calendars named in it."""
     import yaml  # noqa: PLC0415 -- the suite's own
 
@@ -1015,6 +1080,8 @@ def with_calendars(planted: Planted, value: str, private: bool = False) -> None:
         stated["private"] = {"carrier": "file", "source": "private.yaml", "keys": [CALENDARS]}
         with open(os.path.join(planted.root, "private.yaml"), "w", encoding="utf-8") as handle:
             handle.write(f"{CALENDARS}: [{value}]\n")
+    if tree_dir is not None:
+        config.as_block(stated.get("branch_model"))["tree_dir"] = tree_dir
     dumped: object = yaml.safe_dump(stated, sort_keys=False, allow_unicode=True)
     with open(os.path.join(planted.root, ".claude", "mjolnir.yaml"), "w",
               encoding="utf-8") as handle:
@@ -1095,16 +1162,35 @@ def self_test() -> int:
 
     def elsewhere(base: str) -> None:
         planted = Planted(base)
-        planted.plugins("helped", "treed", "idle")
-        planted.session(*listed("Sibling Notes", plugins=("helped", "treed", "idle")))
-        planted.session(called("Agent", subagent_type="helped:worker"), sidecar=True)
+        planted.plugins("helped", "treed", "flowed", "idle")
+        planted.session(*listed("Sibling Notes", plugins=("helped", "treed", "flowed", "idle")))
+        planted.session(called("Agent", subagent_type="helped:worker"), sidecar="agent-a.jsonl")
+        planted.session(called("Skill", skill="flowed:do"),
+                        sidecar=os.path.join("workflows", "wf_1", "agent-b.jsonl"))
         planted.session(called("Skill", skill="treed:do"),
                         where=planted.root + "/.claude/worktrees/items/9-gone")
         planted.session(called(f"{TOOL}Sibling_Notes__lookup"), where=planted.root + "-two")
         found = _verdicts(read(planted.root))
         check("a call only a subagent made counts", found["helped@market"] == CALLED)
+        check("and one only a workflow's agent made", found["flowed@market"] == CALLED)
+        with_calendars(planted, "a-calendar", tree_dir="../trees")
+        planted.session(called("Skill", skill="idle:do"),
+                        where=os.path.join(planted.base, "trees", "9-gone"))
+        check("and one made in a removed tree kept beside the checkout",
+              _verdicts(read(planted.root))["idle@market"] == CALLED)
         check("a call made in a tree since removed counts", found["treed@market"] == CALLED)
         check("a sibling project's call does not", found["Sibling Notes"] == UNCALLED)
+
+    def shut(base: str) -> None:
+        planted = two_of_each(base)
+        path = planted.session(called("Skill", skill="idle:do"),
+                               where=planted.root + "/.claude/worktrees/items/9-gone")
+        # A directory in its place, which no reader opens whoever runs the suite.
+        os.unlink(path)
+        os.mkdir(path)
+        found = read(planted.root)
+        check("a removed tree's transcript that will not open withholds every proposal",
+              found["state"] == WITHHELD and not found["proposals"])
 
     def ways_of_use(base: str) -> None:
         planted = Planted(base)
@@ -1124,16 +1210,18 @@ def self_test() -> int:
 
     def hooked(base: str) -> None:
         planted = Planted(base)
-        planted.plugins("hooky", "novel", "lost")
+        planted.plugins("hooky", "novel", "lost", "persona")
+        planted.put(os.path.join(planted.base, "installed", "persona", "settings.json"),
+                    {"agent": "guide"})
         os.makedirs(os.path.join(planted.base, "installed", "hooky", "hooks"))
         planted.put(os.path.join(planted.base, "installed", "novel", ".claude-plugin",
                                  "plugin.json"), {"name": "novel", "widgets": []})
         os.rename(os.path.join(planted.base, "installed", "lost"),
                   os.path.join(planted.base, "installed", "moved"))
-        planted.session(*listed(plugins=("hooky", "novel", "lost")))
+        planted.session(*listed(plugins=("hooky", "novel", "lost", "persona")))
         found = read(planted.root)
-        check("a plugin with hooks, an unknown part or no readable place is not readable and "
-              "never proposed", set(_verdicts(found).values()) == {NOT_READABLE}
+        check("a plugin with hooks, settings, an unknown part or no readable place is not "
+              "readable and never proposed", set(_verdicts(found).values()) == {NOT_READABLE}
               and not found["proposals"] and "its use is not readable" in "\n".join(lines(found)))
 
     def calendar(base: str) -> None:
@@ -1157,6 +1245,10 @@ def self_test() -> int:
                       _ids(found) == ["plugin:idle@market"])
                 planted.session(*listed("plugin:idle:api", plugins=("idle",)))
                 check(f"nor, with the {where} calendar, a plugin carrying a server",
+                      not _ids(read(planted.root)))
+                planted.put(os.path.join(planted.base, "installed", "idle", MCP_FILE), {})
+                planted.session(*listed("claude.ai Dates", plugins=("idle",), tool="list_events"))
+                check(f"nor, with the {where} calendar, one whose server no session listed",
                       not _ids(read(planted.root)))
         with open(os.path.join(planted.root, ".claude", "mjolnir.yaml"), "w",
                   encoding="utf-8") as handle:
@@ -1187,9 +1279,18 @@ def self_test() -> int:
         planted.put(planted.local(), {CONNECTORS_OFF: True})
         check("with every connector off, none is listed", not read(planted.root)["things"])
         os.unlink(planted.local())
-        planted.session(*listed("claude.ai A & B", "claude.ai A"))
-        check("a server whose name respells to `__` is read whole",
-              sorted(_verdicts(read(planted.root))) == ["claude.ai A", "claude.ai A & B"])
+        planted.session(*listed("claude.ai A & B", "claude.ai A"),
+                        called(f"{TOOL}claude_ai_A___B__lookup"))
+        check("a call to a server whose name respells to `__` is that server's alone",
+              _verdicts(read(planted.root)) == {
+                  "claude.ai A": UNCALLED, "claude.ai A & B": CALLED})
+        old = planted.session(called(f"{TOOL}claude_ai_Three__lookup"), name="old")
+        os.utime(old, (1, 1))
+        for number in range(LISTINGS_READ):
+            planted.session(*listed("claude.ai One", "claude.ai Two"),
+                            name="one" if not number else f"new{number}")
+        check("a called connector no recent session listed keeps every one from one switch",
+              _ids(read(planted.root)) == ["server:claude.ai One", "server:claude.ai Two"])
         planted.session(*listed("claude.ai One"), version="0.0.1")
         check("a harness version the settings were not tried on is said",
               any("0.0.1" in note for note in read(planted.root)["notes"]))
@@ -1206,6 +1307,12 @@ def self_test() -> int:
               and "cost not readable" in "\n".join(lines(found)))
         check("one whose exact name was not read is listed and not proposed",
               _verdicts(found)["Nameless"] == UNCALLED)
+
+    def unlisted(base: str) -> None:
+        planted = Planted(base)
+        planted.session(called(f"{TOOL}Loud_Notes__lookup"))
+        check("with no session storing what it was handed, the servers are said unread",
+              "which servers are enabled went unread" in lines(read(planted.root))[0])
 
     def tracked(base: str) -> None:
         planted = two_of_each(base)
@@ -1276,8 +1383,8 @@ def self_test() -> int:
         check("a local file that is not there is made with the one key", wrote["holds"]
               and _json_file(planted.local()) == {SERVERS_OFF: [{"serverName": "Quiet Notes"}]})
 
-    for body in (of_each, unread, layers, elsewhere, ways_of_use, hooked, calendar, connectors,
-                 pending, tracked, worktree, writing, absent):
+    for body in (of_each, unread, layers, elsewhere, shut, ways_of_use, hooked, calendar,
+                 connectors, pending, unlisted, tracked, worktree, writing, absent):
         arm(body)
     print()
     if problems:

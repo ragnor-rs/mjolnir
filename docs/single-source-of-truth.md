@@ -3896,7 +3896,8 @@ The setup and adoption suites run the same fixtures through their own reports.
 What it holds, over projects, settings and transcripts it plants per run:
 
 - **An uncalled server and plugin proposed and a called one of each not**, a call counting wherever
-  it was made: in a subagent, in a tree since removed, typed as a command, or by a resource read.
+  it was made: in a subagent, in a workflow's agent, in a tree since removed, typed as a command, or
+  by a resource read.
 - **No proposal** from an unread store, a file that does not parse, a refused configuration, a
   plugin with a part no transcript attributes, or a server a configured calendar may need.
 - **A planted marker in a call's arguments and result absent from the whole reading.**
