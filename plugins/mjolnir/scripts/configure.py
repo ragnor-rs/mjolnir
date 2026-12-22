@@ -1205,7 +1205,8 @@ ANSWERED_BY: dict[str, Answer] = {
 
     # --- § 11. Session context ---------------------------------------------
     "context.artifacts.carrier": ask(
-        "Where does an artifact that crosses a role boundary live?",
+        "Where does a save artifact live: what a compaction, a landing or a session's end with no "
+        "item in hand leaves for the next pass?",
     ),
     "context.artifacts.dir": ask(
         "Which directory, if any? Left unset, the store is kept in the clone's common git "

@@ -4846,7 +4846,7 @@ class Config:
             reason = self.get("context.artifacts.absent_reason")
             out.append(
                 "No artifact store is carried (`context.artifacts.carrier: "
-                "none`), so nothing crosses a role boundary in a file here: "
+                "none`), so no save is kept in a file here: "
                 f"{' '.join(str(reason).split())}"
             )
         if not self.get("statuses"):

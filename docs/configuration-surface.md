@@ -1308,7 +1308,7 @@ the surface derived from measurements taken outside these six projects as well a
 - The vendor's own framing is an attention budget — a finite resource every token draws on —
   with three techniques for spending it: summarising a window and restarting from the summary,
   writing notes outside the window, and spending a separate window on a sub-task. The first is
-  lossy, which is why § 11 makes the artifact the handoff rather than the summary.
+  lossy, which is why § 11 has what crosses a boundary written down rather than summarised.
   <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 - The published practice this loop's shape is closest to keeps a window at 40–60 % of its
   capacity — a figure it says depends on the problem's complexity — separates research from
@@ -1782,7 +1782,7 @@ stated what it hands a role.
 is the enforcing half of the section above.
 
 The [findings recorded above](#what-the-published-measurements-establish) rank what hurts a window
-and name summarising it as the lossy way to spend one; § 11 made the handoff a file somebody wrote.
+and name summarising it as the lossy way to spend one; § 11 has what the next pass needs written.
 The window is also spent one call at a time: a guard acting after the summary acts on what survived
 it, and a guard at the call acts on the thing itself.
 

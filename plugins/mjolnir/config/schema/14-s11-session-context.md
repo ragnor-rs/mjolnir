@@ -255,7 +255,7 @@ The reading is taken at every stop, by `save_owed.py hook`, and asks for a save 
 
 | Case | Asked for a save where | Taken through |
 |---|---|---|
-| **an item this session landed** — a claim it took, whose tree is gone, and which was not given up | no artifact in the store, written since the claim was taken, names the item or its branch at the landing's boundary. No age applies to it | the finishing role's landing step |
+| **an item this session landed** — a claim it took, whose tree is gone, and which was not given up | no artifact in the store, written since the claim was taken, is the item's or names its branch, at the landing's boundary. No age applies to it | the finishing role's landing step |
 | **work no item holds** — uncommitted or untracked changes in the tree, where the session has taken no item in the clone | no artifact in the store, written within the age, names this tree's path in its `tree` field | the bookkeeping role |
 
 An artifact counts where it holds the save form
@@ -263,9 +263,12 @@ An artifact counts where it holds the save form
 and is the role's rather than a snapshot. The store has no naming rule, so it is walked rather than
 looked up, within a bound; a walk that runs past it is unread.
 
-⛔ **Either case blocks the stop once per condition**, with the reason that a save is owed. A stop
-that finds nothing owed clears the condition, so the next one is told again. A stop already
-continued by a stop hook, and a subagent's stop, are answered with nothing.
+⛔ **Either case blocks the stop once per condition**, with the reason that a save is owed. Over work
+no item holds, a stop that finds nothing owed clears the condition, so the next one is told again. A
+stop already
+continued by a stop hook, and a subagent's stop, are answered with nothing. A landing once found
+saved is answered for good: a save taken later for the item replaces the artifact, and is not a
+landing with no save.
 
 ⛔ **A store, a tree, a branch or a file of the session's claims that could not be read is said as
 unread**, once per session, and never as *no save owed*. Under `artifacts.carrier: none` nothing is

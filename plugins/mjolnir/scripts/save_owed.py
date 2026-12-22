@@ -249,6 +249,9 @@ def _walk(store: str, since: float, bound: float,
         if time.monotonic() > deadline:
             return None, f"the store at {store} was not walked within {bound} s"
         for name in files:
+            # Between files too: the default store keeps most of its artifacts in one folder.
+            if time.monotonic() > deadline:
+                return None, f"the store at {store} was not walked within {bound} s"
             path = os.path.join(folder, name)
             try:
                 written = os.stat(path).st_mtime
@@ -305,9 +308,12 @@ def landing_saves(store: str, landed: Sequence[Stood], bound: float = WALK_SECON
     """The landed items no landing save names, or None and why the store is unread.
 
     An artifact is an item's landing save where its boundary is the landing's, it was written once
-    this claim on the item had been taken, and it names the claim's branch or the item. ⛔ No age
-    applies: a landing save does not go stale. One walk answers for every item.
+    this claim on the item had been taken, and it names the claim's branch or is the item's own by
+    the form's reading, so a title mentioning another item stands for neither. ⛔ No age applies: a
+    landing save does not go stale. One walk answers for every item.
     """
+    import save  # noqa: PLC0415 -- the one reading of which item an artifact is for
+
     left = {one.item: one for one in landed}
     since = {one.item: _taken(one) for one in landed}
     if not left:
@@ -319,7 +325,7 @@ def landing_saves(store: str, landed: Sequence[Stood], bound: float = WALK_SECON
         for item, one in list(left.items()):
             if written >= since[item] and (
                     (one.branch and _names(str(fields.get("branch") or ""), one.branch))
-                    or _names(str(fields.get("item") or ""), item)):
+                    or save.named_item(fields) == item):
                 del left[item]
         return not left
 
@@ -428,14 +434,15 @@ def save_answer(payload: Block, *, settings: Callable[[str | None], Settings] | 
         return {}
     if tree["why"] is not None:
         return _unread(payload, "tree_unread", tree["why"])
-    if not tree["dirty"]:
-        reader.said_while(session, unheld, False)
-        return {}
+    # ⛔ Before a clean tree is taken as owing nothing: a landing is read off this file alone.
     damaged = holder.unread(session, roots)
     if damaged is not None:
         return _unread(payload, "claims_unread", "the file keeping the claims this session took "
-                       f"could not be read ({damaged}), so whether an item holds this work is "
-                       "unknown")
+                       f"could not be read ({damaged}), so whether it landed an item, or an item "
+                       "holds what is here, is unknown")
+    if not tree["dirty"]:
+        reader.said_while(session, unheld, False)
+        return {}
     found, why = coverage(stated, tree, now)
     if found is None:
         return _unread(payload, "store_unread", why or "the store could not be read")
@@ -466,8 +473,8 @@ def _landing_answer(payload: Block, session: str, settings: Settings,
     """The answer for the items this session landed: a block where one has no landing save."""
     import config as reader  # noqa: PLC0415
 
-    def told(one: Stood, holds: bool) -> bool:
-        return reader.said_while(session, f"save-owed landed {one.item} {one.taken}", holds)
+    def told(one: Stood) -> bool:
+        return reader.said_while(session, f"save-owed landed {one.item} {one.taken}", True)
 
     if settings["store"] is None:
         return _unread(payload, "store_unread",
@@ -475,10 +482,12 @@ def _landing_answer(payload: Block, session: str, settings: Settings,
     owed, why = landing_saves(settings["store"], landed)
     if owed is None:
         return _unread(payload, "store_unread", why or "the store could not be read")
+    # ⛔ A landing found saved is answered for good, so its marker is taken and not cleared: a save
+    # taken later for the item replaces the artifact (§ 23), and is not a landing with no save.
     for one in landed:
         if one not in owed:
-            told(one, False)
-    fresh = [one for one in owed if told(one, True)]
+            told(one)
+    fresh = [one for one in owed if told(one)]
     if not fresh:
         return {}
     named = ", ".join(f"{one.item} (`{one.branch}`)" for one in fresh)
@@ -490,7 +499,7 @@ def _landing_answer(payload: Block, session: str, settings: Settings,
             f"save artifact in the store names it at the `{LANDING}` boundary. Write it as the "
             "finishing role's step 10 states (mjolnir:finish, references/landing-artifact.md), "
             "not through mjolnir:save, then stop. Where the item did not land, say so and stop. "
-            f"This is said once while the condition holds ({CITATION})."),
+            f"This is said once for each landing ({CITATION})."),
         "systemMessage": (
             f"The work on {named} has no landing save; the session was told to write it before "
             "it stops."),
@@ -695,17 +704,20 @@ def mid_item_blocks(answer: Callable[[Block, Callable[[str | None], Settings]], 
     import holder  # noqa: PLC0415
 
     blocked: list[str] = []
-    for name, dirty, stale, detached, elsewhere in (
-            ("a clean claim", False, False, False, False),
-            ("a claim with uncommitted changes", True, False, False, False),
-            ("a claim whose save is past the age", True, True, False, False),
-            ("an item's tree with its HEAD detached", True, False, True, False),
-            ("a dirty main checkout, the item in its own tree", False, False, False, True)):
+    for name, dirty, stale, detached, elsewhere, holding in (
+            ("a clean claim", False, False, False, False, ""),
+            ("a claim with uncommitted changes", True, False, False, False, ""),
+            ("a claim whose save is past the age", True, True, False, False, ""),
+            ("an item's tree with its HEAD detached", True, False, True, False, ""),
+            # Only the tree's holder record says this one is an item's: no branch, and not this
+            # session's claim.
+            ("another session's tree with its HEAD detached", True, False, True, False, "another"),
+            ("a dirty main checkout, the item in its own tree", False, False, False, True, "")):
         scratch = where / name.replace(" ", "-")
         store = scratch / "store"
         store.mkdir(parents=True)
         main_checkout, tree = holder.plant_repository(scratch)
-        holder.record(tree, name)
+        holder.record(tree, holding or name)
         if detached:
             subprocess.run(["git", "checkout", "-q", "--detach"], cwd=tree, check=True,
                            capture_output=True)
@@ -764,15 +776,27 @@ def _landing_suite(check: Callable[..., None], where: Path, age: int) -> None:
     (root / "b.txt").write_text("work\n", encoding="utf-8")
     check("⛔ nor a second save for a checkout left dirty after it",
           save_answer(_stop(root, "one"), settings=stated) == {})
-    past = time.time() - datetime.timedelta(days=1).total_seconds()
-    os.utime(artifact, (past, past))
-    check("one written before this claim was taken is another landing's, so it is asked again",
-          asks(root, "one"))
     artifact.unlink()
+    replaced = _land(where / "replaced", "replaced")
+    first = _artifact(store, "7.yaml", "none, released", branch, boundary=LANDING)
+    silent = not asks(replaced, "replaced")
+    _artifact(store, "7.yaml", "none, released", branch, boundary="asked")
+    check("⛔ a save asked for after the landing's, replacing it, does not bring the demand back",
+          silent and not asks(replaced, "replaced"))
+    first.unlink()
+    early = _land(where / "early", "early")
+    before = _artifact(store, "7.yaml", "none, released", branch, boundary=LANDING)
+    past = time.time() - datetime.timedelta(days=1).total_seconds()
+    os.utime(before, (past, past))
+    check("one written before this claim was taken is another landing's, and does not count",
+          asks(early, "early"))
+    before.unlink()
     for at, (what, planted, holds) in enumerate((
             ("at another boundary", {"boundary": "handoff"}, True),
             ("by the compaction script", {"writer": "script"}, True),
             ("for another item", {"branch": "feature/70-x"}, True),
+            ("for another item whose title names this one",
+             {"branch": "feature/12-y", "item": "12, what issue 7 added"}, True),
             ("naming the item and no branch", {"branch": "released", "item": "7, a title"}, False),
     )):
         session = f"case-{at}"
@@ -793,15 +817,18 @@ def _landing_suite(check: Callable[..., None], where: Path, age: int) -> None:
     said = save_answer(_stop(unread, "unread"), settings=_stated(age, blocked_store))
     check("⛔ a store that could not be read is said unread, never as a landing with no save",
           "unread" in _said(said) and "decision" not in said, repr(said))
-    damaged = _land(where / "damaged", "damaged")
-    (damaged / "b.txt").write_text("work\n", encoding="utf-8")
-    claims = holder.sessions_path(damaged, "damaged")
-    if claims is not None:
-        claims.write_text("{", encoding="utf-8")
-    said = save_answer(_stop(damaged, "damaged"), settings=stated)
-    check("⛔ and so is a damaged file of the session's claims, over a dirty tree",
-          "claims" in _said(said) and "unread" in _said(said) and "decision" not in said,
-          repr(said))
+    for session, dirty in (("damaged-clean", False), ("damaged-dirty", True)):
+        damaged = _land(where / session, session)
+        if dirty:
+            (damaged / "b.txt").write_text("work\n", encoding="utf-8")
+        claims = holder.sessions_path(damaged, session)
+        if claims is not None:
+            claims.write_text("{", encoding="utf-8")
+        said = save_answer(_stop(damaged, session), settings=stated)
+        check(f"⛔ and so is a damaged file of the session's claims, over a "
+              f"{'dirty' if dirty else 'clean'} tree",
+              "claims" in _said(said) and "unread" in _said(said) and "decision" not in said,
+              repr(said))
 
 
 def _log_suite(check: Callable[[str, bool, str], None], where: Path, age: int) -> None:
@@ -996,7 +1023,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     caught = mid_item_blocks(the_old_rule, scratch / "mid-item-planted", age)
     check("⛔ and an answer that blocks on work or a claim, as it once did, is caught on every one",
-          len(caught) == 5, repr(caught))
+          len(caught) == 6, repr(caught))
     check("a clean tree on no claim owes nothing", save_answer(_stop(clean, "g"),
                                                                settings=stated) == {})
     check("a directory in no repository owes nothing", save_answer(_stop(plain, "h"),
@@ -1028,6 +1055,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     slow = covered(str(store), age, read_tree(str(dirty)), bound=-1)
     check("⛔ a walk that runs past its bound is unread, never a store holding nothing",
           slow[0] is None and "not walked within" in str(slow[1]), repr(slow))
+    flat = scratch / "flat"
+    for name in ("one.yaml", "two.yaml"):
+        _artifact(flat, name, "elsewhere", "main")
+
+    def slower_than_the_bound(_fields: Block, _written: float) -> bool:
+        time.sleep(0.2)
+        return False
+
+    within = _walk(str(flat), 0, 0.1, slower_than_the_bound)
+    check("⛔ and so is one that runs past it among the files of a single folder",
+          within[0] is None and "not walked within" in str(within[1]), repr(within))
     os.environ["PLANTED_808"] = str(scratch)
     stated_example = _an_example("file", max_age_minutes=age, dir="$PLANTED_808/a-planted-store")
     from_reader = settings_from(stated_example) if stated_example else None
