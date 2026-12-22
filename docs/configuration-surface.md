@@ -1374,8 +1374,8 @@ states `context.window.save_at`: the number in a project's configuration, the ho
 
 A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
-grew, tool-result sizes and the share of steps carrying text, each beside its session and request
-counts.
+grew, tool-result sizes, the share of steps carrying text and how often a session opened the
+toolkit's own text by hand, each beside its session and request counts.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -1493,6 +1493,17 @@ would first write or dispatch:
   11 of 15 runs before, was read in 4 of 15. The text now names that file in the same request, and
   15 of 15 runs read it.
 - What these runs cannot show: a pass that merges, a compaction, or an adopting project.
+
+`session_figures.py read` prints the figure real sessions are judged on, `toolkit_text`. It counts
+calls rather than files, over sessions begun in the range, so its numbers are not the first table's.
+Before the change, over the same range:
+
+| project | sessions | role runs | hand reads a role run | alone a role run |
+|---|---|---|---|---|
+| here | 75 | 197 | 3.18 | 2.3 |
+| A | 41 | 116 | 2.1 | 1.36 |
+| B | 28 | 100 | 2.09 | 1.15 |
+| C | 16 | 48 | 1.73 | 1.25 |
 
 ### What a compaction leaves behind, and what it does not take
 

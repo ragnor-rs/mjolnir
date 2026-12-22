@@ -22,6 +22,11 @@ What a figure is read over:
                 counted and gives no figure
     a step      a request that calls a tool. It carries text where any of its text parts says
                 anything; the reply that ends a turn calls no tool, so it is no step
+    a hand read a call that opens this toolkit's own text: a file read, or a shell reader such as
+                `cat`, naming a role's file, its references or a part of the surface. A copy inside
+                a work tree is the text under work and is not counted. Alone is a hand read whose
+                request made no other call, so the whole window was sent again for it
+    a role run  a role of this toolkit entered, by the session or typed by the person
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
 
@@ -89,6 +94,12 @@ TOOLS = frozenset((
     "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch",
     "Workflow", "Write"))
 MCP = "mcp"
+TOOLKIT_TEXT = re.compile(r"(?:^|/)(?:skills/[a-z-]+/(?:references\b|SKILL\.md)|config/schema/)")
+IN_A_TREE = re.compile(r"/worktrees/")
+SHELL_READER = re.compile(
+    r"(?:^|[;&|\n(]|\bdo\b|\bthen\b)\s*(?:cat|sed|head|tail|grep|rg|awk|nl|less)\s[^;&|\n]*")
+SHELL_MOVE = re.compile(r"(?:^|[;&|\n(])\s*cd\s+([^;&|\n]+)")
+TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:[a-z-]+</command-name>")
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
@@ -133,6 +144,9 @@ class Transcript:
     unread: str | None = None
     requests: list[Request] = field(default_factory=list)
     results: list[ToolResult] = field(default_factory=list)
+    hand_reads: list[str] = field(default_factory=list)
+    alone: list[str] = field(default_factory=list)
+    role_runs: list[str] = field(default_factory=list)
     versions: set[str] = field(default_factory=set)
 
 
@@ -159,6 +173,33 @@ def tool_name(name: str) -> str:
     if name.startswith("mcp__"):
         return MCP
     return name if name in TOOLS else OTHER
+
+
+def reads_toolkit_text(name: str, given: dict[str, object]) -> bool:
+    """Whether one call opens this toolkit's own text by hand, outside a work tree.
+
+    ⚠️ Lexical over a shell command: a reader whose path is held in a variable is not seen.
+    """
+    if name == "Read":
+        named = [str(given.get("file_path") or "")]
+    elif name == "Bash":
+        command = str(given.get("command") or "")
+        readers = [str(each.group(0)) for each in SHELL_READER.finditer(command)]
+        moved = [str(each.group(1)) for each in SHELL_MOVE.finditer(command)] if readers else []
+        named = [word.strip("'\"") for part in (*readers, *moved) for word in part.split()]
+    else:
+        return False
+    return any(TOOLKIT_TEXT.search(one) and not IN_A_TREE.search(one) for one in named)
+
+
+def _typed_role(record: reader.Block) -> bool:
+    """Whether the person typed a role of this toolkit in this record."""
+    if record.get("type") != "user" or record.get("isMeta") is True:
+        return False
+    said = reader.as_block(record.get("message")).get("content")
+    texts = [said] if isinstance(said, str) else [str(one.get("text") or "")
+                                                  for one in _parts(record)]
+    return any(TYPED_ROLE.search(one) for one in texts)
 
 
 def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str]) -> str | None:
@@ -201,6 +242,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
     requests: dict[str, Request] = {}
     calls: dict[str, str] = {}
     kept: list[dict[str, object]] = []
+    typed = 0
     try:
         with path.open("rb") as handle:
             for raw in handle:
@@ -231,8 +273,12 @@ def read_one(path: Path, until: datetime) -> Transcript:
                 if found.unread or record.get("isSidechain") is True:
                     continue
                 kept.append(pairs)
+                typed += _typed_role(record)
                 if window.is_request(record):
                     found.unread = _take(record, requests, calls)
+                    if typed and not found.unread:
+                        found.role_runs.extend([list(requests)[-1]] * typed)
+                        typed = 0
                     version = record.get("version")
                     found.versions.add(version if isinstance(version, str)
                                        and VERSION.fullmatch(version) else OTHER)
@@ -242,9 +288,16 @@ def read_one(path: Path, until: datetime) -> Transcript:
         return Transcript(found.session, path, cwd=found.cwd, unread=found.unread)
     found.requests = list(requests.values())
     # `error` is None where the call has no result in the transcript, so nothing was sent back.
+    made = entering.turn_calls(kept)
     found.results = [ToolResult(calls.get(call.tool_use_id, ""), tool_name(call.name),
                                 len(call.text))
-                     for call in entering.turn_calls(kept) if call.error is not None]
+                     for call in made if call.error is not None]
+    in_request = Counter(calls.values())
+    found.hand_reads = [calls.get(call.tool_use_id, "") for call in made
+                        if reads_toolkit_text(call.name, call.arguments)]
+    found.alone = [one for one in found.hand_reads if in_request[one] == 1]
+    found.role_runs += [calls.get(call.tool_use_id, "") for call in made if call.name == "Skill"
+                        and str(call.arguments.get("skill") or "").startswith("mjolnir:")]
     return found
 
 
@@ -332,6 +385,9 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             new = {request.id for request in fresh}
             one.requests = fresh
             one.results = [each for each in one.results if each.request in new]
+            one.hand_reads = [each for each in one.hand_reads if each in new]
+            one.alone = [each for each in one.alone if each in new]
+            one.role_runs = [each for each in one.role_runs if each in new]
             chosen.copies.append(one)
         else:
             chosen.sessions.append(one)
@@ -378,6 +434,16 @@ def _by_tool(results: Sequence[ToolResult]) -> reader.Block:
     return table
 
 
+def _hand_reads(read: Sequence[Transcript]) -> reader.Block:
+    """How often the toolkit's own text was opened by hand, pooled over the role runs."""
+    by_hand = sum(len(one.hand_reads) for one in read)
+    alone = sum(len(one.alone) for one in read)
+    runs = sum(len(one.role_runs) for one in read)
+    return {"hand_reads": by_hand, "alone": alone, "role_runs": runs,
+            "hand_reads_per_role_run": round(by_hand / runs, 2) if runs else None,
+            "alone_per_role_run": round(alone / runs, 2) if runs else None}
+
+
 def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> reader.Block:
     """Everything printed: each figure beside the sessions and the requests behind it."""
     read = [*chosen.sessions, *chosen.copies]
@@ -411,6 +477,7 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
             "steps": len(steps), "with_text": texts, "pooled_percent": pooled,
             "sessions": len(shares),
             "median_session_percent": round(statistics.median(shares), 1) if shares else None},
+        "toolkit_text": _hand_reads(read),
         "tool_results": _by_tool([each for one in read for each in one.results]),
         "requests_by_model": models, "harness_versions": versions,
         "requests_whose_records_disagree": sum(one.disagrees for one in requests),
@@ -695,6 +762,38 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           and got["first_request_window"] == {"median": 100, "mean": 100, "max": 100}
           and reader.as_block(reader.as_block(got["tool_results"])["Read"])["characters"] == 45,
           repr(got))
+    print("\nthe toolkit's own text, opened by hand:")
+    held = fresh()
+    base = "/p/mjolnir/skills/start"
+    where, tree = f"{base}/references", "/w/.claude/worktrees/items/9/skills/start/SKILL.md"
+    role = _call("r1", "Skill", skill="mjolnir:start")
+    typed: reader.Block = {
+        "type": "user", "timestamp": (SINCE + timedelta(days=1)).isoformat(),
+        "message": {"role": "user", "content": "<command-name>/mjolnir:save</command-name>"}}
+    asked = [
+        typed, _asked("r1", 100, 0, role),
+        _asked("r2", 100, 1, _call("r2", "Read", file_path=f"{where}/a.md")),
+        _asked("r3", 100, 2, _call("r3", "Read", file_path=f"{where}/b.md"),
+               _call("r4", "Bash", command="git status")),
+        _asked("r4", 100, 3, _call("r5", "Bash", command=f"cd {where} && cat a.md")),
+        _asked("r5", 100, 4, _call("r6", "Bash", command=f"sed -n 1,9p '{base}/SKILL.md'")),
+        _asked("r6", 100, 5, _call("r7", "Read", file_path=tree)),
+        _asked("r7", 100, 6, _call("r8", "Bash", command=f"git diff -- {where}/a.md")),
+        _asked("r8", 100, 7, _call("r9", "Skill", skill="other:start")),
+        _asked("r9", 100, 8, _call("r10", "Bash", command="grep x config/schema/03-the-loop.md"))]
+    held.write(_named(1), *asked)
+    got = _printed(_ran(held.command())[1])
+    check("⛔ five hand reads, four alone, over two role runs: not a tree's copy, a diff or another "
+          "plugin's role", got["toolkit_text"] == {
+              "hand_reads": 5, "alone": 4, "role_runs": 2, "hand_reads_per_role_run": 2.5,
+              "alone_per_role_run": 2}, repr(got["toolkit_text"]))
+    held.write(_named(2), *asked, _asked("n1", 100, 30, _call(
+        "n1", "Read", file_path=f"{where}/a.md")))
+    got = reader.as_block(_printed(_ran(held.command())[1])["toolkit_text"])
+    check("and a branched copy adds its new read alone",
+          got["hand_reads"] == 6 and got["role_runs"] == 2, repr(got))
+    check("no role run gives no figure per run", reader.as_block(_printed(_ran(
+        store.command())[1])["toolkit_text"])["alone_per_role_run"] is None)
     side = {**_asked("s1", 999, 5, _call("us1", "Bash")), "isSidechain": True}
     synthetic = _asked("s2", 11, 6, _text("API error"), model=window.SYNTHETIC)
     under = store.write(_named(1), *_session_a(), side, synthetic).with_suffix("") / "subagents"
