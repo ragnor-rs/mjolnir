@@ -11,6 +11,8 @@ What reads the verdict: `claim.py take` and `status` (the wording a losing sessi
 lease arm of the liveness test), `entering.py guard` (entering an item's tree), this module's own
 `guard` (a shell, edit or write call reaching into a tree), the per-item store writers
 (`research.py`, `practices.py`, `ledger.py`, `qa.py`), and the Stop hook's goal count.
+`in_flight` answers `claim.py`'s other question: what this session already holds before it takes
+another item, and what of that could not be read.
 
 Usage:
     holder.py whoami                         the session identity this shell carries
@@ -469,6 +471,64 @@ def unread(session: str, roots: Iterable[str | Path]) -> Path | None:
                 (read_record(path) or {}).get("claims"), list):
             return path
     return None
+
+
+@dataclass(frozen=True)
+class InFlight:
+    """What a session holds in one clone, and what of the answer could not be read."""
+
+    held: list[Stood]
+    unread: list[str]
+    # The session a held claim was taken over from, by the tree's path, where it was taken over.
+    previous: dict[str, str]
+
+
+def in_flight(session: str, root: str | Path) -> InFlight:
+    """The items `session` holds in the clone `root` is in, and every record that went unread.
+
+    ⛔ Wider than `standing`, whose two silences would read here as *nothing in flight*: no readable
+    identity answers nothing there, and a damaged holder record beside this session's own entry
+    reads there as a landing. Here each is said, and the second is held. ⛔ A damaged record tied to
+    no entry of this session may be another session's, so it is unread and never held. Whether a
+    held item's work landed is the caller's to read: this module asks no host.
+    """
+    common = _common_dir(root)
+    if common is None:
+        return InFlight([], [f"{root} is in no repository whose records can be read"], {})
+    if not session:
+        return InFlight([], [f"this session carries no readable identity ({SESSION_ENV} unset), "
+                             "so which claims are its own is unknown"], {})
+    held = [one for one in standing(session, [root]) if one.held]
+    missing: list[str] = []
+    previous: dict[str, str] = {}
+    damaged = unread(session, [root])
+    if damaged is not None:
+        missing.append(f"the record of what this session took, {damaged}, could not be read")
+    kept = _sessions_in(common, session)
+    entries = {_text(one.get("tree")): one for one in (_claims(kept) if kept is not None else [])}
+    for path in sorted((common / "worktrees").glob(f"*/{RECORD_NAME}")):
+        tree, branch = _tree_at(path.parent), _branch_at(path.parent)
+        holding = read_record(path) or {}
+        recorded = _text(holding.get("session"))
+        if recorded == session:
+            if _text(holding.get("previous")):
+                previous[tree] = _text(holding.get("previous"))
+            if any(one.tree == tree for one in held):
+                continue
+            # A detached HEAD, or a branch named by hand, names no item and has no entry: the
+            # tree's leaf does.
+            item = item_of(Path(tree).name) if tree else ""
+            if item:
+                held.append(Stood(item, HELD, branch, tree, _text(holding.get("taken"))))
+            else:
+                missing.append(f"which item the tree {tree or path.parent} holds could not be read")
+        elif not recorded:
+            missing.append(f"the holder record of the tree {tree or path.parent} could not be read")
+            entry = entries.get(tree) if tree else None
+            if entry is not None and _text(entry.get("item")):
+                held.append(Stood(_text(entry.get("item")), HELD, _text(entry.get("branch")), tree,
+                                  _text(entry.get("taken"))))
+    return InFlight(sorted(held, key=_taken_at, reverse=True), missing, previous)
 
 
 def _taken_at(one: Stood) -> str:
@@ -1082,6 +1142,84 @@ def _hold_standing(check: Checker) -> None:
               == ["", "12", ""] and keyed == "-".join(("KEY", "9")), keyed)
 
 
+def _hold_in_flight(check: Checker) -> None:
+    """What a session holds before it takes another item, each silence of `standing` said here."""
+
+    def read(session: str, root: Path) -> list[str]:
+        return [one.item for one in in_flight(session, root).held]
+
+    def git(root: Path, *args: str) -> None:
+        subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True)
+
+    with tempfile.TemporaryDirectory() as raw:
+        main, tree = plant_repository(Path(raw))
+        a, b = "session-a", "session-b"
+        nothing = in_flight(a, main)
+        check("a session that took nothing holds nothing, and nothing went unread",
+              nothing.held == [] and nothing.unread == [], str(nothing))
+        record(tree, a)
+        check("a claim taken is in flight for its session", read(a, main) == ["7"])
+        check("⛔ and never for another session", in_flight(b, main) == InFlight([], [], {}),
+              str(in_flight(b, main)))
+        nameless = in_flight("", main)
+        check("⛔ no readable identity is unread and never nothing, where `standing` says nothing",
+              standing("", [main]) == [] and nameless.held == []
+              and any(SESSION_ENV in line for line in nameless.unread), str(nameless))
+
+        path, kept = record_path(tree), sessions_path(main, a)
+        if path is None or kept is None:
+            check("the fixture's records are where they are read", False)
+            return
+        whole, entry = path.read_text(encoding="utf-8"), kept.read_text(encoding="utf-8")
+        path.write_text("{", encoding="utf-8")
+        broken = in_flight(a, main)
+        check("⛔ a damaged holder record beside this session's entry is held, where `standing` "
+              "reads it landed", [one.state for one in standing(a, [main])] == [LANDED]
+              and [one.item for one in broken.held] == ["7"]
+              and any("7-x" in line for line in broken.unread), str(broken))
+        stranger = in_flight(b, main)
+        check("⛔ for a session with no entry for it, it is unread and never held",
+              stranger.held == [] and any("7-x" in line for line in stranger.unread),
+              str(stranger))
+        path.write_text(whole, encoding="utf-8")
+
+        kept.write_text("{", encoding="utf-8")
+        torn = in_flight(a, main)
+        check("a damaged record of what the session took is said, the holder record still read",
+              [one.item for one in torn.held] == ["7"]
+              and any(str(kept) in line for line in torn.unread), str(torn))
+        kept.unlink()
+        git(tree, "checkout", "-q", "--detach")
+        check("⛔ a detached tree with no entry is held by its leaf, where `standing` misses it",
+              standing(a, [main]) == [] and read(a, main) == ["7"], str(in_flight(a, main)))
+        git(tree, "checkout", "-q", "-b", "feature/by-hand")
+        check("⛔ and so is one on a branch whose name carries no item",
+              [(one.item, one.branch) for one in in_flight(a, main).held]
+              == [("7", "feature/by-hand")], str(in_flight(a, main)))
+        other = tree.parent / "by-hand"
+        git(main, "worktree", "add", "-q", str(other), "-b", "chore/by-hand")
+        record(other, b)
+        unnamed = in_flight(b, main)
+        check("⛔ a record of this session's naming no item anywhere is unread, never nothing",
+              unnamed.held == [] and any("by-hand" in line for line in unnamed.unread),
+              str(unnamed))
+        git(main, "worktree", "remove", "--force", str(other))
+        git(tree, "checkout", "-q", "feature/7-x")
+        kept.write_text(entry, encoding="utf-8")
+
+        mark_ended(a, main)
+        verdict(main, "7", b)
+        over = in_flight(b, main)
+        check("a claim taken over is the taker's, and names the session it came from",
+              [one.item for one in over.held] == ["7"] and list(over.previous.values()) == [a]
+              and read(a, main) == [], str(over))
+        git(main, "worktree", "remove", "--force", str(tree))
+        check("once the tree is gone nothing is in flight", read(b, main) == [])
+        outside = in_flight(a, Path(raw))
+        check("⛔ a root in no repository is unread", outside.held == [] and bool(outside.unread),
+              str(outside))
+
+
 def _hold_guard(check: Checker) -> None:
     """The routes around the entry tool: a shell `cd`, a command naming the tree, an edit by path."""
     with tempfile.TemporaryDirectory() as raw:
@@ -1237,6 +1375,7 @@ def self_test() -> int:
 
     print("\nWhat a session holds or has landed:")
     _hold_standing(check)
+    _hold_in_flight(check)
 
     print("\nA shell, edit or write call reaching into a tree:")
     _hold_guard(check)

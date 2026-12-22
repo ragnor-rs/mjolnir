@@ -447,16 +447,15 @@ now.** That is a project stating `approval: denied`. The question names the comm
 person's word that it ran the role reads what the run produced and carries on in the same pass.
 Their decline is the first case above.
 
-**Where a leg is waiting on an exclusive resource another tree holds, the pass waits and resumes by
-itself.** The role runs the wait the refusal names
-([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)), for as long as the
-resource's own bound on a wait allows and no longer, and makes the held call when the place is
-free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
-re-enters is the same pass. A reply written while it waits carries the resource and the holder in
-the brackets of the position statement's `Current step` line
-([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run. A
-wait that ran out, a resource stating no wait and a wait § 7 stopped at its first reading are each a
-refusal naming the holders, never a call made again; the last puts freeing a holder to the person.
+**Where a leg is waiting on an exclusive resource another tree holds, or on room for one more holder
+of it, the pass waits and resumes by itself.** The role runs the wait the refusal names ([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)),
+for as long as the resource's own bound on a wait allows and no longer, and makes the held call when
+the place is free. A wait that outlasts one call is run so that its end re-enters the session, and
+the pass it re-enters is the same pass. A reply written while it waits carries the resource and the
+holder in the brackets of the position statement's `Current step` line ([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person
+nothing to run. A wait that ran out, a resource stating no wait and a wait § 7 stopped at its first
+reading are each a refusal naming the holders or the room that was missing, never a call made again;
+the last puts freeing a holder to the person.
 
 **A go already given covers the act it was asked for across the wait**, so nothing is asked a
 second time when the resource frees. It is asked again only where it no longer covers the act: the
@@ -589,6 +588,23 @@ request: a pick from a question, text typed into a question's free-text answer, 
 hook's text, a pasted block beside the person's own words, and a message or a brief from another
 agent. The person types it as a prompt.
 
+**Three short wordings are requests too.** A filing verb with a project's own noun and no article,
+*file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and
+a typed yes. A sentence with two readings, *file upload bug* or *add name, size, file*, is none. ⛔
+**A typed yes admits the filing its question named and nothing else**, and only where the reply
+straight before it asked one question alone, whether to file named work: the person typed it with
+that question in front of them, where a pick is words a role wrote. A yes to any other question, to
+several at once or to a choice between acts admits nothing, and neither does one with another
+prompt or a tool call between, or one queued before the reply ended. It is no leave for a role to
+offer a filing: work found under an item is still done there.
+
+**`file` alone and a yes name no work, so each is spent once the person types again.** A prompt
+taken into the turn it was typed in leaves it standing, unless it takes the request back; one kept
+until that turn ended does not. A request naming its work is never spent. The port's answer prints
+beside the words what they were about, as `asked_about`: the question a yes answered, the prompt
+the words stand in, or the end of the reply they followed. A refusal over the words opens on what
+is wrong with them, then names a wording that is enough, and the item last.
+
 **Where something cannot be read, the filing is what waits.** With an item held or landed and the
 transcript unreadable, the create is refused, saying so, and so it is where the record of what the
 session took cannot be read. A call with no readable session is refused from a tree whose claim a
@@ -596,11 +612,11 @@ session holds, an unreadable identity being never the holder, and admitted elsew
 that took no item is asked for nothing.
 
 ⚠️ What they do not reach: whether the quoted request is about the work being filed, which the
-printed words leave to whoever reads the answer; a request typed in another language than English,
-the slash command apart, or in a wording read as no request, which is refused until it is retyped;
-an item held in another clone than the one the call stands in, where the transcript naming that
-clone cannot be read; an option worded in none of the forms the hook reads; and a create through an
-MCP tracker tool.
+filing role holds and what is printed leaves to whoever reads the answer; a request typed in
+another language than English, the slash command apart, or in a wording read as no request, which
+is refused until it is retyped; an item held in another clone than the one the call stands in,
+where the transcript naming that clone cannot be read; an option worded in none of the forms the
+hook reads; and a create through an MCP tracker tool.
 
 ### A design question is asked before the first edit, and never after it
 

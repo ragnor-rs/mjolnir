@@ -22,6 +22,9 @@ free-text answer (`typed_enters: named`)
   assignee, or take it over replacing them. Their answer is re-run as the same `take` with
   `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
   which was done. ⛔ **The take-over flag is never passed unasked.**
+- **Refused, this session already holds an unfinished item** ⇒ the start stops, auto-picked or named
+  alike: try no other candidate, each being refused the same, and answer as
+  [`in-flight.md`](in-flight.md) states.
 - **Refused before any claim, an earlier value unbranched** ⇒ the item's value takes the default
   and an earlier open value of its grouping has no branch either —
   [`§ 10 → An earlier version with no branch`](../../../config/schema/13-s10-branch-model.md#an-earlier-version-with-no-branch-and-the-start-it-stops)
@@ -58,11 +61,11 @@ free-text answer (`typed_enters: named`)
   ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)). Re-run the same attempt; a second
   provisional answer means the sibling is working and the item is simply taken, which the bullet
   above already disposes of.
-- ⛔ **A refusal is never this session's claim.** `take` is one operation, so a session holding a
-  refusal has no claim on that ref, whatever its times or its tree's read like beside this
-  session's own calls. No step compares a ref's or a tree's times with this session's calls to
-  overrule a refusal, and the refused item's tree is never entered: an auto-picked item moves to
-  its next candidate
+- ⛔ **A refusal is never this session's claim**, except one that says in its own words that it is
+  this session's own. `take` is one operation, so a session holding a refusal has no claim on that
+  ref, whatever its times or its tree's read like beside this session's own calls. No step compares
+  a ref's or a tree's times with this session's calls to overrule a refusal, and the refused item's
+  tree is never entered: an auto-picked item moves to its next candidate
   ([`§ 10 → The session holding a claim`](../../../config/schema/13-s10-branch-model.md#the-session-holding-a-claim)).
 - ⛔ **An orphaned claim is not takeable by this role**, which is not the same thing as stopping
   the pass. `status` reports one as an orphaned-candidate with both readings stated, and which of

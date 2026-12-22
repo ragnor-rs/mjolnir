@@ -1,6 +1,6 @@
 ---
 name: save
-description: Leaves a session's work committed and resumable, with the tracker and memory brought current. Use at the end of a session, when a window is about to be compacted, when one role hands to the next, or whenever asked to save, to write up what happened, or to commit what is in the tree.
+description: Leaves a session's work committed and resumable, with the tracker and memory brought current. Use at the end of a session with no work item in hand, when a window is about to be compacted, or whenever asked to save, to write up what happened, or to commit what is in the tree.
 argument-hint: "[<the boundary this save is taken at>]"
 ---
 
@@ -28,7 +28,8 @@ belongs to the role that owns the act.
 
 A save is owed at a boundary, not at the end of a session alone —
 [`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names) states which
-boundaries, and step 7 is where this role acts on it.
+boundaries, and step 7 is where this role acts on it. ⛔ An item in work owes none where one role
+hands to the next: that save is the landing's.
 
 ## 1. Resolve, and say what was resolved
 
@@ -48,9 +49,9 @@ subsection *What every role does before it acts, and how it reports*.
 The facets the command names: the thirds this project runs and what each reads, this role's staging
 entry and the trailer rule its commit runs under, the branch model that decides which tree every
 step addresses and what a dirty one means, every status word and its writer, the tracker port's
-capabilities and fallbacks, where an artifact crossing a role boundary lives and whether it is
-committed, where the memory store is and which working directory may write it, and the language and
-register of the artifact and this reply.
+capabilities and fallbacks, where a save artifact lives and whether it is committed, where the
+memory store is and which working directory may write it, and the language and register of the
+artifact and this reply.
 
 The `unavailable` entries that change what this role does: a third whose mechanism is absent, a
 facet with no carrier, an artifact store that is not carried.
@@ -247,12 +248,12 @@ hand, once the staged paths are known and before the commit.
 
 ## 7. The artifact, and the boundary it names
 
-Keep the artifact current as the work goes, so that one exists whichever boundary arrives. The
+Write one now, for the boundary this save was entered at: a compaction about to happen, the end of
+a session with no item in hand, or a person asking, whatever the item's state. The
 event before a compaction runs a script, not this role
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)): where no
 fresh artifact exists it leaves a snapshot marked `writer: script`, which carries none of what only
-this role knows. So write one now, and again at every boundary this role does observe — a
-hand-over, a session's end, and whenever a person asks. An artifact this role writes states
+this role knows. An artifact this role writes states
 `writer: role` or no `writer` at all, and a resume reads it over any snapshot. A landing is the
 finishing role's boundary, and that role writes its artifact
 ([`§ 23`](../../config/schema/26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),

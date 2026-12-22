@@ -255,6 +255,26 @@ again, case and whitespace normalised
 
 Looked up at: https://www.cs.ucc.ie/~dgb/papers/Rana-Bridge-2020.pdf
 
+## A value the reader must supply is written in angle brackets, which are not typed
+
+issue 893: try_it.py check reads `<the contact>` in a step command as a value left to fill in
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html
+
+## A text carrying a value it may not publish is refused for its author to fix, never rewritten
+
+issue 893: try_it.py check refuses a run comment that carries a withheld value, naming the step and
+the placeholder
+
+Looked up at: https://docs.github.com/en/code-security/concepts/secret-security/push-protection
+
+## A withheld value is looked for in its encoded forms too, which an exact match misses
+
+issue 893: the run comment is read for the value as written, URL-encoded, JSON-escaped and
+XML-escaped
+
+Looked up at: https://docs.github.com/en/actions/reference/security/secure-use
+
 ## An allowlist admits a subcommand only in the argument form it reviewed
 
 issue 842: research.py guard admits a planner boundary.py write only as --file, --surface a web
@@ -343,6 +363,13 @@ offered, and says so
 
 Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
 
+## A Claude Code Stop hook runs at the end of every turn, so a stop is never the session's end
+
+issue 898: save_owed.py blocks on a landing already made or on work no item holds, never on an item
+in work, since a turn may end only to wait for a background agent
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
@@ -356,6 +383,41 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A confirming question asks one thing, in one positive sentence, and names what it is about
+
+issue 896: found_work.py reads a typed yes as a filing request only after a reply holding exactly
+one question, to file named work; that only the next prompt counts is this design's own rule
+
+Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
+
+## A refusal opens on what decided it, and then says how to fix it
+
+issue 896: create_refusal states the wording's fault first, then a wording that is accepted, then
+the item the work may belong to
+
+Looked up at: https://spectrum.adobe.com/page/writing-for-errors/
+
+## A holder just admitted on measured free capacity stays reserved until a reading can show it
+
+issue 878: the .room reservation in enforce.py, compared with the moment a reading began and kept
+for room_grace seconds after admission
+
+Looked up at: https://koordinator.sh/docs/designs/load-aware-scheduling
+
+## A check that could not determine its answer reports that as a result of its own, never yes or no
+
+issue 878: a room answer is room, no room or not established, and the third is always reported with
+why
+
+Looked up at: https://nagios-plugins.org/doc/guidelines.html
+
+## A project's command that may hang runs in a process group of its own, so all of it can be ended
+
+issue 878: enforce.py runs the room command through _run_in_a_group, since a timeout in
+subprocess.run ends the shell and not what it started
+
+Looked up at: https://docs.python.org/3/library/subprocess.html
 
 ## A per-user directory shared by sessions sits at a fixed path and is checked before it is trusted
 
@@ -446,6 +508,13 @@ issue 859: session_figures.py prints fixed reasons and an exception's type name,
 transcript's text or path
 
 Looked up at: https://cwe.mitre.org/data/definitions/209.html
+
+## A command that refuses names what stopped it and ends on the specific step that recovers
+
+issue 895: the refusal of a second start names the held item, its branch and its tree and how to
+resume it, and an unread state is said as unread
+
+Looked up at: https://primer.style/accessibility/foundations/cli-accessibility/
 
 ## A session transcript's format is internal and changes, so an unknown shape is unread
 

@@ -982,6 +982,8 @@ of the first two, and the split falls where the thing being described stops gene
 | what holds a place | yes | `subject`, which already existed |
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Four projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
+| whether there is room for one more | yes: it is the other half of whether a place is granted | `room`, a key. A count of holders cannot answer it, since what is left depends on what else runs |
+| how long a new holder is missing from that answer | yes: until then nobody else is admitted on it | `room_grace`, a key, a measurement of how long the resource takes to come up |
 | how long a lease counts | yes | `ttl`, a key |
 | whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
 | whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
@@ -998,6 +1000,10 @@ states what a guard does with them. The capacity rule measured on one project is
 leases too young to have registered one, capped at two* — so a facet with `cap` and `subject` and
 nothing else describes a lease nobody can take, there being no way to ask how many are held and no
 way to know which call is asking.
+
+**Room is one word and never a figure.** A key for what one holder needs would put a unit on the
+surface, and with it which resource runs out first. The project's command makes that comparison and
+answers `room` or `no room`; its figures reach a refusal as text nothing here reads.
 
 **Why the fail direction is procedure and not a per-guard setting.** Both directions have a failure
 that reads like success, and which of them is wrong is decided by the act rather than by the
@@ -1302,7 +1308,7 @@ the surface derived from measurements taken outside these six projects as well a
 - The vendor's own framing is an attention budget — a finite resource every token draws on —
   with three techniques for spending it: summarising a window and restarting from the summary,
   writing notes outside the window, and spending a separate window on a sub-task. The first is
-  lossy, which is why § 11 makes the artifact the handoff rather than the summary.
+  lossy, which is why § 11 has what crosses a boundary written down rather than summarised.
   <https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents>
 - The published practice this loop's shape is closest to keeps a window at 40–60 % of its
   capacity — a figure it says depends on the problem's complexity — separates research from
@@ -1456,16 +1462,20 @@ boundary for one of 200k, so 200000 is not crossed there; a setting moves either
 passing 400k all the same, so the documented default does not say where a given session compacts.
 No hook is handed that size, so the question says this rather than deriving the figure.
 
-The age past which a save artifact no longer covers a tree's work passes the same test, at a
+The age past which a save artifact no longer covers work no item holds passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
-branch checked out there and the age of every artifact in the store are each read at the moment a
-session would leave work no save covers — before, a session stopped with uncommitted work or a
-held claim and the next `load` found no artifact, or one older than the tree, with nobody told. So
+branch checked out there, the claims the session took and the age of every artifact in the store are
+each read at the moment a session would leave work no save covers. So
 [`schema § 11 → A stop that leaves work no save covers`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)
 states `context.artifacts.max_age_minutes`, again the number in a project's configuration and the
 hook carrying none. It blocks, where the window's reading only tells, because the stop is the
 moment the work is left: a block holds the session until the save is taken, where a message leaves
 taking it to whatever the session does next.
+
+What a stop cannot say is that the session is over: the event runs at the end of every turn, one
+that ends to wait for a background agent included. <https://code.claude.com/docs/en/hooks> So an
+item in work is asked for nothing (#898). The reading asks after a landing, which the clone shows by
+the claim's tree being gone, and over work no item holds, which no landing will ever save.
 
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something
@@ -1772,7 +1782,7 @@ stated what it hands a role.
 is the enforcing half of the section above.
 
 The [findings recorded above](#what-the-published-measurements-establish) rank what hurts a window
-and name summarising it as the lossy way to spend one; § 11 made the handoff a file somebody wrote.
+and name summarising it as the lossy way to spend one; § 11 has what the next pass needs written.
 The window is also spent one call at a time: a guard acting after the summary acts on what survived
 it, and a guard at the call acts on the thing itself.
 
@@ -5135,7 +5145,8 @@ the reads before handing over steps that also covered writes and refusals. The r
   - a step not run carries its reason;
   - a record of reads alone says why;
   - the run is of the head the person is asked about;
-  - a visual step carries its design pairs, or why no design source exists.
+  - a visual step carries its design pairs, or why no design source exists;
+  - a command leaves no value to fill in, unless the step withholds it.
 - **Every address a run names is the tree's own, read from the project**, at
   [`schema.md § 53 → The address a tree's stack answers on`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on).
   On 2026-12-19 (#802) a tree on its third slot was handed the first slot's addresses, because the
@@ -5149,6 +5160,13 @@ the reads before handing over steps that also covered writes and refusals. The r
   visual step is a kind of its own rather than a flag, so the carrier can hold every step the role
   marks visual to its pairs or a stated reason. Whether a change is visual is a reading of its
   criteria, which no carrier can take, so that reading stays the finishing role's.
+- **A value the change may not carry is withheld, and given to the person in the session**, at
+  [`schema.md § 53 → A value left to fill in`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#a-value-left-to-fill-in-a-value-withheld-and-a-step-run-by-another-route).
+  On 2026-12-22 (#893) three steps were handed over with `<the contact>` in their command, because
+  the project bars names from what it publishes and no second place for the value existed. A comment
+  that would carry the value is refused rather than rewritten, so the record is what gets fixed and
+  no text changes unseen. Both new fields are optional, so a record that needs neither is accepted
+  as before.
 
 ## What a stopped stack leaves, stated by the project rather than guessed
 

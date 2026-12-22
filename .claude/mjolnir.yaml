@@ -847,9 +847,10 @@ context:
     # clone's common git directory: outside every tree, reached from each of them, and kept
     # across a reboot, which the temp directory this repository named before #850 was not.
     committed: false
-    # The session's figure (2026-12-21, #841): the person left it to the session. A stop that
-    # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
-    # save about once an hour; a session that dies before it stops is not read at all.
+    # The session's figure (2026-12-21, #841): the person left it to the session. It applies to work
+    # no item holds: a stop leaving some that no save from the last hour covers is blocked once. An
+    # item in work is asked for none; stating the figure is also what has a landed one asked for its
+    # landing save. A session that dies before it stops is not read at all.
     max_age_minutes: 60
   # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
   # measured in docs/configuration-surface.md → The threshold the window is read against.
@@ -2463,6 +2464,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/env-report.md"
         - "plugins/mjolnir/skills/start/references/grouping-run.md"
         - "plugins/mjolnir/skills/start/references/held-reading.md"
+        - "plugins/mjolnir/skills/start/references/in-flight.md"
         - "plugins/mjolnir/skills/start/references/ingestion-finding.md"
         - "plugins/mjolnir/skills/start/references/nothing-named.md"
         - "plugins/mjolnir/skills/start/references/person-route.md"
@@ -2482,7 +2484,8 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
-                 "plugins/mjolnir/config/schema/15-s12-ordering.md"]
+                 "plugins/mjolnir/config/schema/15-s12-ordering.md",
+                 "plugins/mjolnir/skills/start/references/in-flight.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/decide-stop.md"
       may_name: []
@@ -2499,6 +2502,9 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/in-flight.md"
+      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/ingestion-finding.md"
       may_name: []
@@ -2754,6 +2760,7 @@ documents:
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/14-s11-session-context.md"
       may_name:
@@ -2778,6 +2785,7 @@ documents:
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
       may_name:
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md"
       derived_from: []

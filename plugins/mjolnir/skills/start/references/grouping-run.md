@@ -26,7 +26,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
    `done` false means nothing may start now: the reply names every skipped item with its reason.
    Exit 3 with `done` true goes to the QA below.
 3. **The claims**: steps 2 to 4 of SKILL.md for each new item the batch named — the ingestion
-   step, the gate run whole, the claim taken — and ⛔ **not step 5's entry, and not step 7**: the
+   step, the gate run whole, the claim taken with `--grouping-run "<the value>"`, which no take
+   outside such a run carries — and ⛔ **not step 5's entry, and not step 7**: the
    session stands in one tree at a time, and the work is the link's. An item whose gate or claim
    refuses is left out of the link and named. An item the batch names under `resumed` is already
    this run's claim and is not claimed again.

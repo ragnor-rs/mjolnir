@@ -1106,7 +1106,8 @@ with no remote claims locally and says so.
 | 16 | A ref **gone between the listing and the read** holds the item against nobody, and the report says it is gone rather than printing `free` under a `taken` verdict | one reading, constructed | computed |
 | 17 | The **window in front of the orphaned reading**, held on both sides of its bound and on the half it declines on — planted by setting the bound to zero, which is the carrier as the defect was measured on it | two clones, with both instants stated | computed |
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
-| 19 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
+| 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
+| 20 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
 
 Check 0 is run once per arm. Two sessions claiming one item push the **same** integration tip, so
 git declines to send the push at all — exit zero, no update attempted, the lease requiring the ref
@@ -1126,6 +1127,9 @@ Check 11's plant removes the **bound**: the bound-free derivation answers the lo
 session published, for two of the three items. An assertion that two hardcoded branch names differ
 reads only the table of measured names and stays green with the derivation replaced by a constant
 — a planted violation that does not reach the mechanism.
+
+Check 19 does not hold two takes one session issues at the same moment, which both read nothing in
+flight, nor a live run of a grouping's set: three takes carrying one run's value are what it reads.
 
 Check 15 is held without a host. The failure is a ref reading *landed* on a pull request that
 merged before the ref existed, against a deleted ref of the same name — a comparison never made —
@@ -1632,6 +1636,11 @@ what the session did next:
 
 All 18 right ones led to a tool call. Of the 71 wrong ones, 16 did and 55 were answered in text
 alone.
+
+The 17 save hand-backs were judged on the rule that asked an item in work for a save. Since #898 no
+save is asked for before the landing
+([schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)),
+so their verdicts say nothing about the arm as it stands.
 
 The grammar arm by the first form each hand-back named:
 
@@ -2622,6 +2631,14 @@ putting the command there leaves every such place to its `ttl`, reported.
 that probe to see, the sum is two and the next call is refused, while the maximum of the two is one
 — the reading measured letting a third build through. The assertion computes both.
 
+**Room is a second answer and never a second count.** For a resource stating `room` the suite
+asserts that `no room` refuses within the cap and that `room` admits nobody over it. Two calls told
+of the same room at one moment, one running whole inside the other and two held at a barrier, are
+never both admitted, and the room stays kept after the first call has finished. A command that hangs
+is a real one, whose own background process is read as gone afterwards. The wait half runs on a
+clock of its own: room comes back with no lease ending, the first in line is handed the place, and a
+later caller is refused although the cap has places.
+
 It plants both sides. On the red side: a cap reached, a merge with no record, a merge under a
 configuration that does not resolve, a record that could not be read,
 a change nothing could resolve, a merge naming no repository, a mirrored command run while a run of
@@ -2697,6 +2714,9 @@ can silently disable.
   answers this check as a correct one does. The boundary at
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
+- **Whether a room answer is right, or its grace long enough.** A command printing `room` wrongly is
+  believed, and a `room_grace` shorter than the resource takes to come up admits a second holder on
+  room the first is still about to use. Both are the project's measurements of its own machine.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
   session and the command, so two identical commands share one place and the first release gives it
   back. The harness's identifier of a call is read for one thing only, the release of a place on a

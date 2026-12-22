@@ -74,6 +74,13 @@ from an option is not one, and the port refuses the create without it. Every que
 then quotes those words in its text, in quotation marks, and section 5 passes them. Where there are
 none, this role is not entered and the work is done under that item.
 
+A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
+and so are `file` closing their prompt and a typed yes to a reply that asked one question alone,
+whether to file named work. ⛔ **The last two file only the work described beside them, or named in
+the question they answer**, and never other work this session found: no script compares the two, so
+this role does. Each is spent once the person types again, so what this role has to ask on one goes
+through the question tool, never into a reply that ends the turn.
+
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.
 
@@ -396,7 +403,8 @@ refused by name is corrected before the create is asked for again, nothing havin
 milestone where every grouping the project carries is one.
 **Where section 0 has the request be the person's typed words, they go in it too**, as
 `--asked '<the words>'` beside `--invoke create_item`, the same words on every create of that one
-request. A refusal over them is never answered by other words than the person's.
+request. A `file` that closes a longer prompt is quoted with the words beside it: one word counts
+only as the whole prompt. A refusal over them is never answered by other words than the person's.
 **An item exists the moment that call returns**: a later label, relation or field call that fails
 leaves an item that is on the tracker and incomplete, not absent. Say that, and fix it — never
 retry the create.
@@ -443,7 +451,8 @@ It carries:
   half the check could not read is reported **unread**, never as the configured one
   ([`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level));
 - every item filed or rewritten, with its identifier and title, and the person's words its create
-  was admitted on, where `--asked` carried any;
+  was admitted on, where `--asked` carried any, with the `asked_about` the port printed beside them:
+  ⛔ an item that is not that work is named as such, never reported as what was asked for;
 - **the duplicate-search coverage**: every query with its hit count and the texts its answer says
   it searched and did not, the sweep in 2b and its bound,
   and every candidate above Low with its tier and its relationship. Where a candidate was found and

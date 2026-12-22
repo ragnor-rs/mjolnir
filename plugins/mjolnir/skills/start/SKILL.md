@@ -35,8 +35,9 @@ reference the current step names, before the next step: the harness puts back on
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness branch_model ordering language roots carriers
 ```
 
-⛔ In the same request as the reader, each a call of its own: `boundary.py env` and
-`qa_batch.py decide` below, and the references the invocation already selects, read whole. Those are
+⛔ In the same request as the reader, each a call of its own: `claim.py in-flight`,
+`boundary.py env` and `qa_batch.py decide` below, and the references the invocation already
+selects, read whole. Those are
 [`references/grouping-run.md`](references/grouping-run.md) where it names a grouping value, and
 [`references/nothing-named.md`](references/nothing-named.md) with
 [`references/claim-refused.md`](references/claim-refused.md) where it names neither an item nor one:
@@ -44,6 +45,18 @@ an item this role picks is asked the second one's pre-filter. None is acted on b
 `unavailable` list is read
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
 Steps 2 and 4 say when each reference applies.
+
+⛔ **Whether this session already holds an unfinished item is read before one is chosen**, named or
+not ([`§ 10`](../../config/schema/13-s10-branch-model.md#an-item-in-flight-in-the-session-and-the-start-it-stops)):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" in-flight --skills-root <skills-root> \
+  [--item <the item named>] [--grouping-run "<the grouping value named>"]
+```
+
+Exit 0 ⇒ none is held, and the reply says nothing of it.
+⛔ Read [`references/in-flight.md`](references/in-flight.md) when it exits with anything else, before
+step 2: on 1 this start stops there.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -261,7 +274,8 @@ role-to-person map, before the command is run: which role `--assign-role` names 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \
   --tree-dir <tree-dir> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
-  [--assign-role "<the role this work is for, where the gate names none>"]
+  [--assign-role "<the role this work is for, where the gate names none>"] \
+  [--grouping-run "<the grouping value this start runs as a set, and in no other start>"]
 ```
 
 The success line names the branch the claim was cut from, and the reply carries it.

@@ -7,7 +7,7 @@ context:
     dir: "<path the branch model's teardown cannot take>"   # optional when carrier is file; absent reads the clone's default store
     committed: false                                        # default
     absent_reason: "…"                                      # required when carrier is none
-    max_age_minutes: 60      # optional: minutes past which an artifact no longer covers the work in a tree; absent reads no stop
+    max_age_minutes: 60      # optional: minutes past which an artifact no longer covers work no item holds; absent reads no stop
   window:
     save_at: 200000          # suggested; optional: tokens past which a session is told to save
     absent_reason: "…"       # in place of save_at: why this project reads no window
@@ -67,11 +67,18 @@ role's opening request is
 
 ### A role boundary is a window boundary, and the artifact is what crosses it
 
-⛔ **A role's durable state is written to an artifact before the boundary, never carried only in
-the transcript.** A window is summarised without being asked, what the summary dropped is gone,
-and nothing left in the window says what was lost. So the artifact is the handoff and the
-transcript is only evidence: the next role reads what the last one wrote, and a session that dies
-mid-item costs the window rather than the work.
+⛔ **A role's durable state is written where the next role reads it before the boundary, never
+carried only in the transcript.** A window is summarised without being asked, what the summary
+dropped is gone, and nothing left in the window says what was lost. So the transcript is only
+evidence: the next role reads what the last one wrote, and a session that dies mid-item costs the
+window rather than the work.
+
+What is written depends on the boundary. Between two roles of one item it is the item's own: the
+published claim, the commits, the tree, and the records kept for the item. ⛔ No save is owed there.
+The save artifact is what crosses a compaction, a landing, and the end of a session with no item in
+hand, which
+[§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
+states.
 
 This is not a licence to keep a second record of the work. The artifact carries what the
 next role needs and stops there. The item still states the outcome and the acceptance check
@@ -224,33 +231,52 @@ it to the starting role, and the merge ask says so.
 ### A stop that leaves work no save covers
 
 `artifacts.max_age_minutes` is the age, in whole minutes, past which a save artifact no longer
-covers the work in a tree. The number is the project's and nowhere else: the hook that reads it
-carries none. Absent, no stop is read, nothing is said, and the reader names the key as unavailable.
-It is refused where it is no positive whole number, and where `artifacts.carrier` is `none` — there
-is no store a save could write, so an age would read as a check somebody set while none can run.
+covers work no item holds. The number is the project's and nowhere else: the hook that reads it
+carries none. Stating it is what turns the reading below on, both halves of it. Absent, no stop is
+read, nothing is said, and the reader names the key as unavailable. It is refused where it is no
+positive whole number, and where `artifacts.carrier` is `none` — there is no store a save could
+write, so an age would read as a check somebody set while none can run.
 
-The reading is taken at every stop, by `save_owed.py hook`, in the directory the stop names:
+⛔ **An item in work is asked for no save, at any age**, on a clean tree or a dirty one. Its save is
+the one written once it lands
+([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
+and a stop is the end of a turn and not of the session: a turn may end only to wait for an agent
+still running. An item is in work where any of these holds, each read from the clone and never from
+the host, inside the hook's budget:
 
-- **work in the tree** — the tree has uncommitted or untracked changes;
-- **a claim held** — the branch checked out there is a claim's, its leaf an item's identifier as
-  § 10 names a claim's branch, read from the tree and never from the host, inside the hook's
-  budget;
-- **a save covering it** — an artifact anywhere under the store that holds the save form
-  ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles)),
-  was written within the age, and names this tree's path in its `tree` field — or, where a claim
-  is held, that branch in its `branch` field. A branch no claim names is checked out in other trees
-  and other projects, so it covers nothing alone. The store has no naming rule, so it is walked
-  rather than looked up, within a bound; a walk that runs past it is unread.
+- the branch checked out in the directory the stop names is a claim's, its leaf an item's identifier
+  as § 10 names a claim's branch;
+- that tree carries a holder record
+  ([§ 10](13-s10-branch-model.md#the-session-holding-a-claim)), which stands while a rebase leaves
+  its HEAD naming no branch;
+- the session holds an item in another tree of the clone.
 
-⛔ **Work or a claim, and no save covering it, blocks the stop once per condition**, with the reason
-that a save is owed ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names))
-and is taken through the bookkeeping role. A stop that finds nothing owed clears the condition, so
-the next one is told again — a turn that goes on working past the age is told once per age, which
-is the save role's own rule that the artifact is kept current as the work goes. A stop already
-continued by a stop hook, and a subagent's stop, are answered with nothing.
+The reading is taken at every stop, by `save_owed.py hook`, and asks for a save in two cases:
 
-⛔ **A store, a tree or a branch that could not be read is said as unread**, once per session, and
-never as *no save owed*. Under `artifacts.carrier: none` nothing is read and nothing is said.
+| Case | Asked for a save where | Taken through |
+|---|---|---|
+| **an item this session landed** — a claim it took, whose tree is gone, and which was not given up | no artifact in the store, written since the claim was taken, is the item's or names its branch, at the landing's boundary. No age applies to it | the finishing role's landing step |
+| **work no item holds** — uncommitted or untracked changes in the tree, where the session has taken no item in the clone | no artifact in the store, written within the age, names this tree's path in its `tree` field | the bookkeeping role |
+
+An artifact counts where it holds the save form
+([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#the-artifacts-form-is-the-carriers-not-the-roles))
+and is the role's rather than a snapshot. The store has no naming rule, so it is walked rather than
+looked up, within a bound; a walk that runs past it is unread.
+
+⛔ **Either case blocks the stop once per condition**, with the reason that a save is owed. Over work
+no item holds, a stop that finds nothing owed clears the condition, so the next one is told again. A
+stop already
+continued by a stop hook, and a subagent's stop, are answered with nothing. A landing once found
+saved is answered for good: a save taken later for the item replaces the artifact, and is not a
+landing with no save.
+
+⛔ **A store, a tree, a branch or a file of the session's claims that could not be read is said as
+unread**, once per session, and never as *no save owed*. Under `artifacts.carrier: none` nothing is
+read and nothing is said.
+
+⚠️ The landing is read off the tree being gone. A landed item whose tree still stands reads as in
+work and is asked for nothing here: what asks for its save then is the finishing role, and the next
+steps `land.py` prints.
 
 ### The store, and when an in-tree store is safe
 

@@ -1,12 +1,13 @@
 name: Save owed
 
-# The hook that reads, at every stop, whether the tree carries work or a claim and whether the store
-# holds a save artifact covering it within the age a project states, and blocks the stop once where
-# none does. What a gate can hold about it is every arm that needs no session of anybody's: a dirty
-# tree and a checked-out claim blocked, an artifact within the age, naming the tree or the branch,
-# leaving it silent, a stop already continued or a subagent's answered with nothing, an unreadable
-# tree or store said unread rather than clean, no age read as no check, and no age written in the
-# script.
+# The hook that reads, at every stop, whether an item the session landed has no landing save and
+# whether the tree carries work no item holds that no save artifact covers within the age a project
+# states, and blocks the stop once where either is so. What a gate can hold about it is every arm
+# that needs no session of anybody's: every stop with an item in work left alone, with the old
+# block planted and caught; a landed item blocked until its landing save is written; a dirty tree no
+# item holds blocked, an artifact within the age naming it leaving it silent; a stop already
+# continued or a subagent's answered with nothing; an unreadable tree, store or claims file said
+# unread rather than clean; no age read as no check, and no age written in the script.
 #
 # ⚠️ The trees and the store are the suite's own, planted per run. What stays unheld is stated
 # rather than assumed away: whether a live session shows the block is read on a live run (§ 11).

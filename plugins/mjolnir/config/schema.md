@@ -118,6 +118,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What entering a tree does to the agents a session dispatched
   - The claim on a work item
   - The session holding a claim
+  - An item in flight in the session, and the start it stops
   - An earlier version with no branch, and the start it stops
   - A rules file over its ceiling, and the start it stops
   - The branch name a claim is taken on
@@ -425,6 +426,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What the project states
   - The address a tree's stack answers on
   - A visual change, and the design it is read against
+  - A value left to fill in, a value withheld, and a step run by another route
   - What the finishing role does with it
   - The running change as the role found it, and a step it cannot take
   - The running change a review drives its plan against

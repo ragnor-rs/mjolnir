@@ -1220,46 +1220,14 @@ class Holding(TypedDict, total=False):
 
 
 def _branch_landed(cwd: str, branch: str, seconds: float) -> tuple[bool | None, str]:
-    """Whether the host records a merged pull request carrying this branch's commit.
-
-    ⛔ The commit and not the name: a branch name reused after an earlier merge is a new claim,
-    and a merge recorded for the old one says nothing about it. The commit may be the merged head
-    or any commit of the merged request, so a tree behind a head updated on the host still reads
-    as landed. ⚠️ Bounded by `seconds`; a read cut short, refused or unparsable is unread. No code
-    host to ask — no remote, one this hook does not read, or no client — is no reading and no
-    failure either, and says nothing beside the held route.
-    """
-    import shutil  # noqa: PLC0415 -- only a hand-back reads the host
-    import subprocess  # noqa: PLC0415
-
+    """Whether the host records a merged pull request carrying this branch's commit, by the one
+    reading of it, `claim.merged_with_commit`: a read that fails is unread, never landed."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         import claim  # noqa: PLC0415 -- the path is set one line up
-
-        url = claim.remote_url(cwd, "origin")
-        slug = claim.host_slug(url) if url else None
-        if not slug or not shutil.which("gh"):
-            return None, ""
-        head = subprocess.run(["git", "-C", cwd, "rev-parse", "HEAD"], capture_output=True,
-                              text=True, timeout=seconds, check=False).stdout.strip()
-        done = subprocess.run(
-            ["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "merged",
-             "--json", "number,headRefOid,commits"],
-            capture_output=True, text=True, timeout=seconds, check=False)
-    except Exception as error:  # noqa: BLE001 -- a host read that fails is unread, never landed
+    except Exception as error:  # noqa: BLE001 -- a hook that cannot read answers unread
         return None, f"the host's record of {branch} could not be read ({type(error).__name__})"
-    if done.returncode != 0 or not head:
-        return None, f"the host's record of {branch} could not be read"
-    try:
-        requests: object = json.loads(done.stdout or "[]")
-    except json.JSONDecodeError:
-        return None, f"the host's record of {branch} did not parse"
-    for request in (_block(r) for r in _items(requests)):
-        carried = {_text(request.get("headRefOid"))}
-        carried |= {_text(_block(c).get("oid")) for c in _items(request.get("commits"))}
-        if head in carried:
-            return True, ""
-    return False, ""
+    return claim.merged_with_commit(cwd, branch, seconds)
 
 
 def _stood(cwd: str | None, session: str, why: str) -> Holding:
