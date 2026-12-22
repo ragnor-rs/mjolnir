@@ -2019,6 +2019,19 @@ ANSWERED_BY: dict[str, Answer] = {
         "And the total you are aiming for? It is printed beside the total and never "
         "refused (§ 38).",
     ),
+    "documents.rules_files.ceiling": ask(
+        "How many characters may one rules file hold -- a `CLAUDE.md`, an `AGENTS.md` -- with "
+        "what it `@`-imports counted? Over it, no item is started until the file is split into "
+        "files read on demand with no text lost. The harness's own limit follows the model's "
+        "context window: it warns from 40,000 characters a file on a 200K window and from "
+        "150,000 on a 1M one, so state the lower figure where sessions run on the smaller "
+        "window. The size a file has today is no reason to raise it (§ 38).",
+    ),
+    "documents.rules_files.on_demand": ask(
+        "And one rule scoped by `paths`, or one `CLAUDE.md` in a subdirectory, which the "
+        "harness loads once a matching file is read? It cuts a longer one, so the session gets "
+        "its start alone. A split of a rules file is held to it (§ 38).",
+    ),
 
     # --- § 39. The specification corpus, and which copy of it governs -------
     "spec_corpus.carrier": ask(
@@ -4210,6 +4223,38 @@ def _left_open_in(text: str, skills_root: str, private: Block, tracked: Block) -
     return _left_open(resolved)
 
 
+def _rules_files_over(skills_root: str, proposal: Block) -> list[str]:
+    """What setup says of each rules file already over the ceiling it proposes (§ 38).
+
+    ⛔ The ceiling is never raised to the size measured, as the recommended total is: a start is
+    refused on it, so a ceiling at today's size would stop the project at the next line it adds
+    and hold nothing until then.
+    """
+    import documents  # noqa: PLC0415 -- only a proposal reads the tree's rules files
+    import rules_files  # noqa: PLC0415
+
+    with config.open_surface(config.surface_for(skills_root)) as handle:
+        default = config.surface_facts(handle.read())["defaults"].get(rules_files.CEILING_KEY)
+    stated = _at(proposal, rules_files.CEILING_KEY)
+    ceiling = default if stated is None else stated
+    code = _at(proposal, "roots.code")
+    root = os.path.join(skills_root, code) if isinstance(code, str) else skills_root
+    if isinstance(ceiling, bool) or not isinstance(ceiling, int):
+        return []
+    try:
+        sizes = rules_files.measure(
+            rules_files.Tree(root), config.as_texts(documents.PROPOSED_ALWAYS_LOADED["rules"]))
+    except documents.Unreadable as unread:
+        return [f"The rules files went unread, so whether one is over `{rules_files.CEILING_KEY}` "
+                f"is unknown: {unread} (§ 38)."]
+    return [
+        f"`{size.path}` holds {size.characters} characters, over the {ceiling} "
+        f"`{rules_files.CEILING_KEY}` is proposed at. The proposal stays there: once this "
+        "configuration is written, the next start of an item is refused until the file is split "
+        "into files read on demand (§ 38)."
+        for size in sizes if size.over(ceiling)]
+
+
 def measure_always_loaded(skills_root: str) -> Block:
     """The always-loaded total the project's tree holds, with the block setup proposes.
 
@@ -5457,6 +5502,8 @@ def propose(
                 f"`{ALWAYS_LOADED_CEILING}` is proposed at the total this tree holds, "
                 f"{measured['held']} tokens, with the target at the size once every `##` unit of "
                 "a rules file moves to a file read on demand (§ 38).")
+
+    report.extend(_rules_files_over(skills_root, proposal))
 
     every = {
         one["key"]: one
@@ -6878,6 +6925,19 @@ def self_test() -> int:
           and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
           == proposed_block.get("rules"),
           f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
+    # ⛔ § 38's ceiling on one rules file: said where a file is over it, never raised to fit.
+    said_within = _rules_files_over(ruled, proposed_here["proposal"])
+    grown = _a_tree({"CLAUDE.md": rules_body + section * 5})
+    for argv in (["init", "-q"], ["add", "CLAUDE.md"]):
+        subprocess.run(["git", "-C", grown, *argv], check=True, capture_output=True)
+    over_here = propose(grown, documents_answered)
+    check("a rules file within the default ceiling adds no line to the proposal's report",
+          said_within == [], f"{said_within}")
+    check("one over it is named with the split, and the proposal leaves the ceiling at its default",
+          any(line.startswith("`CLAUDE.md` holds") and "refused until the file is split" in line
+              for line in over_here["report"])
+          and _at(over_here["proposal"], "documents.rules_files.ceiling") in (None, 150000),
+          f"{over_here['report']}")
     answered_ceiling: Block = {"documents": {
         "carrier": "none", "absent_reason": "no prose is governed",
         "budget": {"always_loaded": {"tokens": 7}}}}

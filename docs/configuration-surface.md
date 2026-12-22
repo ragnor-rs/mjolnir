@@ -1431,6 +1431,22 @@ with the number in the configuration and the check carrying none. It was measure
 2026-12-15, when the surface was 1,098,017 bytes (about 275k tokens) and seven SKILL.md bodies
 were past 500 lines.
 
+A rules file passes it at two moments (#857): its size is read from the checkout when a session
+opens and from the base's tip when an item is started, so
+[`schema § 38 → A rules file over its ceiling`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back)
+states `rules_files.ceiling` and `rules_files.on_demand`. Both are in characters, the unit the
+harness states its limit in, and both are defaulted, so a configuration written before them is held.
+The harness's limit follows the model's window, and its documentation, read on 2026-12-22, gives
+40,000 characters a file on a 200K window and 150,000 on a 1M one.
+<https://code.claude.com/docs/en/memory>
+
+The two defaults take different figures because their errors cost differently. A ceiling set too low
+stops every start in a project whose harness says nothing, so its default is the higher figure. An
+on-demand limit set too high passes a file the harness then cuts, which loses instructions, and one
+set too low only asks for two files in place of one, so its default is the lower figure. What that
+leaves is a project on the smaller window stating nothing: no payload carries the window, so a
+session's start says that the lower limit exists and names the key.
+
 ### What a resumed session is actually handed
 
 The field list above is the vendor's documentation. Probed on a resumed session, the `SessionStart`
