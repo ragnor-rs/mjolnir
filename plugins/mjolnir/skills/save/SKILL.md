@@ -259,7 +259,10 @@ Write what comes back, as a block of those fields, into the directory step 1's
 `artifact_store.path` names — the one resolution of the store, the stated `dir` expanded or the
 default under the clone's common git directory, and never `dir` expanded by this role
 ([`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)).
-Where step 2's report says no store is carried, say so and write nothing. Then read it back:
+Where step 2's report says no store is carried, say so and write nothing. Where
+`artifact_store.path` is null the store did not resolve: write nothing, never `dir` expanded in its
+place, and the reply quotes the `unavailable` entry beginning *No save store resolves*. Then read
+it back:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>

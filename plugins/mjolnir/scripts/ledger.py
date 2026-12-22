@@ -324,11 +324,13 @@ ADOPT_LOCK = ".adopt.lock"
 def common_dir(root: str) -> str:
     """The repository's common git directory, which every work tree of one clone shares.
 
-    ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
-    tree's own administrative directory, which is removed with the tree.
+    The reader's `common_directory` resolves it, so the record store and the save store beside it
+    are read off one resolution; this only turns its None into the refusal a record read raises.
     """
-    common = _git(root, "rev-parse", "--git-common-dir").decode("utf-8").strip()
-    return os.path.realpath(os.path.join(root, common))
+    common = reader.common_directory(root)
+    if common is None:
+        raise Unreadable(f"{root} is in no git repository, so it has no common git directory")
+    return common
 
 
 def record_store(resolved: reader.Config, root: str) -> str:

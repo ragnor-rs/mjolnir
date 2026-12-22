@@ -499,9 +499,10 @@ def _said(answer: Block) -> str:
                     if part)
 
 
-def _an_example(carrier: str, **artifacts: object) -> Config | None:
+def _an_example(carrier: str, at: str | None = None, **artifacts: object) -> Config | None:
     """The first example whose store is carried by `carrier`, resolved with `artifacts` set.
 
+    `at` is the skills root it is resolved at, the examples directory where None.
     ⚠️ A value of None removes the key. Found by the value rather than named, so no file this code
     points at is one project's configuration.
     """
@@ -522,7 +523,7 @@ def _an_example(carrier: str, **artifacts: object) -> Config | None:
                 block[key] = reader.as_value(value)
         with reader.open_surface(reader.SURFACE) as handle:
             facts = reader.surface_facts(handle.read())
-        return reader._resolve(data, reader.EXAMPLES, facts, False)
+        return reader._resolve(data, at or reader.EXAMPLES, facts, False)
     return None
 
 
@@ -701,13 +702,39 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # directory, and is named rather than read as nowhere to walk.
     import config as reader  # noqa: PLC0415
 
-    no_dir = _an_example("file", max_age_minutes=age, dir=None, committed=False)
+    # A scratch clone of its own, so the store walked is nowhere this checkout keeps saves.
+    clone_850 = _repository(scratch / "clone-850", "main")
+    (clone_850 / "b.txt").write_text("work\n", encoding="utf-8")
+    top_850 = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=clone_850,
+                             capture_output=True, text=True, check=True).stdout.strip()
+    no_dir = _an_example("file", str(clone_850), max_age_minutes=age, dir=None, committed=False)
     no_dir_settings = settings_from(no_dir) if no_dir else None
-    examples_common = reader.common_directory(reader.EXAMPLES)
+    clone_common = reader.common_directory(str(clone_850))
+    default_store = (os.path.join(clone_common, reader.SAVE_STORE_DEFAULT)
+                     if clone_common else None)
     check("⛔ a configuration stating no directory names the default store, never nowhere to walk",
-          no_dir_settings is not None and examples_common is not None
-          and no_dir_settings["store"] == os.path.join(examples_common, reader.SAVE_STORE_DEFAULT)
+          no_dir_settings is not None and default_store is not None
+          and no_dir_settings["store"] == default_store
           and no_dir_settings["store_why"] is None, repr(no_dir_settings))
+    # ⛔ And the walk the stop makes covers the tree from there once the system temporary
+    # directory is emptied, which a `$TMPDIR` store cannot survive (§ 11).
+    if default_store is not None:
+        _artifact(Path(default_store), "850.yaml", top_850, "main", writer="role")
+    held_tmpdir = os.environ.get("TMPDIR")
+    os.environ["TMPDIR"] = tempfile.mkdtemp()
+    tempfile.tempdir = None
+    try:
+        after_reboot = settings_from(no_dir) if no_dir else None
+        walked = (covered(str(after_reboot["store"]), age, read_tree(str(clone_850)))
+                  if after_reboot and after_reboot["store"] else (None, "no store named"))
+    finally:
+        if held_tmpdir is None:
+            os.environ.pop("TMPDIR", None)
+        else:
+            os.environ["TMPDIR"] = held_tmpdir
+        tempfile.tempdir = None
+    check("⛔ an artifact in the default store still covers the tree with TMPDIR emptied",
+          walked == (True, None), repr(walked))
     no_age = _an_example("file", max_age_minutes=None)
     check("a configuration carrying a store and stating no age states no check",
           no_age is not None and settings_from(no_age)["age"] is None)

@@ -25,6 +25,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets context
   The file is the one the store keeps for this item: an earlier save's artifact for it is replaced,
   so the item has one artifact and it says what is true now. A file another item's save wrote is
   never touched.
+- **`artifact_store.path` null** ⇒ the store did not resolve, and the report's `unavailable` entry
+  beginning *No save store resolves* says why. Write nothing, never `dir` expanded in its place,
+  and the reply quotes that entry.
 
 Under `committed: true` the artifact is left uncommitted: the change has landed, and a commit made
 now is a second change nobody reviewed.

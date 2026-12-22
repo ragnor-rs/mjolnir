@@ -32,9 +32,11 @@ that every marked condition is met by some example configuration.
 in the section that states it — `tree_dir`, `context.artifacts.dir`, `ordering.command` and
 `work_item.code_root.carrier` each do, and each refusal says something about trees, boundaries,
 orderings or repositories that `required where X is Y` would lose. The split is not
-expressible-versus-not: two of those could be marked, `tree_dir` has a half no marker can state
-at all (null under `in_place`), and the last turns on *how many* roots a project carries, which no
-condition on a key's value can reach. The marker is for a condition stated the same way across many
+expressible-versus-not: `ordering.command` could be marked, `tree_dir` has a half no marker can
+state at all (null under `in_place`), `context.artifacts.dir` is required only where
+`context.artifacts.committed` is `true` — a boolean, which a marker's text comparison cannot fire
+on — and the last turns on *how many* roots a project carries, which no condition on a key's value
+can reach. The marker is for a condition stated the same way across many
 keys, where the generic message is the whole of what a reader needs. *Must this be written at all*
 and *must this be written given that* are different questions, and the bare `# required` answers
 only the first.

@@ -7676,7 +7676,11 @@ def self_test() -> int:
           f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
     # § 11, issue 850: a new project with no sibling is offered the default
     # store in the clone, never a directory the system empties on a reboot.
-    proposed_store = propose(lone_project, {"context": {"artifacts": {"carrier": "file"}}},
+    # ⚠️ The project is a repository, as one adopting the toolkit is: the default
+    # store resolves only under a clone's common git directory.
+    cloned_project = _a_tree({"a-file": "a line\n"})
+    subprocess.run(["git", "-C", cloned_project, "init", "-q"], capture_output=True, check=True)
+    proposed_store = propose(cloned_project, {"context": {"artifacts": {"carrier": "file"}}},
                              search_root=empty_dir)
     store_block = config.as_block(config.as_block(
         proposed_store["proposal"].get("context")).get("artifacts"))
@@ -7691,6 +7695,31 @@ def self_test() -> int:
           not any(str(each.get("key", "")).startswith("context.artifacts")
                   for each in proposed_store["refused"]),
           f"refused {proposed_store['refused']!r}")
+    # The question itself: optional, owed nothing, offering no value and no menu,
+    # and naming no temporary path -- an offer there would be the defect this
+    # item removes, whatever the proposal block says.
+    dir_question = next((each for each in proposed_store["to_ask"]
+                         if each["key"] == config.ARTIFACTS_DIR), None)
+    question_said = json.dumps(dir_question, default=str)
+    check("⛔ and the directory's question offers nothing, owes nothing and names no "
+          "temporary path",
+          dir_question is not None and not dir_question.get("required")
+          and dir_question.get("offered") is None and dir_question.get("menu") is None
+          and not dir_question.get("owed_because")
+          and "TMPDIR" not in question_said
+          and not any(root in question_said for root in temp_roots)
+          and "common git directory" in str(dir_question.get("question")),
+          f"asked {dir_question!r}")
+    # Its red side: a project in no repository has no default store, so the
+    # directory is owed, with the reader's own refusal as the reason.
+    loose_store = propose(lone_project, {"context": {"artifacts": {"carrier": "file"}}},
+                          search_root=empty_dir)
+    loose_question = next((each for each in loose_store["to_ask"]
+                           if each["key"] == config.ARTIFACTS_DIR), None)
+    check("a `file` store in a project outside any repository owes its directory",
+          loose_question is not None
+          and config.ARTIFACTS_DIR in str(loose_question.get("owed_because")),
+          f"asked {loose_question!r}")
     # § 54. A tree whose configuration calls Python is proposed the checker and
     # the done check reading it; a tree calling none is proposed neither.
     check("a tree whose configuration calls no Python is proposed no type check",

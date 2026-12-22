@@ -194,7 +194,9 @@ then owes the store a home outside every tree.
 outlives the file in silence.
 
 ⛔ **Where `carrier` is `file` and `dir` is not stated, the store is `mjolnir/artifacts` under the
-directory `git rev-parse --git-common-dir` names**, beside the clone's records and plans. It has
+directory `git rev-parse --git-common-dir` names**, read at the skills root and, where that is in
+no repository, at the code root — beside the clone's records and plans. Where neither is in a
+repository the store has no address, and the reader refuses the configuration at load. It has
 the four properties the record store below is chosen for: it outlives a reboot, every tree of the
 clone reaches it, it is inside no work tree, and it names no environment variable. No commit
 carries it, so the reader refuses `committed: true` with no `dir`. A stated `dir` keeps governing,

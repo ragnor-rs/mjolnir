@@ -18022,6 +18022,12 @@ def _resolve(
         # at all, which is the one output § 1 forbids: a role names the
         # repository its configuration addresses before it acts.
         views[key].views = {key: views[key]}
+        # § 11, once the roots are in hand, which `validate` above is not handed: a `file` store
+        # stating no directory is the default under the clone's common git directory, and one
+        # with no repository to resolve under is refused here, at load, rather than first read
+        # as a null `artifact_store.path` by whichever role next writes a save.
+        if not _get(view, "context.artifacts.dir"):
+            save_store(views[key])
 
     # § 4.7, after every view and before the paths are tested: the rules turn on
     # how many roots there are, which no view can see.
@@ -18754,9 +18760,10 @@ def save_store(configuration: _Stores) -> str | None:
     - Not `carrier: file` ⇒ None: no store is carried.
     - A stated `dir` ⇒ `artifact_store`'s expansion of it, unchanged: § 11 makes the store the
       project's configuration, so a stated value is never overridden.
-    - Absent ⇒ `SAVE_STORE_DEFAULT` under the common git directory of the skills root (else the
-      code root), which survives a reboot, names no environment variable and is the same from
-      every tree of the clone. A root in no repository is a `ConfigError` naming it.
+    - Absent ⇒ `SAVE_STORE_DEFAULT` under the common git directory of the skills root, or of the
+      code root where the skills root is in no repository, which survives a reboot, names no
+      environment variable and is the same from every tree of the clone. Neither in a
+      repository is a `ConfigError` naming both, which `_resolve` raises at load.
 
     ⚠️ Not `run_record_store`: a run's process records keep their own resolution, which still
     answers the system temporary directory where `dir` is absent.
@@ -18767,15 +18774,18 @@ def save_store(configuration: _Stores) -> str | None:
     if stated is not None:
         return stated
     skills_root: object = getattr(configuration, "skills_root", None)
-    base = skills_root if isinstance(skills_root, str) and skills_root else configuration.code_root
-    common = common_directory(base)
-    if common is None:
-        raise ConfigError(
-            ARTIFACTS_DIR,
-            f"is not stated, and {base!r} is in no git repository, so the default store under "
-            "the clone's common git directory has no address. State the directory (§ 11).",
-        )
-    return os.path.join(common, SAVE_STORE_DEFAULT)
+    bases = [base for base in (skills_root, configuration.code_root)
+             if isinstance(base, str) and base]
+    for base in bases:
+        common = common_directory(base)
+        if common is not None:
+            return os.path.join(common, SAVE_STORE_DEFAULT)
+    raise ConfigError(
+        ARTIFACTS_DIR,
+        f"is not stated, and neither the skills root nor the code root ({bases!r}) is in a git "
+        "repository, so the default store under the clone's common git directory has no "
+        "address. State the directory (§ 11).",
+    )
 
 
 def derived_by_the_harness(stated: str) -> bool:
@@ -19027,8 +19037,9 @@ def self_test() -> int:
     import subprocess  # noqa: PLC0415 -- a scratch clone with a linked tree
 
     class _Saving(_Stating):
-        def __init__(self, stated: Value, skills_root: str, carrier: str = "file") -> None:
-            super().__init__(stated, skills_root, [skills_root])
+        def __init__(self, stated: Value, skills_root: str, carrier: str = "file",
+                     code_root: str | None = None) -> None:
+            super().__init__(stated, skills_root, [code_root or skills_root])
             self._carrier = carrier
 
         def get(self, path: str, default: Value = None) -> Value:
@@ -19066,6 +19077,8 @@ def self_test() -> int:
             outside: str | ConfigError | None = save_store(_Saving(None, loose_dir))
         except ConfigError as no_repository:
             outside = no_repository
+        check("a skills root in no repository falls back to the code root's clone",
+              save_store(_Saving(None, loose_dir, code_root=linked)) == from_main)
         check("an absent store outside every repository is refused, naming the key",
               isinstance(outside, ConfigError) and ARTIFACTS_DIR in str(outside), repr(outside))
         check("a run's records with no stated store still go to the system temporary directory",
@@ -23394,6 +23407,18 @@ def self_test() -> int:
     refused_at = _refused(store_tree)
     check("a `file` store stating no directory loads", refused_at is None,
           f"refused {refused_at!r}")
+    # ⛔ Its red side: the same configuration whose skills root is in no repository has no
+    # default store to resolve, and is refused at load rather than first read as a null path.
+    with tempfile.TemporaryDirectory() as loose_root:
+        with open_surface(SURFACE) as handle:
+            store_facts = surface_facts(handle.read())
+        try:
+            _resolve(store_tree, loose_root, store_facts, False)
+            loose_refusal: str | None = None
+        except ConfigError as refusal:
+            loose_refusal = refusal.key
+    check("a `file` store stating no directory, outside any repository, is refused at load",
+          loose_refusal == ARTIFACTS_DIR, f"refused {loose_refusal!r}")
 
     # ⛔ § 38's `budget`, the green side of its arms: stated whole it loads, and
     # so does a facet stating none -- which then refuses no size (§ 38).
