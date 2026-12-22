@@ -102,11 +102,16 @@ keys behind it.
   is said where the person asks for it. `then_asks` says which keys an option leads to, so the
   person sees the cost of an option before choosing it.
 - **`sibling_states` is an offer and not a default**: the sibling's own value for a key that names
-  something outside any repository — a board, a deploy target. Put it with the question; silence
-  leaves the question open.
+  something outside any repository — a board, a deploy target — or that each project decides for
+  itself. Put it with the question; silence leaves the question open.
 - **A question carrying `offered` is put with that value as a suggestion**, and it is not a
   default either
   ([`§ 40`](../../config/schema/43-s40-the-record-a-projects-ordering-is-kept.md#a-directory-that-outlives-a-checkout-and-the-two-ways-one-goes-missing)).
+- ⛔ **The window threshold is asked although it is optional**, by § What a project is asked's rule
+  for a key marked `# suggested`. Put `context.window.save_at` with the value under `offered`, what
+  is not read without it, and the question's own warning about a model with a smaller window. A
+  person who wants none is asked why, and the reason goes in the answers as
+  `context.window.absent_reason`, in place of the key.
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger
@@ -146,7 +151,8 @@ The plan first, then the write. Nothing is written unless every answer holds, an
 `--dry-run` reports exactly what the write would do. Drop the flag to perform it.
 
 - **A refusal is a refusal.** The report names every key that is short, all of them at once. Answer
-  them and run again; nothing is written in between.
+  them and run again; nothing is written in between. A configuration that neither states nor
+  declines the window threshold is refused here, though every role still reads it.
 - **A key new to a file that already exists is placed inside the block it belongs to**, or at the
   end of the file where its whole block is absent — which is how a question left open on the first
   run is answered on a later one. A key the carrier could not place is named, not appended, and the
@@ -312,6 +318,7 @@ the content enumerates. Beyond the shared rules, it states:
   and the burn-down items offered and whether the person said to file them;
 - **the always-loaded total**: `held`, each parent file reported, the ceiling and target proposed,
   and whether they were written;
+- **the window threshold**: the number answered, or that it was declined and the reason;
 - **what a session starts with**: the `said` lines, which ids the person accepted, and the file
   written, or that nothing was;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is

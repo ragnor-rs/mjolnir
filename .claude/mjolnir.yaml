@@ -848,10 +848,10 @@ context:
     # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
     # save about once an hour; a session that dies before it stops is not read at all.
     max_age_minutes: 60
-  # The person's figure (2026-12-19, #788), against the session lengths measured in
-  # docs/configuration-surface.md → The threshold the window is read against.
+  # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
+  # measured in docs/configuration-surface.md → The threshold the window is read against.
   window:
-    save_at: 400000
+    save_at: 200000
 
 ordering:
   # The command is the project's and the contract on its output is the surface's (§ 12): it prints
@@ -1522,6 +1522,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
@@ -2574,6 +2575,7 @@ documents:
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
+        - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/03-the-loop.md"
       may_name:
@@ -2764,6 +2766,7 @@ documents:
       may_name:
         - "docs/configuration-surface.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
+        - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
@@ -2775,6 +2778,7 @@ documents:
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
+        - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
       may_name:
@@ -3389,6 +3393,7 @@ documents:
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"

@@ -1200,7 +1200,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "After how many minutes does a save artifact stop covering the work in a tree?",
     ),
     "context.window.save_at": ask(
-        "Past how many tokens in its window is a session told to save?",
+        "Past how many tokens in its window is a session told to save? ⚠️ Unanswered, no "
+        "hook reads how full a window is, so sessions grow until the harness compacts them "
+        "and nobody is told to save first. A figure at or above the size the harness compacts "
+        "at is never crossed, so a project whose models have a smaller window than the "
+        "suggestion fits answers below that size. A project that wants no threshold answers "
+        "`context.window.absent_reason` with why, in place of this key (§ 11).",
     ),
 
     # --- § 14. What a role holds -------------------------------------------
@@ -2775,7 +2780,7 @@ class Question(TypedDict):
     menu_from: str | None
     default: Value
     has_default: bool
-    offered: str | None
+    offered: Value
     required: bool
     required_when: list[str]
     private: bool
@@ -2900,6 +2905,7 @@ def questions(
     detected = detected or {}
     menus = menus or {}
     repo = detected.get("host.repo") or _at(answers or {}, "host.repo")
+    suggested = {normalized(key): value for key, value in facts["suggested"].items()}
     out: list[Question] = []
     for path in _in_surface_order(surface_text, declared):
         answer = ANSWERED_BY[path]
@@ -2961,10 +2967,11 @@ def questions(
             ),
             "default": facts["defaults"].get(path, None),
             "has_default": path in facts["defaults"],
-            # § 40's directories: an offer and not a default, so silence does not take it.
+            # § 40's directories and the value the surface marks `# suggested`: an offer and
+            # not a default, so silence does not take it.
             "offered": (
                 config.offered_directory(path, repo if isinstance(repo, str) else None)
-                if path in config.OFFERED_LEAF else None
+                if path in config.OFFERED_LEAF else suggested.get(path)
             ),
             "required": path in {normalized(k) for k in facts["required"]},
             "required_when": condition,
@@ -3126,6 +3133,8 @@ def _decided(surface_text: str, facts: Facts, answers: Block, path: str) -> str 
     - **A key under `carrier: none`** is unreachable: the absence decided it.
     - **A key under a block every named root states for itself** is answered
       per root, so the project-level question has nothing left to ask.
+    - **A key marked `# suggested`** is declined by its own block's
+      `absent_reason`, which stands in its place.
     - **A key every fence shows under one kind** stands only where the answers
       state that kind, and the answers state another -- or leave it to the
       surface's own default, which is then the kind they state. A key marked
@@ -3152,6 +3161,11 @@ def _decided(surface_text: str, facts: Facts, answers: Block, path: str) -> str 
             return f"`{prefix}` is answered as a value, which has no keys under it"
         if isinstance(value, dict) and value.get("carrier") == ABSENT:
             return f"`{prefix}.carrier` is answered `{ABSENT}`"
+
+    declined = config.declined_by(path)
+    if (path in {normalized(k) for k in facts["suggested"]}
+            and _at(answers, declined) is not None):
+        return f"`{declined}` is answered, which declines it"
 
     named = _at(answers, "roots.code")
     head = path.split(".", 1)[0]
@@ -4137,14 +4151,82 @@ _NO_CEILING = (
 )
 
 
-def _no_ceiling(text: str, skills_root: str, private: Block, tracked: Block) -> bool:
-    """Whether a configuration's text, as the reader resolves it, states no always-loaded ceiling."""
+# What stays unread while a key the surface marks `# suggested` is undecided, by key. ⛔ The
+# suite holds this to the surface's marks, so a key marked later is refused with its own words.
+UNREAD_WITHOUT: dict[str, str] = {
+    config.WINDOW_THRESHOLD:
+        "nothing would read how full a session's window is, and nobody would be told to save "
+        "before it compacts (§ 11)",
+}
+
+
+def _superseded(facts: Facts, stated: Block, answers: Block) -> list[tuple[str, str]]:
+    """`(the key the answers state, the one it replaces)`, for each `# suggested` key.
+
+    ⛔ The key and the `absent_reason` that declines it are one decision, and the reader refuses
+    both at once: an answer giving one of them takes the other's place where it is stated.
+    """
+    out: list[tuple[str, str]] = []
+    for key in sorted(facts["suggested"]):
+        declined = config.declined_by(key)
+        for given, other in ((key, declined), (declined, key)):
+            if (_at(answers, given) is not None and _at(answers, other) is None
+                    and _at(stated, other) is not None):
+                out.append((given, other))
+    return out
+
+
+def _replaced(text: str, given: str, other: str, value: Value) -> str | None:
+    """The text with `other`'s lines replaced by `given`'s, or `None` where they cannot be.
+
+    ⛔ Held to what it was for before it is returned, as `_inserted` is: the result parses to the
+    old document with that one key exchanged and nothing else moved.
+    """
+    lines = text.splitlines(keepends=True)
+    at = _line_of(lines, other)
+    if at is None:
+        return None
+    indent = len(lines[at]) - len(lines[at].lstrip())
+    ends = "\r\n" if lines[at].endswith("\r\n") else "\n"
+    expected = config.as_block(copy.deepcopy(_loaded(text) or {}))
+    _unset(expected, other)
+    # A file already stating both keeps the line it has for `given`, which `edited` then reads.
+    put = [] if _line_of(lines, given) is not None else [
+        " " * indent + one + ends
+        for one in _dumped({given.rpartition(".")[2]: value}).rstrip("\n").splitlines()]
+    lines[at:_end_of(lines, at, indent)] = put
+    composed = "".join(lines)
+    if put:
+        _put(expected, given, value)
+    try:
+        return composed if _loaded(composed) == expected else None
+    except yaml.YAMLError:
+        return None
+
+
+def _left_open(resolved: config.Config) -> list[str]:
+    """Why a configuration is not written although the reader loads it: what it leaves open.
+
+    ⛔ The person's ruling on issue 787, and § What a project is asked's for a suggested key: each
+    is refused here and never in the reader every role runs.
+    """
+    said = [_NO_CEILING] if resolved.get(ALWAYS_LOADED_CEILING) is None else []
+    return said + [
+        f"`{key}` is not stated and `{config.declined_by(key)}` does not decline it, so "
+        f"{UNREAD_WITHOUT.get(key, 'what reads it reads nothing')}. State one of the two. "
+        "Nothing was written."
+        for key in resolved.undecided()
+    ]
+
+
+def _left_open_in(text: str, skills_root: str, private: Block, tracked: Block) -> list[str]:
+    """What a configuration's text, as the reader resolves it, leaves open."""
     try:
         resolved = config.load_text(text, skills_root, check_paths=False,
                                     private_layer=private if _named_blocks(tracked) else None)
     except (ConfigError, OSError):
-        return False
-    return resolved.get(ALWAYS_LOADED_CEILING) is None
+        return []
+    return _left_open(resolved)
 
 
 def _rules_files_over(skills_root: str, proposal: Block) -> list[str]:
@@ -4287,7 +4369,20 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
             "and carries this module's head marker."
         )
     else:
-        composed, changed, unplaced = edited(existing, tracked)
+        exchanged: list[str] = []
+        base = existing
+        for given, other in _superseded(
+                config.surface_facts(surface_text), config.as_block(_loaded(existing) or {}),
+                tracked):
+            put = _replaced(base, given, other, _at(tracked, given))
+            if put is not None:
+                base = put
+                exchanged.append(given)
+                answer["report"].append(
+                    f"`{other}` is taken out of the file: `{given}` answers the same decision in "
+                    "its place.")
+        composed, changed, unplaced = edited(base, tracked)
+        changed = exchanged + [key for key in changed if key not in exchanged]
         answer["changed"] = changed
         if unplaced:
             answer["report"].append(
@@ -4298,10 +4393,11 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
                 "keys are named for whoever edits the file."
             )
             return answer
-        # ⛔ Before the no-op arm: a file already carrying every answer and no ceiling is
-        # refused too, never read as holding (§ 38).
-        if not changed and _no_ceiling(composed, skills_root, private, tracked):
-            answer["report"].append(_NO_CEILING)
+        # ⛔ Before the no-op arm: a file already carrying every answer and leaving one of
+        # these open is refused too, never read as holding (§ 38, § 11).
+        still_open = _left_open_in(composed, skills_root, private, tracked) if not changed else []
+        if still_open:
+            answer["report"] += still_open
             return answer
         if not changed:
             answer["holds"] = True
@@ -4334,10 +4430,9 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
             "was written."
         )
         return answer
-    # ⛔ The person's ruling on issue 787: a configuration stating no always-loaded ceiling
-    # is refused here and in the adoption check, never in the reader every role runs (§ 38).
-    if loaded.get(ALWAYS_LOADED_CEILING) is None:
-        answer["report"].append(_NO_CEILING)
+    left_open = _left_open(loaded)
+    if left_open:
+        answer["report"] += left_open
         return answer
     # ⛔ A key the project resolves from § 28's own file is **not** read back
     # here, and that is the facet rather than a gap: the tracked file states its
@@ -4501,7 +4596,8 @@ DEFAULT_CHECKER = "mypy --strict"
 TYPE_CHECK_STOP = "The static type check is red or did not run for this commit."
 
 # What a sibling states that names something outside any repository -- a board,
-# a machine, a document. ⛔ Offered with the question and never proposed: a
+# a machine, a document -- or that § What a project is asked has each project
+# decide for itself. ⛔ Offered with the question and never proposed: a
 # sibling's board accepted unread is another project's backlog written to, and a
 # sibling's target is another project's machine deployed to, each having done
 # something plausible first.
@@ -4524,6 +4620,8 @@ OFFERED_FROM_SIBLING: dict[str, str] = {
         "which projects a period spans is that project's own list (§ 37)",
     "ordering.record.document":
         "the document an order is kept in is that project's own file (§ 40)",
+    "context.window":
+        "whether a window is held to a size, and which, is each project's own decision (§ 11)",
 }
 
 # What `_refusal` names where the reader could not read a trial at all, which
@@ -4576,7 +4674,7 @@ class Decision(TypedDict, total=False):
     required: bool
     private: bool
     absent_case: str | None
-    offered: str | None
+    offered: Value
     follows: list[str]
     then_asks: dict[str, list[str]]
     dropped: dict[str, str]
@@ -5346,6 +5444,9 @@ def propose(
 
     # Then the person's own answers, which win over all of it.
     if given:
+        for _given, other in _superseded(facts, proposal, given):
+            _unset(proposal, other)
+            sources.pop(other, None)
         proposal = config.as_block(_over(proposal, given))
         for path in _value_paths(given):
             for known in [one for one in sources if one.startswith(f"{path}.")]:
@@ -5495,6 +5596,14 @@ def propose(
             f"{config.ARTIFACTS_DIR}: is not stated, and {skills_root!r} is in no git "
             "repository, so the default store under the clone's common git directory has no "
             "address. State the directory (§ 11)."))
+    # § What a project is asked: a key the surface marks `# suggested` is asked although it is
+    # optional, of a project configured before the mark too, until it is stated or declined.
+    for key in sorted(facts["suggested"]):
+        if (_at(proposal, key) is None
+                and _at(proposal, config.declined_by(key)) is None):
+            owed.setdefault(normalized(key), (
+                f"{key}: is neither stated nor declined with `{config.declined_by(key)}`, so "
+                f"{UNREAD_WITHOUT.get(key, 'what reads it reads nothing')}."))
 
     standing = questions(surface_text, proposal, detected, seen["menus"])
     # ⛔ A key nothing requires, under a block a sibling, the defaults or the
@@ -6460,14 +6569,23 @@ def self_test() -> int:
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}
     check("each directory that outlives a checkout is offered one naming no account (§ 40)",
-          all(str(offered[key]).startswith("~/") and "an-owner/a-name" in (offered[key] or "")
-              and not config.derived_by_the_harness(offered[key] or "")
+          all(str(offered[key]).startswith("~/") and "an-owner/a-name" in str(offered[key])
+              and not config.derived_by_the_harness(str(offered[key]))
               for key, _on, _words in config.OUTLIVING_DIRECTORIES)
-          and len({offered[key] for key in config.OFFERED_LEAF}) == len(config.OFFERED_LEAF),
+          and len({str(offered[key]) for key in config.OFFERED_LEAF}) == len(config.OFFERED_LEAF),
+          f"offered {offered!r}")
+    marked_suggested = config.surface_facts(surface_text)["suggested"]
+    check("each key the surface suggests a value for is offered that value",
+          bool(marked_suggested) and all(
+              offered[normalized(key)] == value for key, value in marked_suggested.items()),
           f"offered {offered!r}")
     check("and no other key is offered one",
-          {key for key, value in offered.items() if value} == set(config.OFFERED_LEAF),
+          {key for key, value in offered.items() if value}
+          == set(config.OFFERED_LEAF) | {normalized(key) for key in marked_suggested},
           f"offered {offered!r}")
+    check("and each says what stays unread without it",
+          set(UNREAD_WITHOUT) == set(marked_suggested),
+          f"stated for {sorted(UNREAD_WITHOUT)!r}")
     check("the first questions are about where the code is",
           questions(surface_text)[0]["key"].startswith("roots."),
           f"opened with {questions(surface_text)[0]['key']!r}")
@@ -6854,6 +6972,65 @@ def self_test() -> int:
           not unchanged_write["holds"]
           and any(ALWAYS_LOADED_CEILING in line for line in unchanged_write["report"]),
           f"said {unchanged_write['report']!r}")
+    # ⛔ The window threshold, by the same two arms: a new file, and one already carrying every
+    # answer. Declining it is an answer, so the write then holds.
+    undecided_answers = _drop(_an_example("none.yaml"), "context.window")
+    for label, where_to in (("a new file", _a_tree({})), ("a file already carrying every answer",
+                                                          _a_tree({}))):
+        file_at = os.path.join(where_to, config.CONFIG_PATH)
+        if label != "a new file":
+            os.makedirs(os.path.dirname(file_at), exist_ok=True)
+            with open(file_at, "w", encoding="utf-8") as handle:
+                handle.write(render(surface_text, routed(surface_text, undecided_answers)[0]))
+        undecided_write = write(where_to, undecided_answers)
+        check(f"the write of an undecided window threshold is refused, naming both keys ({label})",
+              not undecided_write["holds"] and not undecided_write["written"]
+              and any(config.WINDOW_THRESHOLD in line and config.WINDOW_DECLINED in line
+                      for line in undecided_write["report"]),
+              f"said {undecided_write['report']!r}")
+    declined_answers = config.as_block(_copied(undecided_answers))
+    _put(declined_answers, config.WINDOW_DECLINED, "a stated reason")
+    declined_write = write(_a_tree({}), declined_answers)
+    check("and declined with a reason, the write holds", declined_write["holds"],
+          f"said {declined_write['report']!r}")
+    # ⛔ The decision changed later, each way: the file's other key gives way, its comment and
+    # everything beside it kept.
+    counted_answers = config.as_block(_copied(undecided_answers))
+    _put(counted_answers, config.WINDOW_THRESHOLD, 1000)
+    for label, decided_first, decided_later, gone, now_states in (
+        ("a decline answered later with a number", declined_answers, counted_answers,
+         config.WINDOW_DECLINED, config.WINDOW_THRESHOLD),
+        ("a number answered later with a decline", counted_answers, declined_answers,
+         config.WINDOW_THRESHOLD, config.WINDOW_DECLINED),
+    ):
+        where_to = _a_tree({})
+        write(where_to, decided_first)
+        file_at = os.path.join(where_to, config.CONFIG_PATH)
+        with open(file_at, encoding="utf-8") as handle:
+            noted = handle.read().replace("  window:\n", "  window:\n    # a planted note\n", 1)
+        with open(file_at, "w", encoding="utf-8") as handle:
+            handle.write(noted)
+        changed_write = write(where_to, decided_later)
+        with open(file_at, encoding="utf-8") as handle:
+            written_text = handle.read()
+        read_back = _loaded(written_text) or {}
+        check(f"⛔ {label} replaces it, and says so",
+              changed_write["holds"] and changed_write["changed"] == [now_states]
+              and _at(read_back, gone) is None
+              and _at(read_back, now_states) == _at(decided_later, now_states)
+              and "# a planted note" in written_text
+              and any(gone in line for line in changed_write["report"]),
+              f"said {changed_write!r}")
+        proposed_change = propose(
+            where_to,
+            answers=config.as_block({"context": {"window": _at(decided_later, "context.window")}}),
+            search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
+        check(f"and {label} is proposed alone",
+              proposed_change["plan"]["holds"]
+              and _at(proposed_change["proposal"], "context.window")
+              == _at(decided_later, "context.window"),
+              f"proposed {_at(proposed_change['proposal'], 'context.window')!r}; "
+              f"plan {proposed_change['plan']['report']!r}")
     over_target = measure_always_loaded(ruled)
     above = config.as_texts(over_target.get("above_target"))
     check("a total above the stated target names the file, its `##` units and the move, "
@@ -7688,6 +7865,8 @@ def self_test() -> int:
         # § 54: a sibling's checker is never carried, so the fixture's tree, which
         # calls no Python, answers the decision with the opt-out.
         "type_check": {"type_check": {"carrier": ABSENT, "absent_reason": "a stated reason"}},
+        # § 11: a sibling's threshold is offered and never proposed.
+        "context.window": {"context": {"window": {"save_at": 1000}}},
     }
     given_answers: Block = {}
     answers_given = 0
@@ -7744,6 +7923,46 @@ def self_test() -> int:
           f"asked {[each['key'] for each in beside_more['to_ask']]!r}; "
           f"left unset {beside_more['left_unset']!r}")
 
+    # § 11's threshold, asked of a project that decided none and of no other.
+    def threshold_asked(asked_of: Proposal) -> Decision | None:
+        return next((each for each in asked_of["to_ask"]
+                     if each["key"] == config.WINDOW_THRESHOLD), None)
+
+    def left_unset_in(read_from: Proposal) -> bool:
+        return any(each["key"] in ("context.window", config.WINDOW_THRESHOLD)
+                   for each in read_from["left_unset"])
+
+    beside_sibling = threshold_asked(proposed_first)
+    check("⛔ a sibling's window threshold is offered with the question, never proposed",
+          beside_sibling is not None and beside_sibling.get("sibling") == alike_name
+          and beside_sibling.get("sibling_states")
+          == _at(_an_example("none.yaml"), "context.window")
+          and _at(proposed_first["proposal"], "context.window") is None,
+          f"asked {beside_sibling!r}")
+    for how, stated_window in (("undecided", None),
+                               ("declined", {"absent_reason": "a stated reason"})):
+        earlier = _drop(_an_example("none.yaml"), "context.window")
+        if stated_window is not None:
+            _put(earlier, config.WINDOW_DECLINED, stated_window["absent_reason"])
+        proposed_earlier = propose(
+            a_project(f"configured-earlier-{how}", {"a-source.kt": "\n"}, earlier),
+            search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
+        found_question = threshold_asked(proposed_earlier)
+        if stated_window is None:
+            check("⛔ a project configured earlier without a threshold is asked for it, with the "
+                  "surface's value offered and why, and not told of it as left unset",
+                  proposed_earlier["configured"] and found_question is not None
+                  and found_question.get("offered") == marked_suggested[config.WINDOW_THRESHOLD]
+                  and config.WINDOW_DECLINED in str(found_question.get("owed_because"))
+                  and not left_unset_in(proposed_earlier),
+                  f"asked {found_question!r}; left unset {proposed_earlier['left_unset']!r}")
+        else:
+            check("⛔ and one that declined it is neither asked nor told of it as left unset",
+                  found_question is None and not left_unset_in(proposed_earlier)
+                  and proposed_earlier["plan"]["holds"],
+                  f"asked {found_question!r}; left unset {proposed_earlier['left_unset']!r}; "
+                  f"plan {proposed_earlier['plan']['report']!r}")
+
     # No sibling at all: the readings and the defaults, and blocks as decisions.
     empty_dir = tempfile.mkdtemp(prefix="mjolnir-setup-")
     lone_project = _a_tree({"a-file": "a line\n"})
@@ -7754,6 +7973,14 @@ def self_test() -> int:
           proposed_bare["sibling"] is None
           and any("No configured project" in said_line for said_line in proposed_bare["report"]),
           f"said {proposed_bare['report']!r}")
+    bare_threshold = threshold_asked(proposed_bare)
+    check("⛔ and an unconfigured project is asked for the window threshold, with the value the "
+          "surface suggests, and not told of it as left unset",
+          bare_threshold is not None
+          and bare_threshold.get("offered") == marked_suggested[config.WINDOW_THRESHOLD]
+          and not left_unset_in(proposed_bare)
+          and _at(proposed_bare["proposal"], config.WINDOW_THRESHOLD) is None,
+          f"asked {bare_threshold!r}; left unset {proposed_bare['left_unset']!r}")
     check("the count is still decisions and not keys",
           proposed_bare["decisions"] * 3 < proposed_bare["keys_behind_them"] and proposed_bare["decisions"] < 60,
           f"{proposed_bare['decisions']} decision(s), {proposed_bare['keys_behind_them']} key(s)")
