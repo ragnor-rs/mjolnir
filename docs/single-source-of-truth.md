@@ -2505,6 +2505,15 @@ skipped, one concluding neutral having started nothing, one listing no job at al
 never executed, a job that executed no step, a conflicted change, a `never_guard` command, an escape
 set to a reason, and a probe answering anything but the stated word.
 
+A resource several projects share is planted over two real repositories. On the red side: a call and
+a wait in the second while the first holds the only place, a later wait and a call that never waited
+behind an earlier one, one session running one command in both, the smaller of two stated caps, and
+two processes with different `TMPDIR` and `HOME`. On the green side: the same two without
+`shared_as`, a lease past its own project's grace, and a process its project recorded and that has
+ended. Every exit event is driven from the other project, from a directory stating no configuration
+and from one whose configuration does not load. The shared directory is planted as a link, a file,
+open to others and of another user, and a damaged record is put in a store of somebody else's.
+
 Each green plant naming an exclusion reddens when that exclusion is switched off, on the assertion
 written for it: the sum, the backgrounded skip, the expiry, the subject, the record's marker, the
 refusal ordering and the unestablished-count arm, and the already-run arm's eleven — the
@@ -2557,8 +2566,9 @@ can silently disable.
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
-  session and the command, there being no call identifier on either event, so two identical
-  commands share one place and the first release gives it back. A project whose claiming commands
+  session and the command, so two identical commands share one place and the first release gives it
+  back. The harness's identifier of a call is read for one thing only, the release of a place on a
+  resource several projects share. A project whose claiming commands
   differ by their arguments is unaffected.
 - **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
   clones of one project, or two projects, each admit their own full number until every one of them

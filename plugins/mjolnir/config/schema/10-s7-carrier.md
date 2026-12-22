@@ -797,9 +797,11 @@ So `ttl` bounds what a leak costs. Measured on the same project: two leases left
 refused before they ran pinned a cap of two with nothing running, after which every call queued and
 was then refused for the leases' whole lifetime. ⚠️ A long `ttl` is therefore the unsafe direction.
 
-Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard reads nothing and no exit
-event does anything. That is the common case: a guard installed and silent and a guard absent are
-the same thing here, as they are for the project that states no configuration at all.
+Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard
+reads nothing, and an exit event gives back only a place its session took on
+[a resource several projects share](#a-resource-several-projects-share-and-the-one-count-they-hold-it-to)
+in a project that states one. That is the common case: a guard installed and silent and a guard
+absent are the same thing here, as they are for the project that states no configuration at all.
 
 ### A resource several projects share, and the one count they hold it to
 
@@ -832,10 +834,14 @@ resource, over every project's leases rather than one repository's.
   what its project states for `cap`, `wait_up_to` and `wait_holds_for` beside the leases, and a
   difference is said in the answer to an admitted call, in a refusal, by the wait and in the report
   of what is held. Meanwhile the smallest `cap` stated holds, being the only one that breaks no
-  project's limit. A statement no session of its project has renewed for seven days lapses.
+  project's limit. A statement no session of its project has renewed for seven days lapses, and the
+  report of what is held drops its own project's where the project states the name no longer and
+  holds nothing under it.
 - **Every refusal, expired wait and report names the project holding each place.**
 - **The exits above reach it from anywhere.** The sweep is keyed on the session and runs before
-  any configuration is read, since a session may take a place in one project and end in another.
+  any configuration is read, since a session may take a place in one project and end in another. The
+  end of one call gives back only the place that call took, told by the identifier the harness puts
+  on both events, or by the project the exit stands in where either lacks one.
 
 ⚠️ Three things this does not reach: two users of one machine count apart, a holder with no lease
 is unseen where no probe reaches the machine, and a filesystem that refuses links leaves an instant
