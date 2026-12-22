@@ -4590,7 +4590,7 @@ def _hold_stack_left(suite: Suite) -> None:  # noqa: PLR0915 -- one world, one c
         leave(tree, "image")
         real, this_module = _refuse_occupied, sys.modules[__name__]
 
-        def entered(where_: str | Path) -> None:
+        def entered(where_: str) -> None:
             """Somebody enters the tree while the removal runs."""
             if not there(tree):
                 raise ClaimError("refused: occupied")
