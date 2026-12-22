@@ -40,6 +40,11 @@ It is read unsubstituted: its commands' plugin-root placeholder stands for `${CL
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets branch_model context language
 ```
 
+⛔ In the same request as the reader, each a call of its own: step 2's `load.py`, its `--skills-root`
+the directory this role was invoked in. None is acted on before the reader's `unavailable` list is
+read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s.
 
@@ -123,6 +128,10 @@ above, since its claim reading refreshes the base a claim recorded.
 
 ## 4. What the item says
 
+⛔ `port.py`, its `read_item` and its `read_comments` go in one request, each a call of its own. An
+operation the tracker lacks answers with its stated fallback, so none of them waits on `port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 What the tracker can be asked is the port's:
 
 ```bash
@@ -157,6 +166,11 @@ the rule, and which disagreements are tells, are
 [`§ 24`](../../config/schema/27-s24-session-restore--the-readings-a-pass-is.md#24-session-restore--the-readings-a-pass-is-resumed-from)'s.
 
 ## 5. What the last pass was doing
+
+⛔ `save.py check`, where an artifact is found, and `load.py session` for each root go in one
+request, and the artifact is acted on first. Once both are read, and any reference their answers
+call for, `load.py brief` and step 10's `load.py record --form` go in the next
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 The artifact first, the transcript only as evidence — the order is
 [`§ 11`](../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)'s,

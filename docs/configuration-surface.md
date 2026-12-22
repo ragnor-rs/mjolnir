@@ -983,6 +983,10 @@ of the first two, and the split falls where the thing being described stops gene
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Four projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
 | how long a lease counts | yes | `ttl`, a key |
+| whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
+| whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
+| which cap holds where projects sharing one state different ones | no | procedure: the smallest, reported with both values |
+| where a shared count lives | no | procedure. A key would let two projects state two places and never meet |
 | the comparison itself — a sum, and over distinct keys | no: it is the same arithmetic everywhere | procedure |
 | what happens on contention | no | procedure |
 | which direction a guard fails in | no | procedure, and the one of these that is not obvious |
@@ -1350,6 +1354,54 @@ edit to it, so every change to the surface rewrote the index, which
 now refuses; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
+### How many calls a request carries
+
+Every request a session makes carries its whole window again, so a reading taken alone costs the
+window once more. [`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)
+states which calls go together and which stay apart, and `session_figures.py` reads two figures of
+it off a project's transcripts:
+
+- **the share of requests carrying one tool call**, over every request;
+- **the share of window tokens spent on lone consecutive reads**: requests holding one read and
+  nothing else, straight after another such request. It is an upper bound on what joining saves,
+  since some of those reads needed the answer before them.
+
+Before the rule, over sessions begun from 2026-12-19 17:30 UTC to 2026-12-22 14:00 UTC, in this
+repository and three adopting projects:
+
+| project | sessions | requests | one call, all requests | one call, median session | lone consecutive reads, of window tokens |
+|---|---|---|---|---|---|
+| this repository | 63 | 6,055 | 78.4 % | 75.0 % | 8.6 % |
+| A | 30 | 5,620 | 77.6 % | 77.9 % | 4.6 % |
+| B | 20 | 2,917 | 72.1 % | 68.9 % | 4.3 % |
+| C | 8 | 1,354 | 73.9 % | 52.6 % | 6.1 % |
+
+The share depends on the model more than on the project: 74–81 % of requests on Opus 5.5 carried
+one call, and 29–50 % on Opus 5.6. A later figure is therefore compared model by model, which
+`pooled_percent_by_model` gives.
+
+The rule was then tried against the text before it, in headless sessions on 2026-12-22 with Claude
+Code 2.1.355 at medium effort: five sessions in each cell, each in a clone of its own. *Load* asks
+for the restoring role, and *question* asks what runs each of seven scripts and what each reports.
+
+| model | prompt | requests, before → after | one call, before → after | window tokens, before → after |
+|---|---|---|---|---|
+| Opus 5.5 | load | 64 → 51 | 54.7 % → 51.0 % | 4.05 M → 2.83 M |
+| Opus 5.5 | question | 18 → 10 | 5.6 % → 0 % | 1.35 M → 1.07 M |
+| Opus 5.6 | load | 44 → 48 | 2.3 % → 27.1 % | 3.22 M → 3.36 M |
+| Opus 5.6 | question | 25 → 24 | 8.0 % → 4.2 % | 2.00 M → 1.76 M |
+
+- **On Opus 5.5 both prompts took fewer requests and fewer tokens.**
+- **On Opus 5.6 the restoring role took slightly more.** That model already read together. Of the
+  13 requests with one call after the rule, 9 were the role's closing pair, a file written and then
+  the command that records it. Before the rule three sessions issued that pair in one request; the
+  rule keeps a write apart from what rests on it. The other 4 read back a result the harness had
+  saved to a file.
+- **Five sessions a cell is a small sample**, and the copy with the rule also delivers four tables
+  the harness had been withholding
+  ([`single-source-of-truth.md`](single-source-of-truth.md)), so the difference is not the rule's
+  alone.
+
 ### The threshold the window is read against
 
 The test a key must pass is whether there is a run-time reading to enforce it against: a number
@@ -1374,8 +1426,8 @@ states `context.window.save_at`: the number in a project's configuration, the ho
 
 A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
-grew, tool-result sizes and the share of steps carrying text, each beside its session and request
-counts.
+grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
+call and the token share of lone consecutive reads, each beside its session and request counts.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -4205,6 +4257,11 @@ role texts, and nothing there was run.
   exists against is a role that believes the work is done without being able to point at where. A
   bullet nobody could check is kept apart from one the code fails, because reading the first as the
   second is the confident wrong answer.
+- **A bullet only the landed change can answer stops no role by itself**, at
+  [`schema.md § 42 → The finding`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry).
+  Its reading does not exist until the change is deployed, so a stop on it asks the person a
+  question no answer settles. Beside a bullet read as absent the item is unbuilt, and the unread
+  one is reported with its place instead.
 - **The step offers and never acts**, at
   [`schema.md § 42 → What a finding does`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#what-a-finding-does-and-what-it-never-does).
   Whether the cited code answers a bullet is a judgement, and a judgement that closes items on its

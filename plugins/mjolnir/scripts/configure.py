@@ -1140,6 +1140,14 @@ ANSWERED_BY: dict[str, Answer] = {
     "branch_model.exclusive_resources.background_grace": ask(
         "How many seconds after a launch is that command's answer believed?",
     ),
+    "branch_model.exclusive_resources.shared_as": ask(
+        "Do other projects on this machine use the same thing, and under which name do they "
+        "all state it? ⚠️ Unstated, each project admits its own full number.",
+    ),
+    "branch_model.exclusive_resources.probe_reaches": ask(
+        "Does the command counting holders see every project's, or this project's only? ⚠️ "
+        "Asked where the resource is shared: a partial count is never taken for the machine's.",
+    ),
     "branch_model.exclusive_resources.ttl": ask(
         "How long does a place live before it is handed back? ⚠️ A long value is "
         "the unsafe direction here, which is the opposite of how a timeout reads.",

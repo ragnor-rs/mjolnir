@@ -80,6 +80,10 @@ standing in the item's tree.
 
 ## 3. The item, and the condition the work is driven to
 
+⛔ `port.py`, its `read_item` and its `read_comments` go in one request, each a call of its own. An
+operation the tracker lacks answers with its stated fallback, so none of them waits on `port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 What the tracker can tell you about the item is the port's
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)):
 
@@ -140,6 +144,10 @@ found beside it whole.
 
 ### The design stage, before the first edit
 
+⛔ `research.py read`, `approach.py decide` and step 6's `ledger.py path` take nothing from each
+other, so they go in one request, and each answer is acted on at its own step
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 ⛔ **Four steps, in this order, on every item, and no edit before the last of them.**
 [`§ 47 → The design stage`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order) states the
 order and what holds each step to it. The starting role did none of this: its reads before the
@@ -187,7 +195,8 @@ Put it through the ingestion step, then:
   Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
   open, so the plan kept afterwards is one written with the answer;
-- **a built check that stops** ⇒ put the finding to the person, as
+- **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
+  name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;
 - **each entry under `record`** ⇒ the session writes it to the project's record, with the address
   it was read at, by [`references/practices.md`](references/practices.md);

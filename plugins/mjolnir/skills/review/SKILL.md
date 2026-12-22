@@ -78,6 +78,10 @@ for which repository this change is in, before any step below.
 
 ## 3. Read the whole conversation first
 
+⛔ The reviews, the threads, the comments and the item's own statement are read in one request, each
+a call of its own
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 ⛔ **Every review, every thread and every comment on the change, before anything is touched.** A
 thread answered by a later commit
 still needs an answer on the thread, and a thread nobody replied to is an open question.
