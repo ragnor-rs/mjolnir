@@ -53,6 +53,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fnmatch
+import functools
 import hashlib
 import io
 import itertools
@@ -1355,13 +1356,13 @@ def _reserve_room(entry: Block, store: Path, key: str, session: str, command: st
     return path
 
 
-def _reservations(store: Path, resource: Value, asked: float) -> list[Block]:
+def _reservations(store: Path, resource: Value, asked: float) -> Held:
     """Every reservation on one resource that a reading begun at `asked` cannot see past."""
     try:
         files = sorted(path for path in store.iterdir() if path.suffix == ".room")
     except OSError:
         return []
-    found: list[Block] = []
+    found: Held = []
     for path in files:
         kept = _read_lease(path)
         until = _number(kept.get("until")) if kept is not None else 0.0
@@ -1372,20 +1373,26 @@ def _reservations(store: Path, resource: Value, asked: float) -> list[Block]:
                 path.unlink(missing_ok=True)
             continue
         if kept is not None and kept.get("resource") == resource:
-            found.append(kept)
+            found.append((path, kept))
     return found
 
 
 def _room_owed(entry: Block, store: Path, key: str, session: str | None,
-               asked: float) -> list[Block]:
+               asked: float, mine: Path | None = None) -> list[Block]:
     """What the room a reading begun at `asked` reports is already promised to.
 
     ⛔ Compared with when the reading **began**: one that began before an earlier
     holder's use could show is stale however late it ended. A place a wait handed
     another session is a promise too, nothing running under it yet.
+
+    A tree is one holder however many calls it makes, so its own promise is left out. A
+    call is a holder of its own: the same command run again is a second one, and only
+    `mine`, the promise this call just wrote, is left out.
     """
     name = entry.get("name")
-    kept = [one for one in _reservations(store, name, asked) if one.get("key") != key]
+    of_a_tree = entry.get("subject") == "tree"
+    kept = [one for path, one in _reservations(store, name, asked)
+            if path != mine and not (of_a_tree and one.get("key") == key)]
     handed = [
         lease for _path, lease in live_leases(store, asked)
         if lease.get("handed") and lease.get("resource") == name
@@ -1447,24 +1454,25 @@ def _give_back(entry: Block, store: Path, path: Path | None, session: str,
         path.unlink(missing_ok=True)
 
 
-def _holds_a_place(entry: Block, store: Path, key: str, now: float) -> bool:
-    """Whether a call under this key is already in its place, not merely owed one."""
+def _holds_a_place(entry: Block, store: Path, key: str, now: float,
+                   but: Path | None = None) -> bool:
+    """Whether a call under this key, other than `but`'s, is in its place, not merely owed one."""
     return any(
         lease.get("resource") == entry.get("name") and lease.get("key") == key
-        and not lease.get("handed")
-        for _path, lease in live_leases(store, now)
+        and not lease.get("handed") and path != but
+        for path, lease in live_leases(store, now)
     )
 
 
 class RoomTake(NamedTuple):
     """What a call asking for a place on a resource stating `room` came away with."""
 
-    written: list[Path]    # the lease and the reservation, for a later refusal to undo
-    arrived: float | None  # when its session came into line, where it stood in one
+    undo: list[Callable[[], object]]  # what a later resource's refusal of the call runs
     taken: bool
     standing: int
-    lacks: str             # why there is no room; empty where the cap refused
+    lacks: str        # why there is no room; empty where the cap refused
     notes: list[str]
+    placed: bool      # whether the call holds a place, which an unread count leaves in doubt
 
 
 def take_with_room(entry: Block, store: Path, root: str | Path, key: str, session: str,
@@ -1479,12 +1487,13 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     so of two calls asking at one moment at least one sees the other.
 
     `counted` is `None` where how many are held is not established. The room is still
-    asked about, and no place is taken.
+    asked about, and no place is taken but one a wait already held.
     """
     name = entry.get("name")
     at = clock()
     leases = live_leases(store, at)
-    handed: Path | None = None
+    waited: Path | None = None  # the place a wait handed this session
+    handed: tuple[Path, Block] | None = None  # the same, or one handed to this key's tree
     arrived: float | None = None
     ahead = 0
     if entry.get("wait_holds_for") is not None:
@@ -1493,43 +1502,72 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
         if ahead < len(line):
             arrived = _number(line[ahead][1].get("arrived"))
         for path, lease in leases:
-            if (lease.get("handed") and lease.get("resource") == name
-                    and lease.get("session") == session):
-                handed, arrived = path, _number(lease.get("arrived")) or at
+            if not lease.get("handed") or lease.get("resource") != name:
+                continue
+            if lease.get("session") == session:
+                waited, handed = path, (path, dict(lease))
+                arrived = _number(lease.get("arrived")) or at
                 break
-    standing, keys, _added = occupancy(entry, leases, counted, at)
-    promised = handed is not None or key in keys
-    if counted is not None and not promised and standing >= _whole(entry.get("cap"), 1):
-        return RoomTake([], arrived, False, standing, "", [])
+            if lease.get("key") == key:
+                handed = (path, dict(lease))
+    standing, _keys, _added = occupancy(entry, leases, counted, at)
+    if counted is not None and handed is None and standing >= _whole(entry.get("cap"), 1):
+        return RoomTake([], False, standing, "", [], False)
 
-    def refused(lacks: str, place: Path | None) -> RoomTake:
+    def refused(lacks: str, place: Path | None, written: Path | None = None) -> RoomTake:
+        # ⛔ Only a place this call wrote is left out. The one a wait held is this call's to
+        # give back while it is still handed, and another call of the tree may have taken it.
+        if _holds_a_place(entry, store, key, clock(), but=written):
+            # Another call of this tree took its place while this one was asked about, and
+            # what the answer now counts is that call's use.
+            return RoomTake([], True, standing, "", [], True)
         if place is not None:
             _give_back(entry, store, place, session, arrived, clock())
-        now_held, _keys, _sum = occupancy(entry, live_leases(store, clock()), counted, clock())
-        if handed is not None:
+        now_held, _all, _sum = occupancy(entry, live_leases(store, clock()), counted, clock())
+        if waited is not None:
             lacks += "; the place a wait held for this session is given back, and the session " \
                      "is in line again where it stood"
-        return RoomTake([], arrived, False, now_held, lacks, [])
+        return RoomTake([], False, now_held, lacks, [], False)
 
-    read = room_for_one(entry, store, root, key, session, command, 0 if promised else ahead,
-                        run=run, most=left(), clock=clock)
+    read = room_for_one(entry, store, root, key, session, command,
+                        0 if handed is not None else ahead, run=run, most=left(), clock=clock)
     if read.lacks:
-        return refused(read.lacks, handed)
-    written: list[Path] = []
-    place = handed
+        return refused(read.lacks, waited)
+    place = waited
     if counted is not None:
         place, taken, standing, _cap = take(entry, store, key, session, command, background,
                                             counted, clock())
         if not taken:
-            return RoomTake([], arrived, False, standing, "", [])
-        if place is not None:
-            written.append(place)
+            if waited is not None:
+                # The place a wait held ran out while the room was asked about.
+                _give_back(entry, store, waited, session, arrived, clock())
+            return RoomTake([], False, standing, "", [], False)
     kept = _reserve_room(entry, store, key, session, command, clock())
-    owed = _room_owed(entry, store, key, session, read.began)
+    owed = _room_owed(entry, store, key, session, read.began, mine=kept)
     if owed:
         if kept is not None:
             kept.unlink(missing_ok=True)
-        return refused(_owed_words(owed, clock()), place)
+        return refused(_owed_words(owed, clock()), place, None if counted is None else place)
+    undo: list[Callable[[], object]] = []
+    if handed is not None and (place is None or counted is None):
+        # A place handed to this tree's other session, or one whose count is unread, is one
+        # `take` leaves as it was handed. ⛔ It is this call's from here: left as handed, the
+        # tree's next call would be asked about, and refused for its own use.
+        path, before = handed
+        still = _read_lease(path)
+        lease = {**before, "key": key, "session": session, "command": command[:SHOWN],
+                 "background": bool(background), "taken": clock(),
+                 "ttl": _whole(entry.get("ttl"), 1)}
+        lease.pop("handed", None)
+        if still is not None and still.get("handed"):
+            _rewrite(path, lease)
+            undo.append(lambda: _rewrite(path, before))
+    elif place is not None:
+        written = place
+        undo.append(lambda: _give_back(entry, store, written, session, arrived, clock()))
+    if counted is None:
+        # `take` leaves the line where it admits, and it was not called.
+        _ticket_path(store, name, session).unlink(missing_ok=True)
     notes: list[str] = []
     if read.unsaid:
         notes.append(f"{name}: whether there is room was not established ({read.unsaid})"
@@ -1538,8 +1576,9 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
         notes.append(f"{name}: the room this call was admitted on could not be reserved, so "
                      "another call may be admitted on it too")
     else:
-        written.append(kept)
-    return RoomTake(written, arrived, True, standing, "", notes)
+        reserved = kept
+        undo.append(lambda: reserved.unlink(missing_ok=True))
+    return RoomTake(undo, True, standing, "", notes, counted is not None or handed is not None)
 
 
 def release(store: Path, session: str, scope: str, command: str, now: float) -> list[Block]:
@@ -4798,13 +4837,16 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
     refusals: list[str] = []
     roomless: list[str] = []
     notes: list[str] = []
-    written: list[tuple[Block, Path, float | None]] = []
+    undo: list[Callable[[], object]] = []
     waits: list[str] = []
     claimed = [(number, entry) for number, entry in enumerate(stated, 1)
                if claims(entry, command, launchers)]
     begun = time.monotonic()
     ends = begun + GUARD_ASKS_BY if asks_by is None else asks_by
     bounded = any(entry.get("room") is not None for _number_of, entry in claimed)
+    # Beside `room` a count stopped at its limit is ended whole, as the room command is:
+    # ending the shell alone leaves running what the command started.
+    counting = _run_in_a_group if bounded and probe is None else probe
 
     def left() -> float:
         return ends - time.monotonic()
@@ -4813,18 +4855,17 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
         return now + (time.monotonic() - begun)
 
     unknown = end_background(
-        [entry for _number_of, entry in claimed], where, now, config.skills_root, run=probe,
+        [entry for _number_of, entry in claimed], where, now, config.skills_root, run=counting,
         most=left() if bounded else None,
     )
     for number, entry in claimed:
-        counted, unestablished = probe_count(entry, config.skills_root, run=probe,
+        counted, unestablished = probe_count(entry, config.skills_root, run=counting,
                                              most=left() if bounded else None)
         key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
         lacks = ""
-        if unestablished:
-            # ⛔ The open direction, per the surface: a call can be run again, so
-            # the answer says the place was not held rather than refusing.
-            notes.append(f"{entry.get('name')}: {unestablished}, so no place was held")
+        # ⛔ The open direction, per the surface: a call can be run again, so
+        # the answer says the place was not held rather than refusing.
+        unheld = f"{entry.get('name')}: {unestablished}, so no place was held"
         cap = _whole(entry.get("cap"), 1)
         if entry.get("room") is not None and not _holds_a_place(entry, where, key, clock()):
             got = take_with_room(
@@ -4832,19 +4873,20 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
                 None if unestablished else counted, run=probe, left=left, clock=clock,
             )
             taken, standing, lacks = got.taken, got.standing, got.lacks
+            if unestablished:
+                notes.append(f"{entry.get('name')}: {unestablished}, and this call is in the "
+                             "place a wait held" if got.placed else unheld)
             notes.extend(got.notes)
-            written.extend(
-                (entry, path, None if path.suffix == ".room" else got.arrived)
-                for path in got.written
-            )
+            undo.extend(got.undo)
         elif unestablished:
+            notes.append(unheld)
             continue
         else:
             path, taken, standing, cap = take(
                 entry, where, key, session, command, background, counted, now
             )
             if path is not None:
-                written.append((entry, path, None))
+                undo.append(functools.partial(path.unlink, missing_ok=True))
         if not taken:
             queued = entry.get("wait_holds_for") is not None
             if lacks:
@@ -4869,8 +4911,8 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
         # that is then denied is a place nothing releases — a denied call reaching
         # no exit event at all, which is the measured leak this whole arm is
         # ordered around.
-        for entry, path, arrived in written:
-            _give_back(entry, where, path, session, arrived, clock())
+        for step in undo:
+            step()
         frees = "a place coming back — a holder finishing, or its lease expiring"
         roomy = "room coming back, which can happen with no place being given up"
         return _deny(
@@ -5878,6 +5920,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     deadline = started + bound
     full: tuple[int, int | None, Held, float, dict[Path, str], list[str] | None] | None = None
     asks = entry.get("room") is not None
+    counting = _run_in_a_group if asks and probe is None else probe
     # Why the last reading had no room, or empty where it was the cap that held.
     lacks = ""
     # ⛔ A probe is given no longer than the wait has left, so the bound holds
@@ -5886,8 +5929,8 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     most = within
     while True:
         asked = clock()
-        counted, holders, unestablished = probe_reading(entry, config.skills_root, run=probe,
-                                                         most=most)
+        counted, holders, unestablished = probe_reading(entry, config.skills_root,
+                                                         run=counting, most=most)
         moment = clock()
         in_time = full is None or moment < deadline
         if unestablished and not asks and in_time:
@@ -5896,7 +5939,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
         if not unestablished or (asks and in_time):
             known = None if unestablished else counted
             unknown = end_background(
-                [entry], where, moment, config.skills_root, run=probe,
+                [entry], where, moment, config.skills_root, run=counting,
                 most=None if most is None else most - (moment - asked),
             )
             leases = live_leases(where, moment)
@@ -5928,10 +5971,12 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
                 elif read.unsaid:
                     unsaid = f" ⚠️ Whether there is room was not established: {read.unsaid}."
             if known is None and not short:
-                if queued:
-                    _ticket_path(where, name, session).unlink(missing_ok=True)
+                # ⛔ The ticket stays: it is what keeps the next in line off the room until
+                # this session's call, which gives it up.
                 return (f"{name}: {unestablished}, so there is nothing to wait for and no place "
-                        f"is held ({LEASE_CITATION}).{unsaid}"), 0
+                        f"is held ({LEASE_CITATION})."
+                        + (f" This session is first in line for {entry['wait_holds_for']}s, "
+                           "and its call is made now." if queued else "") + unsaid), 0
             if not queued and standing < cap and not short:
                 return (f"{name}: a place is free after {int(moment - started)}s. ⚠️ It is not "
                         f"held: the call itself takes it.{unsaid}"), 0
@@ -6080,7 +6125,7 @@ def _room_lines(entry: Block, store: Path, root: str | Path, now: float,
         *(f"    - kept for {one.get('key')}, admitted "
           f"{max(0, round(now - _number(one.get('admitted'))))}s ago, for another "
           f"{round(_number(one.get('until')) - now)}s"
-          for one in _reservations(store, entry.get("name"), now)),
+          for _path, one in _reservations(store, entry.get("name"), now)),
     ]
 
 
@@ -7894,6 +7939,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               len(answers) == 2 and sum(not denied(one) for one in answers.values()) <= 1,
               repr(answers)[:300])
 
+        where = fresh("room-stale-reading")
+        machine = _Machine()
+
+        def settles_meanwhile() -> None:
+            during.append(asks(where, machine, session="another", now=940.3))
+            time.sleep(0.6)
+
+        machine.inside = settles_meanwhile
+        during.clear()
+        answered = asks(where, machine)
+        check("a call whose reading began before another's use could show is refused, though "
+              "it ended after", not denied(during[0]) and denied(answered), repr(answered)[:240])
+
         where = fresh("room-kept")
         machine = _Machine()
         check("the first is admitted", not denied(asks(where, machine)))
@@ -7904,9 +7962,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         release(where, "a-session", "session", "", 1031.0)
         check("still so once the first call has finished, what it started may be growing",
               denied(asks(where, machine, session="another", now=1040.0)))
-        check("a reading begun before it could show is refused however late it ends",
-              [bool(_room_owed(roomy(), where, "another-key", "another", began))
-               for began in (1059.0, 1062.0)] == [True, False])
+        check("and so is the same command of the same session, a second holder like any other",
+              denied(asks(where, machine, now=1041.0)))
         check("and once it can show, the command is asked and the call admitted",
               not denied(asks(where, machine, session="another", now=1062.0)))
 
@@ -7942,15 +7999,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("the call is answered at the limit, with the report",
               spent < 5 and "still running after 1s" in str(answered.get("systemMessage", "")),
               f"{spent:.1f}s {answered!r}"[:240])
-        left_running = mark.read_text(encoding="utf-8").strip()
-        ended = False
-        for _try in range(50):
-            table = process_table()
-            ended = table is not None and int(left_running) not in table
-            if ended:
-                break
-            time.sleep(0.1)
-        check("and what the command started is ended with it", ended, left_running)
+
+        def ends(left: Path) -> bool:
+            """Whether the process a stopped command wrote down is gone, given time to go."""
+            for _try in range(50):
+                table = process_table()
+                if table is not None and int(left.read_text(encoding="utf-8")) not in table:
+                    return True
+                time.sleep(0.1)
+            return False
+
+        check("and what the command started is ended with it", ends(mark))
+        slow_count = roomy(probe=f"sleep 60 & echo $! > '{mark}'; wait", probe_timeout=1,
+                           room="echo room")
+        answered = capacity_guard(_a_config([slow_count]), "a-claiming-command", "a-session", ".",
+                                  False, now=1000.0, store=fresh("room-slow-count"))
+        check("a count beside `room` that hangs is ended whole too", ends(mark)
+              and "no place was held" in str(answered.get("systemMessage", "")),
+              repr(answered)[:240])
         check("a real command's two answers are read",
               [room_reading(roomy(room=f"echo '{word}'; echo why"), ".", "", "")[:2]
                for word in (HAS_ROOM, NO_ROOM)] == [(True, "why"), (False, "why")])
@@ -8017,10 +8083,45 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               repr(order))
         machine.room = "room\n"
         waits(where, machine, "first", clock)
+        ran_out = _Machine("room\n", held=1)
+        ran_out.inside = lambda: ([path.unlink() for path, lease in live_leases(where, clock.at)
+                                   if lease.get("handed")],
+                                  asks(where, ran_out, session="fifth", now=clock.at,
+                                       entries=[_a_resource()]))
+        check("a handed place that runs out while its call is asked about costs no turn in line",
+              denied(arrives(where, ran_out, "first", clock))
+              and [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
+              == ["first", "second"], repr(live_tickets(where, "a-held-thing", clock.at)))
+        release(where, "fifth", "session", "", clock.at)
+        waits(where, machine, "first", clock)
         check("the wait run again hands it over, and its call is admitted",
               not denied(arrives(where, machine, "first", clock)))
         check("on one place, the one it was handed",
               len(live_leases(where, clock.at)) == 1 and len(kept_room(where)) == 1)
+
+        where, clock = fresh("room-line-raced"), _Clock()
+        machine = _Machine()
+        machine.inside = lambda: _reserve_room(room_line, where, "a-key", "asked-earlier",
+                                               "a-command", clock.at)
+        report, status = waits(where, machine, "first", clock)
+        check("a waiter gives way to a call admitted while it was asked about", status == 1
+              and "its room is kept for a holder" in report
+              and not live_leases(where, clock.at), report)
+
+        where, clock = fresh("room-line-uncounted"), _Clock()
+        machine = _Machine("no room\n")
+        machine.count_prints = "lots\n"
+        for session in ("first", "second"):
+            waits(where, machine, session, clock)
+        machine.room = "room\n"
+        report, status = waits(where, machine, "first", clock)
+        check("with the count unread, room coming back still leaves the first one first",
+              status == 0 and "first in line" in report
+              and denied(arrives(where, machine, "second", clock)), report)
+        check("and its call is admitted and leaves the line",
+              not denied(arrives(where, machine, "first", clock))
+              and [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
+              == ["second"])
 
         where, clock = fresh("room-line-cap"), _Clock()
         report, status = waits(where, _Machine(held=2), "first", clock, probe_prints="count")
@@ -8059,6 +8160,45 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("another tree is refused", denied(
             asks(where, machine, session="another", cwd=str(other), now=1200.0,
                  entries=in_trees)))
+
+        where = fresh("room-own-again")
+        asks(where, _Machine(), cwd=str(mine), entries=in_trees)
+        release(where, "a-session", "session", "", 1005.0)
+        check("a tree whose first call has finished is not kept off by its own room",
+              not denied(asks(where, _Machine(), cwd=str(mine), now=1010.0, entries=in_trees))
+              and denied(asks(where, _Machine(), cwd=str(other), now=1010.0, entries=in_trees)))
+
+        where, clock = fresh("room-own-handed"), _Clock()
+        lined_tree = {**room_line, "subject": "tree"}
+        machine = _Machine()
+        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(mine), store=where,
+                 probe=machine, clock=clock.now, rest=clock.rest)
+        check("a place handed to one session of a tree is taken by the other's call",
+              not denied(asks(where, machine, session="two", cwd=str(mine), now=1001.0,
+                              entries=[lined_tree])))
+        machine.room = "no room\n"
+        check("and the first one's call is then in the tree's place, not asked about",
+              not denied(asks(where, machine, session="one", cwd=str(mine), now=1002.0,
+                              entries=[lined_tree])) and len(live_leases(where, 1002.0)) == 1)
+        where, clock = fresh("room-own-handed-raced"), _Clock()
+        machine = _Machine()
+        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(mine), store=where,
+                 probe=machine, clock=clock.now, rest=clock.rest)
+        machine = _Machine(["room\n", "no room\n"])
+        machine.inside = lambda: asks(where, machine, session="two", cwd=str(mine), now=1001.0,
+                                      entries=[lined_tree])
+        check("a handed place the tree's other call took meanwhile is not given back under it",
+              not denied(asks(where, machine, session="one", cwd=str(mine), now=1001.0,
+                              entries=[lined_tree]))
+              and [lease.get("session") for _p, lease in live_leases(where, 1001.0)] == ["two"],
+              repr(live_leases(where, 1001.0)))
+        where = fresh("room-own-together")
+        machine = _Machine(["room\n", "no room\n"])
+        machine.inside = lambda: asks(where, machine, session="two", cwd=str(mine),
+                                      entries=in_trees)
+        check("of two calls of one tree together, the later answer refuses neither",
+              not denied(asks(where, machine, session="one", cwd=str(mine), entries=in_trees))
+              and machine.asked() == 2 and len(live_leases(where, 1000.0)) == 1)
 
         out.append("")
         out.append("A resource stating no `room` is answered as before:")

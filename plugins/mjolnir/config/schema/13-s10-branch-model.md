@@ -845,11 +845,12 @@ branch_model:
 - **`room`** — a command that says whether there is room for one more holder, which a count of
   holders cannot. It is run whole from the skills root, told the place as `background_probe` is, and
   exits zero with a first line of `room` or `no room`; the lines under it are the project's own
-  words, which a refusal carries. Anything else is not established. A wait under `subject: call` has
-  no call yet, so there it is told an empty key. What it weighs, and in what unit, is the project's
-  and reaches no key. Unwritten, the cap alone decides. What each answer does is [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s.
-  ⚠️ A tree whose lease has ended while its resource is still up is asked about again, and the key is
-  what lets the command answer `room` for it.
+  words, which a refusal carries. Anything else is not established. ⚠️ A pipeline exits as its last
+  command does, so one whose first command failed can still exit zero. A wait under `subject: call`
+  has no call yet, so there it is told an empty key. What it weighs, and in what unit, is the
+  project's and reaches no key. Unwritten, the cap alone decides. What each answer does is [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s.
+  ⚠️ A tree whose lease has ended while its resource is still up is asked about again, and the key
+  is what lets the command answer `room` for it.
 - **`room_grace`** — the seconds after a holder is admitted before that answer is taken to show what
   it uses, from one to the entry's `ttl`. Until then nobody else is admitted on it. Stated beside
   `room` and never defaulted: too short, and two holders are admitted on one answer.

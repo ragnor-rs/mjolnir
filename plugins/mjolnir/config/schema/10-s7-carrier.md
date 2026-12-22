@@ -739,7 +739,9 @@ Each call asked about and admitted keeps the room for `room_grace` seconds, and 
 reading **began** within them is refused, however late that reading ended. The room is kept in a
 record of its own, written before the others are read, so of two calls asking at one moment one or
 neither is admitted. It does not end with the call: what the call started may still be growing. So a
-holder that ends early keeps others off the room for the rest of `room_grace`.
+holder that ends early keeps others off the room for the rest of `room_grace`. Under `subject: tree`
+the holder is the tree, whose own calls its room is not kept from. Under `subject: call` it is kept
+from the same command run again too, once the first has finished.
 
 The commands one call runs share one budget inside the guard's own time limit, and one with no time
 left is not run and is reported as not established. A command stopped at its limit is ended with
