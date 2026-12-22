@@ -337,7 +337,7 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             chosen.sessions.append(one)
     chosen.subagents = sum(
         _begun(each, until) for one in (*chosen.sessions, *chosen.copies)
-        for each in (one.path.with_suffix("") / "subagents").glob("*.jsonl"))
+        for each in (one.path.with_suffix("") / "subagents").rglob("agent-*.jsonl"))
     return chosen
 
 
@@ -700,9 +700,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     under = store.write(_named(1), *_session_a(), side, synthetic).with_suffix("") / "subagents"
     under.mkdir(parents=True)
     (under / "agent-1.jsonl").write_text("{}\n", encoding="utf-8")
+    (under / "workflows" / "wf_1").mkdir(parents=True)
+    (under / "workflows" / "wf_1" / "agent-2.jsonl").write_text("{}\n", encoding="utf-8")
     got = _printed(_ran(store.command())[1])
     check("a subagent's transcript is counted unread, and its inline records and a synthetic one "
-          "are no request", got["subagent_transcripts_not_read"] == 1 and got["requests"] == 4,
+          "are no request", got["subagent_transcripts_not_read"] == 2 and got["requests"] == 4,
           repr(got))
     store = fresh()
     store.write(_named(1), _asked("a1", 100, 0), _asked("a1", 130, 0))

@@ -334,17 +334,11 @@ def _when(record: config.Block) -> dt.datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=dt.timezone.utc)
 
 
-def sidecars(stores: tuple[str, ...]) -> list[str]:
-    """Every subagent's own transcript, at whatever depth: a workflow's agents sit a level lower."""
-    return sorted(path for store in stores for path in glob.glob(
-        os.path.join(glob.escape(store), "*", "subagents", "**", "agent-*.jsonl"),
-        recursive=True))
-
-
 def _first_directory(store: str) -> tuple[str | None, int]:
     """The first working directory a store's transcripts record, and how many would not open."""
     unopened = 0
-    for path in [*day_log.transcripts((store,))[0], *sidecars((store,))]:
+    top, side = day_log.transcripts((store,))
+    for path in [*top, *side]:
         try:
             with open(path, "rb") as handle:
                 for raw in handle:
@@ -429,8 +423,7 @@ def _count_calls(record: config.Block, calls: Calls) -> None:
 def read_calls(stores: tuple[str, ...]) -> tuple[Calls, list[str]]:
     """Every call in these stores, subagents' own transcripts included, and the sessions' files."""
     calls = Calls()
-    top, _ = day_log.transcripts(stores)
-    side = sidecars(stores)
+    top, side = day_log.transcripts(stores)
     sessions: list[str] = []
     for path in [*top, *side]:
         counted = path in side
