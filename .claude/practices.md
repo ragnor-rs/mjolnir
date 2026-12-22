@@ -331,3 +331,44 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## Token usage is counted once per message id, never summed over the records of one response
+
+issue 859: session_figures.py groups a transcript's assistant records by message.id and reports no
+output total, the per-step output count being a placeholder
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/cost-tracking
+
+## A before and after comparison measures both sides the same way, on samples nobody picked
+
+issue 859: a token item's two figures come from one command, the after range is fixed before it is
+read, every session counts, and a pass claims no cause
+
+Looked up at: https://www.cochrane.org/authors/handbooks-and-manuals/handbook/current/chapter-25
+
+## Token counts are not comparable across tokenizers
+
+issue 859: session_figures.py prints requests by model, and a reading says where the models of the
+two ranges differ
+
+Looked up at: https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide
+
+## An error message carries only the detail its audience needs, never the input that caused it
+
+issue 859: session_figures.py prints fixed reasons and an exception's type name, never a
+transcript's text or path
+
+Looked up at: https://cwe.mitre.org/data/definitions/209.html
+
+## A session transcript's format is internal and changes, so an unknown shape is unread
+
+issue 859: session_figures.py names such a transcript unread, prints the harness versions, and
+counts a request a branched session copied once
+
+Looked up at: https://code.claude.com/docs/en/sessions
+
+## A pooled ratio and a per-session one differ, so which one is judged is stated in advance
+
+issue 859: session_figures.py prints both and a token item's criterion names the one it is judged on
+
+Looked up at: https://alexdeng.github.io/public/files/kdd2018-dm.pdf

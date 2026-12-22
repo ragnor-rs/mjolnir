@@ -1,0 +1,773 @@
+#!/usr/bin/env python3
+"""Read a project's session transcripts and print numbers: what its sessions spent and wrote.
+
+The rule it serves is `schema.md § 11 → A token item is held until its after figure is read`: one
+command and one definition give the figure an item is filed on and the figure read after it lands.
+
+⛔ **It prints numbers and nothing a transcript says.** A transcript holds prompts, replies,
+commands, paths and tool results. What leaves here is counts, sizes, times the caller stated,
+session identifiers, harness versions, and model and tool names of a known shape; any other name is
+counted under `other`. A transcript that could not be read is named by its identifier with one of
+the fixed reasons in `REASONS`, and an exception prints its type's name alone.
+
+⛔ **It counts requests, never records.** The harness writes one request as several assistant
+records, each repeating the same usage, so requests are grouped by the message's id.
+
+⛔ **An unread transcript is never a small one**: it is listed, and no figure counts it.
+
+What a figure is read over:
+    a session   a main transcript of the root, or of a directory under it, whose first request is
+                stamped from `since` up to `until`. One begun earlier is counted and gives no figure
+    a step      a request that calls a tool. It carries text where any of its text parts says
+                anything; the reply that ends a turn calls no tool, so it is no step
+    a copy      a session whose first request another transcript already holds, as a branched
+                session is written. Its own new requests count; it gives no per-session figure
+
+Subagents' transcripts are counted and not read, and output tokens are not reported: the count the
+harness writes on a step is a placeholder.
+
+Usage:
+    session_figures.py read --root DIR [--root DIR ...] --since TIME [--until TIME]
+                            [--at-least N] [--store DIR]
+                                each `--root` a checkout of one project; a time carries its zone
+    session_figures.py --self-test
+
+Exit status: 0 every transcript in range was read, 1 there is no figure to give, 2 the call was
+refused, 3 fewer sessions than `--at-least`, 4 the figures leave out a transcript that was not read
+(3 is answered over 4, and the unread are listed in both).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import re
+import statistics
+import sys
+import tempfile
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import NoReturn
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import config as reader  # noqa: E402 -- the path is set above
+import entering  # noqa: E402 -- the one walker of a transcript's tool calls
+import load  # noqa: E402 -- where the harness keeps a session
+import window  # noqa: E402 -- what a request is, and what its window sums
+
+UNOPENED = "it could not be opened"
+NOT_TEXT = "it is not UTF-8"
+TORN = "a line of it does not parse"
+NO_ID = "a request in it carries no identifier"
+NO_TIME = "a request in it carries no time"
+NO_COUNT = "a request in it carries a usage that is no token count"
+REASONS = (UNOPENED, NOT_TEXT, TORN, NO_ID, NO_TIME, NO_COUNT)
+
+SESSION_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+UNNAMED = "(a file whose name is no session identifier)"
+TOOL = re.compile(r"[A-Za-z]+")
+MCP = "mcp"
+MODEL = re.compile(r"claude-(?:[a-z]+(?:-[0-9]+){1,3}|[0-9]+(?:-[0-9]+)?-[a-z]+(?:-[0-9]+)?)")
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+OTHER = "other"
+
+READ_ALL, NOTHING, REFUSED, TOO_FEW, SOME_UNREAD = range(5)
+
+
+class Refused(Exception):
+    """The call was refused, in a sentence that repeats nothing it was given."""
+
+
+@dataclass
+class Request:
+    """One request, over every record it was written as."""
+
+    id: str
+    at: datetime
+    window: int
+    model: str
+    text: bool = False
+    tool: bool = False
+    disagrees: bool = False
+
+
+@dataclass
+class ToolResult:
+    """One tool result's size, and the request that made the call."""
+
+    request: str
+    tool: str
+    characters: int
+
+
+@dataclass
+class Transcript:
+    """What one transcript answers, in numbers, or the fixed reason it answers nothing."""
+
+    session: str
+    cwd: str | None = None
+    unread: str | None = None
+    requests: list[Request] = field(default_factory=list)
+    results: list[ToolResult] = field(default_factory=list)
+    versions: set[str] = field(default_factory=set)
+
+
+# --- one transcript ------------------------------------------------------------
+
+
+def moment(value: object) -> datetime | None:
+    """The time `value` states with its zone, or None where it states none."""
+    if not isinstance(value, str):
+        return None
+    try:
+        at = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return at if at.tzinfo is not None else None
+
+
+def _parts(record: reader.Block) -> list[reader.Block]:
+    return reader.as_blocks(reader.as_block(record.get("message")).get("content"))
+
+
+def tool_name(name: str) -> str:
+    """The name a tool's results are counted under: its own only where it is letters alone."""
+    if name.startswith("mcp__"):
+        return MCP
+    return name if TOOL.fullmatch(name) else OTHER
+
+
+def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str]) -> str | None:
+    """Add one assistant record to the request it belongs to; the reason where it cannot be."""
+    message = reader.as_block(record.get("message"))
+    identifier = message.get("id")
+    if not isinstance(identifier, str) or not identifier:
+        return NO_ID
+    at = moment(record.get("timestamp"))
+    if at is None:
+        return NO_TIME
+    size = window.window_of(reader.as_block(message.get("usage")))
+    if isinstance(size, str):
+        return NO_COUNT
+    model = message.get("model")
+    named = model if isinstance(model, str) and MODEL.fullmatch(model) else OTHER
+    request = into.setdefault(identifier, Request(identifier, at, size, named))
+    if request.window != size:
+        request.window, request.disagrees = size, True
+    for part in _parts(record):
+        said = part.get("text")
+        if part.get("type") == "text" and isinstance(said, str) and said.strip():
+            request.text = True
+        elif part.get("type") == "tool_use":
+            request.tool = True
+            use = part.get("id")
+            if isinstance(use, str):
+                calls.setdefault(use, identifier)
+    return None
+
+
+def read_one(path: Path, until: datetime) -> Transcript:
+    """One transcript up to the first record stamped at or after `until`.
+
+    ⛔ The reading stops there and before any later line is parsed, so what a live session appends
+    after `until` changes no figure. After a line that makes the transcript unread, only its
+    working directory is still looked for, since that says whose transcript went unread.
+    """
+    found = Transcript(session=path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED)
+    requests: dict[str, Request] = {}
+    calls: dict[str, str] = {}
+    kept: list[dict[str, object]] = []
+    try:
+        with path.open("rb") as handle:
+            for raw in handle:
+                if found.unread and found.cwd is not None:
+                    break
+                try:
+                    line = raw.decode("utf-8").strip()
+                    if not line:
+                        continue
+                    loaded: object = json.loads(line)
+                except UnicodeDecodeError:
+                    found.unread = found.unread or NOT_TEXT
+                    continue
+                except (ValueError, RecursionError):
+                    found.unread = found.unread or TORN
+                    continue
+                if not isinstance(loaded, dict):
+                    found.unread = found.unread or TORN
+                    continue
+                pairs: dict[str, object] = loaded
+                record = reader.as_block(reader.as_value(pairs))
+                at = moment(record.get("timestamp"))
+                if at is not None and at >= until:
+                    break
+                where = record.get("cwd")
+                if found.cwd is None and isinstance(where, str) and where:
+                    found.cwd = where
+                if found.unread or record.get("isSidechain") is True:
+                    continue
+                kept.append(pairs)
+                if window.is_request(record):
+                    found.unread = _take(record, requests, calls)
+                    version = record.get("version")
+                    found.versions.add(version if isinstance(version, str)
+                                       and VERSION.fullmatch(version) else OTHER)
+    except OSError:
+        found.unread = UNOPENED
+    if found.unread:
+        return Transcript(session=found.session, cwd=found.cwd, unread=found.unread)
+    found.requests = list(requests.values())
+    # `error` is None where the call has no result in the transcript, so nothing was sent back.
+    found.results = [ToolResult(calls.get(call.tool_use_id, ""), tool_name(call.name),
+                                len(call.text))
+                     for call in entering.turn_calls(kept) if call.error is not None]
+    return found
+
+
+# --- which transcripts, and which of their requests ----------------------------
+
+
+@dataclass
+class Selection:
+    """The sessions of a range, split by what each one may answer."""
+
+    sessions: list[Transcript] = field(default_factory=list)
+    copies: list[Transcript] = field(default_factory=list)
+    unread: list[Transcript] = field(default_factory=list)
+    begun_before: int = 0
+    without_request: int = 0
+    subagents: int = 0
+
+
+def _under(cwd: str, roots: Sequence[str]) -> bool:
+    real = os.path.realpath(cwd)
+    return any(real == root or real.startswith(root.rstrip(os.sep) + os.sep) for root in roots)
+
+
+def _candidates(roots: Sequence[str], store: str | None) -> list[Path]:
+    """Every store directory whose name opens on a root's own, a removed tree's included.
+
+    ⚠️ A sibling checkout's name can open on it too, so the transcript's own recorded working
+    directory is what decides, in `select`.
+    """
+    named = [load.store_dir_for(root, store) for root in roots]
+    found = [one for one in named if one is not None]
+    if not found or not found[0].parent.is_dir():
+        raise Refused("no session store is there to read")
+    prefixes = tuple(one.name for one in found)
+    return sorted(one for one in found[0].parent.iterdir()
+                  if one.is_dir() and one.name.startswith(prefixes))
+
+
+def select(roots: Sequence[str], since: datetime, until: datetime,
+           store: str | None = None) -> Selection:
+    """The range's sessions, each request counted in the first transcript that holds it."""
+    real = [os.path.realpath(root) for root in roots]
+    chosen = Selection()
+    opened: list[Transcript] = []
+    for directory in _candidates(real, store):
+        for path in sorted(directory.glob("*.jsonl")):
+            with contextlib.suppress(OSError):
+                if path.stat().st_mtime < since.timestamp():
+                    continue
+            one = read_one(path, until)
+            if one.cwd is not None and not _under(one.cwd, real):
+                continue
+            chosen.subagents += len(list((directory / path.stem / "subagents").glob("*.jsonl")))
+            if one.unread:
+                chosen.unread.append(one)
+            elif one.requests:
+                opened.append(one)
+            else:
+                chosen.without_request += 1
+    counted: set[str] = set()
+    for one in sorted(opened, key=lambda each: (each.requests[0].at, each.session)):
+        copy = one.requests[0].id in counted
+        fresh = [request for request in one.requests if request.id not in counted]
+        counted.update(request.id for request in fresh)
+        if one.requests[0].at < since:
+            chosen.begun_before += 1
+            continue
+        if copy:
+            new = {request.id for request in fresh}
+            one.requests = fresh
+            one.results = [each for each in one.results if each.request in new]
+            chosen.copies.append(one)
+        else:
+            chosen.sessions.append(one)
+    return chosen
+
+
+# --- the figures ---------------------------------------------------------------
+
+
+def _spread(values: Sequence[float]) -> reader.Block:
+    if not values:
+        return {"median": None, "mean": None, "max": None}
+    return {"median": round(statistics.median(values), 1),
+            "mean": round(statistics.fmean(values), 1), "max": max(values)}
+
+
+def _percent(part: int, whole: int) -> float | None:
+    return round(100 * part / whole, 1) if whole else None
+
+
+def _share(requests: Sequence[Request]) -> float | None:
+    steps = [one for one in requests if one.tool]
+    return 100 * sum(one.text for one in steps) / len(steps) if steps else None
+
+
+def _by_tool(results: Sequence[ToolResult]) -> reader.Block:
+    sizes: dict[str, list[int]] = {}
+    for one in results:
+        sizes.setdefault(one.tool, []).append(one.characters)
+    table: reader.Block = {}
+    for name, each in sorted(sizes.items(), key=lambda pair: (-sum(pair[1]), pair[0])):
+        row: reader.Block = {"results": len(each), "characters": sum(each),
+                             "median": round(statistics.median(each), 1), "max": max(each),
+                             "with_no_text": sum(1 for size in each if not size)}
+        table[name] = row
+    return table
+
+
+def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> reader.Block:
+    """Everything printed: each figure beside the sessions and the requests behind it."""
+    read = [*chosen.sessions, *chosen.copies]
+    requests = [request for one in read for request in one.requests]
+    steps = [one for one in requests if one.tool]
+    texts = sum(one.text for one in steps)
+    first = [one.requests[0].window for one in chosen.sessions]
+    peak = [max(request.window for request in one.requests) for one in chosen.sessions]
+    shares = [share for one in chosen.sessions
+              if (share := _share(one.requests)) is not None]
+    average = round(statistics.fmean([one.window for one in requests]), 1) if requests else None
+    pooled = _percent(texts, len(steps))
+    models: reader.Block = dict(sorted(Counter(one.model for one in requests).items()))
+    versions: list[reader.Value] = list(sorted({each for one in read for each in one.versions}))
+    unread: list[reader.Value] = []
+    for one in chosen.unread:
+        row: reader.Block = {"session": one.session, "why": one.unread}
+        unread.append(row)
+    growth = _spread([top - start for top, start in zip(peak, first, strict=True)])
+    span = f"{since.isoformat()} to {until.isoformat()}"
+    return {
+        "roots": roots, "since": since.isoformat(), "until": until.isoformat(),
+        "sessions": len(chosen.sessions), "requests": len(requests),
+        "sessions_begun_before": chosen.begun_before,
+        "sessions_with_no_request": chosen.without_request,
+        "copies": len(chosen.copies), "subagent_transcripts_not_read": chosen.subagents,
+        "first_request_window": _spread(first),
+        "peak_window": _spread(peak),
+        "window_growth": growth,
+        "average_window_per_request": average,
+        "steps_with_text": {
+            "steps": len(steps), "with_text": texts, "pooled_percent": pooled,
+            "sessions": len(shares),
+            "median_session_percent": round(statistics.median(shares), 1) if shares else None},
+        "tool_results": _by_tool([each for one in read for each in one.results]),
+        "requests_by_model": models, "harness_versions": versions,
+        "requests_whose_records_disagree": sum(one.disagrees for one in requests),
+        "unread": unread,
+        "summary": f"{len(chosen.sessions)} sessions, {len(requests)} requests, {span}: "
+                   f"{pooled} % of {len(steps)} steps carry text; first window median "
+                   f"{_spread(first)['median']}, growth median {growth['median']}, average "
+                   f"window per request {average}; {len(chosen.unread)} unread",
+    }
+
+
+# --- the command ---------------------------------------------------------------
+
+
+class _Parser(argparse.ArgumentParser):
+    """⛔ A usage error in a fixed sentence: argparse's own repeats the argument it refused."""
+
+    def error(self, message: str) -> NoReturn:
+        raise Refused("the arguments are not this command's; --help prints its usage")
+
+
+class _Arguments(argparse.Namespace):
+    self_test: bool = False
+    arm: str | None = None
+    root: list[str] = []
+    since: str = ""
+    until: str | None = None
+    at_least: str = "0"
+    store: str | None = None
+
+
+def _read(args: _Arguments, now: datetime) -> int:
+    since = moment(args.since)
+    until = moment(args.until) if args.until is not None else now
+    if since is None or until is None:
+        raise Refused("a time is not an ISO 8601 one carrying its zone")
+    if until > now:
+        raise Refused("`--until` is later than now, so a second run would read more")
+    if since >= until:
+        raise Refused("`--since` is not before `--until`")
+    if not args.at_least.isdecimal():
+        raise Refused("`--at-least` is no count")
+    chosen = select(args.root, since, until, args.store)
+    if not chosen.sessions and not chosen.copies and not chosen.unread:
+        print("No figure: no session of these roots began in the range.", file=sys.stderr)
+        return TOO_FEW if int(args.at_least) else NOTHING
+    print(json.dumps(figures(chosen, len(args.root), since, until), indent=2))
+    if len(chosen.sessions) < int(args.at_least):
+        return TOO_FEW
+    return SOME_UNREAD if chosen.unread else READ_ALL
+
+
+def main(argv: Sequence[str], now: datetime | None = None) -> int:
+    """⛔ Every failure leaves as a fixed sentence or an exception's type name, nothing else."""
+    try:
+        parser = _Parser(description="Read a project's session transcripts and print numbers.")
+        parser.add_argument("--self-test", action="store_true")
+        sub = parser.add_subparsers(dest="arm", parser_class=_Parser)
+        reading = sub.add_parser("read")
+        reading.add_argument("--root", action="append", required=True)
+        reading.add_argument("--since", required=True)
+        reading.add_argument("--until")
+        reading.add_argument("--at-least", default="0")
+        reading.add_argument("--store")
+        args = parser.parse_args(argv, namespace=_Arguments())
+        if args.self_test:
+            return self_test()
+        if args.arm != "read":
+            raise Refused("no arm was named; --help prints the usage")
+        return _read(args, now or datetime.now(timezone.utc))
+    except Refused as refusal:
+        print(f"Refused: {refusal}.", file=sys.stderr)
+        return REFUSED
+    except Exception as error:  # noqa: BLE001 -- its text may quote the transcript
+        print(f"No figure: the reading stopped on {type(error).__name__}.", file=sys.stderr)
+        return NOTHING
+
+
+# --- the suite -----------------------------------------------------------------
+
+SINCE = datetime(2026, 1, 10, tzinfo=timezone.utc)
+UNTIL = datetime(2026, 1, 20, tzinfo=timezone.utc)
+NOW = datetime(2026, 2, 1, tzinfo=timezone.utc)
+MARK = "zq_marker held_back"
+
+
+def _named(number: int) -> str:
+    return f"00000000-0000-4000-8000-{number:012d}"
+
+
+def _text(said: str) -> reader.Block:
+    return {"type": "text", "text": said}
+
+
+def _call(use: str, name: str, **arguments: reader.Value) -> reader.Block:
+    return {"type": "tool_use", "id": use, "name": name, "input": dict(arguments)}
+
+
+class _Store:
+    """A store of fixture transcripts, for one project whose checkout is `root`."""
+
+    def __init__(self, under: Path) -> None:
+        self.root = under / "work" / "project"
+        self.store = under / "store"
+        self.root.mkdir(parents=True)
+        self.store.mkdir()
+
+    def write(self, stem: str, *records: reader.Block | str, cwd: Path | None = None,
+              at: Path | None = None) -> Path:
+        where = cwd or self.root
+        directory = load.store_dir_for(at or where, self.store)
+        assert directory is not None
+        directory.mkdir(exist_ok=True)
+        lines = [one if isinstance(one, str) else json.dumps({"cwd": str(where), **one})
+                 for one in records]
+        path = directory / f"{stem}.jsonl"
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return path
+
+    def command(self, *more: str, until: datetime = UNTIL) -> list[str]:
+        return ["read", "--root", str(self.root), "--store", str(self.store),
+                "--since", SINCE.isoformat(), "--until", until.isoformat(), *more]
+
+
+def _asked(identifier: str, size: int, minute: int, *parts: reader.Block,
+           day: datetime = SINCE + timedelta(days=1), model: str = "claude-opus-5-5"
+           ) -> reader.Block:
+    """One assistant record; the window is split over the three parts so a part dropped shows."""
+    usage: reader.Block = {"input_tokens": 1, "cache_read_input_tokens": size - 11,
+                           "cache_creation_input_tokens": 10, "output_tokens": 7}
+    content: list[reader.Value] = list(parts)
+    message: reader.Block = {"id": identifier, "model": model, "usage": usage, "content": content}
+    return {"type": "assistant", "version": "2.1.0", "message": message,
+            "timestamp": (day + timedelta(minutes=minute)).isoformat()}
+
+
+def _answered(use: str, said: str, minute: int, day: datetime = SINCE + timedelta(days=1)
+              ) -> reader.Block:
+    part: reader.Block = {"type": "tool_result", "tool_use_id": use, "content": said}
+    content: list[reader.Value] = [part]
+    message: reader.Block = {"role": "user", "content": content}
+    return {"type": "user", "message": message,
+            "timestamp": (day + timedelta(minutes=minute)).isoformat()}
+
+
+def _session_a() -> list[reader.Block]:
+    thinking: reader.Block = {"type": "thinking", "thinking": "hm"}
+    return [_asked("a1", 100, 0, thinking), _asked("a1", 100, 0, _text("I will read it.")),
+            _asked("a1", 100, 0, _call("ua1", "Read", file_path="f")),
+            _answered("ua1", "x" * 40, 1),
+            _asked("a2", 150, 2, _call("ua2", "Bash", command="ls")),
+            _answered("ua2", "y" * 10, 3),
+            _asked("a3", 180, 4, _text("Done."))]
+
+
+def _session_b() -> list[reader.Block]:
+    return [_asked("b1", 200, 10, _text("Listing."), _call("ub1", "Bash", command="ls")),
+            _answered("ub1", "z" * 30, 11),
+            _asked("b2", 240, 12, _text("Done."))]
+
+
+def _ran(argv: Sequence[str]) -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = main(argv, NOW)
+    return code, out.getvalue(), err.getvalue()
+
+
+def _printed(out: str) -> reader.Block:
+    loaded: object = json.loads(out)
+    return reader.as_block(reader.as_value(loaded))
+
+
+def _counts_records(chosen: Selection, store: _Store) -> int:
+    """The planted counter: it totals assistant records, as a script reading usage by line does."""
+    total = 0
+    for path in store.store.glob("*/*.jsonl"):
+        total += sum('"assistant"' in line for line in path.read_text("utf-8").splitlines())
+    return total if chosen.sessions else 0
+
+
+def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    failures = 0
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + ("" if held else f" -- {why}"))
+        if not held:
+            failures += 1
+
+    def fresh() -> _Store:
+        return _Store(Path(tempfile.mkdtemp()))
+
+    print("the figures, against values worked out by hand:")
+    # Session A: windows 100, 150, 180. Session B: windows 200, 240.
+    #   first  100, 200          median 150, mean 150, max 200
+    #   peak   180, 240          median 210, mean 210, max 240
+    #   growth  80,  40          median  60, mean  60, max  80
+    #   average per request      (100 + 150 + 180 + 200 + 240) / 5 = 870 / 5 = 174
+    #   steps  a1 (text), a2 (none), b1 (text): 2 of 3 = 66.7 %; per session 50 % and 100 %,
+    #          median 75 %. a3 and b2 call no tool, so they are replies and no steps.
+    #   results  Bash 10 and 30: 2 results, 40 characters, median 20, max 30; Read one of 40
+    store = fresh()
+    store.write(_named(1), *_session_a())
+    store.write(_named(2), *_session_b(), cwd=store.root / ".claude" / "trees" / "gone")
+    code, out, err = _ran(store.command())
+    got = _printed(out)
+    check("every transcript read exits 0 and says nothing on stderr", code == READ_ALL and not err,
+          f"{code} {err}")
+    check("two sessions, one in a tree that is gone, and five requests",
+          got["sessions"] == 2 and got["requests"] == 5, out)
+    check("the window of the first request",
+          got["first_request_window"] == {"median": 150, "mean": 150, "max": 200}, out)
+    check("the peak window", got["peak_window"] == {"median": 210, "mean": 210, "max": 240}, out)
+    check("how the window grew",
+          got["window_growth"] == {"median": 60, "mean": 60, "max": 80}, out)
+    check("the average window a request was sent with",
+          got["average_window_per_request"] == 174, out)
+    check("the share of steps carrying text, pooled and per session",
+          got["steps_with_text"] == {"steps": 3, "with_text": 2, "pooled_percent": 66.7,
+                                     "sessions": 2, "median_session_percent": 75}, out)
+    check("tool-result sizes by tool", got["tool_results"] == {
+        "Bash": {"results": 2, "characters": 40, "median": 20, "max": 30, "with_no_text": 0},
+        "Read": {"results": 1, "characters": 40, "median": 40, "max": 40, "with_no_text": 0}}, out)
+    check("requests by model, and the harness versions",
+          got["requests_by_model"] == {"claude-opus-5-5": 5}
+          and got["harness_versions"] == ["2.1.0"], out)
+    chosen = select([str(store.root)], SINCE, UNTIL, str(store.store))
+    check("⛔ planted: a counter of records gives 7 where the requests are 5",
+          _counts_records(chosen, store) == 7 and got["requests"] == 5)
+    check("⛔ run twice over one range, it prints the same bytes",
+          _ran(store.command())[1] == out)
+
+    print("\nthe range:")
+    store.write(_named(1), *_session_a(), _asked("a9", 900, 0, _text("later"), day=UNTIL),
+                "{ torn after until")
+    check("⛔ what a session appends at or after `until`, torn lines included, changes nothing",
+          _ran(store.command())[1] == out)
+    early, late = SINCE - timedelta(minutes=1), UNTIL
+    store.write(_named(3), _asked("c1", 500, 0, day=early), _asked("c2", 600, 0, day=SINCE))
+    store.write(_named(4), _asked("d1", 500, 0, day=late))
+    edged = _printed(_ran(store.command())[1])
+    check("a session begun before `since` is counted and gives no figure",
+          edged["sessions"] == 2 and edged["requests"] == 5
+          and edged["sessions_begun_before"] == 1, repr(edged))
+    check("and one begun at `until` is in no figure", edged["sessions_with_no_request"] == 1)
+    store.write(_named(5), _asked("e1", 500, 0, day=SINCE))
+    check("one begun at `since` is in the range",
+          _printed(_ran(store.command())[1])["sessions"] == 3)
+    old = store.write(_named(6), "{ torn, and last written before the range")
+    os.utime(old, (early.timestamp(), early.timestamp()))
+    check("a file last written before `since` is not opened",
+          _ran(store.command())[0] == READ_ALL)
+
+    print("\nwhose transcript it is, and what is counted once:")
+    store = fresh()
+    sibling = store.root.parent / "project-other"
+    store.write(_named(1), *_session_a())
+    store.write(_named(2), *_session_b(), cwd=sibling)
+    got = _printed(_ran(store.command())[1])
+    check("⛔ a sibling checkout whose name opens on the root's is not read as the root's",
+          got["sessions"] == 1 and got["requests"] == 3, repr(got))
+    store.write(_named(3), *_session_a(), _asked("n1", 220, 30, _text("On."),
+                                                 _call("un1", "Read", file_path="g")),
+                _answered("un1", "w" * 5, 31))
+    got = _printed(_ran(store.command())[1])
+    check("⛔ a branched copy counts its new request alone and gives no per-session figure",
+          got["sessions"] == 1 and got["copies"] == 1 and got["requests"] == 4
+          and got["first_request_window"] == {"median": 100, "mean": 100, "max": 100}
+          and reader.as_block(reader.as_block(got["tool_results"])["Read"])["characters"] == 45,
+          repr(got))
+    side = {**_asked("s1", 999, 5, _call("us1", "Bash")), "isSidechain": True}
+    synthetic = _asked("s2", 11, 6, _text("API error"), model=window.SYNTHETIC)
+    under = store.write(_named(1), *_session_a(), side, synthetic).with_suffix("") / "subagents"
+    under.mkdir(parents=True)
+    (under / "agent-1.jsonl").write_text("{}\n", encoding="utf-8")
+    got = _printed(_ran(store.command())[1])
+    check("a subagent's transcript is counted unread, and its inline records and a synthetic one "
+          "are no request", got["subagent_transcripts_not_read"] == 1 and got["requests"] == 4,
+          repr(got))
+    store = fresh()
+    store.write(_named(1), _asked("a1", 100, 0), _asked("a1", 130, 0))
+    got = _printed(_ran(store.command())[1])
+    check("a request whose records disagree is one request, at its last window, and is said",
+          got["requests"] == 1 and got["requests_whose_records_disagree"] == 1
+          and got["average_window_per_request"] == 130, repr(got))
+
+    print("\nwhat could not be read:")
+    no_id, no_time, no_count = _asked("", 90, 0), _asked("x", 90, 0), _asked("x", 90, 0)
+    del no_time["timestamp"]
+    reader.as_block(no_count["message"])["usage"] = {"input_tokens": MARK}
+    shapes: list[tuple[str, Callable[[_Store], object]]] = [
+        (TORN, lambda one: one.write(_named(9), *_session_b(), '{"type":"assist')),
+        (NOT_TEXT, lambda one: one.write(_named(9), *_session_b()).write_bytes(b"\xff\xfe\n")),
+        (UNOPENED, lambda one: (one.write(_named(8), *_session_a()).parent
+                                / f"{_named(9)}.jsonl").symlink_to(one.root / "nowhere")),
+        (NO_ID, lambda one: one.write(_named(9), *_session_b(), no_id)),
+        (NO_TIME, lambda one: one.write(_named(9), *_session_b(), no_time)),
+        (NO_COUNT, lambda one: one.write(_named(9), *_session_b(), no_count)),
+    ]
+    check("every fixed reason has a case", {why for why, _plant in shapes} == set(REASONS))
+    for why, plant in shapes:
+        store = fresh()
+        plant(store)
+        store.write(_named(8), *_session_a())
+        code, out, err = _ran(store.command())
+        got = _printed(out)
+        check(f"⛔ `{why}`: named by its identifier alone, and in no figure",
+              code == SOME_UNREAD and not err
+              and got["unread"] == [{"session": _named(9), "why": why}]
+              and got["sessions"] == 1 and got["requests"] == 3
+              and got["average_window_per_request"] == round(430 / 3, 1), f"{code} {out}")
+    check("a torn transcript of a sibling checkout is not this project's",
+          _torn_sibling(fresh()) == READ_ALL)
+
+    print("\n⛔ nothing a transcript says is printed:")
+    store = fresh()
+    prompt: reader.Block = {"type": "user", "message": {"role": "user", "content": MARK},
+                            "timestamp": (SINCE + timedelta(days=1)).isoformat()}
+    spoken: list[reader.Block] = [
+        prompt, {**_asked("m1", 100, 0, {"type": "thinking", "thinking": MARK}, _text(MARK),
+                          _call("um1", "Bash", command=MARK), model=MARK), "version": MARK},
+        _answered("um1", MARK, 1), _asked("m2", 120, 2, _call("um2", "Read", file_path=MARK)),
+        _answered("um2", MARK, 3), _asked("m3", 130, 4, _call("um3", MARK)),
+        _answered("um3", MARK, 5), _asked("m4", 130, 6, _call("um4", "mcp__" + MARK + "__do")),
+        _answered("um4", MARK, 7)]
+    marked = store.root / MARK
+    store.write(_named(1), *spoken, cwd=marked)
+    code, out, err = _ran(store.command())
+    got = _printed(out)
+    check("on success", code == READ_ALL and MARK not in out + err and "zq" not in out + err, out)
+    check("a tool, a model and a version of no known shape are counted under `other`",
+          set(reader.as_block(got["tool_results"])) == {"Bash", "Read", OTHER, MCP}
+          and OTHER in reader.as_block(got["requests_by_model"])
+          and OTHER in reader.as_texts(got["harness_versions"]), out)
+    store.write(MARK, *spoken, no_count, cwd=marked)
+    store.write(_named(2), *spoken, '{"type": "' + MARK, cwd=marked)
+    code, out, err = _ran(store.command())
+    check("on a parse failure, a bad usage value and a file named by it",
+          code == SOME_UNREAD and "zq" not in out + err
+          and {"session": UNNAMED, "why": NO_COUNT} in reader.as_blocks(_printed(out)["unread"]),
+          f"{code} {out} {err}")
+    for label, argv in (("an argument it does not take", ["read", MARK]),
+                        ("an option it does not take", ["--" + MARK]),
+                        ("a time that is none", store.command("--since", MARK)),
+                        ("a count that is none", store.command("--at-least", MARK)),
+                        ("a store that is not there", store.command("--store", "/" + MARK))):
+        code, out, err = _ran(argv)
+        check(f"on {label}, which is refused", code == REFUSED and "zq" not in out + err
+              and not out, f"{code} {out} {err}")
+    real = window.window_of
+
+    def raises(_usage: reader.Block) -> int | str:
+        raise RuntimeError(MARK)
+
+    try:
+        setattr(window, "window_of", raises)
+        code, out, err = _ran(store.command())
+    finally:
+        setattr(window, "window_of", real)
+    check("on an exception, which prints its type's name", code == NOTHING and not out
+          and "RuntimeError" in err and "zq" not in err, f"{code} {err}")
+
+    print("\nthe answers that give no figure, or not enough:")
+    store = fresh()
+    store.write(_named(1), _asked("z1", 100, 0, day=UNTIL))
+    check("no session in the range exits 1", _ran(store.command())[0] == NOTHING)
+    store.write(_named(2), *_session_a())
+    check("fewer sessions than asked for exits 3, with the figures",
+          _ran(store.command("--at-least", "2"))[0] == TOO_FEW
+          and _printed(_ran(store.command("--at-least", "2"))[1])["sessions"] == 1
+          and _ran(store.command("--at-least", "1"))[0] == READ_ALL)
+    store.write(_named(3), "{ torn")
+    code, out, _err = _ran(store.command("--at-least", "2"))
+    check("and is answered over 4, the unread still listed",
+          code == TOO_FEW and len(reader.as_list(_printed(out)["unread"])) == 1)
+    check("a time with no zone, one later than now, and a range that is none are refused",
+          [_ran(store.command("--since", "2026-01-10T00:00:00"))[0],
+           _ran(store.command(until=NOW + timedelta(seconds=1)))[0],
+           _ran(store.command(until=SINCE))[0]] == [REFUSED] * 3)
+
+    print()
+    if failures:
+        print(f"{failures} check(s) failed.")
+        return 1
+    print("All checks held.")
+    return 0
+
+
+def _torn_sibling(store: _Store) -> int:
+    """A torn transcript whose recorded directory is a sibling's, beside one of the root's."""
+    store.write(_named(1), *_session_a())
+    store.write(_named(2), "{ torn", *_session_b(), cwd=store.root.parent / "project-other")
+    return _ran(store.command())[0]
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -28,7 +28,9 @@
   as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" read --item <the item>` prints it under
   `ask`: the criterion, the target it is read on, and the role that reads it. Where that role is
   `no role this project maps`, the ask says nothing reads it after the merge and names nothing as
-  covered. Exit 1 is the hold unread, and the ask says so rather than naming none.
+  covered. Exit 1 is the hold unread, and the ask says so rather than naming none. For one read on
+  `sessions` the ask says the item stays open after the merge, and which figure is awaited over how
+  many sessions.
 - **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
   file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
   reviewing role's `plan_run_by` record is not read again by that record.

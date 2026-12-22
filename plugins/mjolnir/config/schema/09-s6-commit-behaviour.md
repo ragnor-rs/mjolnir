@@ -218,7 +218,7 @@ reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with))
   tracker, a bracketed number in the title and never a hash on another, and legitimately absent on
   a third, where the item moves separately and neither title nor body carries a closing form.
   Where open and closed are the tracker's only record, it is withheld while the item holds a
-  criterion only a deploy target answers, by
+  criterion answered only after the merge, by
   [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge).
 - **Title and body are written in the repository's language and register (§8)** — which one
   project's split-by-audience rule makes different from its tracker's — and neither is
