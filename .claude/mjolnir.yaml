@@ -1923,7 +1923,6 @@ documents:
         - "plugins/mjolnir/skills/finish/references/branch-deletion.md"
         - "plugins/mjolnir/skills/finish/references/change-address.md"
         - "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
-        - "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
         - "plugins/mjolnir/skills/finish/references/item-move.md"
         - "plugins/mjolnir/skills/finish/references/local-checks.md"
         - "plugins/mjolnir/skills/finish/references/merge-ask.md"
@@ -1955,11 +1954,6 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
       may_name: []
-      derived_from: ["plugins/mjolnir/config/schema.md"]
-    - document: "plugins/mjolnir/skills/finish/references/first-pass-reply.md"
-      may_name:
-        - "plugins/mjolnir/config/schema/03-the-loop.md"
-        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/item-move.md"
       may_name:
@@ -2467,7 +2461,6 @@ documents:
         - "plugins/mjolnir/skills/start/references/claim-refused.md"
         - "plugins/mjolnir/skills/start/references/decide-stop.md"
         - "plugins/mjolnir/skills/start/references/env-report.md"
-        - "plugins/mjolnir/skills/start/references/grouping-base.md"
         - "plugins/mjolnir/skills/start/references/grouping-run.md"
         - "plugins/mjolnir/skills/start/references/held-reading.md"
         - "plugins/mjolnir/skills/start/references/ingestion-finding.md"
@@ -2496,9 +2489,6 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/env-report.md"
       may_name: []
-      derived_from: ["plugins/mjolnir/config/schema.md"]
-    - document: "plugins/mjolnir/skills/start/references/grouping-base.md"
-      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/grouping-run.md"
       may_name:

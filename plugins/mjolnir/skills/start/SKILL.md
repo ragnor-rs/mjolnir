@@ -26,6 +26,9 @@ review and races.
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
+⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
+reference the current step names, before the next step: the harness puts back only its start.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
@@ -33,10 +36,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness b
 ```
 
 ⛔ In the same request as the reader, each a call of its own: `boundary.py env` and
-`qa_batch.py decide` below, and the reference of step 2 the invocation already selects,
-`nothing-named.md` or `grouping-run.md`. None is acted on before the reader's `unavailable` list is
-read
+`qa_batch.py decide` below, and the references the invocation already selects, read whole. Those are
+[`references/grouping-run.md`](references/grouping-run.md) where it names a grouping value, and
+[`references/nothing-named.md`](references/nothing-named.md) with
+[`references/claim-refused.md`](references/claim-refused.md) where it names neither an item nor one:
+an item this role picks is asked the second one's pre-filter. None is acted on before the reader's
+`unavailable` list is read
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+Steps 2 and 4 say when each reference applies.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -95,7 +102,7 @@ grouping value rather than an item: the set it runs as is there.
 states the cases and the question, cited and not restated.
 
 ⛔ Read [`references/nothing-named.md`](references/nothing-named.md) when nothing is named on the
-invocation.
+invocation, and step 1 did not read it or the window was compacted since.
 
 ⛔ Once the item is known, `port.py`, its `read_item` and its `read_comments` go in one request, each
 a call of its own. An operation the tracker lacks answers with its stated fallback, so none of them
@@ -239,13 +246,16 @@ push *created* it, reads the item again, cuts the tree, and gives back whatever 
 any of that fails. The ordering of those steps is the rule: a role doing most of them by hand has a
 claim that races and a refusal that leaves a branch behind for every later pass to read as taken.
 
-⛔ Read [`references/grouping-base.md`](references/grouping-base.md) when the item carries a value
-for a grouping the project plans in, before the command is run: what it is handed is there.
+⛔ **The base is the carrier's to derive, and this role hands it the item's grouping value rather
+than a branch.** Where the item carries a value for a grouping the project plans in, it goes over as
+`--grouping-value`, quoted, with `--grouping` naming which where the project carries several; the
+carrier composes the branch through the same reading `grouping_ref_exists` confirmed, and a grouping
+stating no `ref_prefix` leaves the remote's default.
+[`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item) states the rule;
+`--integration` is never passed to stand in for it.
+
 ⛔ Read [`references/assignee-map.md`](references/assignee-map.md) when the project carries a
 role-to-person map, before the command is run: which role `--assign-role` names is there.
-
-Where both conditions hold, the two are read in one request
-([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
@@ -261,7 +271,8 @@ The success line names the branch the claim was cut from, and the reply carries 
   mid-task.
 - ⛔ Read [`references/claim-refused.md`](references/claim-refused.md) when the take is refused,
   when a pre-filter is asked before it, or when the reply needs the branch name before the claim
-  exists: what each refusal means for an auto-picked item and a named one is there.
+  exists, and step 1 did not read it or the window was compacted since: what each refusal means for
+  an auto-picked item and a named one is there.
 
 **The assignee is written beside the claim and is not part of it.** ⛔ **The same command writes
 it, through `assign`, once the claim is taken** — this role composes no write of its own, so no

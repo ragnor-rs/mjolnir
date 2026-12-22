@@ -463,6 +463,27 @@ the next start after it lands is admitted
 
 Looked up at: https://sre.google/workbook/error-budget-policy/
 
+## Reads that do not depend on each other are named together and asked for in one request
+
+issue 863: a reference known to apply is read in the same request as the command the role already
+runs
+
+Looked up at:
+https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+## Two versions of an agent instruction are compared over several runs of each, never one
+
+issue 863: five headless runs for each case and arm, both arms measured the same way
+
+Looked up at: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+
+## A compaction brings back only a skill's first 5,000 tokens, so long text stays out of its body
+
+issue 863: finish and review keep their long references as files read with step 1's command, and
+each of the four bodies says near its top to read it again after a compaction
+
+Looked up at: https://code.claude.com/docs/en/skills
+
 ## A document form with readers grows by an optional field before a new listed value
 
 issue 888: a built-check finding marks a bullet read only after landing with read_on; its three

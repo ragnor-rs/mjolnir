@@ -37,6 +37,9 @@ and where the pass stops.
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
+⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
+reference the current step names, before the next step: the harness puts back only its start.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
