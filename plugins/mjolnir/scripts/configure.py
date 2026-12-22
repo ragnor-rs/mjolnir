@@ -7686,11 +7686,9 @@ def self_test() -> int:
           f"{[each['key'] for each in proposed_narrowed['to_ask']][:8]!r}")
     # § 11, issue 850: a new project with no sibling is offered the default
     # store in the clone, never a directory the system empties on a reboot.
-    # ⚠️ The project is a repository, as one adopting the toolkit is: the default
+    # The lone project is a repository, as one adopting the toolkit is: the default
     # store resolves only under a clone's common git directory.
-    cloned_project = _a_tree({"a-file": "a line\n"})
-    subprocess.run(["git", "-C", cloned_project, "init", "-q"], capture_output=True, check=True)
-    proposed_store = propose(cloned_project, {"context": {"artifacts": {"carrier": "file"}}},
+    proposed_store = propose(lone_project, {"context": {"artifacts": {"carrier": "file"}}},
                              search_root=empty_dir)
     store_block = config.as_block(config.as_block(
         proposed_store["proposal"].get("context")).get("artifacts"))
@@ -7722,7 +7720,8 @@ def self_test() -> int:
           f"asked {dir_question!r}")
     # Its red side: a project in no repository has no default store, so the
     # directory is owed, with the reader's own refusal as the reason.
-    loose_store = propose(lone_project, {"context": {"artifacts": {"carrier": "file"}}},
+    loose_store = propose(_a_tree({"a-file": "a line\n"}),
+                          {"context": {"artifacts": {"carrier": "file"}}},
                           search_root=empty_dir)
     loose_question = next((each for each in loose_store["to_ask"]
                            if each["key"] == config.ARTIFACTS_DIR), None)
