@@ -77,7 +77,8 @@ import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
     from config import (  # noqa: E402
-        Config, as_block, as_blocks, as_list, as_text, as_texts, as_value, parse_trigger,
+        Config, ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value,
+        parse_trigger,
     )
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
@@ -87,8 +88,10 @@ except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is d
         sys.exit(0)
     raise
 # After the reader, which it imports, so a reader that cannot load still exits as above.
+import documents  # noqa: E402 -- what an unread rules file is raised as
 import land  # noqa: E402 -- the finishing role's merge command, and its one grammar
 import open_change  # noqa: E402 -- the finishing role's open command, and its own suite
+import rules_files  # noqa: E402 -- § 38's one reading of a rules file and of its split
 import try_it  # noqa: E402 -- § 53's run marker and target, never a second reading of either
 
 # --- the shapes a guard reads and the readers it is handed -----------------
@@ -453,8 +456,8 @@ BODY_EDITED = "edited"
 # any other event at the same head -- a push -- is not a reading of the body.
 CHANGE_EVENTS = ("pull_request", "pull_request_target")
 # ⛔ What the gate's reads share, in seconds, beside the done checks' reads: the guard's
-# carrier timeout holds HOST_TIMEOUT x MERGE_READS + GATE_BUDGET, which `--self-test`
-# asserts, since a hook killed at its limit lets the merge through unheld.
+# carrier timeout holds HOST_TIMEOUT x MERGE_READS + GATE_BUDGET and the budget § 38's
+# reading of a split shares, which `--self-test` asserts, since a hook killed at its limit lets the merge through unheld.
 GATE_BUDGET = 10
 # The largest page the run listing asks for; a full page is read as unread, never whole.
 GATE_PAGE = 100
@@ -2798,7 +2801,14 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
             f"reads its body holds it could not be established: {unread}. ⛔ Refused rather "
             f"than allowed: a merge is not undone ({GATE_CITATION})."
         )
-    held = [*held, *gated]
+    split, unread = split_unheld(config, slug, base, head)
+    if unread:
+        return _deny(
+            f"This command merges {slug}#{number}, and whether it carries over every line of a "
+            f"rules file it splits could not be established: {unread}. ⛔ Refused rather than "
+            f"allowed: a merge is not undone ({rules_files.CITATION})."
+        )
+    held = [*held, *gated, *split]
     if held:
         # ⛔ Every one named, the run first: a change failing two checks hears about both.
         return _deny("\n\n".join(held))
@@ -3278,7 +3288,27 @@ def done_held(config: Reading, change: str, head: str, *,
     gated, unread = gate_unread(config, slug, number, actual, host=host, acting=ASKS)
     if unread:
         return [], unread
-    return [*held, *found, *gated], None
+    split, unread = split_unheld(config, slug, base, actual)
+    if unread:
+        return [], unread
+    return [*held, *found, *gated, *split], None
+
+
+def split_unheld(config: Reading, slug: str, base: str, head: str) -> tuple[list[str], str | None]:
+    """Why § 38 holds a change over the text of a rules file it splits, or why that is unread.
+
+    ⛔ Read at the root whose repository the change is in, and nothing where no root is: a
+    project states nothing about another's rules files. A change touching no rules file is
+    answered from the clone, with no host and no network call.
+    """
+    for view in _views(config):
+        try:
+            if str(view.get("host.repo") or "").lower() != slug.lower():
+                continue
+            return rules_files.landing_reason(view.code_root, base, head, view), None
+        except (documents.Unreadable, ConfigError) as error:
+            return [], str(error)
+    return [], None
 
 
 # A sentence putting the merge ask in one question with a person-answered done
@@ -7689,8 +7719,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         allowed = _registered_timeout(GUARD_EVENT)
         check("and every read it may make fits inside the carrier's own timeout",
               isinstance(allowed, (int, float))
-              and HOST_TIMEOUT * MERGE_READS + GATE_BUDGET < allowed,
-              f"{HOST_TIMEOUT} x {MERGE_READS} + {GATE_BUDGET}, {allowed}")
+              and HOST_TIMEOUT * MERGE_READS + GATE_BUDGET + rules_files.LANDING_BUDGET < allowed,
+              f"{HOST_TIMEOUT} x {MERGE_READS} + {GATE_BUDGET} + {rules_files.LANDING_BUDGET}, "
+              f"{allowed}")
         check("a record that could not be read is refused, not read as absent",
               denied(guard_answer(_call(_land_call()), config=config, now=1000.0,
                                   store=fresh("merge"), host=_a_host(code=1))))
@@ -8225,9 +8256,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for shape in ("queued", "green", "red", "stale"):
             check(f"a workflow whose triggers do not name `edited` holds nothing ({shape})",
                   gate_merge(unedited, shape) == {})
+        # ⚠️ The project's root is no clone of that repository, and § 38's reading of one is held
+        # by its own cases below, so it is stood in for here.
+        read_split = rules_files.landing_reason
+
+        def no_split(_root: str | Path, _base: str, _head: str, _config: Config) -> list[str]:
+            return []
+
+        setattr(rules_files, "landing_reason", no_split)
+        try:
+            through_reader = (gate_merge(loaded_gate, "queued"), gate_merge(loaded_gate, "green"))
+        finally:
+            setattr(rules_files, "landing_reason", read_split)
         check("⛔ through the shared reader, a host-only entry naming `edited` holds the merge",
-              denied(gate_merge(loaded_gate, "queued"))
-              and gate_merge(loaded_gate, "green") == {})
+              denied(through_reader[0]) and through_reader[1] == {})
         check("⛔ an `edited` comment is not the change's body: a comment event's entry holds "
               "nothing",
               gate_merge(gate_listing("created, edited", event="issue_comment"), "none") == {})
@@ -8269,6 +8311,50 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   gate_unread_reason is None
                   and (bool(gate_ask) and all(one.startswith(ASKS) for one in gate_ask)
                        if withdrawn else gate_ask == []), f"{gate_ask}")
+
+        out.append("")
+        out.append("A split of a rules file that lost text holds the merge (§ 38, issue 857):")
+        clone = rules_files._Project(str(fresh("split")), "clone")  # noqa: SLF001 -- its fixture
+        rules_files._configured(clone.root, 900)  # noqa: SLF001
+        stated_at = Path(clone.root, ".claude", "mjolnir.yaml")
+        stated_at.write_text(stated_at.read_text(encoding="utf-8").replace(
+            "OWNER/REPO", "an-owner/a-repository"), encoding="utf-8")
+        unsplit = rules_files.OLD
+        clone.commit({"CLAUDE.md": unsplit, "docs/runbook.md": "# Runbook\n"})
+        clone.push("a-base/ref")
+        clone.git("fetch", "-q", "origin")
+        whole = rules_files._split_of(unsplit)  # noqa: SLF001
+        kept_head = clone.commit(whole, "kept")
+        clone.git("checkout", "-q", "main")
+        lost_head = clone.commit({**whole, "docs/build.md": str(whole["docs/build.md"]).replace(
+            "It is quick.", "")}, "lost")
+        clone.git("checkout", "-q", "main")
+        plain_head = clone.commit({"src/a.py": "a = 1\n"}, "plain")
+        import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+        split_project = reader.load(clone.root)
+
+        def split_merge(head: str) -> Block:
+            return guard_answer(
+                _call(_land_call()), config=split_project, now=1000.0, store=fresh("split-store"),
+                host=_a_host(head=head, comments=[record_body(
+                    MERGE_QUESTION, "yes", "a-person", "2026-01-01T00:00:00Z", head, APPROVED)]))
+
+        answered = split_merge(lost_head)
+        check("⛔ an approved merge whose split lost a sentence is denied, naming it",
+              denied(answered) and "It is quick." in reason(answered), reason(answered)[:400])
+        check("an approved merge whose split carried everything goes ahead",
+              split_merge(kept_head) == {}, repr(split_merge(kept_head))[:400])
+        split_ask = done_held(split_project, ask_change, lost_head, host=_a_host(head=lost_head))
+        check("⛔ and the merge ask on the lossy one is withdrawn, naming the same sentence",
+              split_ask[1] is None and any("It is quick." in one for one in split_ask[0]),
+              repr(split_ask)[:400])
+        clone.git("remote", "set-url", "origin", str(Path(clone.root).parent / "gone.git"))
+        check("⛔ a split whose base cannot be fetched is denied as unread",
+              denied(answered := split_merge(kept_head))
+              and "could not be established" in reason(answered), reason(answered)[:400])
+        check("a change touching no rules file reads the clone alone, with no fetch to fail",
+              split_merge(plain_head) == {}, repr(split_merge(plain_head))[:400])
 
         def done_record(question: str, verdict: str, head: str) -> tuple[str, int]:
             return write_record("an-owner/a-repository#7", question, "it works", "a-person",
