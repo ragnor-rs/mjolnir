@@ -32,16 +32,22 @@ levels:
 An agent's row is its level wherever the project states nothing for it, read by the carrier and
 passed as its dispatch's arguments, so a row below the session's family is the toolkit's stated
 lowering and one above it asks the go stated under *What a role does with its level*. The rows
-follow the work each agent does. A critic's judgement is what a change is held to, and Opus at
-`medium` was the best-measured gate. The test writer's tests are what the implementation is judged
-against, so it is placed like composing work. The planner composes the implementation plan every
-later leg is built to and reviewed against
-([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), so it is
-placed like composing work too; a project whose measurement says otherwise for its executor states
-an entry. The researcher and the web reader read and report
-for a role that writes at its own level, which puts them on `sonnet` at `medium`. Setup writes the
-five rows out into the configuration it proposes, each half a value, so a reader of the file sees
-each agent's level, a lowering included, and never an absence.
+follow the work each agent does, read against what the model maker's guidance gives each family and
+effort for. A critic's judgement is what a change is held to, which puts it on `opus`. It is
+dispatched again for each reading of a change, so it runs at `medium`, the effort that guidance
+starts the family at, and a project that measures a gain worth a higher effort's cost states an
+entry. The test writer's tests are what the implementation is judged against, so it is placed like
+composing work. The planner composes the implementation plan every later leg is built to and
+reviewed against
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)), so it is placed
+like composing work too; a project whose measurement says otherwise for its executor states an
+entry. The researcher and the web reader each answer a question their brief bounds, and report to a
+role that writes at its own level. That is the well-scoped agent work the guidance gives `sonnet`,
+at the effort it starts that family at, which puts them on `sonnet` at `medium`. The readings behind
+each row are in
+[the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+Setup writes the five rows out into the configuration it proposes, each half a value, so a reader of
+the file sees each agent's level, a lowering included, and never an absence.
 
 An entry of `stated` names one role by its key or one agent by its name, and states a `model`, an
 `effort` or both. A role's key is the one its skill declares under *What this carrier is*, or one
@@ -79,9 +85,10 @@ role, one agent or one part of a role stated twice.
 
 ⛔ **This surface and its defaults carry no model's full name and no version.** A name pinned here
 becomes the second-best model the day a better one ships, with nothing to report it. The default
-names a family by its alias, `opus`, which follows that family's newest model. The carrier reads a
-model's family as the family word its name contains, and ranks families through an order, strongest
-first.
+names a family by its alias, `opus`. The harness gives an alias a model of that family and moves it
+as newer ones ship, except that a dispatch from a session already on the family runs on the
+session's own version. The carrier reads a model's family as the family word its name contains, and
+ranks families through an order, strongest first.
 
 | the session's model, against a family alias such as `opus` | what it reads |
 |---|---|
@@ -100,9 +107,11 @@ name.
 The default is `opus` at `high` because an item body is work where verification matters and edge
 cases are likely, which is what the model maker's guidance gives `high` for, and is not an agent
 session that runs for hours, which is what it gives the top family for. Its guidance starts most
-work on Opus and moves to the top family only where Opus at `xhigh` or `max` still falls short, and
-calibrates effort per model, so a level read off one family's guidance says nothing of another's. A
-project that wants more states it. The readings behind the default, and their date, are
+work on Opus and moves to the top family only where Opus at `xhigh` or `max` still falls short. It
+starts Opus at `medium` and takes a higher effort where the gain is worth the cost, which it is for
+a text every later leg pays for. It calibrates effort per model, so a level read off one model's
+guidance says nothing of another's, a newer model of the same family included. A project that wants
+more states it. The readings behind the default, and their date, are
 [the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### What applies a level, place by place

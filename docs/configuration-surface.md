@@ -5099,7 +5099,7 @@ rejected the open change in one line. The rule they gave reached no later item. 
 
 **No role stated the model or the reasoning effort it ran at, so an item's body or a specification
 was composed at whatever the session happened to be on** (#622). Claude Code's default effort is
-`medium` on each of its current model families, read on 2026-12-15, one level under the `high` the
+`medium` on each of its current model families, read on 2026-12-22, one level under the `high` the
 model maker gives work where verification matters, and nothing downstream can tell what a body was
 composed at. The rule is
 [`schema.md § 57`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at).
@@ -5143,25 +5143,51 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   harness tells the session it runs on, which the role hands over.
 - **The default is `opus` at `high`**, at
   [`schema.md § 57 → The keys`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with).
-  The person ruled it on 2026-12-15 (#663), on these readings of the same day:
+  The person ruled it on 2026-12-15 (#663). It rests on these readings of 2026-12-22, each of a page
+  that covers Opus 5.6 and Sonnet 5.6, the models the `opus` and `sonnet` aliases give on the
+  Anthropic API:
   - [Choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model):
-    "Most workloads start with Claude Opus 5.5". Move to the top family only "if your evals at
+    "Most workloads start with Claude Opus 5.6." Move to the top family only "If your evals at
     `xhigh` or `max` effort still fall short on demanding reasoning or long-horizon agentic work".
-    That page gives the top family for "agent sessions that run for hours, multistep deep research,
-    analysis carried through to a finished document", and says "tuning effort is often a better
-    lever than switching models".
-  - [Model configuration](https://code.claude.com/docs/en/model-config): `high` is for "work where
-    verification matters or edge cases are likely", and `xhigh` is "deeper reasoning at higher
-    token spend". `max` "is prone to overthinking". "The effort scale is calibrated per model". On
-    some plans and seat tiers the top family "can bill to usage credits instead of drawing on your
+    That page gives the top family for "Agent sessions that run for hours, multistep deep research,
+    analysis carried through to a finished document, spreadsheet, or deck", and says "Tuning effort
+    often works better than switching models."
+  - [Effort](https://platform.claude.com/docs/en/build-with-claude/effort): for Opus 5.6 and for
+    Sonnet 5.6, "Start with `medium`, the default." For Opus 5.6, "Use a higher level where the gain
+    in quality is worth the cost." For each, "Retest your effort level", since a level does not
+    produce the same amount of thinking as on the model before it.
+  - [Model configuration](https://code.claude.com/docs/en/model-config): `high` is for "Work where
+    verification matters or edge cases are likely", and `xhigh` is "Deeper reasoning at higher token
+    spend". `max` "is prone to overthinking". "The effort scale is calibrated per model". Depending
+    on plan and seat tier, the top family "can bill to usage credits instead of drawing on your
     plan's included limits".
   - [Pricing](https://platform.claude.com/docs/en/about-claude/pricing): per million input and
-    output tokens, Fable 5.2 costs $8 and $40, Opus 5.5 $4 and $20, and Sonnet 5.5 $2 and $10.
-    Price follows the carrier's family order.
+    output tokens, Fable 5.2 costs $8 and $40, Opus 5.6 $4 and $20, Sonnet 5.6 $2 and $10, and Haiku
+    5.5 $0.10 and $0.50 for a prompt of up to 100,000 tokens. Price follows the carrier's family
+    order.
 
   An item body is work where verification matters and edge cases are likely, and is not an agent
-  session that runs for hours. `opus` is a family alias, so it follows that family's newest model
-  and names no version.
+  session that runs for hours. Every later leg reads it, so `high` over the family's `medium` start
+  is worth its cost there. `opus` is a family alias and names no version: the harness moves it as
+  newer models of the family ship. A dispatch from a session already on that family runs on the
+  session's own version instead ([Subagents](https://code.claude.com/docs/en/sub-agents),
+  2026-12-22).
+- **Each agent row rests on the same pages, read on 2026-12-22.** #794 set the rows of the critic,
+  the researcher, the test writer and the web reader, and #795 the planner's.
+
+  | agent | level | what the pages say |
+  |---|---|---|
+  | `critic` | `opus`, `medium` | Choosing a model starts "Applications where accuracy outweighs cost considerations" on Opus 5.6, and Effort starts that model at `medium`. A critic is dispatched again for each reading of a change, and [a finding counts only where it was reproduced](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced), so a higher level waits on a measured gain. Model configuration's `high`, "Work where verification matters", is the one reading that argues for more |
+  | `planner` | `opus`, `high` | Model configuration's `opusplan` alias plans on `opus`, "for complex reasoning and architecture decisions". Effort gives `high` for "Complex reasoning, difficult coding problems, agentic tasks". Every later leg is built to the plan |
+  | `researcher` | `sonnet`, `medium` | Choosing a model gives Sonnet 5.6 for "Speed and capability for well-scoped coding, agent, and enterprise workloads", and a brief is one slice. Effort starts Sonnet 5.6 at `medium`; at `low` it "checks its work less" |
+  | `test-writer` | `opus`, `high` | Model configuration's `high` is for work where "edge cases are likely", which is what a test of one criterion looks for. Choosing a model starts "Tasks requiring nuanced understanding" on Opus 5.6. No page names writing a test from a criterion |
+  | `web-reader` | `sonnet`, `medium` | As the researcher. [Prompting Claude Sonnet 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6): it "sometimes makes many search and fetch calls to answer one question", which a lower effort limits, and can "stop searching too early" where an answer is hard to find, which a higher one helps. A deeper round raises the effort one step, by [`§ 47`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected) |
+
+  Haiku 5.5 is not taken for the two `sonnet` rows, though Choosing a model lists "subagent tasks"
+  for it at a far lower price. Model configuration gives `haiku` for "simple tasks", and Effort has
+  it run at `high` for "knowledge work, longer agent tasks, and strict instruction following", which
+  the web reader's rule on what a query may carry is. On most providers other than the Anthropic API
+  the alias still gives Haiku 4.5, which takes no effort level.
 - **`strongest` is a family order and not an alias**, at
   [`schema.md § 57 → A model is named by its family`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-model-is-named-by-its-family-and-what-strongest-reads).
   The harness's one alias that tracks releases is `best`, documented as "the same model as
@@ -5182,15 +5208,17 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   of models in that build.
 - **Implement's edits coded on Sonnet against Opus, measured** (#796), on 2026-12-21, Claude Code
   2.1.326. Each of #771, #772 and #794 was coded twice in a detached tree at the parent of its
-  landing commit, from the implementation plan kept for it in the research store and its body:
-  once by `claude -p --model sonnet --effort medium`, once by `--model opus --effort medium`. Each
-  arm ran the 75 commands `host.checks` mirrors in its tree. A check red there and green at the
-  base was a CI red, and its output went back to the same session. Then one headless reviewer on
-  Opus at `medium`, the same for both arms and holding only `Read`, `Grep` and `Glob`, listed
-  findings with a probe each. A finding counted only where its probe reproduced it (§ 45), and the
-  counted findings went back to the session. That loop ran until a review counted none, at most
-  three passes. Tokens are the coding session's, summed from the harness's usage report: total
-  with cache reads, output alone, and the price the report computes at API rates.
+  landing commit, from the implementation plan kept for it in the research store and its body: once
+  by `claude -p --model sonnet --effort medium`, once by `--model opus --effort medium`. That build
+  is older than the 2.1.354 Model configuration asks for with Opus 5.6 and Sonnet 5.6, so the arms
+  ran the models the two aliases gave before those. Each arm ran the 75 commands `host.checks`
+  mirrors in its tree. A check red there and green at the base was a CI red, and its output went
+  back to the same session. Then one headless reviewer on Opus at `medium`, the same for both arms
+  and holding only `Read`, `Grep` and `Glob`, listed findings with a probe each. A finding counted
+  only where its probe reproduced it (§ 45), and the counted findings went back to the session. That
+  loop ran until a review counted none, at most three passes. Tokens are the coding session's,
+  summed from the harness's usage report: total with cache reads, output alone, and the price the
+  report computes at API rates.
 
   | item | model, effort | findings reproduced | CI reds | review passes | tokens total / output | at API rates |
   |---|---|---|---|---|---|---|
@@ -5211,11 +5239,12 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   established: four of the 75 checks need an open pull request and read red at every base, so a
   red in those was invisible; the reviewer was one headless reader rather than the reviewing
   role's dispatched critic; and three items are too few to separate the models on any one count.
-- **Not measured:** a dispatch's effort as the agent ran it; a body drafted at `opus` and `high`
-  against one drafted on the top family; the question before a dispatch on a higher family put in
-  a live session, and an answer handed back across its later dispatches; and anything on claude.ai
-  or Cowork. The
-  carrier's suite holds each case against planted configurations and transcripts, at
+- **Not measured:** a dispatch's effort as the agent ran it; several effort levels against each
+  other on Opus 5.6 or Sonnet 5.6 for any of the six defaults, which the effort page asks each user
+  to test; a body drafted at `opus` and `high` against one drafted on the top family; the question
+  before a dispatch on a higher family put in a live session, and an answer handed back across its
+  later dispatches; and anything on claude.ai or Cowork. The carrier's suite holds each case against
+  planted configurations and transcripts, at
   [`schema.md § 57 → The carrier`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-the-levels-carrier-holds).
 
 ## The branch model, measured
