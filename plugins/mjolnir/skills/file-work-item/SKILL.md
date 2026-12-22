@@ -74,11 +74,12 @@ from an option is not one, and the port refuses the create without it. Every que
 then quotes those words in its text, in quotation marks, and section 5 passes them. Where there are
 none, this role is not entered and the work is done under that item.
 
-`file` closing their prompt, and a typed yes to a reply that asked one question alone, whether to
-file named work, are such words too, by the same section. ⛔ **Each files only the work described
-beside it, or named in the question it answers**, and never other work this session found: no script
-compares the two, so this role does. Each is spent once the person types again, so what this role
-has to ask on one goes through the question tool, never into a reply that ends the turn.
+A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
+and so are `file` closing their prompt and a typed yes to a reply that asked one question alone,
+whether to file named work. ⛔ **The last two file only the work described beside them, or named in
+the question they answer**, and never other work this session found: no script compares the two, so
+this role does. Each is spent once the person types again, so what this role has to ask on one goes
+through the question tool, never into a reply that ends the turn.
 
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.

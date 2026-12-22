@@ -101,13 +101,15 @@ class Typed:
     """One prompt the person typed: its words, and the slash command it is, where it is one.
 
     `reply` is the reply standing straight before it, empty where anything stands between or the
-    prompt was queued. `at_rest` is false for a prompt typed while a turn ran.
+    prompt was queued. `at_rest` is false for a prompt taken into the turn it was typed in: one the
+    harness kept until that turn ended opens a turn of its own, so it is at rest and only `queued`.
     """
 
     text: str
     command: str = ""
     reply: str = ""
     at_rest: bool = True
+    queued: bool = False
 
 
 def _text(value: object) -> str:
@@ -182,6 +184,7 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
             replied = _replied(record, replied)
             continue
         reply, at_rest = "", True
+        waited = record.get("promptSource") == "queued"
         if record.get("type") == "attachment":
             queued = _block(record.get("attachment"))
             if queued.get("type") != "queued_command":
@@ -189,9 +192,9 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
             replied = []
             if queued.get("commandMode") != "prompt" or _origin(queued) != _HUMAN:
                 continue
-            said, at_rest = _said(queued.get("prompt")), False
+            said, at_rest, waited = _said(queued.get("prompt")), False, True
         elif record.get("type") == "user":
-            if record.get("promptSource") != "queued":
+            if not waited:
                 reply = "\n".join(replied)
             replied = []
             if not _is_typed(record, marked):
@@ -204,10 +207,11 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
         if name:
             args = _COMMAND_ARGS.search(said)
             found.append(Typed(f"/{name.group(1)} {args.group(1) if args else ''}".strip(),
-                               name.group(1), at_rest=at_rest))
+                               name.group(1), at_rest=at_rest, queued=waited))
             continue
         own = _PASTED.sub("\n", said)
-        found.append(Typed(own if own.strip() else said, reply=reply, at_rest=at_rest))
+        found.append(Typed(own if own.strip() else said, reply=reply, at_rest=at_rest,
+                           queued=waited))
     return found
 
 
@@ -292,12 +296,13 @@ _SENTENCE = re.compile(r"[^.!?\n]+(?:[.!?](?!\s|$)[^.!?\n]*)*[.!?]*")
 
 # --- a request naming a project's noun with no article, and a bare `file` ---
 #
-# ⛔ Each is read by what may stand before it, whole, never by a list of what may not: `file` is a
-# noun as often as a verb, so *read the file*, *the hook told you to file* and *the tool should just
-# file* are refused with none of them listed.
+# ⛔ Each is read by what may stand before it, whole: `file` is a noun as often as a verb, so *read
+# the file*, *the hook told you to file* and *the tool should just file* are refused, unlisted.
 
 # `then` breaks no clause here: *why did you then file* is one question.
 _HEAD_CLAUSE = re.compile(r"[,;—–]|\s-\s|\b(?:but|so)\b", re.IGNORECASE)
+# ⚠️ A comma breaks none before a bare `file`: *name, size, file* is a list.
+_BARE_CLAUSE = re.compile(r"[;—–]|\s-\s|\b(?:but|so)\b", re.IGNORECASE)
 _LEAD = (r"(?:(?:ok(?:ay)?|yes|yep|yeah|right|well|also|and|now|then|so|just|please|"
          r"go\s+ahead\s+and|let['’]?s)\b\W*)*")
 _WILL_YOU = r"(?:can|could|will|would)\s+you\s+(?:(?:please|just|also|now)\s+)*"
@@ -308,41 +313,53 @@ _TOLD_YOU = re.compile(
     r"(?:told|asked|want(?:ed)?|need(?:ed)?|(?:would\s+)?like)\s+you\s+to\s+"
     r"(?:(?:please|just|also)\s+)*$", re.IGNORECASE)
 _A_QUESTION_WORD = re.compile(r"^\W*(?:why|did|who|how|whether|should)\b", re.IGNORECASE)
-_NO_NAME = (r"(?:an?|the|in|into|on|onto|for|of|from|at|with|under|by|to|as|about|and|or|but|nor|if|"
-            r"than|that|this|these|those|it|them|existing|old|last|next|same|current|other|my|your|"
-            r"our|their|no|any|every|each|all|both|which|what|open|closed)")
+_AND_BEFORE = re.compile(r"\band\s+$", re.IGNORECASE)
+_NO_NAME = (r"(?:an?|the|in|into|on|onto|for|of|from|at|with|under|by|to|as|about|and|or|but|nor|"
+            r"if|than|that|this|these|those|it|them|existing|old|last|latest|previous|first|second|"
+            r"next|same|current|other|my|your|our|their|no|any|every|each|all|both|which|what|"
+            r"open|closed)")
 _NAME = rf"(?!{_NO_NAME}\b)[\w'’-]+"
+_NAMES = rf"{_NAME}\s+(?:{_NAME}\s+)?"
+# A tracker by its own name, or a word only a tracker's item carries. ⚠️ Beside `create`, a card, a
+# task or an item is a thing on the project's own screen unless one of these stands before it.
+_TRACKER = (r"(?:jira|github|gitlab|linear|trello|asana|youtrack|redmine|bugzilla|azure|clickup|"
+            r"shortcut|tracker|backlog|upstream|follow[- ]?up|work)")
 # *file upload bug* is a bug in the file upload as readily as a request, so it is none.
-_OF_A_FILE = (r"(?:uploads?|downloads?|systems?|sizes?|formats?|paths?|names?|types?|handling|handlers?|"
-              r"parsers?|parsing|readers?|writers?|locks?|locking|permissions?|imports?|exports?|"
-              r"pickers?|encoding)")
-_NAMED_NOUN = re.compile(rf"\b(?:file\s+(?!{_OF_A_FILE}\b)|(?:create|open|raise)\s+)"
-                         rf"{_NAME}\s+(?:{_NAME}\s+)?{_WORK}{_ENDS}", re.IGNORECASE)
-_BARE_FILE = re.compile(r"(?<![\w./\\-])file(?:\s*,?\s*(?:please|now|too|already))*\s*[.!?]*\s*$",
-                        re.IGNORECASE)
-# What a line may not end on for a `file` alone on the next one to be a sentence of its own.
-_UNFINISHED = re.compile(r"\b(?:to|you|we|i|they|and|or|only|just)\s*$|:\s*$", re.IGNORECASE)
+_OF_A_FILE = (r"(?:uploads?|downloads?|systems?|sizes?|formats?|paths?|names?|types?|handles?|"
+              r"handlers?|parsers?|readers?|writers?|locks?|imports?|exports?|pickers?|managers?|"
+              r"previews?|syncs?|transfers?|viewers?|browsers?|explorers?|dialogs?|inputs?|"
+              r"selectors?|storage|extensions?|headers?|descriptors?|contents?|lists?|trees?|"
+              r"watchers?|servers?|shares?|access|cop(?:y|ies)|\w+(?:ing|ion|ment)s?)")
+# A noun a verb follows is the subject of a statement: *open github issues are piling up*.
+_NOT_A_SUBJECT = r"(?!\s+(?:is|are|was|were|has|have|had|keeps?|still)\b)"
+_ONE_OF = r"(?:work\s+item|issue|bug|ticket|defect)"
+_NAMED_NOUN = re.compile(
+    rf"\b(?:file\s+(?!{_OF_A_FILE}\b){_NAMES}{_WORK}{_NOT_A_SUBJECT}{_ENDS}"
+    rf"|(?:create|raise)\s+(?:{_NAMES}{_NAMED}|{_TRACKER}\s+{_WORK}){_NOT_A_SUBJECT}{_ENDS}"
+    # *open github issues for this release* is a list, so `open` takes one, and no more after it.
+    rf"|open\s+(?:{_NAMES}{_ONE_OF}|{_TRACKER}\s+(?:item|card|task|story))"
+    r"(?=\W*$|\s+(?:for|about|covering)\b))", re.IGNORECASE)
+_BARE_FILE = re.compile(
+    r"(?<![\w./\\-])file(?:\s*,?\s*(?:please|now|too|already))*\s*[.!?]*\s*$", re.IGNORECASE)
 
 
-def _head_of(sentence: str, at: int) -> str | None:
-    """What stands before `at` in its clause, or None where the sentence is one asking about it."""
-    before = _clause_before(sentence, at, _HEAD_CLAUSE)
+def _only_asks(sentence: str, before: str) -> bool:
+    """Whether the sentence asks about a filing rather than for one: *should we file?*"""
     if _A_QUESTION_WORD.match(sentence):
-        return None
-    if sentence.rstrip(" \"')”’").endswith("?") and not _ASKS_YOU.search(before):
-        return None
-    # `and` joins a noun to a list as readily as it opens an instruction, so it opens one only
-    # where nothing but lead words stands before it in the sentence.
-    if re.search(r"\band\b", before, re.IGNORECASE):
-        return sentence[:at]
-    return before
+        return True
+    return sentence.rstrip(" \"')”’").endswith("?") and not _ASKS_YOU.search(before)
 
 
 def _names_a_noun(sentence: str) -> bool:
     """Whether a sentence asks for a filing by a project's own noun: *file mjolnir bug*."""
     for found in _NAMED_NOUN.finditer(sentence):
-        before = _head_of(sentence, found.start())
-        if before is not None and _INSTRUCTS.search(before):
+        before = _clause_before(sentence, found.start(), _HEAD_CLAUSE)
+        if _only_asks(sentence, before):
+            continue
+        # *Merge the change and file mjolnir bug*: the noun after it says that `file` is a verb.
+        joined = (_AND_BEFORE.search(before)
+                  and not _NOT_ASKED.search(sentence[:found.start()]))
+        if joined or _INSTRUCTS.search(before) or _TOLD_YOU.search(before):
             return True
     return False
 
@@ -350,10 +367,15 @@ def _names_a_noun(sentence: str) -> bool:
 def _bare_request(sentence: str) -> bool:
     """Whether a sentence closes on `file` as an instruction, naming nothing to file."""
     found = _BARE_FILE.search(sentence)
-    if found is None or sentence[:found.start()].rstrip().endswith(":"):
+    if found is None or ":" in sentence[:found.start()]:
         return False
-    before = _head_of(sentence, found.start())
-    return before is not None and bool(_INSTRUCTS.search(before) or _TOLD_YOU.search(before))
+    before = _clause_before(sentence, found.start(), _BARE_CLAUSE)
+    if _AND_BEFORE.search(before):
+        # `and` joins a noun to a list as readily as it opens an instruction, so it opens one only
+        # where nothing but lead words stands before it in the sentence.
+        before = sentence[:found.start()]
+    return not _only_asks(sentence, before) and bool(
+        _INSTRUCTS.search(before) or _TOLD_YOU.search(before))
 
 
 def _clause_before(text: str, at: int, breaks: re.Pattern[str] = _CLAUSE) -> str:
@@ -403,9 +425,22 @@ _MAY_I = re.compile(
     r"(?:(?:do|would)\s+you\s+)?(?:want|like|prefer)\s+me\s+to|"
     r"(?:is\s+it\s+)?ok(?:ay)?\s+(?:if\s+i|for\s+me\s+to|to))\s+"
     r"(?:(?:now|also|just|then|please|go\s+ahead\s+and)\s+)*$", re.IGNORECASE)
+_ACTS = (r"(?:fix|close|merge|do|start|take|keep|leave|skip|open|reopen|drop|revert|push|deploy|"
+         r"release|run|add|make|create|update|change|move|finish|continue|stop|delete|remove|write|"
+         r"land|commit|review|rename|refactor|go|carry|mark|assign|link|label|also|then)")
+# ⚠️ `and` opens another act unless it joins two things filed: *the import and export bugs*.
 _ANOTHER_ACT = re.compile(
-    r"\b(?:or|then)\b|;|\band\b(?!\s+(?:the|an?|this|that|these|those|its?|their|my|your|our|both|all|"
-    r"another|other|\d+|one|two|three|four|five)\b)", re.IGNORECASE)
+    rf"\b(?:or|then)\b|;|\s/|/\s|,\s*{_ACTS}\b|\band\b(?!\s+(?:the|an?|this|that|these|those|its?|"
+    r"their|my|your|our|both|all|another|other|\d+|one|two|three|four|five)\b)"
+    rf"(?!\s+(?:(?!{_ACTS}\b)[\w'’-]+\s+){{1,2}}{_WORK}{_ENDS})", re.IGNORECASE)
+_GO_AHEAD = re.compile(r"\bgo\s+ahead\s+and\b", re.IGNORECASE)
+# ⚠️ Narrower than a person's own request, the question being a role's text: a card, a task or an
+# item counts only as a tracker's.
+_ON_TRACKER = re.compile(
+    rf"\b(?:{_NAMED}|(?:new|separate|another|{_TRACKER})\s+(?:\w+\s+)?{_WORK}|"
+    r"on\s+the\s+(?:tracker|backlog))\b", re.IGNORECASE)
+# A clause before the question that says when, and not what: *if you agree, should I file it?*
+_SAYS_WHEN = re.compile(r"^\W*(?:if|before|after|when|while|once|by|as|since\s+you)\b", re.IGNORECASE)
 # The words a filing is asked for in that say nothing of what is filed.
 _SAYS_NOTHING = re.compile(
     rf"(?:{_THEM}|{_COUNT}|{_WORK}|file|create|open|raise|log|report|submit|write|up|the|rest|as|for|"
@@ -422,6 +457,10 @@ def _a_thing(found: re.Match[str]) -> str:
     return ("the " + "x" * size)[:size] if size > 4 else "x" * size
 
 
+def _words(text: str) -> list[str]:
+    return [found.group(0) for found in re.finditer(r"[\w'’-]+", text)]
+
+
 def filing_question(reply: str) -> str:
     """The one question a reply puts, with the statement before it, where a yes to it asks for a
     filing; empty where the reply asks anything else, or several things."""
@@ -433,23 +472,30 @@ def filing_question(reply: str) -> str:
     asking = [at for at, (start, stop) in enumerate(spans)
               if masked[start:stop].rstrip().endswith("?")]
     # A question mark no sentence ends on is a question this did not separate from its neighbour.
-    if not asking or len(_MARK.findall(masked)) != len(asking):
+    if not asking or sum(1 for _ in _MARK.finditer(masked)) != len(asking):
         return ""
-    if len({_folded(masked[slice(*spans[at])]).lower() for at in asking}) != 1:
+    if len({_folded(masked[spans[at][0]:spans[at][1]]).lower() for at in asking}) != 1:
         return ""
     at = asking[-1]
     start, stop = spans[at]
     put = masked[start:stop]
-    if _ANOTHER_ACT.search(put):
+    if _ANOTHER_ACT.search(_GO_AHEAD.sub(_blank, put)):
         return ""
     for found in (*_ASKS.finditer(put), *_NAMED_NOUN.finditer(put)):
-        if not _MAY_I.search(_clause_before(put, found.start(), _HEAD_CLAUSE)):
+        before = _clause_before(put, found.start(), _HEAD_CLAUSE)
+        if not _MAY_I.search(before):
+            continue
+        filing = put[found.start():]
+        if not filing.lower().startswith("file") and not _ON_TRACKER.search(filing):
             continue
         said = at > 0 and at - 1 not in asking
         if said:
             return reply[spans[at - 1][0]:stop].strip()
-        named = [word for word in re.findall(r"[\w'’-]+", put[found.start():])
-                 if not _SAYS_NOTHING.fullmatch(word)]
+        # The work may stand in the question's own sentence: *the export drops rows, should I …*
+        beside = put[:found.start() - len(before)]
+        named = any(not _SAYS_NOTHING.fullmatch(word) for word in _words(filing))
+        if len(_words(beside)) > 2 and not _SAYS_WHEN.search(beside):
+            named = True
         return reply[start:stop].strip() if named else ""
     return ""
 
@@ -458,6 +504,12 @@ def stands_in(words: str, prompts: Iterable[Typed]) -> bool:
     """Whether the words stand verbatim, whitespace folded, in a prompt the person typed."""
     wanted = _folded(words)
     return bool(wanted) and any(wanted in _folded(one.text) for one in prompts)
+
+
+# A prompt typed mid-turn that calls the filing off.
+_TAKES_BACK = re.compile(
+    r"^\W*(?:no|nope|stop|wait|cancel|hold\s+on|never\s*mind)\b"
+    rf"|\b{_NEGATION}\b[^.!?\n]*\bfil(?:e|ing)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -484,7 +536,8 @@ def admitted(words: str, prompts: Iterable[Typed]) -> Request | None:
     ⛔ The sentence and not the words alone: *file an issue* lifted out of *do not file an issue*
     asks for nothing. One word stands in too many sentences to be a quotation, so it counts only as
     the whole prompt. ⛔ A bare `file` and a yes name no work, so they are spent once the person types
-    again: later work is not what they were about.
+    again: later work is not what they were about. A prompt typed into the same turn leaves them
+    standing, unless it takes them back.
     """
     wanted = _folded(words)
     if not wanted:
@@ -503,7 +556,7 @@ def admitted(words: str, prompts: Iterable[Typed]) -> Request | None:
                 question = filing_question(prompt.reply) if live and _YES.fullmatch(text) else ""
                 if question:
                     return Request(_cut(question))
-        live = live and not prompt.at_rest
+        live = live and not prompt.at_rest and not _TAKES_BACK.search(prompt.text)
     return None
 
 
@@ -545,15 +598,20 @@ def _asks_in(wanted: str, said: str, asks: Callable[[str], bool]) -> bool:
 
 def _asks_bare(wanted: str, said: str) -> bool:
     """Whether `wanted` takes in a bare `file` asking for a filing. ⚠️ A line is a sentence of its
-    own here, *the export drops rows* over *file*, unless the one before it reads on into it."""
+    own only after a blank one or one that ends its sentence: *delete my* over *file* is one."""
     if _asks_in(wanted, said, _bare_request):
         return True
-    lines = [line for line in (_folded(one) for one in said.splitlines()) if line]
-    for before, line in zip(lines, lines[1:]):
-        reads_on = (_HANGING.search(before) or _A_NOUN.search(f"{before} ")
-                    or _UNFINISHED.search(before))
-        if _bare_request(line) and not reads_on and wanted.endswith(line):
+    before, apart = "", False
+    for line in (_folded(one) for one in said.splitlines()):
+        if not line:
+            apart = True
+            continue
+        ends = apart or before.endswith((".", "!", "?"))
+        reads_on = _HANGING.search(before) or before.endswith((":", ","))
+        if (before and ends and not reads_on and _bare_request(line)
+                and wanted.endswith(line)):
             return True
+        before, apart = line, False
     return False
 
 
@@ -636,7 +694,11 @@ def _fault(words: str, prompts: list[Typed]) -> str:
     if any(asked(words, [one]) for one in within):
         return ("name no work, and the person typed another prompt since, so what they asked for "
                 "then is not known to be this")
-    if any(_YES.fullmatch(_folded(one.text)) for one in within):
+    agreed = [one for one in within if _YES.fullmatch(_folded(one.text))]
+    if any(one.queued for one in agreed):
+        return ("say yes, and were typed before the reply had ended, so what they answer is not "
+                "known")
+    if agreed:
         return ("say yes, and the reply straight before them did not ask one question alone, whether "
                 "to file named work")
     return "stand in a sentence that asks for no filing"
@@ -909,7 +971,10 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
     for said, wanted in (
         ("file", True), ("File.", True), ("ok, file", True), ("can you file?", True),
         ("also start should decline if an issue is already in flight. file", True),
-        ("the export drops rows\nfile", True),
+        ("the export drops rows.\nfile", True), ("the export drops rows\n\nfile", True),
+        ("the export is broken - file", True), ("do not\n\nfile", False),
+        ("delete my\nfile", False), ("add three columns: name, size, file", False),
+        ("add name, size, file", False),
         ("i already told you to file", True), ("I'd like you to file", True),
         ("do not file", False), ("don't file", False), ("do not, please, file", False),
         ("do not\nfile", False), ("open the\nfile", False),
@@ -920,6 +985,12 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
         ("the tool should just file", False), ("the word is: file", False),
         ("file mjolnir bug", True), ("and file mjolnir bug", True), ("create jira item", True),
         ("the export does not work so file mjolnir bug", True),
+        ("I want you to file mjolnir bug", True), ("merge the change and file mjolnir bug", True),
+        ("do not merge and file mjolnir bug", False), ("open mjolnir ticket for this", True),
+        ("open github issues are piling up this week", False),
+        ("open github issues for this release", False), ("create menu item for exports", False),
+        ("file attachment bug is back", False), ("file attachment bug", False),
+        ("file manager bug", False),
         ("do not file mjolnir bug", False), ("read file mjolnir bug", False),
         ("file upload bug", False), ("open existing issue", False), ("create jira item?", False),
         ("why did you create jira item", False),
@@ -939,6 +1010,14 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
         ("Should I file the bug that rows are not exported?", True),
         ("Should I create an issue for the slow export?", True),
         ("**The export drops rows.** **Should I file it?**", True),
+        ("The export drops rows. Should I go ahead and file it?", True),
+        ("The export drops rows, should I file it?", True), ("If you agree, should I file it?", False),
+        ("Should I file the import and export bugs?", True),
+        ("Should I file the import and close bugs?", False),
+        ("The export drops rows. Should I create a new item for it?", True),
+        ("The screen shows plans as rows. Should I create a card for each plan?", False),
+        ("The export drops rows. Should I file it / fix it here?", False),
+        ("The export drops rows. Should I file it, fix it here?", False),
         ('Should I file "Why does the export drop rows?" as a bug?', True),
         ("Should I merge it?", False), ("The export drops rows.", False),
         (f"{one} Should I merge?", False), (f"{one} (Or fix it here?)", False),
@@ -985,13 +1064,18 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
           typed_prompts([replied("One."), notice, prompt("yes")])[0].reply == "One.")
 
     print("\nHow long a request naming no work stands, and what is printed of it:")
-    later, meanwhile = prompt("now the import"), queued("wait", _HUMAN)
+    later, meanwhile = prompt("now the import"), queued("also check the import", _HUMAN)
     after: tuple[tuple[str, list[dict[str, object]]], ...] = (("file", []), ("yes", [replied(one)]))
     for said, before in after:
         check(f"⛔ {said!r} is spent once the person types again",
               not reads(said, *before, prompt(said), later))
         check(f"and stands while only a prompt typed mid-turn followed: {said!r}",
               reads(said, *before, prompt(said), meanwhile))
+        for back in ("no, do not file", "wait", "don't file it"):
+            check(f"⛔ but not where that one takes it back: {said!r}, {back!r}",
+                  not reads(said, *before, prompt(said), queued(back, _HUMAN)))
+        check(f"⛔ and a prompt kept until the turn ended spends it: {said!r}",
+              not reads(said, *before, prompt(said), prompt("wait", promptSource="queued")))
     check("a request naming its work is never spent", reads(ENOUGH, prompt(ENOUGH), later))
 
     def about(words: str, *records: dict[str, object]) -> object:
@@ -1130,6 +1214,8 @@ def self_test() -> int:
                  [replied("Should I merge it?"), prompt("yes")], "say yes"),
                 ("that are a `file` typed past", "file", [prompt("file"), later], "name no work"),
                 ("that are a yes typed past", "yes", [asks, prompt("yes"), later], "name no work"),
+                ("that are a yes queued", "yes", [asks, prompt("yes", promptSource="queued")],
+                 "before the reply had ended"),
             )
             for label, passed, records, reason in table:
                 why = refused(passed, said(*records))
