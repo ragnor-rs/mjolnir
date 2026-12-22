@@ -1372,6 +1372,13 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+A reading of that kind over a project's sessions is taken with
+`plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
+grew, tool-result sizes and the share of steps carrying text, each beside its session and request
+counts.
+[`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
+states what such a figure is for.
+
 A key nobody is asked for is a reading that runs nowhere (#860). Measured over 145 main sessions
 of this repository and three adopting projects, from 2026-12-19 17:30 UTC to 2026-12-22, in tokens:
 

@@ -111,6 +111,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" hold --item <the item> \
   --criterion "<the criterion, as the item words it>" --on "<the target it is read on>" […]
 ```
 
+**A token item's after figure is held in the same call, with `--on sessions`**, by
+[`§ 11`](../../../config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read):
+an item whose outcome is that sessions spend fewer tokens or write less, whether or not its text
+says so. Where its criterion carries no before figure, take one first with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session_figures.py" read --root <the project's checkout>
+--since <time> --until <now>`, and hold the criterion with that figure, its range and its session
+and request counts in the text.
+
 Exit 4 is held with no role reading it, which the merge ask says; exit 1 and 2 are a stop naming
 what it printed. An item with none holds nothing, and this step writes nothing.
 

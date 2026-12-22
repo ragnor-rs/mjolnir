@@ -165,6 +165,42 @@ This reverses the window half of ruling 79, which kept the window unbudgeted bec
 read it as it filled; every assistant record carries its usage, and every hook is handed the
 transcript (ruling 90).
 
+### A token item is held until its after figure is read
+
+A **token item** is one whose outcome is that sessions spend fewer tokens or write less, so its
+condition is a figure read off transcripts. What it changes can land, fire as written, and leave the
+figure where it was or worse. So the item is judged on the figure, read before and after with one
+command, `session_figures.py read`, which prints numbers and nothing a transcript says.
+
+Its condition carries one criterion for the figure, and the criterion states:
+
+| what | how |
+|---|---|
+| the figure | by the name the command prints it under, pooled over steps or requests, or per session |
+| the direction | which way it has to move, and by how much where an amount is asked |
+| the before reading | the value, its range, and the sessions and requests behind it, taken when the item is filed, since the harness deletes old transcripts |
+| the sessions the after reading needs | as many as the before reading covered where the criterion states no number |
+
+**The after reading is taken off sessions run on the landed change.** Its range opens at the
+landing, or later, when the installed copy those sessions ran took the change. ⛔ That time is fixed
+before any after figure is read, and the figure is judged at the first reading with enough sessions:
+one that disappoints is not read on until it turns. Every session in the range counts and none is
+picked. Where the models of the two ranges differ, the reading says so.
+
+Each project is read on its own. ⛔ **The criterion passes only where the figure moved the stated way
+in every project read. Unchanged, or the wrong way, in any one of them is a failing reading, and the
+item stays open.** A project whose transcripts are not there to read is unread, never one that
+passed. A pass says the figure moved and not why: sessions differ in their work, and nothing here
+separates that from the change. A reading never names an adopting project.
+
+What keeps the item from reading as complete is the hold of
+[§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
+with `--on sessions`: the finishing role writes it before the change is opened, and the starting
+role takes the reading before any claim. Where open and closed are the tracker's only record the
+item stays open, so the ordering offers it to that role again. ⚠️ Where the tracker keeps a status
+the item waits short of its last one and no ordering offers it, so it is read when a person names
+it to the starting role, and the merge ask says so.
+
 ### A stop that leaves work no save covers
 
 `artifacts.max_age_minutes` is the age, in whole minutes, past which a save artifact no longer
