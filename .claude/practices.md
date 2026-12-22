@@ -393,3 +393,10 @@ Looked up at: https://code.claude.com/docs/en/sessions
 issue 859: session_figures.py prints both and a token item's criterion names the one it is judged on
 
 Looked up at: https://alexdeng.github.io/public/files/kdd2018-dm.pdf
+
+## A freeze over a limit names the class of change it still admits, and ends when the value recovers
+
+issue 857: a start refused over a rules file's ceiling names the split, taken with its own flag, and
+the next start after it lands is admitted
+
+Looked up at: https://sre.google/workbook/error-budget-policy/

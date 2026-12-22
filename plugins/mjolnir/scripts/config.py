@@ -2380,6 +2380,9 @@ class Config:
         # with the value it stated -- the configuration itself now holds the
         # default, so this is the only place the stated value survives.
         self.unread: dict[str, Value] = {}
+        # Each `# default` path the project left unstated, so a report can say whether the
+        # value that ruled was stated or defaulted: after load the two read the same.
+        self.defaulted: frozenset[str] = frozenset()
 
     # -- the roots. The skills root is where the role ran (§ 1); the code root is
     # read from the file found there and is never inferred.
@@ -9631,6 +9634,9 @@ def _validate_documents(data: Block, facts: Facts) -> None:
     while the run that holds it stays green -- which is the state the governed
     set's own completeness rule exists against, one level down.
     """
+    # ⛔ Before the carrier's arms: a project governing no document still has its rules files
+    # carried by every session, so the two figures are held under either carrier.
+    _validate_rules_files(data)
     carrier = _get(data, "documents.carrier")
     if carrier != "list":
         # ⛔ The complement is **not** silence: a key stated beside `none` is
@@ -9639,6 +9645,7 @@ def _validate_documents(data: Block, facts: Facts) -> None:
         # governed and nothing holds.
         # ⛔ `budget` excepted: a project governing no document may still hold the
         # always-loaded total, and its own validator says what it may carry there.
+        # `rules_files` too, which is read whatever the carrier.
         stated = [
             key
             for key in (
@@ -10069,6 +10076,38 @@ def _only_declared(block: Block, declared: set[str], where: str) -> None:
                 f"is a key the surface does not declare here ({BUDGET_SECTION}), so it is a "
                 f"size nothing reads. The keys it declares are: {', '.join(sorted(declared))}.",
             )
+
+
+RULES_FILES_SECTION = "§ 38 → A rules file over its ceiling, and the split that brings it back"
+RULES_FILES_KEY = "documents.rules_files"
+RULES_FILES_CEILING = f"{RULES_FILES_KEY}.ceiling"
+RULES_FILES_ON_DEMAND = f"{RULES_FILES_KEY}.on_demand"
+
+
+def _validate_rules_files(data: Block) -> None:
+    """§ 38's `rules_files`: two sizes in characters, both defaulted on the surface.
+
+    ⛔ Held under either carrier, and a stated figure nobody could read is refused rather than
+    replaced by the default: a start is refused on the ceiling, so a value read as something
+    else would stop, or admit, every start of the project.
+    """
+    block = _get(data, RULES_FILES_KEY)
+    if not isinstance(block, dict):
+        raise ConfigError(RULES_FILES_KEY, "must be a mapping, or be left out where both figures "
+                                           f"take their defaults ({RULES_FILES_SECTION}).")
+    known = {path.rpartition(".")[2] for path in (RULES_FILES_CEILING, RULES_FILES_ON_DEMAND)}
+    for key in block:
+        if key not in known:
+            raise ConfigError(
+                f"{RULES_FILES_KEY}.{key}",
+                f"is a key the surface does not declare here ({RULES_FILES_SECTION}), so it is a "
+                f"size nothing reads. The keys it declares are: {', '.join(sorted(known))}.")
+    for path in (RULES_FILES_CEILING, RULES_FILES_ON_DEMAND):
+        value = _get(data, path)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ConfigError(
+                path, f"is {value!r}, where a size in characters is a whole number above zero "
+                      f"({RULES_FILES_SECTION}).")
 
 
 def _validate_budget(data: Block, facts: Facts, governs: bool = True) -> None:
@@ -18004,6 +18043,10 @@ def _resolve(
                 elif entry is not None:
                     overridden.add(name)
 
+    # ⛔ Read off the data as stated, before the first view is filled: the views share every
+    # block no root narrows, so the first one's defaults would read as stated to the rest.
+    project_defaulted = frozenset(path for path in facts["defaults"] if not _has(data, path))
+
     for key, root in roots.items():
         if collection:
             view = dict(data)
@@ -18013,6 +18056,9 @@ def _resolve(
                     view[name] = block
         else:
             view = data
+        defaulted = frozenset(
+            path for path in project_defaulted
+            if path.partition(".")[0] not in stated_blocks[key] or not _has(view, path))
         for path, value in facts["defaults"].items():
             _set_default(view, path, value)
         try:
@@ -18049,6 +18095,7 @@ def _resolve(
             view, skills_root, facts, source, surface, root_key=key
         )
         views[key].unread = unread
+        views[key].defaulted = defaulted
         # A view is the whole of its own answer, so it reports itself as the one
         # root there is. ⛔ Without this a root resolved by name reports no root
         # at all, which is the one output § 1 forbids: a role names the
@@ -18081,6 +18128,7 @@ def _resolve(
         path: value for each in views.values() for path, value in each.unread.items()
     }
     config.unread.update(_resolve_unread(data, facts))
+    config.defaulted = project_defaulted
     config.groupings = groupings
     config.private_blocks = blocks
     for each in views.values():
@@ -24290,6 +24338,7 @@ def self_test() -> int:
 
     _undeclared_suite(check)
     _unread_suite(check)
+    _rules_files_suite(check)
     _untracked_in_tree_suite(check)
     _open_questions_suite(check)
     _type_check_suite(check)
@@ -27846,6 +27895,17 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "documents.budget.always_loaded",
          at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
                           "budget": {"chars_per_token": 4}})),
+        # § 38's `rules_files`, held under either carrier: a start is refused on the ceiling.
+        *((f"a rules file's {name} that is {what}", f"{RULES_FILES_KEY}.{name}",
+           at("documents", {"carrier": "none", "absent_reason": "nothing is governed",
+                            "rules_files": {name: value}}))
+          for name in ("ceiling", "on_demand")
+          for what, value in (("zero", 0), ("negative", -1), ("a boolean", True),
+                              ("text", "150000"), ("a fraction", 1.5), ("blank", None))),
+        ("a key the surface declares on no rules files", f"{RULES_FILES_KEY}.total",
+         at("documents", _a_documents_of(rules_files={"total": 9}))),
+        ("rules files that are not a block", RULES_FILES_KEY,
+         at("documents", _a_documents_of(rules_files=[]))),
         # § 39, and every arm no marker reaches. ⛔ They fail in one direction:
         # a corpus read at the wrong ref, or at no ref, is a confident wrong
         # answer in the step whose whole value is confidence, and nothing
@@ -31171,6 +31231,50 @@ def _no_facts() -> Facts:
 def _opens_with_a_mapping(value: Value) -> bool:
     """Whether `value` is a list whose first entry is a mapping."""
     return isinstance(value, list) and bool(value) and isinstance(value[0], dict)
+
+
+def _rules_files_suite(check: _Check) -> None:
+    """§ 38's `rules_files`: both figures answered for a project stating neither, and whether
+    each was stated or defaulted kept for the report, in the single and the collection form."""
+    print("\n§ 38, what one rules file may hold, answered whether or not a project states it:")
+    paths = (RULES_FILES_CEILING, RULES_FILES_ON_DEMAND)
+    with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
+        base = _must_block(_load_yaml(handle.read(), "none.yaml"))
+    _must_block(base["documents"]).pop("rules_files", None)
+
+    def loaded(document: Block) -> Config:
+        return load_text(_dump_yaml(document, sort_keys=False), EXAMPLES)
+
+    silent = loaded(copy.deepcopy(base))
+    shown = {path: silent.facts["defaults"].get(path) for path in paths}
+    check("a project stating neither figure is answered the surface's defaults, under "
+          "`carrier: none`",
+          silent.get("documents.carrier") == "none"
+          and all(isinstance(value, int) for value in shown.values())
+          and {path: silent.get(path) for path in paths} == shown, f"read {shown!r}")
+    check("and both are kept as defaulted", set(paths) <= silent.defaulted,
+          f"kept {sorted(silent.defaulted)!r}")
+    stating = copy.deepcopy(base)
+    _must_block(stating["documents"])["rules_files"] = {"ceiling": 9, "on_demand": 8}
+    stated = loaded(stating)
+    check("a stated figure is read, and neither is kept as defaulted",
+          [stated.get(path) for path in paths] == [9, 8] and not set(paths) & stated.defaulted,
+          f"kept {sorted(stated.defaulted)!r}")
+    half = copy.deepcopy(base)
+    _must_block(half["documents"])["rules_files"] = {"ceiling": 9}
+    one = loaded(half)
+    check("one stated and one not are told apart",
+          RULES_FILES_CEILING not in one.defaulted and RULES_FILES_ON_DEMAND in one.defaulted,
+          f"kept {sorted(one.defaulted)!r}")
+    with open(os.path.join(EXAMPLES, "trello.yaml"), encoding="utf-8") as handle:
+        several = _must_block(_load_yaml(handle.read(), "trello.yaml"))
+    _must_block(several["documents"]).pop("rules_files", None)
+    project = loaded(several)
+    check("in the collection form every root answers defaulted, the second as the first",
+          len(project.views) > 1
+          and all(set(paths) <= view.defaulted for view in project.views.values())
+          and set(paths) <= project.defaulted,
+          f"kept {[(key, sorted(view.defaulted)) for key, view in project.views.items()]!r}")
 
 
 def _unread_suite(check: _Check) -> None:
