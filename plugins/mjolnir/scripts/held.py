@@ -419,7 +419,11 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                    "the hold again."})
             return 1
     state_only = tracker.state_is_the_record()
-    readers = list(dict.fromkeys(_reader(configuration, one) for one in targets))
+    readers: list[str] = []
+    for target in targets:
+        role = _reader(configuration, target)
+        if role not in readers:
+            readers.append(role)
     unmapped = [criterion for criterion, target in zip(criteria, targets)
                 if _reader(configuration, target) == NO_READER]
     _emit({

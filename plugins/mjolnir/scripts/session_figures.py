@@ -293,6 +293,11 @@ def _begun(path: Path, until: datetime) -> bool:
     return True
 
 
+def _opening(one: Transcript) -> tuple[datetime, str]:
+    """What transcripts are taken in the order of: the first request's time, then the session."""
+    return one.requests[0].at, one.session
+
+
 def select(roots: Sequence[str], since: datetime, until: datetime,
            store: str | None = None) -> Selection:
     """The range's sessions, each request counted in the first transcript that holds it.
@@ -316,7 +321,7 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             elif one.requests:
                 opened.append(one)
     counted: set[str] = set()
-    for one in sorted(opened, key=lambda each: (each.requests[0].at, each.session)):
+    for one in sorted(opened, key=_opening):
         copy = one.requests[0].id in counted
         fresh = [request for request in one.requests if request.id not in counted]
         counted.update(request.id for request in fresh)
@@ -355,12 +360,17 @@ def _share(requests: Sequence[Request]) -> float | None:
     return 100 * sum(one.text for one in steps) / len(steps) if steps else None
 
 
+def _largest(pair: tuple[str, list[int]]) -> tuple[int, str]:
+    """The order tools are listed in: the most characters first, then the name."""
+    return -sum(pair[1]), pair[0]
+
+
 def _by_tool(results: Sequence[ToolResult]) -> reader.Block:
     sizes: dict[str, list[int]] = {}
     for one in results:
         sizes.setdefault(one.tool, []).append(one.characters)
     table: reader.Block = {}
-    for name, each in sorted(sizes.items(), key=lambda pair: (-sum(pair[1]), pair[0])):
+    for name, each in sorted(sizes.items(), key=_largest):
         row: reader.Block = {"results": len(each), "characters": sum(each),
                              "median": round(statistics.median(each), 1), "max": max(each),
                              "with_no_text": sum(1 for size in each if not size)}
@@ -459,7 +469,7 @@ def main(argv: Sequence[str], now: datetime | None = None) -> int:
     try:
         parser = _Parser(description="Read a project's session transcripts and print numbers.")
         parser.add_argument("--self-test", action="store_true")
-        sub = parser.add_subparsers(dest="arm", parser_class=_Parser)
+        sub = parser.add_subparsers(dest="arm")
         reading = sub.add_parser("read")
         reading.add_argument("--root", action="append", required=True)
         reading.add_argument("--since", required=True)
@@ -515,8 +525,14 @@ class _Store:
         directory = load.store_dir_for(at or where, self.store)
         assert directory is not None
         directory.mkdir(exist_ok=True)
-        lines = [one if isinstance(one, str) else json.dumps({"cwd": str(where), **one})
-                 for one in records]
+        lines: list[str] = []
+        for one in records:
+            if isinstance(one, str):
+                lines.append(one)
+                continue
+            placed: reader.Block = {"cwd": str(where)}
+            placed.update(one)
+            lines.append(json.dumps(placed))
         path = directory / f"{stem}.jsonl"
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return path
