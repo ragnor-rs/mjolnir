@@ -1611,6 +1611,11 @@ what the session did next:
 All 18 right ones led to a tool call. Of the 71 wrong ones, 16 did and 55 were answered in text
 alone.
 
+The 17 save hand-backs were judged on the rule that asked an item in work for a save. Since #898 no
+save is asked for before the landing
+([schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-stop-that-leaves-work-no-save-covers)),
+so their verdicts say nothing about the arm as it stands.
+
 The grammar arm by the first form each hand-back named:
 
 | form | right | wrong | outcome |

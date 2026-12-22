@@ -317,7 +317,9 @@ def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
     item = landing["item"]
     report["next"] = (
         [f"the finishing role's step 9: move item {item} through the port",
-         "the finishing role's step 10: release the tree and the branch with claim.py release"]
+         "the finishing role's step 10: release the tree and the branch with claim.py release",
+         "the finishing role's step 10, whether or not that release succeeded: write the landing "
+         "save artifact, by references/landing-artifact.md"]
         if item is not None and report.get("landed")
         else ["the change carries no work item, so nothing moves; a tree cut for it is released "
               "with claim.py release"] if report.get("landed")
@@ -434,6 +436,9 @@ def self_test() -> int:
     check("a merge the host reads as MERGED is landed, naming the item's steps",
           report["exit"] == LANDED and report["merge_commit"] == "abc"
           and "step 9" in str(report["next"]) and "12" in str(report["next"]), repr(report))
+    check("and its landing save, owed whether or not the release succeeds",
+          "landing-artifact.md" in str(report["next"])
+          and "whether or not that release succeeded" in str(report["next"]), repr(report))
     check("the method, the subject and the deletion are named on the client's call",
           calls[0] == ["gh", "pr", "merge", "7", "--repo", "o/r", "--squash", "--subject",
                        "a subject", "--delete-branch"], repr(calls[0]))

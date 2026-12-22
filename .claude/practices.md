@@ -345,6 +345,13 @@ offered, and says so
 
 Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
 
+## A Claude Code Stop hook runs at the end of every turn, so a stop is never the session's end
+
+issue 898: save_owed.py blocks on a landing already made or on work no item holds, never on an item
+in work, since a turn may end only to wait for a background agent
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
