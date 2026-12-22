@@ -3785,8 +3785,8 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as exc:
             print(exc, file=sys.stderr)
             return 2
-        status, kept = keep(configuration, drafted, args.name)
-        print(json.dumps(kept, indent=2, ensure_ascii=False))
+        status, kept_answer = keep(configuration, drafted, args.name)
+        print(json.dumps(kept_answer, indent=2, ensure_ascii=False))
         return status
 
     if args.what == "remember":
