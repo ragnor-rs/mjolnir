@@ -93,8 +93,10 @@ name. That trigger is a criterion failing against a target the item was deployed
 ruling it has ruled where a deployed item goes. A batch's QA is given on landed work, deployed or
 not, so reusing the word would step an item back on a ruling made for a different event. It is
 admitted on the same test as `claim_released`: the procedure's own act creates the case, since
-§ 58 is what asks the person. A project ruling no edge for it has a failed item answered by a filed
-item instead.
+§ 58 is what asks the person. A project ruling no edge for it has a failed item stepped back on
+`work_added_under_a_finished_item` where it rules that one, and reopened by the person where it
+rules neither
+([§ 58](61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes)).
 
 Every deploying carrier in the survey was read in full for
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is **unreachable by

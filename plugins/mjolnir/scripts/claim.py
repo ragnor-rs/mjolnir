@@ -5220,6 +5220,30 @@ def _hold_status(suite: Suite) -> None:
                  code == 0 and moved == [("12", "Todo")] and "released `feature/12-x`" in out
                  and f"{STATUS_LINE} item 12 stepped back to" in out, out + err)
 
+        # What the release leaves the session standing on, by what became of the work.
+        ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees, "--skills-root", one])
+        holder.record(Path(trees) / "12-x", "session-a")
+        code, out, err = ran(tracker, [*release, "--keep-ref"])
+        suite.ok("⛔ an unlanded release that keeps its ref leaves its session on nothing too",
+                 code == 0 and holder.standing("session-a", [one]) == [], out + err)
+        ran(tracker, release)
+        moved.clear()
+        ran(tracker, [*take, "--repo-root", one, "--tree-dir", trees, "--skills-root", one])
+        worked = Path(trees) / "12-x"
+        holder.record(worked, "session-a")
+        (worked / "work.txt").write_text("done\n")
+        git(str(worked), "add", "work.txt")
+        git(str(worked), "commit", "-q", "-m", "the work")
+        git(str(worked), "push", "-q", "origin", "HEAD:refs/heads/feature/12-x",
+            f"HEAD:refs/heads/{git(one, 'symbolic-ref', '--short', 'HEAD').stdout.strip()}")
+        git(one, "fetch", "-q", "origin")
+        code, out, err = ran(tracker, release)
+        kept_at = [(one_stood.item, one_stood.state)
+                   for one_stood in holder.standing("session-a", [one])]
+        suite.ok("⛔ a landed release leaves its session standing on the landed item",
+                 code == 0 and kept_at == [("12", holder.LANDED)], repr(kept_at) + out + err)
+        held["12"] = "Todo"
+
         # ⛔ A release that stops after the ref went has given the claim up, and its re-run reads
         # no claim to call unlanded: the step back is asked for on the stopped run, once. The tree
         # is locked, which is what git refuses a removal over.
@@ -7881,16 +7905,17 @@ def main(argv: list[str]) -> int:
                 # ⛔ A release that stopped after the ref went has given the claim up, and its
                 # re-run reads no claim to call unlanded -- so the step back is asked for here
                 # or nowhere. A refusal moved nothing and asks for nothing.
-                if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
+                if str(stopped).startswith(NOT_RELEASED_WHOLE):
                     given_up(args.repo_root, args.branch or "", landed)
+                if str(stopped).startswith(NOT_RELEASED_WHOLE) and not args.keep_ref:
                     line = released_status_line(
                         args.branch or "", landed, keep_ref=False, skills_root=args.skills_root
                     )
                     raise ClaimError(f"{stopped}\n{line}") from stopped
                 raise
             print(said + (f" {unread}." if unread else ""))
-            if not args.keep_ref:
-                given_up(args.repo_root, args.branch or "", landed)
+            # ⛔ A kept ref included: the tree is gone, and an entry left would read as a landing.
+            given_up(args.repo_root, args.branch or "", landed)
             print(
                 released_status_line(
                     args.branch or "", landed, keep_ref=args.keep_ref,

@@ -6451,16 +6451,31 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         holder.record(tree, "session-a")
         this_module = sys.modules[__name__]
         kept: object = getattr(found_work, "create_refusal")
-        setattr(found_work, "create_refusal", _never_refused)
-        printed = io.StringIO()
-        try:
+        planted_env = {holder.SESSION_ENV: "session-a", "CLAUDE_CONFIG_DIR": str(home)}
+        before = {name: os.environ.get(name) for name in planted_env}
+
+        def in_process() -> str:
+            printed = io.StringIO()
             with contextlib.redirect_stderr(printed), contextlib.redirect_stdout(printed):
                 getattr(this_module, "main")(["--skills-root", str(checkout), "--invoke",
                                               "create_item", "--argument", "A title"])
+            return printed.getvalue()
+
+        os.environ.update(planted_env)
+        try:
+            control = in_process()
+            setattr(found_work, "create_refusal", _never_refused)
+            planted = in_process()
         finally:
             setattr(found_work, "create_refusal", kept)
+            for name, value in before.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
         check("with the refusal planted away the same create goes on (so it is what refuses)",
-              "belongs to item" not in printed.getvalue(), printed.getvalue()[-300:])
+              "belongs to item 7" in control and "belongs to item" not in planted,
+              f"{control[-200:]} / {planted[-200:]}")
         subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
                        check=True, capture_output=True)
         hold("landed")
@@ -7289,8 +7304,11 @@ def main(argv: list[str]) -> int:
             return 1
         said = invocation_report(answering.name, invoked, outcome)
         if asked_words is not None:
-            # The words that admitted the filing, so whoever reads the reply can judge them.
-            said["asked"] = asked_words
+            # Printed so whoever reads the reply can judge them, and as the person's only where
+            # they are: a session that took no item files without them, and they went unchecked.
+            named = ("asked" if found_work.typed_request(asked_words, holder.identity())
+                     else "asked_not_typed_by_the_person")
+            said[named] = asked_words
         print(
             json.dumps(
                 said,

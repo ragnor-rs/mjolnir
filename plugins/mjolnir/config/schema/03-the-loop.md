@@ -571,23 +571,27 @@ tree and its claim are gone.
 | the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it |
 
 **What admits a filing is the person's typed request, quoted.** The role passes the words as they
-were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the words
-are held to the session's transcript: they stand in a prompt the harness marks as the person's, and
-the sentence they stand in asks for a filing. The filing role typed as a slash command is such a
-request. The same words admit every create of one request, whichever repository it is filed in, and
-the port's answer prints them. ⛔ Not such a request: a pick from a question, text typed into a
-question's free-text answer, a skill's or a hook's text, a pasted block beside the person's own
-words, and a message or a brief from another agent. The person types it as a prompt.
+were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the
+words are held to the session's transcript: they stand in a prompt the harness marks as the
+person's, and the sentence they stand in asks for a filing. The filing role typed as a slash
+command is such a request. The same words admit every create of one request, whichever repository
+it is filed in, and the port's answer prints them, apart from words nobody typed. ⛔ Not such a
+request: a pick from a question, text typed into a question's free-text answer, a skill's or a
+hook's text, a pasted block beside the person's own words, and a message or a brief from another
+agent. The person types it as a prompt.
 
 **Where something cannot be read, the filing is what waits.** With an item held or landed and the
-transcript unreadable, the create is refused, saying so. A call with no readable session is refused
-from a tree whose claim a session holds, an unreadable identity being never the holder, and admitted
-elsewhere. A session that took no item is asked for nothing.
+transcript unreadable, the create is refused, saying so, and so it is where the record of what the
+session took cannot be read. A call with no readable session is refused from a tree whose claim a
+session holds, an unreadable identity being never the holder, and admitted elsewhere. A session
+that took no item is asked for nothing.
 
 ⚠️ What they do not reach: whether the quoted request is about the work being filed, which the
 printed words leave to whoever reads the answer; a request typed in another language than English,
-the slash command apart, which is refused until it is retyped; an option worded in none of the forms
-the hook reads; and a create through an MCP tracker tool.
+the slash command apart, or in a wording read as no request, which is refused until it is retyped;
+an item held in another clone than the one the call stands in, where the transcript naming that
+clone cannot be read; an option worded in none of the forms the hook reads; and a create through an
+MCP tracker tool.
 
 ### A design question is asked before the first edit, and never after it
 

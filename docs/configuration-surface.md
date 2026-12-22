@@ -4867,7 +4867,8 @@ nothing they found. The rule is
   [`schema.md § 58 → What a failed item becomes`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes)
   and [`schema.md § 32`](../plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards).
   `acceptance_rejected` is a criterion failing on a deployed target, and a project that ruled it
-  ruled a different event. A project ruling no edge for `qa_rejected` has the failure filed.
+  ruled a different event. A project ruling no edge for `qa_rejected` has the item stepped back on
+  `work_added_under_a_finished_item`, or reopened by the person where it rules neither.
 - **The carrier holds the shape and never the judgement**, at
   [`schema.md § 58 → The batch QA carrier`](../plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md#the-batch-qa-carrier-and-what-it-never-decides).
   Whether an item works is the person's. What a script can hold is that a verdict names a person,

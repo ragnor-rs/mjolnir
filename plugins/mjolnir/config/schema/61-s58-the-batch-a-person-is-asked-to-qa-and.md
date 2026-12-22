@@ -135,7 +135,8 @@ carrier reports the item as owed until one has:
   ([§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)). The ask is made on that trigger and the edge decides
   where the item goes.
 - **The person is asked to reopen it, or types a request to file it**, where the project rules
-  neither or the step back was refused. A failure is found work of the item that failed, so a new
+  neither or the step back was refused. A reopening is recorded once the tracker shows it. A
+  failure is found work of the item that failed, so a new
   item is filed through the filing role only as
   [§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item) admits one, and it is
   named beside the verdict.

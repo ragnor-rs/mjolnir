@@ -197,33 +197,55 @@ def read_transcript(path: Path | None) -> list[dict[str, object]] | None:
 
 # --- whether the words ask for a filing ---------------------------------------
 #
-# ⚠️ English, apart from the slash command: a request in another language is not recognised, and the
-# refusal says how it is passed. The error is in the direction that costs a retype, never a filing.
+# ⚠️ English, apart from the slash command: a request in another language, or in a wording read here
+# as none, is not recognised, and the refusal says how it is passed. A sentence with two readings is
+# read as no request: that error costs a retype, and the other one files the work.
 
 _WORK = r"(?:issue|item|bug|ticket|card|task|story|stories|defect)s?"
+# The nouns no product shows: beside `add` or `make`, a card, a task or an item is as often a thing
+# on the project's own screen.
+_NAMED = r"(?:work\s+item|issue|bug|ticket|defect)s?"
 _A_FEW = r"(?:(?!(?:to|in|into|on|for|of|from|at|with|under|by|and|or)\b)[\w'’-]+\s+){0,4}?"
 _COUNT = r"(?:an?|another|new|separate|some|one|two|three|four|five|\d+|follow[- ]?up)"
-_FILE = (r"\bfile\s+(?:(?:it|this|that|these|those|them|both|all|everything|the\s+rest)\b"
-         rf"|(?:the|{_COUNT})\s+\w|{_WORK}\b)")
-_MAKE = (rf"\b(?:create|open|raise|log|report|submit|add|make|write\s+up|want|need)\s+(?:{_COUNT}\s+)"
-         rf"{_A_FEW}{_WORK}\b")
-_REPORT = rf"\b(?:create|raise|log|report|submit)\s+(?:this|that|these|those)\s+{_A_FEW}{_WORK}\b"
-_REPORT_AS = (r"\b(?:raise|log|report|submit|write\s+up)\s+(?:it|this|that|these|those|them|both)"
-              rf"\s+as\s+(?:{_COUNT}\s+)?{_A_FEW}{_WORK}\b")
-_ASKS = re.compile("|".join((_FILE, _MAKE, _REPORT, _REPORT_AS)), re.IGNORECASE)
+# Where the noun ends its phrase, so *a card component* and *a bug fix release* name neither.
+_ENDS = (r"(?=\W*$|\s*[.,;:!?()/—–+&]|\s+(?:for|and|or|to|in|with|about|under|per|now|later|on|as|"
+         r"that|which|instead|covering|so|then|first|afterwards|after|please|here|there|from|of|"
+         r"by|at|when|where|because|since|against|again|too|also|describing|saying|titled)\b)")
+_THEM = r"(?:it|this|that|these|those|them|both|all|everything|the\s+rest)"
+_FILE = (rf"\bfile\s+(?:{_THEM}\b|(?:the|{_COUNT})\s+\w|{_WORK}\b)")
+_MAKE = rf"\b(?:create|open|raise|log|report|submit|write\s+up)\s+(?:{_COUNT}\s+){_A_FEW}{_WORK}{_ENDS}"
+_WANT = rf"\b(?:add|make|want|need)\s+(?:{_COUNT}\s+){_A_FEW}{_NAMED}{_ENDS}"
+_REPORT = rf"\b(?:create|raise|log|report|submit)\s+(?:this|that|these|those)\s+{_A_FEW}{_WORK}{_ENDS}"
+_REPORT_AS = (rf"\b(?:raise|log|report|submit|write\s+up)\s+{_THEM}"
+              rf"\s+as\s+(?:{_COUNT}\s+)?{_A_FEW}{_WORK}{_ENDS}")
+# With no article: *create ticket for the export bug*. ⚠️ `open` only at the head of its clause,
+# *the open issues for this release* being a list and not a request.
+_BARE = (rf"\b(?:create|raise|submit)\s+{_WORK}(?=\W*$|\s+(?:for|about|covering)\b)"
+         rf"|(?:^|(?<=[,;:]\s)|(?<=\band\s)|(?<=\bplease\s)|(?<=\bthen\s)|(?<=\bso\s))"
+         rf"open\s+{_WORK}\s+(?:for|about|covering)\b")
+_ASKS = re.compile("|".join((_FILE, _MAKE, _WANT, _REPORT, _REPORT_AS, _BARE)), re.IGNORECASE)
 # `file` as a noun: *the file a.py*, *read file one two*.
 _A_NOUN = re.compile(r"\b(?:the|a|an|this|that|each|every|which|per|of|in|new|source|edit|read|open|"
                      r"config|test)\s+$", re.IGNORECASE)
-_CLAUSE = re.compile(r"[,;:—–]|\s-\s|\b(?:but|just|then|please)\b", re.IGNORECASE)
-_NOT_ASKED = re.compile(r"\b(?:do\s*n[o'’]?t|don'?t|never|not|no|without|instead\s+of|rather\s+than|"
-                        r"stop|why|did|whether|when|who|how|should\s+(?:we|i|you|it|they))\b",
-                        re.IGNORECASE)
+_CLAUSE = re.compile(r"[,;:—–]|\s-\s|\b(?:but|then|so)\b", re.IGNORECASE)
+_NEGATION = (r"(?:do\s*n[o'’]?t|\w+n['’]t|dont|doesnt|didnt|wont|cant|shouldnt|wouldnt|cannot|never|"
+             r"not|no|without|avoid|skip|stop|refrain\s+from|against|instead\s+of|rather\s+than)")
+_NOT_ASKED = re.compile(
+    rf"\b(?:{_NEGATION}|why|did|whether|who|how|should\s+(?:we|i|you|it|they)|"
+    r"when\s+(?:do|does|did|will|would|should|can|could|is|are)|if\s+(?:we|i|you)\s+should)\b",
+    re.IGNORECASE)
+# A negation left hanging by the comma after it still governs what follows: *do not, please, file it*.
+_HANGING = re.compile(rf"\b{_NEGATION}(?:\W+(?:please|just|ever|even))*\W*$", re.IGNORECASE)
 _SENTENCE = re.compile(r"[^.!?\n]+(?:[.!?](?!\s|$)[^.!?\n]*)*[.!?]*")
 
 
 def _clause_before(text: str, at: int) -> str:
-    """What stands before `at` in its own clause."""
-    start = max((found.end() for found in _CLAUSE.finditer(text, 0, at)), default=0)
+    """What stands before `at` in its own clause, and in the one before where that ends on a
+    negation."""
+    start = 0
+    for found in _CLAUSE.finditer(text, 0, at):
+        if not _HANGING.search(text[start:found.start()]):
+            start = found.end()
     return text[start:at]
 
 
@@ -309,10 +331,19 @@ def standing_for(session: str, cwd: str | Path, skills_root: str | Path = "",
     ⛔ The clones and not the working directory's alone: a session filing on another repository's
     tracker still holds the item it left (§ 7 names the root, and the port takes it).
     """
-    roots: list[str | Path] = [cwd]
-    if skills_root:
-        roots.append(skills_root)
-    return holder.standing(session, [*roots, *_where(records)])
+    return holder.standing(session, _roots(cwd, skills_root, records))
+
+
+def _roots(cwd: str | Path, skills_root: str | Path,
+           records: Iterable[Mapping[str, object]] | None) -> list[str | Path]:
+    """Every place whose clone is asked what the session took."""
+    return [cwd, *([skills_root] if skills_root else []), *_where(records)]
+
+
+def typed_request(words: str, session: str, transcript: Path | None = None) -> bool:
+    """Whether `words` are a request the person typed in this session: what the port prints them as."""
+    records = read_transcript(transcript or transcript_of(session)) if session else None
+    return records is not None and asked(words, typed_prompts(records))
 
 
 def belongs(stood: holder.Stood) -> str:
@@ -354,8 +385,15 @@ def create_refusal(words: str | None, *, session: str, cwd: str | Path,
     records = read_transcript(transcript or transcript_of(session))
     stood = standing_for(session, cwd, skills_root, records)
     if not stood:
-        return None
-    opening = f"a new item is not filed for work found under another. {belongs(stood[0])}"
+        damaged = holder.unread(session, _roots(cwd, skills_root, records))
+        if damaged is None:
+            return None
+        under = (f"What this session took is kept in {damaged.name} under the clone's "
+                 f"{'/'.join(holder.SESSIONS_DIR)}, which could not be read, so whether it holds or "
+                 "landed an item is not known.")
+    else:
+        under = belongs(stood[0])
+    opening = f"a new item is not filed for work found under another. {under}"
     if records is None:
         return (f"{opening} What the person typed in this session could not be read, so no request "
                 f"of theirs is established, and a filing is never admitted on one nobody read "
@@ -375,24 +413,35 @@ def create_refusal(words: str | None, *, session: str, cwd: str | Path,
 # --- the question's options ---------------------------------------------------
 
 # ⚠️ Narrower than what a person's request is read by: an option is a role's own text about anything
-# at all, and a screen of the project's own product carries cards and tasks. So a noun a product
-# may show counts only as a new, separate or follow-up one, and only where it ends the phrase.
-_ENDS = (r"(?=\W*$|\s*[.,;:()/—–+&]|\s+(?:for|and|or|to|in|with|about|under|per|now|later|on|as|"
-         r"that|which|instead|covering|so|then|first|afterwards|after)\b)")
+# at all, and a screen of the project's own product carries cards, tasks and items. So a noun a
+# product may show counts only as a new, separate or follow-up one, or where the tracker is named
+# beside it, and every noun only where it ends the phrase.
 _OWN = r"(?:an?\s+)?(?:new|separate|another|follow[- ]?up|own|different)\s+"
-_TRACKED = r"(?:work\s+items?|items?|issues?|tickets?|bugs?|defects?)"
+_AN_ITEM = r"(?:(?:follow[- ]?up|backlog|tracker|work)\s+)?items?"
+_TRACKED = rf"(?:(?:\w+\s+){{0,2}}?{_NAMED}|{_AN_ITEM})"
+_ON_A_TRACKER = (r"(?=\s+(?:(?:on|in|to)\s+the\s+(?:board|tracker|backlog)|"
+                 r"for\s+(?:it|this|that|these|later|the\s+rest))\b)")
 _OFFERS = tuple(re.compile(one, re.IGNORECASE) for one in (
-    r"\bfile\s+(?:it|this|that|these|those|them|both|all|everything|the\s+rest)\b",
+    rf"\bfile\s+{_THEM}\b",
     rf"\bfile\s+(?:the\s+|{_COUNT}\s+){_A_FEW}{_WORK}\b",
+    rf"\bfile\s+(?:as\s+)?(?:{_COUNT}\s+)?(?:\w+\s+)?{_WORK}{_ENDS}",
     rf"\bfile\s+(?:an?\s+)?follow[- ]?ups?\b",
     r"^\W*file\W*(?:\(|$)",
     r"\bdo(?:n'?t|n’t|\s+not)\s+file\b",
-    rf"\b(?:create|open|raise|log|report|submit)\s+(?:{_COUNT}\s+){_A_FEW}{_TRACKED}{_ENDS}",
-    rf"\b(?:create|open|raise|log|add|make)\s+{_OWN}(?:\w+\s+){{0,2}}?{_WORK}{_ENDS}",
-    rf"\b(?:as|in|into|to|under|via)\s+{_OWN}(?:\w+\s+)?(?:{_TRACKED}|pull\s+request|PR|change)"
+    rf"\b(?:create|open|raise|log|report|submit)\s+(?:{_COUNT}\s+)(?:{_A_FEW}{_NAMED}|{_AN_ITEM}){_ENDS}",
+    rf"\b(?:create|open|raise|log|report|submit|track|record|write\s+up|capture)\s+{_THEM}\s+as\s+"
+    rf"(?:{_COUNT}\s+)?{_A_FEW}{_WORK}{_ENDS}",
+    rf"^\W*(?:create|raise|submit)\s+{_NAMED}{_ENDS}",
+    rf"^\W*(?:open|log|report)\s+{_NAMED}\s+(?:for|about|covering)\b",
+    rf"\b(?:create|open|raise|log)\s+{_OWN}{_TRACKED}{_ENDS}",
+    rf"\b(?:add|make)\s+{_OWN}(?:\w+\s+){{0,2}}?{_NAMED}{_ENDS}",
+    rf"\b(?:create|open|add|make)\s+(?:{_COUNT}\s+)(?:\w+\s+)?(?:card|task|stor(?:y|ie)|item)s?"
+    rf"{_ON_A_TRACKER}",
+    rf"\b(?:as|in|into|to|under|via)\s+{_OWN}(?:{_TRACKED}|(?:\w+\s+)?(?:pull\s+request|PR|change))"
     rf"{_ENDS}",
     rf"\b(?:as|in|into|to|for|with)\s+(?:an?\s+)?follow[- ]?ups?{_ENDS}",
-    rf"^\W*(?:an?\s+)?(?:new|separate|follow[- ]?up)\s+(?:\w+\s+)?{_TRACKED}{_ENDS}",
+    rf"^\W*(?:an?\s+)?(?:new|separate|follow[- ]?up)\s+{_TRACKED}{_ENDS}",
+    rf"\btrack\s+(?:{_THEM}\s+)?separately\b",
 ))
 # Work left rather than filed. The measured form is the filing's sibling: *leave it*.
 _LEFT_UNDONE = re.compile(
@@ -688,6 +737,16 @@ def self_test() -> int:
               "reopened" in refused(None, typed), refused(None, typed))
         print("\nAnd where no item was ever held:")
         assert_question("nothing held", False)
+        check("words nobody typed are not printed as the person's, though nothing is refused",
+              not refused("words nobody typed", picked, session="session-b")
+              and not typed_request("words nobody typed", "session-b", picked)
+              and typed_request(words, "session-b", typed))
+        kept_at = holder.sessions_path(main_checkout, "session-a")
+        if kept_at:
+            kept_at.write_text("{", encoding="utf-8")
+        check("⛔ a record of what the session took that cannot be read refuses, saying so",
+              "could not be read" in refused(None, picked), refused(None, picked))
+        check("and the person's typed words still admit", not refused(words, typed))
 
         home = scratch / "home"
         write_transcript(home / "projects" / "-a-tree" / "session-a.jsonl", [prompt("x")])
@@ -726,6 +785,45 @@ def self_test() -> int:
         ("a follow-up change", question("Do it in a follow-up PR", "Do it here")),
     ):
         check(f"⛔ and offered: {label}", bool(offers_filing(tool_input)))
+
+    print("\nA sentence that asks for a filing, and one that does not:")
+    for sentence, wanted in (
+        ("create ticket for the export bug", True),
+        ("open issues for both gaps", True),
+        ("Raise a bug for this.", True),
+        ("Can you file an issue for this?", True),
+        ("When you are done file an issue for the export bug", True),
+        ("The export does not work so file an issue for it", True),
+        ("Don't fix it here, just file it", True),
+        ("I want an issue for the slow export", True),
+        ("Create a card for the slow export", True),
+        ("Do not just file it, fix it here.", False),
+        ("Do not, please, file it", False),
+        ("You shouldn't file an issue for this", False),
+        ("I didn't ask you to file it", False),
+        ("Avoid filing; never file it", False),
+        ("When should we file it?", False),
+        ("Why did you file an issue for this?", False),
+        ("Add a card component to the dashboard", False),
+        ("Add a card to the dashboard", False),
+        ("make a bug fix release", False),
+        ("List the open issues for this milestone", False),
+        ("Read the file it names", False),
+    ):
+        check(f"{'asks' if wanted else 'does not ask'}: {sentence}",
+              asks_for_filing(sentence) is wanted)
+
+    print("\nAn option, label by label:")
+    for option, wanted in (
+        ("File as a bug", True), ("File bugs for both", True), ("Log it as a bug", True),
+        ("Create tickets for the rest", True), ("Create a new item", True),
+        ("Create a card for the rest", True), ("Track it separately", True),
+        ("Add a separate card for totals", False), ("Add a new menu item", False),
+        ("Create a menu item for exports", False), ("Show open issues only", False),
+        ("Handle both separately", False), ("Save the file as a card", False),
+    ):
+        check(f"{'offered' if wanted else 'admitted'}: {option}",
+              bool(offers_filing(question(option, "Fix it here"))) is wanted)
 
     print("\nThe surface:")
     try:

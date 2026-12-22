@@ -443,17 +443,32 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
                     item_of(branch), HELD, branch, _tree_at(path.parent),
                     _text(holding.get("taken")))
         kept = _sessions_in(common, session)
-        for entry in _claims(kept) if kept is not None else []:
+        # The newest first: an item taken again under another branch stands as it was last taken.
+        for entry in reversed(_claims(kept)) if kept is not None else []:
             item, tree = _text(entry.get("item")), _text(entry.get("tree"))
             if not item or (str(common), item) in found:
                 continue
             other = _holder_of(tree)
             if other and other != session:
                 continue
-            found[(str(common), item)] = Stood(item, LANDED, _text(entry.get("branch")), tree,
+            # A tree standing with this session's record in it is held, though its HEAD is detached
+            # and so names no branch above: a rebase under way is not a landing.
+            found[(str(common), item)] = Stood(item, HELD if other else LANDED,
+                                               _text(entry.get("branch")), tree,
                                                _text(entry.get("taken")))
     newest = sorted(found.values(), key=_taken_at, reverse=True)
     return [one for one in newest if one.held] + [one for one in newest if not one.held]
+
+
+def unread(session: str, roots: Iterable[str | Path]) -> Path | None:
+    """The file keeping what `session` took, where it is there and cannot be read, or None. ⛔ Asked
+    where `standing` found nothing: a damaged file reads there as a session that took nothing."""
+    for root in roots:
+        path = sessions_path(root, session) if session else None
+        if path is not None and path.exists() and not isinstance(
+                (read_record(path) or {}).get("claims"), list):
+            return path
+    return None
 
 
 def _taken_at(one: Stood) -> str:
@@ -1000,6 +1015,10 @@ def _hold_standing(check: Checker) -> None:
         record(tree, a)
         check("a claim taken reads held, from the main checkout", read(a, main) == [("7", HELD)],
               str(read(a, main)))
+        git(tree, "checkout", "-q", "--detach")
+        check("⛔ and while its tree's HEAD is detached, as in a rebase, it is still held",
+              read(a, main) == [("7", HELD)], str(read(a, main)))
+        git(tree, "checkout", "-q", "feature/7-x")
         kept = sessions_path(main, a)
         text = kept.read_text(encoding="utf-8") if kept else ""
         if kept:
@@ -1039,6 +1058,20 @@ def _hold_standing(check: Checker) -> None:
         check("and its landing is the second session's alone",
               read(a, main) == [(keyed, LANDED)] and read(b, main) == [("7", LANDED)],
               f"{read(a, main)} {read(b, main)}")
+        again = sessions_path(main, "session-d")
+        if again:
+            taken: list[object] = [
+                {"item": item, "branch": branch, "tree": str(tree.parent / "gone"), "taken": day}
+                for item, branch, day in (("7", "feature/7-x", "2026-01-01"),
+                                          ("8", "feature/8-x", "2026-01-02"),
+                                          ("7", "feature/7-again", "2026-01-03"))]
+            _write(again, {"session": "session-d", "claims": taken})
+        check("an item landed twice stands as it was last taken, ahead of one landed between",
+              read("session-d", main) == [("7", LANDED), ("8", LANDED)], str(read("session-d", main)))
+        check("a readable record is not reported unread", unread("session-d", [main]) is None)
+        if again:
+            again.write_text("{", encoding="utf-8")
+        check("⛔ and a damaged one is", unread("session-d", [main]) == again)
         check("a claim given up is forgotten", forget(main, "feature/7-x") == 1
               and read(b, main) == [])
         check("a session id is made safe as a file name",
