@@ -1568,6 +1568,8 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     if counted is None:
         # `take` leaves the line where it admits, and it was not called.
         _ticket_path(store, name, session).unlink(missing_ok=True)
+        if waited is None:
+            undo.append(lambda: _give_back(entry, store, None, session, arrived, clock()))
     notes: list[str] = []
     if read.unsaid:
         notes.append(f"{name}: whether there is room was not established ({read.unsaid})"
@@ -8118,6 +8120,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("with the count unread, room coming back still leaves the first one first",
               status == 0 and "first in line" in report
               and denied(arrives(where, machine, "second", clock)), report)
+        full_thing = _a_resource(name="a-full-thing", cap=1, probe=None)
+        asks(where, machine, session="fifth", now=clock.at, entries=[full_thing])
+        answered = asks(where, machine, session="first", now=clock.at,
+                        entries=[room_line, full_thing])
+        check("a later resource refusing that call leaves it first in line", denied(answered)
+              and [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
+              == ["first", "second"], repr(answered)[:240])
         check("and its call is admitted and leaves the line",
               not denied(arrives(where, machine, "first", clock))
               and [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
