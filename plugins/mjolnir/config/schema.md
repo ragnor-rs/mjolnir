@@ -468,6 +468,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [62-what-the-toolkit-installs-into-a-project.md](schema/62-what-the-toolkit-installs-into-a-project.md)
 - What a project is asked, and the one file the answers are written into
   [63-what-a-project-is-asked-and-the-one-file.md](schema/63-what-a-project-is-asked-and-the-one-file.md)
+  - What a session starts with, shown beside the configuration
 - Whether a project can adopt this procedure at all, and the check that answers it
   [64-whether-a-project-can-adopt-this.md](schema/64-whether-a-project-can-adopt-this.md)
   - Why this is carried where a utility is not

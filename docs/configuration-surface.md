@@ -1499,6 +1499,48 @@ set too low only asks for two files in place of one, so its default is the lower
 leaves is a project on the smaller window stating nothing: no payload carries the window, so a
 session's start says that the lower limit exists and names the key.
 
+### What a session starts with, and what switches it off
+
+Every connector, other MCP server and plugin enabled for the person is part of the first request,
+and every later request carries it again. Measured on fresh sessions of this repository on
+2026-12-22, by the window of the first request ([#862](https://github.com/ragnor-rs/mjolnir/issues/862)):
+
+| The session | Tokens |
+|---|---|
+| As configured | 39.2k |
+| Account connectors off | 32.6k |
+| Account connectors and one uncalled plugin off | 27.0k |
+
+Across this repository and three adopting projects the two took 11k–13k of a 36k–39k start, and no
+stored transcript of the four showed a connector called. What switches each off was tried on
+Claude Code 2.1.355:
+
+| Where | Setting | Worked |
+|---|---|---|
+| `.claude/settings.local.json` | `disableClaudeAiConnectors: true` | Yes |
+| `.claude/settings.local.json` | `deniedMcpServers` with one account connector's display name as `serverName` | Yes: that one was gone from the next session and the others stayed |
+| `.claude/settings.local.json` | `enabledPlugins: {"<plugin>@<marketplace>": false}` | Yes |
+| A project settings file's `env` | `ENABLE_CLAUDEAI_MCP_SERVERS` | No, though it works through `--settings` |
+
+So
+[`schema § What a session starts with`](../plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration)
+has setup and the adoption check name them. Its own command was measured in a disposable clone of
+this repository, on the same version: 34,022 tokens in the first request before, 20,798 after it
+switched off every account connector and the one uncalled plugin.
+
+- **A print-mode session sends its first request before its servers connect.** Run plainly, its
+  first request held 23,619 tokens and listed every server as still connecting. Both figures above
+  were taken with a `SessionStart` hook that waits 25 seconds, passed by `--settings` to both runs.
+  The transcript names each server still connecting, so the reading lists it with no cost.
+- **The cost is a floor.** Text listed for a server and a plugin was estimated at 7.4k tokens where
+  the two sessions differ by 13.2k: a transcript holds no tool's schema.
+- **The reading takes seconds**: 6.1 s over 1.4 GB of stored transcripts, 275 sessions.
+- **The harness keeps a count of plugin use of its own, and it is not read.** It is machine-wide,
+  no definition of it was found, and it read 299 for a plugin no transcript here shows called.
+- **What a person's organisation forces on or off is not read**, so such a server or plugin can be
+  proposed where the setting would not hold. The reading of a later session says so where it does
+  not. A hook's record names no plugin, which is why a plugin with hooks is never proposed.
+
 ### What a resumed session is actually handed
 
 The field list above is the vendor's documentation. Probed on a resumed session, the `SessionStart`

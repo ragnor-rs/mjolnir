@@ -83,6 +83,12 @@ Usage:
     configure.py measure-always-loaded        the always-loaded total the tree holds,
                                           the `CLAUDE.md` files above it, and the
                                           block proposed at that total (§ 38)
+    configure.py session-start            the plugins and servers a session here
+                                          starts with that no stored transcript
+                                          shows called, and what switches each off
+    configure.py session-start --switch-off ID [--switch-off ID]
+                                          exactly these, in the person's own
+                                          local harness settings, after their yes
     configure.py --self-test                  assert every answer against planted
                                           trees, then report this project's own
 
@@ -7042,6 +7048,56 @@ def self_test() -> int:
           and "files read on demand" in above[0] and "a line in CLAUDE.md" in above[0],
           f"{above}")
 
+    # ⛔ What a session starts with (§ What a project is asked): the verb prints the reading, and
+    # writes the person's local settings for an accepted id and for nothing else. The reading's
+    # own suite is `session_start.py`; what is held here is the verb over it.
+    import session_start  # noqa: PLC0415 -- the verb's own module
+
+    def session_verb(planted: session_start.Planted, *ids: str) -> tuple[int, str]:
+        argv = ["session-start", "--skills-root", planted.root]
+        for one in ids:
+            argv += ["--switch-off", one]
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            status = _main(argv)
+        return status, printed.getvalue()
+
+    with tempfile.TemporaryDirectory() as stage:
+        planted = session_start.two_of_each(stage)
+        settings_before = session_start.every_file(planted.base)
+        with session_start.harness_at(planted.home):
+            status, printed = session_verb(planted)
+            check("setup names the uncalled server and plugin and proposes only those",
+                  status == 0 and '"id": "plugin:idle@market"' in printed
+                  and "may be switched off as `server:Quiet Notes`" in printed
+                  and "switched off as `plugin:busy@market`" not in printed
+                  and "switched off as `server:Loud Notes`" not in printed, printed)
+            check("with nothing of a call's arguments or result in it",
+                  session_start.MARKER not in printed, printed)
+            check("and without a yes no file moves",
+                  session_start.every_file(planted.base) == settings_before)
+            status, printed = session_verb(planted, "server:Loud Notes")
+            check("an id nobody proposed is refused with exit 1 and nothing written",
+                  status == 1 and session_start.every_file(planted.base) == settings_before,
+                  printed)
+            status, printed = session_verb(planted, "server:Quiet Notes")
+            check("an accepted id changes the local settings file and no other", status == 0 and {
+                path for path, held in session_start.every_file(planted.base).items()
+                if settings_before.get(path) != held} == {planted.local()}, printed)
+    with tempfile.TemporaryDirectory() as stage:
+        planted = session_start.Planted(stage)
+        with session_start.harness_at(planted.home):
+            status, printed = session_verb(planted)
+            check("a project with no stored transcript is unread, exit 0, with no proposal",
+                  status == 0 and '"state": "unread"' in printed
+                  and '"proposals": []' in printed, printed)
+            session_start.with_calendars(planted, "a-calendar")
+            planted.session(*session_start.listed("claude.ai Dates", tool="list_events"))
+            status, printed = session_verb(planted)
+            check("a configured calendar's connector is not proposed",
+                  status == 0 and '"proposals": []' in printed
+                  and '"verdict": "held"' in printed, printed)
+
     # ⛔ § 28's named block: the whole block moves to the untracked file, and the
     # write holds -- read back against the layer it is about to write, since a
     # named block is read at load. ⚠️ Measured before this arm existed: the
@@ -8511,7 +8567,7 @@ def main(argv: list[str] | None = None) -> int:
 def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     verbs: list[str] = ["propose", "questions", "interrogate", "write", "prepare", "unmark",
-                        "measure-always-loaded"]
+                        "measure-always-loaded", "session-start"]
     parser.add_argument("what", nargs="?", choices=verbs)
     parser.add_argument("--skills-root", default=None)
     parser.add_argument("--answers", default=None)
@@ -8520,6 +8576,7 @@ def _main(argv: list[str] | None) -> int:
     parser.add_argument("--out", default=None)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--plan", default=None)
+    parser.add_argument("--switch-off", action="append", default=None)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
     # What the parser read, each narrowed where it is used.
@@ -8548,6 +8605,23 @@ def _main(argv: list[str] | None) -> int:
     except OSError as exc:
         print(exc, file=sys.stderr)
         return 2
+
+    if what == "session-start":
+        # Neither a key nor an answer: what the person's own harness hands every session here,
+        # and the switch each accepted id is (§ What a project is asked).
+        import session_start  # noqa: PLC0415 -- read by this verb alone
+
+        accepted: object = args.switch_off
+        if isinstance(accepted, list):
+            ids: list[object] = accepted
+            wrote = session_start.switch_off(root, [str(one) for one in ids])
+            print(json.dumps(wrote, indent=2, ensure_ascii=False))
+            return 0 if wrote["holds"] else 1
+        reading = session_start.read(root)
+        reported: dict[str, object] = dict(reading)
+        reported["said"] = session_start.lines(reading)
+        print(json.dumps(reported, indent=2, ensure_ascii=False))
+        return 0
 
     if what == "measure-always-loaded":
         measured = measure_always_loaded(root)

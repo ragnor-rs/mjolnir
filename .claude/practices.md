@@ -373,6 +373,34 @@ tokens on a 1M model; a project on a 200k model answers lower
 
 Looked up at: https://code.claude.com/docs/en/model-config.md
 
+## A Claude Code connector is denied by its exact display name in a deniedMcpServers entry
+
+issue 862: the setting session_start.py proposes for one uncalled connector; an entry carries
+exactly one of serverName, serverUrl or serverCommand
+
+Looked up at: https://code.claude.com/docs/en/managed-mcp
+
+## A linked worktree's local Claude Code settings are the main checkout's file
+
+issue 862: the file the proposal names and setup writes; one left in the starting directory is still
+read beside it
+
+Looked up at: https://code.claude.com/docs/en/settings
+
+## One person opts out of a plugin or all connectors in the local settings file
+
+issue 862: enabledPlugins false and disableClaudeAiConnectors true, never proposed for a tracked
+settings file
+
+Looked up at: https://code.claude.com/docs/en/settings-reference.md
+
+## A person's JSON file is changed through a temporary file beside it and an atomic replace
+
+issue 862: session_start.py switch_off keeps the other keys, their order and the file's mode, and
+refuses a symlink; the source states the primitives, not one whole procedure
+
+Looked up at: https://docs.python.org/3/library/os.html
+
 ## Token usage is counted once per message id, never summed over the records of one response
 
 issue 859: session_figures.py groups a transcript's assistant records by message.id and reports no
