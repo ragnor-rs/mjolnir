@@ -1499,8 +1499,8 @@ item held in a tree elsewhere keeps the held route, naming the tree. Where the i
 tree is gone, or its commit is one a merged request on the host carries — the hand-back reopens it
 and takes it again, by
 [§ What holds found work to its item](../plugins/mjolnir/config/schema/03-the-loop.md#what-holds-found-work-to-its-item).
-Only a session that has had no item is asked for a new one filed and started. Its reads share one budget under the carrier's timeout, and none starts
-without time left. Three limits are measured rather than closed: a landing the host could not be
+Only a session that has had no item is asked for a new one filed and started. Its reads share one
+budget under the carrier's timeout, and none starts without time left. Three limits are measured rather than closed: a landing the host could not be
 read for keeps the held route and says so, while a project with no code host to ask keeps it
 silently; a tree that committed past the merged head reads as held; and an item closed with no
 pull request reads as held, because no host record joins its branch to the closing.

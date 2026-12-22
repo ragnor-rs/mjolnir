@@ -161,6 +161,10 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
     return found
 
 
+def _written_at(path: Path) -> float:
+    return path.stat().st_mtime
+
+
 def transcript_of(session: str) -> Path | None:
     """The session's transcript in the harness's own store, or None where there is none.
 
@@ -174,7 +178,7 @@ def transcript_of(session: str) -> Path | None:
         return None
     try:
         found = sorted((home / load.SESSIONS_UNDER).glob(f"*/{session}.jsonl"),
-                       key=lambda path: path.stat().st_mtime, reverse=True)
+                       key=_written_at, reverse=True)
     except OSError:
         return None
     return found[0] if found else None
@@ -450,8 +454,7 @@ _QUOTED = re.compile(r"\"([^\"\n]+)\"|“([^”\n]+)”|«([^»\n]+)»|`([^`\n]+
 
 def _quotes(tool_input: Mapping[str, object]) -> list[str]:
     said = [_text(_block(one).get("question")) for one in _items(tool_input.get("questions"))]
-    return [next(part for part in found if part)
-            for text in said for found in _QUOTED.findall(text)]
+    return [found.group(0)[1:-1] for text in said for found in _QUOTED.finditer(text)]
 
 
 def question_refusal(payload: Mapping[str, object]) -> str | None:
@@ -532,7 +535,11 @@ MEASURED = (
 
 def write_transcript(path: Path, records: Iterable[Mapping[str, object]]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(dict(one)) + "\n" for one in records), encoding="utf-8")
+    lines: list[str] = []
+    for one in records:
+        written: dict[str, object] = {**one}
+        lines.append(json.dumps(written) + "\n")
+    path.write_text("".join(lines), encoding="utf-8")
     return path
 
 
@@ -576,6 +583,8 @@ def self_test() -> int:
           asked(words, typed_prompts(old)))
 
     print("\nThe same words from anywhere else are nobody's request:")
+    hook_text: dict[str, object] = {"type": "hook_success", "content": words}
+    injected: dict[str, object] = {"type": "attachment", "attachment": hook_text}
     for label, record in (
         ("a question's pick", pick(f"Your questions have been answered: \"{words}\"")),
         ("a skill's body", prompt(words, "", isMeta=True)),
@@ -589,8 +598,7 @@ def self_test() -> int:
          prompt(f"go on <system-reminder>{words}</system-reminder>")),
         ("a pasted block beside the person's own words",
          prompt(f"look at this <pasted_content id=\"1\">{words}</pasted_content>")),
-        ("a hook's text", {"type": "attachment", "attachment": {"type": "hook_success",
-                                                                "content": words}}),
+        ("a hook's text", injected),
     ):
         check(label, not asked(words, typed_prompts([human, record])))
     # The plant: a reader that takes every `user` record the shape admits, `origin` unread.

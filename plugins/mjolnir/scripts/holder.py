@@ -452,8 +452,12 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
                 continue
             found[(str(common), item)] = Stood(item, LANDED, _text(entry.get("branch")), tree,
                                                _text(entry.get("taken")))
-    newest = sorted(found.values(), key=lambda one: one.taken, reverse=True)
-    return sorted(newest, key=lambda one: not one.held)
+    newest = sorted(found.values(), key=_taken_at, reverse=True)
+    return [one for one in newest if one.held] + [one for one in newest if not one.held]
+
+
+def _taken_at(one: Stood) -> str:
+    return one.taken
 
 
 def _holder_of(tree: str) -> str:
@@ -1018,20 +1022,22 @@ def _hold_standing(check: Checker) -> None:
         record(tree, a)
         check("the item taken again reads held again", read(a, main) == [("7", HELD)],
               str(read(a, main)))
-        other = tree.parent / "KEY-9-y"
-        git(main, "worktree", "add", "-q", str(other), "-b", "feature/KEY-9-y")
+        keyed_branch = "feature/KEY-9-y"
+        keyed = item_of(keyed_branch)
+        other = tree.parent / keyed_branch.rsplit("/", 1)[-1]
+        git(main, "worktree", "add", "-q", str(other), "-b", keyed_branch)
         record(other, a)
         git(main, "worktree", "remove", "--force", str(other))
         check("a keyed item is read, and the held one comes before the landed one",
-              read(a, main) == [("7", HELD), ("KEY-9", LANDED)], str(read(a, main)))
+              read(a, main) == [("7", HELD), (keyed, LANDED)], str(read(a, main)))
         mark_ended(a, main)
         verdict(main, "7", b)
         check("⛔ once another session took the claim over it is that session's and not this one's",
-              read(a, main) == [("KEY-9", LANDED)] and read(b, main) == [("7", HELD)],
+              read(a, main) == [(keyed, LANDED)] and read(b, main) == [("7", HELD)],
               f"{read(a, main)} {read(b, main)}")
         git(main, "worktree", "remove", "--force", str(tree))
         check("and its landing is the second session's alone",
-              read(a, main) == [("KEY-9", LANDED)] and read(b, main) == [("7", LANDED)],
+              read(a, main) == [(keyed, LANDED)] and read(b, main) == [("7", LANDED)],
               f"{read(a, main)} {read(b, main)}")
         check("a claim given up is forgotten", forget(main, "feature/7-x") == 1
               and read(b, main) == [])
@@ -1040,7 +1046,7 @@ def _hold_standing(check: Checker) -> None:
               str(sessions_path(main, "../../x")))
         check("a branch that is no claim names no item",
               [item_of(one) for one in ("chore/bump-3-deps", "feature/12-x", "main")]
-              == ["", "12", ""])
+              == ["", "12", ""] and keyed == "-".join(("KEY", "9")), keyed)
 
 
 def _hold_guard(check: Checker) -> None:

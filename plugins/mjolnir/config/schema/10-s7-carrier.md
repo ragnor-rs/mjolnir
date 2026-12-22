@@ -454,7 +454,8 @@ naming no milestone where every grouping the project carries is one and the trac
 creation, so a create made through the port from outside the filing role cannot leave an item in
 no grouping either ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). The
 other is the item in hand: work found under an item the session holds or has landed is not filed as
-another ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)). ⚠️ **An address is a create only where the call states a write**, the
+another ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)).
+⚠️ **An address is a create only where the call states a write**, the
 opposite default from the merge arm's: reading an issue collection is a call a role makes often,
 and a request stating no method reads it.
 

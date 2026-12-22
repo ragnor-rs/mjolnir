@@ -505,8 +505,8 @@ smallest form of it.
 **The correction is the work, never the text.** A finding against a reply is answered by doing
 what the reply named, in the same turn, under the current branch, pull request and item — or by
 asking the one question that blocks it, in this section's form and where the next section puts
-it. ⛔ Where the session's item has landed, the work was found under it and is still its: the item was
-not delivered whole, so it is reopened, taken again through the starting role, and the work is done
+it. ⛔ Where the session's item has landed, the work was found under it and is still its: the item
+was not delivered whole, so it is reopened, taken again through the starting role, and the work is done
 there. Only a session that has neither held nor landed an item files the work as a new one and
 starts it, and no session does it with no item, claim or tree. The reply
 itself is not rewritten and no span of it is replaced: the sentence that named the work stands,
@@ -516,8 +516,9 @@ no work item moved. **So no rule here bounds the length of a correction**, becau
 here is prose; the figures are recorded beside the check that holds this.
 
 **There is no exception for separate work.** Work a role finds while an item is in hand, or after it
-landed in the same session, is done in that item — before the merge, where it has not landed — a review finding, a dormant defect, a gap in a neighbouring path —
-whatever outcome it could be argued to belong to. A role does not file it as an item of its own: an
+landed in the same session, is done in that item, and before the merge where it has not landed: a
+review finding, a dormant defect, a gap in a neighbouring path, whatever outcome it could be argued
+to belong to. A role does not file it as an item of its own: an
 item filed out of a pass is the same deferral with a number on it. The test this section once
 carried, whether the item's acceptance check passes without the work, admitted exactly the dormant
 findings, which are the ones nobody returns to — measured on #639, where a reproduced review
@@ -525,8 +526,8 @@ finding was being filed under it. Where the work needs a decision, the one quest
 is asked where the next section puts it, and filing is not an answer to that question. An item a
 person asks to have filed is the filing role's request and not a role's own, and nothing here stops
 it: the person asks by **typing the request as a prompt**. ⛔ Their pick from a role's own option is
-not that request, since the role wrote the words. The gate on the change reads the body and its threads for work handed to another item, and
-refuses the merge over it.
+not that request, since the role wrote the words. The gate on the change reads the body and its
+threads for work handed to another item, and refuses the merge over it.
 
 **A failure whose remedy is a change to a file the repository holds is found work**, whatever it
 looks like where it shows: a pinned dependency that cannot reach a local service reads exactly like

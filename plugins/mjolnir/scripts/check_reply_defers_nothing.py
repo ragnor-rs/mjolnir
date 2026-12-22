@@ -2254,7 +2254,7 @@ def _holding_suite(planted: Path) -> int:
     check("⛔ and its route reopens that item, and files nothing",
           _reopens(route(landed), "51"), route(landed))
     check("a planted route back to a new item is not read as reopening",
-          not _reopens(ASK_NO_ITEM.format(why="its branch has landed"), "51"))
+          not _reopens(ASK_NO_ITEM.format(why="its branch has landed"), "51"), ASK_NO_ITEM)
     open_item = held_item(str(root), never)
     check("an item's branch not landed is held, and the ask is unchanged",
           open_item == {"held": True} and route(open_item) == ASK, open_item)
