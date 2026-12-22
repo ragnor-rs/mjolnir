@@ -6602,14 +6602,14 @@ def _self_test() -> int:
         shared_at, shared_why = enforce.shared_store("a-daemon")
         assert shared_at is not None, shared_why
         held_there = shared_at
-        elsewhere = str(Path(tmp) / "another-repository")
+        foreign_tree = str(Path(tmp) / "another-repository")
 
         def released_holding(resource_up: str | None) -> tuple[str, list[str]]:
             """What a release of a tree holding a shared place said, and who holds one after."""
             for path in held_there.iterdir():
                 path.unlink()
             take(one, "feature/g", tree)
-            for key in (os.path.realpath(tree), elsewhere):
+            for key in (os.path.realpath(tree), foreign_tree):
                 enforce.take({"name": "a-daemon", "cap": 5, "subject": "tree", "ttl": 600},
                              held_there, key, "s1", "run", True, 0, time.time())
             try:
@@ -6623,7 +6623,7 @@ def _self_test() -> int:
         said, holding = released_holding("true")
         suite.ok("⛔ a removed tree whose check printed nothing gives its shared place back, and "
                  "no other repository's",
-                 holding == [elsewhere] and "1 place(s) given back on a-daemon" in said,
+                 holding == [foreign_tree] and "1 place(s) given back on a-daemon" in said,
                  f"{said} / {holding}")
         said, holding = released_holding(None)
         suite.ok("with no check stated nothing says the resource is down, so the place stays",

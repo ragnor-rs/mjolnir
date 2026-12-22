@@ -7017,13 +7017,17 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
 
         return run
 
+    def uncounted(_command: str, _root: str | Path, _timeout: float,
+                  _told: dict[str, str] | None = None) -> tuple[int, str]:
+        return 1, ""
+
     def call(where: str, session: str, now: float = 1000.0, background: bool = False,
              asked: ShellRun | None = None, command: str = "a-claiming-command",
-             use: str = "", **stated: Value) -> Block:
+             use: str = "", terms: Block | None = None, **stated: Value) -> Block:
         payload = _call(command, session=session, cwd=where, background=background)
         return guard_answer({**payload, "tool_use_id": use} if use else payload,
-                            config=config(where, **stated), now=now, store=private[where],
-                            probe=asked)
+                            config=config(where, **{**(terms or {}), **stated}), now=now,
+                            store=private[where], probe=asked)
 
     def denied(answer: Block) -> bool:
         return _said(answer).startswith("This command puts a resource at stake")
@@ -7034,8 +7038,8 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
                         rest=clock.rest)
 
     def report(where: str, now: float = 1000.0, asked: ShellRun | None = None,
-               **stated: Value) -> str:
-        return held_report(config(where, **stated), now=now, store=private[where],
+               terms: Block | None = None, **stated: Value) -> str:
+        return held_report(config(where, **{**(terms or {}), **stated}), now=now, store=private[where],
                            probe=asked)[0]
 
     def standing() -> list[Block]:
@@ -7097,37 +7101,37 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
             f"{names[in_a]} states 1", f"{names[in_b]} states 2", "the smallest, 1, holds",
             f"{names[in_a]} states 300", f"{names[in_b]} states 600"))
 
-    report(in_a, **terms_a)
-    admitted = call(in_b, "two", **terms_b)
+    report(in_a, terms=terms_a)
+    admitted = call(in_b, "two", terms=terms_b)
     check("⛔ a cap and a wait two projects state differently are said on an admitted call",
           both(_said(admitted)), _said(admitted))
-    refused = call(in_b, "three", **terms_b)
-    unread = call(in_b, "four", **{**terms_b, "probe": "count", "probe_reaches": "machine"},
-                  asked=lambda _command, _root, _timeout, _told=None: (1, ""))
+    refused = call(in_b, "three", terms=terms_b)
+    unread = call(in_b, "four", terms={**terms_b, "probe": "count", "probe_reaches": "machine"},
+                  asked=uncounted)
     check("⛔ and on a call let go because its count could not be established",
           "no place was held" in _said(unread) and both(_said(unread)), _said(unread))
     check("⛔ and on a refusal, the smallest cap holding", denied(refused) and both(_said(refused)),
           _said(refused))
     said, status = wait(in_b, "three", _Clock(), **terms_b)
     check("⛔ and by the wait", status == 1 and both(said), said)
-    check("⛔ and in the report", both(report(in_b, **terms_b)), report(in_b, **terms_b))
+    check("⛔ and in the report", both(report(in_b, terms=terms_b)), report(in_b, terms=terms_b))
     check("while projects stating the same say nothing of it",
-          "differs" not in report(in_a, **terms_b))
+          "differs" not in report(in_a, terms=terms_b))
     lapsed = 1000.0 + STATED_FOR + 1
-    report(in_a, **terms_a)
+    report(in_a, terms=terms_a)
     check("a statement nobody renews lapses, and its cap with it",
-          "cap 2" in report(in_b, now=lapsed, **terms_b)
-          and "differs" not in report(in_b, now=lapsed, **terms_b))
+          "cap 2" in report(in_b, now=lapsed, terms=terms_b)
+          and "differs" not in report(in_b, now=lapsed, terms=terms_b))
     clear()
-    call(in_a, "one", **terms_a)
+    call(in_a, "one", terms=terms_a)
     report(in_a, shared_as=None)
     check("⛔ a statement stands while its project holds a place, whichever tree asks",
-          denied(call(in_b, "two", **terms_b)))
+          denied(call(in_b, "two", terms=terms_b)))
     clear()
-    report(in_a, **terms_a)
+    report(in_a, terms=terms_a)
     report(in_a, shared_as=None)
     check("and one of a project that no longer shares it is dropped by its own report",
-          "differs" not in report(in_b, **terms_b))
+          "differs" not in report(in_b, terms=terms_b))
     clear()
 
     # 5 · whose settings end a lease
@@ -7136,21 +7140,21 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     ended = counting(0, "ended")
     call(in_a, "one", background=True, asked=ended, probe_reaches="machine", probe="count")
     ran.clear()
-    refused = call(in_b, "two", now=1100.0, asked=ended, **asks)
+    refused = call(in_b, "two", now=1100.0, asked=ended, terms=asks)
     check("⛔ another project's `grace` and `background_probe` neither end a lease nor uncount it",
           denied(refused) and "ask" not in ran, f"{_said(refused)} / {ran}")
     clear()
-    call(in_a, "one", background=True, asked=ended, **asks)
+    call(in_a, "one", background=True, asked=ended, terms=asks)
     ran.clear()
-    held_text = report(in_b, now=1100.0, asked=counting(1, "ended"), **{**asks, "grace": None})
+    held_text = report(in_b, now=1100.0, asked=counting(1, "ended"), terms={**asks, "grace": None})
     check("⛔ a `background_probe` its own project states is run by no other, which says so",
           "ask" not in ran and f"only {names[in_a]}" in held_text, held_text)
     check("a lease past its own grace is left to a probe that reaches the machine",
-          not denied(call(in_b, "two", now=1100.0, asked=counting(0), **asks)))
+          not denied(call(in_b, "two", now=1100.0, asked=counting(0), terms=asks)))
     clear()
-    call(in_a, "one", background=True, asked=ended, **asks)
+    call(in_a, "one", background=True, asked=ended, terms=asks)
     check("and its own project's reading is what frees it",
-          "0 lease(s)" in report(in_a, now=1100.0, asked=ended, **asks))
+          "0 lease(s)" in report(in_a, now=1100.0, asked=ended, terms=asks))
     clear()
     call(in_a, "one", background=True, background_end="process")
     for store in shared_stores():
@@ -7238,19 +7242,27 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     check("one reaching the machine is", "the resource itself reports 2 held" in whole, whole)
     clear()
     seen: Block = {"probe": "count", "probe_reaches": "project", "grace": 60, "cap": 2}
-    call(in_a, "one", asked=counting(0), **seen)
+    call(in_a, "one", asked=counting(0), terms=seen)
     check("a project's own holder is not counted twice by its own probe",
-          not denied(call(in_a, "two", now=1100.0, asked=counting(1), **seen)))
+          not denied(call(in_a, "two", now=1100.0, asked=counting(1), terms=seen)))
     clear()
 
     # The directory every user can write in
     kept = SHARED_BASE / f"mjolnir-{os.getuid()}"
     aside = kept.with_name("aside")
     kept.rename(aside)
+
+    def open_to_others() -> None:
+        kept.mkdir()
+        kept.chmod(0o770)
+
+    def a_file() -> None:
+        kept.write_text("", encoding="utf-8")
+
     for label, plant, why in (
         ("a symbolic link", lambda: kept.symlink_to(aside), "is a symbolic link"),
-        ("one open to others", lambda: (kept.mkdir(), kept.chmod(0o770)), "open to other users"),
-        ("a file", lambda: kept.write_text("", encoding="utf-8"), "is not a directory"),
+        ("one open to others", open_to_others, "open to other users"),
+        ("a file", a_file, "is not a directory"),
     ):
         plant()
         answered = call(in_a, "one")
@@ -7291,29 +7303,29 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     clear()
 
     # A lease seen whole or not at all
-    where = fresh("shared-publish")
-    path, dumped = where / "a.json", json.dump
+    beside = fresh("shared-publish")
+    published, linked = beside / "a.json", os.link
     glimpsed: list[int] = []
 
-    def while_writing(record: Block, out: TextIO) -> None:
-        glimpsed.append(len(live_leases(where, 1000.0)))
-        dumped(record, out)
+    def while_publishing(source: str, target: Path) -> None:
+        glimpsed.append(len(live_leases(beside, 1000.0)))
+        linked(source, target)
 
-    setattr(json, "dump", while_writing)
+    setattr(os, "link", while_publishing)
     try:
-        _publish(path, {"resource": "x", "taken": 1000.0, "ttl": 60})
+        _publish(published, {"resource": "x", "taken": 1000.0, "ttl": 60})
     finally:
-        setattr(json, "dump", dumped)
-    check("⛔ a reader while a lease is written neither sees it nor deletes it",
-          glimpsed == [0] and len(live_leases(where, 1000.0)) == 1
-          and [one.name for one in where.iterdir()] == ["a.json"])
+        setattr(os, "link", linked)
+    check("⛔ a reader before a lease is whole neither sees it nor deletes it",
+          glimpsed == [0] and len(live_leases(beside, 1000.0)) == 1
+          and [one.name for one in beside.iterdir()] == ["a.json"])
     try:
-        _publish(path, {"resource": "y"})
+        _publish(published, {"resource": "y"})
         taken = False
     except FileExistsError:
         taken = True
     check("and a name already taken is left as it was",
-          taken and (_read_lease(path) or {}).get("resource") == "x")
+          taken and (_read_lease(published) or {}).get("resource") == "x")
 
     # 9 · the surface
     text = _surface_text()
