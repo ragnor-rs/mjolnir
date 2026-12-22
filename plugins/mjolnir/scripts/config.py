@@ -24094,17 +24094,17 @@ def self_test() -> int:
             )
             # ⛔ The accepted side of § 10's `room` keys: a least `wait_holds_for` that
             # rose for every resource would refuse a project stating no `room`.
-            for label, stated in (
+            for label, states_room in (
                 ("a resource stating `room`, its grace, its limit and the least line it admits",
                  _a_resource_of(room="a-command", room_grace=60, room_timeout=8, wait_up_to=60,
                                 wait_holds_for=WAIT_HOLDS_LEAST_ASKING_ROOM)),
                 ("a resource stating no `room` and the shorter line that leaves it",
                  _a_resource_of(wait_up_to=60, wait_holds_for=WAIT_HOLDS_LEAST)),
             ):
-                answered = _refused_or_reported(stated(_a_valid_example()))
+                came_back = _refused_or_reported(states_room(_a_valid_example()))
                 check(f"{label} is accepted",
-                      not any(line.startswith("refused ") for line in answered),
-                      f"reported {answered!r}")
+                      not any(line.startswith("refused ") for line in came_back),
+                      f"reported {came_back!r}")
             # ⛔ § 26's two arms, which **no shipped configuration reaches** --
             # every example states the file kind and a directory for it -- and
             # which nothing held: both `out.append` blocks could be deleted whole

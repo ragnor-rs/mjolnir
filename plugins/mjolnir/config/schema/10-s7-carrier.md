@@ -727,11 +727,11 @@ that is missing and carries what the command printed. It refuses where the count
 too. A call whose key already holds a place is not asked about: its own use is what the answer would
 count against it.
 
-| what the command answers | what the guard does |
-|---|---|
-| `room` | grants the place, and keeps that room for this holder |
-| `no room` | refuses the call, or the wait goes on waiting |
-| anything else: a non-zero exit, no answer within its limit, another first line | lets the cap decide and reports that room was not established, and why — the open direction of [Which direction a guard fails in](#which-direction-a-guard-fails-in) |
+- **`room`** grants the place, and keeps that room for this holder.
+- **`no room`** refuses the call, or the wait goes on waiting.
+- **Anything else** — a non-zero exit, no answer within its limit, another first line — lets the cap
+  decide and reports that room was not established, and why. It is the open direction of
+  [Which direction a guard fails in](#which-direction-a-guard-fails-in).
 
 ⛔ **Room a holder was admitted on is kept for it until the command's answer can show it.** A holder
 just admitted uses nothing yet, so a second reading still counts what it is about to use as free.

@@ -1403,7 +1403,10 @@ def _room_owed(entry: Block, store: Path, key: str, session: str | None,
 
 def _owed_words(owed: list[Block], at: float) -> str:
     """The promise that keeps a call off the room, as a refusal names it."""
-    last = max(owed, key=lambda one: _number(one.get("until")))
+    def until(one: Block) -> float:
+        return _number(one.get("until"))
+
+    last = max(owed, key=until)
     if last.get("handed"):
         return f"its room is kept for session {last.get('session')}, which a wait handed a place"
     return (f"its room is kept for a holder admitted "
@@ -7892,9 +7895,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and "no room for one more" not in reason(answered), reason(answered))
         check("and the command is not run, neither answer being able to admit it",
               machine.asked() == 0, repr(machine.calls))
-        two = [_a_resource(name="a-full-thing", cap=1, probe="a-count-command"), roomy()]
-        both = _Machine("no room\n", held=1)
-        answered = asks(fresh("room-both"), both, entries=two)
+        two_things = [_a_resource(name="a-full-thing", cap=1, probe="a-count-command"), roomy()]
+        of_each = _Machine("no room\n", held=1)
+        answered = asks(fresh("room-both"), of_each, entries=two_things)
         check("a call refused by a cap and by room is told of each",
               "a-full-thing is at its cap" in reason(answered)
               and "a-held-thing, with 1 of its 2 places held" in reason(answered),
@@ -7994,10 +7997,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         where = fresh("room-hangs")
         mark = Path(directory) / "room-hangs-pid"
         hanging = roomy(room=f"sleep 60 & echo $! > '{mark}'; wait", room_timeout=1, probe=None)
-        before = time.monotonic()
+        begun_at = time.monotonic()
         answered = capacity_guard(_a_config([hanging]), "a-claiming-command", "a-session", ".",
                                   False, now=1000.0, store=where)
-        spent = time.monotonic() - before
+        spent = time.monotonic() - begun_at
         check("the call is answered at the limit, with the report",
               spent < 5 and "still running after 1s" in str(answered.get("systemMessage", "")),
               f"{spent:.1f}s {answered!r}"[:240])
@@ -8020,8 +8023,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and "no place was held" in str(answered.get("systemMessage", "")),
               repr(answered)[:240])
         check("a real command's two answers are read",
-              [room_reading(roomy(room=f"echo '{word}'; echo why"), ".", "", "")[:2]
-               for word in (HAS_ROOM, NO_ROOM)] == [(True, "why"), (False, "why")])
+              [(read.room, read.words) for read in (
+                  room_reading(roomy(room=f"echo '{word}'; echo why"), ".", "", "")
+                  for word in (HAS_ROOM, NO_ROOM))] == [(True, "why"), (False, "why")])
         machine = _Machine()
         answered = asks(fresh("room-no-time"), machine, asks_by=time.monotonic() - 1)
         check("with no time left nothing is run, and the answer says so",
@@ -8086,10 +8090,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         machine.room = "room\n"
         waits(where, machine, "first", clock)
         ran_out = _Machine("room\n", held=1)
-        ran_out.inside = lambda: ([path.unlink() for path, lease in live_leases(where, clock.at)
-                                   if lease.get("handed")],
-                                  asks(where, ran_out, session="fifth", now=clock.at,
-                                       entries=[_a_resource()]))
+
+        def runs_out_meanwhile() -> None:
+            for path, lease in live_leases(where, clock.at):
+                if lease.get("handed"):
+                    path.unlink()
+            asks(where, ran_out, session="fifth", now=clock.at, entries=[_a_resource()])
+
+        ran_out.inside = runs_out_meanwhile
         check("a handed place that runs out while its call is asked about costs no turn in line",
               denied(arrives(where, ran_out, "first", clock))
               and [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
@@ -8159,54 +8167,55 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("A tree already in its place is not asked for room again:")
         where = fresh("room-own")
-        mine, other = fresh("room-own-tree"), fresh("room-other-tree")
+        one_tree, other_tree = fresh("room-own-tree"), fresh("room-other-tree")
         in_trees = [roomy(subject="tree")]
-        asks(where, _Machine(), cwd=str(mine), entries=in_trees)
+        asks(where, _Machine(), cwd=str(one_tree), entries=in_trees)
         machine = _Machine("no room\n")
         check("its second call is admitted, whichever session makes it",
-              not denied(asks(where, machine, session="another", cwd=str(mine), now=1200.0,
+              not denied(asks(where, machine, session="another", cwd=str(one_tree), now=1200.0,
                               entries=in_trees)) and machine.asked() == 0)
         check("another tree is refused", denied(
-            asks(where, machine, session="another", cwd=str(other), now=1200.0,
+            asks(where, machine, session="another", cwd=str(other_tree), now=1200.0,
                  entries=in_trees)))
 
         where = fresh("room-own-again")
-        asks(where, _Machine(), cwd=str(mine), entries=in_trees)
+        asks(where, _Machine(), cwd=str(one_tree), entries=in_trees)
         release(where, "a-session", "session", "", 1005.0)
         check("a tree whose first call has finished is not kept off by its own room",
-              not denied(asks(where, _Machine(), cwd=str(mine), now=1010.0, entries=in_trees))
-              and denied(asks(where, _Machine(), cwd=str(other), now=1010.0, entries=in_trees)))
+              not denied(asks(where, _Machine(), cwd=str(one_tree), now=1010.0, entries=in_trees))
+              and denied(asks(where, _Machine(), cwd=str(other_tree), now=1010.0,
+                              entries=in_trees)))
 
         where, clock = fresh("room-own-handed"), _Clock()
         lined_tree = {**room_line, "subject": "tree"}
         machine = _Machine()
-        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(mine), store=where,
+        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(one_tree), store=where,
                  probe=machine, clock=clock.now, rest=clock.rest)
         check("a place handed to one session of a tree is taken by the other's call",
-              not denied(asks(where, machine, session="two", cwd=str(mine), now=1001.0,
+              not denied(asks(where, machine, session="two", cwd=str(one_tree), now=1001.0,
                               entries=[lined_tree])))
         machine.room = "no room\n"
         check("and the first one's call is then in the tree's place, not asked about",
-              not denied(asks(where, machine, session="one", cwd=str(mine), now=1002.0,
+              not denied(asks(where, machine, session="one", cwd=str(one_tree), now=1002.0,
                               entries=[lined_tree])) and len(live_leases(where, 1002.0)) == 1)
         where, clock = fresh("room-own-handed-raced"), _Clock()
         machine = _Machine()
-        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(mine), store=where,
+        wait_for(_a_config([lined_tree]), 1, session="one", cwd=str(one_tree), store=where,
                  probe=machine, clock=clock.now, rest=clock.rest)
         machine = _Machine(["room\n", "no room\n"])
-        machine.inside = lambda: asks(where, machine, session="two", cwd=str(mine), now=1001.0,
+        machine.inside = lambda: asks(where, machine, session="two", cwd=str(one_tree), now=1001.0,
                                       entries=[lined_tree])
         check("a handed place the tree's other call took meanwhile is not given back under it",
-              not denied(asks(where, machine, session="one", cwd=str(mine), now=1001.0,
+              not denied(asks(where, machine, session="one", cwd=str(one_tree), now=1001.0,
                               entries=[lined_tree]))
               and [lease.get("session") for _p, lease in live_leases(where, 1001.0)] == ["two"],
               repr(live_leases(where, 1001.0)))
         where = fresh("room-own-together")
         machine = _Machine(["room\n", "no room\n"])
-        machine.inside = lambda: asks(where, machine, session="two", cwd=str(mine),
+        machine.inside = lambda: asks(where, machine, session="two", cwd=str(one_tree),
                                       entries=in_trees)
         check("of two calls of one tree together, the later answer refuses neither",
-              not denied(asks(where, machine, session="one", cwd=str(mine), entries=in_trees))
+              not denied(asks(where, machine, session="one", cwd=str(one_tree), entries=in_trees))
               and machine.asked() == 2 and len(live_leases(where, 1000.0)) == 1)
 
         out.append("")
