@@ -622,7 +622,8 @@ or a worker acts as the session that dispatched it, never as a second session. �
 a workflow agent, and a window cleared in place, are unmeasured: a leg carrying an id of its own is
 refused its writes as another session's, and a cleared window that ends its session takes the
 claim over by the end mark below. A take by a session with no readable identity records no holder,
-and its claim is read as every claim was before the record existed.
+and its claim is read as every claim was before the record existed; what that session already holds
+is unread, and its take says so.
 
 **What the session took is kept beside it**, one file a session in the clone's common git directory
 (`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
@@ -637,13 +638,14 @@ names, answers each of these, and each refuses a session that does not hold the 
 
 | the check | what it refuses |
 |---|---|
-| `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so a refusal is never this session's claim, and a provisional reading is another session mid-start |
+| `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so its refusal is never this session's claim, and a provisional reading is another session mid-start. The exception is an item this session itself holds, or landed with its ref still standing: the refusal says the claim is **this session's own** ([below](#an-item-in-flight-in-the-session-and-the-start-it-stops)) |
 | entering the item's tree | another session's entry, by path or by name; the holder's passes |
 | a shell, edit or write call reaching into the tree — standing in it, a word of a command naming a path in it, or a file path in it | another session's call: a shell `cd` and a path are the routes around the entry tool |
 | the per-item store writers — `research.py`, `practices.py keep`, `ledger.py`'s writes, `qa.py`'s writes | another session's write, before anything is written |
 | the Stop hook's goal-return count | another session's return: the budget is the claim's, not the item's |
 | what holds found work to its item | a filing, or a question offering one, by the session that holds the item or landed it ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)) |
 | the liveness test | nothing: a lease refreshed within its bound reads **live** (the table above) |
+| a start in a session holding an unfinished item | this session's own second item ([below](#an-item-in-flight-in-the-session-and-the-start-it-stops)) |
 
 ⛔ **A caller with no readable identity is refused** on a claim that names a session: an
 unreadable identity is never the holder.
@@ -667,6 +669,50 @@ recorded no end and whose lease is stale **may have crashed**: it is refused lik
 put to the person, and only on their answer is it adopted (`holder.py adopt`), compared and set under
 the record's lock like every other write to it. ⛔ A status reading
 takes nothing over.
+
+### An item in flight in the session, and the start it stops
+
+⛔ **A start in a session that already holds an unfinished item is declined before any ref is
+published or tree cut**, whether it names another item or none. A start typed by mistake otherwise
+adds a second claim and a second tree beside the unfinished work. The refusal names the item held,
+its branch and its tree, and says how to go back to it; no other candidate is tried. It is
+procedure with no key.
+
+**In flight** means this session is recorded as the claim's holder, by the record above, and the
+item has not ended. Another session's item is never in flight here. A claim this session took over
+is, and the refusal names the session it came from. A tree still standing does not keep an item in
+flight; it has ended where any one of these holds:
+
+- its work landed, by the landed reading of [the claim](#the-claim-on-a-work-item), taken against
+  the base's tip as the remote has it;
+- its ref is gone from the remote;
+- a merged pull request carries the tree's commit. This is read by the commit because the landed
+  reading declines a merge once the ref's creation is older than the host's listing reaches.
+
+⚠️ A landing nobody could read keeps the item in flight, and the refusal says it went unread.
+
+`claim.py in-flight` answers it before an item is chosen, and `take` holds the same reading on
+every item it is asked for:
+
+| the answer | exit | what the start does |
+|---|---|---|
+| none | 0 | goes on, and says nothing of it |
+| in flight | 1 | stops. Where the item named is the one held, the refusal says it is this session's own claim and points at resuming it |
+| unread | 3 | goes on, and its reply says what went unread. ⛔ It is never said as *nothing in flight* |
+
+*Unread* is a session with no readable identity, a damaged record of what the session took, or a
+damaged holder record that no entry ties to this session, which may be another session's and so
+never stops the start. A damaged holder record whose tree this session's own entry names is in
+flight, and the refusal says the record could not be read.
+
+**A grouping's run claims several items in one session** and is let through by its own mark
+([§ 51](54-s51-a-groupings-contract-and-the-run-that.md#the-run-a-chain-of-workflows-split-at-every-ask)):
+each of its takes carries `--grouping-run <the value>`, refused where the project runs no set, and
+the claim leaves `branch.<name>.mjolnir-grouping-run` beside the recorded base. Only items the run
+of the same value took are let through, so an unrelated unfinished item still stops the run.
+
+⚠️ Two takes one session issues at the same moment both read nothing in flight, since the holder is
+recorded once the tree is cut.
 
 ### An earlier version with no branch, and the start it stops
 

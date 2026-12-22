@@ -44,8 +44,9 @@ from typing import TYPE_CHECKING, Callable, Protocol
 import throttle
 
 if TYPE_CHECKING:
-    # Read for the types only: every subcommand but `take` with an item runs without either.
+    # Read for the types only: every subcommand but `take` with an item runs without any of them.
     import config
+    import holder
     import port
 
 # ⛔ The claim is a test-and-set in **two** arms, because the two orders fail differently and
@@ -708,6 +709,24 @@ def record_split(root: str | Path, branch: str) -> None:
     import rules_files  # noqa: PLC0415 -- the one spelling of the mark's key
 
     git(root, "config", f"branch.{branch}.{rules_files.MARK_KEY}", "true")
+
+
+# The mark beside a local branch naming the grouping run that took its claim (§ 51), kept where
+# `record_base` keeps the base, so deleting the branch deletes it too.
+RUN_KEY = "mjolnir-grouping-run"
+
+
+def record_run(root: str | Path, branch: str, value: str) -> None:
+    """Mark beside the local branch that the run of the grouping value `value` took its claim."""
+    git(root, "config", f"branch.{branch}.{RUN_KEY}", value)
+
+
+def recorded_run(root: str | Path, branch: str) -> str | None:
+    """The grouping value whose run took the claim on `branch`, or None where none did."""
+    if not branch:
+        return None
+    return git(root, "config", "--get", f"branch.{branch}.{RUN_KEY}",
+               check=False).stdout.strip() or None
 
 
 def rules_files_reading(
@@ -1721,6 +1740,44 @@ def read_liveness(
     )
 
 
+def merged_with_commit(
+    root: str | Path, branch: str, seconds: float, remote: str = "origin", revision: str = "HEAD"
+) -> tuple[bool | None, str]:
+    """Whether the host records a merged pull request of `branch` carrying `revision`'s commit.
+
+    ⛔ The commit and not the name: a branch name reused after an earlier merge is a new claim,
+    and a merge recorded for the old one says nothing about it. The commit may be the merged head
+    or any commit of the merged request, so a tree behind a head updated on the host still reads
+    as landed. ⚠️ Bounded by `seconds`; a read cut short, refused or unparsable is unread. No code
+    host to ask — no remote, one this module does not read, or no client — is no reading and no
+    failure either, and answers with an empty reason.
+    """
+    try:
+        url = remote_url(root, remote)
+        slug = host_slug(url) if url else None
+        if not slug or not shutil.which("gh"):
+            return None, ""
+        head = git(root, "rev-parse", revision, check=False, timeout=seconds).stdout.strip()
+        done = subprocess.run(
+            ["gh", "pr", "list", "--repo", slug, "--head", branch, "--state", "merged",
+             "--json", "number,headRefOid,commits"],
+            capture_output=True, text=True, timeout=seconds, check=False)
+    except Exception as error:  # noqa: BLE001 -- a host read that fails is unread, never landed
+        return None, f"the host's record of {branch} could not be read ({type(error).__name__})"
+    if done.returncode != 0 or not head:
+        return None, f"the host's record of {branch} could not be read"
+    try:
+        requests: object = json.loads(done.stdout or "[]")
+    except json.JSONDecodeError:
+        return None, f"the host's record of {branch} did not parse"
+    for request in (_fields(r) for r in _entries(requests)):
+        carried = {_string(request.get("headRefOid"))}
+        carried |= {_string(_fields(c).get("oid")) for c in _entries(request.get("commits"))}
+        if head in carried:
+            return True, ""
+    return False, ""
+
+
 # --------------------------------------------------------------------------------------------
 # The three operations
 # --------------------------------------------------------------------------------------------
@@ -2015,6 +2072,221 @@ def slug_title(title: str, skills_root: str | Path = ".") -> tuple[str, str | No
     return title, None
 
 
+# --------------------------------------------------------------------------------------------
+# What the taking session already holds
+# --------------------------------------------------------------------------------------------
+
+# The surface's statement of the rule, and the two openings a caller tells the answers apart by.
+FLIGHT_CITATION = "schema.md § 10 → An item in flight in the session"
+FLIGHT_LINE = "in flight:"
+
+NOTHING_HELD, ITEM_HELD, HELD_UNREAD = "none", "held", "unread"
+
+# A caller branches on the exit, never on the wording.
+FLIGHT_EXITS = {NOTHING_HELD: 0, ITEM_HELD: 1, HELD_UNREAD: 3}
+
+
+@dataclass(frozen=True)
+class InFlightAnswer:
+    kind: str
+    text: str
+
+
+def claim_ended(
+    root: str | Path,
+    stood: "holder.Stood",
+    remote: str = "origin",
+    tree_dir: str | Path | None = None,
+) -> tuple[bool, str]:
+    """`(whether a held item no longer blocks a start, what about it could not be read)`.
+
+    Its tree standing is not enough to block one (§ 10): it has ended where its work landed, where
+    its ref is gone from the remote, or where a merged pull request carries its commit. ⛔ The last
+    is read by the commit because the first declines a merge whose ref's creation the host's
+    listing no longer reaches. A landing nobody could read has not ended, and says so.
+    """
+    if not stood.branch:
+        return False, "its tree is on no branch, so whether its work landed could not be read"
+    try:
+        name, _ = base_branch(root, remote, stood.branch)
+        # The base's tip as the remote has it: a local branch left behind the merge would read a
+        # landed item as work still ahead of it.
+        tip, unread = _remote_tip(root, remote, name)
+        # ⛔ Who occupies the tree is not asked, as `landed_before_release` does not: this session's
+        # own lease reads live before the host's record of the merge is reached.
+        read = status(root, stood.branch, remote, None if unread else tip, tree_dir,
+                      occupant_arms=False)
+    except ClaimError as error:
+        return False, f"whether its work landed could not be read ({error})"
+    if not read.taken or (read.liveness is not None and read.liveness.landed):
+        return True, ""
+    standing = bool(stood.tree) and Path(stood.tree).is_dir()
+    merged, why = merged_with_commit(
+        stood.tree if standing else root, stood.branch, ROUTE_TIMEOUT_SECONDS, remote,
+        "HEAD" if standing else REFS_PREFIX + stood.branch,
+    )
+    if merged:
+        return True, ""
+    reasons = [f"the base it was cut from, `{name}`, could not be read ({unread})"] if unread else []
+    if merged is None:
+        reasons.append(why or "no code host answered whether its change was merged")
+    return False, "; ".join(reasons)
+
+
+def claim_roots(repo_root: str | Path | None, skills_root: str | Path) -> tuple[list[str], str]:
+    """`(the checkouts whose clones a session's claims are read in, why some went unread)`.
+
+    The root stated, and every code root the configuration names, each clone once: a session may
+    hold an item in another repository of the project. A configured root no repository is at has
+    no claim in it and is left out; ⛔ one git refuses to read is unread, never left out in silence.
+    """
+    import config as reader  # noqa: PLC0415 -- every other subcommand runs without it
+
+    loaded, stop = reader.read_or_why(str(skills_root))
+    named = [str(repo_root)] if repo_root is not None else []
+    views = [view.code_root for view in loaded.views.values()] if loaded is not None else []
+    if not named and not views:
+        views = [str(skills_root)]
+    roots: list[str] = []
+    clones: set[str] = set()
+    missing = ([f"the configuration could not be read, so other code roots were not asked: {stop}"]
+               if stop else [])
+    for one in [*named, *views]:
+        if not Path(one).is_dir():
+            continue
+        found = git(one, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
+        clone = found.stdout.strip()
+        if found.returncode != 0 or not clone:
+            at = Path(one).resolve()
+            if any((where / ".git").exists() for where in (at, *at.parents)):
+                missing.append(f"the repository at {one} could not be read "
+                               f"({found.stderr.strip() or 'no output'})")
+            continue
+        if clone in clones:
+            continue
+        clones.add(clone)
+        roots.append(one)
+    return roots, "; ".join(missing)
+
+
+def _resume_line(stood: "holder.Stood") -> str:
+    """How the held item is gone back to, as the refusal ends on it."""
+    if stood.tree and Path(stood.tree).is_dir():
+        return (f"To resume item {stood.item}, enter its tree {stood.tree} and enter the "
+                "implementing role there, or the restoring role to read where it stands first.")
+    return (f"The tree of item {stood.item} is gone from disk, so release its claim, or take the "
+            "work up from its branch.")
+
+
+def in_flight_answer(
+    roots: list[str],
+    *,
+    item: str | None = None,
+    grouping_run: str | None = None,
+    remote: str = "origin",
+    tree_dir: str | Path | None = None,
+    session: str | None = None,
+    unread: str = "",
+) -> InFlightAnswer:
+    """What this session holds that a start may not be taken beside (§ 10), as one answer.
+
+    ⛔ *none* is never said beside a reading that failed. An item the run of `grouping_run` took is
+    let through, and only that: an unrelated unfinished item stops the run like any other start.
+    """
+    import holder  # noqa: PLC0415 -- the one reader of what a session holds
+
+    asker = holder.identity() if session is None else session
+    missing = [unread] if unread else []
+    if not roots:
+        missing.append("no repository whose claims could be read was found")
+    held: list[tuple[holder.Stood, str, str]] = []
+    for root in roots:
+        found = holder.in_flight(asker, root)
+        missing += [line for line in found.unread if line not in missing]
+        for stood in found.held:
+            if grouping_run and recorded_run(root, stood.branch) == grouping_run:
+                continue
+            ended, why = claim_ended(root, stood, remote, tree_dir)
+            if not ended:
+                held.append((stood, found.previous.get(stood.tree, ""), why))
+    if not held:
+        if missing:
+            return InFlightAnswer(HELD_UNREAD, (
+                f"{FLIGHT_LINE} unread: {'; '.join(missing)}. Whether this session already holds "
+                f"an unfinished item is unknown ({FLIGHT_CITATION})."))
+        return InFlightAnswer(NOTHING_HELD, (
+            f"{FLIGHT_LINE} none: this session holds no unfinished item."))
+    # By the one test of whether a claim is an item's: a keyed item's may carry its number alone.
+    own = next((stood for stood, _, _ in held
+                if item and (stood.item == str(item) or ref_is_for_item(stood.item, str(item)))),
+               None)
+    if own is not None:
+        lines = [f"refused: item {own.item} is already this session's own claim, so there is no "
+                 f"second claim to take. Nothing was published or cut ({FLIGHT_CITATION})."]
+    else:
+        lines = [f"refused: this session already holds item {held[0][0].item}, which is "
+                 "unfinished, so no other item is started beside it. Nothing was published or cut "
+                 f"({FLIGHT_CITATION})."]
+    for stood, previous, why in held:
+        lines.append(f"  item {stood.item}: branch "
+                     f"{'`' + stood.branch + '`' if stood.branch else 'unread'}, tree "
+                     f"{stood.tree or 'unread'}.")
+        if previous:
+            lines.append(f"    taken over from session {holder.short(previous)}, which ended.")
+        if why:
+            lines.append(f"    unread: {why}.")
+    lines += [f"  unread: {line}." for line in missing]
+    lines.append(_resume_line(own or held[0][0]))
+    if own is None:
+        lines.append("To start another item, land or release the one held first, or start it in "
+                     "another session.")
+    return InFlightAnswer(ITEM_HELD, "\n".join(lines))
+
+
+def require_run(skills_root: str | Path, value: str) -> None:
+    """Refuse `--grouping-run` where the project runs no grouping's items as a set (§ 51)."""
+    import config as reader  # noqa: PLC0415 -- every other subcommand runs without it
+    import milestone  # noqa: PLC0415 -- the one reading of whether a set is run
+
+    loaded, stop = reader.read_or_why(str(skills_root))
+    why = stop or "no configuration is stated here"
+    if loaded is not None:
+        try:
+            answer = milestone.decide(loaded)
+        except (milestone.MilestoneError, reader.ConfigError) as error:
+            why = str(error)
+        else:
+            if answer.get("runs") is True:
+                return
+            why = str(answer.get("reason"))
+    raise ClaimError(f"refused: `--grouping-run {value}` marks a claim a grouping's run takes, "
+                     f"and no set is run here: {why} (§ 51).")
+
+
+def _own_standing_claim(
+    root: str | Path, remote: str, branch: str, session: str | None
+) -> bool:
+    """Whether the ref standing on `branch` is the asking session's own. ⛔ Takes nothing over.
+
+    ⛔ Read of the ref refused and never of its item: another clone may hold the same item under
+    another name, or have published this name again, and calling that one *own* would send this
+    session to release it. So this session's tree holds the branch, and one of the two tips carries
+    the other, which a ref published again from the base does not.
+    """
+    tree = _checked_out_at(root, branch)
+    published = remote_ref_sha(root, remote, branch) if tree else None
+    if not tree or not published:
+        return False
+    import holder  # noqa: PLC0415 -- the one reader of the holder record
+
+    asker = holder.identity() if session is None else session
+    if holder.verdict_for_tree(tree, asker, take_over=False).kind != holder.HOLDS:
+        return False
+    here = REFS_PREFIX + branch
+    return any(git(root, "merge-base", "--is-ancestor", *pair, check=False).returncode == 0
+               for pair in ((published, here), (here, published)))
+
+
 def _local_branch(root: str | Path, branch: str) -> bool:
     """Whether this machine already has the branch, ref name and all."""
     return git(
@@ -2054,6 +2326,7 @@ def take(
     skills_root: str | Path = ".",
     earlier_on_default: bool = False,
     rules_split: bool = False,
+    grouping_run: str | None = None,
     session: str | None = None,
     _lease: bool = True,
     _require_created: bool = True,
@@ -2218,6 +2491,14 @@ def take(
         created = _push_created_ref(proc.stdout, branch)
         if proc.returncode != 0 or (_require_created and not created):
             holding = status(root, branch, remote, integration)
+            # The one refusal over this session's own claim: `in_flight_answer` let the item
+            # through because its work landed, and its ref still stands.
+            if _own_standing_claim(root, remote, branch, session):
+                raise ClaimError(
+                    f"refused: the claim on `{branch}` is this session's own, and its ref still "
+                    "stands. Release it, then take the item again.\n"
+                    f"{holding.report()}"
+                )
             # ⛔ Said as another session's, never left for the loser to work out: this push
             # created no ref, so the ref standing there is not this session's claim whatever its
             # times read like next to this session's own calls (§ 10 → The session holding a
@@ -2283,7 +2564,7 @@ def take(
                         root, branch, tree, remote, stated_base,
                         item=item, grouping_value=grouping_value, grouping=grouping,
                         skills_root=skills_root, earlier_on_default=earlier_on_default,
-                        rules_split=rules_split,
+                        rules_split=rules_split, grouping_run=grouping_run,
                         session=session, _lease=_lease, _require_created=_require_created,
                         _release_on_tree_failure=_release_on_tree_failure,
                         _item_precheck=_item_precheck, _item_postcheck=_item_postcheck,
@@ -2333,6 +2614,8 @@ def take(
         record_base(root, branch, cut_from)
     if rules_split:
         record_split(root, branch)
+    if grouping_run:
+        record_run(root, branch, grouping_run)
     # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
     # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
     holding_line = _record_holder(tree, session)
@@ -4608,6 +4891,383 @@ def _hold_session_holder_in(suite: Suite, tmp: str, a: str, b: str, branch: str)
              in " ".join(refused_text.split()), "claim-refused.md")
 
 
+def _hold_in_flight(suite: Suite) -> None:
+    """Issue 895: a start in a session holding an unfinished item is declined, through `main`."""
+    print("\nan item in flight in the session, and the start it stops:")
+    this_module = sys.modules[__name__]
+
+    def assigns(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
+        return {"number": number, "assignees": [who]}
+
+    def at_once(_seconds: float) -> None:
+        return None
+
+    kept_port, kept_sleep = _load_tracker_port, _sleep
+    setattr(this_module, "_load_tracker_port",
+            _fake_tracker({"assign": assigns, "read_item": _free_item}))
+    setattr(this_module, "_sleep", at_once)
+    try:
+        for hold in (_hold_second_item, _hold_ended_items, _hold_grouping_run, _hold_unread_flight):
+            with tempfile.TemporaryDirectory() as tmp:
+                hold(suite, tmp)
+    finally:
+        setattr(this_module, "_load_tracker_port", kept_port)
+        setattr(this_module, "_sleep", kept_sleep)
+    _hold_in_flight_text(suite)
+
+
+class _Starts:
+    """One clone of a bare host, and the claim command run in it as a named session."""
+
+    def __init__(self, tmp: str, *, runs_sets: bool = False) -> None:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        self._stack = stack
+        self.origin, self.one, self.two = _bare_world(stack)
+        _status_project(Path(self.one), "github-issues.yaml")
+        if runs_sets:
+            stated = Path(self.one) / ".claude" / "mjolnir.yaml"
+            whole = stated.read_text()
+            if whole.count("\n  milestone: none\n") != 1:
+                raise ClaimError("the fixture's example no longer states `milestone: none`")
+            stated.write_text(whole.replace("\n  milestone: none\n", "\n  milestone: workflow\n"))
+        self.trees = Path(tmp) / "trees"
+        for clone in (self.one, self.two):
+            git(clone, "config", "user.email", "t@t")
+            git(clone, "config", "user.name", "T")
+
+    def run(self, session: str, *argv: str) -> tuple[int, str]:
+        import holder  # noqa: PLC0415 -- the suite's
+
+        before = os.environ.pop(holder.SESSION_ENV, None)
+        if session:
+            os.environ[holder.SESSION_ENV] = session
+        out = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = main([*argv, "--skills-root", self.one])
+        finally:
+            os.environ.pop(holder.SESSION_ENV, None)
+            if before is not None:
+                os.environ[holder.SESSION_ENV] = before
+        return int(str(code)), out.getvalue()
+
+    def take(self, session: str, item: str, *extra: str) -> tuple[int, str]:
+        return self.run(session, "take", "--repo-root", self.one, "--branch-prefix", "feature",
+                        "--item", item, "--title", "x", "--tree-dir", str(self.trees), *extra)
+
+    def left(self, item: str) -> list[str]:
+        """What of a claim on `item` exists: the ref on the host, the branch here, the tree."""
+        ref = f"{REFS_PREFIX}feature/{item}-x"
+        return [what for what, there in (
+            ("ref", git(self.origin, "rev-parse", "--verify", "--quiet", ref, check=False)
+             .returncode == 0),
+            ("branch", _local_branch(self.one, f"feature/{item}-x")),
+            ("tree", self.tree(item).exists())) if there]
+
+    def tree(self, item: str) -> Path:
+        return self.trees / f"{item}-x"
+
+    def work(self, item: str) -> None:
+        """A commit of the item's own, published on its claim."""
+        (self.tree(item) / f"{item}.txt").write_text("work\n")
+        git(self.tree(item), "add", f"{item}.txt")
+        git(self.tree(item), "commit", "--quiet", "-m", f"item {item}")
+        git(self.tree(item), "push", "--quiet", "origin", f"feature/{item}-x")
+
+    def work_again(self, item: str) -> None:
+        """A second commit on the claim, over whatever its ref was moved to."""
+        (self.tree(item) / f"{item}.txt").write_text("again\n")
+        git(self.tree(item), "commit", "--quiet", "-am", f"item {item} again")
+        git(self.tree(item), "push", "--quiet", "--force", "origin", f"feature/{item}-x")
+
+    def squash(self, item: str, *, moved_on: bool) -> None:
+        """The item squash-merged on the host, from another clone; then its file changed again."""
+        git(self.two, "fetch", "--quiet", "origin")
+        git(self.two, "merge", "--quiet", "--squash", f"origin/feature/{item}-x")
+        git(self.two, "commit", "--quiet", "-m", f"item {item} landed")
+        if moved_on:
+            (Path(self.two) / f"{item}.txt").write_text("later\n")
+            git(self.two, "commit", "--quiet", "-am", "later")
+        git(self.two, "push", "--quiet", "origin", "HEAD:main")
+
+
+def _hold_second_item(suite: Suite, tmp: str) -> None:
+    this_module = sys.modules[__name__]
+    world = _Starts(tmp)
+    a, b = "session-a-895", "session-b-895"
+
+    # ⛔ The plant: with the reading taken away, the second claim is taken beside the first.
+    reading = in_flight_answer
+
+    def nothing_held(*_args: object, **_named: object) -> InFlightAnswer:
+        return InFlightAnswer(NOTHING_HELD, "")
+
+    setattr(this_module, "in_flight_answer", nothing_held)
+    try:
+        first, second = world.take("session-p-895", "1"), world.take("session-p-895", "2")
+    finally:
+        setattr(this_module, "in_flight_answer", reading)
+    suite.ok("with the reading planted away one session claims two items (so the reading is what "
+             "stops it)", first[0] == second[0] == 0 and len(world.left("2")) == 3, second[1])
+
+    code, said = world.run(a, "in-flight")
+    suite.ok("a session holding nothing is told so, and exits 0",
+             code == 0 and said.startswith(f"{FLIGHT_LINE} none"), said)
+    code, said = world.take(a, "7")
+    suite.ok("and its first item is taken, with nothing said of an item in flight",
+             code == 0 and "claimed `feature/7-x`" in said and FLIGHT_LINE not in said, said)
+
+    code, said = world.take(a, "8")
+    suite.ok("⛔ a second item is declined with no ref, branch or tree left",
+             code == 1 and said.startswith("refused") and world.left("8") == [],
+             f"{world.left('8')} {said}")
+    tree = str(world.tree("7").resolve())
+    suite.ok("⛔ the refusal names the held item, its branch and its tree, and how to resume it",
+             "holds item 7" in said and "`feature/7-x`" in said and tree in said
+             and f"To resume item 7, enter its tree {tree}" in said, said)
+    bare_code, bare = world.run(a, "in-flight")
+    suite.ok("⛔ a start naming nothing is declined with the same answer before any item is chosen",
+             bare_code == 1 and bare == said, bare)
+    others = [world.take(a, item) for item in ("9", "10")]
+    suite.ok("⛔ and no later candidate is taken either",
+             [one[0] for one in others] == [1, 1] and world.left("9") == world.left("10") == [],
+             repr(others))
+    code, named = world.run(a, "take", "--repo-root", world.one, "--branch", "feature/8-x",
+                            "--tree", str(world.tree("8")))
+    suite.ok("⛔ nor by a branch named by hand", code == 1 and world.left("8") == [], named)
+    keyed = world.trees / "by-key"
+    code, named = world.run(a, "take", "--repo-root", world.one, "--branch", "feature/KEY-9-y",
+                            "--tree", str(keyed))
+    suite.ok("⛔ nor by one named by hand for a keyed item",
+             code == 1 and not keyed.exists() and not _local_branch(world.one, "feature/KEY-9-y"),
+             named)
+    own = in_flight_answer([world.one], item="-".join(("KEY", "7")), session=a)
+    suite.ok("⛔ a keyed item whose claim carries its number alone is still read as the one held",
+             "already this session's own claim" in own.text, own.text)
+
+    code, said = world.take(a, "7")
+    suite.ok("⛔ naming the held item points at resuming it, and never calls it another session's",
+             code == 1 and "already this session's own claim" in said
+             and f"To resume item 7, enter its tree {tree}" in said
+             and "another session" not in said, said)
+
+    code, said = world.take(b, "8")
+    suite.ok("⛔ another session in the same clone takes the other item",
+             code == 0 and len(world.left("8")) == 3, said)
+    code, said = world.take(b, "7")
+    suite.ok("while the held item is still refused to it, as the session's holding it",
+             code == 1 and "this session already holds item 8" in said, said)
+
+
+def _hold_ended_items(suite: Suite, tmp: str) -> None:
+    this_module = sys.modules[__name__]
+    world = _Starts(tmp)
+    a = "session-a-895"
+
+    def released(item: str) -> tuple[int, str]:
+        return world.run(a, "release", "--repo-root", world.one, "--branch", f"feature/{item}-x",
+                         "--tree", str(world.tree(item)), "--tree-dir", str(world.trees))
+
+    world.take(a, "20")
+    gone = released("20")
+    code, said = world.take(a, "7")
+    suite.ok("⛔ once an item is released the session starts the next",
+             gone[0] == 0 and code == 0, gone[1] + said)
+
+    world.work("7")
+    code, said = world.take(a, "8")
+    suite.ok("an item with work of its own, not landed, still stops the next",
+             code == 1 and world.left("8") == [], said)
+    suite.ok("⛔ and where no host says whether it merged, the refusal says that went unread",
+             "unread: no code host answered" in said, said)
+    world.squash("7", moved_on=False)
+    code, said = world.take(a, "8")
+    suite.ok("⛔ an item squash-merged with its tree still standing does not",
+             code == 0 and world.tree("7").is_dir(), said)
+    code, said = world.take(a, "7")
+    suite.ok("⛔ naming a landed item whose tree stands, beside one in flight, is declined for the "
+             "one in flight", code == 1 and "holds item 8" in said, said)
+    # With no host, a landing is read by content alone and is lost once the base moves on, so the
+    # landed item is released before it does.
+    released("7")
+
+    world.work("8")
+    world.squash("8", moved_on=True)
+    code, said = world.take(a, "9")
+    suite.ok("with the base moved on and no host to ask, the landing is unread and the item held "
+             "(so the merged commit is what answers next)", code == 1 and "unread:" in said, said)
+    asked: list[tuple[str, str]] = []
+    reading = merged_with_commit
+
+    def merged(root: str | Path, branch: str, _seconds: float, _remote: str = "origin",
+               revision: str = "HEAD") -> tuple[bool | None, str]:
+        asked.append((branch, git(root, "rev-parse", revision).stdout.strip()))
+        return True, ""
+
+    setattr(this_module, "merged_with_commit", merged)
+    try:
+        code, said = world.take(a, "9")
+    finally:
+        setattr(this_module, "merged_with_commit", reading)
+    tip = git(world.tree("8"), "rev-parse", "HEAD").stdout.strip()
+    suite.ok("⛔ a merged pull request carrying the tree's commit ends it",
+             code == 0 and asked == [("feature/8-x", tip)], f"{asked} {said}")
+
+    world.work("9")
+    world.squash("9", moved_on=True)
+    git(world.two, "push", "--quiet", "origin", "--delete", "feature/9-x")
+    # Item 8's ref stands and its landing is unread here, so it is released before the next.
+    world.run(a, "release", "--repo-root", world.one, "--branch", "feature/8-x", "--tree",
+              str(world.tree("8")), "--tree-dir", str(world.trees), "--force")
+    code, said = world.take(a, "10")
+    suite.ok("⛔ an item whose ref the host deleted on the merge does not stop the next",
+             code == 0 and world.tree("9").is_dir(), said)
+    released("10")
+    # The clone's base brought to the host's, so the next tree differs from it in its work alone.
+    git(world.one, "fetch", "--quiet", "origin")
+    git(world.one, "merge", "--quiet", "--ff-only", "origin/main")
+    world.take(a, "11")
+    world.work("11")
+    world.squash("11", moved_on=False)
+    code, said = world.take(a, "11")
+    suite.ok("⛔ the session's own landed claim, its ref standing, is said to be its own and to "
+             "need a release", code == 1 and "this session's own" in said and "Release it" in said
+             and "taken by another session" not in said, said)
+    git(world.two, "push", "--quiet", "origin", "HEAD:refs/heads/feature/11-y")
+    code, said = world.run(a, "take", "--repo-root", world.one, "--branch-prefix", "feature",
+                           "--item", "11", "--title", "y", "--tree-dir", str(world.trees))
+    suite.ok("⛔ but another clone's claim on that item, under another name, is never called its own",
+             code == 1 and "this session's own" not in said, said)
+    git(world.two, "push", "--quiet", "--force", "origin", "HEAD:refs/heads/feature/11-x")
+    suite.ok("⛔ nor is the same name published again from the base",
+             not _own_standing_claim(world.one, "origin", "feature/11-x", a))
+    git(world.two, "push", "--quiet", "origin", "--delete", "feature/11-y")
+    world.work_again("11")
+
+    record_base(world.one, "feature/11-x", "release/gone")
+
+    def unmerged(*_args: object, **_named: object) -> tuple[bool | None, str]:
+        return False, ""
+
+    setattr(this_module, "merged_with_commit", unmerged)
+    try:
+        code, said = world.run(a, "in-flight")
+    finally:
+        setattr(this_module, "merged_with_commit", reading)
+    suite.ok("⛔ a base that could not be read is said, though the host answers that nothing merged",
+             code == 1 and "unread: the base it was cut from, `release/gone`" in said, said)
+
+    git(world.one, "remote", "set-url", "origin", str(Path(tmp) / "nowhere.git"))
+    code, said = world.run(a, "in-flight")
+    suite.ok("⛔ with the remote unreadable a held item stays held, and the refusal says so",
+             code == 1 and "whether its work landed could not be read" in said, said)
+
+
+def _hold_grouping_run(suite: Suite, tmp: str) -> None:
+    alone = Path(tmp) / "alone"
+    alone.mkdir()
+    single = _Starts(str(alone))
+    code, said = single.take("session-a-895", "7", "--grouping-run", "4")
+    suite.ok("⛔ a grouping's run is refused where the project runs no set, nothing left behind",
+             code == 1 and "no set is run here" in said and single.left("7") == [], said)
+
+    world = _Starts(tmp, runs_sets=True)
+    a, c = "session-a-895", "session-c-895"
+    taken = [world.take(a, item, "--grouping-run", "4") for item in ("7", "8", "9")]
+    suite.ok("⛔ a grouping's run claims every item of its batch in one session",
+             [one[0] for one in taken] == [0, 0, 0]
+             and all(len(world.left(item)) == 3 for item in ("7", "8", "9")), repr(taken))
+    suite.ok("and each claim carries the run's mark",
+             [recorded_run(world.one, f"feature/{item}-x") for item in ("7", "8", "9")]
+             == ["4"] * 3)
+    suite.ok("the run's own start asks before it chooses, and is let through",
+             world.run(a, "in-flight", "--grouping-run", "4")[0] == 0)
+    code, said = world.take(a, "10")
+    suite.ok("⛔ an item outside the run is declined", code == 1 and world.left("10") == [], said)
+    code, said = world.take(a, "10", "--grouping-run", "5")
+    suite.ok("⛔ and so is another run's", code == 1 and world.left("10") == [], said)
+
+    world.take(c, "30")
+    code, said = world.take(c, "31", "--grouping-run", "4")
+    suite.ok("⛔ a run beside an unrelated unfinished item is declined, naming that item",
+             code == 1 and "holds item 30" in said and world.left("31") == [], said)
+    world.run(c, "release", "--repo-root", world.one, "--branch", "feature/30-x", "--tree",
+              str(world.tree("30")), "--tree-dir", str(world.trees))
+    world.run(a, "release", "--repo-root", world.one, "--branch", "feature/9-x", "--tree",
+              str(world.tree("9")), "--tree-dir", str(world.trees))
+    suite.ok("the mark is gone with its branch", recorded_run(world.one, "feature/9-x") is None)
+
+
+def _hold_unread_flight(suite: Suite, tmp: str) -> None:
+    import holder  # noqa: PLC0415 -- the suite's
+
+    world = _Starts(tmp)
+    a, b = "session-a-895", "session-b-895"
+    code, said = world.take("", "7")
+    suite.ok("⛔ with no readable identity the start goes on and says what it holds is unread",
+             code == 0 and f"{FLIGHT_LINE} unread" in said and f"{FLIGHT_LINE} none" not in said
+             and holder.SESSION_ENV in said, said)
+    code, said = world.run("", "in-flight")
+    suite.ok("⛔ and the reading asked alone exits 3, never as nothing in flight",
+             code == 3 and f"{FLIGHT_LINE} none" not in said, said)
+
+    world.take(a, "8")
+    record = holder.record_path(world.tree("8"))
+    if record is None:
+        suite.ok("the fixture's holder record is where it is read", False)
+        return
+    record.write_text("{", encoding="utf-8")
+    code, said = world.take(a, "9")
+    suite.ok("⛔ a damaged record of this session's own item declines, saying it was not read",
+             code == 1 and "holds item 8" in said and "could not be read" in said
+             and world.left("9") == [], said)
+    code, said = world.run(b, "in-flight")
+    suite.ok("⛔ for a session it may not belong to, it is unread and names the tree",
+             code == 3 and "8-x" in said and f"{FLIGHT_LINE} none" not in said, said)
+    code, said = world.take(b, "9")
+    suite.ok("⛔ and that session's start goes on, saying so",
+             code == 0 and f"{FLIGHT_LINE} unread" in said and "8-x" in said, said)
+
+    plain = Path(tmp) / "plain"
+    plain.mkdir()
+    suite.ok("a root no repository is at is left out, with nothing said",
+             claim_roots(plain, world.one)[1] == "")
+    head = Path(world.two) / ".git" / "HEAD"
+    head.write_text("garbage\n")
+    roots, unread = claim_roots(world.two, world.one)
+    suite.ok("⛔ a root git refuses to read is unread, so none is never said beside it",
+             world.two in unread
+             and in_flight_answer(roots, session="session-z-895", unread=unread).kind
+             == HELD_UNREAD, f"{roots} {unread}")
+
+
+def _hold_in_flight_text(suite: Suite) -> None:
+    """The starting role asks before it chooses, and the surface states the rule it cites."""
+    plugin = Path(__file__).resolve().parent.parent
+    start = plugin / "skills" / "start"
+
+    def asks_first(text: str) -> bool:
+        opening, found, _ = text.partition("\n## 2.")
+        return bool(found) and "claim.py\" in-flight" in opening
+
+    def stops(text: str) -> bool:
+        return "try no other candidate" in " ".join(text.split())
+
+    body = (start / "SKILL.md").read_text(encoding="utf-8")
+    suite.ok("a role text asking only after it chose an item is caught",
+             not asks_first("# x\n## 2. Which item\npython3 \"claim.py\" in-flight\n"))
+    suite.ok("⛔ the starting role asks what is in flight before it chooses an item",
+             asks_first(body))
+    refused = (start / "references" / "claim-refused.md").read_text(encoding="utf-8")
+    flight = (start / "references" / "in-flight.md").read_text(encoding="utf-8")
+    suite.ok("a reference naming no such stop is caught", not stops("take the next candidate"))
+    suite.ok("⛔ and neither of its references lets the next candidate be tried",
+             stops(flight) and stops(refused))
+    surface = (plugin / "config" / "schema" / "13-s10-branch-model.md").read_text(encoding="utf-8")
+    suite.ok("the surface carries the section every refusal cites",
+             f"### {FLIGHT_CITATION.split('→ ')[1]}, and the start it stops" in surface)
+
+
 def _hold_concurrent_takes(suite: Suite) -> None:
     """Issue 772: two takes racing on one item under two names leave exactly one claim standing."""
     print("\ntwo takes racing on one item under two names:")
@@ -6065,6 +6725,7 @@ def _self_test() -> int:
 
     _hold_concurrent_takes(suite)
     _hold_session_holder(suite)
+    _hold_in_flight(suite)
 
     print("\nwhat the branch namespace says about a work item:")
 
@@ -7850,6 +8511,7 @@ class _Arguments:
     take_over: str | None
     earlier_on_default: bool
     rules_split: bool
+    grouping_run: str | None
     reply: str | None
 
 
@@ -7965,6 +8627,21 @@ def main(argv: list[str]) -> int:
         "printing the brief",
     )
 
+    # ⛔ Asked by the starting role before it chooses an item, so a start naming nothing stops with
+    # no candidate tried; `take` holds the same reading where that step was skipped.
+    flight = sub.add_parser(
+        "in-flight",
+        help="whether this session already holds an unfinished item (§ 10): exit 0 none, 1 held, "
+        "3 unread",
+    )
+    flight.add_argument("--skills-root", default=".", help="where the configuration resolves")
+    flight.add_argument("--item", default=None, help="the item the start names, where it names one")
+    flight.add_argument("--remote", default="origin")
+    flight.add_argument("--tree-dir", default=None, help="`branch_model.tree_dir` (§ 10)")
+    flight.add_argument("--grouping-run", default=None,
+                        help="the grouping value whose run is asking, whose own claims are let "
+                        "through (§ 51)")
+
     for name, help_text in (
         ("take", "claim the item: publish the ref, then cut the tree"),
         ("release", "give the claim up: the ref, the tree, the local branch"),
@@ -8033,6 +8710,12 @@ def main(argv: list[str]) -> int:
                 help="this item splits a rules file that is over its ceiling, the one start "
                 "admitted while it is; refused where none is over (§ 38)",
             )
+            node.add_argument(
+                "--grouping-run",
+                default=None,
+                help="the grouping value whose run takes this claim, so the run's other claims "
+                "in this session do not stop it; refused where no set is run (§ 51)",
+            )
         if name in ("take", "release"):
             # ⛔ Not required for `take` any more, and the refusal moved into `take` itself rather
             # than being dropped: one of `--tree-dir` and `--tree` is needed, which argparse states
@@ -8082,13 +8765,26 @@ def main(argv: list[str]) -> int:
     try:
         # ⛔ One identifier for the item before anything is derived from it, so `name`, `take` and
         # `status` all ask about the ref one form of the item names.
-        if args.command in ("name", "take", "status") and args.item:
+        if args.command in ("name", "take", "status", "in-flight") and args.item:
             args.item = tracker_identifier(args.item, skills_root=args.skills_root)
         # ⛔ The title the name is derived from, the same for `name` and `take`: dropped where the
         # item is not written in the repository's language, so two sessions derive one ref.
         dropped = None
         if args.command in ("name", "take") and args.title is not None:
             args.title, dropped = slug_title(args.title, args.skills_root)
+        if args.command in ("take", "in-flight") and args.grouping_run is not None:
+            if args.command == "take" and not args.item:
+                raise ClaimError("refused: `--grouping-run` marks the claim on an item, and this "
+                                 "claim names none (§ 51).")
+            require_run(args.skills_root, args.grouping_run)
+        if args.command == "in-flight":
+            roots, unread_roots = claim_roots(None, args.skills_root)
+            answer = in_flight_answer(
+                roots, item=args.item, grouping_run=args.grouping_run, remote=args.remote,
+                tree_dir=args.tree_dir, unread=unread_roots,
+            )
+            print(answer.text)
+            return FLIGHT_EXITS[answer.kind]
         if args.command == "route":
             found = route_of(args.item or "", skills_root=args.skills_root,
                              timeout=ROUTE_TIMEOUT_SECONDS)
@@ -8122,6 +8818,23 @@ def main(argv: list[str]) -> int:
                 print(note, file=sys.stderr)
             print(derived)
         elif args.command == "take":
+            # ⛔ Before `take` and never inside it: a claim is refused here with nothing read of the
+            # item and nothing written, and a caller of `take` builds the claims it is asked for.
+            # A branch named by hand is read by the shape the holder's records are kept under, so a
+            # claim counted as an item once it is taken is counted as one here.
+            import holder  # noqa: PLC0415 -- the one reading of what names a held item
+
+            wanted = args.item or holder.item_of(args.branch or "")
+            if wanted:
+                roots, unread_roots = claim_roots(args.repo_root, args.skills_root)
+                answer = in_flight_answer(
+                    roots, item=wanted, grouping_run=args.grouping_run, remote=args.remote,
+                    tree_dir=args.tree_dir, unread=unread_roots,
+                )
+                if answer.kind == ITEM_HELD:
+                    raise ClaimError(answer.text)
+                if answer.kind == HELD_UNREAD:
+                    print(answer.text)
             already_ours: list[str] = []
             print(
                 take(
@@ -8139,6 +8852,7 @@ def main(argv: list[str]) -> int:
                     skills_root=args.skills_root,
                     earlier_on_default=args.earlier_on_default,
                     rules_split=args.rules_split,
+                    grouping_run=args.grouping_run,
                     before_publish=_tracker_gate(args, already_ours),
                     _settle=SETTLE_SECONDS,
                 )

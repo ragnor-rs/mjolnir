@@ -50,8 +50,11 @@ the start claimed an item outside the set and had to give the claim back.
 
 ⛔ **A start with nothing named reads the recorded plan before it reads the ordering**, through the
 same reading the restoring role uses. A tree whose branch has no plan reads the main checkout's, as
-§ 24 states. It is procedure with no key. Four cases follow, and every one is settled before the
-readiness gate, so a start that stops at any of them leaves no ref, no assignee and no tree:
+§ 24 states. It is procedure with no key. ⛔ Before any of it, named item or none, a session that
+already holds an unfinished item is declined, by
+[§ 10](13-s10-branch-model.md#an-item-in-flight-in-the-session-and-the-start-it-stops). Four cases
+follow, and every one is settled before the readiness gate, so a start that stops at any of them
+leaves no ref, no assignee and no tree:
 
 | Case | What the start does |
 |---|---|

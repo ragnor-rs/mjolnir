@@ -118,6 +118,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What entering a tree does to the agents a session dispatched
   - The claim on a work item
   - The session holding a claim
+  - An item in flight in the session, and the start it stops
   - An earlier version with no branch, and the start it stops
   - A rules file over its ceiling, and the start it stops
   - The branch name a claim is taken on
