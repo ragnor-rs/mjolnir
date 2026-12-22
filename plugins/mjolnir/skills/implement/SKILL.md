@@ -187,7 +187,8 @@ Put it through the ingestion step, then:
   Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
   open, so the plan kept afterwards is one written with the answer;
-- **a built check that stops** ⇒ put the finding to the person, as
+- **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
+  name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;
 - **each entry under `record`** ⇒ the session writes it to the project's record, with the address
   it was read at, by [`references/practices.md`](references/practices.md);

@@ -2146,7 +2146,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/built-finding.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/correction.md"
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
@@ -2478,7 +2478,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/built.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
@@ -3172,6 +3172,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md"

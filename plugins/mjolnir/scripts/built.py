@@ -43,6 +43,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+import held  # noqa: E402 -- the one reading of where a criterion is read after landing
 
 BUILT, ABSENT, UNESTABLISHED, PARTLY = "built", "absent", "unestablished", "partly built"
 BULLET_VERDICTS = (BUILT, ABSENT, UNESTABLISHED)
@@ -58,13 +59,16 @@ FORM = {
     "point": "where the step ran: one of the points the project names",
     "state": "open | closed -- the item's own state on the tracker",
     "condition": "acceptance | outcome -- what the bullets were read off (§ 4.4)",
-    "bullets": "one entry per bullet: {bullet, verdict, and cites | read | why}",
+    "bullets": "one entry per bullet: {bullet, verdict, and cites | read | why}; "
+               "read_on beside why where only the landed change answers it",
 }
 BULLET_FORM = {
     BUILT: "cites",
     ABSENT: "read",
     UNESTABLISHED: "why",
 }
+# Where a bullet only the landed change can answer will be read, beside its `why`.
+READ_ON = "read_on"
 CITE_KINDS = ("path", "commit", "change")
 COMMIT_SHAPE = re.compile(r"^[0-9a-f]{7,40}$")
 CHANGE_SHAPE = re.compile(r"^(#\d+|https?://\S+)$")
@@ -191,7 +195,27 @@ CITE_CHECKS: dict[str, Callable[[str, reader.Value], str]] = {
 }
 
 
-def _check_bullet(root: str, index: int, entry: reader.Value) -> reader.Block:
+def _check_place(resolved: reader.Config, where: str, entry: reader.Block) -> str:
+    """The place an unread bullet will be read once the change lands, or the refusal."""
+    why, place = entry.get("why"), entry.get(READ_ON)
+    if not isinstance(why, str) or not why.strip():
+        raise FindingError(
+            f"{where} carries `{READ_ON}` and does not say why nothing readable now answers it "
+            "(§ 42)."
+        )
+    if not isinstance(place, str) or not place.strip():
+        raise FindingError(
+            f"{where} carries `{READ_ON}` and names no place it will be read (§ 42)."
+        )
+    refusal = held.place_refusal(resolved, place.strip())
+    if refusal:
+        raise FindingError(f"{where}: {refusal} (§ 42).")
+    return place.strip()
+
+
+def _check_bullet(
+    resolved: reader.Config, root: str, index: int, entry: reader.Value
+) -> reader.Block:
     where = f"bullet {index + 1}"
     if not isinstance(entry, dict):
         raise FindingError(f"{where} is not a mapping of `bullet`, `verdict` and its evidence (§ 42).")
@@ -205,13 +229,17 @@ def _check_bullet(root: str, index: int, entry: reader.Value) -> reader.Block:
             f"{' | '.join(BULLET_VERDICTS)} (§ 42)."
         )
     evidence_key = BULLET_FORM[verdict]
-    extra = set(entry) - {"bullet", "verdict", evidence_key}
+    placed = verdict == UNESTABLISHED and READ_ON in entry
+    extra = set(entry) - {"bullet", "verdict", evidence_key} - ({READ_ON} if placed else set())
     if extra:
         raise FindingError(
             f"{where} carries {sorted(extra)}, which a `{verdict}` bullet does not; it carries "
             f"`{evidence_key}` (§ 42)."
         )
     evidence = entry.get(evidence_key)
+    if placed:
+        place = _check_place(resolved, where, entry)
+        return {"bullet": text, "verdict": verdict, evidence_key: evidence, READ_ON: place}
     if verdict == BUILT:
         if not isinstance(evidence, list) or not evidence:
             raise FindingError(
@@ -242,11 +270,11 @@ def item_verdict(bullets: list[reader.Block]) -> str:
     verdicts = {entry["verdict"] for entry in bullets}
     if verdicts == {BUILT}:
         return BUILT
-    if verdicts == {ABSENT}:
-        return ABSENT
     if BUILT in verdicts:
         return PARTLY
-    return UNESTABLISHED
+    if any(entry["verdict"] == UNESTABLISHED and READ_ON not in entry for entry in bullets):
+        return UNESTABLISHED
+    return ABSENT if ABSENT in verdicts else UNESTABLISHED
 
 
 def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.Block:
@@ -298,8 +326,12 @@ def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.B
             "the finding reads an item's outcome as several bullets; an item stating no "
             "acceptance condition is read as one (§ 42)."
         )
-    bullets = [_check_bullet(root, index, entry) for index, entry in enumerate(raw)]
+    bullets = [_check_bullet(resolved, root, index, entry) for index, entry in enumerate(raw)]
     verdict = item_verdict(bullets)
+    unread: list[reader.Value] = [
+        {"bullet": entry["bullet"], READ_ON: entry.get(READ_ON), "why": entry["why"]}
+        for entry in bullets if entry["verdict"] == UNESTABLISHED
+    ]
 
     offers: list[str] = []
     if point == FILE_POINT and finding["state"] == CLOSED and verdict in (ABSENT, PARTLY):
@@ -320,6 +352,7 @@ def check(finding: reader.Value, resolved: reader.Config, root: str) -> reader.B
         "offers": [*offers],
         "performed": "nothing",
         "bullets": [*bullets],
+        "unread": unread,
     }
 
 
@@ -332,6 +365,10 @@ def form() -> reader.Block:
         "format": "one JSON object carrying exactly these fields",
         "fields": {**FORM},
         "bullet_evidence": {**BULLET_FORM},
+        READ_ON: (
+            f"on an `{UNESTABLISHED}` bullet only, beside its `why`: a deploy target the project "
+            f"states, or `{held.SESSIONS}`; § 42 says which bullets take it"
+        ),
         "cites": [*CITE_KINDS],
     }
 
@@ -400,12 +437,19 @@ def main(argv: list[str]) -> int:
 # --- the suite --------------------------------------------------------------
 
 
-def _resolved(block: str | None) -> reader.Config:
-    """The none example, with § 42's block replaced by `block` where one is given."""
+def _resolved(block: str | None, targets: tuple[str, ...] = ()) -> reader.Config:
+    """The none example, with § 42's block and the deploy targets replaced where given."""
     example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
     with open(example, encoding="utf-8") as handle:
         text = handle.read()
     text = re.sub(r"(?m)^built_check:\n(?:  .*\n)*", "", text)
+    if targets:
+        stated = "deploy:\n" + "".join(
+            f"  - name: {name}\n    invoke: not_implemented\n    reason: a fixture\n"
+            for name in targets)
+        text, count = re.subn(r"(?m)^deploy: \[\]\n", stated, text)
+        if count != 1:
+            raise AssertionError(f"none.yaml states `deploy: []` {count} times, not once")
     if block is not None:
         text += "\n" + block
     return reader.load_text(text, os.path.dirname(example), check_paths=False)
@@ -427,6 +471,13 @@ def self_test() -> int:
         except FindingError as error:
             return fragment in str(error), str(error)
         return False, f"held: {answer}"
+
+    def answered(finding: reader.Value, resolved: reader.Config, root: str) -> reader.Block:
+        """The answer, or the refusal as one no assertion below can hold on."""
+        try:
+            return check(finding, resolved, root)
+        except FindingError as error:
+            return {"verdict": "refused", "does": "refused", "refused": str(error)}
 
     with tempfile.TemporaryDirectory() as root:
         subprocess.run(["git", "init", "-q", root], check=True)
@@ -471,6 +522,10 @@ def self_test() -> int:
         # would send a role to write YAML and meet a parse error instead.
         check_that("the form names the format `check` reads",
                    "JSON" in reader.as_text(form()["format"]), f"{form()['format']!r}")
+
+        check_that("the form prints how a finding says where a bullet will be read",
+                   "read_on" in form() and "read_on" in reader.as_text(FORM["bullets"]),
+                   f"{form()}")
 
         print("\nThe green side:")
         answer = check(finding(), report, root)
@@ -565,6 +620,98 @@ def self_test() -> int:
         ):
             got = check(finding(bullets=[*bullets]), report, root)["verdict"]
             check_that(f"{name} reads `{expected}`", got == expected, f"read {got!r}")
+
+        print("\nA bullet only the landed change can answer:")
+        every_point = "built_check:\n  points: [file, start, implement]\n  on_finding: stop\n"
+        staged = _resolved(every_point, ("staging",))
+        later: reader.Block = {"bullet": "it answers on staging", "verdict": UNESTABLISHED,
+                               "why": "no target serves the change yet", "read_on": "staging"}
+        for point in ("start", IMPLEMENT_POINT):
+            for place in ("staging", "sessions"):
+                got = answered(finding(point=point, bullets=[a, a, {**later, "read_on": place}]),
+                               staged, root)
+                check_that(f"absent beside one read on `{place}` proceeds at `{point}`",
+                           (got["verdict"], got["does"]) == (ABSENT, PROCEED), f"{got}")
+        got = answered(finding(point="file", bullets=[a, a, later]), staged, root)
+        check_that("and at `file` for an open item",
+                   (got["verdict"], got["does"]) == (ABSENT, PROCEED), f"{got}")
+        got = answered(finding(point="file", state=CLOSED, bullets=[a, a, later]), staged, root)
+        check_that("and a closed one is asked about with both offers",
+                   got["does"] == ASK
+                   and got.get("offers") == ["reopen item 7", "file the request anew"], f"{got}")
+
+        got = answered(finding(bullets=[a, u, later]), staged, root)
+        check_that("⛔ the answer lists each unread bullet, with its place where it has one",
+                   got.get("unread") == [
+                       {"bullet": "z", "read_on": None, "why": "the module is generated"},
+                       {"bullet": "it answers on staging", "read_on": "staging",
+                        "why": "no target serves the change yet"}], f"{got}")
+        got = answered(finding(bullets=[a, later]), staged, root)
+        check_that("⛔ and never calls it absent or built",
+                   got.get("bullets") == [a, later]
+                   and [entry.get("bullet") for entry in reader.as_blocks(got.get("unread"))]
+                   == ["it answers on staging"], f"{got}")
+        check_that("and a finding that read every bullet lists none",
+                   answered(finding(bullets=[a]), staged, root).get("unread") == [])
+
+        for name, read_bullets, expected in (
+            ("absent beside an ordinary unestablished", [a, u], UNESTABLISHED),
+            ("and with one read on a target beside them", [a, u, later], UNESTABLISHED),
+            ("built beside one read on a target", [b, later], PARTLY),
+            ("built and absent beside one read on a target", [b, a, later], PARTLY),
+            ("one bullet, read on a target", [later], UNESTABLISHED),
+            ("every bullet read on a target", [later, later], UNESTABLISHED),
+        ):
+            got = answered(finding(bullets=[*read_bullets]), staged, root)
+            check_that(f"{name} reads `{expected}` and stops",
+                       (got["verdict"], got["does"]) == (expected, STOP), f"{got}")
+
+        clashing = _resolved(every_point, ("staging", "sessions"))
+        unsaid: reader.Block = {key: value for key, value in later.items() if key != "why"}
+        for name, resolved, bullet, fragment in (
+            ("a blank place", staged, {**later, "read_on": " "}, "names no place"),
+            ("a null place", staged, {**later, "read_on": None}, "names no place"),
+            ("a place that is no stated target", staged, {**later, "read_on": "production"},
+             "names no deploy target"),
+            ("a target where the project states none", report, later, "names no deploy target"),
+            ("`sessions` where a target carries that name", clashing,
+             {**later, "read_on": "sessions"}, "two things"),
+            ("a place with no reason", staged, unsaid, "why nothing readable now"),
+            ("a place with a blank reason", staged, {**later, "why": " "},
+             "why nothing readable now"),
+            ("a place on an absent bullet", staged, {**a, "read_on": "staging"}, "does not"),
+            ("a place on a built bullet", staged, {**b, "read_on": "staging"}, "does not"),
+        ):
+            ok, said = refused(finding(bullets=[a, bullet]), resolved, root, fragment)
+            check_that(f"{name} is refused", ok, said)
+
+        # The planted violations: each wrong derivation has to give the wrong answer here, or the
+        # assertions above hold nothing.
+        def before_the_place(bullets: list[reader.Block]) -> str:
+            verdicts = {entry["verdict"] for entry in bullets}
+            if len(verdicts) == 1:
+                return str(next(iter(verdicts)))
+            return PARTLY if BUILT in verdicts else UNESTABLISHED
+
+        def any_unread_passes(bullets: list[reader.Block]) -> str:
+            verdicts = {entry["verdict"] for entry in bullets}
+            return ABSENT if verdicts == {ABSENT, UNESTABLISHED} else before_the_place(bullets)
+
+        this_module = sys.modules[__name__]
+        derived = item_verdict
+        for name, wrong, read_bullets, expected in (
+            ("a derivation that ignores the place stops the item it should take",
+             before_the_place, [a, a, later], STOP),
+            ("a derivation that lets any unread bullet through takes the item it should stop",
+             any_unread_passes, [a, u], PROCEED),
+        ):
+            setattr(this_module, "item_verdict", wrong)
+            try:
+                got = answered(finding(bullets=[*read_bullets]), staged, root)
+            finally:
+                setattr(this_module, "item_verdict", derived)
+            check_that(f"planted: {name}", got["does"] == expected, f"{got}")
+        check_that("and the real derivation is back", item_verdict is derived)
 
         print("\nWhat the role does:")
         for name, resolved, read_bullets, expected in (

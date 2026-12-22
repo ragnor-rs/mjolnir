@@ -400,3 +400,10 @@ issue 857: a start refused over a rules file's ceiling names the split, taken wi
 the next start after it lands is admitted
 
 Looked up at: https://sre.google/workbook/error-budget-policy/
+
+## A document form with readers grows by an optional field before a new listed value
+
+issue 888: a built-check finding marks a bullet read only after landing with read_on; its three
+verdicts stay
+
+Looked up at: https://google.aip.dev/180
