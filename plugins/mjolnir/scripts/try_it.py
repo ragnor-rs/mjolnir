@@ -559,12 +559,17 @@ PAGE_TAGS = VOID_TAGS | frozenset(
     "h5 h6 head header html i iframe label li main nav ol option p pre script section select "
     "span strong style svg table tbody td textarea tfoot th thead title tr u ul video".split()
 )
-SEARCHED = re.compile(r"\b(?:e?grep|rg|ack|ag|sed|awk)\b[^|]*[\"'][^|]*$")
+# A search with its pattern's quote still open, read quote by quote: a bar inside one is no pipe.
+SEARCHED = re.compile(
+    r"\b(?:e?grep|rg|ack|ag|sed|awk)\b(?:[^|\"']|\"[^\"]*\"|'[^']*')*(?:\"[^\"]*|'[^']*)$"
+)
+OPEN_QUOTE = re.compile(r"^(?:[^\"']|\"[^\"]*\"|'[^']*')*(?:\"[^\"]*|'[^']*)$")
 WITHHELD_LABEL = "Withheld from the change, so it stays in this session:"
 WITHHELD_ON_CHANGE = "Withheld from this page, and given to the person in the session:"
 SHORT_VALUE = 4
-# From here on a script is written with no space between its words (Chinese, Japanese, Korean).
-UNSPACED = "\u2e80"
+# Scripts written with no space between words: Thai, Lao, Tibetan, Burmese, Khmer, and from
+# U+2E80 on Chinese, Japanese and Korean.
+UNSPACED = re.compile("[\u0e00-\u109f\u1780-\u17ff\u2e80-\U0010ffff]")
 
 
 def placeholders(command: str) -> list[str]:
@@ -589,7 +594,7 @@ def _left(command: str) -> list[tuple[int, int, str]]:
 
 def _no_placeholder(command: str, found: re.Match[str]) -> bool:
     """Whether an angle-bracketed text is an address, markup, a type's parameters or files."""
-    inner = found.group("inner")
+    inner: str = found.group("inner")
     before, after = command[:found.start()], command[found.end():]
     first = inner.split()[0]
     if "://" in inner:
@@ -600,9 +605,9 @@ def _no_placeholder(command: str, found: re.Match[str]) -> bool:
         return True
     if re.search(r"(?<!\w)[A-Z]\w+$", before) and re.fullmatch(r"\w+(?:\s*,\s*\w+)*", inner):
         return True
-    into_a_file = re.match(r"\s*[^\s<]", after) is not None
+    into_a_file = re.match(r"\s+[^\s<]|[^\s<\"')\]}]", after) is not None
     if re.search(r"\s\d$", inner):
-        return into_a_file
+        return into_a_file and not OPEN_QUOTE.match(before)
     return bool(into_a_file and re.search(r"\.\w{1,5}$", first)
                 and re.search(r"(?:^|[\s\d])$", before))
 
@@ -676,7 +681,11 @@ def _filled(step: reader.Block) -> reader.Block:
     if not values:
         return step
     any_of = _any_of(list(values))
-    return _each_text(step, lambda text: any_of.sub(lambda one: values[one.group()], text))
+
+    def value(one: re.Match[str]) -> str:
+        return values[one.group()]
+
+    return _each_text(step, lambda text: any_of.sub(value, text))
 
 
 def _marked(text: str, marks: list[str]) -> str:
@@ -685,10 +694,9 @@ def _marked(text: str, marks: list[str]) -> str:
     if not marks:
         return text
     any_of = _any_of(marks)
-    return "".join(
-        part if part.startswith("`") else any_of.sub(lambda one: f"`{one.group()}`", part)
-        for part in re.split(r"(`[^`]*`)", text)
-    )
+    parts: list[str] = re.split(r"(`[^`]*`)", text)
+    return "".join(part if part.startswith("`") else any_of.sub(r"`\g<0>`", part)
+                   for part in parts)
 
 
 def _shown(step: reader.Block) -> reader.Block:
@@ -719,8 +727,11 @@ def _folded(text: str) -> str:
 
 def _unescaped(text: str) -> str:
     """`text` with a JSON text's escapes read back."""
-    letters = re.sub(r"(?:\\u[0-9a-fA-F]{4})+",
-                     lambda one: str(json.loads(f'"{one.group()}"')), text)
+    def letter(one: re.Match[str]) -> str:
+        read: object = json.loads(f'"{one.group()}"')
+        return str(read)
+
+    letters = re.sub(r"(?:\\u[0-9a-fA-F]{4})+", letter, text)
     return re.sub(r'\\(["\\/])', r"\1", letters)
 
 
@@ -731,21 +742,25 @@ def _readings(text: str) -> list[str]:
                                      html.unescape(text), every)]
 
 
-def _value_pattern(value: str) -> re.Pattern[str]:
-    """`value`, folded. A short one is found only where no letter, or no digit, runs on from it,
+def _value_pattern(held: str) -> re.Pattern[str]:
+    """`held`, a value. A short one is found only where no letter, or no digit, runs on from it,
     or it would be read inside other words. A script with no spaces has no such edge."""
-    held = _folded(value)
-    if len(held) >= SHORT_VALUE or max(held) >= UNSPACED:
-        return re.compile(re.escape(held))
+    if len(held) >= SHORT_VALUE or UNSPACED.search(held):
+        return re.compile(re.escape(held), re.IGNORECASE)
     edge = [r"\d" if one.isdigit() else r"[^\W\d_]" for one in (held[0], held[-1])]
-    return re.compile(rf"(?<!{edge[0]}){re.escape(held)}(?!{edge[1]})")
+    return re.compile(rf"(?<!{edge[0]}){re.escape(held)}(?!{edge[1]})", re.IGNORECASE)
+
+
+def _times(held: re.Pattern[str], text: str) -> int:
+    found: list[str] = held.findall(text)
+    return len(found)
 
 
 def carried(text: str, value: str, beside: str = "") -> bool:
     """Whether `text` holds `value` more often than `beside` does, in any case, spacing or
     encoding. ⚠️ A part of it, or an inflected form, is not found."""
-    held = _value_pattern(value)
-    return any(len(held.findall(one)) > len(held.findall(other))
+    held = _value_pattern(_folded(value))
+    return any(_times(held, one) > _times(held, other)
                for one, other in zip(_readings(text), _readings(beside), strict=True))
 
 
@@ -775,8 +790,7 @@ def _emptied(record: reader.Block) -> reader.Block:
     for step in reader.as_blocks(record["steps"]):
         bare = _each_text(step, lambda _: BLANK)
         if "withheld" in step:
-            entries: list[reader.Value] = [dict.fromkeys(WITHHELD, BLANK) for _ in _marks(step)]
-            bare["withheld"] = entries
+            bare["withheld"] = [{key: BLANK for key in WITHHELD} for _ in _marks(step)]
         steps.append(bare)
     return {**_each_text(record, lambda _: BLANK), "steps": steps}
 
@@ -790,22 +804,33 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     try:
         return _checked(record, decided, tree)
     except TryItError as error:
-        said = str(error)
-        for step in reader.as_blocks(record.get("steps")) if isinstance(record, dict) else []:
-            for one in reader.as_blocks(step.get("withheld")):
-                value, mark = one.get("value"), one.get("placeholder")
-                if not isinstance(value, str) or not re.search(r"[^\W\d_]|\d{4}", value):
-                    continue
-                shown = mark if isinstance(mark, str) and not carried(mark, value) else "…"
-                said = re.sub(re.escape(value.strip()), lambda _, to=shown: to, said,
-                              flags=re.IGNORECASE)
-                if carried(said, value):
-                    said = ("the record is refused, and the reason would repeat a value it "
-                            "withholds: write the placeholder in its place in every field but "
-                            "`value`, and check again (§ 53).")
+        steps = reader.as_blocks(record.get("steps")) if isinstance(record, dict) else []
+        said = _unsaid(str(error), steps)
         if said == str(error):
             raise
         raise type(error)(said) from None
+
+
+def _unsaid(refusal: str, steps: list[reader.Block]) -> str:
+    """`refusal` with each withheld value shown as its placeholder.
+
+    ⚠️ A number of under four characters is left, since a refusal counts steps with such numbers.
+    """
+    for step in steps:
+        for one in reader.as_blocks(step.get("withheld")):
+            value, mark = one.get("value"), one.get("placeholder")
+            if not isinstance(value, str) or not value.strip():
+                continue
+            if value.strip().isdigit() and len(value.strip()) < SHORT_VALUE:
+                continue
+            shown = mark if isinstance(mark, str) and not carried(mark, value) else "…"
+            literal = shown.replace("\\", r"\\")
+            refusal = _value_pattern(value.strip()).sub(literal, refusal)
+            if carried(refusal, value):
+                return ("the record is refused, and the reason would repeat a value it withholds: "
+                        "write the placeholder in its place in every field but `value`, and check "
+                        "again (§ 53).")
+    return refusal
 
 
 def _checked(record: reader.Value, decided: reader.Block, tree: str) -> reader.Block:
@@ -1731,6 +1756,8 @@ def self_test() -> int:
             ("login [Your token]", ["[Your token]"]),
             ("/ask <\u0438\u043c\u044f>", ["<\u0438\u043c\u044f>"]),
             ("grep <title> notes.txt", ["<title>"]),
+            ('/ask "<contact 1>"', ["<contact 1>"]),
+            ('/ask "<contact 1> now"', ["<contact 1>"]),
         ):
             check_that(f"⛔ `{command}` leaves a value to fill in",
                        placeholders(command) == wanted, f"{placeholders(command)}")
@@ -1741,6 +1768,7 @@ def self_test() -> int:
             "mail <a@b.c>", "open <https://x.y/z>", 'grep -P "(?<year>\\d+)" f',
             "echo $YOUR_TOKEN", "echo ${YOUR_TOKEN}", 'awk "{print}" f', "test 1 <2> f",
             'curl -s localhost:8000/ | grep "<title>"',
+            'curl -s localhost:8000/ | grep -E "<h1>|<title>"',
             *(reader.as_text(one["command"]) for one in reader.as_blocks(record()["steps"])),
         ):
             check_that(f"`{command}` leaves nothing to fill in", placeholders(command) == [],
@@ -1789,8 +1817,9 @@ def self_test() -> int:
                    and f"- step 4, `{mark}`: a person's name out of private data" in page, page)
         check_that("and outside a command it stands in backticks, or the host drops it as a tag",
                    f"three lines about `{mark}`" in page, page)
+        rest: reader.Block = {k: v for k, v in kept.items() if k != "question"}
         check_that("⛔ no part of the answer but the question holds the value",
-                   secret not in json.dumps({k: v for k, v in kept.items() if k != "question"}),
+                   secret not in json.dumps(rest),
                    f"{kept}")
         holding = []
         for folder, _, files in os.walk(scratch):
@@ -1852,11 +1881,23 @@ def self_test() -> int:
             ("the answer", "an", False), ("asked for An today", "an", True),
             ("chat_Ann_12", "Ann", True), ("status 2001", "200", False),
             ("\u627e\u5230\u738b\u4f1f\u7684\u8bb0\u5f55", "\u738b\u4f1f", True),
+            ("\u0e1e\u0e1a\u0e19\u0e01\u0e27\u0e31\u0e19\u0e19\u0e35\u0e49", "\u0e19\u0e01", True),
+            ('a lone "\\ud83d" escape', secret, False),
             ("<b>Pat O&#39;Brien</b>", "Pat O'Brien", True),
             ("GET /?q=Pat%20O'Brien", "Pat O'Brien", True),
         ):
             check_that(f"the value {value!r} in {text!r} reads {held}",
                        carried(text, value) is held)
+        for private, step_name, wanted_name in (
+            ("06 12 34 56 78", "call 06 12 34 56 78", f"'call {mark}'"),
+            ("An", "ask", "<the channel>"),
+        ):
+            def run_second(value: str = private, named: str = step_name) -> reader.Block:
+                return asked_with(name=named, command=f"/ask {mark} <the channel>", withheld=[
+                    {"placeholder": mark, "value": value, "because": "private"}])
+            ok, detail = refused(run_second, "leaves <the channel> to fill in")
+            check_that(f"⛔ a refusal shows {private!r} as its placeholder, and nothing else changes",
+                       ok and wanted_name in detail and private not in detail, detail)
         for own_word in ("4", "Page", "Ran"):
             alike = asked_with(withheld=[{"placeholder": mark, "value": own_word,
                                           "because": "private"}])
