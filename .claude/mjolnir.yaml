@@ -860,10 +860,12 @@ ordering:
     # GitHub orders milestones only by due date, and these carry none, so the order between them
     # is stated here, earliest first. ⚠️ Where every open milestone later carries a due date, the
     # tracker's order wins and a sequence disagreeing with it is reported as a conflict. A new
-    # milestone is added here when it is created; until then a pass reports it as outside the
+    # milestone is added here when it is created. ⛔ While an open one is missing and the order is
+    # read from here, `--queue` stops and prints no issue of any milestone, so the starting role is
+    # offered no next issue. The full pass still runs: it reports the milestone as outside the
     # order and holds its issues in it.
     order: stated
-    sequence: ["0.2.0", "0.3.0", "0.4.0"]
+    sequence: ["0.2.0", "0.2.1", "0.3.0", "0.4.0"]
     # ⛔ `dir` is not here: it is a path on whoever's machine keeps the baseline, which this
     # repository may not hold, so `private` below is what supplies it (§ 28, § 40).
 
