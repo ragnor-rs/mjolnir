@@ -1228,7 +1228,7 @@ def self_test() -> int:
         # dropped on the way hands over every rule in each call, past what the harness delivers.
         print("\nAsserting each registered call prints its own scope's rules and no other:")
         for scope in SCOPES:
-            opened = {"hook_event_name": OPENS_A_SESSION, "cwd": str(adopted)}
+            opened: Block = {"hook_event_name": OPENS_A_SESSION, "cwd": str(adopted)}
             printed = as_block(_parsed(_printed_by([SCOPE_FLAG, scope], opened)))
             handed = as_block(printed.get("hookSpecificOutput")).get("additionalContext")
             if handed == context(text, None, (scope,)) and handed != pending:
@@ -1306,9 +1306,11 @@ def self_test() -> int:
         failures += 1
 
     print("\nAsserting the command line names one scope, or none for every rule:")
-    for words, expected in [([], SCOPES), ([SCOPE_FLAG, TREE], (TREE,)), ([SCOPE_FLAG], None),
-                            ([SCOPE_FLAG, "sometimes"], None), (["--unknown"], None)]:
-        if scopes_in(words) == expected:
+    command_lines: list[tuple[list[str], tuple[str, ...] | None]] = [
+        ([], SCOPES), ([SCOPE_FLAG, TREE], (TREE,)), ([SCOPE_FLAG], None),
+        ([SCOPE_FLAG, "sometimes"], None), (["--unknown"], None)]
+    for words, asked in command_lines:
+        if scopes_in(words) == asked:
             print(f"  ok                     {' '.join(words) or 'no argument'}")
         else:
             print(f"  FAIL                   {words} read as {scopes_in(words)}")

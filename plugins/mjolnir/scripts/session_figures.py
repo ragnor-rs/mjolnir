@@ -194,7 +194,7 @@ def tool_name(name: str) -> str:
     return name if name in TOOLS else OTHER
 
 
-def _command_reads(words: Sequence[str]) -> bool:
+def _command_reads(words: list[str]) -> bool:
     """Whether one command of a shell call is one the lists name as writing nothing."""
     name = words[0].rsplit("/", 1)[-1]
     # A substitution runs a command of its own, quoted or not.

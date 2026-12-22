@@ -4432,8 +4432,9 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
   again, so the reading waits on a person naming it, which the merge ask says.
 - **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
-- **That a lone read could have been joined.** The figure counts single reads straight after another,
-  and a transcript does not say which of them needed the answer before it, so it is an upper bound.
+- **That a lone read could have been joined.** The figure counts single reads straight after
+  another, and a transcript does not say which of them needed the answer before it, so it is an
+  upper bound.
 - **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
   another machine or one whose transcript the harness has deleted.
 
