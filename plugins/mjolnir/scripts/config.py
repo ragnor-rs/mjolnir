@@ -10760,7 +10760,7 @@ SHELLS = ("sh", "bash", "zsh", "dash")
 COMMAND_KEYS = frozenset({
     "command", "mirrors", "invalidate", "invoke", "run", "apply", "batch", "launch",
     "rehearse", "reports", "resource_up", "resource_stop", "resources_running",
-    "teardown", "nothing_pending_run",
+    "resource_left", "resource_remove", "teardown", "nothing_pending_run",
     # Every other key the surface states as a command a role runs: § 16's
     # declaration, a backup's read-back, an applied-paths record, a target's
     # staging and allowed-origins reads, a held resource's probes, the
@@ -14492,6 +14492,60 @@ def _workflows_anywhere(data: Block, facts: Facts) -> set[str]:
     return {name for name in out if isinstance(name, str) and name}
 
 
+KEPT_RESOURCES_PATH = "branch_model.resource_kept"
+KEPT_RESOURCE_KEYS = ("matches", "why")
+
+
+def _kept_resources(data: Block, listed: bool) -> None:
+    """§ 10's `resource_kept`, entry by entry: what a stack leaves that the project keeps."""
+    kept = _get(data, KEPT_RESOURCES_PATH)
+    if kept is None:
+        return
+    if not isinstance(kept, list):
+        raise ConfigError(
+            KEPT_RESOURCES_PATH,
+            f"is {type(kept).__name__} and § 10 states a list of blocks. `[]` is the empty "
+            "form, where nothing a stack leaves is kept by choice.",
+        )
+    if not listed:
+        raise ConfigError(
+            KEPT_RESOURCES_PATH,
+            "is stated with no `branch_model.resource_left`, so nothing prints a line for it "
+            "to be read against (§ 10).",
+        )
+    for index, entry in enumerate(kept):
+        at = f"{KEPT_RESOURCES_PATH}[{index}]"
+        if not isinstance(entry, dict):
+            raise ConfigError(
+                at,
+                f"is {type(entry).__name__} and § 10 states each entry as a block of "
+                f"{', '.join(f'`{k}`' for k in KEPT_RESOURCE_KEYS)}.",
+            )
+        for key in entry:
+            if key not in KEPT_RESOURCE_KEYS:
+                raise ConfigError(
+                    f"{at}.{key}",
+                    "is not a key of a kept resource. § 10 states "
+                    f"{', '.join(f'`{k}`' for k in KEPT_RESOURCE_KEYS)}.",
+                )
+        for key in KEPT_RESOURCE_KEYS:
+            value = entry.get(key)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(
+                    f"{at}.{key}",
+                    f"is {value!r} and § 10 states a non-empty string: what is kept, and the "
+                    "reason the release gives for keeping it.",
+                )
+        try:
+            re.compile(str(entry["matches"]))
+        except re.error as error:
+            raise ConfigError(
+                f"{at}.matches",
+                f"is {entry['matches']!r}, which is no regular expression ({error}). One that "
+                "matches nothing would let the release remove what it was written to keep (§ 10).",
+            ) from None
+
+
 def _branch_rules(data: Block, facts: Facts) -> None:
     """§ 6's branch rules, entry by entry."""
     rules = _get(data, BRANCH_RULES_PATH)
@@ -15731,6 +15785,41 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "is stated with no `branch_model.resources_running`, so nothing names a "
             "resource whose tree is gone for it to stop (§ 10).",
         )
+
+    # § 10 → What a stopped stack leaves. ⛔ Absent is the ordinary answer for all
+    # three. A removal is refused with no listing to name what it removes, and with
+    # no `resource_up`: it would take the data of a stack that is still running.
+    left = _get(data, "branch_model.resource_left")
+    for key, what in (
+        ("branch_model.resource_left", "prints nothing, so every stack would read as "
+         "having left nothing"),
+        ("branch_model.resource_remove", "exits zero and removes nothing"),
+    ):
+        value = _get(data, key)
+        if value is None:
+            continue
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(
+                key,
+                f"is {value!r}; it is a command, or `null` where this project states none "
+                f"(§ 10). An empty one {what}.",
+            )
+        if _get(data, "branch_model.kind") != "worktree":
+            raise ConfigError(
+                key, "is stated where no tree is ever cut, so no removal asks it (§ 10)."
+            )
+    if _get(data, "branch_model.resource_remove") is not None:
+        for needed, why in (
+            ("branch_model.resource_left", "nothing names what a stack left for it to remove"),
+            ("branch_model.resource_up", "nothing says the stack is down before what it left "
+             "is removed"),
+        ):
+            if _get(data, needed) is None:
+                raise ConfigError(
+                    "branch_model.resource_remove",
+                    f"is stated with no `{needed}`, so {why} (§ 10).",
+                )
+    _kept_resources(data, left is not None)
 
     # § 10. Whether the sweep also runs after a merge the session makes with a
     # bare command. ⛔ Absent is `false` and is never refused; what is refused is
@@ -28623,6 +28712,36 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
                             "branch_model.resource_stop", "   ")),
         ("a stop with no listing to name what it stops", "branch_model.resource_stop",
          at("branch_model.resource_stop", "a-command")),
+        ("a leftover listing written blank, which reads every stack as leaving nothing",
+         "branch_model.resource_left", at("branch_model.resource_left", "   ")),
+        ("a leftover listing that is no command at all", "branch_model.resource_left",
+         at("branch_model.resource_left", ["a-command"])),
+        ("a leftover listing stated where no tree is cut", "branch_model.resource_left",
+         lambda _data: _with(
+             _an_in_place_memory_project(), "branch_model.resource_left", "a-command")),
+        ("a removal written blank, which removes nothing and exits zero",
+         "branch_model.resource_remove",
+         lambda data: _stating_leftovers(data, resource_remove="   ")),
+        ("a removal with no listing to name what it removes", "branch_model.resource_remove",
+         lambda data: _stating_leftovers(data, resource_left=None, resource_kept=None)),
+        ("a removal with nothing saying the stack is down", "branch_model.resource_remove",
+         lambda data: _stating_leftovers(data, resource_up=None)),
+        ("a kept list with no listing to read it against", "branch_model.resource_kept",
+         lambda data: _stating_leftovers(data, resource_left=None, resource_remove=None)),
+        ("a kept list that is not a list", "branch_model.resource_kept",
+         lambda data: _stating_leftovers(data, resource_kept="a-name")),
+        ("a kept entry that is not a block", "branch_model.resource_kept[0]",
+         lambda data: _stating_leftovers(data, resource_kept=["a-name"])),
+        ("a kept entry with a misspelt key", "branch_model.resource_kept[0].because",
+         lambda data: _stating_leftovers(
+             data, resource_kept=[{"matches": "a", "why": "b", "because": "c"}])),
+        ("a kept entry naming nothing", "branch_model.resource_kept[0].matches",
+         lambda data: _stating_leftovers(data, resource_kept=[{"matches": " ", "why": "b"}])),
+        ("a kept entry giving no reason", "branch_model.resource_kept[0].why",
+         lambda data: _stating_leftovers(data, resource_kept=[{"matches": "a"}])),
+        ("a kept entry whose expression does not compile, which would keep nothing",
+         "branch_model.resource_kept[0].matches",
+         lambda data: _stating_leftovers(data, resource_kept=[{"matches": "(", "why": "b"}])),
         # ⚠️ Both of these refuse in the permissive direction, which is why each
         # has a plant of its own: a list written as one path exempts nothing and
         # an entry that names nothing exempts nothing, and in either case the
@@ -33010,6 +33129,18 @@ def _with(data: Block, path: str, value: Value) -> Block:
     """The same configuration with one key written back into it."""
     parts = path.split(".")
     _block_under(data, *parts[:-1])[parts[-1]] = value
+    return data
+
+
+def _stating_leftovers(data: Block, **changed: Value) -> Block:
+    """The configuration stating all of § 10's leftover keys, with `changed` written over them."""
+    stated: Block = {
+        "resource_up": "a-check", "resource_left": "a-listing", "resource_remove": "a-removal",
+        "resource_kept": [{"matches": "^shared-", "why": "every tree reads it"}],
+    }
+    stated.update(changed)
+    for key, value in stated.items():
+        data = _with(data, f"branch_model.{key}", value)
     return data
 
 

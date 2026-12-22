@@ -14,7 +14,8 @@ type_check:
 ```
 
 A role runs a project's own code at many points: the commands a configuration names (its checks,
-its deploy targets, `resource_up` and `resource_stop`, its ordering), its own skills and its hooks.
+its deploy targets, `resource_up`, `resource_stop`, `resource_left` and `resource_remove`, its
+ordering), its own skills and its hooks.
 A type error in any of them fails inside the role's own leg, where the role reads the failure as the
 step's answer. This facet states the static check that code is held to before a change carrying it
 reads as done.

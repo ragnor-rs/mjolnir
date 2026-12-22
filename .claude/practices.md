@@ -280,6 +280,24 @@ the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
 
+## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
+
+issue 894: a line another tree's listing prints, or whose owner went unread, stays with its reason
+
+Looked up at: https://kubernetes.io/docs/concepts/architecture/garbage-collection/
+
+## An environment's persistent data is removed on teardown only where that is asked for explicitly
+
+issue 894: nothing a stopped stack left is removed unless the project states resource_remove
+
+Looked up at: https://docs.docker.com/reference/cli/docker/compose/down/
+
+## A resource already gone counts as deleted; one still there stays recorded for the next run
+
+issue 894: the listing asked again judges a removal, and one still printed keeps the tree and claim
+
+Looked up at: https://developer.hashicorp.com/terraform/plugin/framework/resources/delete
+
 ## A CI concurrency group names the workflow and the pull request, falling back to the run id
 
 issue 848: so it never cancels another workflow's or another pull request's run; the group

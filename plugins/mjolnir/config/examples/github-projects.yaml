@@ -319,6 +319,14 @@ branch_model:
   # What stops the instance a tree started. Run before the tree is removed, with the tree's path in
   # `MJOLNIR_TREE`; a failure keeps the tree.
   teardown: "<the command that stops what a tree started>"
+  # What the stopped stack left on the machine, one per line, asked after the two above with the
+  # tree's path in `MJOLNIR_TREE`; and what removes one of them, named in `MJOLNIR_RESOURCE`. What
+  # another tree's listing also prints is kept, and so is what the list below matches.
+  resource_left: "<the command that prints what a tree's stopped stack left>"
+  resource_remove: "<the command that removes one of them>"
+  resource_kept:
+    - matches: "<an expression found in the printed line>"
+      why: "<why this project keeps it>"
   # The non-empty shape, and the one the pointer above implies: a tree that has something installed
   # into it holds ignored files that running the install again writes back. ⚠️ The environment file
   # the pointer copies in is deliberately absent from this list — a copied secret is written by

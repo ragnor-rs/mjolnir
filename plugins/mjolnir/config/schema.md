@@ -126,6 +126,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a role may do to what an exclusive resource covers
   - The teardown a removal runs first
   - The resource a tree started, and the removal it holds
+  - What a stopped stack leaves
   - A resource whose tree is gone
   - The resource a merged change's tree holds
   - Pruning a tree whose branch has landed

@@ -39,7 +39,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from collections.abc import Iterator, Mapping
-from typing import TYPE_CHECKING, Callable, Protocol
+from typing import TYPE_CHECKING, Callable, NoReturn, Protocol
 
 import throttle
 
@@ -142,6 +142,12 @@ MINOR_WORDS = frozenset(
 
 # How a command a removal runs first is told which tree it is for (§ 10).
 TREE_VARIABLE = "MJOLNIR_TREE"
+
+# How a command that acts on one resource is told which one, beside the tree (§ 10).
+RESOURCE_VARIABLE = "MJOLNIR_RESOURCE"
+
+# What a person chose to keep of a tree's leftovers, in the tree's own metadata directory (§ 10).
+KEPT_NAME = "mjolnir-kept.json"
 
 # The least time worth starting a bounded teardown in. Below it the command would be stopped part
 # way through for the sake of a few seconds, so it is not started and the report says so.
@@ -3323,6 +3329,19 @@ def resources_up(
     acts on each resource rather than naming them.
     """
     bound = RESOURCE_UP_SECONDS if left is None else min(RESOURCE_UP_SECONDS, left)
+    lines, why = lines_for_tree(root, tree, command, left)
+    return [" ".join(line.split()) for line in lines], why
+
+
+def lines_for_tree(
+    root: str | Path, tree: str | Path, command: str, left: float | None = None
+) -> tuple[list[str], str | None]:
+    """`(each line the command prints for the tree, why it went unanswered)`, only its ends cut.
+
+    Inside a line nothing is changed: one a stack left is handed back to the command that
+    removes it, and a blank run collapsed would name something else.
+    """
+    bound = RESOURCE_UP_SECONDS if left is None else min(RESOURCE_UP_SECONDS, left)
     if bound < RESOURCE_UP_FLOOR_SECONDS:
         return [], (
             f"it was not asked: {max(bound, 0):.0f}s were left of the time this run may take"
@@ -3330,7 +3349,33 @@ def resources_up(
     said, complained, why = _run_for_tree(root, tree, command, bound)
     if why is not None:
         return [], why + _ended(complained)
-    return [" ".join(line.split()) for line in said.splitlines() if line.strip()], None
+    return [line.strip() for line in said.splitlines() if line.strip()], None
+
+
+@dataclass(frozen=True)
+class StackLeft:
+    """What a project states about what a stopped stack leaves (§ 10 -> What a stopped stack
+    leaves): the command that prints it, the one that removes one, and what is kept, with why."""
+
+    listing: str
+    remove: str | None = None
+    kept: tuple[tuple[str, str], ...] = ()
+
+
+def stack_left(stated: Callable[[str], object]) -> StackLeft | None:
+    """§ 10's three leftover keys off a configuration's `get`, or None where none is listed."""
+    listing = stated("branch_model.resource_left")
+    if not isinstance(listing, str) or not listing.strip():
+        return None
+    remove = stated("branch_model.resource_remove")
+    return StackLeft(
+        listing,
+        remove if isinstance(remove, str) and remove.strip() else None,
+        tuple(
+            (str(entry.get("matches")), str(entry.get("why")))
+            for entry in map(_fields, _entries(stated("branch_model.resource_kept")))
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -3339,6 +3384,7 @@ class BeforeRemoval:
 
     teardown: str | None = None
     resource_up: str | None = None
+    left: StackLeft | None = None
 
 
 def stated_before_removal(
@@ -3357,7 +3403,8 @@ def stated_before_removal(
     except Exception as error:  # noqa: BLE001 -- any failure is the answer here
         raise ClaimError(
             f"refused: the configuration reader could not be loaded ({error}), so whether this "
-            "project states a resource check or a teardown is unknown."
+            "project states a resource check or a teardown is unknown, and so is what it states "
+            "about what a stack leaves."
         ) from None
     loaded, stop = config.read_or_why(str(skills_root))
     if stop:
@@ -3377,11 +3424,189 @@ def stated_before_removal(
             return BeforeRemoval(
                 teardown if isinstance(teardown, str) else None,
                 resource_up if isinstance(resource_up, str) else None,
+                stack_left(view.get),
             ), ""
     return BeforeRemoval(), (
         f"the configuration at `{skills_root}` states no code root in this repository, so no "
         "teardown and no resource check was read"
     )
+
+
+def kept_path(tree: str | Path) -> Path | None:
+    """Where a person's choices to keep a leftover of `tree` are recorded, or None for no tree."""
+    import holder  # noqa: PLC0415 -- the one reading of a tree's own metadata directory
+
+    beside = holder.record_path(tree)
+    return beside.with_name(KEPT_NAME) if beside is not None else None
+
+
+def kept_by_person(tree: str | Path) -> dict[str, str]:
+    """`{what is kept: the person's words}` for `tree`.
+
+    ⛔ A record that is there and cannot be read raises: read as empty, it would remove what a
+    person asked to keep.
+    """
+    where = kept_path(tree)
+    if where is None or not where.exists():
+        return {}
+    try:
+        loaded: object = json.loads(where.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ClaimError(
+            f"refused: what a person chose to keep of `{tree}`'s stack is recorded at `{where}` "
+            f"and could not be read ({type(error).__name__}), so the tree and its claim are kept."
+        ) from None
+    return {
+        resource: _string(entry.get("why")) or ""
+        for entry in map(_fields, _entries(_fields(loaded).get("kept")))
+        if (resource := _string(entry.get("resource"))) is not None
+    }
+
+
+def keep_resource(
+    root: str | Path, tree: str | Path, resource: str, why: str, stated: StackLeft | None
+) -> str:
+    """Record that a person chose to keep `resource`, one line the tree's listing prints."""
+    import holder  # noqa: PLC0415 -- the one writer beside a tree's holder record
+
+    if stated is None:
+        raise ClaimError(
+            "refused: this project states no `branch_model.resource_left`, so no release reads "
+            "what a stack left and there is nothing to record a choice against (§ 10)."
+        )
+    if not why.strip():
+        raise ClaimError("refused: --why carries the person's own words, and it is empty.")
+    tree = tree if Path(tree).is_absolute() else Path(root) / tree
+    where = kept_path(tree)
+    if where is None:
+        raise ClaimError(f"refused: `{tree}` is not a linked tree, so it holds no claim's stack.")
+    lines, unanswered = lines_for_tree(root, tree, stated.listing)
+    if unanswered is not None:
+        raise ClaimError(
+            f"refused: what the stack of `{tree}` left went unanswered, so nothing says "
+            f"`{resource}` is one of its lines: {unanswered}."
+        )
+    if resource.strip() not in lines:
+        raise ClaimError(
+            f"refused: `{resource}` is not a line the listing prints for `{tree}`, so a release "
+            f"would never match it. It prints: {'; '.join(lines) or 'nothing'}."
+        )
+    with holder._locked(where):  # noqa: SLF001 -- the sibling record's own lock and replace
+        kept = kept_by_person(tree)
+        kept[resource.strip()] = " ".join(why.split())
+        holder._write(where, {  # noqa: SLF001
+            "kept": [{"resource": one, "why": words} for one, words in kept.items()]
+        })
+    return f"kept: the release of `{tree}` leaves `{resource.strip()}` and says why."
+
+
+def _other_trees(root: str | Path, tree: str | Path) -> list[str]:
+    """Every registered worktree but `tree` and its own attempt trees, the main checkout first."""
+    own = {os.path.realpath(tree)}
+    own.update(os.path.realpath(attempt) for attempt in attempt_trees(root, tree))
+    listed = git(root, "worktree", "list", "--porcelain", "-z").stdout
+    return [
+        path for field_ in listed.split("\0") if field_.startswith("worktree ")
+        if os.path.realpath(path := field_[len("worktree "):]) not in own
+    ]
+
+
+def clear_left(
+    root: str | Path, tree: str | Path, stated: StackLeft,
+    seconds_left: Callable[[], float] | None = None,
+) -> list[str]:
+    """Remove what `tree`'s stopped stack left, and say what became of each line it printed.
+
+    The cases and their order are § 10's *What a stopped stack leaves* and are not restated here.
+
+    ⛔ **A line another tree's listing also prints is that tree's too, and is kept**, so a listing
+    that ignores the tree it is asked about removes nothing. ⛔ A tree whose listing went
+    unanswered may print any line, so it keeps every line it was asked over.
+
+    ⛔ **The second listing is the verdict on a removal, never the exit**: a command that failed on
+    something already gone has removed it, and one that exited zero may have removed nothing.
+    """
+    def left() -> float | None:
+        return seconds_left() if seconds_left is not None else None
+
+    def refuse(why: str) -> NoReturn:
+        before = f"\nAlready done for its stack: {', '.join(said)}." if said else ""
+        raise ClaimError(f"refused: {why}, so the tree `{tree}` and its claim are kept.{before}")
+
+    said: list[str] = []
+    printed, unanswered = lines_for_tree(root, tree, stated.listing, left())
+    if unanswered is not None:
+        refuse(f"what the stack of `{tree}` left on the machine went unanswered ({unanswered})")
+    lines = list(dict.fromkeys(printed))
+    if not lines:
+        return ["nothing left by its stack"]
+    chosen = kept_by_person(tree)
+    owned: list[str] = []
+    for line in lines:
+        by_project = next((why for matches, why in stated.kept if re.search(matches, line)), None)
+        if by_project is not None:
+            said.append(f"kept `{line}`, which this project keeps: {by_project}")
+        elif line in chosen:
+            said.append(f"kept `{line}`, which the person chose to keep: {chosen[line]}")
+        elif stated.remove is None:
+            said.append(
+                f"left `{line}`: this project states no `branch_model.resource_remove`, so "
+                "nothing here removes it"
+            )
+        else:
+            owned.append(line)
+    if not owned or stated.remove is None:
+        return said
+    shared: dict[str, str] = {}
+    unread: list[str] = []
+    for other in _other_trees(root, tree):
+        remaining = left()
+        if remaining is not None and remaining < RESOURCE_UP_FLOOR_SECONDS:
+            refuse("the time this run may take ran out before every other tree was asked whether "
+                   "what the stack left is its own too")
+        theirs, why = lines_for_tree(root, other, stated.listing, remaining)
+        if why is not None:
+            unread.append(f"`{other}` ({why})")
+        for line in theirs:
+            shared.setdefault(line, other)
+    ours: list[str] = []
+    for line in owned:
+        if line in shared:
+            said.append(f"kept `{line}`, which `{shared[line]}` lists as its own too")
+        elif unread:
+            said.append(
+                f"kept `{line}`: whether it is another tree's too could not be read for "
+                f"{', '.join(unread)}"
+            )
+        else:
+            ours.append(line)
+    if not ours:
+        return said
+    failed: dict[str, str] = {}
+    for line in ours:
+        remaining = left()
+        if remaining is not None and remaining < TEARDOWN_FLOOR_SECONDS:
+            refuse("the time this run may take ran out before everything the stack left was "
+                   "removed")
+        output, _, why = run_at_checkout(
+            root, stated.remove, remaining,
+            {TREE_VARIABLE: os.path.realpath(tree), RESOURCE_VARIABLE: line},
+            stderr=subprocess.STDOUT,
+        )
+        if why is not None:
+            failed[line] = why + _ended(output)
+    after, unanswered = lines_for_tree(root, tree, stated.listing, left())
+    if unanswered is not None:
+        refuse("the removal of what the stack left ran and could not be read back "
+               f"({unanswered})")
+    said += [f"removed `{line}`, which its stack left" for line in ours if line not in after]
+    still = [
+        f"`{line}` ({failed.get(line, 'the removal exited zero')})"
+        for line in ours if line in after
+    ]
+    if still:
+        refuse(f"what the stack left is still there after its removal: {'; '.join(still)}")
+    return said
 
 
 def _refuse_occupied(doomed: str) -> None:
@@ -3436,6 +3661,7 @@ def release(
     tree_dir: str | Path | None = None,
     teardown: str | None = None,
     resource_up: str | None = None,
+    left_behind: StackLeft | None = None,
     seconds_left: Callable[[], float] | None = None,
     give_back: Callable[[str], str] | None = None,
 ) -> str:
@@ -3488,6 +3714,10 @@ def release(
     ⛔ **`resource_up` is asked after the teardown**, so what it reads is what the teardown left, and
     a tree it keeps keeps its claim whole. `force` does not skip it either: what clears it is the
     resource being stopped, or the check being made to answer.
+
+    ⛔ **`left_behind` is read once nothing is up**, and what the stack left is removed or named with
+    its reason before the ref goes, by `clear_left`. What it refuses keeps the tree and its claim
+    whole, and `force` does not skip it.
 
     ⛔ **`give_back` is handed the removed tree only where that check printed nothing**, and
     answers what it gave back, in words: the places on an exclusive resource the tree held
@@ -3609,6 +3839,10 @@ def release(
     # entered meanwhile is one § 10 keeps the tree for.
     if done and doomed and not force and Path(doomed).exists():
         _refuse_occupied(doomed)
+    if left_behind is not None and doomed and Path(doomed).exists():
+        done += clear_left(root, doomed, left_behind, seconds_left)
+        if not force:
+            _refuse_occupied(doomed)
 
     if remote_url(root, remote):
         if keep_ref:
@@ -3871,6 +4105,148 @@ def _hold_throttled_reads(suite: Suite) -> None:
                         "the host's record of the ref could not be read")
     suite.ok("and a failure that is no rate limit reads as it did",
              plain == "the host's record of the ref could not be read", plain)
+
+
+def _hold_stack_left(suite: Suite) -> None:  # noqa: PLR0915 -- one world, one case per rule
+    """§ 10 -> What a stopped stack leaves: each case, and what keeps the tree whole."""
+    print("\nwhat a stopped stack leaves is removed, or named with why it stays:")
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        # The store stands for the machine: one directory per tree, one file per thing left in it.
+        store = Path(tmp) / "store"
+        store.mkdir()
+        tree, other = str(Path(tmp) / "own"), str(Path(tmp) / "other")
+        listing = f"ls '{store}'/$(basename \"$MJOLNIR_TREE\") 2>/dev/null || true"
+        remove = f"rm '{store}'/$(basename \"$MJOLNIR_TREE\")/\"$MJOLNIR_RESOURCE\""
+
+        def leave(where: str, *names: str) -> None:
+            held = store / os.path.basename(where)
+            shutil.rmtree(held, ignore_errors=True)
+            held.mkdir()
+            for name in names:
+                (held / name).write_text("data")
+
+        def there(where: str) -> list[str]:
+            return sorted(path.name for path in (store / os.path.basename(where)).iterdir())
+
+        def released(stated: StackLeft | None, *, force: bool = False,
+                     seconds_left: Callable[[], float] | None = None) -> str:
+            """What the release of a fresh claim said, or its refusal."""
+            if not Path(tree).exists():
+                take(one, "feature/l", tree)
+            try:
+                return release(one, "feature/l", tree, left_behind=stated, force=force,
+                               seconds_left=seconds_left)
+            except ClaimError as refusal:
+                return str(refusal)
+
+        def whole() -> bool:
+            return (Path(tree).exists() and _local_branch(one, "feature/l")
+                    and remote_ref_sha(one, "origin", "feature/l") is not None)
+
+        take(one, "feature/o", other)
+        leave(tree, "data volume", "image")
+        leave(other, "data-other")
+        said = released(None)
+        suite.ok("a project stating no listing has its release say what it always said",
+                 "stack" not in said and there(tree) == ["data volume", "image"]
+                 and not Path(tree).exists(), said)
+        said = released(StackLeft(listing, remove))
+        suite.ok("⛔ what this tree's stack alone left is removed, each named, a blank inside a "
+                 "name kept as printed",
+                 there(tree) == [] and "removed `data volume`" in said
+                 and "removed `image`" in said and not Path(tree).exists(), said)
+        suite.ok("⛔ and another tree's data is not touched", there(other) == ["data-other"])
+        said = released(StackLeft(listing, remove))
+        suite.ok("a stack that left nothing is said to have", "nothing left by its stack" in said,
+                 said)
+
+        leave(tree, "image")
+        said = released(StackLeft(listing))
+        suite.ok("⛔ with no removal stated it is named with that reason, and left",
+                 there(tree) == ["image"] and "left `image`" in said
+                 and "resource_remove" in said and not Path(tree).exists(), said)
+
+        leave(tree, "cache-shared", "image")
+        said = released(StackLeft(listing, remove, (("^cache-", "every tree reads it"),)))
+        suite.ok("⛔ what the project keeps stays and its reason is said, the rest is removed",
+                 there(tree) == ["cache-shared"] and "every tree reads it" in said
+                 and "removed `image`" in said, said)
+
+        leave(tree, "image", "shared")
+        leave(other, "shared")
+        said = released(StackLeft(listing, remove))
+        suite.ok("⛔ a line another tree lists too is kept, and that tree is named",
+                 there(tree) == ["shared"] and there(other) == ["shared"]
+                 and "kept `shared`" in said and os.path.basename(other) in said, said)
+        leave(one, "image")
+        leave(tree, "image")
+        said = released(StackLeft(listing, remove))
+        suite.ok("⛔ and so is one the main checkout lists", there(tree) == ["image"]
+                 and there(one) == ["image"] and "kept `image`" in said, said)
+        shutil.rmtree(store / os.path.basename(one))
+        # A listing for the whole machine: it answers alike for every tree it is asked about.
+        said = released(StackLeft("echo image", f"touch '{tmp}/ran'"))
+        suite.ok("⛔ a listing that ignores the tree removes nothing",
+                 not (Path(tmp) / "ran").exists() and "kept `image`" in said, said)
+        only_own = f"case \"$MJOLNIR_TREE\" in */own) {listing};; *) echo away >&2; exit 3;; esac"
+        said = released(StackLeft(only_own, remove))
+        suite.ok("⛔ a tree whose listing goes unanswered keeps the line, and the reason is said",
+                 there(tree) == ["image"] and "could not be read" in said and "exited 3" in said,
+                 said)
+
+        for what, stated, expected in (
+            ("⛔ an unanswered listing", StackLeft("echo away >&2; exit 1", remove), "unanswered"),
+            ("⛔ a removal that left it there", StackLeft(listing, "true"), "still there"),
+            ("⛔ a removal that failed", StackLeft(listing, "echo in use; exit 1"), "in use"),
+        ):
+            said = released(stated)
+            suite.ok(f"{what} keeps the tree and the claim whole, and says why",
+                     whole() and expected in said and there(tree) == ["image"], said)
+            said = released(stated, force=True)
+            suite.ok("⛔ which --force does not skip", whole() and expected in said, said)
+        said = released(StackLeft(listing, remove), seconds_left=lambda: 0.2)
+        suite.ok("⛔ and so does a run with no time left to ask", whole() and "was not asked" in said,
+                 said)
+        ticks = iter([30.0])
+        said = released(StackLeft(listing, remove), seconds_left=lambda: next(ticks, 0.2))
+        suite.ok("⛔ and one whose time runs out before the other trees are asked",
+                 whole() and "every other tree" in said and there(tree) == ["image"], said)
+        said = released(StackLeft(listing, f"{remove}; echo gone already; exit 1"))
+        suite.ok("⛔ a removal that exits nonzero over something gone has removed it",
+                 there(tree) == [] and "removed `image`" in said and not Path(tree).exists(), said)
+
+        print("\nwhat a person chose to keep:")
+        both = StackLeft(listing, remove)
+        take(one, "feature/l", tree)
+        leave(tree, "data", "image")
+
+        def refused(resource: str, why: str, stated: StackLeft | None, where: str = tree) -> str:
+            return _message(lambda: keep_resource(one, where, resource, why, stated)) or ""
+
+        for what, answer, expected in (
+            ("a blank reason", refused("data", " ", both), "--why"),
+            ("a project stating no listing", refused("data", "w", None), "resource_left"),
+            ("a line the listing does not print", refused("dat", "w", both), "not a line"),
+            ("the main checkout", refused("data", "w", both, one), "not a linked tree"),
+            ("a listing that fails", refused("data", "w", StackLeft("exit 1")), "unanswered"),
+        ):
+            suite.ok(f"⛔ {what} is refused", expected in answer, answer)
+        keep_resource(one, tree, "data", "I still read the figures in it", both)
+        said = released(both)
+        suite.ok("⛔ is left by the release and named with the person's words",
+                 there(tree) == ["data"] and "I still read the figures in it" in said
+                 and "removed `image`" in said, said)
+        take(one, "feature/l", tree)
+        where = kept_path(tree)
+        assert where is not None
+        suite.ok("and the record goes with the tree, so a later claim keeps nothing by it",
+                 not where.exists())
+        where.write_text("{ not json")
+        said = released(both)
+        suite.ok("⛔ a record that cannot be read keeps the tree, never read as nothing kept",
+                 whole() and "could not be read" in said and there(tree) == ["data"], said)
 
 
 def _hold_attempts(suite: Suite) -> None:
@@ -4904,9 +5280,12 @@ def _status_project(root: Path, example: str, reversal: str | None = None) -> st
         if text.count(ruled) != 1:
             raise ClaimError(f"the fixture's example {example} no longer rules a reverse edge")
         text = text.replace(ruled, ruled + f"  - {reversal}\n", 1)
-    # The example's two tree commands are placeholders no shell can run; a release through the
-    # command runs both, so each is answered by one that succeeds and prints nothing.
-    text = re.sub(r'^(  (?:resource_up|teardown): )"<[^"\n]*>"$', r'\1"true"', text, flags=re.MULTILINE)
+    # The example's tree commands are placeholders no shell can run; a release through the
+    # command runs them, so each is answered by one that succeeds and prints nothing.
+    text = re.sub(
+        r'^(  (?:resource_up|resource_left|resource_remove|teardown): )"<[^"\n]*>"$',
+        r'\1"true"', text, flags=re.MULTILINE,
+    )
     stated = root / ".claude" / "mjolnir.yaml"
     stated.parent.mkdir(parents=True, exist_ok=True)
     stated.write_text(text)
@@ -6657,6 +7036,8 @@ def _self_test() -> int:
                  os.path.realpath(ran.read_text().strip()) == os.path.realpath(one),
                  ran.read_text())
 
+    _hold_stack_left(suite)
+
     # `resources_listed`, the one reader of § 10's `resources_running`, in each of its shapes.
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
@@ -6706,6 +7087,19 @@ def _self_test() -> int:
         suite.ok("⛔ the command reads the configured check itself, no caller passing it",
                  code == 1 and "stack-c" in complained.getvalue() and Path(tree).exists(),
                  printed.getvalue() + complained.getvalue())
+        stated.write_text(example.replace(
+            "branch_model:\n", "branch_model:\n  resource_left: \"echo a-volume\"\n"
+            "  resource_kept: [{ matches: \"^a-v\", why: \"the seed data\" }]\n", 1))
+        suite.ok("⛔ what a stack leaves is read off the same configuration, its reasons included",
+                 stated_before_removal(one, one)[0].left == StackLeft(
+                     "echo a-volume", None, (("^a-v", "the seed data"),)),
+                 str(stated_before_removal(one, one)))
+        with contextlib.redirect_stdout(printed), contextlib.redirect_stderr(complained):
+            code = main(["keep", "--repo-root", one, "--tree", tree, "--skills-root", one,
+                         "--resource", "a-volume", "--why", "as asked"])
+        suite.ok("and the choice to keep one is recorded from the command line",
+                 code == 0 and kept_by_person(tree) == {"a-volume": "as asked"},
+                 complained.getvalue())
         stated.write_text(example)
         suite.ok("a project stating none has none asked, and nothing is named as unread",
                  stated_before_removal(one, one) == (BeforeRemoval(), ""),
@@ -7851,6 +8245,8 @@ class _Arguments:
     earlier_on_default: bool
     rules_split: bool
     reply: str | None
+    resource: str | None
+    why: str | None
 
 
 def _tracker_gate(
@@ -7965,6 +8361,16 @@ def main(argv: list[str]) -> int:
         "printing the brief",
     )
 
+    # § 10's record of what a person chose to keep of what a stack leaves, read by the release.
+    keeper = sub.add_parser(
+        "keep", help="record that the person chose to keep one thing the tree's stack left (§ 10)"
+    )
+    keeper.add_argument("--repo-root", required=True, help="the code root, stated")
+    keeper.add_argument("--tree", required=True, help="the claim's tree")
+    keeper.add_argument("--resource", required=True, help="the line `resource_left` prints")
+    keeper.add_argument("--why", required=True, help="the person's own words")
+    keeper.add_argument("--skills-root", default=".", help="where the configuration resolves")
+
     for name, help_text in (
         ("take", "claim the item: publish the ref, then cut the tree"),
         ("release", "give the claim up: the ref, the tree, the local branch"),
@@ -8055,7 +8461,8 @@ def main(argv: list[str]) -> int:
                 "--skills-root",
                 default=".",
                 help="the root the configuration is resolved relative to, which is where "
-                "`branch_model.teardown` and `branch_model.resource_up` (§ 10) are read from",
+                "`branch_model.teardown`, `resource_up` and what a stack leaves (§ 10) are read "
+                "from",
             )
             # ⛔ A person saying it, which is the only thing § 10 permits to break a live claim.
             node.add_argument(
@@ -8107,6 +8514,11 @@ def main(argv: list[str]) -> int:
                          remote=args.remote, skills_root=args.skills_root)
             print(said)
             return 1 if brief_misses(said, args.tree or "", args.branch or "") else 0
+        if args.command == "keep":
+            stated, _ = stated_before_removal(args.skills_root, args.repo_root)
+            print(keep_resource(args.repo_root, args.tree or "", args.resource or "",
+                                args.why or "", stated.left))
+            return 0
         if args.command == "name":
             # All three are required by `name`'s parser, so none is ever absent here.
             print(branch_for(args.branch_prefix or "", args.item or "", args.title or ""))
@@ -8190,6 +8602,7 @@ def main(argv: list[str]) -> int:
                     tree_dir=args.tree_dir,
                     teardown=stated.teardown,
                     resource_up=stated.resource_up,
+                    left_behind=stated.left,
                     give_back=place_giver(args.skills_root),
                 )
             except ClaimError as stopped:

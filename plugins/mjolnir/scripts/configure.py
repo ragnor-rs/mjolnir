@@ -1057,6 +1057,19 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which command stops a resource whose tree is gone? Unstated, the sweep names it "
         "and stops nothing.",
     ),
+    "branch_model.resource_left": ask(
+        "Which command prints what a tree's stack left on the machine once it is stopped, one "
+        "per line, and nothing where nothing is left? Unstated, the release does not ask.",
+    ),
+    "branch_model.resource_remove": ask(
+        "Which command removes one of those? Unstated, the release names each and removes "
+        "nothing.",
+    ),
+    "branch_model.resource_kept": ask(
+        "Which of those does this project keep by choice, each as an expression found in the "
+        "printed line and the reason the release gives for keeping it? Unstated, none is kept "
+        "by choice.",
+    ),
     "branch_model.prune_on_merge": ask(
         "Should a tree also be cleaned up right after a merge the session makes with a "
         "bare command, once the host confirms it? Unstated, the next session's sweep "

@@ -543,6 +543,15 @@ role's with the commit — and never found work left undone, under any heading o
 *still open* list, a remedy offered to the reader in the conditional, and a *could not be
 established* line carrying a fix the role could make are each this rule's violation.
 
+**What the item's own stack left on the machine is the session's to clear, never the person's.** A
+volume or an image that a stack stood up for the item leaves behind is removed before the landing is
+reported, or named with the reason it stays: the project states that it is kept, the person asked
+to keep it, another tree uses it, or whose it is could not be told. The reply neither tells the
+person to delete it nor asks whether to. Where the project states
+[what a stopped stack leaves](13-s10-branch-model.md#what-a-stopped-stack-leaves) the release does
+it; where it states nothing, the role that stood the stack up does, over that stack's own things and
+no others.
+
 The relation is claimed where it holds and not as a formality. Where the tracker records
 dependencies, a genuine blocker is recorded as one rather than as a prose line; but an item every
 consumer can be built *tolerating* is not a blocker, and filing it as one stops work that nothing
@@ -568,7 +577,7 @@ tree and its claim are gone.
 |---|---|
 | the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it |
 | the question hook — `named_work.py` | refuses a question with an option offering to file the work as an item, a follow-up or a separate change, or to leave it undone; an option that does the work under the item passes |
-| the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it |
+| the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it. After a landing it also hands back a reply that tells the person to delete what the item's stack left, or asks whether to, for the removal and with nothing reopened |
 
 **What admits a filing is the person's typed request, quoted.** The role passes the words as they
 were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the
