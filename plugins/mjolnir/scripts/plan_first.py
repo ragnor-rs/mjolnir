@@ -3389,12 +3389,13 @@ def self_test() -> int:
                  "the unfinishable check held a plan a value's release finishes")
 
         def retires_from_the_tree(root: str) -> Decision:
+            def this_tree(_found: re.Match[str]) -> str:
+                return f'--standing-in "{root}"'
+
             got = _store_real(root)
             for one in (got["question"] or {"options": []})["options"]:
                 if "records" in one:
-                    one["records"] = re.sub(r'--standing-in "[^"]*"',
-                                            lambda _found: f'--standing-in "{root}"',
-                                            one["records"])
+                    one["records"] = re.sub(r'--standing-in "[^"]*"', this_tree, one["records"])
             return got
 
         suite.ok("a retire run from the tree that only shows the plan is caught",
