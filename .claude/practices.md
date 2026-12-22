@@ -255,6 +255,26 @@ again, case and whitespace normalised
 
 Looked up at: https://www.cs.ucc.ie/~dgb/papers/Rana-Bridge-2020.pdf
 
+## A value the reader must supply is written in angle brackets, which are not typed
+
+issue 893: try_it.py check reads `<the contact>` in a step command as a value left to fill in
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html
+
+## A text carrying a value it may not publish is refused for its author to fix, never rewritten
+
+issue 893: try_it.py check refuses a run comment that carries a withheld value, naming the step and
+the placeholder
+
+Looked up at: https://docs.github.com/en/code-security/concepts/secret-security/push-protection
+
+## A withheld value is looked for in its encoded forms too, which an exact match misses
+
+issue 893: the run comment is read for the value as written, URL-encoded, JSON-escaped and
+XML-escaped
+
+Looked up at: https://docs.github.com/en/actions/reference/security/secure-use
+
 ## An allowlist admits a subcommand only in the argument form it reviewed
 
 issue 842: research.py guard admits a planner boundary.py write only as --file, --surface a web

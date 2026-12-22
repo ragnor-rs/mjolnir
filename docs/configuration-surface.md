@@ -5141,7 +5141,8 @@ the reads before handing over steps that also covered writes and refusals. The r
   - a step not run carries its reason;
   - a record of reads alone says why;
   - the run is of the head the person is asked about;
-  - a visual step carries its design pairs, or why no design source exists.
+  - a visual step carries its design pairs, or why no design source exists;
+  - a command leaves no value to fill in, unless the step withholds it.
 - **Every address a run names is the tree's own, read from the project**, at
   [`schema.md § 53 → The address a tree's stack answers on`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on).
   On 2026-12-19 (#802) a tree on its third slot was handed the first slot's addresses, because the
@@ -5155,6 +5156,14 @@ the reads before handing over steps that also covered writes and refusals. The r
   visual step is a kind of its own rather than a flag, so the carrier can hold every step the role
   marks visual to its pairs or a stated reason. Whether a change is visual is a reading of its
   criteria, which no carrier can take, so that reading stays the finishing role's.
+
+- **A value the change may not carry is withheld, and given to the person in the session**, at
+  [`schema.md § 53 → A value left to fill in`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#a-value-left-to-fill-in-a-value-withheld-and-a-step-run-by-another-route).
+  On 2026-12-22 (#893) three steps were handed over with `<the contact>` in their command, because
+  the project bars names from what it publishes and no second place for the value existed. A comment
+  that would carry the value is refused rather than rewritten, so the record is what gets fixed and
+  no text changes unseen. Both new fields are optional, so a record that needs neither is accepted
+  as before.
 
 ## A static type check on the code mjolnir runs, stated rather than defaulted
 

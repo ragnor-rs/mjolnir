@@ -424,6 +424,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What the project states
   - The address a tree's stack answers on
   - A visual change, and the design it is read against
+  - A value left to fill in, a value withheld, and a step run by another route
   - What the finishing role does with it
   - The running change as the role found it, and a step it cannot take
   - The running change a review drives its plan against
