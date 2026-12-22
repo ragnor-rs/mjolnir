@@ -1633,6 +1633,8 @@ What the log does not hold:
 - **A stop outside a repository, or in a tree git cannot read.** There is no store to resolve.
 - **That two scripts were handed the same reply.** The shared record rests on it; it is planted, and
   has not been observed on a live stop.
+- **Two stops of one turn over the same words, told apart whatever the order.** A script that speaks
+  only on the second, and before the others there, is recorded on the first.
 - **A transcript the harness has deleted.** Its outcome is `unread`, and nobody can judge it.
 
 ### What it deliberately does not hold

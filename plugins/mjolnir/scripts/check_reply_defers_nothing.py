@@ -263,8 +263,10 @@ PARKED = re.compile(
     r"|(?P<left_out>\bleft out\b)"
     # ⚠️ Read apart from its object too, *I left the second arm open*: the wording the person named
     # when this form was narrowed. The excluded objects are things whose being open is a state on
-    # the host or the machine, so a pull request left open for its merge parks nothing.
-    r"|(?P<left_open>\bleft open\b|\bleft (?:(?!\b(?:it|them|this|that|PR|pull requests?|changes?|"
+    # the host or the machine, so a pull request left open for its merge parks nothing, and a denial
+    # between the two words is an absence.
+    r"|(?P<left_open>\bleft open\b|\bleft (?:(?!\b(?:no|nothing|none|it|them|this|that|PR|"
+    r"pull requests?|changes?|"
     r"issues?|items?|threads?|branch(?:es)?|trees?|files?|sessions?|windows?|tabs?)\b)"
     r"[^.,;:\n]){1,40}? open\b)"
     r"|(?P<next_step>\bnext steps?\b)"
@@ -386,10 +388,11 @@ NEGATED = re.compile(
     r"|\bnot\b[^.,;:\n]{0,35}$"
     # ⛔ `no` is a denial as `nothing` is, by the person's answer quoted at `WRITER` below. It is a
     # determiner, so it denies its own noun: it crosses a comma only inside a list closed by `or` or
-    # `nor`, and ends at `and`, or a parking in the next clause would be denied with it.
-    r"|\bno\b(?!-|\s+(?:time|room|chance|budget)\b)"
+    # `nor`, and ends at `and` and at a table's cell, or a parking in the next clause or column
+    # would be denied with it.
+    r"|\bno\b(?!-|\s+(?:time|room|chance|budget|doubt)\b)"
     r"(?:(?!\b(?:and|so|but|then|though|however|while)\b)"
-    r"(?:[^.,;:\n]|,(?=[^.;:\n]{0,40}\b(?:or|nor)\b))){0,45}$",
+    r"(?:[^.,;:|\n]|,(?=[^.;:|\n]{0,40}\b(?:or|nor)\b))){0,45}$",
     re.I,
 )
 CARVED = re.compile(
@@ -487,7 +490,7 @@ POSITION_LINE = re.compile(
 WRITER = re.compile(
     r"\b(?:I|we)(?:['’](?:ve|d))?(?:\s+(?:have|had|also|only|just|then|\w+ly)){0,3}\s+$"
     r"|\b(?:I|we)\b(?:(?!\b(?:that|what|which|who|where|how|is|are|was|were|it|they)\b)"
-    r"[^.,;:\n]){0,60}?\s(?:and|but)\s+(?:(?:then|also|only|just|\w+ly)\s+)?$",
+    r"[^.,;:\n]){0,60}?(?:,\s*|\s)(?:and|but)\s+(?:(?:then|also|only|just|\w+ly)\s+)?$",
     re.I,
 )
 # The form standing as a heading, a label or a cell of its own.
@@ -502,6 +505,7 @@ OPEN_NOW_BEFORE = re.compile(r"\b(?:is|are|remains?|stays?|still)\s+$", re.I)
 FOLLOW_UP_NOUN_BEFORE = re.compile(
     r"\b(?:in|for|as|is|are|be|becomes?|needs?|deserves?|wants?|warrants?|leaves?|leaving)\s+"
     r"(?:a|an|another|one|its own|their own|separate)\s+(?:\w+\s+){0,2}[\"“*]*$"
+    r"|\b(?:needs?|deserves?|wants?|warrants?|requires?)\s+[\"“*]*$"
     r"|\b(?:to|for|until)\s+the\s+(?:next\s+)?[\"“*]*$", re.I)
 FOLLOW_UP_NOUN_AFTER = re.compile(
     r"[\"”*]*\s*(?:$|[.,;:!?)|—]|(?:and|or|but|for|to|that|which|once|after|when|if|item|issue|"
@@ -509,18 +513,25 @@ FOLLOW_UP_NOUN_AFTER = re.compile(
 FOLLOW_UP_PROMISED = re.compile(
     r"(?:\b(?:I|we)['’]ll|\b(?:I|we) will|\bwill be|\bcan be|\bshould|\bto be|\bgoes|\bgo)\b"
     r"[^.;:\n]{0,60}\b(?:in|with|as|through|to)\s+(?:(?:a|an|the|another)\s+)?(?:\w+\s+)?$", re.I)
-FOLLOW_UP_STANDS = re.compile(r"\s+(?:remains?|stands?|waits?)\b", re.I)
+FOLLOW_UP_STANDS = re.compile(
+    r"\s+(?:remains?|stands?|waits?|(?:is|are) (?:needed|required|owed|due|outstanding|pending))\b",
+    re.I)
 POSTPONED = re.compile(
     r"\b(?:waits?|waiting|leaves?|leaving|left|postpone[ds]?|deferred|defers?|parked|goes|go|"
     r"belongs?|moves?|moved|happens?|done|fixed|finished|should|could|to be|"
-    r"will (?:be|do|run|fix|finish|wire|build)|can (?:be|wait)|(?:I|we)['’]ll|(?:I|we) will)\b"
-    r"[^.,;:\n]{0,60}$|\b(?:is|are)\s+$", re.I)
+    r"will (?:be|do|run|fix|finish|wire|build)|can (?:be|wait)|(?:I|we) can|needs? to|have to|must|"
+    r"(?:I|we)['’]ll|(?:I|we) will)\b"
+    r"[^.,;:\n]{0,60}$|\b(?:is|are)\s+(?:work\s+)?$", re.I)
+# How far back of a form its sentence is read: past every bound the patterns above state, so a line
+# repeating one form is not read from its start at each of them.
+HANDED_OVER_REACH = 200
 
 
 def hands_over(form: str, read: str, match: re.Match[str]) -> bool:
     """Whether a narrowed form hands work over where it stands; True for every form not narrowed."""
-    before, after = read[:match.start()], read[match.end():]
-    label = bool(LABEL_BEFORE.search(before) and LABEL_AFTER.match(after))
+    start, after = match.start(), read[match.end():]
+    label = bool(LABEL_AFTER.match(after) and LABEL_BEFORE.search(read[:start]))
+    before = read[max(0, start - HANDED_OVER_REACH):start]
     if form == "left_out":
         return bool(WRITER.search(before))
     if form == "what_is_left":
@@ -750,6 +761,7 @@ def parked_forms(reply: str,
         read = QUOTED.sub(_blanked, line)
         opening = position_line.match(read)
         named = opening.end() if opening else 0
+        carved: list[tuple[int, int]] | None = None
         at = 0
         while (match := PARKED.search(read, at)) is not None:
             form = match.lastgroup or ""
@@ -758,8 +770,9 @@ def parked_forms(reply: str,
                 continue
             if NEGATED.search(read[:match.start()]):
                 continue
-            if any(c.start() <= match.start() and c.end() >= match.end()
-                   for c in CARVED.finditer(read)):
+            if carved is None:
+                carved = [one.span() for one in CARVED.finditer(read)]
+            if any(start <= match.start() and end >= match.end() for start, end in carved):
                 continue
             if CONDITIONAL.match(match.group(0)) and ASKING_ROW.match(read):
                 continue
@@ -2085,6 +2098,20 @@ REDDENS = [
      "I have deliberately left out the second arm.\n"),
     ("nothing is parked", "the writer's omission as the second verb of the clause",
      "I wired the first arm and left out the second.\n"),
+    ("nothing is parked", "the same with a comma before the conjunction",
+     "I wired the first arm, but left out the second.\n"),
+    ("nothing is parked", "a piece of work the writer leaves open, after a comma",
+     "I wired the first arm, but left the second arm open.\n"),
+    ("nothing is parked", "a `no` in one column and a parking in the next",
+     "| second arm | no | left for later |\n"),
+    ("nothing is parked", "work the writer can do in a later session",
+     "I can wire the second arm in a later session.\n"),
+    ("nothing is parked", "work that needs a later session",
+     "We need to rerun it in a later session.\n"),
+    ("nothing is parked", "work said to need follow-up, with no article",
+     "The pin bump needs follow-up.\n"),
+    ("nothing is parked", "follow-ups said to be needed",
+     "Two follow-ups are needed: the rerun and the pin.\n"),
     ("nothing is parked", "the writer's omission named by a relative clause",
      "Here is what I left out: the second arm.\n"),
     ("nothing is parked", "a denial in one clause and a parking in the next",
@@ -2095,6 +2122,10 @@ REDDENS = [
      "No tests ran, next steps: the rerun.\n"),
     ("nothing is parked", "a `no` that excuses rather than denies",
      "I had no time for the follow-up.\n"),
+    ("nothing is parked", "a `no` that asserts what follows it",
+     "I have no doubt the second arm is out of scope.\n"),
+    ("nothing is parked", "work said to be a later session's",
+     "The rerun is work for a later session.\n"),
     ("nothing is parked", "a `no` inside a word, which denies nothing",
      "The no-op arm is out of scope.\n"),
     ("nothing is parked", "what is left as a heading over work",
@@ -2345,6 +2376,10 @@ STAY_GREEN = [
      "The check names the ones it left out.\n"),
     ("nothing is parked", "an absence stated with `no`",
      "No question is left open.\n"),
+    ("nothing is parked", "an absence the writer states between the two words",
+     "I left nothing open.\n"),
+    ("nothing is parked", "the same with `no` and its noun",
+     "I left no question open.\n"),
     ("nothing is parked", "the same over a list closed by `or`",
      "No branch, tree or claim is left open.\n"),
     ("nothing is parked", "an absence of follow-ups",

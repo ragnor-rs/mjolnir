@@ -265,8 +265,8 @@ def record(payload: Mapping[str, object], script: str, arms: Mapping[str, Sequen
 
     `answer` is `block`, or `context` where the hook only added text the session goes on for. Two
     scripts answering one stop share an identifier, taken over the session, the turn and the reply,
-    so what they wrote folds into one hand-back naming both arms. An arm already written under it
-    is handing back again, and opens a second.
+    so what they wrote folds into one hand-back naming both arms. An arm the latest one under it
+    already names is handing back again, and opens the next.
     """
     try:
         cwd = _text(payload.get("cwd"))
@@ -286,10 +286,10 @@ def record(payload: Mapping[str, object], script: str, arms: Mapping[str, Sequen
                         "script": script, "arms": named, "answer": answer}
 
         def numbered(read: list[Event]) -> list[Event]:
-            before = sum(1 for one in read if one.get("event") == "handed"
-                         and _text(one.get("id")).startswith(digest + "-")
-                         and set(_object(one.get("arms")) or {}) & set(named))
-            return [{**event, "id": f"{digest}-{before + 1}"}]
+            under = [one for one in fold(read) if one.id.startswith(digest + "-")]
+            latest = max(under, key=lambda one: int(one.id.rsplit("-", 1)[1]), default=None)
+            again = latest is not None and bool(set(latest.arms) & set(named))
+            return [{**event, "id": f"{digest}-{max(len(under), 1) + again}"}]
 
         _append(where, numbered)
     except Exception:  # noqa: BLE001 -- a log is never why a stop is answered otherwise
@@ -604,6 +604,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     record(given, "save_owed.py", {"save": ["claim_held"]}, "block")
     check("the same arm again over the same reply is a second hand-back", len(backs_of(where)) == 2,
           backs_of(where))
+    record(given, "window.py", {"window": ["past_threshold"]}, "context")
+    check("⛔ an arm joining it is named on the second, never on the first",
+          ["window" in one.arms for one in backs_of(where)] == [False, True], backs_of(where))
     check("⛔ a store carrying the reply is caught by the reading the next line makes",
           MARKER.encode() in json.dumps(given).encode())
     check("⛔ the reply is in no byte of the store", MARKER.encode() not in _bytes_under(where))
