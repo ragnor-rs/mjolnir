@@ -3315,9 +3315,10 @@ def _log_suite(planted: Path) -> int:
     after = _block(call)
     after["timestamp"] = "2999-01-01T00:00:00.000Z"
     lived = _transcript(where, "one-prompt", [e._prompt("a question"), json.dumps(after)])
-    code = hook(io.StringIO(json.dumps({
+    stopping: dict[str, object] = {
         "last_assistant_message": CLEAN, "prompt_id": "l8", "session_id": "log", "cwd": root,
-        "transcript_path": lived, "stop_hook_active": True})), io.StringIO())
+        "transcript_path": lived, "stop_hook_active": True}
+    code = hook(io.StringIO(json.dumps(stopping)), io.StringIO())
     outcomes = [one.outcome for one in stop_log.fold(stop_log.events(log_of(root))[0])]
     check("⛔ the next stop fills what followed the hand-back", code == 0 and outcomes == ["tool"],
           outcomes)
