@@ -37,6 +37,8 @@ or unticked (`plan`).
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -400,15 +402,14 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
         _emit({"item": item, "held": [], "detail":
                "Refused: each `--criterion` is paired with the `--on` target it is read on."})
         return 2
-    for target in targets:
-        # Where the project states no target, a person records the reading, so any name holds.
-        if target != SESSIONS and not _targets(configuration):
-            continue
-        refusal = place_refusal(configuration, target)
-        if refusal:
-            _emit({"item": item, "held": [], "detail":
-                   f"Refused: {refusal}. Nothing was written ({CITATION})."})
-            return 2
+    # Where the project states no target, a person records the reading, so any name holds.
+    refusals = [place_refusal(configuration, target) for target in dict.fromkeys(targets)
+                if target == SESSIONS or _targets(configuration)]
+    refused = [reason for reason in refusals if reason]
+    if refused:
+        _emit({"item": item, "held": [], "detail":
+               f"Refused: {'; '.join(refused)}. Nothing was written ({CITATION})."})
+        return 2
     comments, why = _comments(tracker, item)
     if comments is None:
         _emit({"item": item, "held": [], "detail": f"Not established: {why} Nothing was "
@@ -724,6 +725,12 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
           and len(parse(tracker.comments, "builder")["held"]) == 1)
     check("a target the project does not state is refused",
           run(lambda: hold(tracker, staged, "7", ["x"], ["production"])) == 2)
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        code = hold(tracker, staged, "7", ["x", "y"], ["production", "nowhere"])
+    check("⛔ and the refusal names every such target, not the first alone",
+          code == 2 and "`production`" in said.getvalue() and "`nowhere`" in said.getvalue(),
+          said.getvalue())
     check("a criterion with no target is refused",
           run(lambda: hold(tracker, staged, "7", ["x"], [])) == 2)
     check("a tracker that cannot read comments back holds nothing",
