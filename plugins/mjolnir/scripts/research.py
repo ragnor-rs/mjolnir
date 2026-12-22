@@ -301,7 +301,7 @@ def _spells(arg: str, flag: str) -> bool:
     return name.startswith("--") and len(name) > 2 and flag.startswith(name)
 
 
-def _script_reason(script: str, args: list[str],
+def script_reason(script: str, args: list[str],
                    table: dict[str, tuple[str, ...] | None] | None = None) -> str | None:
     """Why a plugin script with these arguments is refused, or None where the table admits it."""
     table = SCRIPTS if table is None else table
@@ -336,7 +336,7 @@ def _script_reason(script: str, args: list[str],
     return None
 
 
-def _git_reason(args: list[str]) -> str | None:
+def git_reason(args: list[str]) -> str | None:
     """Why a git call is refused, or None where it reads only."""
     rest = list(args)
     while rest and rest[0] in ("--no-pager", "-C"):
@@ -426,14 +426,14 @@ def refusal(command: str, cwd: str, scripts: str = HERE, agent: str = WORKER) ->
     if not argv:
         return "an empty command"
     if argv[0] == "git":
-        return _git_reason(argv[1:])
+        return git_reason(argv[1:])
     if argv[0] in INTERPRETERS:
         if len(argv) < 2 or argv[1].startswith("-"):
             return "the interpreter is run with a flag rather than a script"
         path = os.path.realpath(os.path.join(cwd, argv[1]))
         if os.path.dirname(path) != os.path.realpath(scripts):
             return f"`{argv[1]}` is not one of this plugin's own scripts"
-        return _script_reason(os.path.basename(path), argv[2:],
+        return script_reason(os.path.basename(path), argv[2:],
                               PLANNER_SCRIPTS if planner else SCRIPTS)
     return f"`{argv[0]}` is neither git nor one of this plugin's own scripts"
 

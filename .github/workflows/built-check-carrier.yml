@@ -3,8 +3,10 @@ name: Built check carrier
 # The carrier that holds a role's reading of whether an item's work is already built to its shape.
 # What a gate can hold about it is every arm that needs no project of anybody's: where the step
 # runs, that a bullet called built names a path or a commit that exists, that a bullet nobody could
-# check is never read as absent, what the role does under each `on_finding`, that a closed item whose
-# work is absent is offered for reopening beside filing anew, and that no answer performs anything.
+# check is never read as absent, that one only the landed change can answer names where it will be
+# read and stops no role by itself, what the role does under each `on_finding`, that a closed item
+# whose work is absent is offered for reopening beside filing anew, and that no answer performs
+# anything.
 #
 # ⚠️ The repository is the suite's own, built per run. What stays unheld is stated rather than
 # assumed away: whether the cited code actually answers a bullet is a reading of code, and the

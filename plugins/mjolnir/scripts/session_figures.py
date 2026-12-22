@@ -22,6 +22,13 @@ What a figure is read over:
                 counted and gives no figure
     a step      a request that calls a tool. It carries text where any of its text parts says
                 anything; the reply that ends a turn calls no tool, so it is no step
+    a single    a request that makes exactly one tool call. Its share is over every request, the
+                replies that end a turn included
+    a lone read a single whose call only reads, straight after another such request. Its share is
+                of the window tokens every request was sent with. ⚠️ An upper bound on what
+                reading together would save: some of them need the answer before them, and no
+                transcript says which. A shell command reads only where every part of it is in the
+                lists below, so one of a kind they do not name is counted as writing
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
 
@@ -48,6 +55,7 @@ import io
 import json
 import os
 import re
+import shlex
 import statistics
 import sys
 import tempfile
@@ -65,6 +73,7 @@ if str(HERE) not in sys.path:
 import config as reader  # noqa: E402 -- the path is set above
 import entering  # noqa: E402 -- the one walker of a transcript's tool calls
 import load  # noqa: E402 -- where the harness keeps a session
+import research  # noqa: E402 -- the toolkit's and git's commands that write nothing
 import window  # noqa: E402 -- what a request is, and what its window sums
 
 UNOPENED = "it could not be opened"
@@ -88,6 +97,17 @@ TOOLS = frozenset((
     "StructuredOutput", "SubagentHandback", "Task", "TaskCreate", "TaskGet", "TaskList",
     "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch",
     "Workflow", "Write"))
+# The harness's tools that change nothing, and the shell's. ⛔ A list of what reads and never of
+# what writes: a command nobody listed is taken as writing, so it can only lower the figure.
+READ_TOOLS = frozenset(("Glob", "Grep", "LS", "NotebookRead", "Read", "ToolSearch", "WebFetch",
+                        "WebSearch"))
+SHELL_READS = frozenset(("cat", "cd", "column", "cut", "date", "diff", "du", "echo", "file", "grep",
+                         "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sort", "stat", "tail",
+                         "test", "tr", "true", "uniq", "wc", "which"))
+# Git's own beside the ones a worker may run, which leave these out because each refreshes the
+# index or asks the remote. Neither changes what a reading is counted for.
+GIT_ALSO_READS = frozenset(("diff", "ls-remote", "status"))
+DISCARDED = ("/dev/null", "1", "2")
 MCP = "mcp"
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
@@ -110,8 +130,21 @@ class Request:
     window: int
     model: str
     text: bool = False
-    tool: bool = False
+    # Each call it makes, by the call's identifier, and whether that call only reads.
+    calls: dict[str, bool] = field(default_factory=dict)
     disagrees: bool = False
+
+    @property
+    def tool(self) -> bool:
+        return bool(self.calls)
+
+    @property
+    def single(self) -> bool:
+        return len(self.calls) == 1
+
+    @property
+    def lone_read(self) -> bool:
+        return self.single and all(self.calls.values())
 
 
 @dataclass
@@ -161,6 +194,71 @@ def tool_name(name: str) -> str:
     return name if name in TOOLS else OTHER
 
 
+def _command_reads(words: list[str]) -> bool:
+    """Whether one command of a shell call is one the lists name as writing nothing."""
+    name = words[0].rsplit("/", 1)[-1]
+    # A substitution runs a command of its own, quoted or not.
+    if any("`" in word or "$(" in word for word in words):
+        return False
+    # `sort` and `git diff` write a file they are handed as an option.
+    if any(word.startswith("--output") for word in words):
+        return False
+    if name == "sort" and any(word.startswith("-") and "o" in word for word in words[1:]):
+        return False
+    if name == "sed":
+        # `w` and `e` in a script write a file and run a command, so a script holding either letter
+        # is taken as writing whatever it means there.
+        script = next((word for word in words[1:] if not word.startswith("-")), "")
+        options = {word for word in words[1:] if word.startswith("-")}
+        return "-n" in options and options <= {"-n", "-E", "-r"} and not set("wWe") & set(script)
+    if name == "git":
+        rest = words[3:] if words[1:2] == ["-C"] else words[1:]
+        return bool(rest) and (rest[0] in GIT_ALSO_READS or research.git_reason(rest) is None)
+    if name in research.INTERPRETERS and len(words) > 1:
+        script, rest = words[1].rsplit("/", 1)[-1], words[2:]
+        if script == "surface.py":
+            return True
+        return research.script_reason(script, rest) is None
+    return name in SHELL_READS
+
+
+def shell_reads(command: str) -> bool:
+    """Whether every part of a shell command only reads, and it redirects into no file."""
+    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError:
+        return False
+    parts: list[list[str]] = [[]]
+    at = 0
+    while at < len(words):
+        word = words[at]
+        if word and not word.strip(";|&"):
+            parts.append([])
+        elif word in (">", ">>", ">&", "&>"):
+            if words[at + 1:at + 2] not in [[each] for each in DISCARDED]:
+                return False
+            at += 1
+        elif word and not word.strip("();<>|&"):
+            return False
+        else:
+            parts[-1].append(word)
+        at += 1
+    commands = [part for part in parts if part]
+    return bool(commands) and all(_command_reads(part) for part in commands)
+
+
+def _reads(part: reader.Block) -> bool:
+    """Whether a tool call changes nothing, by the lists above."""
+    name = part.get("name")
+    if name == "Bash":
+        command = reader.as_block(part.get("input")).get("command")
+        return isinstance(command, str) and shell_reads(command)
+    return name in READ_TOOLS
+
+
 def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str]) -> str | None:
     """Add one assistant record to the request it belongs to; the reason where it cannot be."""
     message = reader.as_block(record.get("message"))
@@ -183,8 +281,9 @@ def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str])
         if part.get("type") == "text" and isinstance(said, str) and said.strip():
             request.text = True
         elif part.get("type") == "tool_use":
-            request.tool = True
             use = part.get("id")
+            named_call = use if isinstance(use, str) else f"unnamed {len(request.calls)}"
+            request.calls[named_call] = _reads(part)
             if isinstance(use, str):
                 calls.setdefault(use, identifier)
     return None
@@ -337,7 +436,7 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             chosen.sessions.append(one)
     chosen.subagents = sum(
         _begun(each, until) for one in (*chosen.sessions, *chosen.copies)
-        for each in (one.path.with_suffix("") / "subagents").glob("*.jsonl"))
+        for each in (one.path.with_suffix("") / "subagents").rglob("agent-*.jsonl"))
     return chosen
 
 
@@ -358,6 +457,20 @@ def _percent(part: int, whole: int) -> float | None:
 def _share(requests: Sequence[Request]) -> float | None:
     steps = [one for one in requests if one.tool]
     return 100 * sum(one.text for one in steps) / len(steps) if steps else None
+
+
+def _single_by_model(requests: Sequence[Request]) -> reader.Block:
+    """The pooled single-call share of each model, since two ranges may differ in their models."""
+    table: reader.Block = {}
+    for model in sorted({one.model for one in requests}):
+        of = [one for one in requests if one.model == model]
+        table[model] = _percent(sum(one.single for one in of), len(of))
+    return table
+
+
+def _lone_reads(requests: Sequence[Request]) -> list[Request]:
+    """One session's requests holding a single read, straight after another such request."""
+    return [one for before, one in zip(requests, requests[1:]) if before.lone_read and one.lone_read]
 
 
 def _largest(pair: tuple[str, list[int]]) -> tuple[int, str]:
@@ -388,6 +501,11 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
     peak = [max(request.window for request in one.requests) for one in chosen.sessions]
     shares = [share for one in chosen.sessions
               if (share := _share(one.requests)) is not None]
+    singles = [100 * sum(each.single for each in one.requests) / len(one.requests)
+               for one in chosen.sessions]
+    single = sum(one.single for one in requests)
+    lone = [request for one in read for request in _lone_reads(one.requests)]
+    sent, alone = sum(one.window for one in requests), sum(one.window for one in lone)
     average = round(statistics.fmean([one.window for one in requests]), 1) if requests else None
     pooled = _percent(texts, len(steps))
     models: reader.Block = dict(sorted(Counter(one.model for one in requests).items()))
@@ -411,6 +529,14 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
             "steps": len(steps), "with_text": texts, "pooled_percent": pooled,
             "sessions": len(shares),
             "median_session_percent": round(statistics.median(shares), 1) if shares else None},
+        "single_call_requests": {
+            "requests": len(requests), "single": single,
+            "pooled_percent": _percent(single, len(requests)), "sessions": len(singles),
+            "median_session_percent": round(statistics.median(singles), 1) if singles else None,
+            "pooled_percent_by_model": _single_by_model(requests)},
+        "lone_consecutive_reads": {
+            "requests": len(lone), "window_tokens": alone, "of_window_tokens": sent,
+            "pooled_percent": _percent(alone, sent)},
         "tool_results": _by_tool([each for one in read for each in one.results]),
         "requests_by_model": models, "harness_versions": versions,
         "requests_whose_records_disagree": sum(one.disagrees for one in requests),
@@ -418,7 +544,9 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
         "summary": f"{len(chosen.sessions)} sessions, {len(requests)} requests, {span}: "
                    f"{pooled} % of {len(steps)} steps carry text; first window median "
                    f"{_spread(first)['median']}, growth median {growth['median']}, average "
-                   f"window per request {average}; {len(chosen.unread)} unread",
+                   f"window per request {average}; {_percent(single, len(requests))} % of requests "
+                   f"make one call, {_percent(alone, sent)} % of window tokens are lone "
+                   f"consecutive reads; {len(chosen.unread)} unread",
     }
 
 
@@ -619,6 +747,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     #   average per request      (100 + 150 + 180 + 200 + 240) / 5 = 870 / 5 = 174
     #   steps  a1 (text), a2 (none), b1 (text): 2 of 3 = 66.7 %; per session 50 % and 100 %,
     #          median 75 %. a3 and b2 call no tool, so they are replies and no steps.
+    #   single   a1, a2, b1: 3 of 5 = 60 %; per session 2 of 3 and 1 of 2, median 58.3 %
+    #   lone     a2 straight after a1, both reads: 150 of 870 = 17.2 %. b1 follows no request
     #   results  Bash 10 and 30: 2 results, 40 characters, median 20, max 30; Read one of 40
     store = fresh()
     store.write(_named(1), *_session_a())
@@ -639,6 +769,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("the share of steps carrying text, pooled and per session",
           got["steps_with_text"] == {"steps": 3, "with_text": 2, "pooled_percent": 66.7,
                                      "sessions": 2, "median_session_percent": 75}, out)
+    check("the share of requests making one call, pooled and per session",
+          got["single_call_requests"] == {"requests": 5, "single": 3, "pooled_percent": 60,
+                                          "sessions": 2, "median_session_percent": 58.3,
+                                          "pooled_percent_by_model": {"claude-opus-5-5": 60}}, out)
+    check("the share of window tokens in lone consecutive reads",
+          got["lone_consecutive_reads"] == {"requests": 1, "window_tokens": 150,
+                                            "of_window_tokens": 870, "pooled_percent": 17.2}, out)
     check("tool-result sizes by tool", got["tool_results"] == {
         "Bash": {"results": 2, "characters": 40, "median": 20, "max": 30, "with_no_text": 0},
         "Read": {"results": 1, "characters": 40, "median": 40, "max": 40, "with_no_text": 0}}, out)
@@ -650,6 +787,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           _counts_records(chosen, store) == 7 and got["requests"] == 5)
     check("⛔ run twice over one range, it prints the same bytes",
           _ran(store.command())[1] == out)
+
+    print("\nrequests by the calls they make:")
+    apart = fresh()
+    apart.write(_named(1),
+                _asked("k1", 100, 0, _call("uk1", "Read", file_path="f")),
+                _asked("k1", 100, 0, _call("uk2", "Grep", pattern="p")),
+                _asked("k2", 100, 1, _call("uk3", "Read", file_path="g")),
+                _asked("k3", 100, 2, _call("uk4", "Bash", command="rm f")),
+                _asked("k4", 100, 3, _call("uk5", "Read", file_path="h")))
+    shaped = _printed(_ran(apart.command())[1])
+    check("⛔ two calls over two records of one request are one request and no single call",
+          reader.as_block(shaped["single_call_requests"])["single"] == 3, repr(shaped))
+    check("a read after a request of two calls, or after a write, is no lone consecutive one",
+          reader.as_block(shaped["lone_consecutive_reads"])["requests"] == 0, repr(shaped))
+    for command, held in (
+            ("cat a | head -3; git -C /r status 2>/dev/null", True),
+            ("grep -n 'a > b; rm c' f 2>&1", True), ("sed -n 1,5p f", True),
+            ('python3 "/p/scripts/port.py" --invoke read_item --argument 1', True),
+            ("python3 /p/scripts/boundary.py env\nls", True),
+            ("sed -i s/a/b/ f", False), ("cat a > b", False), ("ls && rm a", False),
+            ("git commit -m x", False), ("python3 other.py", False), ("echo 'torn", False),
+            ("python3 /p/scripts/port.py --invoke comment --argument 1", False),
+            ("python3 /p/scripts/port.py --advance-to in_progress --argument 1", False),
+            ("python3 /p/scripts/port.py", True), ("git log --output=x", False),
+            ("echo `rm a`", False), ('echo "$(rm a)"', False), ("sort -o a b", False),
+            ("sort -rn b", True), ("git diff --output=x", False), ("sed -E -n 'w out' f", False),
+            ("cat <<'EOF'", False), ("", False)):
+        check(f"{'reads' if held else '⛔ does not read'}: {command!r}", shell_reads(command) is held)
 
     print("\nthe range:")
     store.write(_named(1), *_session_a(), _asked("a9", 900, 0, _text("later"), day=UNTIL),
@@ -700,9 +865,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     under = store.write(_named(1), *_session_a(), side, synthetic).with_suffix("") / "subagents"
     under.mkdir(parents=True)
     (under / "agent-1.jsonl").write_text("{}\n", encoding="utf-8")
+    (under / "workflows" / "wf_1").mkdir(parents=True)
+    (under / "workflows" / "wf_1" / "agent-2.jsonl").write_text("{}\n", encoding="utf-8")
     got = _printed(_ran(store.command())[1])
     check("a subagent's transcript is counted unread, and its inline records and a synthetic one "
-          "are no request", got["subagent_transcripts_not_read"] == 1 and got["requests"] == 4,
+          "are no request", got["subagent_transcripts_not_read"] == 2 and got["requests"] == 4,
           repr(got))
     store = fresh()
     store.write(_named(1), _asked("a1", 100, 0), _asked("a1", 130, 0))

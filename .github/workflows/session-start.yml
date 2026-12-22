@@ -1,0 +1,48 @@
+name: Session start
+
+# The reading of what a session of a project starts with and never called, and the one write it
+# makes after a person's yes. What a gate can hold about it is everything that needs no person's
+# harness: a called part never proposed, an unread store never read as nothing called, a call's
+# arguments never printed, and no settings file changed but the local one.
+#
+# ⚠️ What stays unheld is that the harness honours the settings it names: that is measured on a
+# live session, and the carrier's table states the version it was measured on.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: every setting and transcript is the suite's own, planted per run.
+permissions: {}
+
+jobs:
+  session-start:
+    name: Session start
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each uncalled, called and unreadable part, and assert what is proposed and written
+        run: python3 plugins/mjolnir/scripts/session_start.py --self-test

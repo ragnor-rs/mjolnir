@@ -25,6 +25,10 @@ asked who repairs what failed, and it asks once.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item statuses readiness ordering tracker language people
 ```
 
+⛔ In the same request as the reader, each a call of its own: `port.py` below and step 2's
+`--commitment` reading. None is acted on before the reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
 subsection *What every role does before it acts, and how it reports*.

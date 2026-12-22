@@ -90,17 +90,23 @@ item kept for the person's own hands is routed to the person (§ 7 → An item r
 or held by a label the list stops on. A step naming two values has not chosen between them. ⛔ With
 no such candidate left, the question is put **confined to that value**: it names each open item of
 the value with what keeps it from being taken (its claim's ref, its route, the stop the list
-reads), and its only answers are an item the person names and other work the plan names. No item
-of another value is offered, so a later value in § 40's `sequence`, the next milestone, is
-reached only by the person naming its work. This was measured on 2026-12-18 (#763): the question
-offered the next milestone's first item while the plan's step was still the current one.
+reads), and its only answers are an item the person names, other work the plan names, and retiring
+the plan. No item of another value is offered, so a later value in § 40's `sequence`, the next
+milestone, is reached only by the person's word: naming its work, or retiring the plan, after which
+the start reads the ordering and may be led to a later value. This was measured on 2026-12-18
+(#763): the question offered the next milestone's first item while the plan's step was still the
+current one.
 
 ⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
 start does not make it.** The plan is the person's words, and deciding that a step such as *finish
 the upkeep* is or is not served by a given item is a judgement about those words. So the question
-offers up to four answers: take the item a step of the plan names, take the ordering's first
-candidate, take an item the person names, or do other work the plan names, in which case nothing is
-claimed. Where the plan's item is the ordering's first candidate the first two are one answer.
+offers these answers: take the item a step of the plan names, take the ordering's first candidate,
+take an item the person names, do other work the plan names, in which case nothing is claimed, or
+retire the plan. Where the plan's item is the ordering's first candidate the first two are one
+answer. ⛔ **The question carries at most four options**, the most the harness's question tool takes
+beside its own free-text answer. Where all five answers apply, *Take an item the person names* is
+the one left to the free-text answer, and the question says that an item is taken by typing its
+identifier there. Retiring is always a listed option.
 ⛔ **The ordering's first candidate is the first one the readiness list admits**, read through the
 same walk the restoring role's opening takes, not the ordering's raw first line. Each candidate
 passed over on the way is named with what stopped it. The plan's item is read against the same
@@ -110,6 +116,14 @@ gated and why, and a plan item recommended that way reads as unchecked.
 ⛔ Every candidate the question offers, every item it names and every step of the plan it shows
 names its work by number and title, or says the title is unread, by § 8: the person chooses from
 this question.
+
+⛔ **Retiring the plan claims nothing and is the person's word.** The start runs the command the
+answer carries, which retires the plan where it was recorded
+([§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)),
+and reads the plan again, so it goes on as if that plan were not recorded. A plan naming neither an
+item nor a grouping value is finished by no reading, so where the grouping's values were read the
+question says in one line that the plan stays until the person retires or replaces it. Where they
+went unread the line is not shown: a step may name one.
 
 The plan's item is the first identifier a step names that the ordering offers, and it is the
 recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
@@ -135,7 +149,8 @@ current grouping value — the one the plan's step names, else the first not rea
 the ordering record's grouping, the project's only one, or the one grouping whose tracker marks a
 value current — that no route takes and whose claim is free, the person's own items first as a
 claim would read them (§ 27), read through the port. The start asks for an item by its identifier
-only once none of them is claimable. An item the person types in under *Take an item the person
-names* stays named, and a refusal on it stops and asks. This was measured on 2026-12-18 (#771): the
-person accepted the plan's next item, a sibling session claimed it in the same second, and the start
-asked whether to retry, then asked for an item by number because the project keeps no ordering.
+only once none of them is claimable. An item the person types in, under *Take an item the person
+names* or as the question's free-text answer, stays named, and a refusal on it stops and asks. This
+was measured on 2026-12-18 (#771): the person accepted the plan's next item, a sibling session
+claimed it in the same second, and the start asked whether to retry, then asked for an item by
+number because the project keeps no ordering.

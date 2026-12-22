@@ -807,9 +807,9 @@ A resource the trees cannot all help themselves to — a local service stack, a 
 a machine-wide lock. How many may be held at once is `cap`, and what holds a place is `subject`, so
 neither "one" nor "a tree" is built into the facet. **Every key of an entry but `never_claims`,
 `probe_prints`, `standing`, `grace`, `probe_timeout`, the `room` keys, `wait_up_to`,
-`wait_holds_for` and the `background_` keys is stated and none of them is defaulted**: each is a
-measurement of the resource, and a default here would be the procedure describing somebody else's
-machine:
+`wait_holds_for`, `shared_as`, `probe_reaches` and the `background_` keys is stated and none of
+them is defaulted**: each is a measurement of the resource, and a default here would be the
+procedure describing somebody else's machine:
 
 ```yaml
 branch_model:
@@ -832,6 +832,8 @@ branch_model:
       background_end: process | probe | expiry   # may be left unwritten
       background_probe: "<prints `running` or `ended` for one call's work>"   # under `probe` only
       background_grace: 30       # seconds; under `probe` only
+      shared_as:  "<a name several projects state>"   # may be left unwritten
+      probe_reaches: project | machine   # beside `shared_as` and a probe only
       ttl:        1800
 ```
 
@@ -891,6 +893,18 @@ branch_model:
   is unestablished. Every place one reading asks about shares five seconds.
 - **`background_grace`** — the seconds after a launch before that answer is read, from one to the
   entry's `ttl`. Both are stated under `probe` and refused elsewhere.
+- **`shared_as`** — the name under which several projects on one machine hold one count and one
+  line, in arrival order
+  ([§ 7](10-s7-carrier.md#a-resource-several-projects-share-and-the-one-count-they-hold-it-to)).
+  Unwritten, the resource is counted per repository. It is lower-case letters, digits, dots, dashes
+  and underscores, since projects meet on its exact spelling, and two entries of one project may not
+  state one name. Under it a stated `wait_up_to` requires `wait_holds_for`, one line needing every
+  wait to have an arrival.
+- **`probe_reaches`** — whose holders the probe counts: `machine`, every project's, or `project`,
+  this one's only. Required beside `shared_as` wherever `probe` is a command, no reading of the
+  probe's output telling the two apart, and refused elsewhere. ⚠️ Under `project`, and under
+  `probe: null`, another project sees a holder only through its lease, so `ttl` has to cover the
+  work and not the launch alone.
 - **`ttl`** — the seconds a lease counts for before it expires, which bounds what one leaked lease
   costs. ⚠️ It is not a timeout on the work: nothing here stops anything.
 
@@ -1066,8 +1080,13 @@ branch_model:
 - **Only once nothing is up is the place released**: every lease on an
   [exclusive resource](#exclusive-resources) held under `subject: tree` by that tree or a directory
   below it is given back, whichever session took it and whether or not its call was put in the
-  background. ⚠️ A place held under `subject: call` names no tree, so it is left to the exits
+  background, on a resource several projects share as on this repository's own. A tree that held
+  nothing up when first asked gives its places back the same way. ⚠️ A place held under
+  `subject: call` names no tree, so it is left to the exits
   [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it) states.
+- **A removal gives them back too**: once `resource_up` has printed nothing and the tree is gone,
+  the release and the sweep return what that tree held. ⚠️ Where no `resource_up` is stated nothing
+  says the resource is down, so a backgrounded place there counts until its work ends or its `ttl`.
 - **The tree stays.** Stopping is not removing: the tree, its branch and its claim are the
   release's and the sweep's, unchanged.
 - **It says what it did**, resource by resource, since it answers an act the person has just taken.

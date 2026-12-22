@@ -122,6 +122,11 @@ write and where the keys are stated, it is addressed to the person rather than p
 session's own context, and it is said once as the session opens. A second message, on any other
 event, breaks this rule.
 
+One act is permitted beside it, in silence: giving back a place this session itself took on
+[a resource several projects share](#a-resource-several-projects-share-and-the-one-count-they-hold-it-to)
+while it stood in a project that states one. Left to the `ttl`, that place would be held against
+every project sharing it.
+
 The configuration is resolved under the directory the event names — the one the hook is running
 in, where the event names none — and through the reader every role runs on, at
 [§ 1](04-s1-roots.md#1-roots)'s skills root.
@@ -768,11 +773,13 @@ trees of one repository against each other from the moment one of them takes a p
 from the moment the probe sees it. The store is keyed by the repository's common git directory,
 which every work tree of it resolves to alike, and by the skills root's place inside its tree, so
 two projects living in one repository still count apart and two repositories on one machine never
-share a place. Read in the code: keyed by the skills root's own path, each tree counted alone, and
+share a place, except on a resource that states `shared_as`, by
+[the subsection below](#a-resource-several-projects-share-and-the-one-count-they-hold-it-to). Read
+in the code: keyed by the skills root's own path, each tree counted alone, and
 what held the cap across trees was the probe, which counts nothing during a launch. Where git
 answers nothing about the skills root, the key is the skills root's own path, so a directory with
-no repository behind it has one place as before. Nothing about the key is configured: the store is
-the guard's own scratch, and no project states where it lives.
+no repository behind it has one place as before. Nothing about the key is configured: either store
+is the guard's own scratch, and no project states where it lives.
 
 ⛔ **Every exit path either releases the lease or is proved not to fire, and one path is closed by a
 reading rather than an event.** The proof is per path and is not a reading: a path a guard
@@ -841,9 +848,60 @@ So `ttl` bounds what a leak costs. Measured on the same project: two leases left
 refused before they ran pinned a cap of two with nothing running, after which every call queued and
 was then refused for the leases' whole lifetime. ⚠️ A long `ttl` is therefore the unsafe direction.
 
-Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard reads nothing and no exit
-event does anything. That is the common case: a guard installed and silent and a guard absent are
-the same thing here, as they are for the project that states no configuration at all.
+Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard
+reads nothing, and an exit event gives back only a place its session took on
+[a resource several projects share](#a-resource-several-projects-share-and-the-one-count-they-hold-it-to)
+in a project that states one. That is the common case: a guard installed and silent and a guard
+absent are the same thing here, as they are for the project that states no configuration at all.
+
+### A resource several projects share, and the one count they hold it to
+
+**Projects whose resource states one `shared_as` ([§ 10](13-s10-branch-model.md#exclusive-resources))
+hold one count of it and stand in one line.** Counted per repository, three projects stating a cap
+of two on one build daemon admit six. Everything the subsection above states holds for a shared
+resource, over every project's leases rather than one repository's.
+
+- **Where the count lives.** One fixed directory per user, `/tmp/mjolnir-<uid>`, whatever the
+  project and the environment: a location read from `TMPDIR` or `HOME` gives two sessions of one
+  user two counts. Any user can write where it is made, so it is used only where it is a real
+  directory of this user, closed to others. Otherwise the guard holds no place, the call proceeds
+  and the answer says why, and the wait exits without waiting.
+- **What a lease and a place in line record beside the rest**: the project, by name and by its
+  repository. A holding key is compared together with its project, so one command run by one session
+  in two projects takes two places.
+- **A lease ends and is counted by what the project that took it states.** Its `grace`,
+  `probe_reaches` and `background_end` travel on the lease, and no other project's are read for it.
+  A lease is left to the probe's count past its own `grace` where the probe is its own project's, or
+  where both projects' probes reach the `machine`.
+- ⛔ **A project's `background_probe` is run by that project alone.** A hook running another
+  project's command runs what nobody in this one agreed to. Until its own project reads it, such a
+  place counts to its `ttl`, and the report says so.
+- **A partial count is named partial.** Under `probe_reaches: project` the probe's figure is
+  reported as that project's own holders, with the number of other projects' leases added to it,
+  and never as what the resource holds.
+- **`room` is each project's own command over one room.** A project runs the command it states and no
+  other's, and the room it is admitted on is kept from every project, for its own `room_grace`. A
+  project stating no `room` is admitted on the cap and keeps no room, so to one that does, its lease
+  keeps the room for the asking project's `room_grace`. ⚠️ That ends with the lease, so what such a
+  call started and left growing is not kept for.
+- **One line.** Everyone in line ahead counts against a call, whether or not the calling project
+  states a wait of its own. Each wait keeps its own project's bound.
+- ⛔ **Projects that disagree are told, with both projects and both values.** Each reading leaves
+  what its project states for `cap`, `wait_up_to` and `wait_holds_for` beside the leases, and a
+  difference is said in the answer to an admitted call, in a refusal, by the wait and in the report
+  of what is held. Meanwhile the smallest `cap` stated holds, being the only one that breaks no
+  project's limit. A statement no session of its project has renewed for seven days lapses, and the
+  report of what is held drops its own project's where the project states the name no longer and
+  holds nothing under it.
+- **Every refusal, expired wait and report names the project holding each place.**
+- **The exits above reach it from anywhere.** The sweep is keyed on the session and runs before
+  any configuration is read, since a session may take a place in one project and end in another. The
+  end of one call gives back only the place that call took, told by the identifier the harness puts
+  on both events, or by the project the exit stands in where either lacks one.
+
+⚠️ Three things this does not reach: two users of one machine count apart, a holder with no lease
+is unseen where no probe reaches the machine, and a filesystem that refuses links leaves an instant
+in which a lease being written can be read as none.
 
 ### A branch that has fallen behind its base, and the two points it is reported at
 
@@ -929,6 +987,14 @@ whole either way. Then:
    [§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level), before it composes anything, and composes in an agent
    dispatched at that level where the session falls short. A role whose level is `inherit` for
    both halves reads nothing there.
+
+**What may share the reader's request.** A reading goes in the same request as the reader, by
+[§ 11](14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request), only where
+it writes nothing and none of its arguments comes from the reader's output or names an item: the
+reader is what says which project was resolved, and one identifier is another item in another
+project. The role's file names those calls. ⛔ No answer in that request is acted on before the
+resolved project and the `unavailable` list are read, and where either stops the role the other
+answers are dropped.
 
 **Port fallbacks are taken, never improvised.** What a tracker or host can do is the port's answer
 ([§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)). Where an operation is absent, the role

@@ -1217,7 +1217,7 @@ def session(root: str | Path, *, store: str | Path | None = None, exclude: str =
     # file under-reports exactly the passes that were run well -- and one that
     # read every sidecar would spend the window this role exists to protect. The
     # count is what says whether there is anything there to go and read.
-    answer["sidecars"] = len(list(where.glob("*/subagents/agent-*.jsonl")))
+    answer["sidecars"] = len(list(where.glob("*/subagents/**/agent-*.jsonl")))
     answer["tool_results"] = len([p for p in where.glob("*/tool-results") if p.is_dir()])
     answer["transcripts_in_the_store"] = len(files)
     # ⛔ Either form a caller can hold, because the role's instruction names "the
@@ -5860,6 +5860,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         ])
         (derived / "aaaa" / "subagents").mkdir(parents=True)
         (derived / "aaaa" / "subagents" / "agent-1.jsonl").write_text("", encoding="utf-8")
+        of_a_workflow = derived / "aaaa" / "subagents" / "workflows" / "wf_1"
+        of_a_workflow.mkdir(parents=True)
+        (of_a_workflow / "agent-2.jsonl").write_text("", encoding="utf-8")
         (derived / "aaaa" / "tool-results").mkdir(parents=True)
         read = session(work, store=store)
         check("the store is found once it is there", read["found"] is True)
@@ -5883,7 +5886,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
         )
         check(
             "the sidecars are counted rather than read",
-            read["sidecars"] == 1 and read["tool_results"] == 1,
+            read["sidecars"] == 2 and read["tool_results"] == 1,
             f"came back {read!r}",
         )
         check(

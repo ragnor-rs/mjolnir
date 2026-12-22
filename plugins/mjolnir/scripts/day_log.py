@@ -215,8 +215,9 @@ def store_root() -> str | None:
 # **under-measure the best-run sessions** -- the parent emits a tool call and then
 # waits, and with nothing in the gap the idle cutoff splits a block that was
 # never idle. Measured in this project's own store: 146 top-level transcripts
-# against 159 sidecars.
-SIDECARS = os.path.join("subagents", "agent-*.jsonl")
+# against 159 sidecars. ⛔ **At any depth**: a workflow's agents write theirs under
+# `subagents/workflows/<run>/`, a level below an ordinary sub-window's.
+SIDECARS = os.path.join("subagents", "**", "agent-*.jsonl")
 
 # ⛔ **And the offloaded tool results are deliberately excluded**, named here
 # rather than left unmentioned. A `tool-results/<id>.txt` holds one tool's output
@@ -720,8 +721,9 @@ def transcripts(stores: tuple[str, ...]) -> tuple[list[str], list[str]]:
     top: list[str] = []
     side: list[str] = []
     for store in stores:
-        top += sorted(glob.glob(os.path.join(store, "*.jsonl")))
-        side += sorted(glob.glob(os.path.join(store, "*", SIDECARS)))
+        under = glob.escape(store)
+        top += sorted(glob.glob(os.path.join(under, "*.jsonl")))
+        side += sorted(glob.glob(os.path.join(under, "*", SIDECARS), recursive=True))
     return top, side
 
 
