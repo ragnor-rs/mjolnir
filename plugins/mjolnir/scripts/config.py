@@ -18022,12 +18022,6 @@ def _resolve(
         # at all, which is the one output § 1 forbids: a role names the
         # repository its configuration addresses before it acts.
         views[key].views = {key: views[key]}
-        # § 11, once the roots are in hand, which `validate` above is not handed: a `file` store
-        # stating no directory is the default under the clone's common git directory, and one
-        # with no repository to resolve under is refused here, at load, rather than first read
-        # as a null `artifact_store.path` by whichever role next writes a save.
-        if not _get(view, "context.artifacts.dir"):
-            save_store(views[key])
 
     # § 4.7, after every view and before the paths are tested: the rules turn on
     # how many roots there are, which no view can see.
@@ -18763,7 +18757,8 @@ def save_store(configuration: _Stores) -> str | None:
     - Absent ⇒ `SAVE_STORE_DEFAULT` under the common git directory of the skills root, or of the
       code root where the skills root is in no repository, which survives a reboot, names no
       environment variable and is the same from every tree of the clone. Neither in a
-      repository is a `ConfigError` naming both, which `_resolve` raises at load.
+      repository is a `ConfigError` naming both: `to_dict` reports it as a null
+      `artifact_store.path` with an `unavailable` entry, and setup asks for the directory.
 
     ⚠️ Not `run_record_store`: a run's process records keep their own resolution, which still
     answers the system temporary directory where `dir` is absent.
@@ -23407,18 +23402,19 @@ def self_test() -> int:
     refused_at = _refused(store_tree)
     check("a `file` store stating no directory loads", refused_at is None,
           f"refused {refused_at!r}")
-    # ⛔ Its red side: the same configuration whose skills root is in no repository has no
-    # default store to resolve, and is refused at load rather than first read as a null path.
+    # ⛔ Its red side: the same configuration whose skills root is in no repository loads, and
+    # reports the store as unresolved -- a null path with the reason -- never a path invented.
     with tempfile.TemporaryDirectory() as loose_root:
         with open_surface(SURFACE) as handle:
             store_facts = surface_facts(handle.read())
-        try:
-            _resolve(store_tree, loose_root, store_facts, False)
-            loose_refusal: str | None = None
-        except ConfigError as refusal:
-            loose_refusal = refusal.key
-    check("a `file` store stating no directory, outside any repository, is refused at load",
-          loose_refusal == ARTIFACTS_DIR, f"refused {loose_refusal!r}")
+        loose_report = _resolve(store_tree, loose_root, store_facts, False).to_dict()
+    loose_store = as_block(loose_report.get("artifact_store"))
+    check("a `file` store stating no directory, outside any repository, reports a null path "
+          "and why",
+          "path" in loose_store and loose_store["path"] is None
+          and any("No save store resolves" in str(each)
+                  for each in _must_list(loose_report.get("unavailable"))),
+          f"{loose_store!r}")
 
     # ⛔ § 38's `budget`, the green side of its arms: stated whole it loads, and
     # so does a facet stating none -- which then refuses no size (§ 38).

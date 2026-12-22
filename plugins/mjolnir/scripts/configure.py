@@ -5432,6 +5432,16 @@ def propose(
             })
             _unset(proposal, "private")
         owed["private.carrier"] = because
+    # § 11, issue 850: a `file` store stating no directory is the default under the clone's
+    # common git directory. A project in no repository has none, so the directory is owed
+    # rather than the proposal accepted with a store no role can write to.
+    if (_at(proposal, "context.artifacts.carrier") == "file"
+            and not _at(proposal, config.ARTIFACTS_DIR)
+            and config.common_directory(skills_root) is None):
+        owed.setdefault(config.ARTIFACTS_DIR, (
+            f"{config.ARTIFACTS_DIR}: is not stated, and {skills_root!r} is in no git "
+            "repository, so the default store under the clone's common git directory has no "
+            "address. State the directory (§ 11)."))
 
     standing = questions(surface_text, proposal, detected, seen["menus"])
     # ⛔ A key nothing requires, under a block a sibling, the defaults or the
