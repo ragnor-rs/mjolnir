@@ -163,11 +163,11 @@ The wrapping below is the one property held mechanically, as a column, not a jud
 **Every reply a role writes opens with the position statement: these lines, in this order, each
 written as its name, a colon and its content, before the outcome sentence and before anything
 else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
-[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person running
-several legs in one pass reads the first lines of each reply to learn where the item is on the
-route. Measured on an adopter: one pass ran four legs on a bare *start*,
-every reply carried the tables its role owes, and none of them said which leg the item was in — the
-person asked where they were in the cycle.
+[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person whose
+turn ran several legs reads the first lines of the reply it ends on to learn where the item is on
+the route. Measured on an adopter: one pass ran four legs on a bare *start*, what it wrote carried
+the tables each role owes, and nothing in it said which leg the item was in — the person asked
+where they were in the cycle.
 
 **The lines are written for a reader who was not in the session.** Measured on a second adopter:
 the lines named the item and its leg and carried neither a status nor an address, and the person

@@ -217,9 +217,9 @@ This is not the inference the rule above forbids. A fact the configuration *coul
 derives anyway is an inference — the code root's case. A fact no configuration can state is a
 definition. The test is whether a project could have written the value down.
 
-**A role names what it resolved before it acts: the root, the file it read there, the surface
-that file was held to, and each code root with the repository it addresses.** The reader reports
-each of them, so this costs the role a sentence and no work. *Each* code root, because a role
+**A role reads what it resolved before it acts, and names it in its reply: the root, the file it
+read there, the surface that file was held to, and each code root with the repository it
+addresses.** The reader reports each of them, so this costs the role a sentence and no work. *Each* code root, because a role
 naming one of several has stated a fact about the wrong half of the work; the reader reports them
 keyed by the name the collection above gives each.
 
@@ -228,7 +228,9 @@ configuration, a role stops; run from a *sibling project that has one*, it resol
 correctly and proceeds — and since the absolute code root is the configured `code` joined onto
 the resolved root, every `git` and `gh` call then addresses the other project's repository. No
 in-band test tells that apart from a deliberate run on that project, so the answer must be stated
-where the person can see it. What such a run may write onto the other project's surface is held
+where the person can see it, which is the reply and no line before it, by
+[§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role):
+the person reads which project a run addressed once it has run. What such a run may write onto the other project's surface is held
 apart: [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)
 refuses the session's own project's names there.
 

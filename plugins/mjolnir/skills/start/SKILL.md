@@ -6,8 +6,8 @@ argument-hint: "[<item number or item url>]"
 
 # Start a work item
 
-Four things happen in one pass and in this order: the configuration is **resolved** and said out
-loud, the item is **chosen**, the gate runs **whole**, and the claim is taken **by publishing the
+Four things happen in one pass and in this order: the configuration is **resolved**, the item is
+**chosen**, the gate runs **whole**, and the claim is taken **by publishing the
 item's ref**. ⛔ **Then this role enters the work itself, as its last act** — the work is not this
 role's to *do*, but entering it is:
 [`§ The loop → What carries the item forward`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)

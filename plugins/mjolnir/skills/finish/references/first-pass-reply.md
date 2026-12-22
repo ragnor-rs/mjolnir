@@ -1,8 +1,11 @@
 # Finish: the first pass's reply, step 6
 
-A first pass that hands over replies before it does; step 11 is every other pass's, at a stop or
-after the merge. Steps 3, 4 and 6 owe the person a fact that nothing else will print, and the next
-role reads the change rather than this reply. What the first pass's reply carries:
+A first pass that hands over writes no reply of its own: what it owes goes in the one reply the
+turn ends on, by
+[`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role).
+Step 11 is every other pass's, at a stop or after the merge. Steps 3, 4 and 6 owe the person a
+fact that nothing else will print, and the next role reads the change rather than that reply. What
+the first pass adds to it:
 
 - what was resolved, and the item and change it resolved to;
 - what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
