@@ -56,6 +56,15 @@ outright. A surface marking no key at all is not refused — every list entry is
 the key named, which is loud — and so this marker is absent from the reader's own completeness
 refusal.
 
+**An optional key whose absence nobody would notice is marked `# suggested`.** The value shown, or
+the one `# suggested: <value>` states, is offered with the key's question and ⛔ **never applied by
+the reader**: a default would decide for the project in silence, which is what the mark is there
+to prevent. A project answers it with the key, or declines it with `absent_reason` in the key's own
+block. One that has done neither is **undecided**: the reader loads it and reports the key, and
+[§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)
+states what setup does with it. The mark is refused beside `# default` or `# required`, each of
+which decides the absence already.
+
 **A closed set of values is written as an alternation** — `a | b | c` — either as the key's value
 or as a comment beside it. The reader accepts what the alternation states and nothing else, so a
 value added here is accepted without the reader changing.

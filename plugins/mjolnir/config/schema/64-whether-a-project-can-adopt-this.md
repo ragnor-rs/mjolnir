@@ -75,6 +75,12 @@ Every target's always-loaded total is reported beside it, through the same count
 holds, with each `CLAUDE.md` above the tree and the units to move where the total is above a
 stated target.
 
+**Which of its three answers a project gives for the window threshold is reported, and makes no
+project unready**
+([§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)): the number,
+the reason it was declined, or that it is not stated, naming the key and what is not read. The loop
+runs without one, and what tells a project already adopted is the session's own start.
+
 A project's own facts and a probe of the port are kept apart. A target that has written
 no configuration can still have its port asked, through a configuration the invocation names or the
 shipped example for a kind — and ⛔ **nothing read that way is ever reported as that project's own**.

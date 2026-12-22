@@ -9,7 +9,8 @@ context:
     absent_reason: "…"                                      # required when carrier is none
     max_age_minutes: 60      # optional: minutes past which an artifact no longer covers the work in a tree; absent reads no stop
   window:
-    save_at: 400000          # optional: tokens past which a session is told to save; absent reads no window
+    save_at: 200000          # suggested; optional: tokens past which a session is told to save
+    absent_reason: "…"       # in place of save_at: why this project reads no window
 ```
 
 The window a role runs in is **finite, and it degrades before it fills** — recall of what the role
@@ -123,8 +124,29 @@ the next role does.
 ### The window a session spends, read while it fills
 
 `window.save_at` is the size, in tokens, past which a session is told that a save is owed. The
-number is the project's and nowhere else: the hook that reads it carries none. Absent, no window is
-read, nothing is said, and the reader names the key as unavailable.
+number is the project's and nowhere else: the hook that reads it carries none. The value the block
+above shows is what setup suggests with the question, and nothing applies it
+([§ The file itself](02-the-file-itself.md#the-file-itself)).
+
+⛔ **A project that wants no threshold says why, in `window.absent_reason`, in place of
+`save_at`.** Both at once are refused, and so is a reason that is blank. With no `save_at` no
+window is read, and who is told depends on whether anybody decided it:
+
+| the block states | what is said |
+|---|---|
+| `save_at` | nothing about the key; the reading below is taken |
+| `absent_reason` | nothing in a session; the reader reports the key as unavailable, with the reason |
+| neither | ⛔ once per session, as it opens, the session and the person are both told: the key, that nothing reads how full the window is, and the two ways to answer it. The reader reports the key as unavailable and refuses nothing, so a configuration written before the key keeps every role running |
+
+The telling is `window.py hook` on the session's start. Setup's write refuses the third row
+([§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)),
+and the adoption check reports which row a project is in.
+
+⚠️ **A threshold at or above the size the harness compacts at is never crossed**, so it reads
+nothing while looking like a reading. That size follows from the model's window and the harness's
+own settings, which no hook is handed: a project whose models have a smaller window states a
+smaller threshold
+([the sizes measured](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)).
 
 The reading is the transcript the hook event names: its latest assistant record whose model is not
 `<synthetic>` (a synthetic record carries zero usage and is no request), summing input, cache read

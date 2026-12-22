@@ -318,6 +318,13 @@ through --facets context (issue 850)
 
 Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
+## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+
+issue 879: the start's plan question folds *Take an item the person names* where two items are
+offered, and says so
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
@@ -332,12 +339,19 @@ never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
-## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+## A notice about an optional setting names what silences it, and a stated setting turns it off
 
-issue 879: the start's plan question folds *Take an item the person names* where two items are
-offered, and says so
+issue 860: the once-per-session notice that no window threshold is stated names
+context.window.absent_reason as the way to decline, and a declined project is told nothing
 
-Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
+Looked up at: https://git-scm.com/docs/git-config#Documentation/git-config.txt-advice
+
+## A save threshold sits below the size at which the harness compacts, or it is never crossed
+
+issue 860: the suggested context.window.save_at of 200000 against a default compaction near 367K
+tokens on a 1M model; a project on a 200k model answers lower
+
+Looked up at: https://code.claude.com/docs/en/model-config.md
 
 ## Token usage is counted once per message id, never summed over the records of one response
 
