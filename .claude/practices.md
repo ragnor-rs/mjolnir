@@ -331,3 +331,24 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A holder just admitted on measured free capacity stays reserved until a reading can show it
+
+issue 878: the .room reservation in enforce.py, compared with the moment a reading began and kept
+for room_grace seconds after admission
+
+Looked up at: https://koordinator.sh/docs/designs/load-aware-scheduling
+
+## A check that could not determine its answer reports that as a result of its own, never yes or no
+
+issue 878: a room answer is room, no room or not established, and the third is always reported with
+why
+
+Looked up at: https://nagios-plugins.org/doc/guidelines.html
+
+## A project's command that may hang runs in a process group of its own, so all of it can be ended
+
+issue 878: enforce.py runs the room command through _run_in_a_group, since a timeout in
+subprocess.run ends the shell and not what it started
+
+Looked up at: https://docs.python.org/3/library/subprocess.html

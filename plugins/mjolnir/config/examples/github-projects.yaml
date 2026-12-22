@@ -342,6 +342,12 @@ branch_model:
       # not added to the count a second time.
       grace: 60
       probe_timeout: 5
+      # The cap counts instances and cannot see what the machine has left for one more. The
+      # answer shows what a new instance uses two minutes after its launch, and until then no
+      # other is admitted on it.
+      room: "<prints `room` or `no room` for one more instance, then what it read>"
+      room_grace: 120
+      room_timeout: 5
       ttl: 1800
     - name: "<the build daemon's slots>"
       cap: 2

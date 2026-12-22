@@ -1124,6 +1124,17 @@ ANSWERED_BY: dict[str, Answer] = {
     "branch_model.exclusive_resources.probe_timeout": ask(
         "How many seconds may asking the resource take?",
     ),
+    "branch_model.exclusive_resources.room": ask(
+        "Which command prints `room` or `no room` for one more holder of it? ⚠️ Unstated, "
+        "the number held is all that decides, whatever the machine has left.",
+    ),
+    "branch_model.exclusive_resources.room_grace": ask(
+        "How many seconds after a launch does that command's answer show what the new "
+        "holder uses? ⚠️ Until then nobody else is admitted on it.",
+    ),
+    "branch_model.exclusive_resources.room_timeout": ask(
+        "How many seconds may that command take?",
+    ),
     "branch_model.exclusive_resources.background_end": ask(
         "What shows that work put in the background has ended -- its process, a command "
         "of the project's own, or only its place expiring?",

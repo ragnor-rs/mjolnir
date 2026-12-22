@@ -447,16 +447,15 @@ now.** That is a project stating `approval: denied`. The question names the comm
 person's word that it ran the role reads what the run produced and carries on in the same pass.
 Their decline is the first case above.
 
-**Where a leg is waiting on an exclusive resource another tree holds, the pass waits and resumes by
-itself.** The role runs the wait the refusal names
-([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)), for as long as the
-resource's own bound on a wait allows and no longer, and makes the held call when the place is
-free. A wait that outlasts one call is run so that its end re-enters the session, and the pass it
-re-enters is the same pass. A reply written while it waits carries the resource and the holder in
-the brackets of the position statement's `Current step` line
-([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person nothing to run. A
-wait that ran out, a resource stating no wait and a wait § 7 stopped at its first reading are each a
-refusal naming the holders, never a call made again; the last puts freeing a holder to the person.
+**Where a leg is waiting on an exclusive resource another tree holds, or on room for one more holder
+of it, the pass waits and resumes by itself.** The role runs the wait the refusal names ([§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)),
+for as long as the resource's own bound on a wait allows and no longer, and makes the held call when
+the place is free. A wait that outlasts one call is run so that its end re-enters the session, and
+the pass it re-enters is the same pass. A reply written while it waits carries the resource and the
+holder in the brackets of the position statement's `Current step` line ([§ 8](11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else)) and hands the person
+nothing to run. A wait that ran out, a resource stating no wait and a wait § 7 stopped at its first
+reading are each a refusal naming the holders or the room that was missing, never a call made again;
+the last puts freeing a holder to the person.
 
 **A go already given covers the act it was asked for across the wait**, so nothing is asked a
 second time when the resource frees. It is asked again only where it no longer covers the act: the

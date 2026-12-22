@@ -2489,6 +2489,14 @@ putting the command there leaves every such place to its `ttl`, reported.
 that probe to see, the sum is two and the next call is refused, while the maximum of the two is one
 — the reading measured letting a third build through. The assertion computes both.
 
+**Room is a second answer and never a second count.** For a resource stating `room` the suite
+asserts that `no room` refuses within the cap and that `room` admits nobody over it. Two calls told
+of the same room at one moment, one running whole inside the other and two held at a barrier, are
+never both admitted, and the room stays kept after the first call has finished. A command that hangs
+is a real one, whose own background process is read as gone afterwards. The wait half runs on a
+clock of its own: room comes back with no lease ending, the first in line is handed the place, and a
+later caller is refused although the cap has places.
+
 It plants both sides. On the red side: a cap reached, a merge with no record, a merge under a
 configuration that does not resolve, a record that could not be read,
 a change nothing could resolve, a merge naming no repository, a mirrored command run while a run of
@@ -2555,6 +2563,9 @@ can silently disable.
   answers this check as a correct one does. The boundary at
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
+- **Whether a room answer is right, or its grace long enough.** A command printing `room` wrongly is
+  believed, and a `room_grace` shorter than the resource takes to come up admits a second holder on
+  room the first is still about to use. Both are the project's measurements of its own machine.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
   session and the command, there being no call identifier on either event, so two identical
   commands share one place and the first release gives it back. A project whose claiming commands

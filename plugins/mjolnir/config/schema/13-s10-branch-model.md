@@ -788,10 +788,10 @@ unless the tree it came from is named.
 A resource the trees cannot all help themselves to — a local service stack, a build daemon's slots,
 a machine-wide lock. How many may be held at once is `cap`, and what holds a place is `subject`, so
 neither "one" nor "a tree" is built into the facet. **Every key of an entry but `never_claims`,
-`probe_prints`, `standing`, `grace`, `probe_timeout`, `wait_up_to`, `wait_holds_for` and the
-`background_` keys is stated and
-none of them is defaulted**: each is a measurement of the resource, and a default here would be the
-procedure describing somebody else's machine:
+`probe_prints`, `standing`, `grace`, `probe_timeout`, the `room` keys, `wait_up_to`,
+`wait_holds_for` and the `background_` keys is stated and none of them is defaulted**: each is a
+measurement of the resource, and a default here would be the procedure describing somebody else's
+machine:
 
 ```yaml
 branch_model:
@@ -806,6 +806,9 @@ branch_model:
       standing:   []             # patterns naming holders that never free; may be left unwritten
       grace:      60             # seconds; may be left unwritten
       probe_timeout: 5           # seconds; may be left unwritten
+      room:       "<prints `room` or `no room` for one more holder>"   # may be left unwritten
+      room_grace: 120            # seconds; beside `room` only
+      room_timeout: 5            # seconds; beside `room` only, may be left unwritten
       wait_up_to: 300            # seconds, or null; may be left unwritten
       wait_holds_for: 30         # seconds; may be left unwritten
       background_end: process | probe | expiry   # may be left unwritten
@@ -839,13 +842,28 @@ branch_model:
   eight, the guard's own budget being shared by every probe one call reaches and its other reads.
   Unwritten, the guard's own limit applies. It, `grace` and `probe_prints` are refused beside
   `probe: null`, there being nothing to qualify.
+- **`room`** — a command that says whether there is room for one more holder, which a count of
+  holders cannot. It is run whole from the skills root, told the place as `background_probe` is, and
+  exits zero with a first line of `room` or `no room`; the lines under it are the project's own
+  words, which a refusal carries. Anything else is not established. A wait under `subject: call` has
+  no call yet, so there it is told an empty key. What it weighs, and in what unit, is the project's
+  and reaches no key. Unwritten, the cap alone decides. What each answer does is [§ 7](10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)'s.
+  ⚠️ A tree whose lease has ended while its resource is still up is asked about again, and the key is
+  what lets the command answer `room` for it.
+- **`room_grace`** — the seconds after a holder is admitted before that answer is taken to show what
+  it uses, from one to the entry's `ttl`. Until then nobody else is admitted on it. Stated beside
+  `room` and never defaulted: too short, and two holders are admitted on one answer.
+- **`room_timeout`** — the seconds that command may run, at most eight for `probe_timeout`'s reason;
+  unwritten, the guard's own limit applies. It and `room_grace` are refused where `room` is not
+  stated.
 
 - **`wait_up_to`** — the seconds a role may wait for a place that is not free. `null`, and the key
   left unwritten, each say refuse.
 - **`wait_holds_for`** — the seconds a waiter's place is kept with nobody asking for it, in line or
   once its wait ended holding it. Stated, waits are served in arrival order (§ 7); unwritten, a wait
-  holds nothing. From ten — below that a waiter loses its place between two of its own readings —
-  to that entry's `ttl`, and refused where `wait_up_to` is not stated.
+  holds nothing. From ten — below that a waiter loses its place between two of its own readings — to
+  that entry's `ttl`, and refused where `wait_up_to` is not stated. Beside `room` the least is 25, a
+  reading then running that command too.
 - **`background_end`** — what establishes that work a call put in the background has ended. Unwritten
   is `expiry`: nothing is read and the lease counts until its `ttl`.
 - **`background_probe`** — the command `probe` asks, run from the skills root with the place's key

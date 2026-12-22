@@ -720,6 +720,31 @@ is too young.
 `probe: null` is that key's stated absence, and then the leases are the whole of the count. A
 resource that cannot be asked how many are held is ordinary, not a resource whose count is zero.
 
+**Where the resource states `room` ([§ 10](13-s10-branch-model.md#exclusive-resources)), a place is granted on two answers: the cap, then
+whether there is room for one more.** A full cap refuses with the command not run, since `room`
+admits nobody over it. Within the cap, `no room` refuses the call, and the refusal says it is room
+that is missing and carries what the command printed. It refuses where the count is not established
+too. A call whose key already holds a place is not asked about: its own use is what the answer would
+count against it.
+
+| what the command answers | what the guard does |
+|---|---|
+| `room` | grants the place, and keeps that room for this holder |
+| `no room` | refuses the call, or the wait goes on waiting |
+| anything else: a non-zero exit, no answer within its limit, another first line | lets the cap decide and reports that room was not established, and why — the open direction of [Which direction a guard fails in](#which-direction-a-guard-fails-in) |
+
+⛔ **Room a holder was admitted on is kept for it until the command's answer can show it.** A holder
+just admitted uses nothing yet, so a second reading still counts what it is about to use as free.
+Each call asked about and admitted keeps the room for `room_grace` seconds, and another call whose
+reading **began** within them is refused, however late that reading ended. The room is kept in a
+record of its own, written before the others are read, so of two calls asking at one moment one or
+neither is admitted. It does not end with the call: what the call started may still be growing. So a
+holder that ends early keeps others off the room for the rest of `room_grace`.
+
+The commands one call runs share one budget inside the guard's own time limit, and one with no time
+left is not run and is reported as not established. A command stopped at its limit is ended with
+everything it started. A resource stating no `room` runs no such command and keeps no such record.
+
 ⛔ **The leases are counted per repository and never per tree**, so `subject: tree` queues two
 trees of one repository against each other from the moment one of them takes a place, rather than
 from the moment the probe sees it. The store is keyed by the repository's common git directory,
@@ -752,11 +777,13 @@ and holds nothing. The process is the one the harness started for the call, so w
 needs `probe`. No value lengthens a lease: work still running at its `ttl` loses its place, as under
 `expiry`.
 
-**A call over the cap is refused by the guard at once, and what waits is a command a role runs.**
-A wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
-through unheld. Where the resource states a `wait_up_to` ([§ 10](13-s10-branch-model.md#exclusive-resources)) the refusal
-names the command that waits, which rests until a place is free or the bound is reached, and never
-past the time its caller says it has. A wait that runs out refuses and names who holds the places,
+**A call over the cap is refused by the guard at once, and what waits is a command a role runs.** A
+wait inside the hook is ended by the hook's own time limit, and a guard ended there lets its call
+through unheld. Where the resource states a `wait_up_to` ([§ 10](13-s10-branch-model.md#exclusive-resources)) the refusal names the command
+that waits, which rests until a place is free or the bound is reached, and never past the time its
+caller says it has. Where the resource states `room`, the wait rests until there is room as well,
+asking on every reading, since room can come back with no lease ending; one that runs out says
+whether the cap or the room held it. A wait that runs out refuses and names who holds the places,
 each with its kind: a session's lease, naming the session, or the probe's, naming the holder where
 the probe prints one. The report of what is held lists them the same way.
 
@@ -783,8 +810,14 @@ such call within `wait_holds_for`, it is given back. Everyone in line ahead of a
 the cap, so a call that never waited is refused while a waiter is owed the place. A refused call
 that never waits takes no place in line.
 
-⚠️ Where it states none, the wait holds nothing: the call is made again afterwards and its own guard
-takes the place, so another holder may be ahead of it.
+Under `room` the first in line alone is asked about, and a call with anyone ahead of it is refused
+even where the cap has places, the room being owed to the first. A place a wait hands over keeps the
+room it was handed on, and the session's next claiming call is asked about again. On `no room` that
+call is refused, the place is given back, and the session is in line where it stood. Where the
+answer is not established the call takes the place and the report says so.
+
+⚠️ Where the resource states no `wait_holds_for`, the wait holds nothing: the call is made again
+afterwards and its own guard takes the place, so another holder may be ahead of it.
 
 So `ttl` bounds what a leak costs. Measured on the same project: two leases left behind by calls
 refused before they ran pinned a cap of two with nothing running, after which every call queued and

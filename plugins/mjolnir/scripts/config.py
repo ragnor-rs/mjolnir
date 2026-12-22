@@ -270,6 +270,9 @@ CONFIG_PATH = os.path.join(".claude", "mjolnir.yaml")
 # place in line is never given up while its waiter is still waiting.
 # `enforce.py --self-test` holds this to its own figures.
 WAIT_HOLDS_LEAST = 10
+# The same where the resource states `room`: the waiter's own reading then runs that
+# command too, and asks about backgrounded work, before it reads the line again.
+WAIT_HOLDS_LEAST_ASKING_ROOM = 25
 
 # The markers that make the surface machine-readable. These are read as one
 # semicolon-separated clause of a key's trailing comment; every clause of a
@@ -10659,7 +10662,7 @@ COMMAND_KEYS = frozenset({
     # declaration, a backup's read-back, an applied-paths record, a target's
     # staging and allowed-origins reads, a held resource's probes, the
     # operational test, a tier's preflight and a figure's read.
-    "declares", "verify", "record", "staging", "allowed", "probe", "background_probe",
+    "declares", "verify", "record", "staging", "allowed", "probe", "background_probe", "room",
     "operational_when", "dependency", "reads",
 })
 
@@ -15786,12 +15789,14 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                         "is stated and `wait_up_to` is not, so nothing waits and no line is "
                         "kept for it to hold a place in (§ 10).",
                     )
+                least = (WAIT_HOLDS_LEAST if entry.get("room") is None
+                         else WAIT_HOLDS_LEAST_ASKING_ROOM)
                 if (isinstance(holds, bool) or not isinstance(holds, int)
-                        or not WAIT_HOLDS_LEAST <= holds <= ttl):
+                        or not least <= holds <= ttl):
                     raise ConfigError(
                         f"{at}.wait_holds_for",
                         f"is {holds!r}; it is a whole number of seconds from "
-                        f"{WAIT_HOLDS_LEAST} to {entry['ttl']} (§ 10). Below that a waiter "
+                        f"{least} to {entry['ttl']} (§ 10). Below that a waiter "
                         "loses its place between two of its own readings, and past the "
                         "lease's lifetime a place handed over outlives the place it stands for.",
                     )
@@ -15812,6 +15817,33 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                         f"is {value!r}; it is a whole number of seconds from one to {most} "
                         "(§ 10). A grace past the lease's lifetime leaves no lease out, and a "
                         "probe shares the guard's own budget with every other read it makes.",
+                    )
+            room = entry.get("room")
+            if room is not None and (not isinstance(room, str) or not room.strip()):
+                raise ConfigError(
+                    f"{at}.room",
+                    f"is {room!r}; it is one command, whose first line is `room` or `no room` "
+                    "(§ 10). Left unwritten, the cap alone decides.",
+                )
+            for key, most in (("room_grace", ttl), ("room_timeout", 8)):
+                value = entry.get(key)
+                if room is None:
+                    if value is not None:
+                        raise ConfigError(
+                            f"{at}.{key}",
+                            "is stated and `room` is not, so nothing would read it (§ 10).",
+                        )
+                    continue
+                if value is None and key == "room_timeout":
+                    continue
+                if (isinstance(value, bool) or not isinstance(value, int)
+                        or not 1 <= value <= most):
+                    raise ConfigError(
+                        f"{at}.{key}",
+                        f"is {value!r}; beside `room` it is a whole number of seconds from one "
+                        f"to {most} (§ 10). With no `room_grace` a second call is admitted on "
+                        "room the first has not used yet, and `room` shares the guard's own "
+                        "budget with every other read it makes.",
                     )
             prints = entry.get("probe_prints")
             if prints is not None:
@@ -24060,6 +24092,19 @@ def self_test() -> int:
                 not any("decides nothing" in line for line in unavailable_lines),
                 f"reported {unavailable_lines!r}",
             )
+            # ⛔ The accepted side of § 10's `room` keys: a least `wait_holds_for` that
+            # rose for every resource would refuse a project stating no `room`.
+            for label, stated in (
+                ("a resource stating `room`, its grace, its limit and the least line it admits",
+                 _a_resource_of(room="a-command", room_grace=60, room_timeout=8, wait_up_to=60,
+                                wait_holds_for=WAIT_HOLDS_LEAST_ASKING_ROOM)),
+                ("a resource stating no `room` and the shorter line that leaves it",
+                 _a_resource_of(wait_up_to=60, wait_holds_for=WAIT_HOLDS_LEAST)),
+            ):
+                answered = _refused_or_reported(stated(_a_valid_example()))
+                check(f"{label} is accepted",
+                      not any(line.startswith("refused ") for line in answered),
+                      f"reported {answered!r}")
             # ⛔ § 26's two arms, which **no shipped configuration reaches** --
             # every example states the file kind and a directory for it -- and
             # which nothing held: both `out.append` blocks could be deleted whole
@@ -28370,6 +28415,33 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "branch_model.exclusive_resources[0].probe", _a_resource_of(probe="   ")),
         ("a probe that is no command at all", "branch_model.exclusive_resources[0].probe",
          _a_resource_of(probe=["a-command-that-counts-them"])),
+        ("a room command written blank, which reads as a command and answers nothing",
+         "branch_model.exclusive_resources[0].room", _a_resource_of(room="  ", room_grace=60)),
+        ("a room command that is no command at all", "branch_model.exclusive_resources[0].room",
+         _a_resource_of(room=["a-command"], room_grace=60)),
+        ("a room command with no grace, so two calls are admitted on one answer",
+         "branch_model.exclusive_resources[0].room_grace", _a_resource_of(room="a-command")),
+        ("a room grace of zero", "branch_model.exclusive_resources[0].room_grace",
+         _a_resource_of(room="a-command", room_grace=0)),
+        ("a room grace written as a flag", "branch_model.exclusive_resources[0].room_grace",
+         _a_resource_of(room="a-command", room_grace=True)),
+        ("a room grace past the lease's own lifetime",
+         "branch_model.exclusive_resources[0].room_grace",
+         _a_resource_of(room="a-command", room_grace=601)),
+        ("a room grace with no room command to qualify",
+         "branch_model.exclusive_resources[0].room_grace", _a_resource_of(room_grace=60)),
+        ("a room limit with no room command to limit",
+         "branch_model.exclusive_resources[0].room_timeout", _a_resource_of(room_timeout=5)),
+        ("a room limit the guard's own budget cannot hold",
+         "branch_model.exclusive_resources[0].room_timeout",
+         _a_resource_of(room="a-command", room_grace=60, room_timeout=9)),
+        ("a room limit that is not a number",
+         "branch_model.exclusive_resources[0].room_timeout",
+         _a_resource_of(room="a-command", room_grace=60, room_timeout="5s")),
+        ("a place in line given up while its waiter asks about room",
+         "branch_model.exclusive_resources[0].wait_holds_for",
+         _a_resource_of(room="a-command", room_grace=60, wait_up_to=60,
+                        wait_holds_for=WAIT_HOLDS_LEAST_ASKING_ROOM - 1)),
         ("a teardown written blank, which exits zero having taken nothing down",
          "branch_model.teardown", at("branch_model.teardown", "   ")),
         ("a teardown that is no command at all", "branch_model.teardown",
