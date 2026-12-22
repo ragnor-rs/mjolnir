@@ -26,11 +26,24 @@ review and races.
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
+⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
+reference the current step names, before the next step: the harness puts back only its start.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness branch_model ordering language roots carriers
 ```
+
+⛔ Where the invocation names no item and no grouping value, read
+[`references/nothing-named.md`](references/nothing-named.md) and
+[`references/claim-refused.md`](references/claim-refused.md) whole in the same request as the
+command above, one call each: none needs another's answer, and an item this role picks is asked the
+second one's pre-filter. Reading them here acts on nothing; steps 2 and 4 say when each applies.
+
+⛔ Where the rules this session opened with came as a preview naming a saved file, read that file
+whole in the same request as the command above, whatever the invocation names, unless this session
+already read it.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -220,8 +233,14 @@ push *created* it, reads the item again, cuts the tree, and gives back whatever 
 any of that fails. The ordering of those steps is the rule: a role doing most of them by hand has a
 claim that races and a refusal that leaves a branch behind for every later pass to read as taken.
 
-⛔ Read [`references/grouping-base.md`](references/grouping-base.md) when the item carries a value
-for a grouping the project plans in, before the command is run: what it is handed is there.
+⛔ **The base is the carrier's to derive, and this role hands it the item's grouping value rather
+than a branch.** Where the item carries a value for a grouping the project plans in, it goes over as
+`--grouping-value`, quoted, with `--grouping` naming which where the project carries several; the
+carrier composes the branch through the same reading `grouping_ref_exists` confirmed, and a grouping
+stating no `ref_prefix` leaves the remote's default.
+[`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item) states the rule;
+`--integration` is never passed to stand in for it.
+
 ⛔ Read [`references/assignee-map.md`](references/assignee-map.md) when the project carries a
 role-to-person map, before the command is run: which role `--assign-role` names is there.
 

@@ -18,11 +18,20 @@ commit against the preconditions that make them an answer, and a stated record o
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
+⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
+reference the current step names, before the next step: the harness puts back only its start.
+
 ## 1. Resolve, and say what was resolved
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets host tracker commit branch_model language context test_tiers done checks_local type_check
 ```
+
+⛔ On every pass, read [`references/diff.md`](references/diff.md) whole in the same request as the
+command above, with every other read steps 1 to 3 ask for that waits on no answer: the branch, the
+change, its conversation. ⛔ Where the rules this session opened with came as a preview naming a
+saved file, that file is read whole in the same request, unless this session already read it.
+Reading the reference here acts on nothing; step 4b works from it.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -136,8 +145,9 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 - **The depth is recorded, not merely reported** — written where the next leg reads, not only into
   the reply — because the finishing role is required to carry it into the merge ask.
 
-**4b. The diff.** ⛔ Read [`references/diff.md`](references/diff.md) when 4a did not come back `skip`, which is
-the standing case.
+**4b. The diff.** ⛔ Work from [`references/diff.md`](references/diff.md) when 4a did not
+come back `skip`, which is the standing case, and read it here where step 1 did not, or the window
+was compacted since.
 
 ## 5. Fix what it found, and push it
 

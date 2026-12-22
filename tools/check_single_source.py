@@ -1359,7 +1359,7 @@ DESIGN_QUESTION_PART = f"{PARTS}/03-the-loop.md"
 DESIGN_QUESTION_ANCHOR = "a-design-question-is-asked-before-the-first-edit-and-never-after-it"
 MID_LEG_CARRIERS = (
     f"{CARRIERS}/implement/", f"{CARRIERS}/review/",
-    f"{CARRIERS}/finish/references/first-pass-reply.md",
+    f"{CARRIERS}/finish/SKILL.md",
     f"{CARRIERS}/finish/references/open-the-change.md",
 )
 DESIGN_QUESTION_CITERS = (
@@ -2559,7 +2559,7 @@ def _plant_an_ask_beside_an_exempt_sentence(tree: Tree) -> Tree:
 
 
 def _plant_a_first_pass_reply_asking(tree: Tree) -> Tree:
-    path = f"{CARRIERS}/finish/references/first-pass-reply.md"
+    path = f"{CARRIERS}/finish/SKILL.md"
     if path not in tree.prose:
         tree.prose.append(path)
     tree.text[path] = tree.text.get(path, "") + (

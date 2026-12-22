@@ -10,6 +10,9 @@ argument-hint: "[<item number, item url, or pull request url>]"
 read whole before that step goes on wherever it holds: nothing a script prints stands in for it.
 It is read unsubstituted: its commands' plugin-root placeholder stands for `${CLAUDE_PLUGIN_ROOT}`.
 
+⛔ Where the window was compacted after this file was loaded, read this file again whole, with each
+reference the current step names, before the next step: the harness puts back only its start.
+
 The outcome is three facts read back from state: the change merged (or, with none, its answer
 read), the item moved, the tree released. Nothing irreversible precedes what would have stopped it,
 and the project's done list
@@ -41,6 +44,15 @@ leg asks still does not move, and step 8 puts it.
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets commit branch_model host done merge tracker language carriers
 ```
+
+⛔ On the first pass — nothing on the invocation or in this session names a change already open for
+the branch — read [`references/open-the-change.md`](references/open-the-change.md) whole in the same
+request as the command above, with [`references/local-checks.md`](references/local-checks.md) unless
+it is settled that this pass runs no command locally, and with every other read steps 1 and 2 ask
+for that waits on no answer: the branch, its state, the item. ⛔ Where the rules this session opened
+with came as a preview naming a saved file, that file is read whole in the same request, unless
+this session already read it. Reading these here acts on nothing; steps 3, 4 and 5 say when each
+applies.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s.
@@ -95,8 +107,9 @@ is the answer and a stop: a role with no number invents none.
 locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits,
 pushes or writes the change — the first pass, or a conflict step 6 resolves: the change is opened
-through `open_change.py` there, and never by a create typed here. ⛔ Read
-[`references/person-route.md`](references/person-route.md) before it where
+through `open_change.py` there, and never by a create typed here. It is read here where step 1 did
+not read it, or the window was compacted since. ⛔ Read
+[`references/person-route.md`](references/person-route.md) before acting on it where
 `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 ## 6. The host's answer about the change
@@ -136,6 +149,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind \
   --argument <the event's type: opened for the first head, synchronize after a push>
 ```
 
+⛔ On a pass that goes on into step 7, where `done` carries a `type_check` check, read
+[`references/type-check.md`](references/type-check.md) whole in the same request as this call.
+
 - **Asked without the wait first.** It is one pass, and a change whose runs already concluded
   is answered without a wait.
 - **`ended: settled`** ⇒ every reached workflow has a run and every run concluded; the readings
@@ -172,8 +188,30 @@ pass runs as a leg of
 pipeline, it returns the change and its head to the pipeline instead, which enters the reviewing
 role. The second pass, and the merge ask in it, is the session holding the claim's.
 
-⛔ Read [`references/first-pass-reply.md`](references/first-pass-reply.md) on the first pass,
-before it hands over or goes on into step 7.
+### The first pass's reply
+
+⛔ This applies on the first pass, before it hands over or goes on into step 7.
+
+A first pass that hands over writes no reply of its own: what it owes goes in the one reply the
+turn ends on, by
+[`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role).
+Step 11 is every other pass's, at a stop or after the merge. Steps 3, 4 and 6 owe the person a
+fact that nothing else will print, and the next role reads the change rather than that reply. What
+the first pass adds to it:
+
+- what was resolved, and the item and change it resolved to;
+- what the commit took, and the dirty-tree finding of step 3 if there was one, as found and not
+  acted on;
+- the upstream check of step 4, and that it was found set if it was;
+- the merge state step 6 read, and where it was conflicting, that the base was merged in and
+  pushed before any run was waited on;
+- every one of the preconditions that ran in step 6, each with its verdict, and every one that
+  could not be answered, said as unanswered;
+- that the reviewing role is being entered, and on what — or that the project maps none and this
+  pass is continuing to step 7 instead;
+- anything that could not be established, and each design decision the change carries for the
+  merge ask, named and not asked, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 
 ## 7. What counts as done
 
@@ -188,7 +226,8 @@ not a gap: completion is then the merge and step 6's verdict, said in the reply.
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when the list carries a `local`
 check.
-⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check.
+⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check
+and step 6 did not read it, or the window was compacted since.
 ⛔ Read [`references/no-host-runs.md`](references/no-host-runs.md) when the host runs nothing
 (`checks: []`).
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a
@@ -210,7 +249,17 @@ own list, and this file does not carry a second copy of it.
 ## 8. The merge, and reading it back
 
 ⛔ Read [`references/person-on-host.md`](references/person-on-host.md) when the project states
-`merge.mode: person_on_host`, before anything below. ⛔ Read
+`merge.mode: person_on_host`, before anything below.
+
+⛔ When this pass reaches the merge, read together, in one request with one call each, those of these
+whose condition holds: [`references/pre-merge.md`](references/pre-merge.md) always,
+[`references/squash-subject.md`](references/squash-subject.md) where the method is `squash`,
+[`references/branch-deletion.md`](references/branch-deletion.md) where the project states
+`delete_branch: procedure`, and [`references/merge-ask.md`](references/merge-ask.md) unless
+`merge.mode` is `auto_when_proven`. None needs another's answer, and reading one acts on nothing:
+each pointer below says when its own applies, and is followed where this request missed it.
+
+⛔ Read
 [`references/squash-subject.md`](references/squash-subject.md) when the method is `squash`, before
 establishment 5 passes a subject. Under any method that is not `squash` there is no such subject
 to pass — the branch's own commit messages are what lands — so the title is corrected on the change

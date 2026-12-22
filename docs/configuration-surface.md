@@ -1421,6 +1421,56 @@ machine running this toolkit is as likely to be behind as current.
   [`schema § 24 → The window's own reading`](../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading)
   rather than anything stated here.
 
+### Which toolkit text sessions fetch by hand, and what each cause was answered with
+
+Measured for [#863](https://github.com/ragnor-rs/mjolnir/issues/863) over main transcripts begun or
+continued between 2026-12-19 17:30 UTC and 2026-12-22 16:13 UTC: 78 sessions of this repository, 44
+of adopting project A, 28 of B and 16 of C. A hand read is a file read, or a shell reader such as
+`cat` or `sed`, naming a toolkit file outside an item's tree. *Alone* is a read that was the only
+call of its request, so the whole window was carried again for it. Each cell is reads, then the
+sessions that read the file of those that ran its role.
+
+| reference | here | alone here | A | B | C | cause | outcome |
+|---|---|---|---|---|---|---|---|
+| finish `open-the-change.md` | 36, 29 of 30 | 17 | 8, 6 of 17 | 16, 16 of 17 | 5, 4 of 6 | needed on every first pass, and only there | kept, read with step 1's command |
+| finish `first-pass-reply.md` | 29, 27 of 30 | 21 | 12, 11 of 17 | 18, 17 of 17 | 5, 4 of 6 | needed on every first pass | in the body |
+| review `diff.md` | 32, 28 of 29 | 22 | 19, 12 of 15 | 16, 16 of 17 | 6, 5 of 5 | its condition does not select | kept, read with step 1's command |
+| start `nothing-named.md` | 30, 30 of 40 | 8 | 12, 9 of 21 | 19, 19 of 19 | 6, 6 of 6 | the condition selects, and held in every session that read it | kept, read with step 1's command |
+| start `claim-refused.md` | 26, 23 of 40 | 19 | 8, 7 of 21 | 9, 9 of 19 | 3, 3 of 6 | an item the role picks is asked the pre-filter, so its condition holds without a refusal | kept, read with step 1's command |
+| start `grouping-base.md` | 32, 32 of 40 | 19 | 11, 10 of 21 | none | 4, 4 of 6 | needed for every item of a project planning in groupings | in the body |
+| finish `merge-ask.md` | 26, 24 of 30 | 8 | 16, 10 of 17 | 15, 15 of 17 | 3, 3 of 6 | needed on every pass that asks for the merge | kept, read with the other references of step 8 |
+| finish `type-check.md` | 19, 19 of 30 | 9 | none | 12, 12 of 17 | none | needed on every pass past step 6, where the project states the check | kept, read with step 6's call |
+| implement `practices.md` | 20, 18 of 33 | 7 | 6, 6 of 19 | 8, 8 of 17 | 2, 2 of 5 | until the planner landed the session ran the practices step itself | kept as it was |
+
+- The body of a role is not the place for all of it. A compaction puts back only the first 5,000
+  tokens of an invoked skill, and a second invocation with other arguments appends the body whole
+  again <https://code.claude.com/docs/en/skills>. So a long reference stays a file, and each of the
+  four bodies says near its top to read it again after a compaction.
+- Reads made twice were few. Of the 26 reads of `claim-refused.md` here two repeated one in the
+  same window and one followed a compaction, and no file of the table repeated more than six times.
+- The surface's parts are read by hand mostly while they are being edited: 218 reads here, and 28 in
+  the 88 sessions of the three adopting projects. No citation was narrowed for that. The rule on
+  reading a citation now hands a session the reader's whole command.
+
+The change was then compared with the text before it in headless runs that could write nothing, five
+of each version for each role, on one model at one effort, counting to the point where the role
+would first write or dispatch:
+
+| role | hand reads a run, before and after | requests a run, before and after |
+|---|---|---|
+| start, nothing named | 4.2, 2.6 | 12.2, 10.6 |
+| finish, first pass | 2.2, 2.0 | 5.2, 4.6 |
+| review of an open change | 1.2, 1.2 | 6.6, 7.2 |
+
+- One hand read of the thirty runs was alone, in the version before. A short fresh run already
+  joins its reads, so these runs do not show what the change does to the reads made alone in long
+  sessions. That is read off sessions after the landing.
+- A first wording asked for the reference beside the command *as two calls*. The first request then
+  held those two and nothing else, and the rules file the harness had saved for the session, read in
+  11 of 15 runs before, was read in 4 of 15. The text now names that file in the same request, and
+  15 of 15 runs read it.
+- What these runs cannot show: a pass that merges, a compaction, or an adopting project.
+
 ### What a compaction leaves behind, and what it does not take
 
 The restoring role's replay answer rests on this. A compaction appends to the transcript it

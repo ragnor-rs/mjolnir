@@ -235,7 +235,8 @@ RULES: list[dict[str, str]] = [
         "live": (
             "The table is the rule and nothing else. `surface.py` sits beside the `config.py` "
             "whose absolute path every role's file names, and it takes the skills root as "
-            "`--root`."
+            "`--root`. The whole command here is `{surface_command}`; once the session enters a "
+            "tree, `--root` is that tree."
         ),
     },
     {
@@ -265,6 +266,10 @@ RULES: list[dict[str, str]] = [
 
 CITATION_PATTERN = "{citation}"
 TREE_PATTERN = "{tree}"
+# The command that reads a citation, whole: a session told only where the script sits composes the
+# path itself, or opens the part by hand (issue 863).
+SURFACE_COMMAND_PATTERN = "{surface_command}"
+SURFACE_READER = Path(__file__).resolve().parent / "surface.py"
 
 # The carrier that calls this script, and the two events it registers for. ⛔
 # Held rather than assumed: a carrier naming a script that is not this one, an
@@ -356,7 +361,12 @@ def read_table(text: str, anchor: str) -> tuple[list[str], list[list[str]]]:
     return (header, rows) if header and rows else ([], [])
 
 
-def coda_of(rule: dict[str, str], tree: str | None) -> str:
+def surface_command(root: str) -> str:
+    """The command that prints the unit a citation names, for the root a session opened on."""
+    return f'python3 "{SURFACE_READER}" "<the citation>" --root "{Path(root).resolve()}"'
+
+
+def coda_of(rule: dict[str, str], tree: str | None, root: str = ".") -> str:
     """The sentence this rule arrives under, given where the session is standing.
 
     ⛔ **A rule with no `pending` text is live wherever the session is**, and
@@ -366,10 +376,12 @@ def coda_of(rule: dict[str, str], tree: str | None) -> str:
     """
     if rule["scope"] == TREE and tree is None:
         return rule["pending"]
-    return rule["live"].replace(TREE_PATTERN, f"`{tree}`" if tree else "this tree")
+    return (rule["live"].replace(TREE_PATTERN, f"`{tree}`" if tree else "this tree")
+            .replace(SURFACE_COMMAND_PATTERN, surface_command(root)))
 
 
-def rendered(rule: dict[str, str], header: list[str], rows: list[list[str]], tree: str | None) -> str:
+def rendered(rule: dict[str, str], header: list[str], rows: list[list[str]], tree: str | None,
+             root: str = ".") -> str:
     """The context one rule is handed to the session as.
 
     ⚠️ The rows as the surface words them, and one sentence of framing. A
@@ -392,7 +404,7 @@ def rendered(rule: dict[str, str], header: list[str], rows: list[list[str]], tre
     ]
     for cells in rows:
         lines.append("| " + " | ".join(cells) + " |")
-    lines += ["", coda_of(rule, tree)]
+    lines += ["", coda_of(rule, tree, root)]
     return "\n".join(lines)
 
 
@@ -415,7 +427,8 @@ def reaches_under_its_citation(loaded: str, rule_text: str) -> bool:
     return rule_text in loaded[at:end if end != -1 else len(loaded)]
 
 
-def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAYS, TREE)) -> str:
+def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAYS, TREE),
+            root: str = ".") -> str:
     """The rules that could be read, in the order they are stated above.
 
     ⚠️ `scopes` is which rules this event carries and not a filter on what is
@@ -429,7 +442,7 @@ def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAY
             continue
         header, rows = read_table(text, rule["anchor"])
         if rows:
-            blocks.append(rendered(rule, header, rows, tree))
+            blocks.append(rendered(rule, header, rows, tree, root))
     return "\n\n---\n\n".join(blocks)
 
 
@@ -547,7 +560,8 @@ def answer(payload: Block) -> Block:
         # neither of the two answers below is safe to give without knowing.
         return {}
     where = str(payload.get("cwd") or ".")
-    if not reader.configured(reader.hook_root(where)):
+    root = reader.hook_root(where)
+    if not reader.configured(root):
         # ⛔ The invitation belongs to the event the exception is scoped to and
         # to no other: a project that states no configuration is told once when
         # a session opens, not again every time one enters a tree.
@@ -558,7 +572,7 @@ def answer(payload: Block) -> Block:
             return {}
         loaded = context(_surface_text(), tree, scopes=(TREE,))
     else:
-        loaded = context(_surface_text(), tree_standing_in(where))
+        loaded = context(_surface_text(), tree_standing_in(where), root=root)
     if not loaded:
         return {}
     return {
@@ -956,10 +970,19 @@ def self_test() -> int:
         stated.write_text('roots:\n  code: "."\n', encoding="utf-8")
         answered = answer({"cwd": str(adopted)})
         reached = str(as_block(answered.get("hookSpecificOutput")).get("additionalContext", ""))
-        if reached == loaded and loaded:
+        if loaded and reached == context(text, root=str(adopted)):
             print("  ok                     and a project that states one is handed every rule")
         else:
             print(f"  FAIL                   a configured project was handed {reached[:80]!r}")
+            failures += 1
+        # ⛔ Read back out of the answer: the path has to exist and the root has to be the one the
+        # payload resolves to, and neither is asserted by comparing two renderings of one function.
+        given = re.search(r'`python3 "([^"]+)" "<the citation>" --root "([^"]+)"`', reached)
+        if given and Path(given[1]).is_file() and given[2] == str(adopted.resolve()):
+            print("  ok                     and the surface's reader is given as a whole command")
+        else:
+            print(f"  FAIL                   the reader's command is not whole: "
+                  f"{given.groups() if given else None}")
             failures += 1
         if "systemMessage" not in answered:
             print("  ok                     with nothing said to the person who configured it")

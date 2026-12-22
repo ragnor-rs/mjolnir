@@ -331,3 +331,24 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## Reads that do not depend on each other are named together and asked for in one request
+
+issue 863: a reference known to apply is read in the same request as the command the role already
+runs
+
+Looked up at:
+https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
+
+## Two versions of an agent instruction are compared over several runs of each, never one
+
+issue 863: five headless runs for each case and arm, both arms measured the same way
+
+Looked up at: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+
+## A compaction brings back only a skill's first 5,000 tokens, so long text stays out of its body
+
+issue 863: finish and review keep their long references as files read with step 1's command, and
+each of the four bodies says near its top to read it again after a compaction
+
+Looked up at: https://code.claude.com/docs/en/skills
