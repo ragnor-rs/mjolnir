@@ -275,6 +275,10 @@ context:
     carrier: file
     # No `dir`: the store is the default under the clone's common git directory (§ 11).
     committed: false
+  window:
+    # The size a session is told to save at. The surface suggests this value and applies it to
+    # nobody; a project on a model with a smaller window states a smaller one (schema § 11).
+    save_at: 200000
 
 ordering:
   # Plain issues carry no rank and no board, so the order of work is written down beside the

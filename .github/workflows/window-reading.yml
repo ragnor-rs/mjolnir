@@ -5,7 +5,8 @@ name: Window reading
 # compact, once per crossing. What a gate can hold about it is every arm that needs no session of
 # anybody's: a synthetic record skipped, a missing or torn transcript said unread rather than
 # small, no threshold read as no reading, a crossing said once and again after a reading below,
-# and no size written in the script.
+# and no size written in the script. And, as a session opens, a project that neither states nor
+# declines a threshold told so once, with one that did either told nothing.
 #
 # ⚠️ The transcripts are the suite's own, planted per run. What stays unheld is stated rather
 # than assumed away: whether a live session shows the message is read on a live run (§ 11).
