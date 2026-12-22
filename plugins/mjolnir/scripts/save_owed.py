@@ -747,7 +747,7 @@ def _land(where: Path, session: str) -> Path:
     return main_checkout
 
 
-def _landing_suite(check: Callable[..., None], where: Path, age: int) -> None:
+def _landing_suite(tell: Callable[[str, bool, str], None], where: Path, age: int) -> None:
     """Hold that a landed item is asked for its landing save, once, and for no other."""
     import holder  # noqa: PLC0415
     import save  # noqa: PLC0415
@@ -756,6 +756,9 @@ def _landing_suite(check: Callable[..., None], where: Path, age: int) -> None:
     store.mkdir(parents=True)
     stated = _stated(age, store)
     branch = "feature/7-x"
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        tell(label, held, why)
 
     def asks(root: Path, session: str) -> bool:
         return save_answer(_stop(root, session), settings=stated).get("decision") == "block"
@@ -811,10 +814,11 @@ def _landing_suite(check: Callable[..., None], where: Path, age: int) -> None:
     dropped = _land(where / "dropped", "dropped")
     holder.forget(dropped, branch)
     check("a claim given up before it landed is asked for nothing", not asks(dropped, "dropped"))
-    unread = _land(where / "unread", "unread")
+    # What is said once per session is keyed on its name, so no other section's session is this one.
+    unread = _land(where / "unread", "landing-unread")
     blocked_store = where / "a-file"
     blocked_store.write_text("no store\n", encoding="utf-8")
-    said = save_answer(_stop(unread, "unread"), settings=_stated(age, blocked_store))
+    said = save_answer(_stop(unread, "landing-unread"), settings=_stated(age, blocked_store))
     check("⛔ a store that could not be read is said unread, never as a landing with no save",
           "unread" in _said(said) and "decision" not in said, repr(said))
     for session, dirty in (("damaged-clean", False), ("damaged-dirty", True)):

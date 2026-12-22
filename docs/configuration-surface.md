@@ -1474,8 +1474,8 @@ taking it to whatever the session does next.
 
 What a stop cannot say is that the session is over: the event runs at the end of every turn, one
 that ends to wait for a background agent included. <https://code.claude.com/docs/en/hooks> So an
-item in work is asked for nothing (#898). The reading asks after a landing, which the clone shows by the
-claim's tree being gone, and over work no item holds, which no landing will ever save.
+item in work is asked for nothing (#898). The reading asks after a landing, which the clone shows by
+the claim's tree being gone, and over work no item holds, which no landing will ever save.
 
 The money a session spends still fails the test: no event hands over a command's cost or a running
 total, so no key states a spend budget. The one price the harness volunteers goes where something
