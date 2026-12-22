@@ -6426,7 +6426,8 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
             return done.returncode, done.stdout + done.stderr
 
         def refused(answer: tuple[int, str]) -> bool:
-            return (answer[0] == 2 and "Refused: a new item is not filed" in answer[1]
+            return (answer[0] == 2 and "Refused: " in answer[1]
+                    and "a new item is not filed" in answer[1]
                     and "belongs to item 7" in answer[1])
 
         def passed(answer: tuple[int, str]) -> bool:
@@ -6438,7 +6439,8 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
                   refused(bare_create), bare_create[1][-300:])
             picked = create(asked=words)
             check(f"⛔ {state}: refused where the only ask is the person's pick from a question",
-                  refused(picked), picked[1][-300:])
+                  refused(picked) and "Refused: the words passed as" in picked[1],
+                  picked[1][-300:])
             check(f"{state}: a session that took no item files, and files again",
                   passed(create("session-b")) and passed(create("session-b")), "")
 
@@ -6487,6 +6489,14 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
                         "feature/7-x"], check=True, capture_output=True)
         holder.record(tree, "session-a")
         check("held: admitted on the person's typed words", passed(create(asked=words)), "")
+        found_work.write_transcript(store / "-p" / "session-a.jsonl", [
+            here, found_work.replied("The export drops rows. Should I file it?"),
+            found_work.prompt("yes")])
+        agreed = create(asked="yes")
+        check("held: admitted on a typed yes to the one question, whether to file the named work",
+              passed(agreed), agreed[1][-300:])
+        found_work.write_transcript(store / "-p" / "session-a.jsonl", [
+            here, found_work.prompt(f"Good. {words}.")])
         abroad = create(asked=words, skills_root=other, cwd=other)
         check("⛔ and in another repository, on the same typed words", passed(abroad),
               abroad[1][-300:])
@@ -6576,9 +6586,11 @@ def main(argv: list[str]) -> int:
         found_work.ASKED_FLAG,
         metavar="WORDS",
         help="the person's own typed words asking for a `create_item` filing, quoted as "
-        "they typed them. Required where this session holds an item or has landed one, "
-        "since work found then belongs to that item (§ Nothing is deferred), and held to "
-        "the session's transcript; any other operation refuses it",
+        "they typed them: a request naming the work, a `file` closing their prompt, or a yes "
+        "to a reply whose one question was whether to file it. Required where this session "
+        "holds an item or has landed one, since work found then belongs to that item "
+        "(§ Nothing is deferred), and held to the session's transcript; any other operation "
+        "refuses it",
     )
     parser.add_argument(
         "--advance-to",
@@ -7306,9 +7318,9 @@ def main(argv: list[str]) -> int:
         if asked_words is not None:
             # Printed so whoever reads the reply can judge them, and as the person's only where
             # they are: a session that took no item files without them, and they went unchecked.
-            named = ("asked" if found_work.typed_request(asked_words, holder.identity())
-                     else "asked_not_typed_by_the_person")
-            said[named] = asked_words
+            # Beside them stands what they were about, a `file` or a yes naming no work itself.
+            said.update(found_work.asked_report(
+                asked_words, found_work.typed_request(asked_words, holder.identity())))
         print(
             json.dumps(
                 said,
