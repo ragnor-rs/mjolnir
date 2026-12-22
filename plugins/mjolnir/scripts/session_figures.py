@@ -194,10 +194,12 @@ def _shell_reads(command: str, where: str) -> list[str]:
     """Every word a shell command hands to a reader, placed; what it writes to is left out."""
     named: list[str] = []
     for step in SHELL_STEP.finditer(command):
-        if step["to"]:
-            where = _placed(step["to"], where)
-        elif step["reader"] != "sed" or not SED_IN_PLACE.search(step["given"]):
-            named += [_placed(word, where) for word in SHELL_OUTPUT.sub(" ", step["given"]).split()]
+        if step.lastgroup == "to":
+            where = _placed(str(step["to"]), where)
+            continue
+        given = str(step["given"])
+        if str(step["reader"]) != "sed" or SED_IN_PLACE.search(given) is None:
+            named += [_placed(word, where) for word in SHELL_OUTPUT.sub(" ", given).split()]
     return named
 
 
