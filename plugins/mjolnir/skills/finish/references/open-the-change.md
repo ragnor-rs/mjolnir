@@ -172,6 +172,21 @@ A refusal names the kind and the position and never the value, so the refusal is
 reply. What replaces it is the fact without the value — a run report naming the variable, never its
 contents.
 
+**A change that edits a rules file is read for lost text first**, off the commits just pushed. A
+change that is no split passes at once and says so:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rules_files.py" check --root <work-root> \
+  --base <the branch the claim was cut from> --skills-root <skills-root>
+```
+
+⛔ Exit 1 or 2 is a stop: a unit of text missing or unreached, or a reading that did not answer.
+The merge is refused on the same reading, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#a-rules-files-split-that-lost-text-holds-the-merge),
+so it is fixed here, by
+[`rules-split.md`](../../implement/references/rules-split.md). The lines naming a moved document go
+in the body, for the reviewer to read whether each says when to read it.
+
 ⛔ **The change is opened through `open_change.py`, and never by a create typed here.** It carries
 the base, the head, the title and the body, and nothing else, by
 [`§ 6`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body); a create

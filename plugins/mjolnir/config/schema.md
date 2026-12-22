@@ -94,6 +94,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A merge made outside the finishing role's command, held at the call
   - A done check a person answers holds the merge before the ask does
   - The newest run of a body-reading gate holds the merge beside the done checks
+  - A rules file's split that lost text holds the merge
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it
@@ -117,6 +118,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The claim on a work item
   - The session holding a claim
   - An earlier version with no branch, and the start it stops
+  - A rules file over its ceiling, and the start it stops
   - The branch name a claim is taken on
   - Which tree a verdict belongs to
   - Exclusive resources
@@ -298,6 +300,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A box diagram's edges, held where a project turns the check on
   - A document's size, held against a budget the configuration states
   - The rules files every session is handed whole
+  - A rules file over its ceiling, and the split that brings it back
   - A run of words two documents share, reported and never held
   - Every check carries a violation it reddens on
   - What a red says, and what stays in a project's own script
