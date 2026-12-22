@@ -6931,36 +6931,38 @@ def self_test() -> int:
     # everything beside it kept.
     counted_answers = config.as_block(_copied(undecided_answers))
     _put(counted_answers, config.WINDOW_THRESHOLD, 1000)
-    for label, before, after, gone, now_states in (
+    for label, decided_first, decided_later, gone, now_states in (
         ("a decline answered later with a number", declined_answers, counted_answers,
          config.WINDOW_DECLINED, config.WINDOW_THRESHOLD),
         ("a number answered later with a decline", counted_answers, declined_answers,
          config.WINDOW_THRESHOLD, config.WINDOW_DECLINED),
     ):
         where_to = _a_tree({})
-        write(where_to, before)
+        write(where_to, decided_first)
         file_at = os.path.join(where_to, config.CONFIG_PATH)
         with open(file_at, encoding="utf-8") as handle:
             noted = handle.read().replace("  window:\n", "  window:\n    # a planted note\n", 1)
         with open(file_at, "w", encoding="utf-8") as handle:
             handle.write(noted)
-        changed_write = write(where_to, after)
+        changed_write = write(where_to, decided_later)
         with open(file_at, encoding="utf-8") as handle:
             written_text = handle.read()
         read_back = _loaded(written_text) or {}
         check(f"⛔ {label} replaces it, and says so",
               changed_write["holds"] and changed_write["changed"] == [now_states]
               and _at(read_back, gone) is None
-              and _at(read_back, now_states) == _at(after, now_states)
+              and _at(read_back, now_states) == _at(decided_later, now_states)
               and "# a planted note" in written_text
               and any(gone in line for line in changed_write["report"]),
               f"said {changed_write!r}")
         proposed_change = propose(
-            where_to, answers=config.as_block({"context": {"window": _at(after, "context.window")}}),
+            where_to,
+            answers=config.as_block({"context": {"window": _at(decided_later, "context.window")}}),
             search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
         check(f"and {label} is proposed alone",
               proposed_change["plan"]["holds"]
-              and _at(proposed_change["proposal"], "context.window") == _at(after, "context.window"),
+              and _at(proposed_change["proposal"], "context.window")
+              == _at(decided_later, "context.window"),
               f"proposed {_at(proposed_change['proposal'], 'context.window')!r}; "
               f"plan {proposed_change['plan']['report']!r}")
     over_target = measure_always_loaded(ruled)
