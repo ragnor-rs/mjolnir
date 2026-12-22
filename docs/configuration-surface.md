@@ -1624,11 +1624,11 @@ role would first write or dispatch:
 - One hand read of the thirty runs was alone, in the version before. A short fresh run already
   joins its reads, so these runs do not show what the change does to the reads made alone in long
   sessions. That is read off sessions after the landing.
-- These runs were taken before a session's opening rules arrived whole. The harness then saved them to
-  a file and showed a preview, and a first wording, which asked for the reference beside the command
-  *as two calls*, displaced the read of that file: 4 of 15 runs read it, against 11 of 15 before. The
-  text measured above named the file, and 15 of 15 read it. No file is saved now, so the roles name
-  none.
+- These runs were taken before a session's opening rules arrived whole. The harness then saved
+  them to a file and showed a preview, and a first wording, which asked for the reference beside
+  the command *as two calls*, displaced the read of that file: 4 of 15 runs read it, against 11 of
+  15 before. The text measured above named the file, and 15 of 15 read it. No file is saved now,
+  so the roles name none.
 - [Reads joined in one request](#how-many-calls-a-request-carries) became a rule of its own in the
   same days. A fall in the reads made alone is therefore the two changes' together.
 - What these runs cannot show: a pass that merges, a compaction, or an adopting project.

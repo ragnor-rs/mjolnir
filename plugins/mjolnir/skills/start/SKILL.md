@@ -257,9 +257,6 @@ stating no `ref_prefix` leaves the remote's default.
 ⛔ Read [`references/assignee-map.md`](references/assignee-map.md) when the project carries a
 role-to-person map, before the command is run: which role `--assign-role` names is there.
 
-Where both conditions hold, the two are read in one request
-([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
-
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \
   --repo-root <code-root> --branch-prefix <prefix> --item <number> --title <title> \

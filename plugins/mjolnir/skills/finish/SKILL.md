@@ -48,8 +48,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets commit branch_model h
 ⛔ On the first pass — nothing on the invocation or in this session names a change already open for
 the branch — read [`references/open-the-change.md`](references/open-the-change.md) whole in the same
 request as the command above, with [`references/local-checks.md`](references/local-checks.md) unless
-it is settled that this pass runs no command locally, and with the branch and its state, each a call
-of its own. None is acted on before the reader's `unavailable` list is read
+it is settled that this pass runs no command locally, each a call of its own. Neither
+is acted on before the reader's `unavailable` list is read
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)),
 and steps 3, 4 and 5 say when each reference applies.
 
@@ -103,7 +103,8 @@ is the answer and a stop: a role with no number invents none.
 ## 3, 4 and 5. The commit, the push and the pull request
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command
-locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan.
+locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan,
+and step 1 did not read it or the window was compacted since.
 ⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits,
 pushes or writes the change — the first pass, or a conflict step 6 resolves: the change is opened
 through `open_change.py` there, and never by a create typed here. It is read here where step 1 did
@@ -228,7 +229,7 @@ not a gap: completion is then the merge and step 6's verdict, said in the reply.
   every check asked, every verdict reported; a change failing two hears about both.
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when the list carries a `local`
-check.
+check, and no earlier step of this pass read it or the window was compacted since.
 ⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check
 and step 6 did not read it, or the window was compacted since.
 ⛔ Read [`references/no-host-runs.md`](references/no-host-runs.md) when the host runs nothing

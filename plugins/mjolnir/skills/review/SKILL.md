@@ -28,8 +28,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets host tracker commit b
 ```
 
 ⛔ On every pass, read [`references/diff.md`](references/diff.md) whole in the same request as the
-command above, with the branch in the tree, each a call of its own. Neither is acted on before the
-reader's `unavailable` list is read
+command above, each a call of its own. It is not acted on before the reader's `unavailable` list is
+read
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)),
 and step 4b works from the reference.
 

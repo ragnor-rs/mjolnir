@@ -128,6 +128,12 @@ SHELL_STEP = re.compile(
     r"(?P<given>(?:\"[^\"]*\"|'[^']*'|[^;&|\n])*))")
 SHELL_OUTPUT = re.compile(r"[0-9]*>{1,2}\s*\S+")
 SED_IN_PLACE = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*i|--in-place)")
+# The readers handed something to look for or to run before their files, each with the options whose
+# value is the next word, and the options that hand it instead. A path looked for is not opened.
+TAKES_A_PATTERN: dict[str, tuple[str, ...]] = {
+    "awk": ("-F", "-v"), "grep": ("-A", "-B", "-C", "-m"),
+    "rg": ("-A", "-B", "-C", "-g", "-m", "-t"), "sed": ()}
+GIVES_THE_PATTERN = ("-e", "-f", "--expression", "--file", "--regexp")
 TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:[a-z-]+</command-name>")
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
@@ -223,6 +229,28 @@ def _placed(word: str, where: str) -> str:
     return plain if plain.startswith("~") else posixpath.normpath(posixpath.join("/", where, plain))
 
 
+def _files_given(by: str, given: str) -> list[str]:
+    """The words a reader opens, out of what it was given: no option, and no pattern or script."""
+    try:
+        words = shlex.split(given)
+    except ValueError:
+        words = given.split()
+    due, skip = by in TAKES_A_PATTERN, False
+    files: list[str] = []
+    for word in words:
+        if skip:
+            skip = False
+        elif word.startswith("-"):
+            gives = by in TAKES_A_PATTERN and word.startswith(GIVES_THE_PATTERN)
+            due = due and not gives
+            skip = word in TAKES_A_PATTERN.get(by, ()) or gives and word in GIVES_THE_PATTERN
+        elif due:
+            due = False
+        else:
+            files.append(word)
+    return files
+
+
 def _handed_to_readers(command: str, where: str) -> list[str]:
     """Every word a shell command hands to a reader, placed; what it writes to is left out."""
     named: list[str] = []
@@ -231,8 +259,10 @@ def _handed_to_readers(command: str, where: str) -> list[str]:
             where = _placed(str(step["to"]), where)
             continue
         given = str(step["given"])
-        if str(step["reader"]) != "sed" or SED_IN_PLACE.search(given) is None:
-            named += [_placed(word, where) for word in SHELL_OUTPUT.sub(" ", given).split()]
+        by = str(step["reader"])
+        if by != "sed" or SED_IN_PLACE.search(given) is None:
+            named += [_placed(word, where)
+                      for word in _files_given(by, SHELL_OUTPUT.sub(" ", given))]
     return named
 
 
@@ -994,6 +1024,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a move into a tree", "Bash", f"cd {in_tree} && cat {part}", "/w/mjolnir", False),
             ("a relative path from a tree", "Bash", f"cat {part}", in_tree, False),
             ("a search for either of two words", "Bash", f"grep 'a\\|b' {base}/SKILL.md", "", True),
+            ("a toolkit path searched for elsewhere", "Bash",
+             "grep -rn skills/finish/references/a.md docs", "/w/mjolnir", False),
+            ("a toolkit path searched for by option", "Bash",
+             "grep -A 3 -e skills/finish/SKILL.md docs", "/w/mjolnir", False),
+            ("a file searched after options with values", "Bash",
+             f"grep -v -m 1 -A 3 word {base}/SKILL.md", "", True),
             ("an edit in place", "Bash", f"sed -i s/a/b/ {base}/SKILL.md", "", False),
             ("a file written", "Bash", f"cat > {base}/SKILL.md", "", False),
             ("a read written elsewhere", "Bash", f"cat {base}/SKILL.md > /tmp/x", "", True)):
