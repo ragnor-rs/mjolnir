@@ -318,6 +318,13 @@ through --facets context (issue 850)
 
 Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
+## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+
+issue 879: the start's plan question folds *Take an item the person names* where two items are
+offered, and says so
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
