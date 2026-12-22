@@ -522,12 +522,15 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             unchecked = unchecked or (item_unread is not None and not stopped)
     recommended = item is not None and not stopped
     options: list[Option] = []
-    if recommended and item is not None and first is not None and _bare(item) == _bare(first):
+    if item is not None and first is not None and _bare(item) == _bare(first):
+        # ⛔ One item is one answer. A stopped one is here only where a yielding label is all that
+        # holds it, so it is not said to be admitted.
         gated = f" (not gated: {first_unchecked})" if first_unchecked else ""
+        admits = "" if stopped else " the readiness list admits"
         options.append({
             "label": f"Take {naming(first)}: step {place} of the plan names it and it is the "
-                     f"ordering's first candidate the readiness list admits{gated}",
-            "claims": first, "recommended": True,
+                     f"ordering's first candidate{admits}{gated}",
+            "claims": first, "recommended": recommended,
         })
     else:
         if item is not None:
@@ -757,14 +760,18 @@ def spent_values(grouping: Grouping) -> Optional[list[str]]:
     return grouping["values"] if grouping["why"] in ("read", NO_GROUPING) else None
 
 
-def names_no_work(steps: Sequence[str], values: Optional[Sequence[str]]) -> bool:
+def names_no_work(steps: Sequence[str], values: Optional[Sequence[str]],
+                  key: Optional[str] = None) -> bool:
     """Whether no step names an item or a grouping value, so no reading can finish the plan (§ 24).
 
     ⛔ Over every identifier a step names, as `spent` reads them, so a plan `spent` can finish is
-    never one of these. With the values unread (None) a step may name one, so the answer is no.
+    never one of these, and over the work the question titles (`named_work`, *issue 5*), so it
+    never says a step it titles names none. With the values unread (None) a step may name one, so
+    the answer is no.
     """
     return values is not None and not any(
-        identifiers_in(step) or values_in(step, list(values)) for step in steps)
+        identifiers_in(step) or named_work.occurrences(step, key)
+        or values_in(step, list(values)) for step in steps)
 
 
 def where_stated(stated_on: Optional[str], from_checkout: bool) -> str:
@@ -1422,7 +1429,8 @@ def _decide(
                            + " So the start goes on the ordering."]
         return blank
     home = plan_home(root, found["from_checkout"])
-    unfinishable = names_no_work(plan["steps"], spent_values(grouping))
+    unfinishable = names_no_work(plan["steps"], spent_values(grouping),
+                                 named_work.project_key(root))
     candidates, why = (orderer or read_ordering)(root)
     blank["plan"] = plan
     blank["ordering_unread"] = None if candidates is not None else why
@@ -1480,7 +1488,8 @@ def _decide(
             takeable = admitted
         # ⛔ With no item of the value left to take, the question stays inside the value: an item
         # of a later value -- the next milestone -- is reached only by the person naming it
-        # (§ 12). Each open item of the value is named with what keeps it from being taken.
+        # or retiring the plan (§ 12). Each open item of the value is named with what keeps it from
+        # being taken.
         offered = {_bare(one) for one in candidates or []}
         for one in takeable:
             why_not[_bare(one)] = "the readiness list stopped it when the start came to claim it"
@@ -2385,13 +2394,26 @@ def _holds_retire_offered(question: ArmQuestioner) -> bool:
     return True
 
 
+def _holds_yielding_once(question: Question) -> bool:
+    """An item a yielding label holds, named by the plan and first in the order: one answer."""
+    claimed = [one for one in question["options"] if one["claims"]]
+    return (len(claimed) == 1 and claimed[0]["claims"] == "65" and not claimed[0]["recommended"]
+            and "yields only where" in claimed[0]["label"]
+            and any(one["label"] == PERSON_NAMES for one in question["options"])
+            and len(_retiring(question)) == 1)
+
+
 def _holds_unfinishable_said(decider: Full) -> bool:
     """A plan naming no work says no reading can finish it; one naming any, or unread, does not."""
     cases: list[tuple[tuple[str, ...], Grouper, bool]] = [
         (("upkeep", "then the release"), _grouping("0.2.0"), True),
         (("upkeep",), lambda _root: {"values": [], "why": NO_GROUPING}, True),
         (("upkeep", "then #99"), _grouping("0.2.0"), False),
+        # Named in words, as the question titles it, which `identifiers_in` does not read.
+        (("finish issue 5",), _grouping("0.2.0"), False),
         (("work 0.2.0",), _grouping("0.2.0"), False),
+        # Two values put the general question, where one puts the confined one.
+        (("leave 0.2.0 for 0.3.0",), _grouping("0.2.0", "0.3.0"), False),
         (("upkeep",), lambda _root: {"values": [], "why": "planted: unread"}, False),
     ]
     for steps, grouper, wanted in cases:
@@ -3355,6 +3377,17 @@ def self_test() -> int:
                  not _holds_unfinishable_said(unread_as_read),
                  "the unfinishable check held a plan whose steps may name a value")
 
+        def values_dropped(reader: Reader, orderer: Orderer, claims: Claims, grouper: Grouper,
+                           members: Members) -> Decision:
+            def valueless(root: str) -> Grouping:
+                got = grouper(root)
+                return {"values": [], "why": got["why"]}
+            return _full_real(reader, orderer, claims, valueless, members)
+
+        suite.ok("a plan naming a grouping value said to name no work is caught",
+                 not _holds_unfinishable_said(values_dropped),
+                 "the unfinishable check held a plan a value's release finishes")
+
         def retires_from_the_tree(root: str) -> Decision:
             got = _store_real(root)
             for one in (got["question"] or {"options": []})["options"]:
@@ -3406,6 +3439,14 @@ def self_test() -> int:
                  and yielded_by_hand["offered_item"] == "65"
                  and "yields only where" in str(yielded_by_hand["offered_unchecked"]),
                  repr([held_by_hand["offered_item"], yielded_by_hand["offered_unchecked"]]))
+        suite.ok("the plan's item offered back as the only candidate, held by a yielding label, is "
+                 "one answer, so taking an item the person names stays listed",
+                 _holds_yielding_once(question_for(_plan("then #65"), ["65"], None, _gate,
+                                                   yielding=["hands-on"])))
+        suite.ok("a question offering two answers to claim, where one item is held, is caught",
+                 not _holds_yielding_once(question_for(_plan("then #65"), ["65", "78"], None,
+                                                       _gate)),
+                 "the yielding check held two answers")
         suite.ok("the candidate offered is the first the readiness list admits, each one passed "
                  "over named with what stopped it", _holds_gated(_gated_question))
         suite.ok("a candidate offered ungated, or unread by the gate, says it was not gated",
