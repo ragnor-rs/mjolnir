@@ -296,6 +296,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load.py", "resume"],
             "timeout": 10,
             "statusMessage": "Reading what this resumed window states about itself"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/window.py", "hook"],
+            "timeout": 10,
+            "statusMessage": "Reading whether this project states a window threshold"
           }
         ]
       }

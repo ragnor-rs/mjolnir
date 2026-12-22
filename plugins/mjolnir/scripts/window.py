@@ -3,11 +3,13 @@
 
 The rule is `schema.md § 11 -> The window a session spends, read while it fills`: the key, its
 absent case, the reading and what is said past the threshold. This script is its carrier, run on
-`PostToolUse` and on `Stop`:
+`PostToolUse`, on `Stop` and on `SessionStart`:
 
-    hook    a hook payload on stdin: read the transcript it names, and past the threshold tell the
-            session that a save is owed at the compaction boundary (§ 23) and tell the person to
-            run `/compact` or open a new session -- once per crossing
+    hook    a hook payload on stdin. After a tool call and at a stop: read the transcript it names,
+            and past the threshold tell the session that a save is owed at the compaction boundary
+            (§ 23) and tell the person to run `/compact` or open a new session -- once per crossing.
+            As a session opens: where the project neither states a threshold nor declines one, tell
+            both that no window is read here and how to answer it -- once per session
 
 ⛔ **No size is written below.** The threshold is the project's `context.window.save_at`, read
 through the shared reader; the self-test reddens on any numeric literal of four digits or more
@@ -55,6 +57,8 @@ CARRIER_CLASS = "guard"
 CITATION = "schema § 11 → The window a session spends, read while it fills"
 KEY = "context.window.save_at"
 EVENTS = ("PostToolUse", "Stop")
+# Where a project that decided no threshold is told so, no reading being taken there.
+OPENING = "SessionStart"
 # The model a harness writes on a record that is no request, carrying zero usage.
 SYNTHETIC = "<synthetic>"
 # What the window a request was sent with is the sum of.
@@ -227,6 +231,48 @@ def window_answer(payload: Block, *,
         "the session has saved, run /compact or open a new session.")
 
 
+def undecided_in(cwd: str | None) -> bool:
+    """Whether the project at `cwd` neither states a threshold nor declines one.
+
+    ⛔ The shared reader's own answer (`Config.undecided`). An unconfigured project and a
+    configuration that does not resolve answer no: the first has not adopted the key, and the
+    second is said by the reading events in the reader's own sentence.
+    """
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+    loaded, _stop = reader.read_or_why(reader.hook_root(cwd))
+    return loaded is not None and KEY in loaded.undecided()
+
+
+def opening_answer(payload: Block) -> Block:
+    """The answer as a session opens: once per session, where nobody decided the threshold."""
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+    if payload.get("hook_event_name") != OPENING or str(payload.get("agent_id") or "").strip():
+        return {}
+    cwd = payload.get("cwd")
+    if not undecided_in(cwd if isinstance(cwd, str) else None):
+        return {}
+    if not reader.said_once(str(payload.get("session_id") or ""), "window-undecided"):
+        return {}
+    declined = reader.declined_by(KEY)
+    return _answer(
+        OPENING,
+        f"This project states no window threshold (`{KEY}`), so nothing reads how full this "
+        f"session's window is and nobody is told when a save is owed. The setup role puts the "
+        f"question; `{declined}` declines it ({CITATION}).",
+        f"mjolnir: this project states no window threshold (`{KEY}`), so no session here is told "
+        f"to save as its window fills. Run mjolnir:setup to state one, or state "
+        f"`{declined}` to decline it and stop this message.")
+
+
+def answered(payload: Block) -> Block:
+    """The answer for one payload, by its event."""
+    if payload.get("hook_event_name") == OPENING:
+        return opening_answer(payload)
+    return window_answer(payload)
+
+
 def hook(stream: IO[str], answer: Callable[[Block], Block], out: IO[str] | None = None) -> int:
     """Answer one payload. ⛔ Fails open and says nothing: a session is never interrupted here."""
     out = out if out is not None else sys.stdout
@@ -246,7 +292,7 @@ def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         return self_test()
     if argv == ["hook"]:
-        return hook(sys.stdin, window_answer)
+        return hook(sys.stdin, answered)
     if len(argv) == 3 and argv[:2] == ["read", "--transcript"]:
         reading = read_transcript(argv[2])
         print(json.dumps(reading))
@@ -279,6 +325,23 @@ def _payload(event: str, transcript: str | None, session: str = "s") -> Block:
 
 def _stated(limit: int | None, stop: str = "") -> Callable[[str | None], tuple[int | None, str]]:
     return lambda _cwd: (limit, stop)
+
+
+def _a_project(window: Block) -> str:
+    """A configured project whose `context.window` is `window`, or states none where empty."""
+    import config as reader  # noqa: PLC0415
+
+    with open(Path(reader.EXAMPLES) / "none.yaml", encoding="utf-8") as handle:
+        document = reader.as_block(reader.as_value(reader._load_yaml(handle.read(), "none.yaml")))
+    context = reader.as_block(document["context"])
+    context.pop("window", None)
+    if window:
+        context["window"] = window
+    root = Path(tempfile.mkdtemp())
+    where = root / reader.CONFIG_PATH
+    where.parent.mkdir(parents=True)
+    where.write_text(reader._dump_yaml(document, sort_keys=False), encoding="utf-8")
+    return str(root)
 
 
 def _said(answer: Block) -> str:
@@ -321,13 +384,13 @@ def outside_the_suite(source: str) -> str:
 
 
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
-    """The hook file registers `window.py hook` on both events this reads."""
+    """The hook file registers `window.py hook` on every event this answers."""
     import config as reader  # noqa: PLC0415
 
     loaded: object = json.loads(text)
     registered = reader.as_block(reader.as_block(reader.as_value(loaded)).get("hooks"))
     problems: list[str] = []
-    for event in EVENTS:
+    for event in (*EVENTS, OPENING):
         calls = [reader.as_texts(arm.get("args"))
                  for entry in reader.as_blocks(registered.get(event))
                  for arm in reader.as_blocks(entry.get("hooks"))]
@@ -413,6 +476,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("a hook file with no `Stop` handler for this script is caught",
           check_the_carrier_still_calls_this(json.dumps(only_post)) != [])
 
+    unopened: dict[str, object] = {"hooks": {event: [entry] for event in EVENTS}}
+    check("and so is one with no `SessionStart` handler for it",
+          check_the_carrier_still_calls_this(json.dumps(unopened))
+          == ["no `SessionStart` handler calls `window.py hook`"],
+          repr(check_the_carrier_still_calls_this(json.dumps(unopened))))
+
     print("\nthe rule, held:")
     told = window_answer(_payload("PostToolUse", above, "a"), threshold=limit)
     said = _said(told)
@@ -481,8 +550,34 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("⛔ the script writes no size of its own, outside the suite", sizes_written(own) == [],
           repr(sizes_written(own)))
     problems = check_the_carrier_still_calls_this(CARRIER.read_text(encoding="utf-8"))
-    check("the hook file registers `window.py hook` on PostToolUse and on Stop", not problems,
+    check("the hook file registers `window.py hook` on every event it answers", not problems,
           "; ".join(problems))
+
+    print("\nas a session opens:")
+
+    def opened(at: str, session: str, event: str = OPENING) -> Block:
+        return answered({"hook_event_name": event, "session_id": session, "cwd": at,
+                         "source": "startup"})
+
+    unstated = _a_project({})
+    first = opened(unstated, "o1")
+    inner = first.get("hookSpecificOutput")
+    to_session = inner.get("additionalContext") if isinstance(inner, dict) else None
+    check("⛔ a project stating no threshold has the session and the person each told: the key, "
+          "what is not read, and how to decline",
+          all(KEY in str(one) and "context.window.absent_reason" in str(one)
+              for one in (to_session, first.get("systemMessage")))
+          and "nothing reads how full" in str(to_session), repr(first))
+    check("and not again in that session", opened(unstated, "o1") == {})
+    check("but again in the next one", opened(unstated, "o2") != {})
+    check("⛔ the same project with the key is told nothing",
+          opened(_a_project({"save_at": 1000}), "o3") == {})
+    check("⛔ and so is one that declined it",
+          opened(_a_project({"absent_reason": "a planted reason"}), "o4") == {})
+    check("a directory carrying no configuration is told nothing",
+          opened(tempfile.mkdtemp(), "o5") == {})
+    check("a tool call in a project stating no threshold is still answered with nothing",
+          opened(unstated, "o6", "PostToolUse") == {})
     out = io.StringIO()
     hook(io.StringIO(json.dumps(_payload("PostToolUse", above, "h"))), lambda payload:
          window_answer(payload, threshold=limit), out)

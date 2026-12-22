@@ -40,6 +40,15 @@ is the step's workload and never the person's: what is asked is counted in **dec
 nobody has addressed being one decision however many keys it carries, and a key this surface marks
 a default for being shown once among the defaults and not asked.
 
+⛔ **A key marked `# suggested` is asked although it is optional**, on a first setup and of a
+project configured before the key was marked. Every other optional key left out is shown among what
+is left unset and confirmed with it; this one's absence leaves something unread that nobody would
+notice, so confirming it in a group is not deciding it. The suggested value is put with the
+question, silence takes nothing, and an `absent_reason` in the key's block answers it for good.
+**The write refuses a configuration that leaves it undecided**, naming both keys, and the shared
+reader does not, so a configuration already written keeps every role running until it is written
+again.
+
 ⛔ **A proposed value is offered and never taken.** It is shown with where it came from and written
 only once the person hands the proposal back, which makes it their decision as much as an answer
 they typed. What this step may not do is the silent half — state a value no report names. The
@@ -51,7 +60,8 @@ does**, read from the directory this project sits in or from one the invocation 
 argument and never a key, by this section's own rule. Which sibling was read, and why, is reported.
 What it states about how it works is proposed; ⛔ **what it states that names something outside any
 repository — a board, a deploy target, a document — is offered with the question and never
-proposed**, the first property above arriving where a sibling's value is most plausible. A key it
+proposed**, the first property above arriving where a sibling's value is most plausible. So is
+what it answered for a `# suggested` key, which each project decides for itself. A key it
 leaves unset under a block it states is its own stated absence, proposed with the block and named.
 
 ⛔ **Every answer is held to the reader before the next question is put, and never first at the

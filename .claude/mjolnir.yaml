@@ -839,10 +839,10 @@ context:
     # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
     # save about once an hour; a session that dies before it stops is not read at all.
     max_age_minutes: 60
-  # The person's figure (2026-12-19, #788), against the session lengths measured in
-  # docs/configuration-surface.md → The threshold the window is read against.
+  # The person's figure (2026-12-22, #860), "Lower to 200,000", asked against the window sizes
+  # measured in docs/configuration-surface.md → The threshold the window is read against.
   window:
-    save_at: 400000
+    save_at: 200000
 
 ordering:
   # The command is the project's and the contract on its output is the surface's (§ 12): it prints
