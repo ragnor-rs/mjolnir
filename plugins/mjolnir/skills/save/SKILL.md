@@ -255,23 +255,44 @@ The form is the carrier's
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" form
 ```
 
-Write what comes back, as a block of those fields, into the directory step 1's
-`artifact_store.path` names — the one resolution of the store, the stated `dir` expanded or the
-default under the clone's common git directory, and never `dir` expanded by this role
+Write what comes back, as a block of those fields, into a draft file outside the tree, then
+hand the draft over with the file name the store keeps it under. The carrier holds it to the form
+and writes it into the store step 1's `artifact_store.path` names — the one resolution of the store,
+the stated `dir` expanded or the default under the clone's common git directory — so this role
+neither expands `dir` nor composes a path in the store
 ([`§ 11`](../../config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)).
-Where step 2's report says no store is carried, say so and write nothing. Where
-`artifact_store.path` is null the store did not resolve: write nothing, never `dir` expanded in its
-place, and the reply quotes the `unavailable` entry beginning *No save store resolves*. Then read
-it back:
+⛔ Never a direct write: from an item tree a write to the default store is outside the tree, which
+the harness may refuse.
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the artifact>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" keep --skills-root <skills-root> \
+  --file <the draft> --name <the file name> [--drop <an earlier artifact's file name>]…
+```
+
+The item keeps one artifact: an earlier one of this item's under another name is handed as
+`--drop`, and removed once this one is kept. What `keep` answers:
+
+- **Exit 0** ⇒ kept, at the path it prints as `kept`, which `check` below reads back.
+- **Exit 1 with `holds: false`** ⇒ the draft fails the form, and `problems` names each field that
+  is missing, empty or not the form's. Fix the draft and hand it to `keep` again; a field with
+  nothing to say carries the statement that there is nothing, never a blank.
+- **Exit 1 with `holds: true`** ⇒ the draft holds and a name carries a directory: hand it again
+  with bare file names.
+- **Exit 2** ⇒ nothing was kept. *No save store resolves* is a store that did not resolve; *could
+  not be written* is a write that failed; a message on standard error alone is a draft that could
+  not be read or a configuration that did not load. Never `dir` expanded in its place, and the
+  reply quotes which.
+- **Exit 3** ⇒ no store is carried: nothing is written, and the reply says so.
+
+Then read the kept file back:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" check --file <the path `keep` printed as kept>
 ```
 
 - **It holds** ⇒ what it printed back is exactly what a later pass will read.
-- **It does not hold** ⇒ the refusal names each field that is missing, empty or not the form's.
-  Fix the artifact and read it back again; a field with nothing to say carries the statement that
-  there is nothing, never a blank.
+- **It does not hold** ⇒ the store's file is not what `keep` held, which is no draft to fix in
+  place: fix the draft, hand it to `keep` again, and read it back again.
 - **It exits two** ⇒ the file could not be read at all, which is not the form refusing it: find the
   file rather than rewriting what it carries.
 

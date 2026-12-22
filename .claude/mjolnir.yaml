@@ -829,10 +829,9 @@ context:
     # keeps per-item working papers out of its history, so `committed` is false — and that is
     # what obliges the store to sit outside every tree, because `kind: worktree` with
     # `work_in_shared_checkout: never` means every item's work happens in a tree that is then
-    # removed. ⚠️ The temp-directory hazard § 11 states is accepted here knowingly, and § 24 is
-    # where the replay it rests on is stated: a file the session wrote whole replays from the
-    # transcript byte for byte, and one it only ever edited does not.
-    dir: "$TMPDIR/mjolnir/artifacts"
+    # removed. No `dir` is stated, so the store is § 11's default, `mjolnir/artifacts` under the
+    # clone's common git directory: outside every tree, reached from each of them, and kept
+    # across a reboot, which the temp directory this repository named before #850 was not.
     committed: false
     # The session's figure (2026-12-21, #841): the person left it to the session. A stop that
     # leaves work no save from the last hour covers is blocked once, so a long item is asked for a
@@ -918,8 +917,8 @@ environment:
   # than in a variable, which is why no token is named below and why writing one in would be the
   # false statement rather than the cautious one.
   #
-  # ⛔ Names only. Two paths every command needs, the temp root `day_log.destination.out_dir` and
-  # `context.artifacts.dir` are written under, and the two the harness substitutes into a carrier —
+  # ⛔ Names only. Two paths every command needs, the temp root `day_log.destination.out_dir` is
+  # written under, and the two the harness substitutes into a carrier —
   # the plugin's own location, and the per-user directory the reply hook keeps its
   # one-hand-back marker in.
   inherits: [PATH, HOME, TMPDIR, CLAUDE_PLUGIN_ROOT, CLAUDE_PLUGIN_DATA]

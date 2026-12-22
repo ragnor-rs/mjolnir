@@ -207,7 +207,10 @@ never overridden.
 ⛔ **One resolver answers the save store, `config.save_store`, and nothing expands `dir` on its
 own.** The stop that reads whether a save is owed and the compaction snapshot read it directly; the
 roles that write or read a save read it as the `artifact_store` entry `config.py --facets context`
-prints, its `path` beside whether the path was `stated`.
+prints, its `path` beside whether the path was `stated`. A role writes an artifact through
+`save.py keep`, which holds a draft to the form and writes it into that store under the file name
+it is handed: from an item tree the default store is outside the tree, where a harness may refuse
+a write the role makes itself.
 
 The reader stores `dir` as written and expands nothing. A value naming a shell variable is expanded
 by the role's own command, the shape `day_log.destination.out_dir`
