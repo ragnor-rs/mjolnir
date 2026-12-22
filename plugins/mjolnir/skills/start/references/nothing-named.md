@@ -23,7 +23,9 @@ takeable items most takeable first, one identifier per line.
 - **Read the ordering; never re-derive it** — not from tiers, relations or backlog position. A
   second derivation is a second answer to a question the project has already answered.
 - The first candidate in that order whose claim is free (step 4) is the item. A candidate whose
-  claim is taken is skipped and **named in the reply**.
+  claim is taken is skipped and **named in the reply**. A free one held for a figure its landed
+  change has to move is read by [`held-reading.md`](held-reading.md) first, and passed over where
+  too few sessions have run.
 - **Where the ordering is absent, say so and ask for an item by number.** § 12 makes that an
   answer rather than a stop, never a silent fallback to whatever the tracker listed first —
   [`§ 2`](../../../config/schema/05-s2-code-host.md#2-code-host)'s rule that absence of signal is
