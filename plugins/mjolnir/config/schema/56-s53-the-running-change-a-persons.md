@@ -121,6 +121,39 @@ its frame, in a group of its own after the steps, so the person opens the two si
 `none` the question is the one `decide` prints, its lines kept as printed, and the role adds the
 same pairs as a group of their own before its ask.
 
+### A value left to fill in, a value withheld, and a step run by another route
+
+This was measured on 2026-12-22 (#893). A finishing pass recorded three steps whose command was a
+chat command followed by `<the contact>`, having run them against real contacts, and the comment
+was posted that way. The person could not tell what to send. The role could not write the name
+either, since the project bars personal names from what it publishes. It had also run the steps by
+another route, and the command it handed over would have failed as written.
+
+⛔ **A command with a value left to fill in is refused.** `check` names the step and the
+placeholder, such as `<the contact>`. The role writes the real value, or withholds it as below. A
+shell redirection is no placeholder. Where a text reads both ways the refusal says how to write
+the redirection, and which forms are read is the carrier's.
+
+⛔ **A value the change may not carry is withheld, with the reason.** The step's `withheld` names
+the placeholder standing in its command, the real value and why. Every other field of the record
+writes the placeholder.
+
+- **The comment** shows the placeholder and says the value is withheld and why. It never carries
+  the value: one that would is refused, by step and placeholder, and never rewritten.
+- **The question** carries the whole command with the real value in it. ⛔ It is put to the person
+  in the session and written nowhere else.
+- **Nothing else published or committed carries it either**, the recorded answer to the check
+  included: where the person's words hold the value, the record writes the placeholder. The
+  carrier writes no file, and the run record, which holds the value, is kept outside every tree.
+
+The carrier finds the value as written, in any case or spacing, and in the encodings an address, a
+JSON text or markup gives it. A part of it or an inflected form is the role's to look for before
+the comment is posted.
+
+⛔ **A step run by another route than its command names that route**, in `ran_by`, and both the
+comment and the question say so. A step without `ran_by` states that it was run by the command the
+person is given.
+
 ### What the finishing role does with it
 
 In this order, before the check is put, at the change's head:
@@ -152,7 +185,8 @@ whose steps were not all exercised, and says which. It is never put as though ev
 - the change's address, by
   [§ The loop](03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host);
 - where the stack is running, at the tree's own addresses;
-- the steps to repeat;
+- the steps to repeat, each command whole, by
+  [the subsection above](#a-value-left-to-fill-in-a-value-withheld-and-a-step-run-by-another-route);
 - for a visual step, each page at its width beside the frame it is read against;
 - what the procedure's own run observed.
 
@@ -252,10 +286,12 @@ changes the wording of an answer and nothing that it holds.
 
 The carrier runs no step itself: which steps exercise a change is the role's reading of it. What the
 carrier holds is that the record is complete. That means a head that is the tree's, the project's
-steps present as stated, a write with its restoration, a step not run with its reason, and a
-visual step with its design pairs, each page at one of the tree's addresses, or its reason for
-none. Whether a change is visual is the role's reading, which no carrier can take: it holds the
-step the role marks `visual`.
+steps present as stated, a write with its restoration, a step not run with its reason, a visual
+step with its design pairs, each page at one of the tree's addresses, or its reason for none, and
+what is held about
+[a value left to fill in](#a-value-left-to-fill-in-a-value-withheld-and-a-step-run-by-another-route).
+Whether a change is visual is the role's reading, which no carrier can take: it holds the step the
+role marks `visual`.
 
 What was measured: the carrier's own suite only. No project states a target yet, and this
 repository has no deploy target to state.

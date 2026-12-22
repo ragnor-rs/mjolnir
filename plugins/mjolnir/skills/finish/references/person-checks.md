@@ -48,6 +48,12 @@
     [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#the-address-a-trees-stack-answers-on). Return what
     each write changed, and record the run in the form `form` prints. A step that cannot be run is
     recorded as not run, with why.
+  - ⛔ **Each command is recorded as the person will run it**, by
+    [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#a-value-left-to-fill-in-a-value-withheld-and-a-step-run-by-another-route).
+    A value the change may not carry goes under the step's `withheld`, and every other field
+    writes its placeholder. A step run by another route than its command names that route in
+    `ran_by`. The record holds the real value, so it is written in the session's scratch
+    directory, never in a tree.
   - ⛔ **A change read by eye against a design carries a `visual` step for each page and width a
     person reads**, by
     [`§ 53`](../../../config/schema/56-s53-the-running-change-a-persons.md#a-visual-change-and-the-design-it-is-read-against).
@@ -59,10 +65,11 @@
     with its lines as printed, and the same pairs are added as a group of their own before its ask.
   - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
   - **`check` holding** ⇒ post its `comment` on the change as printed, then put its `question` as
-    the check, as printed and never reworded. The comment's first line is the marker the merge
-    guard and step 8's precondition 6 read the run by, so a comment retyped without it is no
-    run. Where it reports steps not run, the question already names them, and it is put that
-    way. A check put with no carrier composing it is laid out by
+    the check, as printed and never reworded. ⛔ The question may carry a withheld value, so it is
+    put in the session alone and only the comment is posted. The comment's first line is the
+    marker the merge guard and step 8's precondition 6 read the run by, so a comment retyped
+    without it is no run. Where it reports steps not run, the question already names them, and it
+    is put that way. A check put with no carrier composing it is laid out by
     [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)'s
     grouping all the same: the change, what runs and how to reach it, what was observed, the ask.
 
@@ -72,6 +79,7 @@
   what they saw.** An answer arriving in conversation and living only in this reply is one the next
   pass cannot read ([`§ 11`](../../../config/schema/14-s11-session-context.md#a-role-boundary-is-a-window-boundary-and-the-artifact-is-what-crosses-it)),
   and § 13 asks for a record. Nothing is ticked on the strength of an answer that was not recorded.
+  Where the person's words hold a value the run withheld, the record writes its placeholder.
   It is recorded under the check's own name, with the verdict and the head it was put about:
 
   ```bash
