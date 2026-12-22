@@ -268,6 +268,12 @@ reading`, under the procedure's own tracker credential. A tracker that cannot
 read its comments back holds nothing, and the hold is refused rather than written where no role
 after the merge could read it.
 
+**A criterion only sessions run on the landed change can answer is held the same way**, with
+`--on sessions` in the target's place: a token item's after figure, by
+[§ 11](14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read). The starting
+role reads it, so the hold names that role, or says that this project maps none. It is admitted
+whatever targets the project states, and refused where one of them is itself named `sessions`.
+
 ⛔ **The item does not read as complete while a held criterion is unread**, which is said per
 tracker:
 
