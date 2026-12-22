@@ -37,9 +37,9 @@ prefixed, is retired and refused there. What remains path-shaped on this surface
 A fact that is only ever one project's reaches a role through that project's own command, script or
 hook, never through a key: a host, a service, a port, a credential, a container name, a resource
 limit. What this surface holds about such a thing is the shape a role needs and nothing of what the
-thing is — `exclusive_resources` ([§ 10](13-s10-branch-model.md#10-branch-model)) names what is held, how many may be held
-and what holds a place, while what happens on contention is the enforcing hook's by that section's
-own rule.
+thing is — `exclusive_resources` ([§ 10](13-s10-branch-model.md#10-branch-model)) names what is held, how many may be held, what holds a
+place and which command says whether there is room for one more, while what happens on contention is
+the enforcing hook's by that section's own rule.
 
 The toolkit's own text names none of it either, and that is held by a search. **A tool name and a
 manifest name may not appear in a carrier's text**, nor may any other value or stack token. Which

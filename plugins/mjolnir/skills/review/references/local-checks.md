@@ -64,17 +64,15 @@ editing the thing that declined it. What counts as done is the project's, stated
 and walked by the finishing role, so this role reports the verdicts it has and the answers it was
 given, and never what they add up to.
 
-⛔ **A local check needing an exclusive resource does not take a place it cannot have**
-([`§ 10`](../../../config/schema/13-s10-branch-model.md#exclusive-resources)) — it starts no second instance, reads no
-verdict off whatever already holds the place, and takes nothing down: what holds it may be another
-session's live work, or the shared checkout's own long-running work, which is a person's to release
-and not a session's. What happens on contention is the enforcing hook's to say —
-[`§ 7`](../../../config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it)
-states it, along with what the count is read as and what gives a place back, so where nothing
-enforces it the role waits and says so. A check that could not have the place is reported blocked
-rather than skipped, naming the holder. Waiting looks exactly like hanging, and over the cap a run
-slows what was already running and surfaces as a red nobody can attribute to a diff.
-A role that takes such a place names where it is released, including on the paths that reach
-no merge, and the reply says whether the place is free; asking the holder to release one is allowed
-and taking it is not. A teardown that stops every holder on the machine belongs between items, never
-inside one.
+⛔ **A local check needing an exclusive resource does not take a place it cannot have** ([`§ 10`](../../../config/schema/13-s10-branch-model.md#exclusive-resources)) —
+it starts no second instance, reads no verdict off whatever already holds the place, and takes
+nothing down: what holds it may be another session's live work, or the shared checkout's own
+long-running work, which is a person's to release and not a session's. What happens on contention is
+the enforcing hook's to say — [`§ 7`](../../../config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it) states it, along with what the count is read as and what
+gives a place back, so where nothing enforces it the role waits and says so. A check that could not
+have the place is reported blocked rather than skipped, naming the holder, or saying there was no
+room for one more. Waiting looks exactly like hanging, and over the cap a run slows what was already
+running and surfaces as a red nobody can attribute to a diff. A role that takes such a place names
+where it is released, including on the paths that reach no merge, and the reply says whether the
+place is free; asking the holder to release one is allowed and taking it is not. A teardown that
+stops every holder on the machine belongs between items, never inside one.

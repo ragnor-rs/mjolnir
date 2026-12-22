@@ -982,6 +982,8 @@ of the first two, and the split falls where the thing being described stops gene
 | what holds a place | yes | `subject`, which already existed |
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Four projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
+| whether there is room for one more | yes: it is the other half of whether a place is granted | `room`, a key. A count of holders cannot answer it, since what is left depends on what else runs |
+| how long a new holder is missing from that answer | yes: until then nobody else is admitted on it | `room_grace`, a key, a measurement of how long the resource takes to come up |
 | how long a lease counts | yes | `ttl`, a key |
 | whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
 | whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
@@ -998,6 +1000,10 @@ states what a guard does with them. The capacity rule measured on one project is
 leases too young to have registered one, capped at two* — so a facet with `cap` and `subject` and
 nothing else describes a lease nobody can take, there being no way to ask how many are held and no
 way to know which call is asking.
+
+**Room is one word and never a figure.** A key for what one holder needs would put a unit on the
+surface, and with it which resource runs out first. The project's command makes that comparison and
+answers `room` or `no room`; its figures reach a refusal as text nothing here reads.
 
 **Why the fail direction is procedure and not a per-guard setting.** Both directions have a failure
 that reads like success, and which of them is wrong is decided by the act rather than by the
