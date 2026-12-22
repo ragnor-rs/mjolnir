@@ -29,6 +29,15 @@ free-text answer (`typed_enters: named`)
   question tool, with the two options the refusal names — branch the earlier value now, by the
   release role's branch step, or go on with both on the default. The second is re-run as the same
   `take` with `--earlier-on-default`. ⛔ **That flag is never passed unasked.**
+- **Refused before any claim, a rules file over its ceiling** ⇒ every session carries that file
+  whole, and no item but its split is started —
+  [`§ 10 → A rules file over its ceiling`](../../../config/schema/13-s10-branch-model.md#a-rules-file-over-its-ceiling-and-the-start-it-stops)
+  states it. ⛔ Auto-picked or named alike, never go on to the next candidate: each is refused the
+  same. Look for an open item whose outcome is the split, and where there is none file one through
+  the filing role; then take it with the same `take` and `--rules-split`, and say in the reply which
+  item was set aside for it. Where the filing is refused because this session already holds or has
+  landed an item, say that the person types the request, or that a new session starts it. ⛔ Never
+  raise the ceiling to get past the refusal: that figure is the person's.
 - A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
   name:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" status --repo-root <code-root> --item <number>
