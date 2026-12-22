@@ -255,8 +255,8 @@ own list, and this file does not carry a second copy of it.
 whose condition holds: [`references/pre-merge.md`](references/pre-merge.md) always,
 [`references/squash-subject.md`](references/squash-subject.md) where the method is `squash`,
 [`references/branch-deletion.md`](references/branch-deletion.md) where the project states
-`delete_branch: procedure`, and [`references/merge-ask.md`](references/merge-ask.md) unless
-`merge.mode` is `auto_when_proven`. None needs another's answer, and reading one acts on nothing:
+`delete_branch: procedure`, and [`references/merge-ask.md`](references/merge-ask.md) where
+`merge.mode` is neither `auto_when_proven` nor `person_on_host`. None needs another's answer, and reading one acts on nothing:
 each pointer below says when its own applies, and is followed where this request missed it.
 
 ⛔ Read

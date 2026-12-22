@@ -23,9 +23,10 @@ What a figure is read over:
     a step      a request that calls a tool. It carries text where any of its text parts says
                 anything; the reply that ends a turn calls no tool, so it is no step
     a hand read a call that opens this toolkit's own text: a file read, or a shell reader such as
-                `cat`, naming a role's file, its references or a part of the surface. A copy inside
-                a work tree is the text under work and is not counted. Alone is a hand read whose
-                request made no other call, so the whole window was sent again for it
+                `cat`, naming a role's file, its references or a part of the surface under a
+                directory named `mjolnir`. A copy inside a work tree is the text under work and is
+                not counted, nor is a write. Alone is a hand read whose request made no other
+                call, so the whole window was sent again for it
     a role run  a role of this toolkit entered, by the session or typed by the person
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
@@ -52,6 +53,7 @@ import contextlib
 import io
 import json
 import os
+import posixpath
 import re
 import statistics
 import sys
@@ -94,11 +96,18 @@ TOOLS = frozenset((
     "TaskOutput", "TaskStop", "TaskUpdate", "TodoWrite", "ToolSearch", "WebFetch", "WebSearch",
     "Workflow", "Write"))
 MCP = "mcp"
-TOOLKIT_TEXT = re.compile(r"(?:^|/)(?:skills/[a-z-]+/(?:references\b|SKILL\.md)|config/schema/)")
+# The plugin's own directory, or one version of it in a harness's plugin cache: a project's own
+# skills and its own `config/schema/` stand under neither.
+TOOLKIT_TEXT = re.compile(r"/mjolnir/(?:[^/.][^/]*/)?"
+                          r"(?:skills/[a-z-]+/(?:references\b|SKILL\.md)|config/schema(?:/|$))")
 IN_A_TREE = re.compile(r"/worktrees/")
-SHELL_READER = re.compile(
-    r"(?:^|[;&|\n(]|\bdo\b|\bthen\b)\s*(?:cat|sed|head|tail|grep|rg|awk|nl|less)\s[^;&|\n]*")
-SHELL_MOVE = re.compile(r"(?:^|[;&|\n(])\s*cd\s+([^;&|\n]+)")
+# A move, or a reader with what it is given, in the order the command makes them.
+SHELL_STEP = re.compile(
+    r"(?:^|[;&|\n(]|\bdo\b|\bthen\b)\s*(?:cd\s+(?P<to>\"[^\"]*\"|'[^']*'|[^\s;&|)]+)"
+    r"|(?P<reader>cat|sed|head|tail|grep|rg|awk|nl|less)\s"
+    r"(?P<given>(?:\"[^\"]*\"|'[^']*'|[^;&|\n])*))")
+SHELL_OUTPUT = re.compile(r"[0-9]*>{1,2}\s*\S+")
+SED_IN_PLACE = re.compile(r"(?:^|\s)(?:-[a-zA-Z]*i|--in-place)")
 TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:[a-z-]+</command-name>")
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
@@ -175,18 +184,32 @@ def tool_name(name: str) -> str:
     return name if name in TOOLS else OTHER
 
 
-def reads_toolkit_text(name: str, given: dict[str, object]) -> bool:
-    """Whether one call opens this toolkit's own text by hand, outside a work tree.
+def _placed(word: str, where: str) -> str:
+    """A path as the call meant it: from the directory it stood in, unless it says its own root."""
+    plain = word.strip("'\"()")
+    return plain if plain.startswith("~") else posixpath.normpath(posixpath.join("/", where, plain))
+
+
+def _shell_reads(command: str, where: str) -> list[str]:
+    """Every word a shell command hands to a reader, placed; what it writes to is left out."""
+    named: list[str] = []
+    for step in SHELL_STEP.finditer(command):
+        if step["to"]:
+            where = _placed(step["to"], where)
+        elif step["reader"] != "sed" or not SED_IN_PLACE.search(step["given"]):
+            named += [_placed(word, where) for word in SHELL_OUTPUT.sub(" ", step["given"]).split()]
+    return named
+
+
+def reads_toolkit_text(name: str, given: dict[str, object], where: str = "") -> bool:
+    """Whether one call made in `where` opens this toolkit's own text, outside a work tree.
 
     ⚠️ Lexical over a shell command: a reader whose path is held in a variable is not seen.
     """
     if name == "Read":
-        named = [str(given.get("file_path") or "")]
+        named = [_placed(str(given.get("file_path") or ""), where)]
     elif name == "Bash":
-        command = str(given.get("command") or "")
-        readers = [str(each.group(0)) for each in SHELL_READER.finditer(command)]
-        moved = [str(each.group(1)) for each in SHELL_MOVE.finditer(command)] if readers else []
-        named = [word.strip("'\"") for part in (*readers, *moved) for word in part.split()]
+        named = _shell_reads(str(given.get("command") or ""), where)
     else:
         return False
     return any(TOOLKIT_TEXT.search(one) and not IN_A_TREE.search(one) for one in named)
@@ -241,6 +264,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
     found = Transcript(path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED, path)
     requests: dict[str, Request] = {}
     calls: dict[str, str] = {}
+    stood: dict[str, str] = {}
     kept: list[dict[str, object]] = []
     typed = 0
     try:
@@ -275,6 +299,9 @@ def read_one(path: Path, until: datetime) -> Transcript:
                 kept.append(pairs)
                 typed += _typed_role(record)
                 if window.is_request(record):
+                    here = where if isinstance(where, str) else ""
+                    for part in _parts(record):
+                        stood.setdefault(str(part.get("id")), here)
                     found.unread = _take(record, requests, calls)
                     if typed and not found.unread:
                         found.role_runs.extend([list(requests)[-1]] * typed)
@@ -294,7 +321,8 @@ def read_one(path: Path, until: datetime) -> Transcript:
                      for call in made if call.error is not None]
     in_request = Counter(calls.values())
     found.hand_reads = [calls.get(call.tool_use_id, "") for call in made
-                        if reads_toolkit_text(call.name, call.arguments)]
+                        if reads_toolkit_text(call.name, call.arguments,
+                                              stood.get(call.tool_use_id, ""))]
     found.alone = [one for one in found.hand_reads if in_request[one] == 1]
     found.role_runs += [calls.get(call.tool_use_id, "") for call in made if call.name == "Skill"
                         and str(call.arguments.get("skill") or "").startswith("mjolnir:")]
@@ -780,13 +808,31 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _asked("r6", 100, 5, _call("r7", "Read", file_path=tree)),
         _asked("r7", 100, 6, _call("r8", "Bash", command=f"git diff -- {where}/a.md")),
         _asked("r8", 100, 7, _call("r9", "Skill", skill="other:start")),
-        _asked("r9", 100, 8, _call("r10", "Bash", command="grep x config/schema/03-the-loop.md"))]
+        _asked("r9", 100, 8, _call("r10", "Bash", command=(
+            "cd /p/mjolnir; grep x config/schema/03-the-loop.md")))]
     held.write(_named(1), *asked)
     got = _printed(_ran(held.command())[1])
     check("⛔ five hand reads, four alone, over two role runs: not a tree's copy, a diff or another "
           "plugin's role", got["toolkit_text"] == {
               "hand_reads": 5, "alone": 4, "role_runs": 2, "hand_reads_per_role_run": 2.5,
               "alone_per_role_run": 2}, repr(got["toolkit_text"]))
+    in_tree = "/w/.claude/worktrees/items/9"
+    part = "plugins/mjolnir/config/schema/03-the-loop.md"
+    for what, name, given, where_from, counted in (
+            ("the plugin cache's copy", "Read",
+             "/c/mjolnir/mjolnir/0.2.0/skills/start/SKILL.md", "", True),
+            ("a relative path from the checkout", "Bash", f"cat {part}", "/w/mjolnir", True),
+            ("a project's own skill", "Read", "/w/app/.claude/skills/deploy/SKILL.md", "", False),
+            ("a project's own schema", "Read", "/w/app/config/schema/tables.rb", "", False),
+            ("a move into a tree", "Bash", f"cd {in_tree} && cat {part}", "/w/mjolnir", False),
+            ("a relative path from a tree", "Bash", f"cat {part}", in_tree, False),
+            ("a search for either of two words", "Bash", f"grep 'a\\|b' {base}/SKILL.md", "", True),
+            ("an edit in place", "Bash", f"sed -i s/a/b/ {base}/SKILL.md", "", False),
+            ("a file written", "Bash", f"cat > {base}/SKILL.md", "", False),
+            ("a read written elsewhere", "Bash", f"cat {base}/SKILL.md > /tmp/x", "", True)):
+        key = "file_path" if name == "Read" else "command"
+        check(f"{what} is {'a hand read' if counted else 'no hand read'}",
+              reads_toolkit_text(name, {key: given}, where_from) is counted, given)
     held.write(_named(2), *asked, _asked("n1", 100, 30, _call(
         "n1", "Read", file_path=f"{where}/a.md")))
     got = reader.as_block(_printed(_ran(held.command())[1])["toolkit_text"])

@@ -1451,33 +1451,50 @@ continued between 2026-12-19 17:30 UTC and 2026-12-22 16:13 UTC: 78 sessions of 
 of adopting project A, 28 of B and 16 of C. A hand read is a file read, or a shell reader such as
 `cat` or `sed`, naming a toolkit file outside an item's tree. *Alone* is a read that was the only
 call of its request, so the whole window was carried again for it. Each cell is reads, then the
-sessions that read the file of those that ran its role.
+sessions that read the file of those that ran its role. The rows are every role reference read
+twelve times or more in one project, and `practices.md`, whose cause has since gone.
 
 | reference | here | alone here | A | B | C | cause | outcome |
 |---|---|---|---|---|---|---|---|
-| finish `open-the-change.md` | 36, 29 of 30 | 17 | 8, 6 of 17 | 16, 16 of 17 | 5, 4 of 6 | needed on every first pass, and only there | kept, read with step 1's command |
-| finish `first-pass-reply.md` | 29, 27 of 30 | 21 | 12, 11 of 17 | 18, 17 of 17 | 5, 4 of 6 | needed on every first pass | in the body |
-| review `diff.md` | 32, 28 of 29 | 22 | 19, 12 of 15 | 16, 16 of 17 | 6, 5 of 5 | its condition does not select | kept, read with step 1's command |
+| finish `open-the-change.md` | 21, 19 of 30 | 9 | 10, 7 of 17 | 16, 16 of 17 | 5, 4 of 6 | needed on every first pass, and only there | kept, read with step 1's command |
+| finish `first-pass-reply.md` | 16, 16 of 30 | 12 | 12, 11 of 17 | 18, 17 of 17 | 5, 4 of 6 | needed on every first pass | in the body |
+| review `diff.md` | 16, 15 of 29 | 9 | 16, 11 of 15 | 16, 16 of 17 | 6, 5 of 5 | its condition does not select | kept, read with step 1's command |
 | start `nothing-named.md` | 30, 30 of 40 | 8 | 12, 9 of 21 | 19, 19 of 19 | 6, 6 of 6 | the condition selects, and held in every session that read it | kept, read with step 1's command |
-| start `claim-refused.md` | 26, 23 of 40 | 19 | 8, 7 of 21 | 9, 9 of 19 | 3, 3 of 6 | an item the role picks is asked the pre-filter, so its condition holds without a refusal | kept, read with step 1's command |
-| start `grouping-base.md` | 32, 32 of 40 | 19 | 11, 10 of 21 | none | 4, 4 of 6 | needed for every item of a project planning in groupings | in the body |
-| finish `merge-ask.md` | 26, 24 of 30 | 8 | 16, 10 of 17 | 15, 15 of 17 | 3, 3 of 6 | needed on every pass that asks for the merge | kept, read with the other references of step 8 |
-| finish `type-check.md` | 19, 19 of 30 | 9 | none | 12, 12 of 17 | none | needed on every pass past step 6, where the project states the check | kept, read with step 6's call |
-| implement `practices.md` | 20, 18 of 33 | 7 | 6, 6 of 19 | 8, 8 of 17 | 2, 2 of 5 | until the planner landed the session ran the practices step itself | kept as it was |
+| start `claim-refused.md` | 23, 22 of 40 | 17 | 8, 7 of 21 | 9, 9 of 19 | 3, 3 of 6 | an item the role picks is asked the pre-filter, so its condition holds without a refusal | kept, read with step 1's command |
+| start `grouping-base.md` | 31, 31 of 40 | 19 | 11, 10 of 21 | none | 4, 4 of 6 | needed for every item of a project planning in groupings | in the body |
+| finish `merge-ask.md` | 10, 10 of 30 | 5 | 16, 10 of 17 | 15, 15 of 17 | 3, 3 of 6 | needed on every pass that asks for the merge | kept, read with the other references of step 8 |
+| finish `type-check.md` | 8, 8 of 30 | 3 | none | 12, 12 of 17 | none | needed on every pass past step 6, where the project states the check | kept, read with step 6's call |
+| finish `pre-merge.md` | 8, 8 of 30 | 2 | 13, 10 of 17 | 10, 10 of 17 | 2, 2 of 6 | needed on every pass that reaches the merge | kept, read with the other references of step 8 |
+| finish `squash-subject.md` | 8, 8 of 30 | 1 | 12, 10 of 17 | 11, 11 of 17 | 3, 3 of 6 | needed on every merge of a project that squashes | kept, read with the other references of step 8 |
+| finish `landing-artifact.md` | 12, 10 of 30 | 9 | 9, 6 of 17 | 4, 4 of 17 | 1, 1 of 6 | the condition selects: a pass that read the merge back | kept as it was |
+| finish `person-checks.md` | none | 0 | 12, 7 of 17 | none | 8, 4 of 6 | the condition selects: a project whose done list has a check a person answers | kept as it was |
+| finish `published-ref.md` | none | 0 | 6, 5 of 17 | 13, 13 of 17 | 3, 3 of 6 | the condition selects: a project where the host deletes the branch, or nobody does | kept as it was |
+| implement `ledger.md` | 1, 0 of 33 | 0 | 19, 10 of 19 | none | none | the condition selects: a project keeping a criteria ledger | kept as it was |
+| review `ledger-readings.md` | none | 0 | 18, 12 of 15 | none | none | the condition selects: an item with a ledger kept | kept as it was |
+| review `fix-and-push.md` | 6, 5 of 29 | 4 | 3, 2 of 15 | 12, 12 of 17 | 2, 2 of 5 | the condition selects: a pass with something to fix | kept as it was |
+| save `plan.md` | 12, 11 of 32 | 5 | 12, 10 of 23 | 6, 5 of 16 | 8, 6 of 7 | the condition selects: a plan for the next session in play | kept as it was |
+| start `assignee-map.md` | 14, 12 of 40 | 3 | 9, 9 of 21 | none | 7, 6 of 6 | the condition selects: a project carrying a role-to-person map | kept as it was |
+| start `built.md` | 2, 1 of 40 | 0 | 15, 11 of 21 | 1, 1 of 19 | 1, 1 of 6 | the condition selects: a project running the built check at the start | kept as it was |
+| implement `practices.md` | 7, 6 of 33 | 4 | 5, 5 of 19 | 8, 8 of 17 | 2, 2 of 5 | until the planner landed the session ran the practices step itself | kept as it was |
 
 - The body of a role is not the place for all of it. A compaction puts back only the first 5,000
   tokens of an invoked skill, and a second invocation with other arguments appends the body whole
   again <https://code.claude.com/docs/en/skills>. So a long reference stays a file, and each of the
   four bodies says near its top to read it again after a compaction.
-- Reads made twice were few. Of the 26 reads of `claim-refused.md` here two repeated one in the
-  same window and one followed a compaction, and no file of the table repeated more than six times.
-- The surface's parts are read by hand mostly while they are being edited: 218 reads here, and 28 in
-  the 88 sessions of the three adopting projects. No citation was narrowed for that. The rule on
-  reading a citation now hands a session the reader's whole command.
+- Sessions here also read a tree's copy of the same files, where the relative path of a file
+  resolves to the item's tree: 18 times `open-the-change.md`, 19 `diff.md` and 17 `merge-ask.md`.
+  Those are left out, because a read made while editing the file looks the same.
+- Reads made twice were few. Of the 23 reads of `claim-refused.md` here one followed a compaction
+  and none repeated one in the same window. No file the change moved or grouped repeated more than
+  four times in a project; `ledger.md` did nine times in A, six of them after a compaction. A row
+  whose reads exceed its sessions by more holds reads by a session that did not run the role.
+- The surface's parts are seldom read by hand outside a tree: 25 reads here, and 28 in the 88
+  sessions of the three adopting projects. No citation was narrowed for that. The rule on reading a
+  citation now hands a session the reader's whole command.
 
-The change was then compared with the text before it in headless runs that could write nothing, five
-of each version for each role, on one model at one effort, counting to the point where the role
-would first write or dispatch:
+The change was then compared with the text before it in headless runs that could write nothing,
+five of each version for each role, on one model at one effort, counting to the point where the
+role would first write or dispatch:
 
 | role | hand reads a run, before and after | requests a run, before and after |
 |---|---|---|
@@ -1489,21 +1506,21 @@ would first write or dispatch:
   joins its reads, so these runs do not show what the change does to the reads made alone in long
   sessions. That is read off sessions after the landing.
 - A first wording asked for the reference beside the command *as two calls*. The first request then
-  held those two and nothing else, and the rules file the harness had saved for the session, read in
-  11 of 15 runs before, was read in 4 of 15. The text now names that file in the same request, and
-  15 of 15 runs read it.
+  held those two and nothing else, and the rules file the harness had saved for the session, read
+  in 11 of 15 runs before, was read in 4 of 15. The text now names that file in the same request,
+  and 15 of 15 runs read it.
 - What these runs cannot show: a pass that merges, a compaction, or an adopting project.
 
 `session_figures.py read` prints the figure real sessions are judged on, `toolkit_text`. It counts
-calls rather than files, over sessions begun in the range, so its numbers are not the first table's.
-Before the change, over the same range:
+calls rather than files, over sessions begun in the range, so its numbers are not the first
+table's. Before the change, over the same range:
 
 | project | sessions | role runs | hand reads a role run | alone a role run |
 |---|---|---|---|---|
-| here | 75 | 197 | 3.18 | 2.3 |
-| A | 41 | 116 | 2.1 | 1.36 |
-| B | 28 | 100 | 2.09 | 1.15 |
-| C | 16 | 48 | 1.73 | 1.25 |
+| here | 75 | 197 | 1.48 | 0.93 |
+| A | 41 | 116 | 1.76 | 1.23 |
+| B | 28 | 100 | 1.93 | 1.0 |
+| C | 16 | 48 | 1.52 | 1.06 |
 
 ### What a compaction leaves behind, and what it does not take
 

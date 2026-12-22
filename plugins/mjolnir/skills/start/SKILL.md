@@ -102,7 +102,7 @@ grouping value rather than an item: the set it runs as is there.
 states the cases and the question, cited and not restated.
 
 ⛔ Read [`references/nothing-named.md`](references/nothing-named.md) when nothing is named on the
-invocation.
+invocation, and step 1 did not read it or the window was compacted since.
 
 What the tracker can tell you about the item is the port's:
 
@@ -262,7 +262,8 @@ The success line names the branch the claim was cut from, and the reply carries 
   mid-task.
 - ⛔ Read [`references/claim-refused.md`](references/claim-refused.md) when the take is refused,
   when a pre-filter is asked before it, or when the reply needs the branch name before the claim
-  exists: what each refusal means for an auto-picked item and a named one is there.
+  exists, and step 1 did not read it or the window was compacted since: what each refusal means for
+  an auto-picked item and a named one is there.
 
 **The assignee is written beside the claim and is not part of it.** ⛔ **The same command writes
 it, through `assign`, once the claim is taken** — this role composes no write of its own, so no
