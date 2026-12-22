@@ -331,3 +331,10 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+
+issue 879: the start's plan question folds *Take an item the person names* where two items are
+offered, and says so
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
