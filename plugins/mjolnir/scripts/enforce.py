@@ -904,11 +904,13 @@ def _with_terms(entry: Block, lease: Block) -> Block:
     ⛔ Written by the project that took it, so that no other project's settings end it
     or leave it out of the count.
     """
+    if entry.get("room") is not None:
+        # What tells a holder that was asked about from one that was not (`_promised`).
+        lease = {**lease, "room": True}
     if not _sharing(entry):
         return lease
     return {**_signed(entry, lease), "stated": {
-        **{key: entry.get(key) for key in ("grace", "probe_reaches", "background_end")},
-        "room": entry.get("room") is not None,
+        key: entry.get(key) for key in ("grace", "probe_reaches", "background_end")
     }}
 
 
@@ -1692,6 +1694,10 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         # from the same tree takes no second place. ⛔ No path comes back, because
         # this call did not write the lease and must not give back a place a
         # sibling session is holding.
+        if queued and entry.get("room") is not None:
+            # ⛔ Out of line too: under `room` anyone in line keeps every later call off,
+            # and this session has its place.
+            _ticket_path(entry, store, session).unlink(missing_ok=True)
         return None, True, standing, cap
 
     store.mkdir(parents=True, exist_ok=True)
@@ -1780,20 +1786,18 @@ def _reservations(store: Path, resource: Value, asked: float) -> Held:
 
 
 def _promised(entry: Block, store: Path, asked: float) -> Held:
-    """The reservations, and beside them the holders of a project that asks about no room.
+    """The reservations, and beside them the holders nobody asked about room for.
 
-    ⛔ Such a project reserves nothing, so on a shared resource its lease stands in for the
-    reservation, for this entry's own `room_grace`: the use it is about to make is as unseen.
+    ⛔ A configuration that states no `room` reserves nothing, be it another project's on a
+    shared resource or another tree's of this one. Its lease stands in for the reservation,
+    for this entry's own `room_grace`: the use it is about to make is as unseen.
     """
     kept = _reservations(store, _resource(entry), asked)
-    if not _sharing(entry):
-        return kept
     grace = _whole(entry.get("room_grace"), 1)
     for path, lease in live_leases(store, asked):
         taken = _number(lease.get("taken"))
         if (lease.get("resource") == _resource(entry) and not lease.get("handed")
-                and lease.get("project_id") != _whose(entry)
-                and not as_block(lease.get("stated")).get("room") and taken + grace >= asked):
+                and not lease.get("room") and taken + grace >= asked):
             kept.append((path, {**lease, "admitted": taken, "until": taken + grace}))
     return kept
 
@@ -1947,6 +1951,14 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     if counted is not None and handed is None and standing >= _cap(entry, store, at):
         return RoomTake([], False, standing, "", [], False)
 
+    def spent() -> bool:
+        """Whether another call of this session took the place a wait held for it.
+
+        One that is gone ran out, and costs its session no turn.
+        """
+        still = _read_lease(waited) if waited is not None else None
+        return still is not None and not still.get("handed")
+
     def refused(lacks: str, place: Path | None, written: Path | None = None) -> RoomTake:
         # ⛔ Only a place this call wrote is left out. The one a wait held is this call's to
         # give back while it is still handed, and another call of the tree may have taken it.
@@ -1954,10 +1966,12 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
             # Another call of this tree took its place while this one was asked about, and
             # what the answer now counts is that call's use.
             return RoomTake([], True, standing, "", [], True)
-        if place is not None:
+        # ⛔ A place another call took is that call's, and the session's turn went with it.
+        back = place is not None and (written is not None or not spent())
+        if back:
             _give_back(entry, store, place, session, arrived, clock())
         now_held, _all, _sum = occupancy(entry, live_leases(store, clock()), counted, clock())
-        if waited is not None:
+        if back and waited is not None:
             lacks += "; the place a wait held for this session is given back, and the session " \
                      "is in line again where it stood"
         return RoomTake([], False, now_held, lacks, [], False)
@@ -1971,7 +1985,7 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
         place, taken, standing, _capped = take(entry, store, key, session, command, background,
                                             counted, clock(), call)
         if not taken:
-            if waited is not None:
+            if waited is not None and not spent():
                 # The place a wait held ran out while the room was asked about.
                 _give_back(entry, store, waited, session, arrived, clock())
             return RoomTake([], False, standing, "", [], False)
@@ -2003,8 +2017,8 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     if counted is None:
         # `take` leaves the line where it admits, and it was not called.
         _ticket_path(entry, store, session).unlink(missing_ok=True)
-        if waited is None:
-            undo.append(lambda: _give_back(entry, store, None, session, arrived, clock()))
+    if waited is None and (counted is None or handed is not None):
+        undo.append(lambda: _give_back(entry, store, None, session, arrived, clock()))
     notes: list[str] = []
     if read.unsaid:
         notes.append(f"{name}: whether there is room was not established ({read.unsaid})"
@@ -2015,7 +2029,8 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     else:
         reserved = kept
         undo.append(lambda: reserved.unlink(missing_ok=True))
-    return RoomTake(undo, True, standing, "", notes, counted is not None or handed is not None)
+    return RoomTake(undo, True, standing, "", notes,
+                    counted is not None or _holds_a_place(entry, store, key, clock()))
 
 
 def release(store: Path, session: str, scope: str, command: str, now: float) -> list[Block]:
@@ -9204,6 +9219,61 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("of two calls of one tree together, the later answer refuses neither",
               not denied(asks(where, machine, session="one", cwd=str(one_tree), entries=in_trees))
               and machine.asked() == 2 and len(live_leases(where, 1000.0)) == 1)
+
+        where, clock = fresh("room-own-turn"), _Clock()
+        waits(where, _Machine("no room\n"), "one", clock, subject="tree")
+        waits(where, _Machine("no room\n"), "two", clock, subject="tree")
+        waits(where, _Machine(), "one", clock, subject="tree")
+        full_thing_too = [lined_tree, _a_resource(name="a-full-thing", cap=1,
+                                                  probe="a-count-command")]
+        check("a tree's place taken by its other session and refused for another resource",
+              denied(asks(where, _Machine(held=1), session="two", now=clock.at,
+                          entries=full_thing_too)))
+        order = [t.get("session") for _p, t in live_tickets(where, "a-held-thing", clock.at)]
+        check("leaves that session in line", order == ["two"], repr(order))
+        check("and taken for good, leaves nobody in it",
+              not denied(asks(where, _Machine(), session="two", now=clock.at,
+                              entries=[lined_tree]))
+              and live_tickets(where, "a-held-thing", clock.at) == [])
+        waits(where, _Machine(), "three", clock, subject="tree")
+        _in_line(lined_tree, where, "three", None, clock.at)
+        asks(where, _Machine(), session="three", now=clock.at, entries=[lined_tree])
+        check("nor does a call answered from its tree's place stay in line",
+              live_tickets(where, "a-held-thing", clock.at) == [])
+
+        def named(where: Path, asked: ShellRun, what: str, moment: float,
+                  **stated_too: Value) -> Block:
+            return capacity_guard(_a_config([{**room_line, **stated_too}]),
+                                  f"a-claiming-command {what}", "one", ".", False, now=moment,
+                                  store=where, probe=asked)
+
+        for label, prints, cap in (("no room is left", ["room\n", "no room\n"], 2),
+                                   ("the cap is full", ["room\n"], 1)):
+            where, clock = fresh(f"room-two-calls-{cap}"), _Clock()
+            waits(where, _Machine(), "one", clock, cap=cap)
+            beside: list[Block] = []
+            machine = _Machine([*prints])
+
+            def takes_it(where: Path = where, machine: _Machine = machine, cap: int = cap,
+                         moment: float = clock.at, beside: list[Block] = beside) -> None:
+                beside.append(named(where, machine, "y", moment, cap=cap))
+
+            machine.inside = takes_it
+            answered = named(where, machine, "x", clock.at, cap=cap)
+            check(f"a handed place the session's other call took is that call's, where {label}",
+                  not denied(beside[0]) and denied(answered)
+                  and "given back" not in reason(answered)
+                  and [one.get("command") for _p, one in live_leases(where, clock.at)]
+                  == ["a-claiming-command y"]
+                  and live_tickets(where, "a-held-thing", clock.at) == [],
+                  f"{reason(answered)} {live_leases(where, clock.at)!r}")
+
+        where = fresh("room-key-added")
+        asks(where, _Machine(), entries=[_a_resource(probe="a-count-command")])
+        answered = asks(where, _Machine(), session="another", now=1010.0)
+        check("a holder of a tree whose configuration states no `room` yet keeps its room too",
+              denied(answered) and "kept for a holder admitted 10s ago" in reason(answered),
+              reason(answered))
 
         out.append("")
         out.append("Room on a resource several projects share is one room, asked about by each:")

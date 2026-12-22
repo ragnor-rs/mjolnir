@@ -768,6 +768,12 @@ The commands one call runs share one budget inside the guard's own time limit, a
 left is not run and is reported as not established. A command stopped at its limit is ended with
 everything it started. A resource stating no `room` runs no such command and keeps no such record.
 
+A configuration that states no `room` may take a place where another states one: another project's on
+a shared resource, or a tree's cut before the key was added. Its call is admitted on the cap and
+keeps no room, so to a call that is asked about, its lease keeps the room for that call's
+`room_grace`. ⚠️ That ends with the lease, so what such a call started and left growing is not kept
+for.
+
 ⛔ **The leases are counted per repository and never per tree**, so `subject: tree` queues two
 trees of one repository against each other from the moment one of them takes a place, rather than
 from the moment the probe sees it. The store is keyed by the repository's common git directory,
@@ -880,10 +886,7 @@ resource, over every project's leases rather than one repository's.
   reported as that project's own holders, with the number of other projects' leases added to it,
   and never as what the resource holds.
 - **`room` is each project's own command over one room.** A project runs the command it states and no
-  other's, and the room it is admitted on is kept from every project, for its own `room_grace`. A
-  project stating no `room` is admitted on the cap and keeps no room, so to one that does, its lease
-  keeps the room for the asking project's `room_grace`. ⚠️ That ends with the lease, so what such a
-  call started and left growing is not kept for.
+  other's, and the room it is admitted on is kept from every project, for its own `room_grace`.
 - **One line.** Everyone in line ahead counts against a call, whether or not the calling project
   states a wait of its own. Each wait keeps its own project's bound.
 - ⛔ **Projects that disagree are told, with both projects and both values.** Each reading leaves
