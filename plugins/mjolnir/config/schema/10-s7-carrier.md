@@ -625,6 +625,22 @@ here and asks the host nothing more. The merge ask's carrier,
 reads the same runs through the same reading, so a body edited after the runs were last read is
 caught before the ask is put.
 
+### A rules file's split that lost text holds the merge
+
+A change that takes a rules file back within its ceiling, or whose claim was taken with
+`--rules-split`, does not merge until every unit of text the rules files held at the base's tip is
+found again where a session is handed it or told to read it. What is compared and where a unit
+counts is
+[§ 38](41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back)'s.
+⛔ It is read after the body-reading gates and before the merge record, on every route above, and
+`qa.py ask --change` reads it before the ask is put. The refusal lists each unit missing or standing
+where nothing reaches it.
+
+A change touching no rules file, on a branch claimed as no split, is asked nothing and reaches no
+network, an unreadable rules file at the base included. ⛔ Past that, a head, a base or a file the
+comparison needs that could not be read refuses, as every reading here does. The mark of the claim
+is the clone's own, so a change merged from another clone is read by its content alone.
+
 ### A merge put to the person at the prompt, and the record it leaves
 
 A project states whether a merge no recorded approval covers is refused or put to the person through

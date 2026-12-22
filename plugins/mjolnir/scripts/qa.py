@@ -81,6 +81,7 @@ import check_body_sections as body_grammar  # noqa: E402 -- § 20's reading of a
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import executed  # noqa: E402 -- § 16's grammar, never a second one
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
+import rules_files  # noqa: E402 -- the split reading the suite stands in for
 
 CITATION = "§ 48"
 FORMAT = 1
@@ -2173,12 +2174,24 @@ def self_test() -> int:
             argv = ["--skills-root", made, "ask", "--item", "70", "--root", repo,
                     "--body", gate_body, "--head", head, "--change", a_change]
             printed = io.StringIO()
-            with contextlib.redirect_stdout(printed), \
-                    contextlib.redirect_stderr(io.StringIO()):
-                try:
-                    exited = main(argv, host=host)
-                except SystemExit as stopped:
-                    exited = stopped.code if isinstance(stopped.code, int) else 2
+            # This project's change is the stand-in host's alone, with no commit of it in the
+            # clone, so § 38's reading of a rules file's split is stood in for: `rules_files.py`
+            # and `enforce.py` hold it over real commits.
+            read_split = rules_files.landing_reason
+
+            def no_split(_root: str, _base: str, _head: str, _config: reader.Config) -> list[str]:
+                return []
+
+            setattr(rules_files, "landing_reason", no_split)
+            try:
+                with contextlib.redirect_stdout(printed), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    try:
+                        exited = main(argv, host=host)
+                    except SystemExit as stopped:
+                        exited = stopped.code if isinstance(stopped.code, int) else 2
+            finally:
+                setattr(rules_files, "landing_reason", read_split)
             return exited, printed.getvalue()
 
         edited_gate = gate_project("opened, edited, synchronize")
