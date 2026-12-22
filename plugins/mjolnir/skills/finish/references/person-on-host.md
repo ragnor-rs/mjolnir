@@ -12,7 +12,10 @@ states the rule. What this role does under it:
   reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
   policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
   every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
-  with the change open.
+  with the change open. ⛔ No guard stands at a merge made on the host, so where the change edits a
+  rules file `rules_files.py check`, as
+  [`open-the-change.md`](open-the-change.md) runs it, is run again before the change is named as
+  waiting, and its exit 1 or 2 is a stop.
 - **Entered again on the change, the change's state is read first**, with step 8's read-back. A
   change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
   releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,

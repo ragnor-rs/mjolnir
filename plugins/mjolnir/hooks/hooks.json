@@ -41,7 +41,7 @@
             "type": "command",
             "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "guard"],
-            "timeout": 40,
+            "timeout": 60,
             "statusMessage": "Reading the record this act is refused without"
           },
           {
@@ -296,6 +296,13 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load.py", "resume"],
             "timeout": 10,
             "statusMessage": "Reading what this resumed window states about itself"
+          },
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/rules_files.py", "hook"],
+            "timeout": 30,
+            "statusMessage": "Reading the size of each rules file every session is handed"
           }
         ]
       }

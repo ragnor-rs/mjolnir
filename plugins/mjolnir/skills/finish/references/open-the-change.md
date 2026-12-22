@@ -111,6 +111,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/held.py" hold --item <the item> \
   --criterion "<the criterion, as the item words it>" --on "<the target it is read on>" […]
 ```
 
+**A token item's after figure is held in the same call, with `--on sessions`**, by
+[`§ 11`](../../../config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read):
+an item whose outcome is that sessions spend fewer tokens or write less, whether or not its text
+says so. Where its criterion carries no before figure, take one first with
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/session_figures.py" read --root <the project's checkout>
+--since <time> --until <now>`, and hold the criterion with that figure, its range and its session
+and request counts in the text.
+
 Exit 4 is held with no role reading it, which the merge ask says; exit 1 and 2 are a stop naming
 what it printed. An item with none holds nothing, and this step writes nothing.
 
@@ -171,6 +179,21 @@ by kind and position; the body is rewritten in general terms.
 A refusal names the kind and the position and never the value, so the refusal is quotable in the
 reply. What replaces it is the fact without the value — a run report naming the variable, never its
 contents.
+
+**A change that edits a rules file is read for lost text first**, off the commits just pushed. A
+change that is no split passes at once and says so:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rules_files.py" check --root <work-root> \
+  --base <the branch the claim was cut from> --skills-root <skills-root>
+```
+
+⛔ Exit 1 or 2 is a stop: a unit of text missing or unreached, or a reading that did not answer.
+The merge is refused on the same reading, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#a-rules-files-split-that-lost-text-holds-the-merge),
+so it is fixed here, by
+[`rules-split.md`](../../implement/references/rules-split.md). The lines naming a moved document go
+in the body, for the reviewer to read whether each says when to read it.
 
 ⛔ **The change is opened through `open_change.py`, and never by a create typed here.** It carries
 the base, the head, the title and the body, and nothing else, by

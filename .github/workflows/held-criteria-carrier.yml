@@ -1,15 +1,16 @@
 name: Held criteria carrier
 
-# The carrier that holds a criterion only a deploy target can answer past the merge. What a gate can
-# hold about it is every arm that needs no tracker of anybody's: that a hold is written once and
-# read back unread, that a reading counts only from the author of the hold it answers, that the last
+# The carrier that holds a criterion past the merge: one only a deploy target can answer, or a
+# figure only sessions run on the landed change give. What a gate can hold about it is every arm
+# that needs no tracker of anybody's: that each kind is read by its own role, that a hold is
+# written once and read back unread, that a reading counts only from the author of the hold it answers, that the last
 # passing reading closes the item where open/closed is the only record and moves nothing where a
 # status is kept, that the closing reference is withheld while a criterion is unread, and that a
 # plan line moved under another heading or left unticked reads as a plan not run.
 #
 # ⚠️ The tracker is a double, built per run. What stays unheld is stated rather than assumed away:
-# which criteria only a deploy target answers is a reading of the item, and the finishing role's to
-# make by § 41, so nothing here classifies one.
+# which criteria are answered only after the merge is a reading of the item, and the finishing
+# role's to make by § 41, so nothing here classifies one.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

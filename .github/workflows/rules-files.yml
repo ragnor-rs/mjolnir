@@ -1,0 +1,50 @@
+name: Rules files
+
+# The size of each rules file a session is handed whole, read at a session's start and before a
+# claim, and the split that brings one back under its ceiling. What a gate can hold about it is
+# every arm that needs no session of anybody's: a file over the ceiling named and one within it
+# silent, an unreadable file said unread, an import counted, a split passing with every unit of
+# text in place, and a dropped sentence, a changed word, a row without its header, a unit standing
+# once where it stood twice, a file nothing reaches and one the harness would cut each held.
+#
+# ⚠️ The trees and the remote are the suite's own, planted per run. What stays unheld is stated
+# rather than assumed away: whether a line says when to read a document is a reviewer's reading.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: the suite reads the configuration examples and scratch repositories.
+permissions: {}
+
+jobs:
+  rules-files:
+    name: Rules files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each rules file and each split, and assert what is said and held
+        run: python3 plugins/mjolnir/scripts/rules_files.py --self-test

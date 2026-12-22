@@ -73,6 +73,34 @@ def _unread(why: str) -> Reading:
     return {"tokens": None, "why": why}
 
 
+def is_request(record: Block) -> bool:
+    """Whether a transcript record is one of a real request's, carrying its usage.
+
+    ⛔ A synthetic record carries zero and is no request. One request is written as several such
+    records, each repeating its usage, so a reader that totals groups them by the message's id.
+    """
+    import config as reader  # noqa: PLC0415 -- the path is set at import time
+
+    message = reader.as_block(record.get("message"))
+    return (record.get("type") == "assistant" and message.get("model") != SYNTHETIC
+            and "usage" in message)
+
+
+def window_of(usage: Block) -> int | str:
+    """The window a request was sent with, or the name of the part that is no token count.
+
+    ⛔ The part is named and its value is not: a caller that prints nothing a transcript holds
+    can say why it stopped.
+    """
+    total = 0
+    for part in USAGE_PARTS:
+        value = usage.get(part)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            return part
+        total += value
+    return total
+
+
 def read_transcript(path: str | None) -> Reading:
     """The latest real request's window in the transcript at `path`.
 
@@ -100,11 +128,9 @@ def read_transcript(path: str | None) -> Reading:
                     torn = number
                     continue
                 record = reader.as_block(reader.as_value(loaded))
-                message = reader.as_block(record.get("message"))
-                if record.get("type") != "assistant" or message.get("model") == SYNTHETIC:
-                    continue
-                if "usage" in message:
-                    latest, found, torn = message.get("usage"), True, 0
+                if is_request(record):
+                    latest = reader.as_block(record.get("message")).get("usage")
+                    found, torn = True, 0
     except (OSError, UnicodeDecodeError) as error:
         return _unread(f"the transcript at {path} could not be read ({type(error).__name__})")
     if torn:
@@ -115,12 +141,9 @@ def read_transcript(path: str | None) -> Reading:
     if not isinstance(latest, dict):
         return _unread(f"the latest request's usage is {latest!r}, not an object")
     usage = reader.as_block(latest)
-    total = 0
-    for part in USAGE_PARTS:
-        value = usage.get(part)
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            return _unread(f"the latest request's `{part}` is {value!r}, not a token count")
-        total += value
+    total = window_of(usage)
+    if isinstance(total, str):
+        return _unread(f"the latest request's `{total}` is {usage.get(total)!r}, not a token count")
     return {"tokens": total, "why": None}
 
 
@@ -445,6 +468,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           read_transcript(no_usage)["tokens"] is None
           and read_transcript(part_missing)["tokens"] is None,
           repr((read_transcript(no_usage), read_transcript(part_missing))))
+    check("⛔ a part that is no token count is named without its value",
+          window_of({"input_tokens": "many"}) == "input_tokens"
+          and window_of({"input_tokens": 1, "cache_read_input_tokens": 2,
+                         "cache_creation_input_tokens": 3}) == 6)
     check("a line after the latest request that does not parse makes the reading unread",
           read_transcript(torn_last)["tokens"] is None, repr(read_transcript(torn_last)))
     check("and one before it is superseded by it",

@@ -285,6 +285,9 @@ each criterion tied to the tests that exercise it.
 
 A project stating `none`, the default, opens no ledger here, and the reply mentions none.
 
+⛔ Read [`references/rules-split.md`](references/rules-split.md) when the claim was taken with
+`--rules-split`, or the work moves text out of a rules file that is over its ceiling.
+
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)).
 A stale line is replaced, not annotated beside its replacement, and what this pass did goes in the

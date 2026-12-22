@@ -1372,6 +1372,13 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+A reading of that kind over a project's sessions is taken with
+`plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
+grew, tool-result sizes and the share of steps carrying text, each beside its session and request
+counts.
+[`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
+states what such a figure is for.
+
 The age past which a save artifact no longer covers a tree's work passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
 branch checked out there and the age of every artifact in the store are each read at the moment a
@@ -1399,6 +1406,22 @@ states one
 with the number in the configuration and the check carrying none. It was measured as needed on
 2026-12-15, when the surface was 1,098,017 bytes (about 275k tokens) and seven SKILL.md bodies
 were past 500 lines.
+
+A rules file passes it at two moments (#857): its size is read from the checkout when a session
+opens and from the base's tip when an item is started, so
+[`schema § 38 → A rules file over its ceiling`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back)
+states `rules_files.ceiling` and `rules_files.on_demand`. Both are in characters, the unit the
+harness states its limit in, and both are defaulted, so a configuration written before them is held.
+The harness's limit follows the model's window, and its documentation, read on 2026-12-22, gives
+40,000 characters a file on a 200K window and 150,000 on a 1M one.
+<https://code.claude.com/docs/en/memory>
+
+The two defaults take different figures because their errors cost differently. A ceiling set too low
+stops every start in a project whose harness says nothing, so its default is the higher figure. An
+on-demand limit set too high passes a file the harness then cuts, which loses instructions, and one
+set too low only asks for two files in place of one, so its default is the lower figure. What that
+leaves is a project on the smaller window stating nothing: no payload carries the window, so a
+session's start says that the lower limit exists and names the key.
 
 ### What a resumed session is actually handed
 
