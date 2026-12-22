@@ -106,8 +106,8 @@ anything is said about it.
   ([`§ 38`](../../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back));
   what is read here is what it cannot: whether each line naming a moved document says *when* to
   read it, so that a session meeting that condition would open it, whether a moved list kept the
-  sentence that introduces it, and whether a section every session needs was moved out. The lines are
-  the ones `rules_files.py check` prints.
+  sentence that introduces it, and whether a section every session needs was moved out. The lines
+  are the ones `rules_files.py check` prints.
 - **A design that brings back an option the person rejected**, where a
   [§ 47 deeper round](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)
   ran for the item. The record is read back, and a step of the implementation plan or a change

@@ -303,10 +303,10 @@ project's recommendation, and no change is refused for a size above either, so a
 force an instruction out of a document. The exception is
 [a rules file over `rules_files.ceiling`](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back),
 which refuses no change for its size either: it stops the next start until the text has moved, and
-the split is held to losing none of it. Measured: under a refusing budget, one change trimmed eleven skill
-bodies to their target, and two critic readings found 29 instructions the trim had dropped or put
-behind a condition that missed a case, while the check that compared marker sentences passed
-throughout. A size and an instruction are not traded: where a document cannot reach its target
+the split is held to losing none of it. Measured: under a refusing budget, one change trimmed
+eleven skill bodies to their target, and two critic readings found 29 instructions the trim had
+dropped or put behind a condition that missed a case, while the check that compared marker
+sentences passed throughout. A size and an instruction are not traded: where a document cannot reach its target
 without losing a rule, a stop, a condition or a qualifier, it stays above the target. The person's
 ruling is recorded at
 [ruling 92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
@@ -435,11 +435,13 @@ or removes such a file:
 | a sentence of prose | its words, runs of whitespace flattened, so a re-wrapped line is the same sentence |
 | a list item | its words, continuation lines included, its marker and indentation dropped |
 | a table row | its cells with the header row of its table, so a row moved without its header is missing |
-| a fenced block | its lines exactly, a common indentation removed |
+| a fenced or an indented code block | its lines exactly, a common indentation removed |
+| an HTML comment | its words, apart from the text around it: the harness strips it, so a rule moved into one is missing, and a line naming a document inside one reaches nobody |
 | a heading | its words, at any level, so a section may become a document's title |
-| a relative link inside any of these | its label and the file and heading it resolves to, so its target may be rewritten for the new directory and nothing else |
+| a relative link inside any of these | its label and the file and the heading or hand-written anchor it resolves to, so its target may be rewritten for the new directory and nothing else |
 
-Units are counted: one that stood twice and stands once is missing once. Text the change adds never
+Units are counted: one that stood twice and stands once is missing once, and a copy another document
+already held, renamed or moved by the change included, is no moved text. Text the change adds never
 fails. A changed word is a missing unit, which is how a dropped qualifier is caught, and each
 missing unit is printed whole with the file and the section it stood in. The base's tip and not the
 commit the change was cut from, since text the base gained meanwhile would otherwise be dropped
@@ -458,7 +460,9 @@ A rules file with no `paths` and a new `@` import are neither: every session sti
 whole.
 
 **Two things make a change a split, and the content is read first.** A change that takes a rules
-file from over the ceiling to within it is one however its item was claimed. A change claimed with
+file from over the ceiling to within it is one however its item was claimed. The file was over
+where the change was cut as well as at the base's tip, so a change cut before the base passed the
+ceiling is none. A change claimed with
 `--rules-split` is one whatever it did, and also ends with no rules file over. Either is held
 before the merge ask and at every route to the merge, by
 [§ 7](10-s7-carrier.md#a-rules-files-split-that-lost-text-holds-the-merge). Every other change is

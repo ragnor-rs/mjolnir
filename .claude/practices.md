@@ -332,22 +332,9 @@ never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
-## A move of documentation is checked by counting every sentence, row and code line at both ends
-
-issue 857: a rules file's split is compared as counted units of all its text against the base's tip,
-since a duplicate dropped to one copy is the known hole
-
-Looked up at: https://github.com/y011d4/herdr-yoicks/pull/264
-
 ## A freeze over a limit names the class of change it still admits, and ends when the value recovers
 
 issue 857: a start refused over a rules file's ceiling names the split, taken with its own flag, and
 the next start after it lands is admitted
 
 Looked up at: https://sre.google/workbook/error-budget-policy/
-
-## A size refusal names the shrinking remedy alone, never a raise of the limit beside it
-
-issue 857: the refused start offers the split and leaves the ceiling to the person
-
-Looked up at: https://github.com/eltmon/overdeck/issues/3308

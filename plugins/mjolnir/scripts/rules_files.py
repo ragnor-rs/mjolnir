@@ -102,8 +102,8 @@ def _sharing(seconds: float) -> Iterator[None]:
         _ENDS.pop()
 
 
-def _git(root: str | Path, *args: str,
-         timeout: float = GIT_SECONDS) -> subprocess.CompletedProcess[bytes]:
+def _git(root: str | Path, *args: str, timeout: float = GIT_SECONDS,
+         given: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
     """One git call at the root. A call past its bound is unread, never an empty answer."""
     if _ENDS:
         timeout = min(timeout, _ENDS[-1] - time.monotonic())
@@ -111,7 +111,7 @@ def _git(root: str | Path, *args: str,
             raise documents.Unreadable(f"the reads did not end within {LANDING_BUDGET} s")
     try:
         return subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                              timeout=timeout, check=False)
+                              input=given, timeout=timeout, check=False)
     except subprocess.TimeoutExpired as late:
         raise documents.Unreadable(
             f"`git {args[0]}` did not answer within {timeout:.0f} s") from late
@@ -165,6 +165,30 @@ class Tree:
         if shown.returncode != 0:
             raise OSError(_said(shown.stderr))
         return shown.stdout
+
+    def fill(self, paths: Iterable[str]) -> None:
+        """Read many files of a revision through one process, so a repository's size is no cost
+        in processes. What this leaves unread is read, or found unreadable, one by one."""
+        wanted = [path for path in paths if path not in self._text and "\n" not in path
+                  and self.modes.get(path) in ("100644", "100755")]
+        if self.revision is None or not wanted:
+            return
+        asked = "".join(f"{self.revision}:./{path}\n" for path in wanted)
+        answer = _git(self.root, "cat-file", "--batch",
+                      given=asked.encode("utf-8", errors="surrogateescape")).stdout
+        at = 0
+        for path in wanted:
+            end = answer.find(b"\n", at)
+            facts = answer[at:end].split(b" ") if end >= 0 else []
+            if len(facts) != 3 or facts[1] != b"blob":  # noqa: PLR2004 -- name, type and size
+                return
+            size = int(facts[2])
+            raw = answer[end + 1:end + 1 + size]
+            at = end + 1 + size + 1
+            try:
+                self._text[path] = raw.decode("utf-8").replace("\r\n", "\n")
+            except UnicodeDecodeError as error:
+                self._text[path] = error
 
     def real(self, path: str) -> str:
         """The file a tracked symlink names, one step, or the path itself."""
@@ -253,9 +277,11 @@ def _whole(tree: Tree, path: str) -> tuple[int, tuple[str, ...]]:
 
 def is_rules_file(tree: Tree, path: str, globs: Iterable[str]) -> bool:
     """Whether the harness loads this file whole into every session."""
+    # ⛔ The globs first: at a revision each read is a process, and most files are no rules file.
+    if not documents.governed(path, globs):
+        return False
     text = tree.read(path)
-    return (documents.governed(path, globs)
-            and not (isinstance(text, str) and documents._on_a_match(text)))
+    return not (isinstance(text, str) and documents._on_a_match(text))
 
 
 def measure(tree: Tree, globs: Iterable[str]) -> list[Size]:
@@ -324,10 +350,29 @@ def _outside(root: str, tree: Tree, settings: Settings) -> list[str]:
     """Each rules file over the ceiling, or unread, that no change to this repository can split:
     one the index does not hold, and one in a directory above the root."""
     said: list[str] = []
-    for entry in documents._parent_rules(root, 1, tree.paths):
-        path, characters = str(entry.get("file")), entry.get("tokens")
+    found = [(str(entry.get("file")), entry.get("tokens"), entry.get("unread"))
+             for entry in documents._parent_rules(root, 1, tree.paths)]
+    # ⛔ Ignored files too, which the harness loads like any other.
+    listed = _git(root, "ls-files", "--others", "-z", "--",
+                  *(f":(glob){one}" for one in settings.globs))
+    if listed.returncode != 0:
+        raise documents.Unreadable(f"the untracked rules files could not be listed: "
+                                   f"{_said(listed.stderr)}")
+    named = {path for path, _size, _why in found}
+    for one in listed.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
+        at = os.path.join(os.path.abspath(root), one)
+        if not one or at in named:
+            continue
+        try:
+            text = Path(at).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            found.append((at, None, str(error)))
+            continue
+        if not documents._on_a_match(text):
+            found.append((at, len(text), None))
+    for path, characters, unread in found:
         if characters is None:
-            said.append(f"`{path}` went unread ({entry.get('unread')}); it is outside the index, "
+            said.append(f"`{path}` went unread ({unread}); it is outside the index, "
                         "so it stops no start.")
         elif isinstance(characters, int) and characters > settings.ceiling:
             said.append(f"`{path}` holds {characters} characters, over the ceiling of "
@@ -487,6 +532,30 @@ IMPORTED = re.compile(documents.CODE_SPAN.pattern + "|" + documents.IMPORT.patte
 AN_IMPORT = re.compile(r"^\s*(?:[-+*]\s+)?@\S+\s*$")
 
 
+COMMENTED = re.compile(documents.CODE_SPAN.pattern + r"|(?P<comment><!--.*?-->)", re.S)
+# How far a line is indented past what holds it for a renderer to show it as code.
+CODE_INDENT = 4
+
+
+def _uncommented(text: str) -> tuple[str, list[str]]:
+    """The text with each HTML comment outside code blanked, and those comments.
+
+    ⛔ The harness strips a comment before a session is handed the file, so a line naming a
+    document inside one tells nobody, and a rule put inside one is lost.
+    """
+    inside, _open = documents.fences(text)
+    said: list[str] = []
+
+    def blanked(match: re.Match[str]) -> str:
+        whole = documents._group(match, 0)
+        if _span(match, "comment") is None or text.count("\n", 0, match.start()) + 1 in inside:
+            return whole
+        said.append(whole)
+        return re.sub(r"[^\n]", " ", whole)
+
+    return COMMENTED.sub(blanked, text), said
+
+
 def _span(match: re.Match[str], group: str) -> str | None:
     caught: str | None = match.group(group)
     return caught
@@ -553,7 +622,8 @@ class Reading:
             if anchor == fragment.lower():
                 found = documents.HEADING.match(lines[start])
                 return documents.slug(documents._group(found, 2) if found else lines[start])
-        return None
+        # An anchor written by hand moves with its text as a heading does.
+        return f"an anchor {fragment}" if fragment in documents.anchors(text) else None
 
     def _normal(self, text: str) -> str:
         """The text with each link target and each import written as what it reaches."""
@@ -597,17 +667,25 @@ class Reading:
         for row in body:
             self._add("table row", row, header)
 
-    def _fence(self, info: str, lines: list[str]) -> None:
+    def _block(self, kind: str, lines: list[str], opening: str = "", closing: str = "") -> None:
+        """Code, line by line exactly, a common indentation removed."""
         indents = [len(line) - len(line.lstrip()) for line in lines if line.strip()]
         cut = min(indents, default=0)
-        self._add("fenced block", "\n".join([f"```{info.strip()}",
-                                            *(line[cut:].rstrip("\n") for line in lines), "```"]))
+        self._add(kind, "\n".join([*([opening] if opening else []),
+                                   *(line[cut:].rstrip("\n") for line in lines),
+                                   *([closing] if closing else [])]))
+
+    def _fence(self, info: str, lines: list[str]) -> None:
+        self._block("fenced block", lines, f"```{info.strip()}", "```")
 
     def _read(self) -> None:  # noqa: PLR0912, PLR0915 -- one arm per block a document is made of
         front, body = documents.split_front(self.text)
         for line in front.splitlines():
             if line.strip() and line.strip() != "---":
                 self._add("frontmatter line", documents.flat(line))
+        body, comments = _uncommented(body)
+        for comment in comments:
+            self._add("HTML comment", documents.flat(comment))
         lines = body.splitlines()
         inside, _open = documents.fences(body)
         titles = {start: level for start, level, _anchor in documents.headings(body)}
@@ -625,8 +703,23 @@ class Reading:
                 held.clear()
 
         at = 0
+        # Where the text of the list item that is open starts; 0 outside a list.
+        within = 0
         while at < len(lines):
             line = lines[at]
+            indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
+            if line.strip() and not (item or table or prose):
+                within = min(within, indent)
+                if indent >= within + CODE_INDENT:
+                    end = at
+                    while end < len(lines) and (not lines[end].strip() or len(
+                            lines[end].expandtabs(4)) - len(lines[end].expandtabs(4).lstrip())
+                            >= within + CODE_INDENT):
+                        end += 1
+                    shown = "\n".join(lines[at:end]).rstrip().expandtabs(4).splitlines()
+                    self._block("indented block", shown)
+                    at = end
+                    continue
             opened = documents.FENCE.match(line)
             if opened and at + 1 not in inside:
                 flush()
@@ -666,6 +759,8 @@ class Reading:
                 flush()
             elif ITEM.match(line):
                 flush()
+                marked = ITEM.match(line.expandtabs(4))
+                within = marked.end() if marked else 0
                 item.append(ITEM.sub("", line, count=1))
             elif item:
                 item.append(line)
@@ -701,7 +796,13 @@ def loaded_whole(tree: Tree, globs: Iterable[str]) -> dict[str, str]:
     for path in rules:
         found[tree.real(path)] = "rules"
     for path in rules:
-        for one in _whole(tree, path)[1][1:]:
+        try:
+            imported = _whole(tree, path)[1][1:]
+        except documents.Unreadable:
+            # ⛔ Still a rules file, its imports unknown. `measure` says it is unread, and a
+            # comparison that needs its text raises there: a change over other files goes on.
+            continue
+        for one in imported:
             found.setdefault(tree.real(one), "import")
     return found
 
@@ -750,7 +851,8 @@ def naming_lines(tree: Tree, path: str, whole: Iterable[str]) -> list[str]:
     said: list[str] = []
     for source in sorted(whole):
         text = tree.read(source)
-        for number, line in enumerate(text.splitlines() if isinstance(text, str) else (), 1):
+        shown = _uncommented(text)[0] if isinstance(text, str) else ""
+        for number, line in enumerate(shown.splitlines(), 1):
             reached = {posixpath.normpath(posixpath.join(posixpath.dirname(source),
                                                          target.partition("#")[0]))
                        for _line, target in documents.links(line)}
@@ -804,14 +906,15 @@ def compare(base: Tree, head: Tree, settings: Settings, *,
     """
     verdict = Verdict()
     was, now = loaded_whole(base, settings.globs), loaded_whole(head, settings.globs)
-    compared = [path for path in sorted(was)
-                if path not in now or base.read(path) != head.read(path)]
+    changed = _changed(base, head)
+    compared = [path for path in sorted(was) if path not in now or path in changed]
     verdict.compared = compared
     if not compared:
         return verdict
-    changed = _changed(base, head)
     candidates = sorted({*(path for path in compared if path in head.modes),
                          *(head.real(path) for path in changed if path in head.modes)})
+    head.fill(candidates)
+    base.fill(changed)
     moved = frozenset({*was, *now, *candidates})
 
     needed: Counter[Unit] = Counter()
@@ -821,6 +924,16 @@ def compare(base: Tree, head: Tree, settings: Settings, *,
         needed.update(place.counts)
         for unit, section in place.section.items():
             sections.setdefault(unit, f"{path}, under \"{section}\"")
+
+    # ⛔ What the other documents of the change gave up: text one of them held, renamed or moved
+    # to another, is no copy of what a rules file lost.
+    given_up: Counter[Unit] = Counter()
+    for path in changed:
+        if path in compared or path in was or not isinstance(base.read(path), str):
+            continue
+        kept = (read_units(head, path, moved).counts
+                if isinstance(head.read(path), str) else Counter[Unit]())
+        given_up.update(read_units(base, path, moved).counts - kept)
 
     found: Counter[Unit] = Counter()
     elsewhere: dict[Unit, list[str]] = {}
@@ -833,6 +946,9 @@ def compare(base: Tree, head: Tree, settings: Settings, *,
         if path not in compared and path in base.modes and isinstance(base.read(path), str):
             # ⛔ Only what the change put there: text a document already held is no moved copy.
             gained = gained - read_units(base, path, moved).counts
+        if path not in compared:
+            held_before = gained & given_up
+            gained, given_up = gained - held_before, given_up - held_before
         in_place = path in compared and path in now and (now[path] == "rules"
                                                          or was[path] == "import")
         why = "" if in_place else unreached(head, path, now, settings.globs)
@@ -844,7 +960,7 @@ def compare(base: Tree, head: Tree, settings: Settings, *,
         for unit in gained if why else ():
             elsewhere.setdefault(unit, []).append(f"{path}: {why}")
         if not in_place and not why and (scoped_rule(head, path) or nested_rules(path)):
-            size = _whole(head, path)[0]
+            size = len(str(head.read(path)))
             if size > settings.on_demand:
                 verdict.held.append(
                     f"`{path}` holds {size} characters, over the {settings.on_demand} a file "
@@ -901,7 +1017,13 @@ def held_reasons(base: Tree, head: Tree, settings: Settings, marked: bool,
     unread = [size for size in now.values() if size.characters is None]
     if unread and (marked or any(size.over(settings.ceiling) for size in was.values())):
         raise documents.Unreadable("; ".join(unread_line(size) for size in unread))
+    # ⛔ Over where the change was cut, too: a file the base took over the ceiling since is
+    # brought back by nothing this change did, and the merge keeps what the base gained.
+    then = was if cut_from is None else {
+        size.path: size for size in measure(cut_from, settings.globs)}
     shrunk = [path for path, size in was.items() if size.over(settings.ceiling)
+              and path in then and (then[path].characters is None
+                                    or then[path].over(settings.ceiling))
               and not (path in now and now[path].over(settings.ceiling))]
     if not shrunk and not marked:
         return Verdict()
@@ -950,11 +1072,12 @@ def fetch(root: str | Path, remote: str, what: str) -> None:
 
 def _touches_none(root: str | Path, base: str, head: str, settings: Settings) -> bool:
     """Whether a change edits no file the base hands every session whole, and adds no rules file."""
-    before = Tree(root, base)
+    before, after = Tree(root, base), Tree(root, head)
     whole = loaded_whole(before, settings.globs)
-    changed = _changed(before, Tree(root, head))
+    changed = _changed(before, after)
     links = {path for path, mode in before.modes.items() if mode == "120000"}
-    return not any(path in whole or documents.governed(path, settings.globs)
+    return not any(path in whole
+                   or path in after.modes and is_rules_file(after, path, settings.globs)
                    or path in links and before.real(path) in whole for path in changed)
 
 
@@ -1013,6 +1136,7 @@ def dangling(base: Tree, head: Tree, compared: Iterable[str]) -> list[str]:
     """Each link into a heading a rules file no longer carries, for the split to point anew."""
     files = set(compared)
     said: list[str] = []
+    head.fill(path for path in head.paths if path.endswith(documents.MARKDOWN))
     for path in head.paths:
         if not path.endswith(documents.MARKDOWN):
             continue
@@ -1035,6 +1159,7 @@ def dangling(base: Tree, head: Tree, compared: Iterable[str]) -> list[str]:
 def readers(head: Tree, compared: Iterable[str]) -> list[str]:
     """Each other tracked file whose text names a rules file: a script may parse one."""
     said: list[str] = []
+    head.fill(head.paths)
     for path in compared:
         name = posixpath.basename(path)
         for other in head.paths:
@@ -1588,6 +1713,13 @@ def _landing_cases(check: Check, where: str) -> None:
     ordinary = project.commit({"src/a.py": "a = 2\n"}, "ordinary")
     check("⛔ a change touching no rules file is held to nothing over a file past its ceiling, "
           "and fetches nothing", read(ordinary) == [] and fetches == [], repr(fetches))
+    scoped: dict[str, str | None] = {
+        ".claude/rules/style.md": "---\npaths: [src/**]\n---\nUse tabs.\n"}
+    project.git("checkout", "-q", "main")
+    edited = project.commit(scoped, "scoped")
+    fetches.clear()
+    check("an edit to a rule scoped by `paths` is no edit to a rules file, and fetches nothing",
+          read(edited) == [] and fetches == [], repr(fetches))
     project.git("checkout", "-q", "main")
     lossy = _split_of(OLD)
     lossy["docs/build.md"] = str(lossy["docs/build.md"]).replace("It is quick.", "")
@@ -1655,6 +1787,113 @@ def _landing_cases(check: Check, where: str) -> None:
           code == 1 and "held:" in said, said)
 
 
+def _found_in_review(check: Check, where: str) -> None:
+    print("\nwhat a review of this reading found:")
+    crowd = _Project(where, "crowd")
+    crowd.commit({"CLAUDE.md": "short\n", **{f"src/{n}.py": f"a = {n}\n" for n in range(30)}})
+    asked: list[str] = []
+    real = _git
+
+    def counted(root: str | Path, *args: str, timeout: float = GIT_SECONDS,
+                given: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+        asked.append(args[0])
+        return real(root, *args, timeout=timeout, given=given)
+
+    setattr(sys.modules[__name__], "_git", counted)
+    try:
+        measure(Tree(crowd.root, "HEAD"), _settings().globs)
+        sized = asked.count("cat-file")
+        asked.clear()
+        named = readers(Tree(crowd.root, "HEAD"), ["CLAUDE.md"])
+    finally:
+        setattr(sys.modules[__name__], "_git", real)
+    check("the size reading reads the rules files alone, whatever else is tracked", sized == 1,
+          f"{sized} reads")
+    check("and a search of every file is one process", asked.count("cat-file") == 1
+          and named == [], f"{asked}")
+
+    broken = _Project(where, "broken")
+    os.symlink("../shared/CLAUDE.md", os.path.join(broken.root, "CLAUDE.md"))
+    broken.commit({"src/a.py": "a = 1\n"})
+    broken.push("main")
+    ordinary = broken.commit({"src/a.py": "a = 2\n"}, "ordinary")
+    check("⛔ a rules file unreadable at the base holds no change over other files",
+          landing(broken.root, "main", ordinary, _settings()).held == [], "")
+    os.unlink(os.path.join(broken.root, "CLAUDE.md"))
+    repaired = broken.commit({"CLAUDE.md": "# Rules\n"}, "repaired")
+    check("and the change that repairs it lands",
+          landing(broken.root, "main", repaired, _settings()).held == [], "")
+
+    late = _Project(where, "late")
+    late.commit({"CLAUDE.md": "# T\n\nShort rule.\n"})
+    late.push("main")
+    mine = late.commit({"CLAUDE.md": "# T\n\nShort rule.\n\nMine.\n"}, "mine")
+    late.git("checkout", "-q", "main")
+    late.commit({"CLAUDE.md": "# T\n\nShort rule.\n\n" + "A long rule. " * 100 + "\n"})
+    late.push("main")
+    held = landing(late.root, "main", mine, _settings()).held
+    check("⛔ a change cut before the base passed the ceiling is no split", held == [], repr(held))
+
+    project = _Project(where, "found")
+    base: dict[str, str | None] = {"docs/runbook.md": "# Runbook\n"}
+    anchored = OLD.replace("## Style", '<a id="roll"></a>Roll back first.\n\nSee '
+                           "[the steps](#roll) for that.\n\n## Style")
+    held = _verdict(project, {"CLAUDE.md": anchored, **base}, _split_of(anchored)).held
+    check("a link to an anchor written by hand moves with its section", held == [], repr(held))
+
+    copy = "Run the linter before the build.\n"
+    renamed = _split_of(OLD)
+    renamed["docs/build.md"] = str(renamed["docs/build.md"]).replace(
+        "Run the linter before the build. ", "")
+    renamed["CLAUDE.md"] = f"{renamed['CLAUDE.md']}\nRead docs/kept2.md before linting.\n"
+    renamed.update({"docs/kept.md": None, "docs/kept2.md": copy})
+    held = _verdict(project, {"CLAUDE.md": OLD, "docs/kept.md": copy, **base}, renamed).held
+    check("⛔ a copy in a document the change renamed is no moved copy",
+          len(held) == 1 and "linter" in held[0], repr(held))
+
+    plain = OLD.replace(" See [the build](#build).", "")
+    rest, build = _cut(plain, "## Build", "## Deploy")
+    held = _verdict(project, {"CLAUDE.md": plain, **base},
+                    {"CLAUDE.md": f"{rest}\n<!-- docs/build.md -->\n",
+                     "docs/build.md": build}).held
+    check("⛔ a document named in an HTML comment alone is reached by nobody",
+          held != [] and "no line of" in held[0], repr(held[:1]))
+    held = _verdict(project, {"CLAUDE.md": plain, **base},
+                    {"CLAUDE.md": f"{rest}\n<!-- Kept.\n{build}\nKept. -->\n"},
+                    marked=True).held
+    check("⛔ and a section put inside a comment is lost",
+          any("linter" in one and one.startswith("missing") for one in held), repr(held))
+
+    imports = "---\npaths: [src/**]\n---\n" + build + "\nSee @../ref.md\n"
+    held = _verdict(project, {"CLAUDE.md": plain, "src/a.py": "a = 1\n",
+                              ".claude/ref.md": "z" * 5000, **base},
+                    {"CLAUDE.md": rest, ".claude/rules/build.md": imports},
+                    _settings(on_demand=2000)).held
+    check("the limit of a file loaded on demand counts its own characters alone", held == [],
+          repr(held))
+
+    code = OLD.replace("Short sentences.", "Short sentences.\n\n    a:\n      b: 1\n\nMore.\n\n"
+                       "- An item.\n\n  Its second paragraph.\n\n      x:\n        y: 1\n\nEnd.")
+    whole = _split_of(code)
+    held = _verdict(project, {"CLAUDE.md": code, **base}, dict(whole)).held
+    check("an indented block carried over passes", held == [], repr(held))
+    for label, was, now in (("an indented block", "    a:\n      b: 1", "    a:\n    b: 1"),
+                            ("one under a list item", "      x:\n        y: 1",
+                             "      x:\n      y: 1")):
+        bent = {path: text.replace(was, now) if text else text for path, text in whole.items()}
+        held = _verdict(project, {"CLAUDE.md": code, **base}, bent).held
+        check(f"⛔ and {label} whose nesting changed is held, line by line",
+              bent != whole and len(held) == 1 and "indented block" in held[0], repr(held))
+
+    outside = _Project(where, "outside")
+    _configured(outside.root, LIMIT)
+    outside.commit({"CLAUDE.md": "short\n"})
+    outside.write({"AGENTS.md": "x" * (LIMIT + 1)})
+    said = _opened(outside.root)
+    check("a rules file the index does not hold is named at a session's start",
+          "AGENTS.md" in said[0] and "stops no start" in said[0], repr(said))
+
+
 def self_test() -> int:
     failures: list[str] = []
 
@@ -1680,7 +1919,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as made:
         where = os.path.realpath(made)
         for cases in (_size_cases, _opening_cases, _lossless_cases, _reach_cases,
-                      _landing_cases):
+                      _landing_cases, _found_in_review):
             cases(held, where)
     print()
     if failures:
