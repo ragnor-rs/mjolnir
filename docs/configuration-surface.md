@@ -1376,6 +1376,13 @@ one adopting project, 98–99 % of every request's input was a cache read, and s
 states `context.window.save_at`: the number in a project's configuration, the hook carrying none
 (ruling 90, reversing ruling 79's window half).
 
+A reading of that kind over a project's sessions is taken with
+`plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
+grew, tool-result sizes and the share of steps carrying text, each beside its session and request
+counts.
+[`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
+states what such a figure is for.
+
 The age past which a save artifact no longer covers a tree's work passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
 branch checked out there and the age of every artifact in the store are each read at the moment a

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Hold a criterion only a deploy target can answer past the merge, and read what holds it.
+"""Hold a criterion only a deploy target or later sessions can answer, and read what holds it.
 
 The rule is `plugins/mjolnir/config/schema.md § 41 → A criterion only a deploy target can
-answer`, which states it and the argument behind it. Neither is restated here.
+answer`, which states it and the argument behind it, and § 11 → A token item is held until its
+after figure is read for the kind held `--on sessions`. Neither is restated here.
 
 What is here is the part a carrier can hold: the record that keeps such a criterion on the item,
 in a form the port reads before it writes a closing reference or the last status; which of the
@@ -14,7 +15,10 @@ wrote the hold it answers. Anyone who can comment can write a look-alike: one th
 since holding is the safe direction, and one that would clear a hold is never counted.
 
 Usage:
-    held.py hold --item N --criterion TEXT --on TARGET [...]   hold each criterion on the item
+    held.py hold --item N --criterion TEXT --on TARGET [...]   hold each criterion on the item;
+                                                                TARGET is a deploy target, or
+                                                                `sessions` for a figure read off
+                                                                sessions run on the landed change
     held.py read --item N                                       what is held, and what is unread
     held.py closing --item N                                    the closing reference, or withheld
     held.py reading --item N --id ID --verdict pass|fail --reading TEXT --by WHO
@@ -58,6 +62,9 @@ AUTOMATION = "automation"
 OUTSIDE_THE_PORT = (AUTOMATION, "never")
 NO_READER = "no role this project maps"
 READER = "the accepting role (`verify`)"
+# What `--on` names where sessions run on the landed change answer the criterion, and who reads it.
+SESSIONS = "sessions"
+SESSIONS_READER = "the starting role (`start`)"
 PIPE, PIPE_ESCAPED = "|", "\\|"
 TASK = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[(?P<mark>[ xX])\]\s+(?P<text>.*)$")
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
@@ -150,8 +157,9 @@ def render_hold(held: Sequence[Held]) -> str:
     return "\n".join([
         HOLD_MARK,
         "",
-        "Held past the merge: each criterion below is answered only on a deploy target, so the "
-        f"item does not read as complete until each has a passing reading ({CITATION}).",
+        "Held past the merge: each criterion below is answered only after it, on a deploy target "
+        f"or, where `read on` says `{SESSIONS}`, by sessions run on the landed change, so the item "
+        f"does not read as complete until each has a passing reading ({CITATION}).",
         "",
         *_table(HOLD_COLUMNS, ((h["id"], h["criterion"], h["target"], h["reader"]) for h in held)),
     ])
@@ -312,7 +320,7 @@ def plan_refusal(found: Plan) -> Optional[str]:
     if not parts:
         return None
     return " ".join(parts).rstrip(".") + (
-        f". A criterion only a deploy target can answer is held on the item, never moved out of "
+        f". A criterion answered only after the merge is held on the item, never moved out of "
         f"the plan ({CITATION}).")
 
 
@@ -327,9 +335,11 @@ def _targets(configuration: Settings) -> list[str]:
     return [reader.as_text(one.get("name")) for one in reader.as_blocks(configuration.get("deploy"))]
 
 
-def _reader(configuration: Settings) -> str:
-    carrier = configuration.get("verify.carrier")
-    return NO_READER if carrier in (None, "none") else READER
+def _reader(configuration: Settings, target: str) -> str:
+    """The role that reads a criterion held on `target`, or that this project maps none."""
+    key, role = (("carriers.start", SESSIONS_READER) if target == SESSIONS
+                 else ("verify.carrier", READER))
+    return NO_READER if configuration.get(key) in (None, "none") else role
 
 
 def _comments(tracker: Tracker, item: str) -> tuple[Optional[list[object]], str]:
@@ -375,11 +385,17 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                "Refused: each `--criterion` is paired with the `--on` target it is read on."})
         return 2
     stated = _targets(configuration)
-    unknown = [one for one in targets if stated and one not in stated]
+    if SESSIONS in targets and SESSIONS in stated:
+        _emit({"item": item, "held": [], "detail":
+               f"Refused: this project states a deploy target named `{SESSIONS}`, so `--on "
+               f"{SESSIONS}` names two things and which role reads it is not established. Nothing "
+               f"was written ({CITATION})."})
+        return 2
+    unknown = [one for one in targets if stated and one != SESSIONS and one not in stated]
     if unknown:
         _emit({"item": item, "held": [], "detail":
                f"Refused: {unknown} names no deploy target this project states "
-               f"({', '.join(stated)}). Nothing was written."})
+               f"({', '.join(stated)}), nor `{SESSIONS}`. Nothing was written."})
         return 2
     comments, why = _comments(tracker, item)
     if comments is None:
@@ -387,7 +403,6 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                "written: a hold written over comments nobody read may hold a criterion twice."})
         return 1
     record = parse(comments, _identity(tracker))
-    reader = _reader(configuration)
     known = {h["criterion"].casefold() for h in record["held"]}
     fresh: list[Held] = []
     for criterion, target in zip(criteria, targets):
@@ -395,7 +410,7 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
             continue
         fresh.append({"id": f"c{len(record['held']) + len(fresh) + 1}",
                       "criterion": " ".join(criterion.split()), "target": target,
-                      "reader": reader, "author": ""})
+                      "reader": _reader(configuration, target), "author": ""})
     if fresh:
         outcome = tracker.invoke("comment", item, render_hold(fresh))
         if not outcome.performed:
@@ -404,23 +419,31 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                    "the hold again."})
             return 1
     state_only = tracker.state_is_the_record()
+    readers: list[str] = []
+    for target in targets:
+        role = _reader(configuration, target)
+        if role not in readers:
+            readers.append(role)
+    unmapped = [criterion for criterion, target in zip(criteria, targets)
+                if _reader(configuration, target) == NO_READER]
     _emit({
         "outside_the_port": outside_the_port(tracker),
         "item": item,
         "held": [dict(h) for h in fresh],
         "already_held": [dict(h) for h in record["held"]],
-        "read_by": reader,
+        "read_by": "; ".join(readers),
         "closing": ("withheld: open/closed is this tracker's only record, so the body carries "
                     "no closing reference and the move that reads the last criterion closes "
                     "the item" if state_only else
                     "stays: the item may close at the merge, and no writer moves it to its last "
                     "status until each criterion reads passing"),
-        "detail": (f"No role this project maps reads a deploy target (`verify.carrier: none`), "
-                   "so nothing reports these criteria as covered: the merge ask says so, and "
-                   "a person records each reading." if reader == NO_READER else
-                   f"Held for {READER}, which records each reading."),
+        "detail": (f"No role this project maps reads {unmapped} (`verify.carrier` for a deploy "
+                   f"target, `carriers.start` for `{SESSIONS}`), so nothing reports them as "
+                   "covered: the merge ask says so, and a person records each reading."
+                   if unmapped else
+                   f"Held for {' and '.join(readers)}, which records each reading."),
     })
-    return 4 if reader == NO_READER else 0
+    return 4 if unmapped else 0
 
 
 def read(tracker: Tracker, item: str) -> int:
@@ -701,6 +724,40 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
           and outside_the_port(_Tracker("b", state_only=True)) is None)
     check("no role reading a target is said, never read as covered",
           run(lambda: hold(_Tracker("b", state_only=False), unmapped, "8", ["x"], ["anywhere"])) == 4)
+
+    # One criterion later sessions answer, under each configuration a project may state.
+    on_sessions = _Configuration({"deploy": [{"name": "staging"}], "verify.carrier": "none",
+                                  "carriers.start": "skill"})
+
+    def holds(configuration: _Configuration, *targets: str) -> tuple[int, list[str]]:
+        double = _Tracker("builder", state_only=True)
+        code = run(lambda: hold(double, configuration, "7", [f"c {one}" for one in targets],
+                                targets))
+        return code, [h["reader"] for h in parse(double.comments, "builder")["held"]]
+
+    check("a criterion held on sessions is admitted beside stated targets and read by the "
+          "starting role, whatever `verify` states",
+          holds(on_sessions, SESSIONS) == (0, [SESSIONS_READER]))
+    check("and where the project states no target",
+          holds(_Configuration({"deploy": [], "carriers.start": "skill"}), SESSIONS)
+          == (0, [SESSIONS_READER]))
+    check("⛔ where no starting role is mapped it is held and said to have no reader",
+          holds(_Configuration({"deploy": [], "carriers.start": "none"}), SESSIONS)
+          == (4, [NO_READER]) and holds(staged, SESSIONS) == (4, [NO_READER]))
+    check("⛔ each criterion has its own reader, and one with none is said beside one with",
+          holds(on_sessions, SESSIONS, "staging") == (4, [SESSIONS_READER, NO_READER])
+          and holds(_Configuration({"deploy": [{"name": "staging"}], "verify.carrier": "skill",
+                                    "carriers.start": "skill"}), "staging", SESSIONS)
+          == (0, [READER, SESSIONS_READER]))
+    check("⛔ a deploy target named as the word is refused, naming two things",
+          holds(_Configuration({"deploy": [{"name": SESSIONS}], "carriers.start": "skill"}),
+                SESSIONS) == (2, []))
+    figure = _Tracker("builder", state_only=True)
+    run(lambda: hold(figure, on_sessions, "7", ["the share fell"], [SESSIONS]))
+    run(lambda: reading(figure, "7", "c1", PASS, "26 to 18", "the starting role"))
+    check("⛔ a figure read the wrong way after a pass holds the item again",
+          run(lambda: reading(figure, "7", "c1", FAIL, "18 to 30", "the starting role")) == 4
+          and len(parse(figure.comments, "builder")["unread"]) == 1)
 
     spoofed = _Tracker("builder", state_only=True)
     run(lambda: hold(spoofed, staged, "7", ["the rerun answers on staging"], ["staging"]))

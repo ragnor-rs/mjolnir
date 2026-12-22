@@ -318,6 +318,9 @@ written or asked.
 ⛔ Read [`references/no-type-or-template.md`](references/no-type-or-template.md) where no carrier
 states a type or the project carries no template.
 
+⛔ Read [`references/token-item.md`](references/token-item.md) when the item's outcome is that
+sessions spend fewer tokens or write less, before its acceptance condition is written.
+
 ⛔ Read [`references/declared-sections.md`](references/declared-sections.md) where the project
 declares sections beyond the semantic ones, before any body is drafted. Then hold the body to its
 template's semantic sections and to the declarations before it is written:
