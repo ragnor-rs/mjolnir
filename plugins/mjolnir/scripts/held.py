@@ -403,9 +403,12 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
                "Refused: each `--criterion` is paired with the `--on` target it is read on."})
         return 2
     # Where the project states no target, a person records the reading, so any name holds.
-    refusals = [place_refusal(configuration, target) for target in dict.fromkeys(targets)
-                if target == SESSIONS or _targets(configuration)]
-    refused = [reason for reason in refusals if reason]
+    refused: list[str] = []
+    for target in targets:
+        if target == SESSIONS or _targets(configuration):
+            reason = place_refusal(configuration, target)
+            if reason and reason not in refused:
+                refused.append(reason)
     if refused:
         _emit({"item": item, "held": [], "detail":
                f"Refused: {'; '.join(refused)}. Nothing was written ({CITATION})."})
