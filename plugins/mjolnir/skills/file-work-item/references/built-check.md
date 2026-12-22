@@ -14,6 +14,10 @@ the request and over every **closed** candidate 2c tiered above Low.
   nobody closed — and hand each one over with
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" check --file <the finding> --root <code-root>`.
   A refusal is fixed and handed over again.
+- **Before a bullet is given `read_on`**, read
+  [`§ 42 → The finding`](../../../config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry),
+  which says which bullets take it. ⛔ The reply names every bullet the answer lists under
+  `unread`, with where it will be read where it has a place, whatever this role does next.
 - **What comes back decides what this role does**: proceed with the finding in the reply, stop and
   put it to the person, or **ask, with the two offers it names**, which is the closed candidate
   whose work is absent or only partly built. § 3's duplicate outcome would send the request to that

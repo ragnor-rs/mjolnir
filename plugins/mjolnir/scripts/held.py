@@ -335,6 +335,22 @@ def _targets(configuration: Settings) -> list[str]:
     return [reader.as_text(one.get("name")) for one in reader.as_blocks(configuration.get("deploy"))]
 
 
+def place_refusal(configuration: Settings, place: str) -> Optional[str]:
+    """Why `place` is nowhere a criterion can be read after the change lands, or `None`.
+
+    A place is a deploy target the project states, or `sessions`.
+    """
+    stated = _targets(configuration)
+    if place == SESSIONS:
+        return (f"this project states a deploy target named `{SESSIONS}`, so `{SESSIONS}` names "
+                "two things and which role reads it is not established"
+                if SESSIONS in stated else None)
+    if place in stated:
+        return None
+    return (f"`{place}` names no deploy target this project states "
+            f"({', '.join(stated) or 'it states none'}), nor `{SESSIONS}`")
+
+
 def _reader(configuration: Settings, target: str) -> str:
     """The role that reads a criterion held on `target`, or that this project maps none."""
     key, role = (("carriers.start", SESSIONS_READER) if target == SESSIONS
@@ -384,19 +400,15 @@ def hold(tracker: Tracker, configuration: Settings, item: str, criteria: Sequenc
         _emit({"item": item, "held": [], "detail":
                "Refused: each `--criterion` is paired with the `--on` target it is read on."})
         return 2
-    stated = _targets(configuration)
-    if SESSIONS in targets and SESSIONS in stated:
-        _emit({"item": item, "held": [], "detail":
-               f"Refused: this project states a deploy target named `{SESSIONS}`, so `--on "
-               f"{SESSIONS}` names two things and which role reads it is not established. Nothing "
-               f"was written ({CITATION})."})
-        return 2
-    unknown = [one for one in targets if stated and one != SESSIONS and one not in stated]
-    if unknown:
-        _emit({"item": item, "held": [], "detail":
-               f"Refused: {unknown} names no deploy target this project states "
-               f"({', '.join(stated)}), nor `{SESSIONS}`. Nothing was written."})
-        return 2
+    for target in targets:
+        # Where the project states no target, a person records the reading, so any name holds.
+        if target != SESSIONS and not _targets(configuration):
+            continue
+        refusal = place_refusal(configuration, target)
+        if refusal:
+            _emit({"item": item, "held": [], "detail":
+                   f"Refused: {refusal}. Nothing was written ({CITATION})."})
+            return 2
     comments, why = _comments(tracker, item)
     if comments is None:
         _emit({"item": item, "held": [], "detail": f"Not established: {why} Nothing was "
@@ -752,6 +764,16 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     check("⛔ a deploy target named as the word is refused, naming two things",
           holds(_Configuration({"deploy": [{"name": SESSIONS}], "carriers.start": "skill"}),
                 SESSIONS) == (2, []))
+    nowhere = _Configuration({"deploy": []})
+    check("a place is a stated target or `sessions`",
+          place_refusal(staged, "staging") is None and place_refusal(staged, SESSIONS) is None
+          and place_refusal(nowhere, SESSIONS) is None)
+    check("⛔ and no other name, a project stating no target included",
+          "names no deploy target" in (place_refusal(staged, "production") or "")
+          and "names no deploy target" in (place_refusal(nowhere, "anywhere") or ""))
+    check("⛔ nor `sessions` where a stated target carries that name",
+          "two things" in (place_refusal(_Configuration({"deploy": [{"name": SESSIONS}]}),
+                                         SESSIONS) or ""))
     figure = _Tracker("builder", state_only=True)
     run(lambda: hold(figure, on_sessions, "7", ["the share fell"], [SESSIONS]))
     run(lambda: reading(figure, "7", "c1", PASS, "26 to 18", "the starting role"))

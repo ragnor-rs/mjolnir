@@ -40,7 +40,16 @@ same at the level of the whole item. Each bullet gets one of three verdicts:
 |---|---|
 | `built` | at least one citation: a path in the tree, a commit, or a change on the host that answers the bullet |
 | `absent` | nothing more. It is the claim that the code does not answer the bullet, and it states what was read |
-| `unestablished` | what could not be read, and why. ⛔ **Never folded into `absent`**: a bullet nobody could check is not a bullet the code fails |
+| `unestablished` | what could not be read, and why. ⛔ **Never folded into `absent`**: a bullet nobody could check is not a bullet the code fails. It may also say where it will be read, as stated below |
+
+**A bullet only the landed change can answer** is the kind of criterion
+[§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge)
+names. It is `unestablished` and carries `read_on`: the deploy target the project states, or
+`sessions`, where it will be read. Its `why` says why nothing readable now answers it. One naming
+no such place, or giving no such reason, is refused. ⛔ **A bullet the code can answer now, even in
+part, is not of this kind.** That is the role's reading, since the carrier reads no code. The
+answer lists the bullet under `unread` with its place, and the role's reply names it, whatever the
+role does next.
 
 ⛔ **A `built` with no citation is refused**: a role may not believe an item is done without being
 able to point at where. A path cited has to exist in the tree the role is standing in, with any line
@@ -60,7 +69,9 @@ The item's verdict is derived from its bullets, and nothing writes it by hand:
 | every one `built` | `built` |
 | every one `absent` | `absent` |
 | some `built` and some not | `partly built` |
-| none `built`, and some `unestablished` | `unestablished`. ⛔ Never `absent`: a bullet nobody could check might be built |
+| some `absent`, none `built`, and every other one carrying `read_on` | `absent`. No reading taken now could show the rest built |
+| none `built`, and some `unestablished` without `read_on` | `unestablished`. ⛔ Never `absent`: a bullet nobody could check might be built |
+| every one carrying `read_on` | `unestablished`. Nothing was read, so nothing shows the work is missing |
 
 ### What a finding does, and what it never does
 
@@ -95,8 +106,9 @@ outcome, and the finding is the citation that makes it believable.
 
 `plugins/mjolnir/scripts/built.py` is the one carrier. `decide --point` says whether the step runs
 at a point and what a finding does there. `check --file` reads a finding, refuses the shapes above,
-derives the item's verdict, and prints what the role does next and what it offers. At `implement`
-it refuses a finding for an item whose § 47 research is already kept, since the step comes before
-the research. The carrier never
-reads the code: which code answers a bullet is a reading only the role can take, and the carrier
-holds the reading to its shape.
+derives the item's verdict, and prints what the role does next, what it offers, and every
+`unestablished` bullet under `unread`. A `read_on` is held to the one reading of a place
+`held.py` also holds a criterion by. At `implement` it refuses a finding for an item whose § 47
+research is already kept, since the step comes before the research. The carrier never reads the
+code: which code answers a bullet is a reading only the role can take, and the carrier holds the
+reading to its shape.

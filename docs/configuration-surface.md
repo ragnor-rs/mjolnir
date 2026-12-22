@@ -4139,6 +4139,11 @@ role texts, and nothing there was run.
   exists against is a role that believes the work is done without being able to point at where. A
   bullet nobody could check is kept apart from one the code fails, because reading the first as the
   second is the confident wrong answer.
+- **A bullet only the landed change can answer stops no role by itself**, at
+  [`schema.md § 42 → The finding`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry).
+  Its reading does not exist until the change is deployed, so a stop on it asks the person a
+  question no answer settles. Beside a bullet read as absent the item is unbuilt, and the unread
+  one is reported with its place instead.
 - **The step offers and never acts**, at
   [`schema.md § 42 → What a finding does`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#what-a-finding-does-and-what-it-never-does).
   Whether the cited code answers a bullet is a judgement, and a judgement that closes items on its
