@@ -367,6 +367,10 @@ context:
     # a teardown takes whatever git does not have. No `dir` is stated, so the store is the
     # default under the clone's common git directory, which outlives a reboot.
     committed: false
+  window:
+    # The size a session is told to save at. The surface suggests this value and applies it to
+    # nobody; a project on a model with a smaller window states a smaller one (schema § 11).
+    save_at: 200000
 
 ordering:
   # The board already holds a rank, so the command is a query against it. What the surface

@@ -119,6 +119,7 @@ class Facts(TypedDict):
     private: dict[str, str]
     private_blocks: dict[str, str]
     unread: dict[str, str]
+    suggested: dict[str, Value]
     procedure: dict[str, str]
     ports: dict[str, tuple[str, str]]
     per_root: list[str]
@@ -431,6 +432,16 @@ UNREAD_CLAUSE = re.compile(r"^unread$")
 # and not parsing would leave a stated value acting as though it were read.
 UNREAD_NEAR_MISS = re.compile(r"^unread\b", re.I)
 
+# `# suggested` beside an optional key declares the value shown as one setup offers
+# with the key's question, and `# suggested: <value>` one the line does not show.
+# ⛔ Never a default: this reader applies it to nothing, so a project that stated
+# neither the key nor an `absent_reason` in its block is *undecided*, which
+# `Config.undecided` lists and § What a project is asked says who is told.
+SUGGESTED_CLAUSE = re.compile(r"^suggested(?:\s*:\s*(?P<literal>.+))?$")
+# ⛔ The complement, for `# procedure`'s reason: a clause meaning to be the mark
+# and not parsing would leave the key silently unasked.
+SUGGESTED_NEAR_MISS = re.compile(r"^suggested\b", re.I)
+
 # `# port: <directory>` beside a `kind` declares that key as a port's kind, and
 # the clause's value as the directory the implementations behind it live in. The
 # section the marked block sits under is the third fact it carries, and it is not
@@ -636,6 +647,7 @@ def surface_facts(surface_text: str) -> Facts:
     private: dict[str, str] = {}
     private_blocks: dict[str, str] = {}
     unread: dict[str, str] = {}
+    suggested: dict[str, Value] = {}
     procedure: dict[str, str] = {}
     ports: dict[str, tuple[str, str]] = {}
     declared: set[str] = set()
@@ -788,6 +800,18 @@ def surface_facts(surface_text: str) -> Facts:
                         "`unread`. Left unparsed, a stated value would act as though "
                         "some role read it.",
                     )
+                found = SUGGESTED_CLAUSE.match(clause)
+                if found:
+                    shown = found.group("literal")
+                    suggested.setdefault(path, _literal(shown if shown else value.strip()))
+                elif SUGGESTED_NEAR_MISS.match(clause):
+                    raise ConfigError(
+                        path,
+                        f"carries `# {clause}`, which means to be the suggestion marker "
+                        "and does not parse as one. The form is `# suggested`, or "
+                        "`# suggested: <value>`. Left unparsed, the key is asked of "
+                        "nobody and its absence is told to nobody.",
+                    )
 
             # ⛔ Only on a key with a default: the mark resolves a stated value
             # to the default, and a key the surface gives none leaves nothing to
@@ -799,6 +823,17 @@ def surface_facts(surface_text: str) -> Facts:
                     "carries `# unread`, which resolves a stated value to the "
                     "key's default, and the key is marked with no default. "
                     "Mark the default on the same line, or delete the mark.",
+                )
+
+            # ⛔ Only on a key a project may leave out and the reader fills in for
+            # nobody: a default or a requirement already decides the absence the
+            # suggestion exists to have decided.
+            if path in suggested and (path in defaults or path in required):
+                raise ConfigError(
+                    path,
+                    "carries `# suggested` beside `# default` or `# required`. The "
+                    "suggestion marks an optional key whose absence a project decides, "
+                    "and either of those decides it already. Delete one of the marks.",
                 )
 
             # A closed set, written either as the value or as a comment beside
@@ -940,6 +975,8 @@ def surface_facts(surface_text: str) -> Facts:
         # ⚠️ Nor this: a surface marking no key unread is one whose every value
         # some role reads, which is the state the mark exists to reach.
         "unread": unread,
+        # ⚠️ Nor this: a surface suggesting nothing leaves no key undecided.
+        "suggested": suggested,
         "procedure": procedure,
         # `the kind's dotted path -> (the section its operation list is under,
         # the directory its implementations live in)`. Read by the contract beside
@@ -4684,6 +4721,17 @@ class Config:
             )
         return out
 
+    def undecided(self) -> list[str]:
+        """Each key the surface marks `# suggested` that this project neither states nor declines.
+
+        ⛔ Reported and never refused here: a configuration written before a key was marked keeps
+        every role running (ruling 91's division), and setup's write is what refuses one. A
+        declined key is one whose block states `absent_reason` in its place.
+        """
+        return [path for path in sorted(self.facts["suggested"])
+                if self.get(path) is None
+                and self.get(declined_by(path)) is None]
+
     def outliving_directories(self) -> dict[str, str | None]:
         """Each directory § 40 says outlives a checkout, by key, as this project states it.
 
@@ -4774,10 +4822,14 @@ class Config:
                     f"(`{GROUPING_KEY}.{name}.carrier: none`), so no item is "
                     f"planned into it and no role reads it: {reason}"
                 )
-        if self.get("context.window.save_at") is None:
+        if self.get(WINDOW_THRESHOLD) is None:
+            declined = self.get(WINDOW_DECLINED)
             out.append(
-                "No window threshold is stated (`context.window.save_at`), so no hook reads how "
+                f"No window threshold is stated (`{WINDOW_THRESHOLD}`), so no hook reads how "
                 "full a session's window is and nobody is told to save before it compacts (§ 11)."
+                + (f" Declined (`{WINDOW_DECLINED}`): {' '.join(str(declined).split())}"
+                   if declined is not None else
+                   f" State it, or decline it with `{WINDOW_DECLINED}`.")
             )
         if (self.get("context.artifacts.carrier") == "file"
                 and self.get("context.artifacts.max_age_minutes") is None):
@@ -10051,6 +10103,17 @@ BUDGET_SECTION = "§ 38 → A document's size, held against a budget the configu
 # The key setup's write and the adoption check refuse a configuration without (§ 38, the
 # person's ruling on issue 787). ⛔ Not refused here: the reader every role runs admits its absence.
 ALWAYS_LOADED_CEILING = "documents.budget.always_loaded.tokens"
+
+# § 11's window threshold, and what states in its place that a project wants none.
+WINDOW_THRESHOLD = "context.window.save_at"
+
+
+def declined_by(path: str) -> str:
+    """The key that declines a `# suggested` one: its own block's `absent_reason`."""
+    return f"{path.rpartition('.')[0]}.absent_reason"
+
+
+WINDOW_DECLINED = declined_by(WINDOW_THRESHOLD)
 
 
 def _a_size(value: Value, where: str, what: str) -> int:
@@ -17199,6 +17262,24 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "count reads as a threshold somebody set while nothing could ever cross it.",
         )
 
+    # And its decline, which stands in the threshold's place: both at once state two answers, and
+    # a blank reason is an absence nobody decided.
+    window = _get(data, "context.window")
+    if isinstance(window, dict) and "absent_reason" in window:
+        declined = window["absent_reason"]
+        if save_at is not None:
+            raise ConfigError(
+                WINDOW_DECLINED,
+                f"is stated beside `{WINDOW_THRESHOLD}`; § 11 states it in the threshold's place, "
+                "as why this project reads no window. Delete whichever of the two is not meant.",
+            )
+        if not isinstance(declined, str) or not declined.strip():
+            raise ConfigError(
+                WINDOW_DECLINED,
+                f"is {declined!r}; § 11 states it as the sentence saying why this project reads "
+                "no window. A decline with no reason reads the same as a key nobody answered.",
+            )
+
     # § 11's artifact age, a count of whole minutes. ⚠️ The boolean arm runs first, for the bar's
     # reason above: `true` would otherwise be read as an age of one minute.
     max_age = _get(data, "context.artifacts.max_age_minutes")
@@ -18556,6 +18637,10 @@ MARKED_UNREAD = [
     "goal.on_spent",
 ]
 
+# The keys the surface marks `# suggested`: optional, offered with a value, and asked of a project
+# because its absence leaves something unread that nobody would notice. Held by the same comparison.
+MARKED_SUGGESTED = [WINDOW_THRESHOLD]
+
 MARKED_PRIVATE = [
     "day_log.attribute_to",
     # § 26's, and the one marked key that is a **store's address**. ⚠️ It is why
@@ -19814,6 +19899,7 @@ def self_test() -> int:
         # review, and this is what reddens on it.
         ("private block", set(surface["private_blocks"]), set(MARKED_PRIVATE_BLOCKS)),
         ("unread", set(surface["unread"]), set(MARKED_UNREAD)),
+        ("suggested", set(surface["suggested"]), set(MARKED_SUGGESTED)),
         ("procedure-only", set(surface["procedure"]), set(MARKED_PROCEDURE)),
         # ⛔ The kind and its directory together, which is what the clause states:
         # comparing the kinds alone would leave the directory -- the half a
@@ -24338,6 +24424,7 @@ def self_test() -> int:
 
     _undeclared_suite(check)
     _unread_suite(check)
+    _suggested_suite(check)
     _rules_files_suite(check)
     _untracked_in_tree_suite(check)
     _open_questions_suite(check)
@@ -29358,6 +29445,12 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("context.window.save_at", "400k")),
         ("a window threshold nothing can cross", "context.window.save_at",
          at("context.window.save_at", 0)),
+        ("a window threshold and its decline stated together", WINDOW_DECLINED,
+         at("context.window", {"save_at": 1000, "absent_reason": "a planted reason"})),
+        ("a window threshold declined with a blank reason", WINDOW_DECLINED,
+         at("context.window", {"absent_reason": "   "})),
+        ("a window threshold declined with no sentence", WINDOW_DECLINED,
+         at("context.window", {"absent_reason": True})),
         ("an artifact age written as a flag, which reads as one minute",
          "context.artifacts.max_age_minutes", at("context.artifacts.max_age_minutes", True)),
         ("an artifact age that is no whole number of minutes",
@@ -31223,7 +31316,7 @@ def _no_facts() -> Facts:
     return {
         "defaults": {}, "enums": {}, "lists": {}, "required": {}, "required_when": {},
         "absent_reason": {}, "private": {}, "private_blocks": {}, "unread": {},
-        "procedure": {},
+        "suggested": {}, "procedure": {},
         "ports": {}, "per_root": [], "declared": set(),
     }
 
@@ -31488,6 +31581,85 @@ def _unread_suite(check: _Check) -> None:
     for label, line in marks:
         try:
             surface_facts(f"{surface}\n## Planted\n\n```yaml\n{line}\n```\n")
+        except ConfigError as exc:
+            check(f"{label} is refused on the surface, with the key named",
+                  exc.key == "planted", f"named {exc.key!r}")
+        else:
+            check(f"{label} is refused on the surface, with the key named", False,
+                  "read as a surface")
+
+
+def _suggested_suite(check: _Check) -> None:
+    """§ The file itself: the `# suggested` mark, and what a project left undecided.
+
+    ⛔ Every arm loads, which is the half an earlier configuration rests on: a key marked after it
+    was written is reported by the reader and refuses nothing.
+    """
+    print("\nA key the surface suggests a value for (§ The file itself):")
+    with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
+        document = _must_block(_load_yaml(handle.read(), "none.yaml"))
+
+    def under(window: Block | None) -> Config:
+        planted = copy.deepcopy(document)
+        context = _must_block(planted["context"])
+        context.pop("window", None)
+        if window is not None:
+            context["window"] = window
+        return load_text(_dump_yaml(planted, sort_keys=False), EXAMPLES)
+
+    def said(held: Config) -> str:
+        return " ".join(line for line in held.unavailable() if WINDOW_THRESHOLD in line)
+
+    bare = under(None)
+    check("a configuration stating no threshold loads, undecided, and is told how to decide it",
+          bare.undecided() == [WINDOW_THRESHOLD] and WINDOW_DECLINED in said(bare),
+          f"undecided {bare.undecided()!r}; said {said(bare)!r}")
+    check("and the suggestion is applied to nothing", bare.get(WINDOW_THRESHOLD) is None,
+          f"resolved {bare.get(WINDOW_THRESHOLD)!r}")
+    declined = under({"absent_reason": "a planted reason"})
+    check("a declined threshold loads, decided, and its reason is what is reported",
+          declined.undecided() == [] and "a planted reason" in said(declined)
+          and "State it" not in said(declined),
+          f"undecided {declined.undecided()!r}; said {said(declined)!r}")
+    stated = under({"save_at": 1000})
+    check("a stated threshold is decided, and reported by nothing",
+          stated.undecided() == [] and not said(stated),
+          f"undecided {stated.undecided()!r}; said {said(stated)!r}")
+
+    # The command a role runs, over a project stating no threshold: it resolves and exits 0.
+    import subprocess  # noqa: PLC0415 -- the one arm that runs the command itself
+
+    with tempfile.TemporaryDirectory() as root:
+        os.makedirs(os.path.join(root, os.path.dirname(CONFIG_PATH)))
+        unstated = copy.deepcopy(document)
+        _must_block(unstated["context"]).pop("window", None)
+        with open(os.path.join(root, CONFIG_PATH), "w", encoding="utf-8") as handle:
+            handle.write(_dump_yaml(unstated, sort_keys=False))
+        ran = subprocess.run(
+            [sys.executable, os.path.abspath(__file__), "--facets", "context"],
+            cwd=root, capture_output=True, text=True, check=False)
+        check("`--facets context` over a project stating no threshold resolves, exits 0 and "
+              "names the key",
+              ran.returncode == 0 and WINDOW_THRESHOLD in ran.stdout,
+              f"exit {ran.returncode}: {ran.stderr or ran.stdout}")
+
+    with open_surface(SURFACE) as handle:
+        surface = handle.read()
+
+    def planted_line(line: str) -> Facts:
+        return surface_facts(f"{surface}\n## Planted\n\n```yaml\n{line}\n```\n")
+
+    check("a value the line does not show is the one suggested, and is no default",
+          planted_line("planted: a  # suggested: 7; prose")["suggested"].get("planted") == 7
+          and "planted" not in planted_line("planted: a  # suggested: 7")["defaults"])
+    for label, line in (
+        ("a clause meaning to be the mark and not parsing", "planted: 7  # suggested 7"),
+        ("the mark capitalised", "planted: 7  # Suggested"),
+        ("the mark beside a default", "planted: 7  # suggested; default"),
+        ("the mark beside a requirement", "planted: 7  # required; suggested"),
+    ):
+        try:
+            planted_line(line)
         except ConfigError as exc:
             check(f"{label} is refused on the surface, with the key named",
                   exc.key == "planted", f"named {exc.key!r}")
