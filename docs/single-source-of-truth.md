@@ -4380,6 +4380,30 @@ reported as one red where the truth is one red and a dozen unrun.
   move is. The status itself is `orderer`'s, and no run here can establish that somebody looked —
   the same limit the merge guard's own record carries one role over.
 
+## What a project's sessions spent, read as numbers
+
+`plugins/mjolnir/scripts/session_figures.py --self-test`, mirrored by the `Session figures` run that
+[`.claude/mjolnir.yaml`](../.claude/mjolnir.yaml) states and
+[`.github/workflows/session-figures.yml`](../.github/workflows/session-figures.yml) defines. The
+rule it serves is
+[`schema.md § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read).
+The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
+written as several records to one count, a transcript that could not be read to its identifier and a
+fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+Which role reads a criterion held on sessions is `held.py`'s, in the `Held criteria carrier` run.
+
+### What this check deliberately does not hold
+
+- **Whether an item is a token item.** That is read from its text, by the filing and the finishing
+  roles, and an item neither recognises is held by nothing.
+- **Whether a before reading was taken, or its range fairly chosen.** The criterion states both, and
+  nothing compares them with the command's output.
+- **That a held figure is ever read where the tracker keeps a status.** Nothing offers such an item
+  again, so the reading waits on a person naming it, which the merge ask says.
+- **What moved a figure.** Sessions differ in their work, so a pass says that the figure moved.
+- **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
+  another machine or one whose transcript the harness has deleted.
+
 ## Strict typing
 
 `tools/check_typing.py --self-test` runs in the `Strict typing` workflow, with no credential. It

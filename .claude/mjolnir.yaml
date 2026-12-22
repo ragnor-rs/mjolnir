@@ -122,6 +122,9 @@ host:
     - workflow: "Session start"
       mirrors: "python3 plugins/mjolnir/scripts/session_start.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Session figures"
+      mirrors: "python3 plugins/mjolnir/scripts/session_figures.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Compaction snapshot"
       mirrors: "python3 plugins/mjolnir/scripts/compaction.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1797,6 +1800,7 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/sections-refused.md"
         - "plugins/mjolnir/skills/file-work-item/references/several-roots.md"
         - "plugins/mjolnir/skills/file-work-item/references/spec-corpus.md"
+        - "plugins/mjolnir/skills/file-work-item/references/token-item.md"
         - "plugins/mjolnir/skills/file-work-item/references/window.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/audience.md"
@@ -1884,6 +1888,9 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/token-item.md"
+      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/window.md"
       may_name: []
@@ -1981,6 +1988,7 @@ documents:
         - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
@@ -2446,6 +2454,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/env-report.md"
         - "plugins/mjolnir/skills/start/references/grouping-base.md"
         - "plugins/mjolnir/skills/start/references/grouping-run.md"
+        - "plugins/mjolnir/skills/start/references/held-reading.md"
         - "plugins/mjolnir/skills/start/references/ingestion-finding.md"
         - "plugins/mjolnir/skills/start/references/nothing-named.md"
         - "plugins/mjolnir/skills/start/references/person-route.md"
@@ -2481,6 +2490,11 @@ documents:
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/held-reading.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/ingestion-finding.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2488,6 +2502,7 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
+        - "plugins/mjolnir/skills/start/references/held-reading.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/person-route.md"
       may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
@@ -2745,6 +2760,7 @@ documents:
         - "plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
+        - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
