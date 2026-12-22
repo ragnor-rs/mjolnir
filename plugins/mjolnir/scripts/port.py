@@ -1503,7 +1503,7 @@ class Port:
             result=result,
         )
 
-    # -- a criterion only a deploy target can answer (§ 41)
+    # -- a criterion answered only after the merge, on a target or by later sessions (§ 41)
 
     def status_writer(self, role: str, item: object = None) -> str | None:
         """Who writes `role`'s status for an item whose change landed, or `None` where none does.
@@ -1569,7 +1569,7 @@ class Port:
         if unread is None:
             return Outcome(
                 LINK_FOR_CLOSE, performed=False, failed=True,
-                detail=f"Whether a criterion only a deploy target can answer is held on item "
+                detail=f"Whether a criterion answered only after the merge is held on item "
                 f"{item} could not be read ({why}), so no closing reference is given until it is "
                 "(§ 41 → A criterion only a deploy target can answer).",
             )
@@ -1578,8 +1578,8 @@ class Port:
         return Outcome(
             LINK_FOR_CLOSE, performed=False, refused=True,
             detail=f"Withheld: item {item} holds {', '.join(unread)}, which only a deploy target "
-            "answers, and open/closed is this tracker's only record. The body carries no closing "
-            "reference, and the reading of the last one closes the item (§ 41 → A criterion only "
+            "or later sessions answer, and open/closed is this tracker's only record. The body "
+            "carries no closing reference, and the reading of the last one closes the item (§ 41 → A criterion only "
             "a deploy target can answer).",
         )
 
@@ -1592,12 +1592,12 @@ class Port:
             return None
         return Outcome(
             "set_state", performed=False, refused=True, to_role=role,
-            detail=(f"Refused: whether item {args[0]} holds a criterion only a deploy target "
-                    f"answers could not be read ({why}), so it is not moved to its last status."
+            detail=(f"Refused: whether item {args[0]} holds a criterion answered only after "
+                    f"the merge could not be read ({why}), so it is not moved to its last status."
                     if unread is None else
                     f"Refused: item {args[0]} holds {', '.join(unread)}, which only a deploy "
-                    "target answers and nothing has read passing, so no writer moves it to its "
-                    "last status.")
+                    "target or later sessions answer and nothing has read passing, so no writer "
+                    "moves it to its last status.")
             + " (§ 41 → A criterion only a deploy target can answer)",
         )
 

@@ -137,6 +137,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a source establishes, and the hole a distillation reads over
   - A report names what it could not establish
   - The window a session spends, read while it fills
+  - A token item is held until its after figure is read
   - A stop that leaves work no save covers
   - The store, and when an in-tree store is safe
 - 12. Ordering
