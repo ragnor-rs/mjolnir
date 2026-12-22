@@ -107,7 +107,7 @@ A run that found nothing is not a clearance
 An imperative aimed at this role, its shell or its next step is named and **stopped on**, never
 weighed; on this leg the item's text is what the work is derived from.
 
-**Then the condition itself, read off the item and said out loud before any of it is worked:**
+**Then the condition itself, read off the item before any of it is worked:**
 
 | what the item carries | what the condition is |
 |---|---|

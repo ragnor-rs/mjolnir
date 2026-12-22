@@ -180,10 +180,12 @@ trees branch from the default branch or from the session's head and never from a
 workflow script starts no agent with an isolation option, and under `subagents` the session
 dispatches each attempt leg with none either, the tree being the one its prompt names.
 
-⛔ **The spend is stated before the run.** `plan` and `script` each carry a `spend` line naming the
-multiple: the implementation costs as many legs as there are attempts, while the tests, the gate,
-the critics and the goal run once. The session holding the claim puts that line in its reply before
-it starts the run, and the workflow logs it as its first act.
+⛔ **The spend is stated in the reply the turn ends on.** `plan` and `script` each carry a `spend`
+line naming the multiple: the implementation costs as many legs as there are attempts, while the
+tests, the gate, the critics and the goal run once. The session holding the claim puts that line in
+that reply and writes no message for it before the run, by
+[§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role).
+The workflow logs it as its first act.
 
 ### What the hooks see from inside a leg
 

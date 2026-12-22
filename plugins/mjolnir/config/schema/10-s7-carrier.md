@@ -863,7 +863,7 @@ names the facets it reads on the reader's `--facets`, by their top-level keys, a
 the bare reader, whose whole report is a person's view. The configuration is resolved and validated
 whole either way. Then:
 
-1. **It says which project was resolved**, naming what
+1. **It reads which project was resolved, and its reply says so**, naming what
    [§ 1](04-s1-roots.md#the-skills-root-is-where-the-role-runs) lists. A role run from a sibling project that has
    a configuration of its own resolves that project and acts in that repository, and the statement
    is what catches it.

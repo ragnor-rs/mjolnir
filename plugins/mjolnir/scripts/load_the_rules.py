@@ -178,7 +178,7 @@ RULES: list[dict[str, str]] = [
         "scope": ALWAYS,
         "lead": (
             "The register every reply you write in this session is held to ({citation}); its "
-            "last row alone holds a line written before the reply. It is procedure: nothing "
+            "last row alone is about text written before the reply. It is procedure: nothing "
             "configures it and no check reads it — it holds because you have read it."
         ),
         "live": (

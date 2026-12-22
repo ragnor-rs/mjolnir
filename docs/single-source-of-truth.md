@@ -1351,13 +1351,15 @@ covers the budget **plus** what one tree is allowed to cost.
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on a `SessionStart` hook and on a `PostToolUse` hook
 matched on the tool that enters a tree. It reads a table out of the
-surface under each of four subsections' anchors and hands them to the session as context: the
+surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
 every reply opens with,
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#where-the-item-stands-said-before-anything-else),
 the parts a reply is made of below them,
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes),
+how a citation of the surface is read,
+[schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
