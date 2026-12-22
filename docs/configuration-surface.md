@@ -1367,10 +1367,10 @@ repository and three adopting projects:
 
 | project | sessions | requests | one call, all requests | one call, median session | lone consecutive reads, of window tokens |
 |---|---|---|---|---|---|
-| this repository | 63 | 6,055 | 78.4 % | 75.0 % | 9.0 % |
-| A | 30 | 5,620 | 77.6 % | 77.9 % | 4.7 % |
-| B | 20 | 2,917 | 72.1 % | 68.9 % | 4.4 % |
-| C | 8 | 1,354 | 73.9 % | 52.6 % | 6.2 % |
+| this repository | 63 | 6,055 | 78.4 % | 75.0 % | 8.6 % |
+| A | 30 | 5,620 | 77.6 % | 77.9 % | 4.6 % |
+| B | 20 | 2,917 | 72.1 % | 68.9 % | 4.3 % |
+| C | 8 | 1,354 | 73.9 % | 52.6 % | 6.1 % |
 
 The share depends on the model more than on the project: 74–81 % of requests on Opus 5.5 carried
 one call, and 29–50 % on Opus 5.6. A later figure is therefore compared model by model, which

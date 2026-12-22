@@ -1390,14 +1390,14 @@ window whole up to 10,000 characters; past that it saves the text to a file and 
 about 2,000. It was measured on 2026-12-22 on Claude Code 2.1.355 with a probe plugin: 10,000
 arrived and 10,001 did not, the count is of characters and not bytes, and two hooks of 6,000 on one
 event both arrived, so the limit is each registration's own. One registration for every rule printed
-about 12,000, and in all 128 main sessions counted
-[in the same measurement](configuration-surface.md#how-many-calls-a-request-carries) the session
-read the register table and none of the rules after it, while the self-test, asserting what the
-script prints, was green. So the opening event registers the script once per scope, and the run
-asserts that each registered call is under the limit with a long tree path in it, that the scopes
-together carry each rule once, and that a carrier missing either registration is red. The limit
-asserts delivery and is no size budget: a scope that outgrows it takes another registration, and no
-rule is shortened to fit.
+about 12,000. In [the range measured](configuration-surface.md#how-many-calls-a-request-carries), 128
+main sessions made a request, those begun earlier and resumed in it included. Every one read the
+register table and none of the rules after it, while the self-test, asserting what the script
+prints, was green. So the opening event registers the script once per scope, and the run asserts
+that each registered call is under the limit with a long tree path in it, that each prints its own
+scope's rules from the command line on, that the scopes together carry each rule once, and that a
+carrier missing either registration is red. The limit asserts delivery and is no size budget: a
+scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
 register on every entry would re-send a rule the session has had since it opened. The matcher is

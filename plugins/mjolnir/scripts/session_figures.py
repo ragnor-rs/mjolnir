@@ -104,7 +104,9 @@ READ_TOOLS = frozenset(("Glob", "Grep", "LS", "NotebookRead", "Read", "ToolSearc
 SHELL_READS = frozenset(("cat", "cd", "column", "cut", "date", "diff", "du", "echo", "file", "grep",
                          "head", "jq", "ls", "nl", "printf", "pwd", "rg", "sort", "stat", "tail",
                          "test", "tr", "true", "uniq", "wc", "which"))
-GIT_READS = frozenset((*research.GIT_READS, "diff", "ls-remote", "status"))
+# Git's own beside the ones a worker may run, which leave these out because each refreshes the
+# index or asks the remote. Neither changes what a reading is counted for.
+GIT_ALSO_READS = frozenset(("diff", "ls-remote", "status"))
 DISCARDED = ("/dev/null", "1", "2")
 MCP = "mcp"
 FAMILY = "(?:fable|haiku|opus|sonnet)"
@@ -195,21 +197,28 @@ def tool_name(name: str) -> str:
 def _command_reads(words: Sequence[str]) -> bool:
     """Whether one command of a shell call is one the lists name as writing nothing."""
     name = words[0].rsplit("/", 1)[-1]
+    # A substitution runs a command of its own, quoted or not.
+    if any("`" in word or "$(" in word for word in words):
+        return False
+    # `sort` and `git diff` write a file they are handed as an option.
+    if any(word.startswith("--output") for word in words):
+        return False
+    if name == "sort" and any(word.startswith("-") and "o" in word for word in words[1:]):
+        return False
     if name == "sed":
-        return "-n" in words[1:] and not any(word.startswith(("-i", "--in-place")) for word in words)
+        # `w` and `e` in a script write a file and run a command, so a script holding either letter
+        # is taken as writing whatever it means there.
+        script = next((word for word in words[1:] if not word.startswith("-")), "")
+        options = {word for word in words[1:] if word.startswith("-")}
+        return "-n" in options and options <= {"-n", "-E", "-r"} and not set("wWe") & set(script)
     if name == "git":
         rest = words[3:] if words[1:2] == ["-C"] else words[1:]
-        return bool(rest) and rest[0] in GIT_READS
+        return bool(rest) and (rest[0] in GIT_ALSO_READS or research.git_reason(rest) is None)
     if name in research.INTERPRETERS and len(words) > 1:
         script, rest = words[1].rsplit("/", 1)[-1], words[2:]
         if script == "surface.py":
             return True
-        if script not in research.SCRIPTS:
-            return False
-        if "--invoke" in rest:
-            return any(word in research.READ_OPERATIONS for word in rest)
-        arms = research.SCRIPTS[script]
-        return arms is None or (bool(rest) and rest[0] in arms)
+        return research.script_reason(script, rest) is None
     return name in SHELL_READS
 
 
@@ -800,6 +809,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("sed -i s/a/b/ f", False), ("cat a > b", False), ("ls && rm a", False),
             ("git commit -m x", False), ("python3 other.py", False), ("echo 'torn", False),
             ("python3 /p/scripts/port.py --invoke comment --argument 1", False),
+            ("python3 /p/scripts/port.py --advance-to in_progress --argument 1", False),
+            ("python3 /p/scripts/port.py", True), ("git log --output=x", False),
+            ("echo `rm a`", False), ('echo "$(rm a)"', False), ("sort -o a b", False),
+            ("sort -rn b", True), ("git diff --output=x", False), ("sed -E -n 'w out' f", False),
             ("cat <<'EOF'", False), ("", False)):
         check(f"{'reads' if held else '⛔ does not read'}: {command!r}", shell_reads(command) is held)
 

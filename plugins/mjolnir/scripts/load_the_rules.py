@@ -99,6 +99,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import re
@@ -839,6 +840,18 @@ def _carrier_with_opening_args(change: Callable[[list[Value]], list[Value]]) -> 
     return plant
 
 
+def _printed_by(argv: list[str], payload: Block) -> str:
+    """What this script prints for one command line with this payload on its standard input."""
+    out, standing = io.StringIO(), sys.stdin
+    sys.stdin = io.StringIO(json.dumps(payload))
+    try:
+        with contextlib.redirect_stdout(out):
+            main(argv)
+    finally:
+        sys.stdin = standing
+    return out.getvalue() or "{}"
+
+
 def _carrier_without_the_scope(scope: str) -> Callable[[str], str]:
     """Drop the one registration that hands this scope over when a session opens."""
     def plant(text: str) -> str:
@@ -1210,6 +1223,19 @@ def self_test() -> int:
         else:
             print("  FAIL                   a payload naming no event answered otherwise")
             failures += 1
+
+        # The calls as the carrier makes them, from the command line to what is printed: a scope
+        # dropped on the way hands over every rule in each call, past what the harness delivers.
+        print("\nAsserting each registered call prints its own scope's rules and no other:")
+        for scope in SCOPES:
+            opened = {"hook_event_name": OPENS_A_SESSION, "cwd": str(adopted)}
+            printed = as_block(_parsed(_printed_by([SCOPE_FLAG, scope], opened)))
+            handed = as_block(printed.get("hookSpecificOutput")).get("additionalContext")
+            if handed == context(text, None, (scope,)) and handed != pending:
+                print(f"  ok                     {SCOPE_FLAG} {scope}")
+            else:
+                print(f"  FAIL                   {SCOPE_FLAG} {scope} printed {str(handed)[:80]!r}")
+                failures += 1
 
     print("\nAsserting the rule for text written before the reply reaches the session:")
     rule_text = text_before_the_reply(text)
