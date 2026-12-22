@@ -1,0 +1,49 @@
+name: Stop log
+
+# The log of what the `Stop` hooks hand back. What a gate can hold about it is every arm that needs
+# no session of anybody's: two scripts answering one stop folded into one record, each outcome read
+# off a planted transcript, no byte of a reply in the store, a store that cannot be written or whose
+# lock is held changing nothing, and a reading that prints counts and fixed names alone.
+#
+# ⚠️ The transcripts and the repositories are the suite's own, planted per run. What stays unheld is
+# stated rather than assumed away: whether an arm's hand-backs were right is judged by whoever reads
+# the replies.
+#
+# A workflow of its own rather than a second job of a sibling, per § 2 of
+# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
+# either is carried here.
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+# No credential of any kind: the suite reads only the transcripts it plants.
+permissions: {}
+
+jobs:
+  stop-log:
+    name: Stop log
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # The interpreter is the repository's one Python version, read from .python-version and
+      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      # Pinned, because the interpreter setup-python installs carries no PyYAML and the
+      # configuration reader this check runs on needs it.
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      # One step, one command, and the same string `host.checks` states this run mirrors. ⚠️ Held
+      # together by eye, and § 2 rules that it must be: the mapping from a run to the command it
+      # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
+      # by the `Host checks drift` run.
+      - name: Plant each hand-back, outcome and unwritable store, and assert what is kept
+        run: python3 plugins/mjolnir/scripts/stop_log.py --self-test

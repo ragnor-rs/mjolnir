@@ -298,6 +298,11 @@ moved from is listed under the record store and moved from again on every later 
 left there is still moved once the configuration no longer names that directory. A `dir` that
 cannot be resolved moves nothing and refuses nothing.
 
+The log of what the `Stop` hooks handed back is kept beside those records, under
+`mjolnir/records/stops`, by `stop_log.py`. It is not one of them: no merge and no later leg is held
+to it, it is found with no configuration resolved, and it is kept six months. It holds no word of a
+reply, and one that cannot be written changes no hook's answer.
+
 A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
 is read and written in the save store, the stated `dir` or the default above, in-tree or not, and

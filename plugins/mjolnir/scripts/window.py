@@ -211,6 +211,21 @@ def _inert(session: str, stop: str) -> Block:
         return {}
 
 
+def _log(payload: Block, event: str, reason: str) -> None:
+    """Record a reading said on a stop, which the session goes on for. ⛔ Changes no answer.
+
+    A reading said beside a tool result continues nothing, so it is no hand-back.
+    """
+    if event != "Stop":
+        return
+    try:
+        import stop_log  # noqa: PLC0415 -- the path is set at import time
+
+        stop_log.record(payload, Path(__file__).name, {"window": [reason]}, "context")
+    except Exception:  # noqa: BLE001 -- the answer stands whether or not it could be written down
+        return
+
+
 def window_answer(payload: Block, *,
                   threshold: Callable[[str | None], tuple[int | None, str]] | None = None,
                   transcript: Callable[[str | None], Reading] | None = None) -> Block:
@@ -232,6 +247,7 @@ def window_answer(payload: Block, *,
     if reading["tokens"] is None:
         if not said_unread_once(session):
             return {}
+        _log(payload, event, "window_unread")
         return _answer(
             event,
             f"Window reading: unread -- {reading['why']}. ⛔ Not a small window: whether this "
@@ -240,6 +256,7 @@ def window_answer(payload: Block, *,
     tokens = reading["tokens"]
     if not crossed(session, tokens > limit):
         return {}
+    _log(payload, event, "past_threshold")
     return _answer(
         event,
         f"Window reading: this session's window is {tokens} tokens, past this project's threshold "
@@ -504,6 +521,38 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                         threshold=limit) == {}
           and "save is owed" in _said(window_answer(_payload("PostToolUse", above, "j"),
                                                     threshold=limit)))
+
+    print("\nthe log of what a stop is told:")
+    import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
+
+    import stop_log  # noqa: PLC0415
+
+    logged = where / "logged"
+    subprocess.run(["git", "init", "-q", str(logged)], check=True, capture_output=True)
+    log = stop_log.store(str(logged))
+
+    def there(event: str, transcript: str, session: str) -> Block:
+        return window_answer({**_payload(event, transcript, session), "cwd": str(logged)},
+                             threshold=limit)
+
+    def kept() -> list[dict[str, list[str]]]:
+        return [one.arms for one in stop_log.fold(stop_log.events(log)[0])] if log else []
+
+    there("PostToolUse", above, "l1")
+    there("Stop", below, "l2")
+    check("⛔ a reading said beside a tool result, and a stop below the threshold, leave no record",
+          log is not None and kept() == [], repr(kept()))
+    crossing = there("Stop", above, "l3")
+    there("Stop", str(where / "gone.jsonl"), "l4")
+    check("⛔ a stop told of the crossing, and one told the window is unread, leave one record each",
+          kept() == [{"window": ["past_threshold"]}, {"window": ["window_unread"]}], repr(kept()))
+    if log is not None:
+        for path in sorted(log.iterdir()):
+            path.unlink()
+        log.rmdir()
+        log.write_text("a file where the store would be\n", encoding="utf-8")
+    check("⛔ a log that cannot be written leaves the answer as it was",
+          crossing != {} and there("Stop", above, "l5") == crossing)
     own = outside_the_suite(Path(__file__).read_text(encoding="utf-8"))
     check("⛔ the script writes no size of its own, outside the suite", sizes_written(own) == [],
           repr(sizes_written(own)))

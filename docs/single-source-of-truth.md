@@ -1465,6 +1465,11 @@ uncertainty — is a rule
 [§ 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) states and a
 session reads, and no check in this tree reads one.
 
+Every hand-back made on `Stop`, by this check, `save_owed.py` or `window.py`, is recorded by
+`plugins/mjolnir/scripts/stop_log.py`, whose own suite runs as the `Stop log` workflow and is stated
+in `host.checks`. What it keeps and what each arm's record says are
+[their own subsection](#what-each-arm-handed-back-and-whether-it-was-right).
+
 It runs only in a project that states a configuration, by
 [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration),
 asked before the reply is read, so a reply in a project that adopted nothing gets no hand-back and
@@ -1550,8 +1555,90 @@ Over 3383 replies, 322 were red before and 387 after, and no reply red before tu
 `Remaining` and `Outstanding` were swept as headings and not added: 2 hits, a report of fixes and a
 backlog table, and none.
 
+### What each arm handed back, and whether it was right
+
+A record holds the time, the session, the turn, the transcript's path, the script, each arm that
+spoke and its reason as a fixed name. ⛔ No reply is in it: a reason outside the fixed list is
+written as `unnamed`. Two scripts answering one stop share one record naming both arms. The log is
+kept under `mjolnir/records/stops` in the clone's common git directory, one file a month for six
+months, and is never committed. An answer that only tells the person something continues no session,
+so it is no hand-back and leaves no record.
+
+What followed is filled at the session's next stop, or read from the transcript later: `tool`,
+`text`, `nothing`, `unread` where the transcript is gone, `pending` while the session may still
+answer. None of them says a hand-back was right. That is judged by whoever reads the reply: the
+session doing the judging, or the person for a form they ruled. An arm is judged from 20 judged
+hand-backs and one form of the grammar arm from 10, and is usually wrong where more than half were.
+Both floors are this design's own choice; no published figure was found.
+
+- `stop_log.py read` prints counts by arm, reason and outcome, then each arm's verdicts.
+- `stop_log.py list --unjudged` names the hand-backs waiting to be judged, and their transcripts.
+- `stop_log.py judge` writes one verdict.
+
+The log opens empty, so the figures here are read from this repository's stored transcripts, as of
+2026-12-22. Each reply was judged by the implementing session on #864, from the flagged passage and
+what the session did next:
+
+| arm | stored | judged | right | wrong | reading |
+|---|---|---|---|---|---|
+| grammar | 114 | 89 | 18 | 71 | usually wrong, and narrowed. The other 25 were made on earlier wording of the ask |
+| save owed | 21 | 17 | 17 | 0 | too few to judge at the floor of 20; it stays. The other 4 are scripted probes |
+| entry | 1 | 0 | – | – | too few to judge; it stays |
+| goal | 0 | 0 | – | – | too few to judge; it stays |
+| window, on a stop | 1 | 0 | – | – | too few to judge; it stays |
+
+All 18 right ones led to a tool call. Of the 71 wrong ones, 16 did and 55 were answered in text
+alone.
+
+The grammar arm by the first form each hand-back named:
+
+| form | right | wrong | outcome |
+|---|---|---|---|
+| § 8's own `Next step` line | 0 | 11 | carved in the dress a reply writes it in |
+| `left out` | 0 | 17 | narrowed |
+| `what is left` | 3 | 9 | narrowed |
+| `left open` | 1 | 8 | narrowed on the person's answer, under the floor |
+| `follow-up` | 0 | 7 | narrowed on the person's answer, under the floor |
+| `a later session` | 0 | 5 | narrowed on the person's answer, under the floor |
+| `next step` anywhere else | 7 | 5 | stays |
+| `have not` run, started, done or touched | 4 | 2 | too few to judge; stays |
+| `left undone` or `unfixed` | 1 | 2 | too few to judge; stays |
+| `left for` or `left to` somebody | 1 | 2 | too few to judge; stays |
+| `Not done`, `Still open` as a section | 1 | 0 | too few to judge; stays on its ruling |
+| `out of scope`, `Open items`, the conditional remedy | 0 | 1 each | too few to judge; each stays |
+
+`left` is a form the person named on 2026-10-20, so nothing about it was narrowed without their
+answer. Two were given on 2026-12-22, each an option chosen as it was worded:
+
+- "Narrow both (Recommended)": "`left out` is sent back only when the writer is its subject, as in
+  `I left out the two arms`, and `no` counts as a denial the way `nothing` and `none` do. Cost: work
+  parked as `the second arm is left out` would pass unnoticed."
+- "Narrow all four (Recommended)", for `what is left`, `left open`, `follow-up` and `a later
+  session`: "Each still sends a reply back where it hands work over: `What's left:` as a heading or
+  label, `I left the second arm open`, `I'll fix it in a follow-up`, `that waits for a later
+  session`. Estimate, at best: 17 right and 15 wrong remain. Cost: one known right hand-back is
+  lost, and three of the four were judged on fewer than 10 cases."
+
+Run over the same 89 replies, the narrowed check hands back 17 of the 18 right ones and 19 of the 71
+wrong ones. The right one given up is `What's left to test`, written inside a sentence.
+
+One hand-back a scripted test had recorded as a false alarm is reproduced in the suite: the grammar
+arm, form `next_step`, on `- **Next step:** your review; the work ends here`. § 8 requires that
+line, and only its bare spelling was excused.
+
+What the log does not hold:
+
+- **A record it could not write.** A lock held past its bound, or a store that cannot be written,
+  loses the record; the answer is unchanged either way.
+- **A stop outside a repository, or in a tree git cannot read.** There is no store to resolve.
+- **That two scripts were handed the same reply.** The shared record rests on it; it is planted, and
+  has not been observed on a live stop.
+- **A transcript the harness has deleted.** Its outcome is `unread`, and nobody can judge it.
+
 ### What it deliberately does not hold
 
+- **Work parked in a form narrowed above.** `The second arm is left out` and `What's left to test`
+  inside a sentence pass, and so does a parked noun that `no` denies in the same clause.
 - **Every property of prose**, which
   [§ 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role) states as a rule
   nothing mechanical reads — on this artifact or any other. A density over a reply's own lines is a

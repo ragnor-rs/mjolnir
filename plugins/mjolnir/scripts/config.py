@@ -18722,21 +18722,22 @@ def run_record_store(configuration: _Stores) -> str:
 SAVE_STORE_DEFAULT = os.path.join("mjolnir", "artifacts")
 
 
-def common_directory(root: str) -> str | None:
+def common_directory(root: str, timeout: float | None = None) -> str | None:
     """The clone's common git directory, absolute and real, or None where `root` is in no repository.
 
     ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
     tree's own administrative directory, which is removed with the tree. Every tree of one clone
-    answers the same directory.
+    answers the same directory. `timeout` bounds the git call for a hook that has a budget, and a
+    call that runs past it answers None.
     """
     import subprocess  # noqa: PLC0415 -- read only where no store is stated
 
     try:
         read = subprocess.run(
             ["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, check=False,
+            capture_output=True, text=True, check=False, timeout=timeout,
         )
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         return None
     lines = read.stdout.splitlines()
     if read.returncode != 0 or len(lines) != 1 or not lines[0].strip():
@@ -19065,6 +19066,8 @@ def self_test() -> int:
         check("a blank store reads as absent",
               save_store(_Saving("  ", linked)) == from_main)
         stated = os.path.join(scratch, "stated-store")
+        check("a bound that has run out answers None, and no bound answers the directory",
+              common_directory(clone_root, 0) is None and common_directory(clone_root) == common)
         check("a stated store keeps governing", save_store(_Saving(stated, linked)) == stated)
         check("no store is carried where the carrier is not `file`",
               save_store(_Saving(None, clone_root, carrier="none")) is None)
