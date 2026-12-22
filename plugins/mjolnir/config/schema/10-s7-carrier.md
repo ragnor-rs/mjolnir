@@ -638,8 +638,8 @@ where nothing reaches it.
 
 A change touching no rules file, on a branch claimed as no split, is asked nothing and reaches no
 network, an unreadable rules file at the base included. ⛔ Past that, a head, a base or a file the
-comparison needs that could not be read refuses, as every reading here does. The mark of the claim is the clone's own, so a change merged from another clone is read
-by its content alone.
+comparison needs that could not be read refuses, as every reading here does. The mark of the claim
+is the clone's own, so a change merged from another clone is read by its content alone.
 
 ### A merge put to the person at the prompt, and the record it leaves
 

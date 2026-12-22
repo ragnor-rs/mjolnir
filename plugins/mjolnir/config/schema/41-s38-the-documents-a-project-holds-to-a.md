@@ -303,13 +303,13 @@ project's recommendation, and no change is refused for a size above either, so a
 force an instruction out of a document. The exception is
 [a rules file over `rules_files.ceiling`](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back),
 which refuses no change for its size either: it stops the next start until the text has moved, and
-the split is held to losing none of it. Measured: under a refusing budget, one change trimmed
-eleven skill bodies to their target, and two critic readings found 29 instructions the trim had
-dropped or put behind a condition that missed a case, while the check that compared marker
-sentences passed throughout. A size and an instruction are not traded: where a document cannot reach its target
+the split is held to losing none of it. Measured: under a refusing budget, one change trimmed eleven
+skill bodies to their target, and two critic readings found 29 instructions the trim had dropped or
+put behind a condition that missed a case, while the check that compared marker sentences passed
+throughout. A size and an instruction are not traded: where a document cannot reach its target
 without losing a rule, a stop, a condition or a qualifier, it stays above the target. The person's
-ruling is recorded at
-[ruling 92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
+ruling is recorded at [ruling
+92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
 
 The run prints each of these as recommended, after the size report, and none of them is a problem
 or changes the run's status:

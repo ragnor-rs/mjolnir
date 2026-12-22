@@ -1299,7 +1299,7 @@ class _Project:
         self.remote = os.path.join(where, f"{name}.git")
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.remote], check=True)
         subprocess.run(["git", "init", "-q", "-b", "main", self.root], check=True)
-        self.git("config", "user.email", "suite@example.invalid")
+        self.git("config", "user.email", "suite")
         self.git("config", "user.name", "suite")
         self.git("config", "commit.gpgsign", "false")
         self.git("remote", "add", "origin", self.remote)
