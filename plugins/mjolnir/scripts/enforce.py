@@ -9241,25 +9241,25 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("nor does a call answered from its tree's place stay in line",
               live_tickets(where, "a-held-thing", clock.at) == [])
 
-        def named(where: Path, asked: ShellRun, what: str, moment: float,
-                  **stated_too: Value) -> Block:
+        def two_calls(where: Path, asked: ShellRun, what: str, moment: float,
+                      **stated_too: Value) -> Block:
             return capacity_guard(_a_config([{**room_line, **stated_too}]),
                                   f"a-claiming-command {what}", "one", ".", False, now=moment,
                                   store=where, probe=asked)
 
-        for label, prints, cap in (("no room is left", ["room\n", "no room\n"], 2),
-                                   ("the cap is full", ["room\n"], 1)):
+        for label, turns_said, cap in (("no room is left", ["room\n", "no room\n"], 2),
+                                       ("the cap is full", ["room\n"], 1)):
             where, clock = fresh(f"room-two-calls-{cap}"), _Clock()
             waits(where, _Machine(), "one", clock, cap=cap)
             beside: list[Block] = []
-            machine = _Machine([*prints])
+            machine = _Machine([*turns_said])
 
             def takes_it(where: Path = where, machine: _Machine = machine, cap: int = cap,
                          moment: float = clock.at, beside: list[Block] = beside) -> None:
-                beside.append(named(where, machine, "y", moment, cap=cap))
+                beside.append(two_calls(where, machine, "y", moment, cap=cap))
 
             machine.inside = takes_it
-            answered = named(where, machine, "x", clock.at, cap=cap)
+            answered = two_calls(where, machine, "x", clock.at, cap=cap)
             check(f"a handed place the session's other call took is that call's, where {label}",
                   not denied(beside[0]) and denied(answered)
                   and "given back" not in reason(answered)
@@ -9322,14 +9322,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         unasking = _a_resource(shared_as="room-unasked", probe="a-count-command",
                                probe_reaches="machine")
-        asking = across("room-unasked", room_grace=30)
+        unasked = across("room-unasked", room_grace=30)
         among(in_two, unasking, _Machine(), session="another")
-        answered = among(in_one, asking, _Machine(), now=1010.0)
+        answered = among(in_one, unasked, _Machine(), now=1010.0)
         check("a holder of a project stating no `room` keeps its room by its lease",
               denied(answered) and "kept for a holder of an-owner/project-two" in reason(answered),
               reason(answered))
         check("for the asking project's own `room_grace`",
-              not denied(among(in_one, asking, _Machine(), now=1031.0)))
+              not denied(among(in_one, unasked, _Machine(), now=1031.0)))
 
         among(in_two, across("room-cap", cap=1), _Machine(), session="another")
         machine = _Machine()
@@ -9346,10 +9346,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a call of a project keeping no line does not pass another's waiter",
               denied(answered) and "1 in line ahead" in reason(answered) and machine.asked() == 0,
               reason(answered))
-        said_so, status = queue(in_one, across("room-line"), "second", _Machine(), clock)
-        check("nor does its wait", status == 1 and "1 in line ahead" in said_so, said_so)
-        said_so, status = queue(in_two, patient, "first", _Machine(), clock)
-        check("the waiter is handed the place", status == 0 and "is held" in said_so, said_so)
+        line_said, status = queue(in_one, across("room-line"), "second", _Machine(), clock)
+        check("nor does its wait", status == 1 and "1 in line ahead" in line_said, line_said)
+        line_said, status = queue(in_two, patient, "first", _Machine(), clock)
+        check("the waiter is handed the place", status == 0 and "is held" in line_said, line_said)
         check("which one session's call in the other project does not take",
               denied(among(in_one, patient, _Machine(), session="first", now=clock.at))
               and [one.get("handed") for one in shared_places("room-line", clock.at)] == [True])
