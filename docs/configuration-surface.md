@@ -5167,20 +5167,20 @@ measured the same day on Claude Code 2.1.326 where the row says so.
     order.
 
   An item body is work where verification matters and edge cases are likely, and is not an agent
-  session that runs for hours. Every later leg reads it, so `high` over the family's `medium` start
-  is worth its cost there. `opus` is a family alias and names no version: the harness moves it as
-  newer models of the family ship. A dispatch from a session already on that family runs on the
-  session's own version instead ([Subagents](https://code.claude.com/docs/en/sub-agents),
-  2026-12-22).
+  session that runs for hours. Every later leg reads it, so the default judges `high` worth its cost
+  over the family's `medium` start. That is a judgement and not a measured gain. `opus` is a family
+  alias and names no version: the harness moves it as newer models of the family ship. A dispatch
+  from a session already on that family runs on the session's own version instead
+  ([Subagents](https://code.claude.com/docs/en/sub-agents), 2026-12-22).
 - **Each agent row rests on the same pages, read on 2026-12-22.** #794 set the rows of the critic,
   the researcher, the test writer and the web reader, and #795 the planner's.
 
   | agent | level | what the pages say |
   |---|---|---|
-  | `critic` | `opus`, `medium` | Choosing a model starts "Applications where accuracy outweighs cost considerations" on Opus 5.6, and Effort starts that model at `medium`. A critic is dispatched again for each reading of a change, and [a finding counts only where it was reproduced](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced), so a higher level waits on a measured gain. Model configuration's `high`, "Work where verification matters", is the one reading that argues for more |
-  | `planner` | `opus`, `high` | Model configuration's `opusplan` alias plans on `opus`, "for complex reasoning and architecture decisions". Effort gives `high` for "Complex reasoning, difficult coding problems, agentic tasks". Every later leg is built to the plan |
+  | `critic` | `opus`, `medium` | Choosing a model starts "Applications where accuracy outweighs cost considerations" on Opus 5.6, and Effort starts that model at `medium`. A critic is dispatched again for each reading of a change, and [a finding counts only where it was reproduced](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced), so a higher level waits on a measured gain. Two readings argue for more: Model configuration's `high`, "Work where verification matters", and Effort's general guide, which gives `high` for "Complex reasoning" |
+  | `planner` | `opus`, `high` | Model configuration's `opusplan` alias plans on `opus`, "for complex reasoning and architecture decisions". Effort starts Opus 5.6 at `medium`, with a higher level where the gain is worth the cost; its general guide, which yields to that, gives `high` for "Complex reasoning, difficult coding problems, agentic tasks". Every later leg is built to the plan, so `high` is judged worth its cost, as for the composing roles, and is not a measured gain |
   | `researcher` | `sonnet`, `medium` | Choosing a model gives Sonnet 5.6 for "Speed and capability for well-scoped coding, agent, and enterprise workloads", and a brief is one slice. Effort starts Sonnet 5.6 at `medium`; at `low` it "checks its work less" |
-  | `test-writer` | `opus`, `high` | Model configuration's `high` is for work where "edge cases are likely", which is what a test of one criterion looks for. Choosing a model starts "Tasks requiring nuanced understanding" on Opus 5.6. No page names writing a test from a criterion |
+  | `test-writer` | `opus`, `high` | Model configuration's `high` is for work where "edge cases are likely", which is what a test of one criterion looks for. Choosing a model starts "Tasks requiring nuanced understanding" on Opus 5.6. Effort starts that model at `medium`, and no page names writing a test from a criterion, so `high` is the same judgement as the planner's |
   | `web-reader` | `sonnet`, `medium` | As the researcher. [Prompting Claude Sonnet 5.6](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-sonnet-5-6): it "sometimes makes many search and fetch calls to answer one question", which a lower effort limits, and can "stop searching too early" where an answer is hard to find, which a higher one helps. A deeper round raises the effort one step, by [`§ 47`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected) |
 
   Haiku 5.5 is not taken for the two `sonnet` rows, though Choosing a model lists "subagent tasks"
@@ -5190,12 +5190,12 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   the alias still gives Haiku 4.5, which takes no effort level.
 - **`strongest` is a family order and not an alias**, at
   [`schema.md § 57 → A model is named by its family`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-model-is-named-by-its-family-and-what-strongest-reads).
-  The harness's one alias that tracks releases is `best`, documented as "the same model as
-  `opus`". The person ruled on 2026-12-14 for an order of families, strongest first, held in the
-  carrier: `fable`, `opus`, `sonnet`, `haiku`. A project may state `strongest`, which reads the
-  order's head. A model of a family the order does not hold is unranked and never moved away from,
-  under `strongest` and under a family alias such as the default. That is what lets a newer family
-  be used with no edit. Making a newer family the head is one edit of that order.
+  The harness's `best` alias is no such order: it is documented as using "the same model as `opus`".
+  The person ruled on 2026-12-14 for an order of families, strongest first, held in the carrier:
+  `fable`, `opus`, `sonnet`, `haiku`. A project may state `strongest`, which reads the order's head.
+  A model of a family the order does not hold is unranked and never moved away from, under
+  `strongest` and under a family alias such as the default. That is what lets a newer family be used
+  with no edit. Making a newer family the head is one edit of that order.
 - **A drafting pass dispatched at the top family, measured.** On 2026-12-15, under the earlier
   default of `strongest` at `xhigh`, the filing role ran in a session on Opus at `medium` and
   drafted one item body in an agent dispatched on `fable` at `xhigh`. That agent used about 134k

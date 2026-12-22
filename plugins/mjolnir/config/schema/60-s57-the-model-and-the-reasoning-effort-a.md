@@ -108,10 +108,11 @@ The default is `opus` at `high` because an item body is work where verification 
 cases are likely, which is what the model maker's guidance gives `high` for, and is not an agent
 session that runs for hours, which is what it gives the top family for. Its guidance starts most
 work on Opus and moves to the top family only where Opus at `xhigh` or `max` still falls short. It
-starts Opus at `medium` and takes a higher effort where the gain is worth the cost, which it is for
-a text every later leg pays for. It calibrates effort per model, so a level read off one model's
-guidance says nothing of another's, a newer model of the same family included. A project that wants
-more states it. The readings behind the default, and their date, are
+starts Opus at `medium` and takes a higher effort where the gain is worth the cost. The default
+judges that it is for a text every later leg pays for, and no measurement stands behind that
+judgement. It calibrates effort per model, so a level read off one model's guidance says nothing of
+another's, a newer model of the same family included. A project that wants more states it. The
+readings behind the default, and their date, are
 [the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
 
 ### What applies a level, place by place
