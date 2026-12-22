@@ -278,7 +278,7 @@ def attempts(resolved: reader.Config, root: str, item: str) -> tuple[int, str]:
 
 
 def spend(count: int) -> str:
-    """What several attempts cost, stated before the run (§ 19's rule that a spend is named)."""
+    """What several attempts cost, for the reply to state (§ 19's rule that a spend is named)."""
     return (f"{count} attempts run the implementing leg {count} times side by side where one "
             f"would run once: the implementation's spend is {count} times one leg's. The tests "
             "are written once, before the cut, and the gate, the critics and the goal run once, "

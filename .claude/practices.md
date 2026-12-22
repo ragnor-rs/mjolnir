@@ -186,12 +186,12 @@ when the plan was stated; squash, rebase and merge commits each carry the merge 
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges
 
-## A line between tool calls carries a finding or what is next, never a step that went as expected
+## Between tool calls only a question or a required hand-over is written; results go in the reply
 
-issue 784: the register table's row for text written before the reply, carried to every session by
-the rules hook
+the last row of the register table in § 8, carried to every session by the rules hook; it rules out
+an update the person has to read past to reach a result
 
-Looked up at: https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide.md
+Given on: issue 784
 
 ## A hook tells the session through additionalContext and the person through systemMessage
 

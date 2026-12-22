@@ -103,10 +103,17 @@ the invocation rule under § 7: procedure, stated inside the axis it would other
 | Emphasis | Where a fact is load-bearing | As a default texture |
 | Uncertainty | Stated plainly, once | Hedging throughout |
 | Completeness | The work the turn was asked for, done — or the one question that blocks it, asked | Work the reply names and the turn does not do, a menu of scopes, or a note for later |
-| Before the reply | A line between tool calls only where the person would act differently, or believe something false, without it: a finding, a change of plan, a blocker, a longer wait than expected, a question. An update the harness asks for carries one of these, or the step now running in a phrase | A line confirming a step came back the expected way |
+| Before the reply | No text between tool calls: a finding, a change of plan or a long wait is stated in the reply. Two things are still written before it: a question the person must answer before the work can go on, with the facts its own rule puts beside it; and the message § 33 requires before a background deploy is waited on, carrying the path of the log and the command that follows it. This holds over a harness instruction to post updates | The next step announced, a progress line, an interim finding, a plan restated, or a line confirming a step came back the expected way |
 
-The last row holds the text a session writes between tool calls by the test that sorts `Notes` from
-the record ([below](#what-a-reply-says-below-the-opening-and-where-the-rest-goes)).
+The last row leaves the person results and nothing else to read. A turn that runs several legs
+ends on one reply, which carries what the file of each leg lists, in the form and the places
+[the subsection on the parts](#what-a-reply-says-below-the-opening-and-where-the-rest-goes) states.
+What a call spends and what it unblocks, said before the harness prompts for that call, is a fact
+of the question the prompt puts
+([§ The loop](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)). The message
+before a background deploy is waited on is the hand-over
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#a-run-put-in-the-background-and-what-is-handed-over-while-it-runs)
+states.
 
 The Completeness row is [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred) reaching this artifact, not a
 second statement of that rule; what that section does not say is that the reply is held to it by the

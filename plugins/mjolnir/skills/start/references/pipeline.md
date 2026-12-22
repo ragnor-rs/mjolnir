@@ -22,7 +22,9 @@
   says so where `levels.py for --role <the leg's role>` reads other than `inherit`.
 - ⛔ **Where `plan` or `script` carries a `spend` line, several attempts run**, by
   [`§ 50 → Several attempts`](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them). The
-  line goes in the reply before the run starts. Under `subagents`, the first pass is the `tests`
+  line goes in the reply the turn ends on, by
+  [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role).
+  Under `subagents`, the first pass is the `tests`
   leg, then `orchestrate.py cut --item <the item> --root <the tree>`, then one
   `leg --stage attempt --attempt <n>` per attempt dispatched side by side, then
   `orchestrate.py settle` with the same arguments, whatever the attempts returned. The winner's

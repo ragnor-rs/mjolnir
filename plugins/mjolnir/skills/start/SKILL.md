@@ -12,7 +12,7 @@ item's ref**. ⛔ **Then this role enters the work itself, as its last act** —
 role's to *do*, but entering it is:
 [`§ The loop → What carries the item forward`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 makes the work a leg of the route and names this role as what enters it, which step 7 performs.
-This file does not say how to implement an item, and the pass does not end at the reply.
+This file does not say how to implement an item, and the pass does not end at the claim.
 
 The same section states what *handed over* means and that the session holding the item enters the
 finishing role on it; step 6 is where this role names that leg.
@@ -371,7 +371,7 @@ The reply is held to
 
 ## 7. Begin the work
 
-⛔ **The reply is not the end of the pass: the work begins in the same turn, and nobody is asked to
+⛔ **The claim is not the end of the pass: the work begins in the same turn, and nobody is asked to
 start it.** [`§ The loop → What carries the item forward`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
 makes *the work itself* a leg entered by **this role, as its last act**, on a tree cut and entered —
 which steps 4 and 5 have just produced. A role that waits to be asked is skipped whenever nobody
