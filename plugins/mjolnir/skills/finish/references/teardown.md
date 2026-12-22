@@ -27,6 +27,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" keep --repo-root <code-root> --
   --resource "<the line as resource_left prints it>" --why "<the person's words>"
 ```
 
+A listing that prints it only once the stack is down answers that it does not print it now, and the
+choice is recorded all the same. The line is then written as the listing will print it: one it never
+prints has the release remove nothing of this stack's, and the reply names what stayed for that.
+
 **Where it states none and this session stood the stack up**, the release reads nothing of it and
 this role clears it:
 

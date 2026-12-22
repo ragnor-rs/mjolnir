@@ -349,25 +349,35 @@ PARKED_FLOOR = 1
 # The forms about what a stack left, reported as a finding of their own: what they ask for differs.
 LEFTOVER_FORMS = frozenset({"leftover_handed", "leftover_asked"})
 LEFTOVER = "Leftover"
-# ⛔ A landing, said by the reply. ⚠️ A denied one is not: *not merged yet*, *once it is merged*.
+# ⛔ A landing, said by the reply. ⚠️ One denied or still ahead is not, by a word before it in its
+# own clause: *not merged yet*, *once it is merged*, *when the change has landed*.
 LANDING = re.compile(
-    r"(?<!\bnot )(?<!\bnot yet )(?<!n't )(?<!n’t )(?<!\bnever )(?<!\bbe )(?<!\bonce )"
-    r"\b(?:landed|merged|released)\b", re.I)
+    r"(?:^|[.,;:!?])(?:(?!\b(?:not|never|once|when|after|until|till|before|if|be)\b|n['’]t\b)"
+    r"[^.,;:!?])*?\b(?:landed|merged|released)\b(?! (?:main|the base)\b)", re.I)
+# What a stack leaves, as the words a reply names it by.
+_LEFT_NOUN = (r"(?:volumes?|images?|containers?|networks?|stacks?|databases?|caches?|dumps?)")
 # What the surface reserves to the person or to a role's own act, never a stack's leftover: a
-# question about removing one is a fair question, landing or not.
-RESERVED = re.compile(
-    r"\b(?:branch(?:es)?|(?:work)?trees?|checkouts?|claims?|tags?|releases?|issues?|items?|labels?|"
-    r"changes?|PRs?|pull requests?|comments?|milestones?|refs?)\b", re.I)
+# question about removing one is a fair question, landing or not. ⛔ An owner is not the object:
+# *the item's volume* and *the release images* are the volume and the images.
+_RESERVED_NOUN = (
+    r"(?:branch(?:es)?|(?:work)?trees?|checkouts?|claims?|tags?|releases?|issues?|items?|labels?|"
+    r"changes?|PRs?|pull requests?|comments?|milestones?|refs?)\b(?!['’]s\b| " + _LEFT_NOUN + r"\b)")
+# The first of the two a removal names is what it removes: *the volume the tree left* is a volume,
+# and *the branch that builds the image* is a branch.
+REMOVED = re.compile(r"\b(?:(?P<left>" + _LEFT_NOUN + r"\b)|(?P<reserved>" + _RESERVED_NOUN + r"))",
+                     re.I)
 # ⛔ What a stack leaves, named on the line. Without it the forms answer any deletion put to a
 # person after a landing: over the stored replies that was eight of nine matches.
-STACK_LEFT = re.compile(
-    r"\b(?:volumes?|images?|containers?|networks?|stacks?|databases?|caches?|dumps?)\b", re.I)
+STACK_LEFT = re.compile(r"\b" + _LEFT_NOUN + r"\b", re.I)
 # The choice § 10 lets a leftover stay on, said on the line: the project's stated one, or the
-# person's own.
+# person's own. ⛔ A teardown that keeps volumes is no such choice, and neither is a thing *kept on
+# this machine* nor *if you don't want to keep it*: each is how a leftover gets handed over.
 KEPT_BY_CHOICE = re.compile(
-    r"\b(?:project|configuration|teardown|resource_kept|you|person)\b[^.\n]{0,60}?"
-    r"\b(?:keeps?|kept|chose|asked (?:me )?to keep|states?)\b"
-    r"|\bkept (?:by|because|on|under|as)\b", re.I)
+    r"\bresource_kept\b|\b(?:project|configuration) (?:itself )?(?:keeps|chose)\b"
+    r"|\b(?:project|configuration) states (?:that )?(?:it|they|(?:this|the) [\w-]+) "
+    r"(?:is|are|stays?) kept\b"
+    r"|\bproject['’]s (?:own |stated )*choice\b"
+    r"|\b(?:you|person) (?:chose|asked|said)(?: me)? to keep\b", re.I)
 
 # ⛔ **Three senses carved out by measurement rather than by argument**, over
 # 2,713 assistant messages in this project's own transcripts that carried text
@@ -579,8 +589,9 @@ def hands_over(form: str, read: str, match: re.Match[str], landing: bool = False
     `landing` is whether the reply is one about a landed item, which the leftover forms need.
     """
     if form in LEFTOVER_FORMS:
+        named = REMOVED.search(match.group(0))
         return (landing and STACK_LEFT.search(read) is not None
-                and not RESERVED.search(match.group(0)) and not KEPT_BY_CHOICE.search(read))
+                and not (named and named.group("reserved")) and not KEPT_BY_CHOICE.search(read))
     start, after = match.start(), read[match.end():]
     label = bool(LABEL_AFTER.match(after) and LABEL_BEFORE.search(read[:start]))
     before = read[max(0, start - HANDED_OVER_REACH):start]
@@ -2228,6 +2239,20 @@ REDDENS = [
      "#7 landed and its tree is gone. One volume stayed. Should I delete the volume?\n"),
     ("no leftover is handed over", "the same question in another wording",
      "The change is merged. Do you want me to clean up the images it left?\n"),
+    ("no leftover is handed over", "a leftover the teardown keeps, which is nobody's stated choice",
+     "#7 landed. The project's teardown keeps volumes, so one was kept on this machine: delete it "
+     "if you don't want it.\n"),
+    ("no leftover is handed over", "a question that offers to keep it, which nobody chose",
+     "#7 landed. Should I delete the volume, or do you want to keep it?\n"),
+    ("no leftover is handed over", "a project stating no removal, which is no choice to keep",
+     "#7 landed. The project states no removal for the volume, so delete it if you don't want "
+     "it.\n"),
+    ("no leftover is handed over", "a leftover named by the tree that left it",
+     "#7 landed. Should I delete the volume the tree left?\n"),
+    ("no leftover is handed over", "a leftover named as the item's",
+     "#7 landed. Should I delete the item's volume?\n"),
+    ("no leftover is handed over", "a leftover to delete where the person does not want to keep it",
+     "#7 landed. If you don't want to keep the volume, remove it.\n"),
 ]
 
 STAY_GREEN = [
@@ -2236,6 +2261,9 @@ STAY_GREEN = [
     ("no leftover is handed over", "a leftover kept by the project's stated choice",
      "#7 landed. The seed volume stays: the project keeps it for every tree (`resource_kept`), so "
      "remove it only if you no longer need the seed data.\n"),
+    ("no leftover is handed over", "a leftover the person asked to keep",
+     "#7 landed. The volume is still here, since you asked me to keep it: delete it if you no "
+     "longer need it.\n"),
     ("no leftover is handed over", "a leftover another tree uses, named with that reason",
      "#7 landed. The shared cache was left in place, since another tree lists it as its own.\n"),
     ("no leftover is handed over", "a deletion asked about where nothing landed",
@@ -2244,6 +2272,9 @@ STAY_GREEN = [
      "#7 landed. Want me to delete the old rename script too?\n"),
     ("no leftover is handed over", "a deletion asked about before the merge",
      "The change is not merged yet. Should I remove the unused image?\n"),
+    ("no leftover is handed over", "a deletion asked about while the merge is still ahead",
+     "The change is open. Once it is merged, the new schema applies. Should I delete the old "
+     "database first?\n"),
     ("no leftover is handed over", "a branch asked about, which is the person's",
      "#7 landed. Should I delete the branch that builds the image?\n"),
     ("the opening is the finding", "a reply that opens with its finding", CLEAN),
@@ -3468,7 +3499,7 @@ def self_test() -> int:
          findings(question) == [] and len(findings(question, True)) == 1, findings(question, True)),
         ("⛔ each leftover form reddens as a leftover and as nothing else",
          all(len(found := findings(reply)) == 1 and found[0].startswith(LEFTOVER)
-             for name, _, reply in REDDENS if name == "no leftover is handed over"), REDDENS[-4:]),
+             for name, _, reply in REDDENS if name == "no leftover is handed over"), REDDENS[-10:]),
         ("⛔ a landed item's leftover is asked for by removal, and nothing is reopened or filed",
          ASK_LEFTOVER in (said := context(findings(question, True), True, "", {
              "held": False, "landed": True, "item": "7", "why": "its branch has landed"}))

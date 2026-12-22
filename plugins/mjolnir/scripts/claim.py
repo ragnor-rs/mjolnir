@@ -3732,24 +3732,39 @@ def kept_by_person(tree: str | Path) -> dict[str, str]:
     where = kept_path(tree)
     if where is None or not where.exists():
         return {}
+    unread = ""
+    chosen: dict[str, str] = {}
     try:
         loaded: object = json.loads(where.read_text(encoding="utf-8"))
+        entries = _fields(loaded).get("kept")
+        if not isinstance(entries, list):
+            unread = "it carries no list under `kept`"
+        for entry in map(_fields, _entries(entries)):
+            resource = _string(entry.get("resource"))
+            if resource is None:
+                unread = "an entry names no resource"
+            else:
+                chosen[resource] = _string(entry.get("why")) or ""
     except (OSError, ValueError) as error:
+        unread = type(error).__name__
+    if unread:
         raise ClaimError(
             f"refused: what a person chose to keep of `{tree}`'s stack is recorded at `{where}` "
-            f"and could not be read ({type(error).__name__}), so the tree and its claim are kept."
-        ) from None
-    return {
-        resource: _string(entry.get("why")) or ""
-        for entry in map(_fields, _entries(_fields(loaded).get("kept")))
-        if (resource := _string(entry.get("resource"))) is not None
-    }
+            f"and could not be read ({unread}), so the tree and its claim are kept."
+        )
+    return chosen
 
 
 def keep_resource(
     root: str | Path, tree: str | Path, resource: str, why: str, stated: StackLeft | None
 ) -> str:
-    """Record that a person chose to keep `resource`, one line the tree's listing prints."""
+    """Record that a person chose to keep `resource`, one line the tree's listing prints.
+
+    ⛔ A line the listing does not print now is recorded all the same, and said: the choice comes
+    before the release, whose teardown is what stops the stack, and a listing of what a stopped
+    stack left may print nothing until then. A line that never prints costs nothing it names:
+    `clear_left` then removes nothing it would otherwise have taken for this tree's.
+    """
     import holder  # noqa: PLC0415 -- the one writer beside a tree's holder record
 
     if stated is None:
@@ -3764,23 +3779,23 @@ def keep_resource(
     if where is None:
         raise ClaimError(f"refused: `{tree}` is not a linked tree, so it holds no claim's stack.")
     lines, unanswered = lines_for_tree(root, tree, stated.listing)
+    unseen = ""
     if unanswered is not None:
-        raise ClaimError(
-            f"refused: what the stack of `{tree}` left went unanswered, so nothing says "
-            f"`{resource}` is one of its lines: {unanswered}."
+        unseen = f" The listing went unanswered, so it is not read as one of its lines: {unanswered}."
+    elif resource.strip() not in lines:
+        unseen = (
+            f" The listing does not print it now; it prints: {'; '.join(lines) or 'nothing'}. "
+            "Where the release does not find it either, it removes nothing of this stack's."
         )
-    if resource.strip() not in lines:
-        raise ClaimError(
-            f"refused: `{resource}` is not a line the listing prints for `{tree}`, so a release "
-            f"would never match it. It prints: {'; '.join(lines) or 'nothing'}."
-        )
+    if not resource.strip():
+        raise ClaimError("refused: --resource carries the line to keep, and it is empty.")
     with holder._locked(where):  # noqa: SLF001 -- the sibling record's own lock and replace
         kept = kept_by_person(tree)
         kept[resource.strip()] = " ".join(why.split())
         holder._write(where, {  # noqa: SLF001
             "kept": [{"resource": one, "why": words} for one, words in kept.items()]
         })
-    return f"kept: the release of `{tree}` leaves `{resource.strip()}` and says why."
+    return f"kept: the release of `{tree}` leaves `{resource.strip()}` and says why.{unseen}"
 
 
 def _other_trees(root: str | Path, tree: str | Path) -> list[str]:
@@ -3812,18 +3827,23 @@ def clear_left(
     def left() -> float | None:
         return seconds_left() if seconds_left is not None else None
 
+    ran: list[str] = []
+
     def refuse(why: str) -> NoReturn:
-        before = f"\nAlready done for its stack: {', '.join(said)}." if said else ""
+        # ⛔ A removal that ran is said even where nothing read it back: the data may be gone.
+        told = said + [f"the removal of `{line}` ran and was not read back" for line in ran]
+        before = f"\nAlready done for its stack: {', '.join(told)}." if told else ""
         raise ClaimError(f"refused: {why}, so the tree `{tree}` and its claim are kept.{before}")
 
     said: list[str] = []
     printed, unanswered = lines_for_tree(root, tree, stated.listing, left())
     if unanswered is not None:
         refuse(f"what the stack of `{tree}` left on the machine went unanswered ({unanswered})")
-    lines = list(dict.fromkeys(printed))
+    lines = sorted(set(printed), key=printed.index)
     if not lines:
         return ["nothing left by its stack"]
     chosen = kept_by_person(tree)
+    unfound = [f"`{line}`" for line in chosen if line not in lines]
     owned: list[str] = []
     for line in lines:
         by_project = next((why for matches, why in stated.kept if re.search(matches, line)), None)
@@ -3835,6 +3855,11 @@ def clear_left(
             said.append(
                 f"left `{line}`: this project states no `branch_model.resource_remove`, so "
                 "nothing here removes it"
+            )
+        elif unfound:
+            said.append(
+                f"kept `{line}`: the person chose to keep {', '.join(unfound)}, which the listing "
+                "does not print, so whether this is it could not be told"
             )
         else:
             owned.append(line)
@@ -3876,12 +3901,14 @@ def clear_left(
             {TREE_VARIABLE: os.path.realpath(tree), RESOURCE_VARIABLE: line},
             stderr=subprocess.STDOUT,
         )
+        ran.append(line)
         if why is not None:
             failed[line] = why + _ended(output)
     after, unanswered = lines_for_tree(root, tree, stated.listing, left())
     if unanswered is not None:
         refuse("the removal of what the stack left ran and could not be read back "
                f"({unanswered})")
+    ran.clear()
     said += [f"removed `{line}`, which its stack left" for line in ours if line not in after]
     still = [
         f"`{line}` ({failed.get(line, 'the removal exited zero')})"
@@ -4123,9 +4150,15 @@ def release(
     if done and doomed and not force and Path(doomed).exists():
         _refuse_occupied(doomed)
     if left_behind is not None and doomed and Path(doomed).exists():
-        done += clear_left(root, doomed, left_behind, seconds_left)
+        cleared = clear_left(root, doomed, left_behind, seconds_left)
+        done += cleared
         if not force:
-            _refuse_occupied(doomed)
+            try:
+                _refuse_occupied(doomed)
+            except ClaimError as refusal:
+                raise ClaimError(
+                    f"{refusal}\nAlready done for its stack: {', '.join(cleared)}."
+                ) from None
 
     if remote_url(root, remote):
         if keep_ref:
@@ -4511,9 +4544,8 @@ def _hold_stack_left(suite: Suite) -> None:  # noqa: PLR0915 -- one world, one c
         for what, answer, expected in (
             ("a blank reason", refused("data", " ", both), "--why"),
             ("a project stating no listing", refused("data", "w", None), "resource_left"),
-            ("a line the listing does not print", refused("dat", "w", both), "not a line"),
+            ("a blank line", refused(" ", "w", both), "--resource"),
             ("the main checkout", refused("data", "w", both, one), "not a linked tree"),
-            ("a listing that fails", refused("data", "w", StackLeft("exit 1")), "unanswered"),
         ):
             suite.ok(f"⛔ {what} is refused", expected in answer, answer)
         keep_resource(one, tree, "data", "I still read the figures in it", both)
@@ -4526,10 +4558,51 @@ def _hold_stack_left(suite: Suite) -> None:  # noqa: PLR0915 -- one world, one c
         assert where is not None
         suite.ok("and the record goes with the tree, so a later claim keeps nothing by it",
                  not where.exists())
-        where.write_text("{ not json")
+        for shape in ("{ not json", "[]", "{}", '{"kept": {"data": "w"}}', '{"kept": ["data"]}'):
+            where.write_text(shape)
+            said = released(both)
+            suite.ok(f"⛔ a record that cannot be read keeps the tree: `{shape}`",
+                     whole() and "could not be read" in said and there(tree) == ["data"], said)
+        where.unlink()
+        leave(tree, "image")
+        told = keep_resource(one, tree, "data", "it is still running", both)
+        suite.ok("⛔ a choice made while the listing prints nothing of it is recorded, and said",
+                 "does not print it now" in told and "data" in kept_by_person(tree), told)
+        leave(tree, "data", "image")
         said = released(both)
-        suite.ok("⛔ a record that cannot be read keeps the tree, never read as nothing kept",
-                 whole() and "could not be read" in said and there(tree) == ["data"], said)
+        suite.ok("⛔ and is held once the stack is down and the listing prints it",
+                 there(tree) == ["data"] and "it is still running" in said, said)
+        take(one, "feature/l", tree)
+        leave(tree, "image")
+        keep_resource(one, tree, "imgae", "misspelt", both)
+        said = released(both)
+        suite.ok("⛔ one the listing never prints leaves everything, since it may be any of them",
+                 there(tree) == ["image"] and "could not be told" in said, said)
+
+        print("\na release that stops after a removal says what it removed:")
+        take(one, "feature/l", tree)
+        leave(tree, "a-volume", "b-image")
+        ticks = iter([30.0, 30.0, 30.0, 30.0])
+        said = released(both, seconds_left=lambda: next(ticks, 0.2))
+        suite.ok("⛔ one out of time between two removals names the one that ran",
+                 whole() and there(tree) == ["b-image"]
+                 and "the removal of `a-volume` ran" in said and "ran out" in said, said)
+        leave(tree, "image")
+        real, this_module = _refuse_occupied, sys.modules[__name__]
+
+        def entered(where_: str | Path) -> None:
+            """Somebody enters the tree while the removal runs."""
+            if not there(tree):
+                raise ClaimError("refused: occupied")
+            real(where_)
+
+        setattr(this_module, "_refuse_occupied", entered)
+        try:
+            said = released(both)
+        finally:
+            setattr(this_module, "_refuse_occupied", real)
+        suite.ok("⛔ and so does one refused because somebody entered meanwhile",
+                 whole() and "occupied" in said and "removed `image`" in said, said)
 
 
 def _hold_attempts(suite: Suite) -> None:

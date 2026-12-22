@@ -1596,7 +1596,9 @@ route to a landing could add.
 
 Eight of nine were wrong where every item counts as landed, so both were narrowed to a line naming a
 volume, an image, a container, a network, a stack, a database, a cache or a dump. The one right
-match is given up by it. Neither wording of #894 is among the stored replies, so what holds them is
+match is given up by it. The review then changed what reads as a landing, as the thing removed and
+as a choice to keep it, and a recount over 938 transcripts and 3738 replies gave the last two rows
+again. Neither wording of #894 is among the stored replies, so what holds them is
 the suite, which plants both.
 
 What the two do not hold: a leftover named in none of those words, or in the line before; and

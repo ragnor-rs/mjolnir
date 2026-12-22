@@ -1112,19 +1112,20 @@ Each line takes the first row that holds:
 - **The person's choice is recorded before the release**, by
   `claim.py keep --repo-root <code-root> --tree <tree> --resource <the line> --why <their words>`.
   It lives in the tree's own metadata, so it goes with the tree and binds no later one. A record
-  that cannot be read keeps the tree.
+  that cannot be read keeps the tree. A line the listing does not print yet, the stack still
+  running, is recorded and said so. Where the release does not find it either, it removes nothing
+  this table's last row would have, since any of those lines may be the one meant.
 - **`resource_remove` is refused without `resource_up`**: removing the data of a stack that may
   still be running is not a cleanup. Each of the three is read only under `kind: worktree`.
 - **What became of each line is said**: in the release's report, and in the sweep's on the event
-  that opens a session.
+  that opens a session. A release that stops after a removal ran names it in its refusal.
 
 ```yaml
 branch_model:
   resource_left: "<the command that prints what a tree's stopped stack left>"
   resource_remove: "<the command that removes one of them>"
   resource_kept:
-    - matches: "<an expression found in the printed line>"
-      why: "<why this project keeps it>"
+    - { matches: "<an expression found in the printed line>", why: "<why this project keeps it>" }
 ```
 
 What a role does where the key is unstated is
