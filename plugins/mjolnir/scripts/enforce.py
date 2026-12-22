@@ -8030,10 +8030,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         begun_at = time.monotonic()
         answered = capacity_guard(_a_config([hanging]), "a-claiming-command", "a-session", ".",
                                   False, now=1000.0, store=where)
-        spent = time.monotonic() - begun_at
+        hung_for = time.monotonic() - begun_at
         check("the call is answered at the limit, with the report",
-              spent < 5 and "still running after 1s" in str(answered.get("systemMessage", "")),
-              f"{spent:.1f}s {answered!r}"[:240])
+              hung_for < 5 and "still running after 1s" in str(answered.get("systemMessage", "")),
+              f"{hung_for:.1f}s {answered!r}"[:240])
 
         def ends(left: Path) -> bool:
             """Whether the process a stopped command wrote down is gone, given time to go."""
