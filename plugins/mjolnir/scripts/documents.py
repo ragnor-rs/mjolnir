@@ -2421,7 +2421,10 @@ def from_config(configuration: reader.Config) -> Block | None:
     )
     if relative == os.pardir or relative.startswith(os.pardir + os.sep):
         return None
-    return {"root": relative.replace(os.sep, "/"), "facet": _plain(facet)}
+    # ⛔ Without `rules_files`: no check of the copy reads it, and rendering its defaults would
+    # make every installed gate drift from its render with nothing about the project changed.
+    held = {key: value for key, value in _block(_plain(facet)).items() if key != "rules_files"}
+    return {"root": relative.replace(os.sep, "/"), "facet": held}
 
 
 # --- the always-loaded total, measured on a machine (§ 38) ------------------

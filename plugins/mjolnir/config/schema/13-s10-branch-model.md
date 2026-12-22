@@ -686,6 +686,24 @@ answer and never as a default. A project stating no order between values reads n
 line says so. Neither a grouping without a `ref_prefix` nor one under `ref_absent: refuse` is
 reached, since neither cuts a version's claim from the default in place of its branch.
 
+### A rules file over its ceiling, and the start it stops
+
+⛔ **Where a rules file at the base's tip is over its ceiling, the start stops before the claim ref
+is published**, by
+[§ 38](41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back).
+The refusal names the file, its size, the ceiling, the fewest sections whose move brings it back and
+the route. It holds for every item, auto-picked or named, so the next candidate is not tried.
+
+The tip is fetched from the remote and never taken from this checkout's own copy of the branch:
+just after a split lands, the local copy still holds the long file and would refuse a start the
+split has cured. A tip that could not be fetched is read locally and the claim's line says so. What
+could not be read at all is said as unread and stops no start.
+
+`claim.py take --rules-split` takes the one item that is admitted, the split. It is refused where no
+rules file is over, so the flag starts no ordinary work. The claim leaves
+`branch.<name>.mjolnir-rules-split` in the clone's git configuration beside the recorded base, where
+every tree of the clone reads it and deleting the branch deletes it; the merge is held to it.
+
 ### The branch name a claim is taken on
 
 The name is `(prefix, number, slug)` — the prefix a function of the item's type

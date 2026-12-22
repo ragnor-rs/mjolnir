@@ -699,6 +699,66 @@ def recorded_base(root: str | Path, branch: str, timeout: float | None = None) -
     return proc.stdout.strip() or None
 
 
+def record_split(root: str | Path, branch: str) -> None:
+    """Mark beside the local branch that its claim was taken to split a rules file (§ 38).
+
+    Kept where `record_base` keeps the base, so deleting the branch deletes the mark too. The
+    merge guard reads it: a change so marked ends with no rules file over its ceiling.
+    """
+    import rules_files  # noqa: PLC0415 -- the one spelling of the mark's key
+
+    git(root, "config", f"branch.{branch}.{rules_files.MARK_KEY}", "true")
+
+
+def rules_files_reading(
+    root: str | Path,
+    remote: str,
+    *,
+    cut_from: str,
+    revision: str,
+    stated: bool,
+    splitting: bool,
+    skills_root: str | Path,
+) -> list[str]:
+    """§ 38's reading before a claim: the lines the claim carries, or a refusal raised.
+
+    ⛔ **Read at the base's tip on the remote**, fetched, never off this checkout's own copy of the
+    branch: just after a split lands, the local one still holds the old file and would refuse a
+    start the split has already cured. Where the remote gives no answer the local one is read and
+    the line says so. A base the caller stated is read as stated. ⛔ What could not be read
+    refuses no start, since no split would cure it, and is said as unread.
+    """
+    import config as reader  # noqa: PLC0415 -- every other subcommand runs without it
+    import rules_files  # noqa: PLC0415 -- only a take reads the rules files
+
+    loaded, stop = reader.read_or_why(str(skills_root))
+    if loaded is None:
+        if splitting:
+            raise ClaimError(
+                f"refused: `{rules_files.SPLIT_FLAG}` takes the item that splits a rules file, "
+                f"and the ceiling could not be read: {stop or 'no configuration is stated here'} "
+                f"({rules_files.CITATION})."
+            )
+        return [f"rules files: unread: {stop} ({rules_files.CITATION})."] if stop else []
+    lines: list[str] = []
+    at = revision
+    if not stated:
+        at, unread = _remote_tip(root, remote, cut_from)
+        if unread:
+            at = revision
+            lines.append(
+                f"rules files: read at this checkout's `{revision}`, since `{cut_from}` could not "
+                f"be fetched from `{remote}` ({unread})."
+            )
+    try:
+        refused, said = rules_files.start_reading(loaded, root, at, splitting)
+    except reader.ConfigError as error:
+        return [*lines, f"rules files: unread: {error} ({rules_files.CITATION})."]
+    if refused:
+        raise ClaimError(" ".join([refused, *lines]))
+    return [*lines, *said]
+
+
 def base_branch(
     root: str | Path, remote: str, branch: str, timeout: float | None = None
 ) -> tuple[str, bool]:
@@ -1993,6 +2053,7 @@ def take(
     grouping: str | None = None,
     skills_root: str | Path = ".",
     earlier_on_default: bool = False,
+    rules_split: bool = False,
     session: str | None = None,
     _lease: bool = True,
     _require_created: bool = True,
@@ -2113,6 +2174,17 @@ def take(
             for _, reading in held.readings
         )
 
+    # ⛔ § 38's reading, after the item's own refusals, which say more about an item already
+    # taken, and before the tracker is read or any ref published, so a refusal leaves nothing
+    # behind. Only a start reads it: no later leg of an item in hand is stopped by the size.
+    if rules_split and not item:
+        raise ClaimError("refused: `--rules-split` marks the claim on an item, and this claim "
+                         "names none (§ 38).")
+    split_lines = [] if same_name_live else rules_files_reading(
+        root, remote, cut_from=cut_from, revision=integration, stated=bool(stated_base),
+        splitting=rules_split, skills_root=skills_root,
+    )
+
     # ⛔ § 10's tracker reading, once no ref claims the item and before this session's own is
     # published: a hold raises here and leaves nothing behind, since nothing has been written yet.
     # ⛔ Not where a live ref of this very name already stands: the push below refuses on it with
@@ -2211,6 +2283,7 @@ def take(
                         root, branch, tree, remote, stated_base,
                         item=item, grouping_value=grouping_value, grouping=grouping,
                         skills_root=skills_root, earlier_on_default=earlier_on_default,
+                        rules_split=rules_split,
                         session=session, _lease=_lease, _require_created=_require_created,
                         _release_on_tree_failure=_release_on_tree_failure,
                         _item_precheck=_item_precheck, _item_postcheck=_item_postcheck,
@@ -2258,6 +2331,8 @@ def take(
     # later is handed the item: `status` and the sweep read the record and never derive it again.
     if grouped:
         record_base(root, branch, cut_from)
+    if rules_split:
+        record_split(root, branch)
     # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
     # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
     holding_line = _record_holder(tree, session)
@@ -2270,7 +2345,7 @@ def take(
     )
     if note and order_note:
         note = f"{note} Whether an earlier value is unbranched: {order_note}."
-    return (f"{said} {note}" if note else said) + f"\n{holding_line}"
+    return "\n".join([f"{said} {note}" if note else said, holding_line, *split_lines])
 
 
 def _record_holder(tree: str | Path, session: str | None) -> str:
@@ -7559,6 +7634,93 @@ def _self_test() -> int:
             setattr(this_module, "_open_values", kept_open)
         suite.ok("⛔ an earlier value the tracker lists closed stops nothing",
                  code == 0 and head_of("18") == main_tip, out + err)
+        print("\n§ 38: a start while a rules file at the base is over its ceiling:")
+        import config as reader  # noqa: PLC0415 -- the fixture's own reading of the example
+        import rules_files  # noqa: PLC0415 -- the reading `take` asks
+
+        before_rules = stated.read_text()
+        parsed = reader.as_block(reader._load_yaml(before_rules, "the fixture"))
+        over_text = rules_files.OLD
+
+        def ceiling(value: int | None) -> None:
+            facet = reader.as_block(parsed["documents"])
+            facet.pop("rules_files", None)
+            if value is not None:
+                facet["rules_files"] = {"ceiling": value}
+            stated.write_text(reader._dump_yaml(parsed))
+
+        def land_files(files: dict[str, str | None]) -> None:
+            """Another clone lands `files` on the base, so this one's own copy of it is stale."""
+            git(two, "fetch", "--quiet", "origin")
+            git(two, "checkout", "--quiet", "-B", "main", "origin/main")
+            for path, text in files.items():
+                at = Path(two) / path
+                at.parent.mkdir(parents=True, exist_ok=True)
+                if text is not None:
+                    at.write_text(text)
+            git(two, "add", "-A")
+            git(two, "commit", "--quiet", "-m", "a landing")
+            git(two, "push", "--quiet", "origin", "main")
+
+        def untouched(number: str) -> bool:
+            return (not published_at(number) and not _local_branch(one, f"feature/{number}-x")
+                    and not (Path(trees_dir) / f"{number}-x").exists())
+
+        ceiling(900)
+        code, out, err = started("30", "--rules-split")
+        suite.ok("⛔ the split flag is refused while no rules file is over",
+                 code == 1 and "Take the item without the flag" in err and untouched("30"),
+                 out + err)
+        code, out, err = started("31")
+        held_before = code == 0
+        land_files({"CLAUDE.md": over_text})
+        code, out, err = started("32")
+        suite.ok("⛔ over a stated ceiling the start is refused before any ref, tree or tracker "
+                 "write, naming the file, its size, the ceiling, the sections and the route",
+                 code == 1 and untouched("32") and all(part in err for part in (
+                     "`CLAUDE.md`", str(len(over_text)), "900", "stated", "CLAUDE.md#build",
+                     rules_files.SPLIT_FLAG, "next candidate")) and "assignee:" not in out,
+                 out + err)
+        suite.ok("⛔ an item claimed before the file grew reads as held, with its base, unstopped",
+                 held_before and status(one, "feature/31-x").taken
+                 and base_branch(one, "origin", "feature/31-x")[0] == "main", err)
+        code, out, err = started("33", "--rules-split")
+        suite.ok("⛔ the split itself is started over the ceiling, and its branch is marked",
+                 code == 0 and bool(published_at("33")) and "this claim splits a file" in out
+                 and git(one, "config", "--get",
+                         f"branch.feature/33-x.{rules_files.MARK_KEY}").stdout.strip() == "true",
+                 out + err)
+        land_files({path: text for path, text in rules_files._split_of(over_text).items()})
+        code, out, err = started("34")
+        suite.ok("⛔ once the split has landed the next ordinary start is admitted, this "
+                 "checkout's own base still holding the old file",
+                 code == 0 and bool(published_at("34")), out + err)
+        ceiling(None)
+        default = rules_files._default_ceiling()
+        land_files({"CLAUDE.md": "x" * (default + 1)})
+        code, out, err = started("35")
+        suite.ok("⛔ a project stating no ceiling is refused on the default, and told it is one",
+                 code == 1 and untouched("35") and str(default) in err and "defaulted" in err,
+                 out + err)
+        ceiling(900)
+        reader.as_block(parsed["documents"])["budget"] = {
+            "chars_per_token": 1, "always_loaded": {
+                "frontmatter": ["skills/*.md"], "rules": ["CLAUDE.md"], "commands": [],
+                "tokens": 5}}
+        stated.write_text(reader._dump_yaml(parsed))
+        land_files({"CLAUDE.md": "short\n",
+                "skills/a.md": "---\ndescription: " + "d" * 4000 + "\n---\n" + "b" * 9000})
+        code, out, err = started("36")
+        suite.ok("⛔ a total over `always_loaded.tokens` through frontmatter, and a long skill "
+                 "body, refuse nothing", code == 0 and bool(published_at("36")), out + err)
+        (Path(two) / "CLAUDE.md").write_bytes(b"\xff\xfe\xff")
+        land_files({})
+        code, out, err = started("37")
+        suite.ok("⛔ a rules file that does not decode is said unread, and refuses no start",
+                 code == 0 and bool(published_at("37")) and "went unread" in out, out + err)
+        land_files({"CLAUDE.md": "short\n"})
+        stated.write_text(before_rules)
+
         git(two, "checkout", "--quiet", "-b", "release/v1", "main")
         git(two, "push", "--quiet", "origin", "release/v1")
         code, out, err = started("19", "--grouping-value", "v2")
@@ -7687,6 +7849,7 @@ class _Arguments:
     assign_role: str | None
     take_over: str | None
     earlier_on_default: bool
+    rules_split: bool
     reply: str | None
 
 
@@ -7864,6 +8027,12 @@ def main(argv: list[str]) -> int:
                 help="take the claim on the default although an earlier open value of the "
                 "grouping has no branch either -- the person's answer, never a default",
             )
+            node.add_argument(
+                "--rules-split",
+                action="store_true",
+                help="this item splits a rules file that is over its ceiling, the one start "
+                "admitted while it is; refused where none is over (§ 38)",
+            )
         if name in ("take", "release"):
             # ⛔ Not required for `take` any more, and the refusal moved into `take` itself rather
             # than being dropped: one of `--tree-dir` and `--tree` is needed, which argparse states
@@ -7969,6 +8138,7 @@ def main(argv: list[str]) -> int:
                     grouping=args.grouping,
                     skills_root=args.skills_root,
                     earlier_on_default=args.earlier_on_default,
+                    rules_split=args.rules_split,
                     before_publish=_tracker_gate(args, already_ours),
                     _settle=SETTLE_SECONDS,
                 )
