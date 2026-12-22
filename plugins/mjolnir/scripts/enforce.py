@@ -7259,11 +7259,15 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     def a_file() -> None:
         kept.write_text("", encoding="utf-8")
 
-    for label, plant, why in (
-        ("a symbolic link", lambda: kept.symlink_to(aside), "is a symbolic link"),
+    def a_link() -> None:
+        kept.symlink_to(aside)
+
+    planted: list[tuple[str, Callable[[], None], str]] = [
+        ("a symbolic link", a_link, "is a symbolic link"),
         ("one open to others", open_to_others, "open to other users"),
         ("a file", a_file, "is not a directory"),
-    ):
+    ]
+    for label, plant, why in planted:
         plant()
         answered = call(in_a, "one")
         said, status = wait(in_a, "one", _Clock())
