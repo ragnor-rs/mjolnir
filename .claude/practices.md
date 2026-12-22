@@ -386,3 +386,10 @@ issue 864: each Stop hand-back is judged right or wrong by whoever reads the rep
 is under one in ten, this design acts at more than half and prints the rate
 
 Looked up at: https://abseil.io/resources/swe-book/html/ch20.html
+
+## A freeze over a limit names the class of change it still admits, and ends when the value recovers
+
+issue 857: a start refused over a rules file's ceiling names the split, taken with its own flag, and
+the next start after it lands is admitted
+
+Looked up at: https://sre.google/workbook/error-budget-policy/

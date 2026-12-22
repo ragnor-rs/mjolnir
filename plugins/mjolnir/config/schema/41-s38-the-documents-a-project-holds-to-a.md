@@ -28,6 +28,9 @@ documents:
       commands: []                 # commands whose output every session is handed
       tokens: 6000                 # the ceiling, recommended and never refused
       target: 3000                 # recommended and never refused
+  rules_files:                     # read whatever the carrier; a start over the ceiling is refused
+    ceiling: 150000                # default; characters one rules file holds, its imports counted
+    on_demand: 40000               # default; characters one rules file loaded on demand holds
   absent_reason: "…"               # required where the carrier is none
 ```
 
@@ -295,15 +298,18 @@ Everything the baseline does not name is read against the target itself, a new f
 configuration names the files over it rather than every file. A unit is read where its file is read
 against a unit target, whether or not the file as a whole shrank.
 
-⛔ **A size is recommended and never refused.** A target and a ceiling are the project's
-recommendation, and no change is refused for a size above either, so a target can never force an
-instruction out of a document. Measured: under a refusing budget, one change trimmed eleven skill
-bodies to their target, and two critic readings found 29 instructions the trim had dropped or put
-behind a condition that missed a case, while the check that compared marker sentences passed
+⛔ **A size is recommended and never refused, one class excepted.** A target and a ceiling are the
+project's recommendation, and no change is refused for a size above either, so a target can never
+force an instruction out of a document. The exception is
+[a rules file over `rules_files.ceiling`](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back),
+which refuses no change for its size either: it stops the next start until the text has moved, and
+the split is held to losing none of it. Measured: under a refusing budget, one change trimmed eleven
+skill bodies to their target, and two critic readings found 29 instructions the trim had dropped or
+put behind a condition that missed a case, while the check that compared marker sentences passed
 throughout. A size and an instruction are not traded: where a document cannot reach its target
 without losing a rule, a stop, a condition or a qualifier, it stays above the target. The person's
-ruling is recorded at
-[ruling 92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
+ruling is recorded at [ruling
+92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
 
 The run prints each of these as recommended, after the size report, and none of them is a problem
 or changes the run's status:
@@ -366,7 +372,12 @@ after it carried the file again as a cache read. A total counting frontmatter al
 - **A total above its target names what to move.** The report names each rules file, its size and
   the fewest of its largest `##` units that would bring the total back, and proposes moving them
   into files read on demand, each with a line in the rules file saying when to read it. A total
-  above its ceiling names the same in its recommendation. Neither figure is ever refused.
+  above its ceiling names the same in its recommendation. ⛔ The total and its target refuse
+  nothing: `always_loaded.tokens` stays a recommendation, a total that also counts frontmatter and
+  hook output, which no split of one file answers for.
+- **One file has a ceiling of its own, and that one stops a start**: `rules_files.ceiling`, in
+  characters, the file and what it imports by `@` counted together, by
+  [the next subsection](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back).
 
 ⛔ **The ceiling is stated by every configuration setup writes**, the person's ruling recorded at
 [ruling 91](../../../../docs/divergences-and-rulings.md#91-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
@@ -375,6 +386,94 @@ once every `##` unit of a rules file has moved out — and refuses to write a co
 `always_loaded.tokens`, naming the key. The adoption check reports a project stating none as not
 ready. The shared reader does not refuse it, so a configuration already written keeps running every
 role until it is written again.
+
+### A rules file over its ceiling, and the split that brings it back
+
+⛔ **While a rules file is over `rules_files.ceiling`, no item is started but the one that splits
+it, and that split lands only with every unit of its text carried over.** The harness puts the whole
+file into every request of every session and warns past a limit of its own; a longer file is
+followed less, and nothing in a project's loop said so. The person's ruling, and why it is held to
+rules files alone, is
+[ruling 95](../../../../docs/divergences-and-rulings.md#95-a-rules-file-over-its-ceiling-and-the-start-it-stops).
+
+| key | what it holds | what counts toward it |
+|---|---|---|
+| `ceiling` | one rules file a session is handed whole | its characters, frontmatter included, and those of every file it reaches by `@` import |
+| `on_demand` | one file the harness loads itself once a matching file is read: a `.claude/rules/` file with `paths`, or a `CLAUDE.md` below the code root | its own characters |
+
+Both are read whatever the `carrier`, `none` included, and both are defaulted: a project that wrote
+its configuration before the keys existed is held to them all the same. The harness's limit follows
+the model's context window, so ⚠️ **a project whose sessions run on the smaller window states the
+lower ceiling itself**. No reading here knows a session's window; where the ceiling is defaulted and
+a rules file is over the `on_demand` figure and within the ceiling, the session start says so and
+names the key. A document a session opens in parts because a line told it to is held to neither
+figure.
+
+**Where the size is read.** At a session's start, off the checkout: a file over the ceiling is
+named to the session and to the person with its size, the ceiling, and the fewest `##` sections
+whose move brings it back. At a start of an item, off the base's tip on the remote, before the
+claim is published, by
+[§ 10](13-s10-branch-model.md#a-rules-file-over-its-ceiling-and-the-start-it-stops). ⛔ A file that
+could not be read is said as unread at both, by name, and never as within the ceiling. It stops no
+start, since no split would cure it. A rules file the index does not carry, or one in a directory
+above the code root, is named at the session's start and stops nothing either: no change to this
+repository can split it. An item claimed before the file passed its ceiling goes on through its own
+legs.
+
+**The route is an ordinary item**, found or filed for the split and taken with `--rules-split`. It
+has its own review and its own merge ask, as any item has, and no exemption from either: whether a
+line says when to read a document is a reading a person or a reviewer makes. ⛔ The refusal names
+one remedy, the split. Raising the ceiling is the person's own edit of the configuration, never a
+way out this procedure offers.
+
+⛔ **Text moves and is never rewritten.** What the rules files held at the base's tip, and what each
+file they imported held, is compared with the change's head unit by unit, wherever the change edits
+or removes such a file:
+
+| unit | compared by |
+|---|---|
+| a sentence of prose | its words, runs of whitespace flattened, so a re-wrapped line is the same sentence |
+| a list item | its words, continuation lines included, its marker and indentation dropped |
+| a table row | its cells with the header row of its table, so a row moved without its header is missing |
+| a fenced or an indented code block | its lines exactly, a common indentation removed |
+| an HTML comment | its words, apart from the text around it: the harness strips it, so a rule moved into one is missing, and a line naming a document inside one reaches nobody |
+| a heading | its words, at any level, so a section may become a document's title |
+| a relative link inside any of these | its label and the file and the heading or hand-written anchor it resolves to, so its target may be rewritten for the new directory and nothing else |
+
+Units are counted: one that stood twice and stands once is missing once, and a copy another document
+already held, renamed or moved by the change included, is no moved text. Text the change adds never
+fails. A changed word is a missing unit, which is how a dropped qualifier is caught, and each
+missing unit is printed whole with the file and the section it stood in. The base's tip and not the
+commit the change was cut from, since text the base gained meanwhile would otherwise be dropped
+unseen: the remedy there is the base merged in and the new text moved too.
+
+**A unit counts where a session is handed it or told to read it**: in the rules file it stood in,
+in an import that was there at the base, or in a file reached by one of three mechanisms:
+
+| the file | what reaches it | reported where |
+|---|---|---|
+| a document, the preferred one | a line of a rules file naming it | no line names it |
+| a `.claude/rules/` file with `paths` | its globs | they match no tracked file, or it is over `on_demand` |
+| a `CLAUDE.md` in a subdirectory | a read of a file beside it | its directory holds no other tracked file, or it is over `on_demand` |
+
+A rules file with no `paths` and a new `@` import are neither: every session still carries both
+whole.
+
+**Two things make a change a split, and the content is read first.** A change that takes a rules
+file from over the ceiling to within it is one however its item was claimed. The file was over
+where the change was cut as well as at the base's tip, so a change cut before the base passed the
+ceiling is none. A change claimed with
+`--rules-split` is one whatever it did, and also ends with no rules file over. Either is held
+before the merge ask and at every route to the merge, by
+[§ 7](10-s7-carrier.md#a-rules-files-split-that-lost-text-holds-the-merge). Every other change is
+asked nothing, so a deliberate removal of a rule is an ordinary change to a file within its ceiling.
+
+**What the check leaves to a reader.** It prints, and fails on none of them, every line naming a
+moved document, since whether the line says *when* to read it is meaning; every link into a heading
+that moved; and every tracked file that names the rules file, since a script reading a section out
+of it cannot be told from a mention. A list item moved without the sentence that introduced it is
+the reviewer's to see as well.
+
 ### A run of words two documents share, reported and never held
 
 A sentence copied from one governed document into another reads as a rule where it lands, cites
@@ -440,17 +539,20 @@ its documents. ⛔ **Its `budget` is still read**, stating no class and no basel
 is governed for one to hold: the run reads the always-loaded total and recommends against its
 ceiling exactly as under `list`, and the install step writes its gate. Under `list` a budget may
 state no class either, holding that total alone: its governed documents are then held to no size,
-as with no budget, and the run prints their footprint beside the total.
+as with no budget, and the run prints their footprint beside the total. `rules_files` is read under
+`none` too, and where neither key is stated its defaults hold.
 The reader names it among what is unavailable, with the consequence rather than the key alone. A
 reader asked what holds a document then answers *nothing is stated* rather than *the documents
 are consistent*. ⚠️ **`graph: []` is the wrong spelling of it**: that reads as a project that
 governs documents and has not written its rows yet.
 
 Stated as a list, the block states every key and none is defaulted, `exempt_targets`,
-`box_diagrams`, `budget` and `copied_words` excepted, each for the reason its own subsection states —
+`box_diagrams`, `budget`, `rules_files` and `copied_words` excepted, each for the reason its own
+subsection states —
 [the link check's](#a-link-resolves-to-something-the-repository-holds),
 [the diagram check's](#a-box-diagrams-edges-held-where-a-project-turns-the-check-on),
-[the budget's](#a-documents-size-held-against-a-budget-the-configuration-states) and
+[the budget's](#a-documents-size-held-against-a-budget-the-configuration-states),
+[the rules files'](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back) and
 [the copy report's](#a-run-of-words-two-documents-share-reported-and-never-held).
 `forbidden: []` and `quoted: []` are a project forbidding and quoting nothing, written; `files`,
 `entry_points` and `graph` carry no empty form, a governed set with nothing in it being a check that

@@ -2,7 +2,7 @@
 
 Contents: the critic dispatched beside this role's own read, and the two axes a finding is
 reported on; a reproduction as the score; what travels in the delegation; how the critic's
-findings are counted; the five classes the diff is read for beyond the code's own correctness;
+findings are counted; the six classes the diff is read for beyond the code's own correctness;
 a test the diff adds or changes; the containment of a delegated reader; and the head a reader is
 handed.
 
@@ -60,7 +60,7 @@ dropped silently. This role may still reproduce such a finding itself, and then 
 finding, carried by this role's probe. A finding read stale is reproduced again at the head before
 anything is said about it.
 
-**Five classes the diff is read for beyond the code's own correctness:**
+**Six classes the diff is read for beyond the code's own correctness:**
 
 - **A document the change contradicts and does not update.** Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
@@ -101,6 +101,13 @@ anything is said about it.
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
   change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
   as the design of another tree.
+- **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard
+  holds that no unit of text is lost
+  ([`§ 38`](../../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back));
+  what is read here is what it cannot: whether each line naming a moved document says *when* to
+  read it, so that a session meeting that condition would open it, whether a moved list kept the
+  sentence that introduces it, and whether a section every session needs was moved out. The lines
+  are the ones `rules_files.py check` prints.
 - **A design that brings back an option the person rejected**, where a
   [§ 47 deeper round](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)
   ran for the item. The record is read back, and a step of the implementation plan or a change
