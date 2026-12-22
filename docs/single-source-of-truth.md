@@ -2387,13 +2387,14 @@ lease's release was registered on six events in one script and on none in the ot
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
-| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
+| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
-| `held` | the leases and the probe | **computed** | reports what is held, and what it could not establish |
+| `held` | the leases, the probe, and what each project sharing a resource states about it | **computed** | reports what is held and by which project, where two projects differ, and what it could not establish |
 
 Both hook arms answer nothing at all in a project that states no configuration, by
-[schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration).
+[schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration),
+where `release` still gives back in silence a place the session took on a shared resource elsewhere.
 A project whose configuration does not *resolve* gets a different answer: there the call proceeds
 and the guard reports that it held nothing, the reversible direction of the fail rule beside it.
 The suite plants both — an absent file, and a file that is there and is not a block of keys.
@@ -2521,6 +2522,15 @@ skipped, one concluding neutral having started nothing, one listing no job at al
 never executed, a job that executed no step, a conflicted change, a `never_guard` command, an escape
 set to a reason, and a probe answering anything but the stated word.
 
+A resource several projects share is planted over two real repositories. On the red side: a call and
+a wait in the second while the first holds the only place, a later wait and a call that never waited
+behind an earlier one, one session running one command in both, the smaller of two stated caps, and
+two processes with different `TMPDIR` and `HOME`. On the green side: the same two without
+`shared_as`, a lease past its own project's grace, and a process its project recorded and that has
+ended. Every exit event is driven from the other project, from a directory stating no configuration
+and from one whose configuration does not load. The shared directory is planted as a link, a file,
+open to others and of another user, and a damaged record is put in a store of somebody else's.
+
 Each green plant naming an exclusion reddens when that exclusion is switched off, on the assertion
 written for it: the sum, the backgrounded skip, the expiry, the subject, the record's marker, the
 refusal ordering and the unestablished-count arm, and the already-run arm's eleven — the
@@ -2573,13 +2583,19 @@ can silently disable.
   [schema § What the procedure models](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
   is that the procedure knows nothing of what the probe is probing.
 - **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
-  session and the command, there being no call identifier on either event, so two identical
-  commands share one place and the first release gives it back. A project whose claiming commands
+  session and the command, so two identical commands share one place and the first release gives it
+  back. The harness's identifier of a call is read for one thing only, the release of a place on a
+  resource several projects share. A project whose claiming commands
   differ by their arguments is unaffected.
-- **A lease store shared by two checkouts of one project.** The store is keyed by a digest of the
-  skills root, so a second checkout of the same project at another path has its own places. That
-  is right for a resource bound to a tree and wrong for a machine-wide one, and which of the two a
-  given resource is is the project's `subject`.
+- **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
+  clones of one project, or two projects, each admit their own full number until every one of them
+  states the same `shared_as`. A name one of them spells differently counts apart in silence:
+  nothing here knows the two were meant to meet.
+- **What a shared count cannot see.** Two users of one machine count apart, and a holder with no
+  lease is unseen where no stated probe reaches the machine.
+- **A shared count between live sessions of two adopting projects.** The suite plants two real
+  repositories, separate processes with different `TMPDIR` and `HOME`, and every exit event, and
+  nothing here has run it between two projects at work.
 
 ## The host's own runs, read by one consumer
 
