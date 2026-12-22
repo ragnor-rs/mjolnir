@@ -46,9 +46,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from collections.abc import Callable
 from typing import Protocol
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, unquote, unquote_plus
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -539,40 +540,51 @@ def _text(block: reader.Block, key: str, where: str) -> str:
 
 # ⛔ A value left to fill in, as `placeholders` reads it: `<the contact>`, `[the contact]`,
 # `{your token}`, `YOUR_TOKEN`. What each lookaround keeps out is a heredoc, a regular
-# expression's named group, a process substitution and a redirection.
+# expression's named group, a process substitution and a redirection. A letter is one of any
+# script, since a record is written in the project's own language.
 ANGLE = re.compile(
     r"(?<!<)(?<!\(\?)(?<!\(\?P)(?<!\\k)(?<!\\g)"
-    r"<(?P<inner>[A-Za-z](?:[^<>\n=&|;\"$`@]*[^<>\n=&|;\"$`@\s/])?|[A-Za-z][\w-]*(?:\|[\w-]+)+)>"
+    r"<(?P<inner>(?=[^<>]*[^\W\d_])[^\W_]"
+    r"(?:[^<>\n=&|;\"$`@]*[^<>\n=&|;\"$`@\s/]|[\w-]*(?:\|[\w-]+)+)?)>"
     r"(?![A-Za-z0-9>(]|&\d)"
 )
-WORDED = re.compile(r"[\[{](?:the|your|an|their|some|my)\s[^\[\]{}\n]*[\]}]")
+WORDED = re.compile(r"[\[{](?i:the|your|an|their|some|my)\s[^\[\]{}\n]*[\]}]")
 STAND_IN = re.compile(
-    r"(?<![\w$%{-])(?:YOUR[_-][A-Z0-9][A-Z0-9_-]*|CHANGE_?ME|REPLACE_?ME)(?![\w=-])"
+    r"(?<![\w$%-])(?<!\$\{)(?:YOUR[_-][A-Z0-9][A-Z0-9_-]*|CHANGE_?ME|REPLACE_?ME)(?![\w=-])"
 )
 VOID_TAGS = frozenset("area base br col embed hr img input link meta source track wbr".split())
+# A page's elements, which a search looks for whole: `grep "<title>"` leaves nothing to fill in.
+PAGE_TAGS = VOID_TAGS | frozenset(
+    "a article aside b body button canvas code dd div dl dt em fieldset footer form h1 h2 h3 h4 "
+    "h5 h6 head header html i iframe label li main nav ol option p pre script section select "
+    "span strong style svg table tbody td textarea tfoot th thead title tr u ul video".split()
+)
+SEARCHED = re.compile(r"\b(?:e?grep|rg|ack|ag|sed|awk)\b[^|]*[\"'][^|]*$")
 WITHHELD_LABEL = "Withheld from the change, so it stays in this session:"
 WITHHELD_ON_CHANGE = "Withheld from this page, and given to the person in the session:"
-# What the comment itself numbers, which a withheld value of a digit or two would match.
-NUMBERING = re.compile(r"^(?:\d+\.|- step \d+,)", re.MULTILINE)
 SHORT_VALUE = 4
+# From here on a script is written with no space between its words (Chinese, Japanese, Korean).
+UNSPACED = "\u2e80"
 
 
 def placeholders(command: str) -> list[str]:
     """Each value `command` leaves to fill in, in the order it stands there (§ 53).
 
     ⚠️ What a text alone cannot settle is read one way and said here. `sort <in> out` reads as a
-    placeholder, so a redirection is written with a space after `<`. `<file.json> target` reads
-    as a redirection. `{contact}` alone is not read, since awk, jq and brace expansion write it,
-    and neither is a variable nothing set.
+    placeholder, so a redirection is written with a space after `<`. `<file.json> target` and
+    `<in 2> err` read as redirections. A page's element quoted in a search is what is searched
+    for. `{contact}` alone is not read, since awk, jq and brace expansion write it, and neither
+    is a variable nothing set.
     """
-    found = [
-        (one.start(), one.group())
-        for pattern in (WORDED, STAND_IN, reader.TRY_IT_ADDRESS_PLACEHOLDER)
-        for one in pattern.finditer(command)
-    ]
-    found += [(one.start(), one.group()) for one in ANGLE.finditer(command)
-              if not _no_placeholder(command, one)]
-    return [text for _, text in sorted(set(found))]
+    return [text for _, _, text in _left(command)]
+
+
+def _left(command: str) -> list[tuple[int, int, str]]:
+    """`placeholders`, each with where it starts and ends."""
+    found = [one for pattern in (WORDED, STAND_IN, reader.TRY_IT_ADDRESS_PLACEHOLDER)
+             for one in pattern.finditer(command)]
+    found += [one for one in ANGLE.finditer(command) if not _no_placeholder(command, one)]
+    return sorted({(one.start(), one.end(), one.group()) for one in found})
 
 
 def _no_placeholder(command: str, found: re.Match[str]) -> bool:
@@ -580,16 +592,29 @@ def _no_placeholder(command: str, found: re.Match[str]) -> bool:
     inner = found.group("inner")
     before, after = command[:found.start()], command[found.end():]
     first = inner.split()[0]
-    if "://" in inner or re.search(r"\s\d$", inner):
+    if "://" in inner:
         return True
     if f"</{first}>" in command or (first.lower() in VOID_TAGS and "</" in command):
         return True
+    if inner.lower() in PAGE_TAGS and SEARCHED.search(before):
+        return True
     if re.search(r"(?<!\w)[A-Z]\w+$", before) and re.fullmatch(r"\w+(?:\s*,\s*\w+)*", inner):
         return True
-    return bool(
-        re.search(r"\.\w{1,5}$", first) and re.search(r"(?:^|[\s\d])$", before)
-        and re.match(r"\s*\S", after)
-    )
+    into_a_file = re.match(r"\s*[^\s<]", after) is not None
+    if re.search(r"\s\d$", inner):
+        return into_a_file
+    return bool(into_a_file and re.search(r"\.\w{1,5}$", first)
+                and re.search(r"(?:^|[\s\d])$", before))
+
+
+def _any_of(texts: list[str]) -> re.Pattern[str]:
+    """One pattern finding any of `texts`, the longest first, so none is read inside another."""
+    return re.compile("|".join(re.escape(one) for one in sorted(texts, key=len, reverse=True)))
+
+
+def _marks(step: reader.Block) -> list[str]:
+    """The placeholders of the values a step withholds."""
+    return [reader.as_text(one["placeholder"]) for one in reader.as_blocks(step.get("withheld"))]
 
 
 def _withheld(step: reader.Block, where: str) -> None:
@@ -619,6 +644,9 @@ def _withheld(step: reader.Block, where: str) -> None:
                              "for one value in a step (§ 53).")
         named.append(placeholder)
         value = reader.as_text(entry["value"])
+        if carried(placeholder, value):
+            raise TryItError(f"{at}.`placeholder` holds the value it stands for, and the change "
+                             "shows the placeholder (§ 53).")
         if placeholder in value or placeholders(value):
             raise TryItError(f"{at}.`value`, for {placeholder!r}, is itself left to fill in; it is "
                              "the real value the person types (§ 53).")
@@ -626,10 +654,10 @@ def _withheld(step: reader.Block, where: str) -> None:
 
 def _nothing_left(step: reader.Block, where: str) -> None:
     """Refuse a command holding a value left to fill in that the step does not withhold."""
-    covered = [reader.as_text(one["placeholder"])
-               for one in reader.as_blocks(step.get("withheld"))]
-    for left in placeholders(reader.as_text(step["command"])):
-        if not any(left in placeholder for placeholder in covered):
+    command, marks = reader.as_text(step["command"]), _marks(step)
+    covered = [one.span() for one in _any_of(marks).finditer(command)] if marks else []
+    for start_at, end_at, left in _left(command):
+        if not any(low <= start_at and end_at <= high for low, high in covered):
             raise TryItError(
                 f"{where}`command` of step {step['name']!r} leaves {left} to fill in, so nobody "
                 "can run it as written. Write the real value, or name it under `withheld` with "
@@ -647,22 +675,26 @@ def _filled(step: reader.Block) -> reader.Block:
               for one in reader.as_blocks(step.get("withheld"))}
     if not values:
         return step
-    any_of = re.compile("|".join(re.escape(one) for one in sorted(values, key=len, reverse=True)))
+    any_of = _any_of(list(values))
     return _each_text(step, lambda text: any_of.sub(lambda one: values[one.group()], text))
 
 
-def _shown(step: reader.Block) -> reader.Block:
-    """The step as the page shows it: a placeholder in backticks, since the host drops a bare
-    `<the contact>` as a tag it does not know. A command is in a code span already."""
-    marks = [reader.as_text(one["placeholder"]) for one in reader.as_blocks(step.get("withheld"))]
+def _marked(text: str, marks: list[str]) -> str:
+    """`text` as the page shows it: a placeholder outside a code span is put in one, since the
+    host drops a bare `<the contact>` as a tag it does not know."""
     if not marks:
-        return step
-    any_of = re.compile("|".join(re.escape(one) for one in sorted(marks, key=len, reverse=True)))
+        return text
+    any_of = _any_of(marks)
+    return "".join(
+        part if part.startswith("`") else any_of.sub(lambda one: f"`{one.group()}`", part)
+        for part in re.split(r"(`[^`]*`)", text)
+    )
 
-    def mark(text: str) -> str:
-        return text if "`" in text else any_of.sub(lambda one: f"`{one.group()}`", text)
 
-    return {**_each_text(step, mark), "command": step["command"]}
+def _shown(step: reader.Block) -> reader.Block:
+    """The step as the page shows it. A command is in a code span already."""
+    marks = _marks(step)
+    return {**_each_text(step, lambda text: _marked(text, marks)), "command": step["command"]}
 
 
 def _each_text(step: reader.Block, change: Callable[[str], str]) -> reader.Block:
@@ -681,34 +713,52 @@ def _each_text(step: reader.Block, change: Callable[[str], str]) -> reader.Block
 
 
 def _folded(text: str) -> str:
-    return " ".join(text.replace("\\|", "|").split()).casefold()
+    plain = unicodedata.normalize("NFKC", text.replace("\\|", "|"))
+    return " ".join(plain.split()).casefold()
 
 
-def carried(text: str, value: str) -> bool:
-    """Whether `text` holds `value`, in any case or spacing, as written or as an address, a JSON
-    text or markup would write it. ⚠️ A part of it, or an inflected form, is not found."""
-    held = _folded(text)
-    forms = {value, quote(value), quote(value, safe=""), quote_plus(value),
-             json.dumps(value)[1:-1], json.dumps(value, ensure_ascii=False)[1:-1],
-             html.escape(value), html.escape(value, quote=False)}
-    for form_of in {_folded(one) for one in forms}:
-        if len(form_of) >= SHORT_VALUE:
-            if form_of in held:
-                return True
-        elif re.search(rf"(?<!\w){re.escape(form_of)}(?!\w)", held):
-            return True
-    return False
+def _unescaped(text: str) -> str:
+    """`text` with a JSON text's escapes read back."""
+    letters = re.sub(r"(?:\\u[0-9a-fA-F]{4})+",
+                     lambda one: str(json.loads(f'"{one.group()}"')), text)
+    return re.sub(r'\\(["\\/])', r"\1", letters)
 
 
-def _holds_no_withheld(comment: str, steps: list[reader.Block]) -> None:
+def _readings(text: str) -> list[str]:
+    """`text` as written, and as an address, a JSON text or markup would be read back."""
+    every = html.unescape(unquote(_unescaped(text)))
+    return [_folded(one) for one in (text, unquote(text), unquote_plus(text), _unescaped(text),
+                                     html.unescape(text), every)]
+
+
+def _value_pattern(value: str) -> re.Pattern[str]:
+    """`value`, folded. A short one is found only where no letter, or no digit, runs on from it,
+    or it would be read inside other words. A script with no spaces has no such edge."""
+    held = _folded(value)
+    if len(held) >= SHORT_VALUE or max(held) >= UNSPACED:
+        return re.compile(re.escape(held))
+    edge = [r"\d" if one.isdigit() else r"[^\W\d_]" for one in (held[0], held[-1])]
+    return re.compile(rf"(?<!{edge[0]}){re.escape(held)}(?!{edge[1]})")
+
+
+def carried(text: str, value: str, beside: str = "") -> bool:
+    """Whether `text` holds `value` more often than `beside` does, in any case, spacing or
+    encoding. ⚠️ A part of it, or an inflected form, is not found."""
+    held = _value_pattern(value)
+    return any(len(held.findall(one)) > len(held.findall(other))
+               for one, other in zip(_readings(text), _readings(beside), strict=True))
+
+
+def _holds_no_withheld(comment: str, steps: list[reader.Block], own: str = "") -> None:
     """⛔ Refuse a comment carrying a withheld value, by step and placeholder, never the value.
 
-    Refused and not rewritten, so the record is what is fixed and no text changes unseen.
+    `own` is the comment with nothing of the record in it, so a value that is also a word this
+    carrier writes itself, such as the surname Page, is not read as a leak. Refused and not
+    rewritten, so the record is what is fixed and no text changes unseen.
     """
-    page = NUMBERING.sub("", comment)
     for n, step in enumerate(steps, 1):
         for one in reader.as_blocks(step.get("withheld")):
-            if carried(page, reader.as_text(one["value"])):
+            if carried(comment, reader.as_text(one["value"]), own):
                 raise TryItError(
                     f"the comment would carry the value step {n} withholds as "
                     f"{one['placeholder']}. Write the placeholder in its place in every field of "
@@ -716,8 +766,50 @@ def _holds_no_withheld(comment: str, steps: list[reader.Block]) -> None:
                 )
 
 
+BLANK = "-"
+
+
+def _emptied(record: reader.Block) -> reader.Block:
+    """The record with each of its texts blanked, so what is composed from it is this carrier's."""
+    steps: list[reader.Value] = []
+    for step in reader.as_blocks(record["steps"]):
+        bare = _each_text(step, lambda _: BLANK)
+        if "withheld" in step:
+            entries: list[reader.Value] = [dict.fromkeys(WITHHELD, BLANK) for _ in _marks(step)]
+            bare["withheld"] = entries
+        steps.append(bare)
+    return {**_each_text(record, lambda _: BLANK), "steps": steps}
+
+
 def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Block:
-    """Refuse a record § 53 refuses; otherwise the comment and the question."""
+    """Refuse a record § 53 refuses; otherwise the comment and the question.
+
+    ⛔ A refusal is quoted on, so a withheld value a field of the record brought into one is
+    shown there as its placeholder.
+    """
+    try:
+        return _checked(record, decided, tree)
+    except TryItError as error:
+        said = str(error)
+        for step in reader.as_blocks(record.get("steps")) if isinstance(record, dict) else []:
+            for one in reader.as_blocks(step.get("withheld")):
+                value, mark = one.get("value"), one.get("placeholder")
+                if not isinstance(value, str) or not re.search(r"[^\W\d_]|\d{4}", value):
+                    continue
+                shown = mark if isinstance(mark, str) and not carried(mark, value) else "…"
+                said = re.sub(re.escape(value.strip()), lambda _, to=shown: to, said,
+                              flags=re.IGNORECASE)
+                if carried(said, value):
+                    said = ("the record is refused, and the reason would repeat a value it "
+                            "withholds: write the placeholder in its place in every field but "
+                            "`value`, and check again (§ 53).")
+        if said == str(error):
+            raise
+        raise type(error)(said) from None
+
+
+def _checked(record: reader.Value, decided: reader.Block, tree: str) -> reader.Block:
+    """What `check` answers, each refusal as it is first worded."""
     if not decided.get("configured"):
         raise NotConfigured(
             "no target is configured, so there is no run to record; put the check with the "
@@ -826,8 +918,11 @@ def check(record: reader.Value, decided: reader.Block, tree: str) -> reader.Bloc
     elif "only_reads_because" in record:
         raise TryItError("`only_reads_because` is stated beside a step that is not a read.")
     resolved_services: list[reader.Value] = [*services]
-    answer = _render(change, head, record, {**decided, "services": resolved_services})
-    _holds_no_withheld(reader.as_text(answer["comment"]), reader.as_blocks(steps))
+    placed_at: reader.Block = {**decided, "services": resolved_services}
+    answer = _render(change, head, record, placed_at)
+    own = _render(change, head, _emptied(record), placed_at)
+    _holds_no_withheld(reader.as_text(answer["comment"]), reader.as_blocks(steps),
+                       reader.as_text(own["comment"]))
     return answer
 
 
@@ -907,7 +1002,8 @@ def _route(step: reader.Block) -> str:
 
 def _withheld_lines(steps: list[reader.Block]) -> list[str]:
     """One line for each withheld value: its step, its placeholder and why. Never the value."""
-    return [f"- step {n}, `{one['placeholder']}`: {one['because']}"
+    return [f"- step {n}, `{one['placeholder']}`: "
+            + _marked(reader.as_text(one["because"]), _marks(step))
             for n, step in enumerate(steps, 1) for one in reader.as_blocks(step.get("withheld"))]
 
 
@@ -950,7 +1046,9 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
             f"| {_cell(observed)} |"
         )
     if record.get("only_reads_because"):
-        lines += ["", f"Every step is a read: {record['only_reads_because']}"]
+        marks = [mark for step in recorded for mark in _marks(step)]
+        why = _marked(reader.as_text(record["only_reads_because"]), marks)
+        lines += ["", f"Every step is a read: {why}"]
     compare = _design_lines(steps)
     if compare:
         lines += ["", "Each page beside the design frame it is read against:", ""]
@@ -1627,6 +1725,12 @@ def self_test() -> int:
             ("curl {address:api}/x", ["{address:api}"]),
             ('curl -d "<note><to><the contact></to></note>" x', ["<the contact>"]),
             ("copy <from> <to>", ["<from>", "<to>"]),
+            ("/compare <contact 1> <contact 2>", ["<contact 1>", "<contact 2>"]),
+            ("login <2FA code>", ["<2FA code>"]),
+            ("login {YOUR_TOKEN}", ["YOUR_TOKEN"]),
+            ("login [Your token]", ["[Your token]"]),
+            ("/ask <\u0438\u043c\u044f>", ["<\u0438\u043c\u044f>"]),
+            ("grep <title> notes.txt", ["<title>"]),
         ):
             check_that(f"⛔ `{command}` leaves a value to fill in",
                        placeholders(command) == wanted, f"{placeholders(command)}")
@@ -1635,7 +1739,8 @@ def self_test() -> int:
             "sort <names.txt> out.txt", "cat <<EOF > out", "diff <(ls a) <(ls b) > c",
             "cat <<<word", 'curl -d "<note><to>x</to><br></note>" x', "run List<String> x",
             "mail <a@b.c>", "open <https://x.y/z>", 'grep -P "(?<year>\\d+)" f',
-            "echo $YOUR_TOKEN", 'awk "{print}" f',
+            "echo $YOUR_TOKEN", "echo ${YOUR_TOKEN}", 'awk "{print}" f', "test 1 <2> f",
+            'curl -s localhost:8000/ | grep "<title>"',
             *(reader.as_text(one["command"]) for one in reader.as_blocks(record()["steps"])),
         ):
             check_that(f"`{command}` leaves nothing to fill in", placeholders(command) == [],
@@ -1719,12 +1824,19 @@ def self_test() -> int:
             ("observed in another case", {"observed": f"found {secret.upper()}"}),
             ("observed, URL-encoded", {"observed": f"GET /?q={quote(secret)}"}),
             ("observed, plus-encoded", {"observed": f"GET /?q={quote_plus(secret)}"}),
+            ("name, beside a second placeholder",
+             {"name": f"ask about {secret}", "command": f"/ask {mark} <the topic>"}),
+            ("placeholder", {"command": f"/ask <{secret}>", "withheld": [
+                {"placeholder": f"<{secret}>", "value": secret, "because": "private"}]}),
         ]
         for name, over in leaks:
             def run_leak(one: reader.Block = over) -> reader.Block:
                 return asked_with(**one)
 
-            ok, detail = refused(run_leak, "the comment would carry the value")
+            ok, detail = refused(run_leak, {
+                "name, beside a second placeholder": "<the topic>",
+                "placeholder": "holds the value it stands for",
+            }.get(name, "the comment would carry the value"))
             check_that(f"⛔ the value in `{name}` is refused before it is published",
                        ok and secret not in detail, detail)
         leaked = check(record(steps=[steps_with(0)[0], asking()], only_reads_because="reads"),
@@ -1737,13 +1849,30 @@ def self_test() -> int:
         for text, value, held in (
             ('{"q": "Zo\\u00eb \\"Z\\""}', 'Zo\u00eb "Z"', True), ("a &lt;b&gt; c", "<b>", True),
             ("one\\|two", "one|two", True), ("Quill\n  Zephyrson", secret, True),
-            ("run at 3f7a91c", "7a", False), ("asked for 7a today", "7a", True),
+            ("the answer", "an", False), ("asked for An today", "an", True),
+            ("chat_Ann_12", "Ann", True), ("status 2001", "200", False),
+            ("\u627e\u5230\u738b\u4f1f\u7684\u8bb0\u5f55", "\u738b\u4f1f", True),
+            ("<b>Pat O&#39;Brien</b>", "Pat O'Brien", True),
+            ("GET /?q=Pat%20O'Brien", "Pat O'Brien", True),
         ):
             check_that(f"the value {value!r} in {text!r} reads {held}",
                        carried(text, value) is held)
-        numbered = asked_with(withheld=[{"placeholder": mark, "value": "4", "because": "private"}])
-        check_that("a one-digit value is not found in the comment's own numbering",
-                   "/ask 4 --" in reader.as_text(numbered["question"]))
+        for own_word in ("4", "Page", "Ran"):
+            alike = asked_with(withheld=[{"placeholder": mark, "value": own_word,
+                                          "because": "private"}])
+            check_that(f"the value {own_word!r} is not a leak where only the comment's own text "
+                       "says it", f"/ask {own_word} --" in reader.as_text(alike["question"]))
+        ok, detail = refused(lambda: asked_with(observed="found Page", withheld=[
+            {"placeholder": mark, "value": "Page", "because": "private"}]),
+            "the comment would carry the value")
+        check_that("⛔ and is one where a field says it too", ok, detail)
+        spanned = reader.as_text(asked_with(observed=f"status `ok` for {mark}")["comment"])
+        check_that("a placeholder beside a code span is still shown",
+                   f"status `ok` for `{mark}`" in spanned, spanned)
+        ok, detail = refused(lambda: asked_with(command="/ask team-<id> <id>", withheld=[
+            {"placeholder": "team-<id>", "value": "team-Quill", "because": "private"}]),
+            "leaves <id>")
+        check_that("⛔ a placeholder is covered by where it stands, not by its text", ok, detail)
 
         routed = asked_with(ran_by=f"the service's test client with {mark}")
         for where_said in ("comment", "question"):
