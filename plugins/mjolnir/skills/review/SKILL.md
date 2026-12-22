@@ -28,10 +28,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets host tracker commit b
 ```
 
 ⛔ On every pass, read [`references/diff.md`](references/diff.md) whole in the same request as the
-command above, with every other read steps 1 to 3 ask for that waits on no answer: the branch, the
-change, its conversation. ⛔ Where the rules this session opened with came as a preview naming a
-saved file, that file is read whole in the same request, unless this session already read it.
-Reading the reference here acts on nothing; step 4b works from it.
+command above, with the branch in the tree, each a call of its own. Neither is acted on before the
+reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)),
+and step 4b works from the reference.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -86,6 +86,10 @@ step 5 would do it without a word. The branch under review is a branch, or this 
 for which repository this change is in, before any step below.
 
 ## 3. Read the whole conversation first
+
+⛔ The reviews, the threads, the comments and the item's own statement are read in one request, each
+a call of its own
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ⛔ **Every review, every thread and every comment on the change, before anything is touched.** A
 thread answered by a later commit

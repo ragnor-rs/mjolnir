@@ -48,11 +48,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets commit branch_model h
 ⛔ On the first pass — nothing on the invocation or in this session names a change already open for
 the branch — read [`references/open-the-change.md`](references/open-the-change.md) whole in the same
 request as the command above, with [`references/local-checks.md`](references/local-checks.md) unless
-it is settled that this pass runs no command locally, and with every other read steps 1 and 2 ask
-for that waits on no answer: the branch, its state, the item. ⛔ Where the rules this session opened
-with came as a preview naming a saved file, that file is read whole in the same request, unless
-this session already read it. Reading these here acts on nothing; steps 3, 4 and 5 say when each
-applies.
+it is settled that this pass runs no command locally, and with the branch and its state, each a call
+of its own. None is acted on before the reader's `unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)),
+and steps 3, 4 and 5 say when each reference applies.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s.
@@ -111,6 +110,10 @@ through `open_change.py` there, and never by a create typed here. It is read her
 not read it, or the window was compacted since. ⛔ Read
 [`references/person-route.md`](references/person-route.md) before acting on it where
 `claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
+
+The references above whose conditions already hold are read in one request, and each is acted on
+where its own sentence places it
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ## 6. The host's answer about the change
 
@@ -233,6 +236,9 @@ and step 6 did not read it, or the window was compacted since.
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a
 person answers.
 
+Those whose conditions hold are read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 - **A check that could not be answered is reported as unanswered, never as passed**
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 - **The order decides whether the next step happens.** A check before `merged` that failed, or that
@@ -251,13 +257,14 @@ own list, and this file does not carry a second copy of it.
 ⛔ Read [`references/person-on-host.md`](references/person-on-host.md) when the project states
 `merge.mode: person_on_host`, before anything below.
 
-⛔ When this pass reaches the merge, read together, in one request with one call each, those of these
-whose condition holds: [`references/pre-merge.md`](references/pre-merge.md) always,
+⛔ When this pass reaches the merge, read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request))
+those of these whose condition holds: [`references/pre-merge.md`](references/pre-merge.md) always,
 [`references/squash-subject.md`](references/squash-subject.md) where the method is `squash`,
 [`references/branch-deletion.md`](references/branch-deletion.md) where the project states
 `delete_branch: procedure`, and [`references/merge-ask.md`](references/merge-ask.md) where
-`merge.mode` is neither `auto_when_proven` nor `person_on_host`. None needs another's answer, and reading one acts on nothing:
-each pointer below says when its own applies, and is followed where this request missed it.
+`merge.mode` is neither `auto_when_proven` nor `person_on_host`. Reading one acts on nothing: each
+pointer below says when its own applies, and is followed where this request missed it.
 
 ⛔ Read
 [`references/squash-subject.md`](references/squash-subject.md) when the method is `squash`, before

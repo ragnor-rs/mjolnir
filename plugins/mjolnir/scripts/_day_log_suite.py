@@ -665,6 +665,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 len(whole.blocks) < len(without.blocks),
                 f"{len(whole.blocks)} blocks with, {len(without.blocks)} without",
             )
+            flat = Path(world.kept[0], world.session, "subagents", "agent-aaaa1111.jsonl")
+            nested = flat.parent / "workflows" / "wf_1" / flat.name
+            nested.parent.mkdir(parents=True)
+            flat.rename(nested)
+            _clear_caches()
+            by_workflow = day_log.measure(settings, world.day)
+            nested.rename(flat)
+            _clear_caches()
+            suite.ok(
+                "⛔ a workflow's agent, a level lower, is measured as any other sub-window",
+                by_workflow.total == whole.total,
+                f"measured {by_workflow.total} against {whole.total}",
+            )
             # ⛔ The other direction: the sidecar's own prompt opens with a
             # bookkeeping word, and its minutes must still count.
             suite.ok(

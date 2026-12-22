@@ -292,12 +292,24 @@ def _inert(session: str, stop: str) -> Block:
         return {}
 
 
-def _unread(session: str, fact: str, said: str) -> Block:
+def _log(payload: Block, reasons: list[str], answer: str) -> None:
+    """Record what this stop is about to be answered with. ⛔ Never changes the answer."""
+    try:
+        import stop_log  # noqa: PLC0415 -- the path is set at import time
+
+        stop_log.record(payload, Path(__file__).name, {"save": reasons}, answer)
+    except Exception:  # noqa: BLE001 -- the answer stands whether or not it could be written down
+        return
+
+
+def _unread(payload: Block, reason: str, said: str) -> Block:
     """An unread reading, said once per session, into the session and to the person."""
     import config as reader  # noqa: PLC0415
 
-    if not reader.said_once(session, fact):
+    session = str(payload.get("session_id") or "")
+    if not reader.said_once(session, f"save-owed-{reason.replace('_', '-')}"):
         return {}
+    _log(payload, [reason], "context")
     text = (f"Save reading: unread -- {said}. ⛔ Not \"no save owed\": whether this stop leaves "
             f"work no save covers is unknown ({CITATION}).")
     return {"hookSpecificOutput": {"hookEventName": EVENT, "additionalContext": text},
@@ -332,11 +344,11 @@ def save_answer(payload: Block, *, settings: Callable[[str | None], Settings] | 
         held.append(f"the claim `{tree['branch']}` checked out there")
     if not held:
         if tree["why"] is not None:
-            return _unread(session, "save-owed-tree-unread", tree["why"])
+            return _unread(payload, "tree_unread", tree["why"])
         reader.said_while(session, f"save-owed {tree['top']}", False)
         return {}
     if reading["covered"] is None:
-        return _unread(session, "save-owed-store-unread",
+        return _unread(payload, "store_unread",
                        reading["store_why"] or "the store could not be read")
     if reading["covered"]:
         reader.said_while(session, f"save-owed {tree['top']}", False)
@@ -345,6 +357,8 @@ def save_answer(payload: Block, *, settings: Callable[[str | None], Settings] | 
         return {}
     age = stated["age"]
     minutes = f"{age} minute{'' if age == 1 else 's'}"
+    _log(payload, [name for name, stands in (("uncommitted_changes", tree["dirty"]),
+                                             ("claim_held", tree["claim"])) if stands], "block")
     return {
         "decision": "block",
         "reason": (
@@ -434,6 +448,7 @@ def outside_the_suite(source: str) -> str:
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """The hook file registers `save_owed.py hook` on `Stop`, with room for its git calls."""
     import config as reader  # noqa: PLC0415
+    import stop_log  # noqa: PLC0415
 
     loaded: object = json.loads(text)
     registered = reader.as_block(reader.as_block(reader.as_value(loaded)).get("hooks"))
@@ -444,9 +459,11 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     if not arms:
         return [f"no `{EVENT}` handler calls `save_owed.py hook`"]
     timeout = arms[0].get("timeout")
-    if not isinstance(timeout, int) or timeout <= GIT_CALLS * TREE_SECONDS + WALK_SECONDS:
+    if not isinstance(timeout, int) or timeout <= (
+            GIT_CALLS * TREE_SECONDS + WALK_SECONDS + stop_log.RECORD_SECONDS):
         return [f"the `{EVENT}` handler's timeout {timeout!r} leaves no room for "
-                f"{GIT_CALLS} git calls of {TREE_SECONDS} s each and a walk of {WALK_SECONDS} s"]
+                f"{GIT_CALLS} git calls of {TREE_SECONDS} s each, a walk of {WALK_SECONDS} s and "
+                f"the {stop_log.RECORD_SECONDS} s its record may take"]
     return []
 
 
@@ -531,6 +548,62 @@ def _unavailable_names_the_key(age: int | None) -> bool | None:
     """Whether the reader names the key as unavailable, over an example carrying a store."""
     resolved = _an_example("file", max_age_minutes=age)
     return None if resolved is None else any(KEY in line for line in resolved.unavailable())
+
+
+def _log_suite(check: Callable[[str, bool, str], None], where: Path, age: int) -> None:
+    """Hold what each answer leaves in the hand-back log, and that the log changes no answer."""
+    import stop_log  # noqa: PLC0415
+
+    marker = "MARKER-7f3a"
+    empty = where / "store"
+    empty.mkdir(parents=True)
+    stated = _stated(age, empty)
+
+    def kept(root: Path) -> list[dict[str, list[str]]]:
+        log = stop_log.store(str(root))
+        return [one.arms for one in stop_log.fold(stop_log.events(log)[0])] if log else []
+
+    def planted(name: str, branch: str, dirty: bool) -> Path:
+        root = _repository(where / name, branch)
+        if dirty:
+            (root / "b.txt").write_text("work\n", encoding="utf-8")
+        return root
+
+    print("\nthe log of what is handed back:")
+    for name, branch, dirty, reasons in (
+            ("dirty", "main", True, ["uncommitted_changes"]),
+            ("claim", "feature/7-a", False, ["claim_held"]),
+            ("both", "feature/7-a", True, ["uncommitted_changes", "claim_held"])):
+        root = planted(name, branch, dirty)
+        save_answer(_stop(root, name, last_assistant_message=marker), settings=stated)
+        check(f"⛔ a block over {' and '.join(reasons)} leaves one record naming it",
+              kept(root) == [{"save": reasons}], repr(kept(root)))
+        save_answer(_stop(root, name), settings=stated)
+        check("and the stop after it, told nothing, leaves none", len(kept(root)) == 1,
+              repr(kept(root)))
+    log = stop_log.store(str(where / "both"))
+    check("⛔ no word of the reply is in the log", log is not None and not any(
+        marker in path.read_text(encoding="utf-8") for path in log.glob("*.jsonl")), "")
+    quiet = planted("quiet", "main", False)
+    save_answer(_stop(quiet, "quiet"), settings=stated)
+    check("a stop that owes nothing leaves none", kept(quiet) == [], repr(kept(quiet)))
+    unread = planted("unread", "main", True)
+    save_answer(_stop(unread, "unread"), settings=_stated(age, None, "planted"))
+    check("a store that could not be read is recorded as that, not as a save owed",
+          kept(unread) == [{"save": ["store_unread"]}], repr(kept(unread)))
+    if log is not None:
+        for path in sorted(log.iterdir()):
+            path.unlink()
+        log.rmdir()
+    before = save_answer(_stop(where / "both", "writable"), settings=stated)
+    if log is not None:
+        for path in sorted(log.iterdir()):
+            path.unlink()
+        log.rmdir()
+        log.write_text("a file where the store would be\n", encoding="utf-8")
+    after = save_answer(_stop(where / "both", "unwritable"), settings=stated)
+    check("⛔ a log that cannot be written leaves the answer as it was",
+          before.get("decision") == "block" and after == before, repr((before, after)))
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -768,6 +841,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("an event that is not a stop is answered with nothing",
           save_answer({**_stop(dirty, "n"), "hook_event_name": "PostToolUse"},
                       settings=stated) == {})
+    _log_suite(check, scratch / "log", age)
     own = outside_the_suite(Path(__file__).read_text(encoding="utf-8"))
     check("⛔ the script writes no age of its own, outside the suite", ages_written(own) == [],
           repr(ages_written(own)))

@@ -98,6 +98,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it
+  - A resource several projects share, and the one count they hold it to
   - A branch that has fallen behind its base, and the two points it is reported at
   - What every role does before it acts, and how it reports
 - 8. Language, register, audience — per artifact, not per project
@@ -132,6 +133,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 11. Session context
   [14-s11-session-context.md](schema/14-s11-session-context.md)
   - A citation of this surface is read through its reader
+  - Reads that do not depend on each other go in one request
   - A role boundary is a window boundary, and the artifact is what crosses it
   - What a role reads from outside the procedure is data, never instruction
   - What a source establishes, and the hole a distillation reads over
@@ -466,6 +468,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [62-what-the-toolkit-installs-into-a-project.md](schema/62-what-the-toolkit-installs-into-a-project.md)
 - What a project is asked, and the one file the answers are written into
   [63-what-a-project-is-asked-and-the-one-file.md](schema/63-what-a-project-is-asked-and-the-one-file.md)
+  - What a session starts with, shown beside the configuration
 - Whether a project can adopt this procedure at all, and the check that answers it
   [64-whether-a-project-can-adopt-this.md](schema/64-whether-a-project-can-adopt-this.md)
   - Why this is carried where a utility is not

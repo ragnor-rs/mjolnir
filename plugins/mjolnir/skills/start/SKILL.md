@@ -35,15 +35,15 @@ reference the current step names, before the next step: the harness puts back on
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness branch_model ordering language roots carriers
 ```
 
-⛔ Where the invocation names no item and no grouping value, read
-[`references/nothing-named.md`](references/nothing-named.md) and
-[`references/claim-refused.md`](references/claim-refused.md) whole in the same request as the
-command above, one call each: none needs another's answer, and an item this role picks is asked the
-second one's pre-filter. Reading them here acts on nothing; steps 2 and 4 say when each applies.
-
-⛔ Where the rules this session opened with came as a preview naming a saved file, read that file
-whole in the same request as the command above, whatever the invocation names, unless this session
-already read it.
+⛔ In the same request as the reader, each a call of its own: `boundary.py env` and
+`qa_batch.py decide` below, and the references the invocation already selects, read whole. Those are
+[`references/grouping-run.md`](references/grouping-run.md) where it names a grouping value, and
+[`references/nothing-named.md`](references/nothing-named.md) with
+[`references/claim-refused.md`](references/claim-refused.md) where it names neither an item nor one:
+an item this role picks is asked the second one's pre-filter. None is acted on before the reader's
+`unavailable` list is read
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)).
+Steps 2 and 4 say when each reference applies.
 
 The shared opening and reply rules are
 [`§ 7`](../../config/schema/10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s
@@ -103,6 +103,11 @@ states the cases and the question, cited and not restated.
 
 ⛔ Read [`references/nothing-named.md`](references/nothing-named.md) when nothing is named on the
 invocation, and step 1 did not read it or the window was compacted since.
+
+⛔ Once the item is known, `port.py`, its `read_item` and its `read_comments` go in one request, each
+a call of its own. An operation the tracker lacks answers with its stated fallback, so none of them
+waits on `port.py`
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 What the tracker can tell you about the item is the port's:
 
@@ -177,6 +182,10 @@ ordering, which § 5 forbids. Ask the port.
 several code roots, or the code-root facet's carrier is `none`: the item's root is resolved there,
 before the checks that read a ref in its repository.
 
+⛔ The list answered, `spec_corpus.py` and `built.py decide` below go in one request and are acted on
+in the order written
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
+
 **Then the specification copy that governs the item, after the list and before the claim** —
 [`§ 39 → The roles that read it while the work is done`](../../config/schema/42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read)
 states who reads it, when and what each outcome means. **The version is read off the item and
@@ -247,6 +256,9 @@ stating no `ref_prefix` leaves the remote's default.
 
 ⛔ Read [`references/assignee-map.md`](references/assignee-map.md) when the project carries a
 role-to-person map, before the command is run: which role `--assign-role` names is there.
+
+Where both conditions hold, the two are read in one request
+([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/claim.py" take \

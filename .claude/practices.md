@@ -318,6 +318,13 @@ through --facets context (issue 850)
 
 Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
+## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
+
+issue 879: the start's plan question folds *Take an item the person names* where two items are
+offered, and says so
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
+
 ## A person's approval of a high-impact action is enforced by the system that performs it
 
 issue 854: port.py's create_item holds the quoted words to the transcript itself, rather than
@@ -332,6 +339,26 @@ never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## A per-user directory shared by sessions sits at a fixed path and is checked before it is trusted
+
+issue 877: the shared lease store under /tmp/mjolnir-<uid>, made 0700 and refused by lstat where it
+is a symlink, another user's or open to others; TMPDIR is never read for it
+
+Looked up at: https://raw.githubusercontent.com/tmux/tmux/master/tmux.c
+
+## Each holder's stated limit is kept beside the holders, and a difference is named with both values
+
+issue 877: the per-project statement of cap and waits in a shared store; where Consul refuses the
+acquirer, the smallest stated cap holds here and is reported
+
+Looked up at: https://raw.githubusercontent.com/hashicorp/consul/main/api/semaphore.go
+
+## A lock file is written whole under another name, then linked to its final one
+
+issue 877: enforce.py publishing a lease, since a reader deletes a lease file it cannot parse
+
+Looked up at: https://man7.org/linux/man-pages/man2/link.2.html
+
 ## A notice about an optional setting names what silences it, and a stated setting turns it off
 
 issue 860: the once-per-session notice that no window threshold is stated names
@@ -345,6 +372,34 @@ issue 860: the suggested context.window.save_at of 200000 against a default comp
 tokens on a 1M model; a project on a 200k model answers lower
 
 Looked up at: https://code.claude.com/docs/en/model-config.md
+
+## A Claude Code connector is denied by its exact display name in a deniedMcpServers entry
+
+issue 862: the setting session_start.py proposes for one uncalled connector; an entry carries
+exactly one of serverName, serverUrl or serverCommand
+
+Looked up at: https://code.claude.com/docs/en/managed-mcp
+
+## A linked worktree's local Claude Code settings are the main checkout's file
+
+issue 862: the file the proposal names and setup writes; one left in the starting directory is still
+read beside it
+
+Looked up at: https://code.claude.com/docs/en/settings
+
+## One person opts out of a plugin or all connectors in the local settings file
+
+issue 862: enabledPlugins false and disableClaudeAiConnectors true, never proposed for a tracked
+settings file
+
+Looked up at: https://code.claude.com/docs/en/settings-reference.md
+
+## A person's JSON file is changed through a temporary file beside it and an atomic replace
+
+issue 862: session_start.py switch_off keeps the other keys, their order and the file's mode, and
+refuses a symlink; the source states the primitives, not one whole procedure
+
+Looked up at: https://docs.python.org/3/library/os.html
 
 ## Token usage is counted once per message id, never summed over the records of one response
 
@@ -387,6 +442,20 @@ issue 859: session_figures.py prints both and a token item's criterion names the
 
 Looked up at: https://alexdeng.github.io/public/files/kdd2018-dm.pdf
 
+## Several processes appending to one regular file take a lock, never O_APPEND alone
+
+issue 864: stop_log.py appends under a bounded flock, and a lock not taken drops the record rather
+than delaying the hook
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html
+
+## A check's results are marked by their readers, and one that stays mostly unhelpful is changed
+
+issue 864: each Stop hand-back is judged right or wrong by whoever reads the reply; the source's bar
+is under one in ten, this design acts at more than half and prints the rate
+
+Looked up at: https://abseil.io/resources/swe-book/html/ch20.html
+
 ## A freeze over a limit names the class of change it still admits, and ends when the value recovers
 
 issue 857: a start refused over a rules file's ceiling names the split, taken with its own flag, and
@@ -414,3 +483,10 @@ issue 863: finish and review keep their long references as files read with step 
 each of the four bodies says near its top to read it again after a compaction
 
 Looked up at: https://code.claude.com/docs/en/skills
+
+## A document form with readers grows by an optional field before a new listed value
+
+issue 888: a built-check finding marks a bullet read only after landing with read_on; its three
+verdicts stay
+
+Looked up at: https://google.aip.dev/180

@@ -122,6 +122,10 @@ things to do that the step could have done.
 all.** It is never written into the tracked one, and a value with no private layer stated is a
 refusal naming the key rather than a value written where it fits.
 
+⛔ **One thing it writes is not the project's**, and only on a yes of its own: a switch in the
+person's own harness settings,
+[below](#what-a-session-starts-with-shown-beside-the-configuration).
+
 The configuration is edited and never re-rendered, by the install's own rule for the same file. Only
 the keys the answers change are touched, and a second run leaves the tree byte-identical. A file
 that is not there is rendered whole instead, there being no comments to keep.
@@ -156,3 +160,41 @@ is retired. Nothing in it moves between runs: a head line that moved would be th
 outright, and it would make every run a change. ⛔ **What is removable is the marker and not the
 file** — removing a project's configuration is removing its adoption, which is a person's act — and
 a file a person wrote carries no marker at all: it is edited key by key.
+
+### What a session starts with, shown beside the configuration
+
+Every connector, other MCP server and plugin enabled for the person is text that each request of
+every session here carries again, whether or not anything calls it. So setup lists the ones no
+stored transcript of the project shows called, and says what switches each off. The adoption check
+lists the same, by
+[§ Whether a project can adopt](64-whether-a-project-can-adopt-this.md#whether-a-project-can-adopt-this-procedure-at-all-and-the-check-that-answers-it).
+
+⛔ **It is a finding beside the configuration and never a key of it.** The setting is the harness's
+and the person's own: a colleague on the same project may use what this person never called. It goes
+into `.claude/settings.local.json` of the main checkout, which is where a linked tree's session reads
+it from too. A tracked settings file is never written and never proposed, and where git tracks the
+local one nothing is proposed.
+
+⛔ **Nothing is switched off without the person's yes, given by exact id.** The write computes the
+proposals again and refuses whole where one id is not among them. It changes the keys those ids
+name, keeps every other key and entry, and a refusal costs nothing and is not asked again in the
+pass.
+
+| What was read | What is said |
+|---|---|
+| No call in the stored sessions | *No call found in N sessions since a date*, and never *unused*: transcripts cover a limited time and one machine |
+| No stored session | *Unread*, with nothing proposed |
+| A transcript, a settings file or the project's configuration that could not be read | What was found, with every proposal withheld and why |
+| A plugin that ships a part whose use no transcript attributes to it, a hook above all | *Its use is not readable*, and it is never proposed |
+| A server a configured role may need: `day_log.evidence.calendars` names a calendar | Kept, with the reason and never the calendar's name. Where no server is recognised as the one that answers it, no server is proposed |
+| A connector called in any stored session, whether or not a recent one lists it | Every other uncalled connector is proposed alone. The one switch for all of them is not, since it would turn that one off too |
+| No recent session that stored which servers it was handed | *Went unread*, in place of a count of none |
+| A listed server whose exact name was not read | Listed with no setting, since a denial matches the exact name |
+| The cost | A floor, from the names and instructions the session was handed. A transcript holds no tool's schema, so only a fresh session measures it |
+
+⛔ **Only names and counts leave a transcript**, never a call's arguments or its result. The names
+are the person's own, so they stay out of anything written to the tracker or to the code host.
+
+The setting names are the harness's and can change under this step. The carrier holds each one in a
+single table with the version it was tried on, says so where the newest session ran another, and
+says where a session started since still lists what a setting switches off.

@@ -700,6 +700,7 @@ def sweep(
     forward: Callable[[str], "Forward"] | None = None,
     confirm: Confirmed | None = None,
     person: Person | None = None,
+    give_back: Callable[[str], str] | None = None,
 ) -> Report:
     """Remove every tree whose branch has landed, and report what was kept and why.
 
@@ -712,6 +713,8 @@ def sweep(
     have removed is a `listed` verdict, no tree, branch, ref or registration is touched, and no
     resource whose tree is gone is stopped. ⛔ The
     decision is `_decide`'s in both runs, so the two cannot disagree about which tree goes.
+
+    `give_back` is `claim.release`'s: what gives a removed tree's places back.
 
     `only` narrows the sweep to the tree holding that one branch, which is what the carrier on a
     merge the session made asks for. ⛔ Every other tree is passed over without a verdict: it is the
@@ -731,7 +734,8 @@ def sweep(
     # ⛔ The budget's remainder, asked when a command is about to start: the reserve past it is
     # what the removal after it still costs.
     remove = remove if remove is not None else _remover(
-        root, remote, delete_branch, lambda: budget - (clock() - started), teardown, resource_up
+        root, remote, delete_branch, lambda: budget - (clock() - started), teardown, resource_up,
+        give_back,
     )
     try:
         trees = registered(root, tree_dir)
@@ -1386,6 +1390,7 @@ def _remover(
     left: Seconds | None = None,
     teardown: str | None = None,
     resource_up: str | None = None,
+    give_back: Callable[[str], str] | None = None,
 ) -> Remove:
     """The removal, with `delete_branch` deciding whether the published ref is reached.
 
@@ -1417,6 +1422,7 @@ def _remover(
                     teardown=teardown,
                     resource_up=resource_up,
                     seconds_left=left,
+                    give_back=give_back,
                 ),
                 None,
             )
@@ -1488,6 +1494,7 @@ class Sweeper(Protocol):
         forward: Callable[[str], Forward] | None = ...,
         confirm: Confirmed | None = ...,
         person: Person | None = ...,
+        give_back: Callable[[str], str] | None = ...,
     ) -> Report: ...
 
 
@@ -1578,6 +1585,7 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
             tree_dir=stated,
             teardown=_stated(loaded.get("branch_model.teardown")),
             resource_up=_stated(loaded.get("branch_model.resource_up")),
+            give_back=claim.place_giver(loaded.skills_root),
             resources_running=_stated(loaded.get("branch_model.resources_running")),
             resource_stop=_stated(loaded.get("branch_model.resource_stop")),
             # ⛔ **The session's directory and not this process's.** The one stop between a live
@@ -1898,6 +1906,12 @@ def stop_held(
     if why is not None:
         return [f"what {tree} holds went unanswered, so nothing was stopped: {why}"]
     if not up:
+        # ⛔ Nothing up is what a place waits on, whoever stopped it: the session may have taken
+        # its resource down by hand and left the backgrounded place standing.
+        given = enforce_release_tree(store, tree, now)
+        if given:
+            return [f"{tree} holds nothing that is up, so nothing was stopped, and "
+                    f"{_places(given)}{tail}"]
         if sweeping:
             return []
         return [f"{tree} holds nothing that is up, so nothing was stopped and the tree is kept"]
@@ -1946,13 +1960,16 @@ def stop_held(
         return said + ["no lease store could be named, so whether it held a place is unknown "
                        f"and none was released{tail}"]
     given = enforce_release_tree(store, tree, now)
-    places = (
-        f"released {len(given)} place(s) it held on " + ", ".join(
-            sorted({str(lease.get("resource")) for lease in given})
-        )
-        if given else "it held no place on an exclusive resource"
+    return said + [f"{_places(given)}{tail}"]
+
+
+def _places(given: list[Block]) -> str:
+    """What a tree's released places are said as."""
+    if not given:
+        return "it held no place on an exclusive resource"
+    return f"released {len(given)} place(s) it held on " + ", ".join(
+        sorted({str(lease.get("resource")) for lease in given})
     )
-    return said + [f"{places}{tail}"]
 
 
 @dataclass
@@ -2030,11 +2047,14 @@ def forward_shared(
 
 
 def enforce_release_tree(store: Path | None, tree: str, now: float | None) -> list[Block]:
-    """The lease store's own release for one tree, or nothing where no store is stated."""
+    """The lease store's own release for one tree, or nothing where no store is stated.
+
+    ⛔ The stores several projects share as well: a shared place is held by the tree alike.
+    """
     if store is None:
         return []
     import enforce  # noqa: PLC0415 -- the lease store's one implementation
-    return enforce.release_tree(store, tree, time.time() if now is None else now)
+    return enforce.release_tree_places(store, tree, time.time() if now is None else now)
 
 
 def root_view(
@@ -2167,6 +2187,7 @@ def merged_answer(
             tree_dir=_stated(view.get("branch_model.tree_dir")),
             teardown=_stated(view.get("branch_model.teardown")),
             resource_up=_stated(view.get("branch_model.resource_up")),
+            give_back=claim.place_giver(skills_root),
             here=cwd,
             # Exactly the remainder the stop left, and the whole share where nothing stopped.
             budget=max(left(), 0) if stopping else total,
@@ -4569,6 +4590,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 (state / name).write_text(f"dev app {name}\n", encoding="utf-8")
 
         store = Path(tmp) / "leases"
+        enforce.SHARED_BASE = Path(tmp) / "shared-base"
+        enforce.SHARED_BASE.mkdir()
+        shared_at, shared_why = enforce.shared_store("a-daemon")
+        assert shared_at is not None, shared_why
         entry: Block = {"name": "dev app", "cap": 5, "subject": "tree", "ttl": 600}
         call_entry: Block = {"name": "build slot", "cap": 5, "subject": "call", "ttl": 600}
 
@@ -4608,6 +4633,38 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ]) and any("released 2 place(s)" in line for line in stop_said),
             f"{_held()} / {stop_said}",
         )
+
+        def _share() -> None:
+            for held_tree in (tree, other_held):
+                enforce.take({**entry, "name": "a-daemon"}, shared_at, os.path.realpath(held_tree),
+                             "s1", "run app", True, 0, time.time())
+
+        def _shared_held() -> list[str]:
+            return [str(lease.get("key"))
+                    for _p, lease in enforce.live_leases(shared_at, time.time())]
+
+        _start()
+        _share()
+        stop_said = stop_held(root, branch, trees, up, stop_cmd, store, _plenty)
+        suite.ok(
+            "⛔ a place on a resource several projects share is released with it, and no other "
+            "tree's",
+            _shared_held() == [os.path.realpath(other_held)]
+            and any("released 1 place(s)" in line and "a-daemon" in line for line in stop_said),
+            f"{_shared_held()} / {stop_said}",
+        )
+        for sweeping in (False, True):
+            _share()
+            stop_said = stop_held(root, branch, trees, "true", stop_cmd, store, _plenty,
+                                  sweeping=sweeping)
+            suite.ok(
+                "⛔ and where nothing was up to stop" + (", ahead of a removal" if sweeping else ""),
+                _shared_held() == [os.path.realpath(other_held)] and len(stop_said) == 1
+                and "released 1 place(s)" in stop_said[0], f"{_shared_held()} / {stop_said}",
+            )
+        suite.ok("which a removal of a tree holding none says nothing of",
+                 stop_held(root, branch, trees, "true", stop_cmd, store, _plenty,
+                           sweeping=True) == [])
 
         _start()
         _lease()
@@ -5116,6 +5173,7 @@ def main(argv: list[str]) -> int:
                 tree_dir=stated,
                 teardown=_stated(loaded.get("branch_model.teardown")),
                 resource_up=_stated(loaded.get("branch_model.resource_up")),
+                give_back=claim.place_giver(loaded.skills_root),
                 resources_running=_stated(loaded.get("branch_model.resources_running")),
                 resource_stop=_stated(loaded.get("branch_model.resource_stop")),
                 listing=args.listing,

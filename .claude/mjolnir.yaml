@@ -119,6 +119,9 @@ host:
     - workflow: "Window reading"
       mirrors: "python3 plugins/mjolnir/scripts/window.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Session start"
+      mirrors: "python3 plugins/mjolnir/scripts/session_start.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Session figures"
       mirrors: "python3 plugins/mjolnir/scripts/session_figures.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -399,6 +402,9 @@ host:
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Reply defers nothing"
       mirrors: "python3 plugins/mjolnir/scripts/check_reply_defers_nothing.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Stop log"
+      mirrors: "python3 plugins/mjolnir/scripts/stop_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules loaded"
       mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
@@ -1522,6 +1528,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+        - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     # ⚠️ The one carrier that names another: the billing role states what the hours-breakdown role
@@ -2140,7 +2147,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/built-finding.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/correction.md"
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
@@ -2471,7 +2478,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/built.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
@@ -2754,7 +2761,9 @@ documents:
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
@@ -3162,6 +3171,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md"
@@ -3369,6 +3379,7 @@ documents:
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
       may_name:
@@ -3383,6 +3394,7 @@ documents:
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
+        - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"

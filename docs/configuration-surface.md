@@ -983,6 +983,10 @@ of the first two, and the split falls where the thing being described stops gene
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Four projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
 | how long a lease counts | yes | `ttl`, a key |
+| whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
+| whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
+| which cap holds where projects sharing one state different ones | no | procedure: the smallest, reported with both values |
+| where a shared count lives | no | procedure. A key would let two projects state two places and never meet |
 | the comparison itself — a sum, and over distinct keys | no: it is the same arithmetic everywhere | procedure |
 | what happens on contention | no | procedure |
 | which direction a guard fails in | no | procedure, and the one of these that is not obvious |
@@ -1350,6 +1354,54 @@ edit to it, so every change to the surface rewrote the index, which
 now refuses; every script reads the parts back as one
 text, which is how the derivations that read the surface came out the same across the split.
 
+### How many calls a request carries
+
+Every request a session makes carries its whole window again, so a reading taken alone costs the
+window once more. [`schema.md § 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)
+states which calls go together and which stay apart, and `session_figures.py` reads two figures of
+it off a project's transcripts:
+
+- **the share of requests carrying one tool call**, over every request;
+- **the share of window tokens spent on lone consecutive reads**: requests holding one read and
+  nothing else, straight after another such request. It is an upper bound on what joining saves,
+  since some of those reads needed the answer before them.
+
+Before the rule, over sessions begun from 2026-12-19 17:30 UTC to 2026-12-22 14:00 UTC, in this
+repository and three adopting projects:
+
+| project | sessions | requests | one call, all requests | one call, median session | lone consecutive reads, of window tokens |
+|---|---|---|---|---|---|
+| this repository | 63 | 6,055 | 78.4 % | 75.0 % | 8.6 % |
+| A | 30 | 5,620 | 77.6 % | 77.9 % | 4.6 % |
+| B | 20 | 2,917 | 72.1 % | 68.9 % | 4.3 % |
+| C | 8 | 1,354 | 73.9 % | 52.6 % | 6.1 % |
+
+The share depends on the model more than on the project: 74–81 % of requests on Opus 5.5 carried
+one call, and 29–50 % on Opus 5.6. A later figure is therefore compared model by model, which
+`pooled_percent_by_model` gives.
+
+The rule was then tried against the text before it, in headless sessions on 2026-12-22 with Claude
+Code 2.1.355 at medium effort: five sessions in each cell, each in a clone of its own. *Load* asks
+for the restoring role, and *question* asks what runs each of seven scripts and what each reports.
+
+| model | prompt | requests, before → after | one call, before → after | window tokens, before → after |
+|---|---|---|---|---|
+| Opus 5.5 | load | 64 → 51 | 54.7 % → 51.0 % | 4.05 M → 2.83 M |
+| Opus 5.5 | question | 18 → 10 | 5.6 % → 0 % | 1.35 M → 1.07 M |
+| Opus 5.6 | load | 44 → 48 | 2.3 % → 27.1 % | 3.22 M → 3.36 M |
+| Opus 5.6 | question | 25 → 24 | 8.0 % → 4.2 % | 2.00 M → 1.76 M |
+
+- **On Opus 5.5 both prompts took fewer requests and fewer tokens.**
+- **On Opus 5.6 the restoring role took slightly more.** That model already read together. Of the
+  13 requests with one call after the rule, 9 were the role's closing pair, a file written and then
+  the command that records it. Before the rule three sessions issued that pair in one request; the
+  rule keeps a write apart from what rests on it. The other 4 read back a result the harness had
+  saved to a file.
+- **Five sessions a cell is a small sample**, and the copy with the rule also delivers four tables
+  the harness had been withholding
+  ([`single-source-of-truth.md`](single-source-of-truth.md)), so the difference is not the rule's
+  alone.
+
 ### The threshold the window is read against
 
 The test a key must pass is whether there is a run-time reading to enforce it against: a number
@@ -1374,8 +1426,9 @@ states `context.window.save_at`: the number in a project's configuration, the ho
 
 A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
-grew, tool-result sizes, the share of steps carrying text and how often a session opened the
-toolkit's own text by hand, each beside its session and request counts.
+grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
+call, the token share of lone consecutive reads and how often a session opened the toolkit's own
+text by hand, each beside its session and request counts.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -1446,6 +1499,48 @@ on-demand limit set too high passes a file the harness then cuts, which loses in
 set too low only asks for two files in place of one, so its default is the lower figure. What that
 leaves is a project on the smaller window stating nothing: no payload carries the window, so a
 session's start says that the lower limit exists and names the key.
+
+### What a session starts with, and what switches it off
+
+Every connector, other MCP server and plugin enabled for the person is part of the first request,
+and every later request carries it again. Measured on fresh sessions of this repository on
+2026-12-22, by the window of the first request ([#862](https://github.com/ragnor-rs/mjolnir/issues/862)):
+
+| The session | Tokens |
+|---|---|
+| As configured | 39.2k |
+| Account connectors off | 32.6k |
+| Account connectors and one uncalled plugin off | 27.0k |
+
+Across this repository and three adopting projects the two took 11k–13k of a 36k–39k start, and no
+stored transcript of the four showed a connector called. What switches each off was tried on
+Claude Code 2.1.355:
+
+| Where | Setting | Worked |
+|---|---|---|
+| `.claude/settings.local.json` | `disableClaudeAiConnectors: true` | Yes |
+| `.claude/settings.local.json` | `deniedMcpServers` with one account connector's display name as `serverName` | Yes: that one was gone from the next session and the others stayed |
+| `.claude/settings.local.json` | `enabledPlugins: {"<plugin>@<marketplace>": false}` | Yes |
+| A project settings file's `env` | `ENABLE_CLAUDEAI_MCP_SERVERS` | No, though it works through `--settings` |
+
+So
+[`schema § What a session starts with`](../plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration)
+has setup and the adoption check name them. Its own command was measured in a disposable clone of
+this repository, on the same version: 34,022 tokens in the first request before, 20,798 after it
+switched off every account connector and the one uncalled plugin.
+
+- **A print-mode session sends its first request before its servers connect.** Run plainly, its
+  first request held 23,619 tokens and listed every server as still connecting. Both figures above
+  were taken with a `SessionStart` hook that waits 25 seconds, passed by `--settings` to both runs.
+  The transcript names each server still connecting, so the reading lists it with no cost.
+- **The cost is a floor.** Text listed for a server and a plugin was estimated at 7.4k tokens where
+  the two sessions differ by 13.2k: a transcript holds no tool's schema.
+- **The reading takes seconds**: 6.1 s over 1.4 GB of stored transcripts, 275 sessions.
+- **The harness keeps a count of plugin use of its own, and it is not read.** It is machine-wide,
+  no definition of it was found, and it read 299 for a plugin no transcript here shows called.
+- **What a person's organisation forces on or off is not read**, so such a server or plugin can be
+  proposed where the setting would not hold. The reading of a later session says so where it does
+  not. A hook's record names no plugin, which is why a plugin with hooks is never proposed.
 
 ### What a resumed session is actually handed
 
@@ -1529,10 +1624,13 @@ role would first write or dispatch:
 - One hand read of the thirty runs was alone, in the version before. A short fresh run already
   joins its reads, so these runs do not show what the change does to the reads made alone in long
   sessions. That is read off sessions after the landing.
-- A first wording asked for the reference beside the command *as two calls*. The first request then
-  held those two and nothing else, and the rules file the harness had saved for the session, read
-  in 11 of 15 runs before, was read in 4 of 15. The text now names that file in the same request,
-  and 15 of 15 runs read it.
+- These runs were taken before a session's opening rules arrived whole. The harness then saved them to
+  a file and showed a preview, and a first wording, which asked for the reference beside the command
+  *as two calls*, displaced the read of that file: 4 of 15 runs read it, against 11 of 15 before. The
+  text measured above named the file, and 15 of 15 read it. No file is saved now, so the roles name
+  none.
+- [Reads joined in one request](#how-many-calls-a-request-carries) became a rule of its own in the
+  same days. A fall in the reads made alone is therefore the two changes' together.
 - What these runs cannot show: a pass that merges, a compaction, or an adopting project.
 
 `session_figures.py read` prints the figure real sessions are judged on, `toolkit_text`. It counts
@@ -4241,6 +4339,11 @@ role texts, and nothing there was run.
   exists against is a role that believes the work is done without being able to point at where. A
   bullet nobody could check is kept apart from one the code fails, because reading the first as the
   second is the confident wrong answer.
+- **A bullet only the landed change can answer stops no role by itself**, at
+  [`schema.md § 42 → The finding`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry).
+  Its reading does not exist until the change is deployed, so a stop on it asks the person a
+  question no answer settles. Beside a bullet read as absent the item is unbuilt, and the unread
+  one is reported with its place instead.
 - **The step offers and never acts**, at
   [`schema.md § 42 → What a finding does`](../plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md#what-a-finding-does-and-what-it-never-does).
   Whether the cited code answers a bullet is a judgement, and a judgement that closes items on its

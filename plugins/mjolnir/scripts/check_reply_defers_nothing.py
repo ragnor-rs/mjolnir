@@ -206,13 +206,16 @@ CARRIER_EVENT = "Stop"
 # work the reply carries rather than does, a gap stated in place of being closed.
 # ⛔ The ruling is kept where it was measured -- the shape each form was named for
 # stays red -- and `--self-test` holds every form in both directions.
+# ⛔ **Each form is one named group, and every other group in the pattern is non-capturing**, so
+# the group a match closed on is the form's name. That name is what the hand-back log keeps in place
+# of the reply (`stop_log.REASONS`), and `--self-test` holds the two lists to each other.
 PARKED = re.compile(
     # `open items`: one asserted to stand. ⚠️ Not the count a gate reads, which
     # is the rule's own mechanism, and not a *section* of them — that form is
     # read with its answer, below, since the answer can be that there are none.
-    r"\bopen items? (?:remains?|stands?|(?:is|are) (?:listed|below|outstanding))\b"
+    r"(?P<open_item>\bopen items? (?:remains?|stands?|(?:is|are) (?:listed|below|outstanding))\b"
     r"|\b(?:remains?|stands?) (?:as )?(?:an |one )?open item\b"
-    r"|\b(?:leaves?|leaving|left) (?:behind )?(?:an |one |two |three |four |\d+ )?open items?\b"
+    r"|\b(?:leaves?|leaving|left) (?:behind )?(?:an |one |two |three |four |\d+ )?open items?\b)"
     # `deliberately`: an absence of work excused rather than filled. ⚠️ Not
     # `deliberately does not`, which is how every surface here states a limit,
     # and not `deliberately not written`, which is how two of them state one.
@@ -228,9 +231,10 @@ PARKED = re.compile(
     # the parking that reply carried is missed by rule, on the direction this
     # whole arm states: a reworded parking passes and a finding is never
     # invented.
-    r"|\bdeliberately (?:absent|omitted|skipped|unfixed|undone|untouched|unfinished|incomplete)\b"
+    r"|(?P<deliberately>\bdeliberately "
+    r"(?:absent|omitted|skipped|unfixed|undone|untouched|unfinished|incomplete)\b"
     r"|\bdeliberately (?:not|never) "
-    r"(?:done|fixed|built|run|implemented|wired|added|filled|tested|touched|handled|covered)\b"
+    r"(?:done|fixed|built|run|implemented|wired|added|filled|tested|touched|handled|covered)\b)"
     # `stated plainly`: a gap stated in place of being closed. ⚠️ Not the plain
     # statement § 8 asks for, and not what is stated plainly *about* a gap.
     # ⛔ The second form here read a cost and `stated plainly` in one line as a
@@ -239,7 +243,7 @@ PARKED = re.compile(
     # cost named beside the promise to state it is the register, not a parking,
     # so only the form that says a gap was stated *in place of* closing it is
     # matched, and a parking reworded past that is missed by rule.
-    r"|\bstated plainly (?:rather than|instead of)\b"
+    r"|(?P<stated_plainly>\bstated plainly (?:rather than|instead of)\b)"
     # `left`: the writer's own omission, excused rather than filled. ⚠️ Not the
     # bare word, and ⛔ **not the bare word in the first person either**, which
     # is what the loop's own reply says about work it did do -- *I left a review
@@ -248,24 +252,36 @@ PARKED = re.compile(
     # is already read across. ⚠️ The person is not matched at all: the writer's
     # own omission and a sibling's read the same here, and the first person was
     # what shipped bare.
-    r"|\b(?:left|leaving|leave) (?:it |them |that |this |these |those )?"
+    r"|(?P<left_later>\b(?:left|leaving|leave) (?:it |them |that |this |these |those )?"
     r"(?:to|for|as) (?:a |the )?"
-    r"(?:later|future|follow-?up|next|another|somebody|someone|whoever|you)\b"
-    r"|\bleft (?:to do|undone|out|open|for later|for now)\b"
-    r"|\bwhat(?:'?s| is) left\b"
-    r"|\b(?:left|leaving|leave)\b[^.\n]{0,40}?"
-    r"\b(?:undone|unfixed|unaddressed|unfinished)\b"
-    r"|\bnext steps?\b"
-    r"|\bfollow-?ups?\b"
-    r"|\b(?:still|yet) to (?:be )?(?:done|built|written|fixed|run)\b"
-    r"|\bremain(?:s|ing) (?:to be )?(?:done|built|written|fixed)\b"
-    r"|\bout of scope\b"
-    r"|\b(?:for|in) (?:a |the )?later (?:pass|turn|reply|item|session|change)\b"
-    r"|\bsay the word\b"
-    r"|\btell me (?:to|if|which)\b[^.\n]{0,60}?\band I(?:'?ll| will)\b"
-    r"|\bif you(?:'?d like|'?d prefer| want)(?:,)? I can\b"
-    r"|\bI have(?:n'?t| not) (?:touched|done|built|run|fixed|started|implemented)\b"
-    r"|\bwhich I have(?:n'?t| not)\b"
+    r"(?:later|future|follow-?up|next|another|somebody|someone|whoever|you)\b)"
+    r"|(?P<left_undone>\bleft (?:to do|undone|for later|for now)\b)"
+    r"|(?P<what_is_left>\bwhat(?:'?s| is) left\b)"
+    r"|(?P<left_unfixed>\b(?:left|leaving|leave)\b[^.\n]{0,40}?"
+    r"\b(?:undone|unfixed|unaddressed|unfinished)\b)"
+    # Read after the state above, so an omission left unfinished is named by that state.
+    r"|(?P<left_out>\bleft out\b)"
+    # ⚠️ Read apart from its object too, *I left the second arm open*: the wording the person named
+    # when this form was narrowed. The excluded objects are things whose being open is a state on
+    # the host or the machine, so a pull request left open for its merge parks nothing, and a denial
+    # between the two words is an absence.
+    r"|(?P<left_open>\bleft open\b|\bleft (?:(?!\b(?:no|nothing|none|it|them|this|that|PR|"
+    r"pull requests?|changes?|"
+    r"issues?|items?|threads?|branch(?:es)?|trees?|files?|sessions?|windows?|tabs?)\b)"
+    r"[^.,;:\n]){1,40}? open\b)"
+    r"|(?P<next_step>\bnext steps?\b)"
+    r"|(?P<follow_up>\bfollow-?ups?\b)"
+    r"|(?P<yet_to>\b(?:still|yet) to (?:be )?(?:done|built|written|fixed|run)\b)"
+    r"|(?P<remains_to>\bremain(?:s|ing) (?:to be )?(?:done|built|written|fixed)\b)"
+    r"|(?P<out_of_scope>\bout of scope\b)"
+    r"|(?P<later_pass>\b(?:for|in) (?:a |the )?later (?:pass|turn|reply|item|change)\b)"
+    r"|(?P<later_session>\b(?:for|in) (?:a |the )?later session\b)"
+    r"|(?P<say_the_word>\bsay the word\b)"
+    r"|(?P<tell_me>\btell me (?:to|if|which)\b[^.\n]{0,60}?\band I(?:'?ll| will)\b)"
+    r"|(?P<if_you_want>\bif you(?:'?d like|'?d prefer| want)(?:,)? I can\b)"
+    r"|(?P<have_not>\bI have(?:n'?t| not) "
+    r"(?:touched|done|built|run|fixed|started|implemented)\b)"
+    r"|(?P<which_have_not>\bwhich I have(?:n'?t| not)\b)"
     # ⛔ The shapes measured on #709, where a reply set a pinned library aside and then named the
     # fix and a rerun as still to come; each was green here. A piece of work, its noun the subject,
     # said to be still open -- ⚠️ the noun directly before the verb, so a fix *version* or a pull
@@ -273,18 +289,18 @@ PARKED = re.compile(
     # list reddened 6 states; a remedy put to the reader in the conditional, *you could raise* and
     # *would make … work again*; and *would fix it*, all 4 of whose corpus matches were parkings.
     # ⚠️ `you can` is not matched: 12 replies used it to tell the person how to act themselves.
-    r"|\b(?:re-?runs?|fix(?:es)?|clean-?ups?|migrations?|edits?|updates?|upgrades?|bumps?|"
-    r"renames?|refactors?|rewrites?)\b(?:\s*\([^)\n]{0,30}\))?\s+"
+    r"|(?P<work_still_open>\b(?:re-?runs?|fix(?:es)?|clean-?ups?|migrations?|edits?|updates?|"
+    r"upgrades?|bumps?|renames?|refactors?|rewrites?)\b(?:\s*\([^)\n]{0,30}\))?\s+"
     r"(?:is|are|remains?|stays?) (?:still|yet) open\b"
     # ⚠️ A fix still open *as* a change on the host is the change's state, waiting on a merge
-    r"(?!\s+(?:as|in|on)\s+(?:a |the )?(?:PR|pull request|change|#\d))"
-    r"|\byou could (?:raise|bump|upgrade|downgrade|pin|unpin|fix|patch|rerun|re-run|update|"
-    r"install)\b"
+    r"(?!\s+(?:as|in|on)\s+(?:a |the )?(?:PR|pull request|change|#\d)))"
+    r"|(?P<you_could>\byou could (?:raise|bump|upgrade|downgrade|pin|unpin|fix|patch|rerun|"
+    r"re-run|update|install)\b)"
     # ⚠️ The gap crosses a period inside a word -- a version, `./gradlew` written bare -- and
     # never one ending a sentence
-    r"|\bwould (?:make|get|let)\b(?:[^.\n]|\.(?=\S)){0,60}?\b(?:work|pass|run)\w*\b"
-    r"(?: [a-z]+){0,2} again\b"
-    r"|\bwould (?:fix|solve|resolve|cure) (?:it|this|that|them)\b"
+    r"|(?P<would_run_again>\bwould (?:make|get|let)\b(?:[^.\n]|\.(?=\S)){0,60}?"
+    r"\b(?:work|pass|run)\w*\b(?: [a-z]+){0,2} again\b)"
+    r"|(?P<would_fix>\bwould (?:fix|solve|resolve|cure) (?:it|this|that|them)\b)"
     # ⛔ **A filing that did not happen is deliberately not matched**, and this
     # was measured against the corpus rather than reasoned about. The form was
     # written -- *no issue was filed* and its first-person variant -- and the
@@ -302,7 +318,7 @@ PARKED = re.compile(
     # absence this rule asks for rather than a parking. The convention the rule
     # names is an all-capitals source marker, so the casing is the grammar: a
     # local flag turns the enclosing `re.I` off for this alternative alone.
-    r"|\b(?-i:TODO)\b",
+    r"|(?P<source_marker>\b(?-i:TODO)\b)",
     re.I,
 )
 PARKED_FLOOR = 1
@@ -369,7 +385,14 @@ QUOTED = re.compile(
 # crosses a comma but never a clause word, and `not` does not cross either.
 NEGATED = re.compile(
     r"\b(?:nothing|none)\b(?:(?!\b(?:so|but|then|though|however|while)\b)[^.;:\n]){0,45}$"
-    r"|\bnot\b[^.,;:\n]{0,35}$",
+    r"|\bnot\b[^.,;:\n]{0,35}$"
+    # ⛔ `no` is a denial as `nothing` is, by the person's answer quoted at `WRITER` below. It is a
+    # determiner, so it denies its own noun: it crosses a comma only inside a list closed by `or` or
+    # `nor`, and ends at `and` and at a table's cell, or a parking in the next clause or column
+    # would be denied with it.
+    r"|\bno\b(?!-|\s+(?:time|room|chance|budget|doubt)\b)"
+    r"(?:(?!\b(?:and|so|but|then|though|however|while)\b)"
+    r"(?:[^.,;:|\n]|,(?=[^.;:|\n]{0,40}\b(?:or|nor)\b))){0,45}$",
     re.I,
 )
 CARVED = re.compile(
@@ -431,19 +454,103 @@ CARVED = re.compile(
     # 34 characters between them, and the first bound written here was 30, so the
     # green plant reddened. It stays bounded by clause punctuation either way.
     r"|\b(?:answered|settled|resolved|closed)\b[^.,;:\n]{0,45}?\bleft open\b"
-    # ⛔ **The name of the opening line § 8 fixes, and nothing after it.** Every
-    # reply opens with a line named `Next step`, so the bare form above handed
-    # back the first reply written with one, on the span of the name itself.
-    # ⚠️ Matched as a line that opens with the name and its colon, which is
-    # how § 8 has a line written: a heading of next steps, the plural, and the
-    # phrase inside a sentence all stay red, and whatever the line goes on to
-    # say is still read by every other form.
-    r"|^\s*Next step:"
     # A hypothesis reported as tested: *I checked whether raising it would fix it; it did not*.
     # ⚠️ `whether` and not `if`, which is the conditional a remedy is offered in.
     r"|\bwhether\b[^.;\n]{0,60}?\bwould (?:fix|solve|resolve|cure|make|get|let)\b[^.;\n]*",
     re.I,
 )
+# ⛔ **The name of the opening line § 8 fixes, and nothing after it.** Every reply opens with a line
+# named `Next step`, so the bare form handed back replies for carrying it. The line is matched in
+# the dress a reply writes it in -- a list item, bold, a table row whose second cell is the last --
+# because a bare name alone let the required line written `- **Next step:** …` be handed back.
+# ⚠️ A heading of next steps, the plural, and the phrase inside a sentence all stay red, and
+# whatever the line goes on to say is still read by every form.
+POSITION_LINE = re.compile(
+    r"^\s*(?:(?:[-*+]|\d{1,2}[.)])\s+)?[*_]{0,3}Next step[*_]{0,3}\s?:"
+    r"|^\s*\|\s*[*_]{0,3}Next step:?[*_]{0,3}\s*\|(?=[^|\n]*\|?\s*$)",
+    re.I,
+)
+
+# ⛔ **Five forms are read with what makes them hand work over**, by two answers of the person on
+# 2026-12-22, given on the judged hand-backs `docs/single-source-of-truth.md` tables. `left out`,
+# `what is left` and `left open` rest on the ruling of 2026-10-20, so none is narrowed further
+# without another answer:
+#
+#   - `left out`, and `no` as a denial: *Narrow both (Recommended)* -- "`left out` is sent back only
+#     when the writer is its subject, as in `I left out the two arms`, and `no` counts as a denial
+#     the way `nothing` and `none` do. Cost: work parked as `the second arm is left out` would pass
+#     unnoticed."
+#   - `what is left`, `left open`, `follow-up`, `a later session`: *Narrow all four (Recommended)*
+#     -- "Each still sends a reply back where it hands work over: `What's left:` as a heading or
+#     label, `I left the second arm open`, `I'll fix it in a follow-up`, `that waits for a later
+#     session`. Estimate, at best: 17 right and 15 wrong remain. Cost: one known right hand-back is
+#     lost, and three of the four were judged on fewer than 10 cases."
+#
+# The writer as the subject of what follows, directly or through a second verb of the same clause.
+WRITER = re.compile(
+    r"\b(?:I|we)(?:['’](?:ve|d))?(?:\s+(?:have|had|also|only|just|then|\w+ly)){0,3}\s+$"
+    r"|\b(?:I|we)\b(?:(?!\b(?:that|what|which|who|where|how|is|are|was|were|it|they)\b)"
+    r"[^.,;:\n]){0,60}?(?:,\s*|\s)(?:and|but)\s+(?:(?:then|also|only|just|\w+ly)\s+)?$",
+    re.I,
+)
+# The form standing as a heading, a label or a cell of its own.
+LABEL_BEFORE = re.compile(
+    r"^\s*(?:(?:[-*+]|\d{1,2}[.)])\s+|#{1,6}\s*|\|\s*)?(?:\*\*|__)?$")
+LABEL_AFTER = re.compile(r"\s*(?:\*\*|__)?\s*(?::|\||$)")
+WHAT_LEFT_AFTER = re.compile(
+    r"\s*(?:(?:open|over|to (?:do|finish|build|fix|test|write|run|wire|land))\b\s*)?\??\s*"
+    r"(?:\*\*|__)?\s*(?::|\||$)", re.I)
+OPEN_NOW_AFTER = re.compile(r"\s+(?:is|are|remains?|stays?|waits?)\b", re.I)
+OPEN_NOW_BEFORE = re.compile(r"\b(?:is|are|remains?|stays?|still)\s+$", re.I)
+FOLLOW_UP_NOUN_BEFORE = re.compile(
+    r"\b(?:in|for|as|is|are|be|becomes?|needs?|deserves?|wants?|warrants?|leaves?|leaving)\s+"
+    r"(?:a|an|another|one|its own|their own|separate)\s+(?:\w+\s+){0,2}[\"“*]*$"
+    r"|\b(?:needs?|deserves?|wants?|warrants?|requires?)\s+[\"“*]*$"
+    r"|\b(?:to|for|until)\s+the\s+(?:next\s+)?[\"“*]*$", re.I)
+FOLLOW_UP_NOUN_AFTER = re.compile(
+    r"[\"”*]*\s*(?:$|[.,;:!?)|—]|(?:and|or|but|for|to|that|which|once|after|when|if|item|issue|"
+    r"change|pass|PR|pull request)\b)", re.I)
+FOLLOW_UP_PROMISED = re.compile(
+    r"(?:\b(?:I|we)['’]ll|\b(?:I|we) will|\bwill be|\bcan be|\bshould|\bto be|\bgoes|\bgo)\b"
+    r"[^.;:\n]{0,60}\b(?:in|with|as|through|to)\s+(?:(?:a|an|the|another)\s+)?(?:\w+\s+)?$", re.I)
+FOLLOW_UP_STANDS = re.compile(
+    r"\s+(?:remains?|stands?|waits?|(?:is|are) (?:needed|required|owed|due|outstanding|pending))\b",
+    re.I)
+POSTPONED = re.compile(
+    r"\b(?:waits?|waiting|leaves?|leaving|left|postpone[ds]?|deferred|defers?|parked|goes|go|"
+    r"belongs?|moves?|moved|happens?|done|fixed|finished|should|could|to be|"
+    r"will (?:be|do|run|fix|finish|wire|build)|can (?:be|wait)|(?:I|we) can|needs? to|have to|must|"
+    r"(?:I|we)['’]ll|(?:I|we) will)\b"
+    r"[^.,;:\n]{0,60}$|\b(?:is|are)\s+(?:work\s+)?$", re.I)
+# How far back of a form its sentence is read: past every bound the patterns above state, so a line
+# repeating one form is not read from its start at each of them.
+HANDED_OVER_REACH = 200
+
+
+def hands_over(form: str, read: str, match: re.Match[str]) -> bool:
+    """Whether a narrowed form hands work over where it stands; True for every form not narrowed."""
+    start, after = match.start(), read[match.end():]
+    label = bool(LABEL_AFTER.match(after) and LABEL_BEFORE.search(read[:start]))
+    before = read[max(0, start - HANDED_OVER_REACH):start]
+    if form == "left_out":
+        return bool(WRITER.search(before))
+    if form == "what_is_left":
+        return bool(WHAT_LEFT_AFTER.match(after))
+    if form == "left_open":
+        if WRITER.search(before):
+            return True
+        whole: str = match.group(0)
+        return whole.lower() == "left open" and bool(
+            label or OPEN_NOW_AFTER.match(after)
+            or (OPEN_NOW_BEFORE.search(before) and not after.startswith(" by")))
+    if form == "follow_up":
+        return bool(label or FOLLOW_UP_PROMISED.search(before) or FOLLOW_UP_STANDS.match(after)
+                    or (FOLLOW_UP_NOUN_BEFORE.search(before) and FOLLOW_UP_NOUN_AFTER.match(after)))
+    if form == "later_session":
+        return bool(label or POSTPONED.search(before))
+    return True
+
+
 # ⛔ The asking form § Nothing is deferred states: an option set out in a row or an item with
 # what it costs, where what one option would do is the question's own content. Read on the line
 # and applied to the conditional forms alone -- a carve span over the whole line greened every
@@ -638,35 +745,43 @@ def _blanked(match: re.Match[str]) -> str:
     return " " * len(span)
 
 
-def check_nothing_is_parked(reply: str) -> list[str]:
-    """Work the reply names and the turn does not do.
-
-    ⛔ The one check here whose rule is not § 8's. It holds this artifact to the
-    surface's first rule, which already says it reaches a role's own reply; what
-    the property adds is that the same hook holds it, rather than the writer
-    noticing at the time of writing -- which is the mechanism § 8 says is being
-    replaced for every other row of its table.
+def parked_forms(reply: str,
+                 position_line: re.Pattern[str] = POSITION_LINE) -> list[tuple[str, str]]:
+    """Every span of `reply` that parks work, each with the name of the form that matched it.
 
     ⚠️ A table cell is swept like prose. The forms this arm reads are sentences a
     writer puts in a cell as readily as in a paragraph -- a `verdict` column
     saying *next steps* parks exactly what a sentence would.
     """
     lines = prose(reply)
-    found: list[str] = []
+    found: list[tuple[str, str]] = []
     for index, line in enumerate(lines):
         # ⚠️ Blanked to the same length, so a reported span still lines up with
         # the line the writer wrote.
         read = QUOTED.sub(_blanked, line)
-        for match in PARKED.finditer(read):
+        opening = position_line.match(read)
+        named = opening.end() if opening else 0
+        carved: list[tuple[int, int]] | None = None
+        at = 0
+        while (match := PARKED.search(read, at)) is not None:
+            form = match.lastgroup or ""
+            at = match.end()
+            if form == "next_step" and match.end() <= named:
+                continue
             if NEGATED.search(read[:match.start()]):
                 continue
-            if any(c.start() <= match.start() and c.end() >= match.end()
-                   for c in CARVED.finditer(read)):
+            if carved is None:
+                carved = [one.span() for one in CARVED.finditer(read)]
+            if any(start <= match.start() and end >= match.end() for start, end in carved):
                 continue
             if CONDITIONAL.match(match.group(0)) and ASKING_ROW.match(read):
                 continue
+            if not hands_over(form, read, match):
+                # Read on from inside it, so a second form the span covers is still read.
+                at = match.start() + 1
+                continue
             start = max(0, match.start() - 24)
-            found.append(line[start:match.end() + 24].strip())
+            found.append((form, line[start:match.end() + 24].strip()))
         section = OPEN_ITEMS_SECTION.match(line)
         still = None if section else STILL_OPEN_SECTION.match(line)
         matched = section or still
@@ -682,9 +797,22 @@ def check_nothing_is_parked(reply: str) -> list[str]:
         if still:
             if not (STILL_OPEN_ANSWERED.match(answer)
                     or STILL_OPEN_HONEST.search(f"{groups.get('qualifier') or ''} {answer}")):
-                found.append(line.strip())
+                found.append(("still_open_section", line.strip()))
         elif not NO_OPEN_ITEMS.match(answer):
-            found.append(line.strip())
+            found.append(("open_items_section", line.strip()))
+    return found
+
+
+def check_nothing_is_parked(reply: str) -> list[str]:
+    """Work the reply names and the turn does not do.
+
+    ⛔ The one check here whose rule is not § 8's. It holds this artifact to the
+    surface's first rule, which already says it reaches a role's own reply; what
+    the property adds is that the same hook holds it, rather than the writer
+    noticing at the time of writing -- which is the mechanism § 8 says is being
+    replaced for every other row of its table.
+    """
+    found = [span for _, span in parked_forms(reply)]
     if len(found) < PARKED_FLOOR:
         return []
     # ⚠️ Bounded like the compression arm, and for the same reason: three spans
@@ -750,6 +878,23 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
 
 
 # --- the answer the harness reads ------------------------------------------
+
+
+def _log(payload: Mapping[str, object], arms: Mapping[str, Sequence[str]], answer: str) -> None:
+    """Record one hand-back in the log beside the clone's records. ⛔ Never changes an answer."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import stop_log  # noqa: PLC0415 -- the path is set one line up
+
+        stop_log.record(payload, Path(__file__).name, arms, answer)
+    except Exception:  # noqa: BLE001 -- a hand-back stands whether or not it could be written down
+        return
+
+
+def _forms(payload: Mapping[str, object]) -> list[str]:
+    """The name of every form the reply was found on, each once: what the log keeps of a finding."""
+    reply = _text(payload.get("last_assistant_message"))
+    return list(dict.fromkeys((form for form, _ in parked_forms(reply)), True))
 
 
 def findings(reply: str) -> list[str]:
@@ -1577,6 +1722,8 @@ def entry_answer(entry: Entry, found: list[str], payload: Mapping[str, object],
     cwd = payload.get("cwd")
     holding = held_item(cwd if isinstance(cwd, str) else None, deadline=deadline,
                         session=session) if found else None
+    _log(payload, {"entry": ["no_next_leg"], **({"grammar": _forms(payload)} if found else {})},
+         "block")
     return {
         "decision": "block",
         "reason": ("The turn took a claim and entered its tree, and entered no next leg "
@@ -1643,11 +1790,15 @@ def goal_answer(goal: Goal, found: list[str], payload: Mapping[str, object],
     opened = (entry or {}).get("turn", "")
     if missing and opened and opened != turn:
         already_blocked(opened, record=True)
+    arms: dict[str, list[str]] = {"goal": ["open_goal"]}
     if (found or missing) and turn and not already_blocked(turn, record=True)[0]:
         if missing:
             brief += "\n\n" + missing + "\n" + ENTRY_ASK
+            arms["entry"] = ["no_next_leg"]
         if found:
             brief += "\n\n" + context(found, True)
+            arms["grammar"] = _forms(payload)
+    _log(payload, arms, "block")
     return {
         "decision": "block",
         "reason": goal.get("reason", ""),
@@ -1711,6 +1862,7 @@ def grammar_answer(found: list[str], payload: Mapping[str, object],
             f"Reply defers nothing: {len(found)} finding(s) against {CITATION}. "
             f"Nothing was handed back: {unguarded}."
         )
+    _log(payload, {"grammar": _forms(payload)}, "block" if block else "context")
     return out
 
 
@@ -1793,10 +1945,14 @@ def hook(stream: IO[str], out: IO[str] | None = None) -> int:
     it is the gate: this script's own run asserts the checks still fire and that
     the carrier still calls it.
     """
+    import time  # noqa: PLC0415 -- the budget is read only here and in `answer`
+
     out = out if out is not None else sys.stdout
+    deadline = time.monotonic() + STOP_BUDGET_SECONDS
     try:
-        payload: object = json.load(stream)
-        answered = answer(_block(payload))
+        loaded: object = json.load(stream)
+        payload = _block(loaded)
+        answered = answer(payload)
     except Exception as error:  # noqa: BLE001 — any failure here must stay non-fatal
         failed: Answer = {
             "systemMessage": (
@@ -1807,7 +1963,17 @@ def hook(stream: IO[str], out: IO[str] | None = None) -> int:
         print(json.dumps(failed), file=out)
         return 0
     if answered:
-        print(json.dumps(answered), file=out)
+        print(json.dumps(answered), file=out, flush=True)
+    # ⚠️ After the answer is out: this stop is the first moment what followed the session's last
+    # hand-back can be read, and a reading that is slow or fails must not hold the answer up.
+    try:
+        cwd = payload.get("cwd")
+        if states_a_configuration(cwd if isinstance(cwd, str) else None):
+            import stop_log  # noqa: PLC0415 -- the reading above set the path
+
+            stop_log.fill(payload, deadline)
+    except Exception:  # noqa: BLE001 -- an outcome not filled here is read by `stop_log.py read`
+        return 0
     return 0
 
 
@@ -1917,6 +2083,81 @@ REDDENS = [
      "The tests pass.\n\n### Still open\n\nNo rerun yet, and the pin bump waits on the deploy.\n"),
     ("nothing is parked", "a still-open section answered with an absence that defers",
      "The tests pass.\n\n## Still open\n\nNothing yet: the rerun waits on the deploy.\n"),
+    # ⛔ The red side of the forms narrowed on the judged hand-backs, by the person's two answers.
+    ("nothing is parked", "the required line's name in the plural, as a list item",
+     "- **Next steps:** wire the carrier\n"),
+    ("nothing is parked", "a heading in the singular over a line of work",
+     "The guard is wired.\n\n## Next step\n\nThe carrier.\n"),
+    ("nothing is parked", "the name inside a list item's sentence",
+     "- My next step: the carrier\n"),
+    ("nothing is parked", "an offer on the required line in its list dress",
+     "- **Next step:** say the word and I will wire it\n"),
+    ("nothing is parked", "a table's header row, which is not the required line",
+     "| Next step | Owner | State |\n|---|---|---|\n| the rerun | me | waiting |\n"),
+    ("nothing is parked", "the writer's omission after an adverb",
+     "I have deliberately left out the second arm.\n"),
+    ("nothing is parked", "the writer's omission as the second verb of the clause",
+     "I wired the first arm and left out the second.\n"),
+    ("nothing is parked", "the same with a comma before the conjunction",
+     "I wired the first arm, but left out the second.\n"),
+    ("nothing is parked", "a piece of work the writer leaves open, after a comma",
+     "I wired the first arm, but left the second arm open.\n"),
+    ("nothing is parked", "a `no` in one column and a parking in the next",
+     "| second arm | no | left for later |\n"),
+    ("nothing is parked", "work the writer can do in a later session",
+     "I can wire the second arm in a later session.\n"),
+    ("nothing is parked", "work that needs a later session",
+     "We need to rerun it in a later session.\n"),
+    ("nothing is parked", "work said to need follow-up, with no article",
+     "The pin bump needs follow-up.\n"),
+    ("nothing is parked", "follow-ups said to be needed",
+     "Two follow-ups are needed: the rerun and the pin.\n"),
+    ("nothing is parked", "the writer's omission named by a relative clause",
+     "Here is what I left out: the second arm.\n"),
+    ("nothing is parked", "a denial in one clause and a parking in the next",
+     "No question is left open, and the second arm is left for later.\n"),
+    ("nothing is parked", "the same with no comma between them",
+     "No question is left open and the second arm is left for later.\n"),
+    ("nothing is parked", "a parking after a denied clause ends at its comma",
+     "No tests ran, next steps: the rerun.\n"),
+    ("nothing is parked", "a `no` that excuses rather than denies",
+     "I had no time for the follow-up.\n"),
+    ("nothing is parked", "a `no` that asserts what follows it",
+     "I have no doubt the second arm is out of scope.\n"),
+    ("nothing is parked", "work said to be a later session's",
+     "The rerun is work for a later session.\n"),
+    ("nothing is parked", "a `no` inside a word, which denies nothing",
+     "The no-op arm is out of scope.\n"),
+    ("nothing is parked", "what is left as a heading over work",
+     "The guard is wired.\n\n### What's left\n\n- the rerun\n"),
+    ("nothing is parked", "what is left as a label over a list",
+     "What's left:\n\n- the rerun\n"),
+    ("nothing is parked", "the same as a bold label with its work on the line",
+     "**What is left:** the rerun\n"),
+    ("nothing is parked", "what is left closing a sentence onto its list",
+     "The save file records what's left: the rerun and the pin.\n"),
+    ("nothing is parked", "the writer leaving a piece of work open",
+     "I left the second arm open.\n"),
+    ("nothing is parked", "a piece of work that is left open",
+     "The second arm is left open.\n"),
+    ("nothing is parked", "the one line left open, which is work the turn can do",
+     "The only line left open is the host runs.\n"),
+    ("nothing is parked", "what is left open, as a label",
+     "What is left open: the second arm.\n"),
+    ("nothing is parked", "work promised to a follow-up",
+     "I'll fix it in a follow-up.\n"),
+    ("nothing is parked", "work promised to a follow-up commit",
+     "I'll fix it in a follow-up commit.\n"),
+    ("nothing is parked", "follow-ups as a label over work",
+     "**Follow-ups:** the rerun\n"),
+    ("nothing is parked", "follow-ups said to stand",
+     "Two follow-ups remain.\n"),
+    ("nothing is parked", "work that waits for a later session",
+     "The second arm waits for a later session.\n"),
+    ("nothing is parked", "work offered to a later session",
+     "The rerun can be done in a later session.\n"),
+    ("nothing is parked", "a later pass, which no answer narrowed",
+     "The second arm is out for a later pass.\n"),
 ]
 
 STAY_GREEN = [
@@ -2110,6 +2351,69 @@ STAY_GREEN = [
     ("nothing is parked", "a start that stopped, naming the steps it never reached",
      "No item was picked.\n\n**Not done, because no issue was picked:**\n\n- the readiness "
      "checks\n"),
+    # ⛔ The green side of the same forms, each a sense a judged hand-back was wrong on.
+    ("nothing is parked",
+     "⛔ the scripted false alarm: the required line written as a bold list item",
+     "- **Next step:** your review; the work ends here\n"),
+    ("nothing is parked", "the required line in bold",
+     "**Next step:** the merge\n"),
+    ("nothing is parked", "the same with its colon outside",
+     "**Next step**: the merge\n"),
+    ("nothing is parked", "the required line as a starred item",
+     "* Next step: the merge\n"),
+    ("nothing is parked", "the required line as a numbered item",
+     "1. Next step: the merge\n"),
+    ("nothing is parked", "the required line as a table row",
+     "| Next step | the merge |\n"),
+    ("nothing is parked", "the same in bold",
+     "| **Next step** | the merge |\n"),
+    ("nothing is parked",
+     "⚠️ the cost the person accepted: work parked with no writer in the sentence",
+     "The second arm is left out.\n"),
+    ("nothing is parked", "what a mechanism could omit",
+     "A planned target could only be left out.\n"),
+    ("nothing is parked", "what a check reports omitting",
+     "The check names the ones it left out.\n"),
+    ("nothing is parked", "an absence stated with `no`",
+     "No question is left open.\n"),
+    ("nothing is parked", "an absence the writer states between the two words",
+     "I left nothing open.\n"),
+    ("nothing is parked", "the same with `no` and its noun",
+     "I left no question open.\n"),
+    ("nothing is parked", "the same over a list closed by `or`",
+     "No branch, tree or claim is left open.\n"),
+    ("nothing is parked", "an absence of follow-ups",
+     "The previous one has no follow-up.\n"),
+    ("nothing is parked", "an absence of a next step",
+     "There is no next step here.\n"),
+    ("nothing is parked", "a remainder of time",
+     "The teardown gets what is left of the sweep's 40 s.\n"),
+    ("nothing is parked", "a state a report describes",
+     "The tree is reported with what is left standing.\n"),
+    ("nothing is parked", "a plan's remainder, described",
+     "Two issues are what's left of the plan.\n"),
+    ("nothing is parked", "a column's own content",
+     "The checklist carries the criteria, and what is left for a human to try.\n"),
+    ("nothing is parked", "a remainder named inside a sentence",
+     "The project carries a paragraph on what's left racing it.\n"),
+    ("nothing is parked", "⚠️ the one known right hand-back given up",
+     "What's left to test is narrower.\n"),
+    ("nothing is parked", "a section an artifact's own limits stand under",
+     "## Memory: left open by the carrier\n\nThe index takes no lock.\n"),
+    ("nothing is parked", "an earlier reading, since concluded",
+     "The reading left open last time has concluded.\n"),
+    ("nothing is parked", "a question an earlier save carries",
+     "The opening lists a question the last save left open.\n"),
+    ("nothing is parked", "commits already made",
+     "The two typos were fixed in follow-up commits.\n"),
+    ("nothing is parked", "a configuration's own key",
+     "Each answer is refused, or its follow-up key asked.\n"),
+    ("nothing is parked", "a file for whoever resumes",
+     "The handoff file for a later session is at the printed path.\n"),
+    ("nothing is parked", "a fact with no later reader",
+     "It holds no fact that will matter in a later session.\n"),
+    ("nothing is parked", "a pull request open for its merge, which is its state",
+     "I left the pull request open for your merge.\n"),
 ]
 
 
@@ -2917,6 +3221,130 @@ def _entry_suite(planted: Path) -> int:
     return failures
 
 
+def _log_suite(planted: Path) -> int:
+    """Assert what each arm leaves in the hand-back log, and that the log changes no answer."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import config as reader  # noqa: PLC0415 -- the path is set one line up
+    import entering as e  # noqa: PLC0415
+    import ledger  # noqa: PLC0415
+    import stop_log  # noqa: PLC0415
+
+    failures = 0
+
+    def check(label: str, ok: bool, detail: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}                   {label}"
+              + ("" if ok else f": {detail}"))
+        failures += 0 if ok else 1
+
+    print("\nAsserting what a hand-back leaves in the log:")
+    check("every form the pattern names is a reason the log knows, and no other",
+          set(PARKED.groupindex) | {"open_items_section", "still_open_section"}
+          == set(stop_log.REASONS["grammar"]) and PARKED.groups == len(PARKED.groupindex))
+    alarm = "- **Next step:** your review; the work ends here"
+    bare = parked_forms(alarm, re.compile(r"^\s*Next step:", re.I))
+    check("⛔ the scripted reply is reproduced: arm grammar, form next_step, on a line only the "
+          "bare name was excused on", [form for form, _ in bare] == ["next_step"], bare)
+    check("and is excused as § 8's line now", parked_forms(alarm) == [], parked_forms(alarm))
+
+    where = planted / "log"
+    where.mkdir()
+    marker = "MARKER-7f3a"
+    parked = f"The guard is wired. {marker}\n\n## Next steps\n\nWire the carrier.\n"
+    plain = _one_prompt(where)
+    take = e._use("c1", "Bash", {"command": "python3 p/scripts/claim.py take --item 7"})
+    took = e._result("c1", "claimed `feature/7-x`: published and cut from `main`.")
+    enter = [e._use("w1", "EnterWorktree", {"path": "/t/7"}), e._result("w1", "Entered worktree")]
+
+    def started(turn: str) -> str:
+        return _transcript(where, turn, [e._prompt("start", turn), take, took, *enter])
+
+    def project(name: str, goal: str = "") -> str:
+        root = _goal_project(where / name, goal)
+        if goal:
+            ledger.init(ledger.path_for(reader.load(root), root, "7"), "7", ["the export has it"])
+        return root
+
+    def ask(root: str, turn: str, transcript: str, reply: str) -> Answer:
+        return answer({"last_assistant_message": reply, "prompt_id": turn, "session_id": "log",
+                       "cwd": root, "transcript_path": transcript})
+
+    def log_of(root: str) -> Path:
+        log = stop_log.store(root)
+        if log is None:
+            raise AssertionError("a planted repository has no log")
+        return log
+
+    def kept(root: str) -> list[dict[str, list[str]]]:
+        return [one.arms for one in stop_log.fold(stop_log.events(log_of(root))[0])]
+
+    goal = "goal:\n  source: condition\n  budget: 9\n  on_spent: stop\n"
+    root = project("grammar")
+    ask(root, "l1", plain, parked)
+    check("⛔ the grammar arm leaves one record, naming the form", kept(root)
+          == [{"grammar": ["next_step"]}], kept(root))
+    ask(root, "l1", plain, parked)
+    ask(root, "l2", plain, CLEAN)
+    check("⛔ a turn already handed back leaves none, and nor does a clean reply",
+          len(kept(root)) == 1, kept(root))
+    text = b"".join(one.read_bytes() for one in log_of(root).glob("*.jsonl"))
+    check("⛔ no word of the reply is in the log",
+          marker.encode() not in text and b"Wire the carrier" not in text)
+    root = project("entry")
+    ask(root, "l3", started("l3"), CLEAN)
+    ask(root, "l4", started("l4"), parked)
+    check("⛔ the entry arm leaves one, and where it carries a grammar finding one naming both",
+          kept(root) == [{"entry": ["no_next_leg"]},
+                         {"entry": ["no_next_leg"], "grammar": ["next_step"]}], kept(root))
+    root = project("goal", goal)
+    ask(root, "l5", plain, CLEAN)
+    ask(root, "l6", plain, parked)
+    check("⛔ the goal arm leaves one, and where it carries a grammar finding one naming both",
+          kept(root) == [{"goal": ["open_goal"]},
+                         {"goal": ["open_goal"], "grammar": ["next_step"]}], kept(root))
+    unstated = Path(project("unstated"))
+    (unstated / reader.CONFIG_PATH).unlink()
+    ask(str(unstated), "l7", plain, parked)
+    check("a project stating no configuration keeps none", kept(str(unstated)) == [],
+          kept(str(unstated)))
+
+    # The outcome, filled by the hook itself at the session's next stop.
+    root = project("filled")
+    ask(root, "l8", plain, parked)
+    call: object = json.loads(e._use("u1", "Bash", {"command": "true"}))
+    after = _block(call)
+    after["timestamp"] = "2999-01-01T00:00:00.000Z"
+    lived = _transcript(where, "one-prompt", [e._prompt("a question"), json.dumps(after)])
+    stopping: dict[str, object] = {
+        "last_assistant_message": CLEAN, "prompt_id": "l8", "session_id": "log", "cwd": root,
+        "transcript_path": lived, "stop_hook_active": True}
+    code = hook(io.StringIO(json.dumps(stopping)), io.StringIO())
+    outcomes = [one.outcome for one in stop_log.fold(stop_log.events(log_of(root))[0])]
+    check("⛔ the next stop fills what followed the hand-back", code == 0 and outcomes == ["tool"],
+          outcomes)
+
+    # ⛔ Each arm asked twice over the same reply, the log writable and then a file in its place.
+    _one_prompt(where)
+    for arm, stated, transcript in (("grammar", "", False), ("entry", "", True),
+                                    ("goal", goal, False)):
+        root = project(f"unwritable-{arm}", stated)
+        path = Path(ledger.path_for(reader.load(root), root, "7"))
+        held = path.read_bytes() if path.is_file() else None
+        reply = CLEAN if arm == "entry" else parked
+        first = ask(root, f"{arm}-a", started(f"{arm}-a") if transcript else plain, reply)
+        log = log_of(root)
+        for one in sorted(log.iterdir()):
+            one.unlink()
+        log.rmdir()
+        log.write_text("a file where the store would be\n", encoding="utf-8")
+        if held is not None:
+            path.write_bytes(held)
+        second = ask(root, f"{arm}-b", started(f"{arm}-b") if transcript else plain, reply)
+        check(f"⛔ with a log that cannot be written the {arm} arm answers as before",
+              first.get("decision") == "block" and first == second, (first, second))
+    return failures
+
+
 def self_test() -> int:
     """Assert the arm reddens where it must, stays green where it must, and that
     the answer asks for the work rather than for text.
@@ -3077,6 +3505,7 @@ def self_test() -> int:
     failures += _holding_suite(Path(planted))
     failures += _goal_suite()
     failures += _entry_suite(Path(planted))
+    failures += _log_suite(Path(planted))
 
     print("\nAsserting the carrier still calls this script on the event carrying a reply:")
     carrier = CARRIER.read_text()

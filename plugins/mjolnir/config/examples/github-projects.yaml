@@ -347,10 +347,16 @@ branch_model:
       cap: 2
       subject: call
       # The sum schema § 7 states: this probe counts the busy daemons, and a lease younger than
-      # `ttl` counts beside it, a build just launched holding no daemon yet. The lifetime is short
+      # `grace` counts beside it, a build just launched holding no daemon yet. The lifetime is short
       # for the same reason — it covers the launch and nothing more.
       claimed_by: "<what a build command is matched against>"
       probe: "<prints how many daemons are busy>"
+      # Other projects on this machine build with the same daemons and state the same name, so all
+      # of them hold one count. The probe lists every daemon of the machine, whoever started it,
+      # which is what lets a lease as short as this one stand for the launch alone.
+      shared_as: build-daemon
+      probe_reaches: machine
+      grace: 60
       ttl: 120
 context:
   artifacts:

@@ -272,6 +272,10 @@ CONFIG_PATH = os.path.join(".claude", "mjolnir.yaml")
 # `enforce.py --self-test` holds this to its own figures.
 WAIT_HOLDS_LEAST = 10
 
+# § 10's form of a `shared_as`: what several projects' configurations meet on, so it is
+# held to a spelling that two people writing the same name cannot vary.
+SHARED_NAME = re.compile(r"[a-z0-9][a-z0-9._-]*")
+
 # The markers that make the surface machine-readable. These are read as one
 # semicolon-separated clause of a key's trailing comment; every clause of a
 # comment is scanned, not just the last one, so a key that states prose and a
@@ -15836,6 +15840,11 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
         outputs = vocabulary(
             facts, "branch_model.exclusive_resources.probe_prints", "what a probe prints",
         )
+        reaches = vocabulary(
+            facts, "branch_model.exclusive_resources.probe_reaches",
+            "whose holders a probe counts",
+        )
+        shared_at: dict[str, str] = {}
         for index, entry in enumerate(resources):
             at = f"branch_model.exclusive_resources[{index}]"
             if not isinstance(entry, dict):
@@ -15984,6 +15993,53 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                         f"is {settled!r}; it is a whole number of seconds from one to "
                         f"{entry['ttl']} (§ 10). A probe asked before the work is up says "
                         "`ended` about work that has not started.",
+                    )
+            shared = entry.get("shared_as")
+            reach = entry.get("probe_reaches")
+            if shared is None:
+                if reach is not None:
+                    raise ConfigError(
+                        f"{at}.probe_reaches",
+                        "is stated and `shared_as` is not. A resource counted per repository "
+                        "has no other project's holders for a probe to miss (§ 10).",
+                    )
+            else:
+                if not isinstance(shared, str) or not SHARED_NAME.fullmatch(shared):
+                    raise ConfigError(
+                        f"{at}.shared_as",
+                        f"is {shared!r}; it is a name of lower-case letters, digits, dots, "
+                        "dashes and underscores, starting with a letter or a digit (§ 10). ⛔ "
+                        "Two projects meet on it by its exact spelling, so a form that varies "
+                        "by case or a space would count them apart with nothing said.",
+                    )
+                if shared in shared_at:
+                    raise ConfigError(
+                        f"{at}.shared_as",
+                        f"is {shared!r}, which {shared_at[shared]} states too. One name is one "
+                        "count, and two entries of one project would each state its cap (§ 10).",
+                    )
+                shared_at[shared] = at
+                if wait and holds is None:
+                    raise ConfigError(
+                        f"{at}.wait_holds_for",
+                        "is missing. A shared resource serves every project's waits in arrival "
+                        "order, and a wait holding no place in line has no arrival to keep "
+                        "(§ 10).",
+                    )
+                if entry.get("probe") is None:
+                    if reach is not None:
+                        raise ConfigError(
+                            f"{at}.probe_reaches",
+                            "is stated beside `probe: null`, so there is no count for it to "
+                            "describe (§ 10).",
+                        )
+                elif reach not in reaches:
+                    raise ConfigError(
+                        f"{at}.probe_reaches",
+                        ("is missing" if reach is None else f"is {reach!r}")
+                        + f"; § 10 states {' | '.join(reaches)}. Whether the probe counts every "
+                        "project's holders or this one's cannot be read off its output, and a "
+                        "partial count taken for the machine's lets a holder past the cap.",
                     )
             claimed = entry["claimed_by"]
             spared = entry.get("never_claims")
@@ -18855,21 +18911,22 @@ def run_record_store(configuration: _Stores) -> str:
 SAVE_STORE_DEFAULT = os.path.join("mjolnir", "artifacts")
 
 
-def common_directory(root: str) -> str | None:
+def common_directory(root: str, timeout: float | None = None) -> str | None:
     """The clone's common git directory, absolute and real, or None where `root` is in no repository.
 
     ⛔ `--git-common-dir`, never `--git-path`: in a linked tree the latter resolves under that
     tree's own administrative directory, which is removed with the tree. Every tree of one clone
-    answers the same directory.
+    answers the same directory. `timeout` bounds the git call for a hook that has a budget, and a
+    call that runs past it answers None.
     """
     import subprocess  # noqa: PLC0415 -- read only where no store is stated
 
     try:
         read = subprocess.run(
             ["git", "-C", root, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, check=False,
+            capture_output=True, text=True, check=False, timeout=timeout,
         )
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         return None
     lines = read.stdout.splitlines()
     if read.returncode != 0 or len(lines) != 1 or not lines[0].strip():
@@ -19198,6 +19255,8 @@ def self_test() -> int:
         check("a blank store reads as absent",
               save_store(_Saving("  ", linked)) == from_main)
         stated = os.path.join(scratch, "stated-store")
+        check("a bound that has run out answers None, and no bound answers the directory",
+              common_directory(clone_root, 0) is None and common_directory(clone_root) == common)
         check("a stated store keeps governing", save_store(_Saving(stated, linked)) == stated)
         check("no store is carried where the carrier is not `file`",
               save_store(_Saving(None, clone_root, carrier="none")) is None)
@@ -28513,6 +28572,30 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a standing mark written blank, which marks nothing",
          "branch_model.exclusive_resources[0].standing[0]",
          _a_resource_of(probe_prints="holders", standing=[""])),
+        ("a shared name written with a capital, which another project would miss",
+         "branch_model.exclusive_resources[0].shared_as",
+         _a_resource_of(shared_as="Docker", probe_reaches="machine")),
+        ("a shared name written blank", "branch_model.exclusive_resources[0].shared_as",
+         _a_resource_of(shared_as="", probe_reaches="machine")),
+        ("a shared name that is no name", "branch_model.exclusive_resources[0].shared_as",
+         _a_resource_of(shared_as=True, probe_reaches="machine")),
+        ("two entries of one project sharing one name",
+         "branch_model.exclusive_resources[1].shared_as", _two_sharing_one_name),
+        ("a shared wait that keeps no line",
+         "branch_model.exclusive_resources[0].wait_holds_for",
+         _a_resource_of(shared_as="docker", probe_reaches="machine", wait_up_to=60)),
+        ("a shared probe not saying whose holders it counts",
+         "branch_model.exclusive_resources[0].probe_reaches",
+         _a_resource_of(shared_as="docker")),
+        ("a probe's reach outside its alternation",
+         "branch_model.exclusive_resources[0].probe_reaches",
+         _a_resource_of(shared_as="docker", probe_reaches="everything")),
+        ("a probe's reach on a resource nobody shares",
+         "branch_model.exclusive_resources[0].probe_reaches",
+         _a_resource_of(probe_reaches="project")),
+        ("a probe's reach with no probe",
+         "branch_model.exclusive_resources[0].probe_reaches",
+         _a_resource_of(shared_as="docker", probe=None, probe_reaches="project")),
         ("a probe written blank, which reads as a command and prints no count",
          "branch_model.exclusive_resources[0].probe", _a_resource_of(probe="   ")),
         ("a probe that is no command at all", "branch_model.exclusive_resources[0].probe",
@@ -30661,6 +30744,16 @@ def _a_replaced_result_with_no_sidecar(data: Block) -> Block:
     node = _block_under(data, "context_guard")
     node["result_limit_chars"] = 20000
     node.pop("sidecar_dir", None)
+    return data
+
+
+def _two_sharing_one_name(data: Block) -> Block:
+    """§ 10's list carrying two entries under one `shared_as`."""
+    first = as_blocks(_block_under(
+        _a_resource_of(shared_as="docker", probe=None)(data), "branch_model"
+    )["exclusive_resources"])[0]
+    _block_under(data, "branch_model")["exclusive_resources"] = [
+        first, {**first, "name": "another thing"}]
     return data
 
 

@@ -6,7 +6,8 @@ Some of the surface's rules are held by being known rather than by a check --
 register, `§ 8 -> Where the item stands, said before anything else` of the lines
 a reply opens with, `§ 8 -> What a reply says below the opening, and where the
 rest goes` of the parts that follow them, `§ 11 -> A citation of this surface is read through its
-reader` of how a citation is followed, and `§ 10 -> What a session standing in a tree can run` of
+reader` of how a citation is followed, `§ 11 -> Reads that do not depend on each other go in one
+request` of how calls are issued, and `§ 10 -> What a session standing in a tree can run` of
 the shell a pinned session runs commands in. A rule enforced by being known has
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
@@ -49,6 +50,12 @@ refused as unverifiable in their tree, 52 refusals in all, each session's first
 one 134 to 1,030 transcript entries after the rule and after the session had
 entered a tree.
 
+⛔ **One call does not hand over every rule: the session-opening event registers this script once
+per scope.** The harness carries one hook's context whole up to `DELIVERED_WHOLE` characters and
+past it saves the text to a file and shows the session a preview of about 2,000, so what a call
+prints is not what a session reads. The limit is each registration's own and not the event's, so
+the answer to a scope that outgrows it is another registration, never a shorter rule.
+
 ⚠️ **Every rule still reaches every session of a project that states a
 configuration, including the ones the tree rule is not live for yet.** What the
 standing decides is the sentence the table arrives under and never whether it
@@ -74,18 +81,25 @@ is scoped to, and for no other reason: the rules below are not loaded there, a
 project that configures nothing having adopted no procedure to be held to.
 
 Usage:
-    load_the_rules.py              read a hook payload on stdin, answer on stdout
+    load_the_rules.py              read a hook payload on stdin, answer on stdout with every
+                                   rule its event carries
+    load_the_rules.py --scope <always|tree>
+                                   the same, with that scope's rules alone; the invitation to
+                                   an unconfigured project is the `always` call's
     load_the_rules.py --self-test  assert each table is read out of the surface, that
                                    every row reaches the context, that the tree rule
                                    arrives live where the session is standing in a tree
                                    and pending where it is not, that an unconfigured
-                                   project is invited and handed no rule, and that the
+                                   project is invited and handed no rule, that the
                                    carrier registers this script on both the event that
-                                   opens a session and the one that enters a tree
+                                   opens a session, once per scope, and the one that enters
+                                   a tree, and that each registration's context is one the
+                                   harness delivers whole
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import re
@@ -155,6 +169,15 @@ def _surface_text() -> str:
 #           tree it is standing in, `pending` says what would make it live
 ALWAYS = "always"
 TREE = "tree"
+SCOPES = (ALWAYS, TREE)
+SCOPE_FLAG = "--scope"
+
+# The longest context of one hook the harness puts into the window whole. Measured on
+# 2026-12-22 on Claude Code 2.1.355: 10,000 characters arrived whole and 10,001 arrived as a
+# saved-output notice, counted in characters and not bytes, and two registrations of 6,000 on
+# one event both arrived. ⛔ It asserts delivery and is no size budget: a registration past it
+# is split into two, and no rule is shortened to fit.
+DELIVERED_WHOLE = 10_000
 
 # What every role's own file cites rather than restates: the lines a reply opens
 # with, the parts that follow them, and what a pass does where it needs a go or
@@ -170,6 +193,10 @@ ASKS_AND_WAITS_ANCHOR = "a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out"
 REGISTER_ANCHOR = "the-reply-to-the-person-running-a-role"
 REGISTER_CITATION = "schema § 8 → The reply to the person running a role"
 BEFORE_THE_REPLY = "Before the reply"
+
+# How independent reads are issued (#861), named so the self-test can say that this rule, and
+# not merely a row count, reaches the call that opens a session.
+TOGETHER_ANCHOR = "reads-that-do-not-depend-on-each-other-go-in-one-request"
 
 RULES: list[dict[str, str]] = [
     {
@@ -237,6 +264,20 @@ RULES: list[dict[str, str]] = [
             "whose absolute path every role's file names, and it takes the skills root as "
             "`--root`. The whole command here is `{surface_command}`; once the session enters a "
             "tree, `--root` is that tree."
+        ),
+    },
+    {
+        "anchor": TOGETHER_ANCHOR,
+        "citation": "schema § 11 → Reads that do not depend on each other go in one request",
+        "scope": ALWAYS,
+        "lead": (
+            "How the calls of this session are issued ({citation}). It is procedure: every "
+            "request carries the whole window again, so reads issued one at a time pay for it "
+            "once each."
+        ),
+        "live": (
+            "It holds for every read of the session, whichever role is running and where none "
+            "is. A role's own file names the calls its steps issue together."
         ),
     },
     {
@@ -427,12 +468,13 @@ def reaches_under_its_citation(loaded: str, rule_text: str) -> bool:
     return rule_text in loaded[at:end if end != -1 else len(loaded)]
 
 
-def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = (ALWAYS, TREE),
+def context(text: str, tree: str | None = None, scopes: tuple[str, ...] = SCOPES,
             root: str = ".") -> str:
     """The rules that could be read, in the order they are stated above.
 
-    ⚠️ `scopes` is which rules this event carries and not a filter on what is
-    live: the event that opens a session carries every rule, and the event that
+    ⚠️ `scopes` is which rules this call carries and not a filter on what is
+    live: the event that opens a session carries every rule, one scope to a
+    registration so that each arrives whole, and the event that
     enters a tree carries the tree-scoped ones alone -- re-handing the register there
     would re-send a rule the session already has, once per tree it enters.
     """
@@ -543,8 +585,12 @@ def entering_a_tree(payload: Block) -> str | None:
     return str(path or payload.get("cwd") or "") or None
 
 
-def answer(payload: Block) -> Block:
+def answer(payload: Block, scopes: tuple[str, ...] = SCOPES) -> Block:
     """The answer to one payload, which event it is being asked about included.
+
+    ⚠️ `scopes` narrows what the session-opening event is answered with. An
+    event registered once per scope calls this once for each, and the
+    invitation belongs to one of those calls, so a person is told once.
 
     ⚠️ **An event this script is not registered for is answered with silence**,
     and a payload naming none at all is read as the session-opening one -- which
@@ -565,14 +611,15 @@ def answer(payload: Block) -> Block:
         # ⛔ The invitation belongs to the event the exception is scoped to and
         # to no other: a project that states no configuration is told once when
         # a session opens, not again every time one enters a tree.
-        return {"systemMessage": invitation(reader)} if event == OPENS_A_SESSION else {}
+        invites = event == OPENS_A_SESSION and ALWAYS in scopes
+        return {"systemMessage": invitation(reader)} if invites else {}
     if event == ENTERS_A_TREE:
         tree = entering_a_tree(payload)
         if tree is None:
             return {}
         loaded = context(_surface_text(), tree, scopes=(TREE,))
     else:
-        loaded = context(_surface_text(), tree_standing_in(where), root=root)
+        loaded = context(_surface_text(), tree_standing_in(where), scopes, root)
     if not loaded:
         return {}
     return {
@@ -630,7 +677,45 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
                 f"a `{event}` handler names this script by a path the plugin root does not "
                 "expand — the handler must address it through `${CLAUDE_PLUGIN_ROOT}`"
             )
+    calls = opening_calls(carrier)
+    if calls and sorted(calls) != sorted((scope,) for scope in SCOPES):
+        problems.append(
+            f"`{OPENS_A_SESSION}` hands over {[' + '.join(c) for c in calls]}, not each of "
+            f"{list(SCOPES)} once in a registration of its own — a scope left out reaches no "
+            "session, and two in one call are cut to a preview"
+        )
     return problems
+
+
+def scopes_in(args: list[str]) -> tuple[str, ...] | None:
+    """The scopes a command line asks for: all of them with none named, None where it is wrong."""
+    if not args:
+        return SCOPES
+    if len(args) == 2 and args[0] == SCOPE_FLAG and args[1] in SCOPES:
+        return (args[1],)
+    return None
+
+
+def opening_calls(carrier: Value) -> list[tuple[str, ...]]:
+    """What each registration of this script on the session-opening event hands over."""
+    name = Path(__file__).name
+    calls: list[tuple[str, ...]] = []
+    for entry in _blocks(_hooks_of(carrier).get(OPENS_A_SESSION)):
+        for handler in _blocks(entry.get("hooks")):
+            args = handler.get("args")
+            words = [str(word) for word in args] if isinstance(args, list) else []
+            at = next((i for i, word in enumerate(words) if word.endswith(name)), None)
+            if at is not None:
+                calls.append(scopes_in(words[at + 1:]) or ())
+    return calls
+
+
+def cut_short(text: str, calls: list[tuple[str, ...]], tree: str | None) -> list[str]:
+    """The registrations whose context the harness would replace with a preview."""
+    sizes = [(scopes, len(context(text, tree, scopes, tree or "."))) for scopes in calls]
+    return [f"`{' + '.join(scopes)}` is {size} characters, past the {DELIVERED_WHOLE} one hook's "
+            "context is delivered whole at — register another call, and shorten no rule"
+            for scopes, size in sizes if size > DELIVERED_WHOLE]
 
 
 def _parsed(text: str) -> Value:
@@ -653,12 +738,13 @@ def _hooks_of(carrier: Value) -> Block:
     return hooks if isinstance(hooks, dict) else {}
 
 
-def hook(stream: IO[str], out: IO[str] | None = None) -> int:
+def hook(stream: IO[str], out: IO[str] | None = None,
+         scopes: tuple[str, ...] = SCOPES) -> int:
     """Answer one payload. ⛔ Fails open and says nothing, per the module docstring."""
     out = out if out is not None else sys.stdout
     try:
         payload = _parsed(stream.read())
-        answered = answer(payload if isinstance(payload, dict) else {})
+        answered = answer(payload if isinstance(payload, dict) else {}, scopes)
     except Exception:  # noqa: BLE001 — a session must not be interrupted by this
         return 0
     if answered:
@@ -755,7 +841,51 @@ def _carrier_renaming(event: str) -> Callable[[str], str]:
     return lambda text: text.replace(f'"{event}"', '"Notification"')
 
 
+def _carrier_with_opening_args(change: Callable[[list[Value]], list[Value]]) -> Callable[[str], str]:
+    """Rewrite the arguments after this script's name on the session-opening registrations."""
+    def plant(text: str) -> str:
+        carrier = _parsed(text)
+        for entry in _blocks(_hooks_of(carrier).get(OPENS_A_SESSION)):
+            for handler in _blocks(entry.get("hooks")):
+                args = handler.get("args")
+                if isinstance(args, list) and str(args[0]).endswith(Path(__file__).name):
+                    handler["args"] = [args[0], *change(args[1:])]
+        return json.dumps(carrier, indent=2)
+    return plant
+
+
+def _printed_by(argv: list[str], payload: Block) -> str:
+    """What this script prints for one command line with this payload on its standard input."""
+    out, standing = io.StringIO(), sys.stdin
+    sys.stdin = io.StringIO(json.dumps(payload))
+    try:
+        with contextlib.redirect_stdout(out):
+            main(argv)
+    finally:
+        sys.stdin = standing
+    return out.getvalue() or "{}"
+
+
+def _carrier_without_the_scope(scope: str) -> Callable[[str], str]:
+    """Drop the one registration that hands this scope over when a session opens."""
+    def plant(text: str) -> str:
+        carrier = _parsed(text)
+        for entry in _blocks(_hooks_of(carrier).get(OPENS_A_SESSION)):
+            held = entry.get("hooks")
+            entry["hooks"] = [handler for handler in (held if isinstance(held, list) else [])
+                              if not (Path(__file__).name in json.dumps(handler)
+                                      and f'"{scope}"' in json.dumps(handler))]
+        return json.dumps(carrier, indent=2)
+    return plant
+
+
 CARRIER_PLANTS: list[tuple[str, Callable[[str], str]]] = [
+    *[(f"a carrier handing no session the `{scope}` rules", _carrier_without_the_scope(scope))
+      for scope in SCOPES],
+    ("a carrier handing over every rule in one call, twice",
+     _carrier_with_opening_args(lambda args: [])),
+    ("a carrier naming a scope there is none of",
+     _carrier_with_opening_args(lambda args: [SCOPE_FLAG, "sometimes"])),
     ("a carrier that is not valid JSON", lambda text: text.rstrip()[:-1]),
     *[(f"a carrier registering no handler for `{event}`", _carrier_renaming(event))
       for event in CARRIER_EVENTS],
@@ -1118,6 +1248,19 @@ def self_test() -> int:
             print("  FAIL                   a payload naming no event answered otherwise")
             failures += 1
 
+        # The calls as the carrier makes them, from the command line to what is printed: a scope
+        # dropped on the way hands over every rule in each call, past what the harness delivers.
+        print("\nAsserting each registered call prints its own scope's rules and no other:")
+        for scope in SCOPES:
+            opened: Block = {"hook_event_name": OPENS_A_SESSION, "cwd": str(adopted)}
+            printed = as_block(_parsed(_printed_by([SCOPE_FLAG, scope], opened)))
+            handed = as_block(printed.get("hookSpecificOutput")).get("additionalContext")
+            if handed == context(text, None, (scope,), str(adopted)) and handed != pending:
+                print(f"  ok                     {SCOPE_FLAG} {scope}")
+            else:
+                print(f"  FAIL                   {SCOPE_FLAG} {scope} printed {str(handed)[:80]!r}")
+                failures += 1
+
     print("\nAsserting the rule for text written before the reply reaches the session:")
     rule_text = text_before_the_reply(text)
     without_row = "\n".join(line for line in text.splitlines()
@@ -1134,6 +1277,68 @@ def self_test() -> int:
     else:
         print(f"  ok                     `{BEFORE_THE_REPLY}` under {REGISTER_CITATION}; "
               "red with the row removed")
+
+    print("\nAsserting the rule for independent reads reaches the call that opens a session:")
+    opening = context(text, None, (ALWAYS,))
+    together = next(rule for rule in RULES if rule["anchor"] == TOGETHER_ANCHOR)
+    header, rows = read_table(text, TOGETHER_ANCHOR)
+    whole = rendered(together, header, rows, None)
+    without_table = _plant_no_rows_left(text, TOGETHER_ANCHOR, rows)
+    if not rows or whole not in opening:
+        print("  FAIL                   the rule is absent from the `always` call, or not whole")
+        failures += 1
+    elif without_table == text or together["citation"] in context(without_table, None, (ALWAYS,)):
+        print("  FAIL                   a surface without its table still read as carrying it")
+        failures += 1
+    else:
+        print(f"  ok                     {len(rows)} row(s) under {together['citation']}; "
+              "red with the table removed")
+
+    print("\nAsserting the scopes share the rules out with none twice and none left:")
+    blocks = [block for scope in SCOPES for block in context(text, None, (scope,)).split("\n\n---\n\n")]
+    if sorted(blocks) == sorted(loaded.split("\n\n---\n\n")) and len(blocks) == len(RULES):
+        print(f"  ok                     {len(blocks)} rule(s) over {len(SCOPES)} call(s)")
+    else:
+        print(f"  FAIL                   {len(blocks)} rule(s) over the scopes, not {len(RULES)}")
+        failures += 1
+    with tempfile.TemporaryDirectory() as directory:
+        invited = [scope for scope in SCOPES if answer({"cwd": directory}, (scope,))]
+    if invited == [ALWAYS]:
+        print("  ok                     and an unconfigured project is invited by one of them")
+    else:
+        print(f"  FAIL                   an unconfigured project is answered by {invited}")
+        failures += 1
+
+    # ⛔ What the script prints is not what a session reads: past the limit the harness hands
+    # over a preview, and a suite asserting the printed text alone stays green over it.
+    print("\nAsserting every registered call is one the harness delivers whole:")
+    calls = opening_calls(_parsed(CARRIER.read_text(encoding="utf-8")))
+    deep = "/" + "a-long-directory-name/" * 12
+    cut = cut_short(text, calls, deep)
+    if calls and not cut:
+        sizes = ", ".join(f"{' + '.join(c)} {len(context(text, deep, c, deep))}" for c in calls)
+        print(f"  ok                     {sizes} of {DELIVERED_WHOLE} characters")
+    else:
+        for problem in cut or ["no registration of this script was found"]:
+            print(f"  FAIL                   {problem}")
+        failures += 1
+    grown = text.replace(rows[0][1], rows[0][1] + " and more" * DELIVERED_WHOLE) if rows else text
+    if grown != text and cut_short(grown, [(ALWAYS,)], None):
+        print("  ok                     and a rule grown past the limit reddens")
+    else:
+        print("  FAIL                   a rule grown past the limit stayed green")
+        failures += 1
+
+    print("\nAsserting the command line names one scope, or none for every rule:")
+    command_lines: list[tuple[list[str], tuple[str, ...] | None]] = [
+        ([], SCOPES), ([SCOPE_FLAG, TREE], (TREE,)), ([SCOPE_FLAG], None),
+        ([SCOPE_FLAG, "sometimes"], None), (["--unknown"], None)]
+    for words, asked in command_lines:
+        if scopes_in(words) == asked:
+            print(f"  ok                     {' '.join(words) or 'no argument'}")
+        else:
+            print(f"  FAIL                   {words} read as {scopes_in(words)}")
+            failures += 1
 
     print("\nAsserting the hook fails open and interrupts nothing:")
     out = io.StringIO()
@@ -1170,7 +1375,8 @@ def self_test() -> int:
     tree_scoped = [r for r in RULES if r["scope"] == TREE]
     print(
         f"{len(RULES)} rule(s) are read from the surface and handed to every session of a "
-        f"project that states a configuration: {len(loaded)} characters of context. "
+        f"project that states a configuration: {len(loaded)} characters of context over "
+        f"{len(calls)} call(s). "
         f"{len(tree_scoped)} of them is live only in a tree, and is handed over again — live, naming "
         f"the tree — when the session enters one. A project that states none is invited to write "
         "one and handed nothing. Nothing here judges what a session then does."
@@ -1179,13 +1385,13 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
-    unknown = [a for a in argv if a != "--self-test"]
-    if unknown:
-        print(f"unrecognised argument(s): {' '.join(unknown)}\n\n{__doc__}")
+    if argv == ["--self-test"]:
+        return self_test()
+    scopes = scopes_in(argv)
+    if scopes is None:
+        print(f"unrecognised argument(s): {' '.join(argv)}\n\n{__doc__}")
         return 2
-    if "--self-test" not in argv:
-        return hook(sys.stdin)
-    return self_test()
+    return hook(sys.stdin, scopes=scopes)
 
 
 if __name__ == "__main__":

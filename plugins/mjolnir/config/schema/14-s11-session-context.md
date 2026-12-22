@@ -45,6 +45,26 @@ single-source gate holds every citation to.
 | A rule it needs, and no citation | `surface.py` with no anchor: every `##` and `###` heading in surface order with its anchor and size, then the unit it names |
 | An anchor the reader refuses | The refusal, which names the anchor. Never the nearest heading in its place, and never the surface opened instead: a wrong section read as the right one is the failure |
 
+### Reads that do not depend on each other go in one request
+
+⛔ **A session issues every read whose arguments it already knows in one request, and issues alone
+only what waits on an answer.** Each request carries the whole window again, so three reads taken
+one at a time pay for the window three times and answer nothing more.
+
+| The call | How it is issued |
+|---|---|
+| Reads whose arguments are all known now | Together in one request, each a call of its own, never chained in one shell command: each then answers with its own output and exit status |
+| A read whose path, argument or condition comes from an answer not yet read | In a later request, once that answer is read |
+| A write, or a command that changes a file, a branch, a claim, the tracker or the host | In a later request than the reads it rests on, and never beside a read of what it changes |
+| A call that failed, was refused or was cancelled beside others | It alone is unanswered and is issued again or reported. The answers beside it stand |
+
+One call for each read, and not one command for several, because a chain keeps one exit status where
+roles branch on each, is refused whole in a tree where one of its words is
+([§ 10](13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run)), and adds its parts up
+toward the size at which the harness saves a result to a file and shows a preview. What may share a
+role's opening request is
+[§ 7](10-s7-carrier.md#what-every-role-does-before-it-acts-and-how-it-reports)'s.
+
 ### A role boundary is a window boundary, and the artifact is what crosses it
 
 ⛔ **A role's durable state is written to an artifact before the boundary, never carried only in
@@ -319,6 +339,11 @@ since a session still on an earlier version may write the old copy after the mov
 moved from is listed under the record store and moved from again on every later resolve, so a record
 left there is still moved once the configuration no longer names that directory. A `dir` that
 cannot be resolved moves nothing and refuses nothing.
+
+The log of what the `Stop` hooks handed back is kept beside those records, under
+`mjolnir/records/stops`, by `stop_log.py`. It is not one of them: no merge and no later leg is held
+to it, it is found with no configuration resolved, and it is kept six months. It holds no word of a
+reply, and one that cannot be written changes no hook's answer.
 
 A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
