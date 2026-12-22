@@ -414,6 +414,20 @@ issue 859: session_figures.py prints both and a token item's criterion names the
 
 Looked up at: https://alexdeng.github.io/public/files/kdd2018-dm.pdf
 
+## Several processes appending to one regular file take a lock, never O_APPEND alone
+
+issue 864: stop_log.py appends under a bounded flock, and a lock not taken drops the record rather
+than delaying the hook
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9799919799/functions/write.html
+
+## A check's results are marked by their readers, and one that stays mostly unhelpful is changed
+
+issue 864: each Stop hand-back is judged right or wrong by whoever reads the reply; the source's bar
+is under one in ten, this design acts at more than half and prints the rate
+
+Looked up at: https://abseil.io/resources/swe-book/html/ch20.html
+
 ## A freeze over a limit names the class of change it still admits, and ends when the value recovers
 
 issue 857: a start refused over a rules file's ceiling names the split, taken with its own flag, and
