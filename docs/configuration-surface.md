@@ -983,6 +983,10 @@ of the first two, and the split falls where the thing being described stops gene
 | which calls put it at stake | yes: a guard takes a place or does not | `claimed_by`, a key. Four projects' claiming commands have nothing in common but being commands |
 | how many are held right now | yes: it is half the comparison | `probe`, a key. **The one question the procedure cannot answer about somebody else's resource** |
 | how long a lease counts | yes | `ttl`, a key |
+| whether other projects use the same thing | yes: it decides whose leases are counted | `shared_as`, a key. The name is what the projects meet on, and none of them can read it off the resource |
+| whose holders a probe counts | yes: a partial count needs other projects' leases added to it | `probe_reaches`, a key. A count of two reads the same from either kind of probe |
+| which cap holds where projects sharing one state different ones | no | procedure: the smallest, reported with both values |
+| where a shared count lives | no | procedure. A key would let two projects state two places and never meet |
 | the comparison itself — a sum, and over distinct keys | no: it is the same arithmetic everywhere | procedure |
 | what happens on contention | no | procedure |
 | which direction a guard fails in | no | procedure, and the one of these that is not obvious |

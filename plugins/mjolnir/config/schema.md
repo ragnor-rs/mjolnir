@@ -97,6 +97,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A merge put to the person at the prompt, and the record it leaves
   - Which direction a guard fails in
   - A lease on an exclusive resource, and the exit paths that release it
+  - A resource several projects share, and the one count they hold it to
   - A branch that has fallen behind its base, and the two points it is reported at
   - What every role does before it acts, and how it reports
 - 8. Language, register, audience — per artifact, not per project

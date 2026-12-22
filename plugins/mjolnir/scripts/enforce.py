@@ -61,6 +61,7 @@ import os
 import re
 import shlex
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -110,6 +111,12 @@ if TYPE_CHECKING:
     TreeRead = Callable[[str], tuple[str, bool, Union[str, None]]]
     # (the tree's branch, the base it is pushed against, every path, or why not)
     ChangeRead = Callable[[str], tuple[str, str, list[str], Union[str, None]]]
+
+
+class Check(Protocol):
+    """The self-test's own assertion, as a group of cases is handed it."""
+
+    def __call__(self, name: str, ok: bool, detail: str = "", /) -> None: ...
 
 
 class ShellRun(Protocol):
@@ -208,6 +215,7 @@ ARM_ANCHORS = {
     # below hands it the stop and sends whatever it answers.
     "cadence": "how-often-a-configuration-that-does-not-resolve-is-reported",
     "lease": "a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it",
+    "shared": "a-resource-several-projects-share-and-the-one-count-they-hold-it-to",
     "already_run": "18-the-guard-on-a-command-the-host-has-already-run",
     "guardable": "what-may-be-guarded-and-the-two-ways-a-refusal-stands-down",
     "held_nothing_cadence": "how-often-an-answer-that-holds-the-call-to-nothing-is-said",
@@ -225,6 +233,8 @@ RECORD_CITATION = "schema § 7 → What a hook refuses, and the record it reads"
 DIRECTION_CITATION = "schema § 7 → Which direction a guard fails in"
 LEASE_CITATION = ("schema § 7 → A lease on an exclusive resource, and the exit paths that "
                   "release it")
+SHARED_CITATION = ("schema § 7 → A resource several projects share, and the one count they hold "
+                   "it to")
 ALREADY_RUN_CITATION = "schema § 18 → The guard on a command the host has already run"
 GUARDED_CITATION = ("schema § 18 → What may be guarded, and the two ways a refusal stands "
                     "down")
@@ -707,6 +717,328 @@ def _store_at(key: str) -> Path:
     return Path(tempfile.gettempdir()) / "mjolnir-leases" / digest
 
 
+# --- a resource several projects share --------------------------------------
+#
+# The rule is § 7's *A resource several projects share, and the one count they hold it
+# to*. A shared entry is one that states `shared_as`; `resources_here` puts what this
+# project is and where the count lives on it as `_shared`, and every reading below asks
+# the entry rather than the configuration.
+
+# ⛔ Fixed, and never read from TMPDIR, HOME or an XDG variable: each of those follows
+# the environment, and two sessions of one user standing in different environments
+# would each count alone. A module name so that a suite can point it elsewhere.
+SHARED_BASE = Path("/tmp")
+
+# How long what a project states about a shared resource stands with no session of that
+# project reading the resource. A project that left the machine stops ruling the cap.
+STATED_FOR = 7 * 24 * 60 * 60
+
+
+def shared_root(make: bool = True) -> tuple[Path | None, str]:
+    """(where this user's shared stores live, "") or (None, why it cannot be used).
+
+    ⛔ Every user can write in the directory this one is made in, so what stands at the
+    name is trusted only where it is a real directory of this user, closed to others.
+    """
+    kept = SHARED_BASE / f"mjolnir-{os.getuid()}"
+    if make:
+        try:
+            kept.mkdir(mode=0o700)
+        except FileExistsError:
+            pass
+        except OSError as error:
+            return None, f"{kept} could not be made ({type(error).__name__})"
+    try:
+        found = os.lstat(kept)
+    except OSError as error:
+        return None, f"{kept} could not be read ({type(error).__name__})"
+    if stat.S_ISLNK(found.st_mode):
+        return None, f"{kept} is a symbolic link"
+    if not stat.S_ISDIR(found.st_mode):
+        return None, f"{kept} is not a directory"
+    if found.st_uid != os.getuid():
+        return None, f"{kept} belongs to another user"
+    if found.st_mode & 0o077:
+        return None, f"{kept} is open to other users"
+    return kept / "shared", ""
+
+
+def shared_store(name: str) -> tuple[Path | None, str]:
+    """(where the places on one shared resource live, "") or (None, why not)."""
+    root, why = shared_root()
+    if root is None:
+        return None, why
+    store = root / hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+    try:
+        store.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        return None, f"{store} could not be made ({type(error).__name__})"
+    if not os.access(store, os.W_OK | os.X_OK):
+        return None, f"{store} cannot be written"
+    return store, ""
+
+
+def shared_stores() -> list[Path]:
+    """Every shared store of this user that exists, none being made by the asking."""
+    root, _why = shared_root(make=False)
+    if root is None:
+        return []
+    try:
+        return sorted(one for one in root.iterdir() if one.is_dir())
+    except OSError:
+        return []
+
+
+def project_id(skills_root: str | Path) -> str:
+    """What one project is told apart by in a shared store: a digest of `store_key`."""
+    return hashlib.sha256(store_key(skills_root).encode("utf-8")).hexdigest()[:16]
+
+
+def project_name(config: Reading) -> str:
+    """How a project is named to the sessions of another one."""
+    common, _, prefix = store_key(config.skills_root).partition("\0")
+    try:
+        shown = _slug(config)
+    except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
+        # A repository each of several roots states for itself has no one name to give.
+        if type(error).__name__ != "ConfigError":
+            raise
+        shown = None
+    if shown is None:
+        shown = str(Path(common).parent) if Path(common).name == ".git" else common
+    return f"{shown} ({prefix})" if prefix else shown
+
+
+def resources_here(config: Reading) -> list[Block]:
+    """`resources`, with what a shared entry is counted by put on it as `_shared`."""
+    stated = resources(config)
+    if not any(entry.get("shared_as") for entry in stated):
+        return stated
+    identity, project = project_id(config.skills_root), project_name(config)
+    root = (config.root_key or "") if isinstance(config, Config) else ""
+    found: list[Block] = []
+    for entry in stated:
+        name = as_text(entry.get("shared_as"))
+        if name:
+            store, why = shared_store(name)
+            entry = {**entry, "_shared": {
+                "name": name, "id": identity, "project": project, "root": root,
+                "store": "" if store is None else str(store), "why": why,
+            }}
+        found.append(entry)
+    return found
+
+
+def _sharing(entry: Block) -> Block:
+    return as_block(entry.get("_shared"))
+
+
+def _resource(entry: Block) -> str:
+    """What a lease and a ticket on this entry are matched by."""
+    return str(_sharing(entry).get("name") or entry.get("name"))
+
+
+def _place(entry: Block, where: Path) -> Path | None:
+    """The store this entry's places live in: its shared one, or the repository's."""
+    told = _sharing(entry)
+    if not told:
+        return where
+    return Path(as_text(told.get("store"))) if told.get("store") else None
+
+
+def _whose(entry: Block) -> str:
+    """The project a reading of this entry is made for, or `""` where nothing is shared."""
+    return as_text(_sharing(entry).get("id"))
+
+
+def _held_key(project: Value, key: Value) -> str:
+    """A holding key as it is compared: with its project, where it carries one.
+
+    ⛔ One session running one command in two projects has one call key, so without the
+    project a call in the second would be answered from the lease of the first.
+    """
+    return f"{project}\0{key}" if project else str(key)
+
+
+def _lease_key(lease: Block) -> str:
+    return _held_key(lease.get("project_id"), lease.get("key"))
+
+
+def _lined(entry: Block) -> bool:
+    """Whether the places in line count against a call: a line stated, or a shared entry.
+
+    ⛔ Every shared entry, whatever this project states about waiting: another project's
+    session may be in line, and a call that did not look would overtake it.
+    """
+    return entry.get("wait_holds_for") is not None or bool(_sharing(entry))
+
+
+def _signed(entry: Block, record: Block) -> Block:
+    """A lease or a ticket, naming its project where the resource is shared."""
+    told = _sharing(entry)
+    if not told:
+        return record
+    return {**record, "project": told.get("project"), "project_id": told.get("id")}
+
+
+def _with_terms(entry: Block, lease: Block) -> Block:
+    """A lease signed, with what its own project states about when it ends (§ 7).
+
+    ⛔ Written by the project that took it, so that no other project's settings end it
+    or leave it out of the count.
+    """
+    if not _sharing(entry):
+        return lease
+    return {**_signed(entry, lease), "stated": {
+        key: entry.get(key) for key in ("grace", "probe_reaches", "background_end")
+    }}
+
+
+# What a project states about a shared resource that another may state differently.
+COMPARED = ("cap", "wait_up_to", "wait_holds_for")
+
+
+def _statement_path(entry: Block, store: Path) -> Path:
+    told = _sharing(entry)
+    digest = hashlib.sha256(f"{told.get('id')}\0{told.get('root')}".encode("utf-8")).hexdigest()
+    return store / f"{digest[:24]}.project"
+
+
+def _state(entry: Block, store: Path, now: float) -> None:
+    """Leave what this project states beside the places, for every other one to read."""
+    if _sharing(entry):
+        _rewrite(_statement_path(entry, store),
+                 {**_signed(entry, {}), **{key: entry.get(key) for key in COMPARED}, "at": now})
+
+
+def _statements(store: Path, now: float) -> Held:
+    """What each project states about one shared resource, the lapsed ones removed."""
+    found: Held = []
+    try:
+        files = sorted(one for one in store.iterdir() if one.suffix == ".project")
+    except OSError:
+        return []
+    for path in files:
+        told = _read_lease(path)
+        if told is None or now - _number(told.get("at")) >= STATED_FOR:
+            path.unlink(missing_ok=True)
+            continue
+        found.append((path, told))
+    return found
+
+
+def _cap(entry: Block, store: Path, now: float) -> int:
+    """How many may hold it: the smallest cap any project sharing it states."""
+    own = _whole(entry.get("cap"), 1)
+    if not _sharing(entry):
+        return own
+    return min([own, *(_whole(told.get("cap"), own) for _path, told in _statements(store, now))])
+
+
+def _named_apart(entry: Block, record: Block) -> str:
+    """The project a lease, a ticket or a statement names, told apart from this one."""
+    told = _sharing(entry)
+    name = str(record.get("project"))
+    if record.get("project_id") != told.get("id") and name == told.get("project"):
+        return f"{name} (another checkout of it)"
+    return name
+
+
+def _differences(entry: Block, store: Path, now: float) -> list[str]:
+    """One line per figure two projects state differently, with both and what holds."""
+    told = _sharing(entry)
+    if not told:
+        return []
+    mine = _statement_path(entry, store)
+    cap = _cap(entry, store, now)
+    lines: list[str] = []
+    for path, other in _statements(store, now):
+        if path == mine:
+            continue
+        for key in COMPARED:
+            here, there = entry.get(key), other.get(key)
+            if here == there:
+                continue
+            lines.append(
+                f"`{key}` differs on the shared `{told.get('name')}`: {told.get('project')} "
+                f"states {'none' if here is None else here} and {_named_apart(entry, other)} "
+                f"states {'none' if there is None else there}; "
+                + (f"the smallest, {cap}, holds" if key == "cap"
+                   else "each project's own wait keeps its own")
+            )
+    return lines
+
+
+def _reported(entry: Block, counted: int, leases: Held) -> str:
+    """What the probe's count is a count of, in the words a report carries."""
+    if entry.get("probe") is None:
+        return "the resource cannot be asked, so its leases are the whole of the count"
+    told = _sharing(entry)
+    if not told or entry.get("probe_reaches") == "machine":
+        return f"the resource itself reports {counted} held"
+    others = sum(1 for _path, lease in leases
+                 if lease.get("resource") == _resource(entry)
+                 and lease.get("project_id") != told.get("id"))
+    return (f"the probe of {told.get('project')} reports {counted} held, a partial count: it "
+            f"sees that project's holders only, and {others} lease(s) of other projects are "
+            "added to it")
+
+
+def _who_holds(entry: Block, store: Path, session: str, now: float) -> str:
+    """The projects holding a shared resource and the ones in line ahead of this session."""
+    if not _sharing(entry):
+        return ""
+    held = [_named_apart(entry, lease) for _path, lease in live_leases(store, now)
+            if lease.get("resource") == _resource(entry)]
+    line = _tickets(entry, store, now)
+    ahead = [_named_apart(entry, ticket)
+             for _path, ticket in line[:_ahead(line, session, _whose(entry))]]
+    said = [f"{verb} {', '.join(f'{names.count(one)} from {one}' for one in sorted(set(names)))}"
+            for verb, names in (("its leases are", held), ("in line ahead are", ahead)) if names]
+    return f" ({'; '.join(said)})" if said else ""
+
+
+def _forget_unstated(config: Reading) -> None:
+    """Drop what this project left about shared resources it no longer states."""
+    stores = shared_stores()
+    if not stores:
+        return
+    views: Sequence[Reading] = _views(config) or [config]
+    kept = {hashlib.sha256(name.encode("utf-8")).hexdigest()[:16]
+            for view in views for entry in resources(view)
+            for name in [as_text(entry.get("shared_as"))] if name}
+    mine = project_id(config.skills_root)
+    for store in stores:
+        if store.name in kept:
+            continue
+        for path in store.glob("*.project"):
+            if (_read_lease(path) or {}).get("project_id") == mine:
+                path.unlink(missing_ok=True)
+
+
+def _publish(path: Path, record: Block) -> None:
+    """Write a record under a name nobody holds, seen whole or not at all.
+
+    ⛔ Written beside the name and linked to it: a reader deletes a lease it cannot
+    parse, so one opened and then filled could be deleted half written, and its holder
+    would run uncounted. A filesystem that refuses links takes the plain exclusive
+    write, with that gap. Raises `FileExistsError` where the name is taken.
+    """
+    handle, beside = tempfile.mkstemp(dir=str(path.parent), suffix=".new")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(record, out)
+        try:
+            os.link(beside, path)
+        except FileExistsError:
+            raise
+        except OSError:
+            with open(path, "x", encoding="utf-8") as plain:
+                json.dump(record, plain)
+    finally:
+        Path(beside).unlink(missing_ok=True)
+
+
 def _lease_files(store: Path) -> list[Path]:
     try:
         return sorted(p for p in store.iterdir() if p.suffix == ".json")
@@ -752,15 +1084,21 @@ def live_tickets(store: Path, resource: Value, now: float) -> Held:
     return sorted(found, key=arrival)
 
 
-def _ticket_path(store: Path, resource: Value, session: str | None) -> Path:
-    digest = hashlib.sha256(f"{resource}\0{session}".encode("utf-8")).hexdigest()[:24]
+def _tickets(entry: Block, store: Path, now: float) -> Held:
+    """`live_tickets` for one entry."""
+    return live_tickets(store, _resource(entry), now)
+
+
+def _ticket_path(entry: Block, store: Path, session: str | None) -> Path:
+    who = _held_key(_whose(entry), session)
+    digest = hashlib.sha256(f"{_resource(entry)}\0{who}".encode("utf-8")).hexdigest()[:24]
     return store / f"{digest}.ticket"
 
 
-def _ahead(tickets: Held, session: str | None) -> int:
+def _ahead(tickets: Held, session: str | None, project: str = "") -> int:
     """How many in line are ahead of this session: everyone, where it holds no ticket."""
     for count, (_path, ticket) in enumerate(tickets):
-        if ticket.get("session") == session:
+        if ticket.get("session") == session and (ticket.get("project_id") or "") == project:
             return count
     return len(tickets)
 
@@ -828,8 +1166,8 @@ def _started(pid: int, listed: str) -> str:
     and moves when the clock is set, so the ticks are what is compared.
     """
     try:
-        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
-        return stat.rpartition(")")[2].split()[19]
+        told = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        return told.rpartition(")")[2].split()[19]
     except (OSError, IndexError):
         return listed
 
@@ -882,8 +1220,9 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
             and claims(entry, command, launchers)]
     if not mine:
         return []
-    leases = live_leases(store, now)
-    recorded = {tuple(as_list(one)) for _path, lease in leases
+    held = {at: live_leases(at, now)
+            for at in {place for entry in mine for place in [_place(entry, store)] if place}}
+    recorded = {tuple(as_list(one)) for leases in held.values() for _path, lease in leases
                 for one in as_list(lease.get("processes"))}
     read = process_table() if table is None else table
     found = None if read is None else launched_process(
@@ -892,8 +1231,10 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
     missed: list[str] = []
     for entry in mine:
         key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
-        for path, lease in leases:
-            if (lease.get("resource") != entry.get("name") or lease.get("key") != key
+        at = _place(entry, store)
+        for path, lease in held[at] if at is not None else []:
+            if (lease.get("resource") != _resource(entry)
+                    or _lease_key(lease) != _held_key(_whose(entry), key)
                     or not lease.get("background")):
                 continue
             if found is None:
@@ -964,23 +1305,36 @@ def end_background(stated: list[Block], store: Path, now: float, root: str | Pat
 
     Returns why it is unestablished, for each lease where it is. ⛔ Those are left
     to their lifetime, and nothing here lengthens one.
+
+    ⛔ A shared lease ends by what the project that took it states, which the lease
+    carries, and its `background_probe` is run by that project alone: a hook running
+    another project's command runs what nobody in this one agreed to.
     """
-    modes = {entry.get("name"): entry for entry in stated
-             if entry.get("background_end") in ("process", "probe")}
-    if not modes:
+    asked = [entry for entry in stated
+             if _sharing(entry) or entry.get("background_end") in ("process", "probe")]
+    if not asked:
         return {}
     budget = BACKGROUND_BUDGET if most is None else min(BACKGROUND_BUDGET, most)
     deadline = time.monotonic() + budget
     unknown: dict[Path, str] = {}
     read = False
-    for path, lease in live_leases(store, now):
-        entry = modes.get(lease.get("resource"))
-        if entry is None or not lease.get("background"):
+    held = [(entry, path, lease) for entry in asked for at in [_place(entry, store)]
+            if at is not None for path, lease in live_leases(at, now)
+            if lease.get("resource") == _resource(entry) and lease.get("background")]
+    for entry, path, lease in held:
+        shared = bool(_sharing(entry))
+        mode = (as_block(lease.get("stated")) if shared else entry).get("background_end")
+        if mode not in ("process", "probe"):
             continue
-        if entry["background_end"] == "process":
+        if mode == "process":
             if table is None and not read and lease.get("processes"):
                 table, read = process_table(), True
             ended, why = _process_ended(lease, table, started)
+        elif shared and lease.get("project_id") != _whose(entry):
+            ended, why = False, (f"only {_named_apart(entry, lease)}, which took it, asks "
+                                 "whether its work has ended")
+        elif not entry.get("background_probe"):
+            ended, why = False, "this project no longer states the command that says so"
         else:
             ended, why = _probe_ended(
                 entry, lease, root, run, deadline - time.monotonic(), now
@@ -1155,16 +1509,25 @@ def occupancy(entry: Block, leases: Held, counted: int | None,
 
     ⛔ Distinct keys rather than lease files, which is what `subject` decides: two
     sessions in one tree share one place, and two calls each hold their own.
+
+    ⛔ A shared lease is left out by the `grace` it carries and never by this entry's,
+    and one of another project only where both probes count the whole machine: a probe
+    that sees one project has not seen the other's holder, whatever its age.
     """
-    grace = entry.get("grace")
     asked = entry.get("probe") is not None and counted is not None
     keys: set[str] = set()
     added: set[str] = set()
     for _path, lease in leases:
-        if lease.get("resource") != entry.get("name"):
+        if lease.get("resource") != _resource(entry):
             continue
-        key = str(lease.get("key"))
+        key = _lease_key(lease)
         keys.add(key)
+        grace = entry.get("grace")
+        if _sharing(entry):
+            told = as_block(lease.get("stated"))
+            seen = lease.get("project_id") == _whose(entry) or (
+                told.get("probe_reaches") == entry.get("probe_reaches") == "machine")
+            grace = told.get("grace") if seen else None
         age = now - _number(lease.get("taken"))
         # ⛔ A place a wait handed over always counts: nothing is running under it
         # yet, so no count the resource reports can have seen it.
@@ -1192,22 +1555,23 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
     session counts against the cap: a call that never waited does not take the
     place somebody is waiting for.
     """
-    cap = _whole(entry.get("cap"), 1)
+    cap = _cap(entry, store, now)
     held = live_leases(store, now)
-    queued = entry.get("wait_holds_for") is not None
+    queued = _lined(entry)
     if queued:
         for path, lease in held:
-            if (lease.get("handed") and lease.get("resource") == entry.get("name")
-                    and lease.get("session") == session):
+            if (lease.get("handed") and lease.get("resource") == _resource(entry)
+                    and lease.get("session") == session
+                    and (lease.get("project_id") or "") == _whose(entry)):
                 lease.pop("handed", None)
                 lease.update(key=key, command=command[:SHOWN], background=bool(background),
                              taken=now, ttl=_whole(entry.get("ttl"), 1))
                 _rewrite(path, lease)
-                _ticket_path(store, entry.get("name"), session).unlink(missing_ok=True)
+                _ticket_path(entry, store, session).unlink(missing_ok=True)
                 standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
                 return path, True, standing, cap
     standing, keys, _added = occupancy(entry, held, counted, now)
-    if key in keys:
+    if _held_key(_whose(entry), key) in keys:
         # The place is already this key's -- the `tree` case, where a second call
         # from the same tree takes no second place. ⛔ No path comes back, because
         # this call did not write the lease and must not give back a place a
@@ -1215,8 +1579,8 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         return None, True, standing, cap
 
     store.mkdir(parents=True, exist_ok=True)
-    lease = {
-        "resource": entry.get("name"),
+    lease = _with_terms(entry, {
+        "resource": _resource(entry),
         "subject": entry.get("subject"),
         "key": key,
         "session": session,
@@ -1224,11 +1588,10 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         "background": bool(background),
         "taken": now,
         "ttl": _whole(entry.get("ttl"), 1),
-    }
+    })
     path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
     try:
-        with open(path, "x", encoding="utf-8") as handle:
-            json.dump(lease, handle)
+        _publish(path, lease)
     except FileExistsError:
         return None, True, standing, cap
     except OSError:
@@ -1236,13 +1599,16 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         # the open direction for a call: the answer says so rather than refusing.
         return None, True, standing, cap
 
+    # ⛔ The cap is read again after the lease is written: a project that stated a
+    # smaller one meanwhile did so before writing its own lease.
+    cap = _cap(entry, store, now)
     standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
-    ahead = _ahead(live_tickets(store, entry.get("name"), now), session) if queued else 0
+    ahead = _ahead(_tickets(entry, store, now), session, _whose(entry)) if queued else 0
     if standing + ahead > cap:
         path.unlink(missing_ok=True)
         return None, False, standing, cap
     if queued:
-        _ticket_path(store, entry.get("name"), session).unlink(missing_ok=True)
+        _ticket_path(entry, store, session).unlink(missing_ok=True)
     return path, True, standing, cap
 
 
@@ -1264,6 +1630,52 @@ def release(store: Path, session: str, scope: str, command: str, now: float) -> 
         path.unlink(missing_ok=True)
         given.append(lease)
     return given
+
+
+def release_shared(session: str, scope: str, command: str, project: Callable[[], str],
+                   now: float) -> list[Block]:
+    """`release`, over every shared store of this user.
+
+    ⛔ Keyed on the session and never on where it stands: a session takes a place in one
+    project and may end in another, or in one whose configuration has since changed.
+    `project` answers which project the call was made in, and is asked only where the
+    places one finished call could hold are of several.
+    """
+    given: list[Block] = []
+    mine: Held = []
+    for store in shared_stores():
+        if scope != "call":
+            given.extend(release(store, session, scope, command, now))
+            continue
+        mine.extend(
+            (path, lease) for path, lease in live_leases(store, now)
+            if lease.get("session") == session and not lease.get("background")
+            and lease.get("command") == command[:SHOWN]
+        )
+    if len({str(lease.get("project_id")) for _path, lease in mine}) > 1:
+        here = project()
+        mine = [one for one in mine if one[1].get("project_id") == here]
+    for path, lease in mine:
+        path.unlink(missing_ok=True)
+        given.append(lease)
+    return given
+
+
+def release_tree_places(store: Path | None, tree: str | Path, now: float) -> list[Block]:
+    """`release_tree` over this repository's store, where one is named, and every shared one."""
+    return [lease for one in ([] if store is None else [store]) + shared_stores()
+            for lease in release_tree(one, tree, now)]
+
+
+def tree_giver(skills_root: str | Path) -> Callable[[str], str]:
+    """What a removal calls with the tree it removed: its places given back, in words."""
+    def give(tree: str) -> str:
+        given = release_tree_places(store_for(skills_root), tree, time.time())
+        return (f"{len(given)} place(s) given back on "
+                + ", ".join(sorted({str(lease.get("resource")) for lease in given}))
+                if given else "")
+
+    return give
 
 
 def release_tree(store: Path, tree: str | Path, now: float) -> list[Block]:
@@ -4474,7 +4886,7 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
     place taken by a call that is then denied is a place nothing releases, because
     a call refused before it runs reaches no event at all.
     """
-    stated = resources(config)
+    stated = resources_here(config)
     if not stated:
         return {}
     where = store if store is not None else store_for(config.skills_root)
@@ -4490,6 +4902,13 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
     for number, entry in enumerate(stated, 1):
         if not claims(entry, command, launchers):
             continue
+        at = _place(entry, where)
+        if at is None:
+            notes.append(f"{entry.get('name')}: the count shared as `{_resource(entry)}` cannot "
+                         f"be kept, since {_sharing(entry).get('why')}, so no place was held "
+                         f"({SHARED_CITATION})")
+            continue
+        _state(entry, at, now)
         counted, unestablished = probe_count(entry, config.skills_root, run=probe)
         if unestablished:
             # ⛔ The open direction, per the surface: a call can be run again, so
@@ -4498,20 +4917,28 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
             continue
         key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
         path, taken, standing, cap = take(
-            entry, where, key, session, command, background, counted, now
+            entry, at, key, session, command, background, counted, now
         )
         if path is not None:
             written.append(path)
+        differing = _differences(entry, at, now)
+        notes.extend(differing)
         if not taken:
+            leases = live_leases(at, now)
             whys = sorted({
-                unknown[held] for held, lease in live_leases(where, now)
-                if held in unknown and lease.get("resource") == entry.get("name")
+                unknown[held] for held, lease in leases
+                if held in unknown and lease.get("resource") == _resource(entry)
             })
             queued = entry.get("wait_holds_for") is not None
-            ahead = _ahead(live_tickets(where, entry.get("name"), now), session) if queued else 0
+            ahead = (_ahead(_tickets(entry, at, now), session, _whose(entry))
+                     if _lined(entry) else 0)
             refusals.append(
                 f"{entry.get('name')} is at its cap of {cap}, with {standing} held"
                 + (f" and {ahead} waiting ahead of this call" if ahead else "")
+                + _who_holds(entry, at, session, now)
+                + (f" ({_reported(entry, counted, leases)})"
+                   if entry.get("probe_reaches") == "project" and _sharing(entry) else "")
+                + "".join(f"; {line}" for line in differing)
                 + (f" ({'; '.join(whys)}, so a backgrounded holder's place counts until it "
                    "expires)" if whys else "")
             )
@@ -4953,6 +5380,16 @@ def release_answer(payload: Block, *, config: Configuration | None = None,
     scope = RELEASE_EVENTS.get(event)
     if scope is None:
         return {}
+    # ⛔ Before whether this directory states a configuration is asked: the place was
+    # taken where the session stood then, and this project may state nothing (§ 7).
+    shared: list[Block] = []
+    with contextlib.suppress(OSError):
+        shared = release_shared(
+            str(payload.get("session_id") or ""), scope, _command(payload),
+            lambda: project_id(config.skills_root if config is not None
+                               else _hook_root(_cwd(payload))),
+            time.time() if now is None else now,
+        )
     if config is None and not _states_a_configuration(_cwd(payload)):
         return {}
     loaded: Configuration | None = (
@@ -4968,7 +5405,7 @@ def release_answer(payload: Block, *, config: Configuration | None = None,
         # before it reaches the reads that may hang.
         _prompt_recorded(loaded, payload, event, now=now, store=store, host=host),
         _process_recorded(rooted, payload, event, now=now, store=store),
-        _places_given_back(loaded, payload, scope, now=now, store=store),
+        _places_given_back(loaded, payload, scope, now=now, store=store, shared=shared),
         behind_answer(payload, event=event, load=load, read=read),
     ]
     spoken = [line for line in said if line]
@@ -5075,7 +5512,7 @@ def _process_recorded(loaded: Reading | None, payload: Block, event: str, *, now
     if loaded is None or event != "PostToolUse" or not tool_input.get("run_in_background"):
         return ""
     missed = record_process(
-        resources(loaded),
+        resources_here(loaded),
         store if store is not None else store_for(loaded.skills_root),
         str(payload.get("session_id") or ""),
         str(payload.get("cwd") or "."),
@@ -5104,8 +5541,11 @@ def _states_resources(loaded: Reading) -> bool:
 
 
 def _places_given_back(loaded: Reading | None, payload: Block, scope: str, *,
-                       now: float | None, store: Path | None) -> str:
+                       now: float | None, store: Path | None,
+                       shared: Sequence[Block] = ()) -> str:
     """What the sweep released, in words, or `""` where it released nothing.
+
+    `shared` is what came back already on the resources several projects share.
 
     ⛔ Whether to sweep is asked of **every** root, and never of the project
     alone: the guard leases a resource the root a call stands in states, so under
@@ -5114,17 +5554,15 @@ def _places_given_back(loaded: Reading | None, payload: Block, scope: str, *,
     `ttl`. The release itself is keyed on the session and the call, so it needs
     no root.
     """
-    if loaded is None or not _states_resources(loaded):
-        return ""
-    where = store if store is not None else store_for(loaded.skills_root)
-    command = _command(payload)
-    given = release(
-        where,
-        str(payload.get("session_id") or ""),
-        scope,
-        command,
-        time.time() if now is None else now,
-    )
+    given = list(shared)
+    if loaded is not None and _states_resources(loaded):
+        given.extend(release(
+            store if store is not None else store_for(loaded.skills_root),
+            str(payload.get("session_id") or ""),
+            scope,
+            _command(payload),
+            time.time() if now is None else now,
+        ))
     if not given:
         return ""
     return (
@@ -5436,8 +5874,8 @@ def _hand_over(entry: Block, store: Path, key: str | None, session: str | None,
     holds neither and a call arriving then finds the place free.
     """
     holds = _whole(entry.get("wait_holds_for"), 1)
-    lease: Block = {
-        "resource": entry.get("name"),
+    lease = _with_terms(entry, {
+        "resource": _resource(entry),
         "subject": entry.get("subject"),
         "key": key or f"handed:{session}",
         "session": session,
@@ -5446,38 +5884,37 @@ def _hand_over(entry: Block, store: Path, key: str | None, session: str | None,
         "taken": moment,
         "ttl": holds,
         "handed": True,
-    }
+    })
     try:
         store.mkdir(parents=True, exist_ok=True)
         path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
-        with open(path, "x", encoding="utf-8") as handle:
-            json.dump(lease, handle)
+        _publish(path, lease)
     except OSError:
         return False
     standing, _keys, _added = occupancy(entry, live_leases(store, moment), counted, moment)
-    ahead = _ahead(live_tickets(store, entry.get("name"), moment), session)
-    if standing + ahead > _whole(entry.get("cap"), 1):
+    ahead = _ahead(_tickets(entry, store, moment), session, _whose(entry))
+    if standing + ahead > _cap(entry, store, moment):
         path.unlink(missing_ok=True)
         return False
-    _ticket_path(store, entry.get("name"), session).unlink(missing_ok=True)
+    _ticket_path(entry, store, session).unlink(missing_ok=True)
     return True
 
 
 def _in_line(entry: Block, store: Path, session: str | None, key: str | None,
              moment: float) -> Held:
     """Keep this session's place in line, taking one at the back where it holds none."""
-    path = _ticket_path(store, entry.get("name"), session)
+    path = _ticket_path(entry, store, session)
     ticket = _read_lease(path) if path.exists() else None
     if ticket is None or moment > _number(ticket.get("until")):
-        ticket = {"resource": entry.get("name"), "session": session, "key": key,
-                  "arrived": moment}
+        ticket = _signed(entry, {"resource": _resource(entry), "session": session, "key": key,
+                                 "arrived": moment})
     ticket["until"] = moment + _whole(entry.get("wait_holds_for"), 1)
     try:
         store.mkdir(parents=True, exist_ok=True)
     except OSError:
         pass
     _rewrite(path, ticket)
-    return live_tickets(store, entry.get("name"), moment)
+    return _tickets(entry, store, moment)
 
 
 def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: str = ".",
@@ -5498,7 +5935,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     The resource is named by its position, so that the call waiting for it does
     not carry the text its own `claimed_by` matches.
     """
-    stated = resources(config)
+    stated = resources_here(config)
     if not 1 <= number <= len(stated):
         return (f"No resource {number}: this project states {len(stated)} "
                 "(`branch_model.exclusive_resources`)."), 2
@@ -5510,11 +5947,25 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
         return (f"{entry.get('name')} keeps a line (`wait_holds_for`), so the wait names the "
                 "session it holds a place for: `--session`, as the refusal that named this "
                 "wait wrote it."), 2
-    name, cap = entry.get("name"), _whole(entry.get("cap"), 1)
+    where = _place(entry, store if store is not None else store_for(config.skills_root))
+    if where is None:
+        return (f"⛔ Not established: {entry.get('name')} is shared as `{_resource(entry)}`, and "
+                f"its count cannot be kept, since {_sharing(entry).get('why')}. No place is "
+                f"held and there is nothing to wait for ({SHARED_CITATION})."), 2
+    _state(entry, where, clock())
+    said, status = _waited(entry, config, where, queued=queued, within=within, cwd=cwd,
+                           session=session, probe=probe, clock=clock, rest=rest)
+    return "\n".join([said, *(f"  {line}" for line in _differences(entry, where, clock()))]), status
+
+
+def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within: float | None,
+            cwd: str, session: str | None, probe: ShellRun | None, clock: Callable[[], float],
+            rest: Callable[[float], None]) -> tuple[str, int]:
+    """`wait_for`, once the resource, its line and its store are settled."""
+    name = entry.get("name")
     bound = _number(entry.get("wait_up_to"))
     if within is not None:
         bound = min(bound, within)
-    where = store if store is not None else store_for(config.skills_root)
     key = _tree_key(cwd) if entry.get("subject") == "tree" else None
     started = clock()
     deadline = started + bound
@@ -5525,6 +5976,7 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     most = within
     while True:
         asked = clock()
+        cap = _cap(entry, where, asked)
         counted, holders, unestablished = probe_reading(entry, config.skills_root, run=probe,
                                                          most=most)
         moment = clock()
@@ -5538,19 +5990,20 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
             )
             leases = live_leases(where, moment)
             standing, keys, _added = occupancy(entry, leases, counted, moment)
-            if key in keys:
+            if key is not None and _held_key(_whose(entry), key) in keys:
                 if queued:
                     # ⛔ Out of line too: a ticket left standing would count against
                     # the cap for a place this waiter no longer needs.
-                    _ticket_path(where, name, session).unlink(missing_ok=True)
+                    _ticket_path(entry, where, session).unlink(missing_ok=True)
                 return (f"{name}: this tree already holds a place after "
                         f"{int(moment - started)}s, so the call is made in it."), 0
-            if not queued and standing < cap:
+            waiting = len(_tickets(entry, where, moment)) if _lined(entry) else 0
+            if not queued and standing + waiting < cap:
                 return (f"{name}: a place is free after {int(moment - started)}s. ⚠️ It is not "
                         "held: the call itself takes it."), 0
             if queued:
                 line = _in_line(entry, where, session, key, moment)
-                ahead = _ahead(line, session)
+                ahead = _ahead(line, session, _whose(entry))
                 if standing + ahead < cap and _hand_over(entry, where, key, session, counted,
                                                          moment):
                     return (f"{name}: a place is held for this session after "
@@ -5559,13 +6012,14 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
                             f"{entry['wait_holds_for']}s with no call taking it."), 0
             # ⛔ Only where there is a wait to cut short: a resource stating none
             # refuses below at once, naming the same holders.
-            stuck = (_nobody_frees(entry, standing, keys, counted, holders, first=full is None)
+            stuck = (_nobody_frees(entry, cap, standing, keys, counted, holders,
+                                   first=full is None)
                      if bound else None)
             if stuck is not None:
                 if queued:
                     # ⛔ Out of line: a place nobody frees is owed to nobody, and a
                     # ticket left standing would count against the next waiter.
-                    _ticket_path(where, name, session).unlink(missing_ok=True)
+                    _ticket_path(entry, where, session).unlink(missing_ok=True)
                 return "\n".join([
                     f"Refused: {name} is at its cap of {cap}, and no release of this loop "
                     f"can free a place, so the wait stopped after {int(moment - started)}s "
@@ -5586,22 +6040,20 @@ def wait_for(config: Reading, number: int, *, within: float | None = None, cwd: 
     lines = [
         (f"Refused: {name} has {cap - standing} of its {cap} places free and every one of "
          "them promised to a session ahead in line, "
-         if queued and standing < cap
+         if _lined(entry) and standing < cap
          else f"Refused: {name} is at its cap of {cap}, with {standing} held, ")
         + (f"after {int(bound)}s of waiting" if bound
            else "and this project states no wait for it")
         + f" ({LEASE_CITATION}).",
-        f"  the resource itself reports {counted} held"
-        if entry.get("probe") is not None
-        else "  the resource cannot be asked, so its leases are the whole of the count",
+        f"  {_reported(entry, counted, leases)}",
     ]
     lines.extend(_holders(entry, leases, moment, counted, unknown))
     lines.extend(_probed(entry, counted, holders))
     if queued:
-        line = live_tickets(where, name, moment)
+        line = _tickets(entry, where, moment)
         lines.append(
-            f"  this session is {_ahead(line, session) + 1} of {len(line)} in line, and keeps "
-            f"that place for {entry['wait_holds_for']}s: the same wait, run again within "
+            f"  this session is {_ahead(line, session, _whose(entry)) + 1} of {len(line)} in "
+            f"line, and keeps that place for {entry['wait_holds_for']}s: the same wait, run again within "
             "them, waits from it rather than from the back"
         )
     return "\n".join(lines), 1
@@ -5612,20 +6064,21 @@ def _holders(entry: Block, leases: Held, now: float,
     """One line per lease on this resource: what holds it, and for how long."""
     _standing, _keys, added = occupancy(entry, leases, counted, now)
     return [
-        f"    - {lease.get('key')}, a lease of session {lease.get('session')} — "
+        f"    - {lease.get('key')}, a lease of session {lease.get('session')}"
+        + (f" of {_named_apart(entry, lease)}" if _sharing(entry) else "") + " — "
         f"{int(now - _number(lease.get('taken')))}s old of {lease.get('ttl')}s"
         + (", backgrounded" if lease.get("background") else "")
         + (", handed by a wait to this session's next claiming call" if lease.get("handed")
            else "")
-        + ("" if str(lease.get("key")) in added
+        + ("" if _lease_key(lease) in added
            else ", past its grace and left to the resource's own count")
         + (f", counting until it expires: {unknown[path]}" if path in unknown else "")
         for path, lease in leases
-        if lease.get("resource") == entry.get("name")
+        if lease.get("resource") == _resource(entry)
     ]
 
 
-def _nobody_frees(entry: Block, standing: int, keys: set[str], counted: int,
+def _nobody_frees(entry: Block, cap: int, standing: int, keys: set[str], counted: int,
                   holders: list[str] | None, *, first: bool) -> str | None:
     """Why no release of this loop can free a place on a full resource, or `None`.
 
@@ -5635,7 +6088,6 @@ def _nobody_frees(entry: Block, standing: int, keys: set[str], counted: int,
     the first: a lease that expired or was given back during the wait leaves work
     that may still be ending, which the probe counts with no lease behind it.
     """
-    cap = _whole(entry.get("cap"), 1)
     if standing < cap:
         return None
     marked = standing_holders(entry, holders)
@@ -5681,7 +6133,8 @@ def _claiming_route(entry: Block) -> str:
 def held_report(config: Reading, *, now: float | None = None, store: Path | None = None,
                 probe: ShellRun | None = None) -> tuple[str, int]:
     """What is held right now, and by what."""
-    stated = resources(config)
+    _forget_unstated(config)
+    stated = resources_here(config)
     lines = [f"What is held on this project's exclusive resources ({LEASE_CITATION})."]
     if not stated:
         lines.append("")
@@ -5694,30 +6147,44 @@ def held_report(config: Reading, *, now: float | None = None, store: Path | None
     where = store if store is not None else store_for(config.skills_root)
     moment = time.time() if now is None else now
     unknown = end_background(stated, where, moment, config.skills_root, run=probe)
-    leases = live_leases(where, moment)
     for entry in stated:
+        at = _place(entry, where)
+        if at is None:
+            lines.append("")
+            lines.append(f"{entry.get('name')} — shared as `{_resource(entry)}`, and ⛔ what is "
+                         f"held is unknown: {_sharing(entry).get('why')} ({SHARED_CITATION})")
+            continue
+        _state(entry, at, moment)
+        leases = live_leases(at, moment)
         counted, holders, unestablished = probe_reading(entry, config.skills_root, run=probe)
         standing, _keys, added = occupancy(
             entry, leases, None if unestablished else counted, moment
         )
         lines.append("")
-        lines.append(f"{entry.get('name')} — cap {entry.get('cap')}, held by {entry.get('subject')}")
+        lines.append(
+            f"{entry.get('name')} — "
+            + (f"shared across this machine as `{_resource(entry)}`, " if _sharing(entry) else "")
+            + f"cap {_cap(entry, at, moment)}, held by {entry.get('subject')}"
+        )
+        lines.extend(f"  {line}" for line in _differences(entry, at, moment))
         lines.append(f"  claimed through: {_claiming_route(entry)}")
         if unestablished:
             lines.append(f"  ⛔ {unestablished}")
         else:
-            lines.append(f"  the resource itself reports {counted} held")
+            lines.append(f"  {_reported(entry, counted, leases)}")
         lines.append(f"  {len(added)} lease(s) still counting, so {standing} against the cap")
         lines.extend(
             _holders(entry, leases, moment, None if unestablished else counted, unknown)
         )
         if not unestablished:
             lines.extend(_probed(entry, counted, holders))
-        if entry.get("wait_holds_for") is not None:
-            line = live_tickets(where, entry.get("name"), moment)
+        if _lined(entry):
+            line = _tickets(entry, at, moment)
             lines.append(f"  {len(line)} session(s) in line, first arrival first")
             lines.extend(
-                f"    {place}. session {ticket.get('session')} — waiting "
+                f"    {place}. session {ticket.get('session')}"
+                + (f" of {_named_apart(entry, ticket)}" if _sharing(entry) else "")
+                + " — waiting "
                 f"{int(moment - _number(ticket.get('arrived')))}s"
                 for place, (_path, ticket) in enumerate(line, 1)
             )
@@ -5748,6 +6215,22 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
                 "Either the subsection was reworded or the rule it holds is gone."
             )
     return problems
+
+
+def check_the_shared_exception_is_stated(text: str) -> list[str]:
+    """§ 7 says two repositories never share a place only beside the resource that is shared."""
+    inside, body = False, []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            inside = _anchor(line.lstrip("#").strip()) == ARM_ANCHORS["lease"]
+        elif inside:
+            body.append(line)
+    said = [" ".join(part.split()) for part in "\n".join(body).split("\n\n")]
+    ruled = [part for part in said if "never share a place" in part]
+    if not ruled:
+        return ["the lease subsection no longer says when two repositories share a place."]
+    return ["the lease subsection says two repositories never share a place and does not "
+            "except a resource stating `shared_as`." for part in ruled if "`shared_as`" not in part]
 
 
 def check_every_exit_is_held(text: str, mapped: dict[str, str]) -> list[str]:
@@ -6419,6 +6902,334 @@ def _reword_heading(text: str, slug: str) -> str:
     return "\n".join(out)
 
 
+class _Clock:
+    """A clock a wait rests on, so that no case waits in real time."""
+
+    def __init__(self) -> None:
+        self.at = 1000.0
+
+    def now(self) -> float:
+        return self.at
+
+    def rest(self, seconds: float) -> None:
+        self.at += seconds
+
+
+def _a_shared(**overrides: Value) -> Block:
+    """`_a_resource` with a cap of one, sharing one name with whoever states it."""
+    return _a_resource(**{"name": "the-daemon", "cap": 1, "shared_as": "a-daemon", **overrides})
+
+
+def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> None:
+    """§ 7's *A resource several projects share*, over two real repositories.
+
+    ⛔ The stores are derived and never handed in, for the reason the per-repository
+    cases above give: what is in question is where two projects' places land.
+    """
+    def repository(name: str) -> str:
+        where = fresh(name).resolve()
+        _in(where, "init", "--quiet", "--initial-branch=main")
+        return str(where)
+
+    in_a, in_b = repository("shared-a"), repository("shared-b")
+    names = {in_a: "an-owner/project-a", in_b: "an-owner/project-b"}
+    private = {in_a: fresh("shared-a-own"), in_b: fresh("shared-b-own")}
+    ran: list[str] = []
+
+    def config(where: str, **stated: Value) -> _Loaded:
+        return _a_config([_a_shared(**stated)], repo=names[where], root=where)
+
+    def counting(count: int, background: str = "running") -> ShellRun:
+        def run(command: str, _root: str | Path, _timeout: float,
+                _told: dict[str, str] | None = None) -> tuple[int, str]:
+            ran.append(command)
+            return 0, f"{background if 'ask' in command else count}\n"
+
+        return run
+
+    def call(where: str, session: str, now: float = 1000.0, background: bool = False,
+             asked: ShellRun | None = None, command: str = "a-claiming-command",
+             **stated: Value) -> Block:
+        return guard_answer(_call(command, session=session, cwd=where, background=background),
+                            config=config(where, **stated), now=now, store=private[where],
+                            probe=asked)
+
+    def denied(answer: Block) -> bool:
+        return _said(answer).startswith("This command puts a resource at stake")
+
+    def wait(where: str, session: str, clock: _Clock, **stated: Value) -> tuple[str, int]:
+        return wait_for(config(where, **{"wait_up_to": 1, "wait_holds_for": 30, **stated}), 1,
+                        session=session, cwd=where, store=private[where], clock=clock.now,
+                        rest=clock.rest)
+
+    def report(where: str, now: float = 1000.0, asked: ShellRun | None = None,
+               **stated: Value) -> str:
+        return held_report(config(where, **stated), now=now, store=private[where],
+                           probe=asked)[0]
+
+    def standing() -> list[Block]:
+        return [lease for store in shared_stores() for _path, lease in live_leases(store, 1000.0)]
+
+    def clear() -> None:
+        for store in shared_stores():
+            for path in store.iterdir():
+                path.unlink()
+        ran.clear()
+
+    # 1 · one shared name, a cap of one, a place held from the first
+    check("a call in the first project takes the shared place",
+          not denied(call(in_a, "one")) and len(standing()) == 1)
+    refused = call(in_b, "two")
+    check("⛔ a call in the second is refused, and the refusal names the first",
+          denied(refused) and names[in_a] in _said(refused), _said(refused)[:240])
+    said, status = wait(in_b, "two", _Clock())
+    check("⛔ so does a wait that ran out", status == 1 and names[in_a] in said, said)
+    check("⛔ and the report of what is held", names[in_a] in report(in_b), report(in_b))
+    clear()
+    call(in_a, "one")
+    check("⛔ one session running one command in both is not answered from its other lease",
+          denied(call(in_b, "one")))
+    clear()
+
+    # 2 · one line over both projects
+    call(in_a, "holder")
+    clock = _Clock()
+    wait(in_b, "first", clock)
+    wait(in_a, "second", clock)
+    release_shared("holder", "session", "", str, clock.at)
+    _said_second, behind = wait(in_a, "second", clock)
+    check("⛔ a later wait of another project does not overtake the earlier one", behind == 1)
+    check("⛔ nor does a call of a project that states no wait at all",
+          denied(call(in_a, "third", now=clock.at)))
+    said, status = wait(in_b, "first", clock)
+    check("the earlier one is served", status == 0 and "held for this session" in said, said)
+    check("and its next call takes that place rather than a second",
+          not denied(call(in_b, "first", now=clock.at, wait_up_to=1, wait_holds_for=30))
+          and len(shared_stores()) == 1
+          and len(live_leases(shared_stores()[0], clock.at)) == 1)
+    clear()
+
+    # 3 · the same resource with nobody opting in
+    call(in_a, "one", shared_as=None)
+    check("⛔ stated without `shared_as`, a place in one leaves the other's cap alone",
+          not denied(call(in_b, "two", shared_as=None)) and standing() == [])
+    for store in private.values():
+        release(store, "one", "session", "", 1000.0)
+        release(store, "two", "session", "", 1000.0)
+
+    # 4 · caps and waits that differ
+    terms_a: Block = {"cap": 1, "wait_up_to": 300, "wait_holds_for": 30}
+    terms_b: Block = {"cap": 2, "wait_up_to": 600, "wait_holds_for": 30}
+
+    def both(text: str) -> bool:
+        return all(one in text for one in (
+            f"{names[in_a]} states 1", f"{names[in_b]} states 2", "the smallest, 1, holds",
+            f"{names[in_a]} states 300", f"{names[in_b]} states 600"))
+
+    report(in_a, **terms_a)
+    admitted = call(in_b, "two", **terms_b)
+    check("⛔ a cap and a wait two projects state differently are said on an admitted call",
+          both(_said(admitted)), _said(admitted))
+    refused = call(in_b, "three", **terms_b)
+    check("⛔ and on a refusal, the smallest cap holding", denied(refused) and both(_said(refused)),
+          _said(refused))
+    said, status = wait(in_b, "three", _Clock(), **terms_b)
+    check("⛔ and by the wait", status == 1 and both(said), said)
+    check("⛔ and in the report", both(report(in_b, **terms_b)), report(in_b, **terms_b))
+    check("while projects stating the same say nothing of it",
+          "differs" not in report(in_a, **terms_b))
+    lapsed = 1000.0 + STATED_FOR + 1
+    report(in_a, **terms_a)
+    check("a statement nobody renews lapses, and its cap with it",
+          "cap 2" in report(in_b, now=lapsed, **terms_b)
+          and "differs" not in report(in_b, now=lapsed, **terms_b))
+    clear()
+    report(in_a, **terms_a)
+    report(in_a, shared_as=None)
+    check("and one of a project that no longer shares it is dropped by its own report",
+          "differs" not in report(in_b, **terms_b))
+    clear()
+
+    # 5 · whose settings end a lease
+    asks: Block = {"probe": "count", "probe_reaches": "machine", "grace": 1,
+                   "background_end": "probe", "background_probe": "ask", "background_grace": 1}
+    ended = counting(0, "ended")
+    call(in_a, "one", background=True, asked=ended, probe_reaches="machine", probe="count")
+    ran.clear()
+    refused = call(in_b, "two", now=1100.0, asked=ended, **asks)
+    check("⛔ another project's `grace` and `background_probe` neither end a lease nor uncount it",
+          denied(refused) and "ask" not in ran, f"{_said(refused)} / {ran}")
+    clear()
+    call(in_a, "one", background=True, asked=ended, **asks)
+    ran.clear()
+    held_text = report(in_b, now=1100.0, asked=counting(1, "ended"), **{**asks, "grace": None})
+    check("⛔ a `background_probe` its own project states is run by no other, which says so",
+          "ask" not in ran and f"only {names[in_a]}" in held_text, held_text)
+    check("a lease past its own grace is left to a probe that reaches the machine",
+          not denied(call(in_b, "two", now=1100.0, asked=counting(0), **asks)))
+    clear()
+    call(in_a, "one", background=True, asked=ended, **asks)
+    check("and its own project's reading is what frees it",
+          "0 lease(s)" in report(in_a, now=1100.0, asked=ended, **asks))
+    clear()
+    call(in_a, "one", background=True, background_end="process")
+    for store in shared_stores():
+        for path, lease in live_leases(store, 1000.0):
+            _rewrite(path, {**lease, "processes": [[2**30, "never"]], "space": _process_space()})
+    check("a process the first project recorded is read as ended by the second",
+          not denied(call(in_b, "two")))
+    clear()
+
+    # 6 · every exit, wherever the session stands by then
+    unreadable = _a_root(Path(outside).parent / "shared-unreadable", "roots: [")
+    for event, scope in sorted(RELEASE_EVENTS.items()):
+        for label, where in (("the other project", in_b), ("no configuration", outside),
+                             ("one that does not load", unreadable)):
+            call(in_a, "one")
+            answered = release_answer(
+                _exit(event, where, session="one", command="a-claiming-command"),
+                config=config(in_b) if where == in_b else None, now=1000.0,
+                store=private[in_b] if where == in_b else None)
+            check(f"⛔ {event}, standing in {label}: the shared place comes back",
+                  standing() == [], repr(standing()))
+            if where == outside:
+                check(f"{event}: and in silence there", answered == {}, repr(answered))
+            clear()
+        if scope == "call":
+            call(in_a, "one", cap=2)
+            call(in_b, "one", cap=2)
+            release_answer(_exit(event, in_b, session="one", command="a-claiming-command"),
+                           config=config(in_b), now=1000.0, store=private[in_b])
+            check(f"{event}: one command run in two projects gives back its own project's place",
+                  [lease.get("project") for lease in standing()] == [names[in_a]],
+                  repr(standing()))
+            clear()
+    call(in_a, "one", background=True)
+    release_answer(_exit("SessionEnd", in_b, session="one"), config=config(in_b), now=1000.0,
+                   store=private[in_b])
+    check("a backgrounded shared place is skipped by the sweep like any other",
+          len(standing()) == 1)
+    clear()
+    call(in_a, "one", background=True, subject="tree")
+    call(in_b, "two", background=True, subject="tree", cap=2)
+    call(in_b, "two", background=True, subject="tree", shared_as="b-daemon")
+    release_tree_places(private[in_a], in_a, 1000.0)
+    check("⛔ a merged tree gives back its shared place, and no other repository's",
+          [lease.get("project") for lease in standing()] == [names[in_b]], repr(standing()))
+    clear()
+
+    # 7 · one place to look, whatever the environment
+    outcomes: list[str] = []
+    for who, where in (("one", in_a), ("two", in_b)):
+        elsewhere = fresh(f"shared-env-{who}")
+        ran_as = subprocess.run(
+            [sys.executable, "-c", _ONE_CALL, str(Path(__file__).resolve().parent),
+             str(SHARED_BASE), where, who],
+            capture_output=True, text=True, timeout=60,
+            env={**os.environ, "TMPDIR": str(elsewhere), "HOME": str(elsewhere),
+                 "XDG_RUNTIME_DIR": str(elsewhere)},
+        )
+        outcomes.append(ran_as.stdout.strip() or ran_as.stderr[-300:])
+    check("⛔ two sessions with different temporary directories do not each take the last place",
+          outcomes == ["admitted", "refused"], repr(outcomes))
+    clear()
+
+    # 8 · a probe that sees one project
+    call(in_a, "one")
+    partial = report(in_b, asked=counting(2), probe="count", probe_reaches="project")
+    check("⛔ a probe reaching one project is never reported as the resource's own count",
+          "partial count" in partial and "the resource itself reports" not in partial
+          and "1 lease(s) of other projects" in partial, partial)
+    refused = call(in_b, "two", asked=counting(0), probe="count", probe_reaches="project")
+    check("⛔ nor in a refusal", denied(refused) and "partial count" in _said(refused),
+          _said(refused))
+    whole = report(in_b, asked=counting(2), probe="count", probe_reaches="machine")
+    check("one reaching the machine is", "the resource itself reports 2 held" in whole, whole)
+    clear()
+    seen: Block = {"probe": "count", "probe_reaches": "project", "grace": 60, "cap": 2}
+    call(in_a, "one", asked=counting(0), **seen)
+    check("a project's own holder is not counted twice by its own probe",
+          not denied(call(in_a, "two", now=1100.0, asked=counting(1), **seen)))
+    clear()
+
+    # The directory every user can write in
+    kept = SHARED_BASE / f"mjolnir-{os.getuid()}"
+    aside = kept.with_name("aside")
+    kept.rename(aside)
+    for label, plant, why in (
+        ("a symbolic link", lambda: kept.symlink_to(aside), "is a symbolic link"),
+        ("one open to others", lambda: (kept.mkdir(), kept.chmod(0o770)), "open to other users"),
+        ("a file", lambda: kept.write_text("", encoding="utf-8"), "is not a directory"),
+    ):
+        plant()
+        answered = call(in_a, "one")
+        said, status = wait(in_a, "one", _Clock())
+        check(f"⛔ {label} at the shared path holds no place, says why, and lets the call go",
+              not denied(answered) and why in _said(answered) and "no place was held" in
+              _said(answered) and status == 2 and why in said, f"{_said(answered)} / {said}")
+        if kept.is_dir() and not kept.is_symlink():
+            kept.rmdir()
+        else:
+            kept.unlink()
+    aside.rename(kept)
+
+    # A lease seen whole or not at all
+    where = fresh("shared-publish")
+    path, dumped = where / "a.json", json.dump
+    glimpsed: list[int] = []
+
+    def while_writing(record: Block, out: TextIO) -> None:
+        glimpsed.append(len(live_leases(where, 1000.0)))
+        dumped(record, out)
+
+    setattr(json, "dump", while_writing)
+    try:
+        _publish(path, {"resource": "x", "taken": 1000.0, "ttl": 60})
+    finally:
+        setattr(json, "dump", dumped)
+    check("⛔ a reader while a lease is written neither sees it nor deletes it",
+          glimpsed == [0] and len(live_leases(where, 1000.0)) == 1
+          and [one.name for one in where.iterdir()] == ["a.json"])
+    try:
+        _publish(path, {"resource": "y"})
+        taken = False
+    except FileExistsError:
+        taken = True
+    check("and a name already taken is left as it was",
+          taken and (_read_lease(path) or {}).get("resource") == "x")
+
+    # 9 · the surface
+    text = _surface_text()
+    check("⛔ § 7 states when two repositories share a place",
+          check_the_shared_exception_is_stated(text) == [])
+    check("⛔ and reddens where the exception is gone",
+          check_the_shared_exception_is_stated(
+              text.replace("share a place, except on a resource that states `shared_as`",
+                           "share a place, whatever a resource states")) != [])
+
+
+def _said(answer: Block) -> str:
+    """Everything one guard answer says, refused or admitted."""
+    inside = as_block(answer.get("hookSpecificOutput"))
+    return str(inside.get("permissionDecisionReason") or answer.get("systemMessage") or "")
+
+
+# One claiming call from a process of its own: the scripts, the shared base, the project
+# and the session arrive as arguments, and the environment is the caller's.
+_ONE_CALL = """
+import sys
+from pathlib import Path
+scripts, base, where, session = sys.argv[1:]
+sys.path.insert(0, scripts)
+import enforce
+enforce.SHARED_BASE = Path(base)
+answer = enforce.guard_answer(
+    enforce._call("a-claiming-command", session=session, cwd=where),
+    config=enforce._a_config([enforce._a_shared()], root=where), now=1000.0)
+print("refused" if "hookSpecificOutput" in answer else "admitted")
+"""
+
+
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
     out: list[str] = []
     failures: list[str] = []
@@ -6441,6 +7252,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             where = Path(directory) / name
             where.mkdir(parents=True, exist_ok=True)
             return where
+
+        # ⛔ And the store several projects share: a suite on the machine's own would
+        # give back a live session's place.
+        setattr(sys.modules[__name__], "SHARED_BASE", fresh("a-shared-base"))
 
         # ⛔ The per-session store under this directory rather than the machine's
         # own -- a second store beside the lease one above, and for the same
@@ -7324,6 +8139,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         report, status = wait_for(unlined, 1, store=where, clock=plain.now, rest=plain.rest)
         check("and its wait still holds nothing and needs no session",
               status == 1 and "in line" not in report, report[:160])
+
+        out.append("")
+        out.append("Projects stating one `shared_as` hold one count and one line:")
+        _shared_cases(check, fresh, outside)
 
         out.append("")
         out.append("A count that could not be established holds nothing, and says so:")

@@ -331,3 +331,23 @@ issue 854: found_work.py reads the person's typed prompts from the transcript's 
 never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
+
+## A per-user directory shared by sessions sits at a fixed path and is checked before it is trusted
+
+issue 877: the shared lease store under /tmp/mjolnir-<uid>, made 0700 and refused by lstat where it
+is a symlink, another user's or open to others; TMPDIR is never read for it
+
+Looked up at: https://raw.githubusercontent.com/tmux/tmux/master/tmux.c
+
+## Each holder's stated limit is kept beside the holders, and a difference is named with both values
+
+issue 877: the per-project statement of cap and waits in a shared store; where Consul refuses the
+acquirer, the smallest stated cap holds here and is reported
+
+Looked up at: https://raw.githubusercontent.com/hashicorp/consul/main/api/semaphore.go
+
+## A lock file is written whole under another name, then linked to its final one
+
+issue 877: enforce.py publishing a lease, since a reader deletes a lease file it cannot parse
+
+Looked up at: https://man7.org/linux/man-pages/man2/link.2.html

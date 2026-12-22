@@ -3338,6 +3338,16 @@ def _refuse_occupied(doomed: str) -> None:
         )
 
 
+def place_giver(skills_root: str | Path) -> Callable[[str], str]:
+    """What `release` gives a removed tree's places back through: the lease store's own rule."""
+    def give(tree: str) -> str:
+        import enforce  # noqa: PLC0415 -- the lease store's one implementation
+
+        return enforce.tree_giver(skills_root)(tree)
+
+    return give
+
+
 def release(
     root: str | Path,
     branch: str,
@@ -3352,6 +3362,7 @@ def release(
     teardown: str | None = None,
     resource_up: str | None = None,
     seconds_left: Callable[[], float] | None = None,
+    give_back: Callable[[str], str] | None = None,
 ) -> str:
     """Give the claim up: the ref first, then the tree and the local branch.
 
@@ -3402,6 +3413,11 @@ def release(
     ⛔ **`resource_up` is asked after the teardown**, so what it reads is what the teardown left, and
     a tree it keeps keeps its claim whole. `force` does not skip it either: what clears it is the
     resource being stopped, or the check being made to answer.
+
+    ⛔ **`give_back` is handed the removed tree only where that check printed nothing**, and
+    answers what it gave back, in words: the places on an exclusive resource the tree held
+    (§ 10 → The resource a merged change's tree holds). With no check stated nothing says the
+    resource is down, so a backgrounded place stays until its work ends or its `ttl`.
     """
     # ⛔ A relative `--tree` is anchored on the code root, which is where `take` cut it: `take`
     # hands the path to `git -C <root> worktree add`, so git resolved it there. Read against this
@@ -3486,6 +3502,7 @@ def release(
             )
 
     done: list[str] = []
+    idle = False
     if teardown and doomed and Path(doomed).exists():
         why = tear_down(
             root, doomed, teardown, seconds_left() if seconds_left is not None else None
@@ -3512,6 +3529,7 @@ def release(
                 "Stop it and run this again."
             )
         done.append("no resource up")
+        idle = True
     # ⛔ Read again: the first reading is as old as these commands were long, and a session that
     # entered meanwhile is one § 10 keeps the tree for.
     if done and doomed and not force and Path(doomed).exists():
@@ -3550,6 +3568,13 @@ def release(
             )
         else:
             done.append(f"tree {doomed} removed")
+            if idle and give_back is not None:
+                try:
+                    given = give_back(doomed)
+                except Exception as error:  # noqa: BLE001 -- the removal stands either way
+                    given = f"the places it held were not given back ({type(error).__name__})"
+                if given:
+                    done.append(given)
     git(root, "worktree", "prune", check=False)
 
     if left is not None:
@@ -6494,6 +6519,44 @@ def _self_test() -> int:
         ran.unlink()
         release(one, "feature/r", tree, resource_up=record)
         suite.ok("a tree already gone is not asked about", not ran.exists())
+
+        import enforce  # noqa: PLC0415 -- the lease store's one implementation
+
+        enforce.SHARED_BASE = Path(tmp) / "shared-base"
+        enforce.SHARED_BASE.mkdir()
+        shared_at, shared_why = enforce.shared_store("a-daemon")
+        assert shared_at is not None, shared_why
+        held_there = shared_at
+        elsewhere = str(Path(tmp) / "another-repository")
+
+        def released_holding(resource_up: str | None) -> tuple[str, list[str]]:
+            """What a release of a tree holding a shared place said, and who holds one after."""
+            for path in held_there.iterdir():
+                path.unlink()
+            take(one, "feature/g", tree)
+            for key in (os.path.realpath(tree), elsewhere):
+                enforce.take({"name": "a-daemon", "cap": 5, "subject": "tree", "ttl": 600},
+                             held_there, key, "s1", "run", True, 0, time.time())
+            try:
+                told = release(one, "feature/g", tree, resource_up=resource_up,
+                               give_back=place_giver(one))
+            except ClaimError as refusal:
+                told = str(refusal)
+            return told, sorted(str(lease.get("key"))
+                                for _p, lease in enforce.live_leases(held_there, time.time()))
+
+        said, holding = released_holding("true")
+        suite.ok("⛔ a removed tree whose check printed nothing gives its shared place back, and "
+                 "no other repository's",
+                 holding == [elsewhere] and "1 place(s) given back on a-daemon" in said,
+                 f"{said} / {holding}")
+        said, holding = released_holding(None)
+        suite.ok("with no check stated nothing says the resource is down, so the place stays",
+                 len(holding) == 2 and "given back" not in said, f"{said} / {holding}")
+        said, holding = released_holding("echo stack-a")
+        suite.ok("⛔ and a tree kept for what is up keeps its place", len(holding) == 2
+                 and Path(tree).exists(), f"{said} / {holding}")
+        release(one, "feature/g", tree)
         flag = Path(tmp) / "flag"
         flag.write_text("")
         take(one, "feature/x", tree)
@@ -7957,6 +8020,7 @@ def main(argv: list[str]) -> int:
                     tree_dir=args.tree_dir,
                     teardown=stated.teardown,
                     resource_up=stated.resource_up,
+                    give_back=place_giver(args.skills_root),
                 )
             except ClaimError as stopped:
                 # ⛔ A release that stopped after the ref went has given the claim up, and its
