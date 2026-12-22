@@ -3553,6 +3553,7 @@ class _Arguments:
     name: str
     line: str
     steps: list[str] | None
+    drop: list[str] | None
     stated: str | None
     said: str
     word: str
@@ -3718,7 +3719,7 @@ def main(argv: list[str] | None = None) -> int:
     keeping.add_argument("--skills-root", default=".")
     keeping.add_argument("--file", required=True, help="the drafted artifact")
     keeping.add_argument("--name", required=True, help="the file name it is kept under")
-    keeping.add_argument("--drop", action="append", default=[],
+    keeping.add_argument("--drop", action="append", default=None,
                          help="an earlier artifact of the item's, by file name, removed once "
                               "this one is kept; repeated")
 
