@@ -359,6 +359,20 @@ never from a UserPromptSubmit hook
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## A confirming question asks one thing, in one positive sentence, and names what it is about
+
+issue 896: found_work.py reads a typed yes as a filing request only after a reply holding exactly
+one question, to file named work; that only the next prompt counts is this design's own rule
+
+Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
+
+## A refusal opens on what decided it, and then says how to fix it
+
+issue 896: create_refusal states the wording's fault first, then a wording that is accepted, then
+the item the work may belong to
+
+Looked up at: https://spectrum.adobe.com/page/writing-for-errors/
+
 ## A holder just admitted on measured free capacity stays reserved until a reading can show it
 
 issue 878: the .room reservation in enforce.py, compared with the moment a reading began and kept
