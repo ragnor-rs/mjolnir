@@ -45,6 +45,7 @@ project configured before the key was marked. Every other optional key left out 
 is left unset and confirmed with it; this one's absence leaves something unread that nobody would
 notice, so confirming it in a group is not deciding it. The suggested value is put with the
 question, silence takes nothing, and an `absent_reason` in the key's block answers it for good.
+The two are one decision, so an answer that changes it later takes the other's place in the file.
 **The write refuses a configuration that leaves it undecided**, naming both keys, and the shared
 reader does not, so a configuration already written keeps every role running until it is written
 again.

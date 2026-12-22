@@ -4141,6 +4141,50 @@ UNREAD_WITHOUT: dict[str, str] = {
 }
 
 
+def _superseded(facts: Facts, stated: Block, answers: Block) -> list[tuple[str, str]]:
+    """`(the key the answers state, the one it replaces)`, for each `# suggested` key.
+
+    ⛔ The key and the `absent_reason` that declines it are one decision, and the reader refuses
+    both at once: an answer giving one of them takes the other's place where it is stated.
+    """
+    out: list[tuple[str, str]] = []
+    for key in sorted(facts["suggested"]):
+        declined = config.declined_by(key)
+        for given, other in ((key, declined), (declined, key)):
+            if (_at(answers, given) is not None and _at(answers, other) is None
+                    and _at(stated, other) is not None):
+                out.append((given, other))
+    return out
+
+
+def _replaced(text: str, given: str, other: str, value: Value) -> str | None:
+    """The text with `other`'s lines replaced by `given`'s, or `None` where they cannot be.
+
+    ⛔ Held to what it was for before it is returned, as `_inserted` is: the result parses to the
+    old document with that one key exchanged and nothing else moved.
+    """
+    lines = text.splitlines(keepends=True)
+    at = _line_of(lines, other)
+    if at is None:
+        return None
+    indent = len(lines[at]) - len(lines[at].lstrip())
+    ends = "\r\n" if lines[at].endswith("\r\n") else "\n"
+    expected = config.as_block(copy.deepcopy(_loaded(text) or {}))
+    _unset(expected, other)
+    # A file already stating both keeps the line it has for `given`, which `edited` then reads.
+    put = [] if _line_of(lines, given) is not None else [
+        " " * indent + one + ends
+        for one in _dumped({given.rpartition(".")[2]: value}).rstrip("\n").splitlines()]
+    lines[at:_end_of(lines, at, indent)] = put
+    composed = "".join(lines)
+    if put:
+        _put(expected, given, value)
+    try:
+        return composed if _loaded(composed) == expected else None
+    except yaml.YAMLError:
+        return None
+
+
 def _left_open(resolved: config.Config) -> list[str]:
     """Why a configuration is not written although the reader loads it: what it leaves open.
 
@@ -4274,7 +4318,20 @@ def write(skills_root: str, answers: Block, *, dry_run: bool = False) -> Written
             "and carries this module's head marker."
         )
     else:
-        composed, changed, unplaced = edited(existing, tracked)
+        exchanged: list[str] = []
+        base = existing
+        for given, other in _superseded(
+                config.surface_facts(surface_text), config.as_block(_loaded(existing) or {}),
+                tracked):
+            put = _replaced(base, given, other, _at(tracked, given))
+            if put is not None:
+                base = put
+                exchanged.append(given)
+                answer["report"].append(
+                    f"`{other}` is taken out of the file: `{given}` answers the same decision in "
+                    "its place.")
+        composed, changed, unplaced = edited(base, tracked)
+        changed = exchanged + [key for key in changed if key not in exchanged]
         answer["changed"] = changed
         if unplaced:
             answer["report"].append(
@@ -5336,6 +5393,9 @@ def propose(
 
     # Then the person's own answers, which win over all of it.
     if given:
+        for _given, other in _superseded(facts, proposal, given):
+            _unset(proposal, other)
+            sources.pop(other, None)
         proposal = config.as_block(_over(proposal, given))
         for path in _value_paths(given):
             for known in [one for one in sources if one.startswith(f"{path}.")]:
@@ -6867,6 +6927,42 @@ def self_test() -> int:
     declined_write = write(_a_tree({}), declined_answers)
     check("and declined with a reason, the write holds", declined_write["holds"],
           f"said {declined_write['report']!r}")
+    # ⛔ The decision changed later, each way: the file's other key gives way, its comment and
+    # everything beside it kept.
+    counted_answers = config.as_block(_copied(undecided_answers))
+    _put(counted_answers, config.WINDOW_THRESHOLD, 1000)
+    for label, before, after, gone, now_states in (
+        ("a decline answered later with a number", declined_answers, counted_answers,
+         config.WINDOW_DECLINED, config.WINDOW_THRESHOLD),
+        ("a number answered later with a decline", counted_answers, declined_answers,
+         config.WINDOW_THRESHOLD, config.WINDOW_DECLINED),
+    ):
+        where_to = _a_tree({})
+        write(where_to, before)
+        file_at = os.path.join(where_to, config.CONFIG_PATH)
+        with open(file_at, encoding="utf-8") as handle:
+            noted = handle.read().replace("  window:\n", "  window:\n    # a planted note\n", 1)
+        with open(file_at, "w", encoding="utf-8") as handle:
+            handle.write(noted)
+        changed_write = write(where_to, after)
+        with open(file_at, encoding="utf-8") as handle:
+            written_text = handle.read()
+        read_back = _loaded(written_text) or {}
+        check(f"⛔ {label} replaces it, and says so",
+              changed_write["holds"] and changed_write["changed"] == [now_states]
+              and _at(read_back, gone) is None
+              and _at(read_back, now_states) == _at(after, now_states)
+              and "# a planted note" in written_text
+              and any(gone in line for line in changed_write["report"]),
+              f"said {changed_write!r}")
+        proposed_change = propose(
+            where_to, answers=config.as_block({"context": {"window": _at(after, "context.window")}}),
+            search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
+        check(f"and {label} is proposed alone",
+              proposed_change["plan"]["holds"]
+              and _at(proposed_change["proposal"], "context.window") == _at(after, "context.window"),
+              f"proposed {_at(proposed_change['proposal'], 'context.window')!r}; "
+              f"plan {proposed_change['plan']['report']!r}")
     over_target = measure_always_loaded(ruled)
     above = config.as_texts(over_target.get("above_target"))
     check("a total above the stated target names the file, its `##` units and the move, "

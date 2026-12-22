@@ -1389,11 +1389,12 @@ or two of `additionalContext`, against a window of about 200k tokens. Setup asks
 suggests 200000, and this repository's own 400000 was lowered to that figure: about 65 % of its
 input tokens fell between the two, where nothing was said.
 
-A suggestion fits a model's window or it is never crossed. By default a model with a 1M window is
-compacted at about 367k tokens, so a threshold of 400000 is normally reached by nothing, and one
-with a 200k window is compacted at that boundary, so 200000 is not crossed there.
-<https://code.claude.com/docs/en/model-config.md> No hook is handed the model's window, so the
-question says this rather than deriving the figure.
+A threshold at or above the size a session is compacted at is never crossed. The harness documents
+that size as about 367k tokens by default for a model with a 1M window, and as the window's own
+boundary for one of 200k, so 200000 is not crossed there; a setting moves either.
+<https://code.claude.com/docs/en/model-config.md> The last share in the table shows sessions here
+passing 400k all the same, so the documented default does not say where a given session compacts.
+No hook is handed that size, so the question says this rather than deriving the figure.
 
 The age past which a save artifact no longer covers a tree's work passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the
