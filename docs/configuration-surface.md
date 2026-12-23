@@ -1470,7 +1470,7 @@ transcripts, by what the session was doing when the harness compacted it:
 | The window was compacted | Times | What followed |
 |---|---|---|
 | inside a turn, between tool calls (Claude Code 2.1.355, 2026-12-22) | 13 | the turn went on by itself, its next record 2 to 15 seconds later |
-| about 55 minutes after a turn had ended, by the harness's idle compaction | 6 | nothing, until the person wrote |
+| about 55 minutes after a turn had ended, by the harness's idle compaction | 6 | nothing by itself: 5 waited for the person, and 1 for a background agent it had started |
 
 So an idle compaction starts no turn, and one inside a turn ends none. How soon after the save the
 window is compacted is each person's own setting, `/autocompact` with a size above `save_at`; left
