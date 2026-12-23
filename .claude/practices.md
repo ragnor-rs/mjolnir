@@ -460,6 +460,27 @@ tokens on a 1M model; a project on a 200k model answers lower
 
 Looked up at: https://code.claude.com/docs/en/model-config.md
 
+## A wait on remote state is bounded by time, and a transient failed read is retried inside it
+
+issue 903: await_merge reads a change every 30 seconds inside one bound; five failed reads in a row
+end it as failed, never as timed out
+
+Looked up at:
+https://raw.githubusercontent.com/googleapis/google-cloud-python/main/packages/google-api-core/google/api_core/future/polling.py
+
+## A background wait ends itself before the two hours an unattended Claude Code session allows
+
+issue 903: await_merge's bound is 6600 seconds, so its end is reported rather than cut off
+
+Looked up at: https://code.claude.com/docs/en/tools-reference
+
+## A full window never ends a turn: the harness compacts it inside the turn, and an idle one waits
+
+issue 903: window.py told the session to have the person run /compact, and an item stood half done
+until they wrote
+
+Looked up at: https://code.claude.com/docs/en/context-window.md
+
 ## A Claude Code connector is denied by its exact display name in a deniedMcpServers entry
 
 issue 862: the setting session_start.py proposes for one uncalled connector; an entry carries

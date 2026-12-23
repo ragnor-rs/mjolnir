@@ -256,7 +256,8 @@ own list, and this file does not carry a second copy of it.
 ## 8. The merge, and reading it back
 
 ⛔ Read [`references/person-on-host.md`](references/person-on-host.md) when the project states
-`merge.mode: person_on_host`, before anything below.
+`merge.mode: person_on_host`, before anything below, and under any other value once the merge ask
+is answered that the person merges on the host.
 
 ⛔ When this pass reaches the merge, read in one request
 ([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request))

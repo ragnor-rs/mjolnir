@@ -1977,6 +1977,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/skills/finish/references/person-on-host.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/merge-policy.md"
       may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
@@ -2010,6 +2011,7 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/person-route.md"

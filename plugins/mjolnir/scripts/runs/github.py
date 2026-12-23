@@ -41,9 +41,14 @@ What it implements, and the decisions that are this kind's rather than § 29's:
   * ⛔ **A refusal for a rate limit is its own failure, read whatever the exit**:
     `_client` reads it through `throttle.reading` -- the answer's `retry-after`,
     else its reset, else GitHub's floor -- and raises `port.HostThrottled`
-    carrying the wait. ⚠️ **The wait lives here and in no role**: `settle` and
-    `conclusion` pause it out inside their own bound, serially, and an operation
-    not asked to wait hands it back as the port's throttled failure.
+    carrying the wait. ⚠️ **The wait lives here and in no role**: `settle`,
+    `conclusion` and `await_merge` pause it out inside their own bound, serially,
+    and an operation not asked to wait hands it back as the port's throttled
+    failure.
+  * ⛔ **A merge a person makes is waited for here too**, on the same pacing and
+    under a bound of its own. This host says *closed* for a merged change and for
+    one closed unmerged alike, so the two are told apart by its merged flag, and
+    a body without it is a failed call.
   * ⚠️ **A supersession across events is read only where the project states a
     group.** § 2 makes the omission of `host.runner.supersedes` a statement -- no
     run of this project's retires one made for another event -- so where it is
@@ -202,8 +207,8 @@ CHANGE = re.compile(r"^[1-9][0-9]*$")
 # for a change -- the ref being the change's base.
 CHANGE_EVENT = "pull_request"
 
-# How long a wait holds between two reads of the host, in `settle` and in
-# `conclusion` alike. ⛔ **Every wait in this package is paced here, and none
+# How long a wait holds between two reads of the host, in `settle`, `conclusion`
+# and `await_merge` alike. ⛔ **Every wait in this package is paced here, and none
 # blocks in the host's own client**: `gh run watch` polls at its own default of
 # three seconds, so a watch spent twenty or more requests a minute on one run,
 # every session on the machine spending the one account's limits together
@@ -214,11 +219,19 @@ CHANGE_EVENT = "pull_request"
 # concluding is seen at most this long after it did.
 LIST_SECONDS = 30
 
-# What `settle` ends on where the host's refusal for a rate limit outlasts its
+# What a wait ends on where the host's refusal for a rate limit outlasts its
 # bound, and the key a run's watch holds its doubling wait under. ⛔ A reading of its own and
 # never `timed_out`: the runs were not waited on to the bound, the host refused
 # to be asked.
 THROTTLED = "throttled"
+
+# How long `await_merge` waits for a person, and how many failed reads in a row
+# end it. ⛔ **The bound sits under two hours**: that is the most a harness was
+# documented to allow a background command in a session nobody attends, so a
+# longer wait would be cut off there instead of saying how it ended. The count of
+# failures is this kind's own choice: no client library read for it states one.
+MERGE_SECONDS = 6600
+MERGE_FAILURES = 5
 
 # The commit's runs, each with its jobs and their steps, in one query per page
 # of suites. ⛔ **A fixed document and the only one this package sends to the
@@ -1440,6 +1453,106 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     return answer
 
 
+def _landing_reading(repo: str, number: str) -> config.Block:
+    """Where one change stands: `state` as `open`, `closed` or `merged`, with what it landed.
+
+    ⛔ **One request through `api`**, the one client call whose headers state how
+    long a refusal for a rate limit lasts. ⛔ This host says `closed` for a merged
+    change and for one closed unmerged alike, so `merged` is read beside it, and
+    a body missing either is a failed call: absent, it says nothing about which.
+    """
+    what = f"change `{number}` in `{repo}`"
+    unestablished = "whether the change is merged"
+    view = _body(_host(["api", f"repos/{repo}/pulls/{number}"]), unestablished, what)
+    state, merged = view.get("state"), view.get("merged")
+    if state not in ("open", "closed") or not isinstance(merged, bool):
+        raise port.HostUnavailable(
+            f"{what} came back without its state or without whether it merged, so "
+            f"{unestablished} is unestablished"
+        )
+    head, base = view.get("head"), view.get("base")
+    url = view.get("html_url")
+    return {
+        "state": "merged" if merged else state,
+        "head": head.get("sha") if isinstance(head, dict) else None,
+        "branch": head.get("ref") if isinstance(head, dict) else None,
+        "base": base.get("ref") if isinstance(base, dict) else None,
+        "merged_at": view.get("merged_at"),
+        "url": url if isinstance(url, str) and url.strip() else None,
+    }
+
+
+def await_merge(change: str) -> config.Block:
+    """Wait until a person merges one change on the host, or closes it, or the bound passes.
+
+    ⛔ **The wait for a merge no session makes** (§ The loop → A merge a person
+    makes on the host): one request a pass at `LIST_SECONDS`, for `MERGE_SECONDS`
+    at most. `ended` is `merged`, `closed` for one closed unmerged, `timed_out`
+    for one still open at the bound, or `throttled`; only `merged` releases
+    anything.
+
+    ⛔ **A read that failed is never one of those.** The first read failing is a
+    failed call at once, since nothing says the host can be read at all. A later
+    one is made again on the next pass, and `MERGE_FAILURES` in a row, or one
+    standing at the bound, is a failed call too.
+    """
+    number = _change(change, "await_merge")
+    repo = _repo()
+    deadline = _clock() + MERGE_SECONDS
+    backoff = throttle.Backoff()
+    asking = "landing"
+    answered = False
+    failures = 0
+    while True:
+        try:
+            reading = _landing_reading(repo, number)
+        except port.HostThrottled as refused:
+            paused = backoff.wait(asking, throttle.Throttle(refused.wait, refused.source, ""))
+            if _clock() + paused >= deadline:
+                return {
+                    "repo": repo, "change": number, "ended": THROTTLED, "wait": paused,
+                    "unanswered": (
+                        f"the host refused this wait's reads for a rate limit ({refused}), and "
+                        f"the wait owed before the next read, {paused} s, runs past this "
+                        f"operation's bound of {MERGE_SECONDS}s. ⛔ Whether the change is merged "
+                        "is unread, so it releases nothing."
+                    ),
+                }
+            _pause(paused)
+            continue
+        except port.HostUnavailable as error:
+            failures += 1
+            if not answered:
+                raise
+            if failures >= MERGE_FAILURES or _clock() >= deadline:
+                raise port.HostUnavailable(
+                    f"the wait for change `{number}` to be merged ended on {failures} failed "
+                    f"read(s) in a row, so whether it is merged is unestablished: {error}"
+                ) from None
+            _pause(LIST_SECONDS)
+            continue
+        answered = True
+        failures = 0
+        backoff.clear(asking)
+        ended = str(reading.pop("state"))
+        if ended != "open":
+            answer: config.Block = {"repo": repo, "change": number, "ended": ended, **reading}
+            if ended == "closed":
+                answer["unanswered"] = (
+                    "the change was closed without being merged, so it releases nothing."
+                )
+            return answer
+        if _clock() >= deadline:
+            return {
+                "repo": repo, "change": number, "ended": "timed_out", **reading,
+                "unanswered": (
+                    f"the wait ran out after {MERGE_SECONDS}s with the change still open, so it "
+                    "releases nothing."
+                ),
+            }
+        _pause(LIST_SECONDS)
+
+
 def log(run: str, lines: int = LOG_LINES) -> config.Block:
     """What one run printed, as a tail with both counts beside it.
 
@@ -1882,6 +1995,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
         "runs_for_ref": runs_for_ref,
         "conclusion": conclusion,
         "settle": settle,
+        "await_merge": await_merge,
         "log": log,
         "dispatch": dispatch,
         "rerun": rerun,

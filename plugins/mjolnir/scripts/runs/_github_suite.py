@@ -137,7 +137,9 @@ class _Host:
         for key, answer in self.answers.items():
             if key in shown:
                 if isinstance(answer, _Sequence):
-                    return answer.next()
+                    answer = answer.next()
+                if isinstance(answer, Exception):
+                    raise answer
                 return answer
         if parse:
             # ⛔ A fake that refuses an unexpected call rather than answering one.
@@ -519,6 +521,44 @@ def _settling(
     answers.update(_view("MERGEABLE", "CLEAN") if view is None else {VIEW: view})
     answers.update(over or {})
     return dict(sorted(answers.items(), key=_longest_first))
+
+
+def _pull(state: str, merged: bool) -> config.Block:
+    """A change as the host's single-change endpoint answers one."""
+    return {
+        "state": state,
+        "merged": merged,
+        "merged_at": "2026-03-04T10:00:00Z" if merged else None,
+        "head": {"sha": A_COMMIT, "ref": "feature/9-x"},
+        "base": {"ref": "main"},
+        "html_url": A_CHANGE_URL,
+    }
+
+
+PERSON_HEADING = "#### A merge a person makes on the host"
+
+
+def _merge_budget() -> tuple[str, str, str]:
+    """The figures the surface's budget row has to state, composed from what this kind keeps."""
+    interval, bound = implementation.LIST_SECONDS, implementation.MERGE_SECONDS
+    return (
+        f"one every {interval} seconds for at most {bound} seconds",
+        f"at most {60 // interval} requests in any 60 seconds",
+        f"{bound // interval + 1} in one wait",
+    )
+
+
+def _states_the_budget(surface_text: str) -> bool:
+    """Whether the surface's row for `await_merge` states every one of those figures."""
+    row = next((line for line in surface_text.splitlines()
+                if line.startswith("| one wait for a merge, `await_merge`")), "")
+    return all(figure in row for figure in _merge_budget())
+
+
+def _names_the_wait(surface_text: str) -> bool:
+    """Whether the subsection on a merge a person makes on the host names the operation."""
+    _before, found, after = surface_text.partition(PERSON_HEADING + "\n")
+    return bool(found) and "`await_merge`" in after.partition("\n#### ")[0]
 
 
 def _invoking(on: port.Port, operation: str, *args: object) -> Callable[[], object]:
@@ -2155,6 +2195,157 @@ def self_test() -> int:
             and run_read in events[first_pause + 1] and clock.paused == [60]
             and concluded_answer.get("reading") == host_checks.FAILED,
             f"answered {concluded_answer!r}, events {events!r}",
+        )
+
+        # --- the wait for a merge a person makes ------------------------------
+
+        pull = f"pulls/{A_CHANGE}"
+
+        def awaiting(*reads: object, change: str = A_CHANGE) -> tuple[_Host, port.Outcome]:
+            clock.now, clock.paused = 0.0, []
+            awaited = _Host({pull: _Sequence(*reads)})
+            return awaited, _port(awaited).invoke("await_merge", change)
+
+        interval = implementation.LIST_SECONDS
+        opened, landed_view = _pull("open", False), _pull("closed", True)
+        no_answer = port.HostUnavailable("the host said no")
+
+        awaited, outcome = awaiting(opened, opened, landed_view)
+        landed = answer(outcome)
+        check(
+            "a change merged on the third read ends `merged`, paced between the reads",
+            landed.get("ended") == "merged" and len(awaited.asked) == 3
+            and clock.paused == [interval, interval],
+            f"answered {outcome!r}, paused {clock.paused!r}",
+        )
+        check(
+            "and carries the head, the branch, the base and the address as the host states them",
+            (landed.get("head"), landed.get("branch"), landed.get("base"), landed.get("url"))
+            == (A_COMMIT, "feature/9-x", "main", A_CHANGE_URL),
+            f"answered {landed!r}",
+        )
+        check(
+            "the wait writes nothing, and never asks for the host client's own watch",
+            not awaited.writing and not any("watch" in shown for shown in awaited.asked),
+            f"asked {awaited.asked!r}",
+        )
+        awaited, outcome = awaiting(landed_view)
+        check(
+            "a change already merged is answered by one read and no pause",
+            answer(outcome).get("ended") == "merged" and len(awaited.asked) == 1
+            and not clock.paused,
+            f"answered {outcome!r}",
+        )
+        awaited, outcome = awaiting(opened, _pull("closed", False))
+        check(
+            "a change closed unmerged ends `closed`, never `merged`",
+            answer(outcome).get("ended") == "closed" and "unanswered" in answer(outcome),
+            f"answered {outcome!r}",
+        )
+        # ⚠️ Closed after four hundred reads, so a wait with its bound gone ends
+        # and reddens rather than never coming back.
+        awaited, outcome = awaiting(*[opened] * 400, _pull("closed", False))
+        check(
+            "a change nobody merges ends `timed_out` at the bound, never a failed call",
+            answer(outcome).get("ended") == "timed_out"
+            and sum(clock.paused) == implementation.MERGE_SECONDS,
+            f"answered {outcome!r}, paused {sum(clock.paused)}",
+        )
+        check(
+            "and stays inside the request budget: a read a pass, every pass at the interval",
+            len(awaited.asked) == len(clock.paused) + 1
+            == implementation.MERGE_SECONDS // interval + 1
+            and set(clock.paused) == {interval},
+            f"asked {len(awaited.asked)} times",
+        )
+
+        awaited, outcome = awaiting(no_answer)
+        check(
+            "a first read that fails is a failed call at once",
+            outcome.failed and len(awaited.asked) == 1 and not clock.paused, str(outcome),
+        )
+        awaited, outcome = awaiting(opened, no_answer, no_answer, no_answer, no_answer, landed_view)
+        check(
+            "four failed reads in a row are read past, and the merge after them is seen",
+            answer(outcome).get("ended") == "merged", str(outcome),
+        )
+        awaited, outcome = awaiting(opened, no_answer, opened, *[no_answer] * 4, landed_view)
+        check(
+            "a read that answers starts the count of failures over",
+            answer(outcome).get("ended") == "merged", str(outcome),
+        )
+        awaited, outcome = awaiting(opened, *[no_answer] * 5, landed_view)
+        check(
+            "the fifth in a row is a failed call, never `timed_out` and never `merged`",
+            outcome.failed and len(awaited.asked) == 6, str(outcome),
+        )
+        awaited, outcome = awaiting(
+            *[opened] * (implementation.MERGE_SECONDS // interval), no_answer)
+        check(
+            "a read failing at the bound is a failed call there, never the change reported open",
+            outcome.failed and len(awaited.asked) == implementation.MERGE_SECONDS // interval + 1
+            and sum(clock.paused) == implementation.MERGE_SECONDS,
+            f"answered {outcome!r}, asked {len(awaited.asked)} times",
+        )
+        for label, shape in (
+            ("no merged flag", {"state": "closed"}),
+            ("no state", {"merged": False}),
+        ):
+            _waiting, outcome = awaiting(shape)
+            check(f"a change answered with {label} is a failed call", outcome.failed, str(outcome))
+        for given in ("", A_BRANCH, "0"):
+            check(
+                f"a wait for {given!r} to be merged is refused, naming the operation",
+                refused(_invoking(_port(_Host()), "await_merge", given))
+                == f"{operations}.await_merge",
+            )
+
+        def limiting(*printed: _Printed | None) -> port.Outcome:
+            clock.now, clock.paused = 0.0, []
+            limited_port = _port(_Host())
+            implementation.TRANSPORT = _through(
+                _Client({pull: list(printed)}, []), _Host({pull: landed_view}))
+            return limited_port.invoke("await_merge", A_CHANGE)
+
+        limit = _Printed(1, "", PRIMARY_LIMIT)
+        outcome = limiting(limit, limit, None)
+        check(
+            "a refusal for a rate limit is waited out inside the bound, then the merge is read",
+            answer(outcome).get("ended") == "merged" and clock.paused == [60, 120],
+            f"answered {outcome!r}, paused {clock.paused!r}",
+        )
+        outcome = limiting(limit)
+        check(
+            "a throttle standing at the bound ends `throttled`, never `timed_out`",
+            answer(outcome).get("ended") == "throttled"
+            and sum(clock.paused) < implementation.MERGE_SECONDS,
+            f"answered {outcome!r}",
+        )
+
+        # --- what the surface states about that wait ---------------------------
+
+        surface_text = config.read_surface()
+        budget = _merge_budget()
+        check(
+            "the surface states the wait's interval, bound and reads as this kind keeps them",
+            _states_the_budget(surface_text), f"wanted {budget!r}",
+        )
+        for figure in budget:
+            check(
+                f"and reddens where {figure!r} is stated otherwise",
+                not _states_the_budget(surface_text.replace(figure, "another figure")),
+            )
+        check(
+            "the merge a person makes on the host is waited for through this operation",
+            _names_the_wait(surface_text),
+        )
+        check(
+            "and reddens where that subsection stops naming it",
+            not _names_the_wait(surface_text.replace("`await_merge`", "`something`")),
+        )
+        check(
+            "and where the subsection itself is gone",
+            not _names_the_wait(surface_text.replace(PERSON_HEADING, "#### Something else")),
         )
     finally:
         implementation.TRANSPORT = was

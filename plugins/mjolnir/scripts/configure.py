@@ -1239,7 +1239,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "hook reads how full a window is, so sessions grow until the harness compacts them "
         "and nobody is told to save first. A figure at or above the size the harness compacts "
         "at is never crossed, so a project whose models have a smaller window than the "
-        "suggestion fits answers below that size. A project that wants no threshold answers "
+        "suggestion fits answers below that size. The session saves and goes on working, so each "
+        "person sets how soon after it the window is compacted with the harness's own "
+        "`/autocompact`, at a size above this one. A project that wants no threshold answers "
         "`context.window.absent_reason` with why, in place of this key (§ 11).",
     ),
 
@@ -2364,9 +2366,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "`auto_when_proven` merges without asking a change whose criteria the gate and "
         "the critics have read passing, where it falls inside a tier you state, and asks "
         "for anything a tier does not hold (§ 49). `person_on_host` leaves every merge to "
-        "you on the code host: the session stops at the merge, and once the host reports "
-        "it merged the tree is released and the shared checkout fast-forwarded (§ The "
-        "loop → A merge a person makes on the host).",
+        "you on the code host: the session waits for your merge up to a stated bound, and "
+        "once the host reports it merged the tree is released and the shared checkout "
+        "fast-forwarded (§ The loop → A merge a person makes on the host).",
     ),
     "merge.tiers.name": ask(
         "What is each tier of changes that may merge without the ask called? The name "

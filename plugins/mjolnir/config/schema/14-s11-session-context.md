@@ -184,9 +184,15 @@ a usage that is no count is said as **unread**, once per session, and never as a
 ⛔ **Past the threshold, the session and the person are told once per crossing**: the session that
 a save is owed now, at the compaction boundary
 ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)),
-and the person to run `/compact` or open a new session, which no hook can do itself. A reading back
-under the threshold — after a compaction — clears the crossing, so the next one is told again. It
-answers into the session and blocks nothing.
+and the person that the session saves and goes on. A reading back under the threshold — after a
+compaction — clears the crossing, so the next one is told again. It answers into the session and
+blocks nothing.
+
+⛔ **The crossing never ends a turn.** Once the save is taken the session goes on with the work in
+hand in the same turn, and the person is handed nothing to run. The harness compacts the window by
+itself and the turn goes on after it, while a turn that ended waits for the person, whatever the
+harness does to the idle window meanwhile
+([the measurement](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)).
 
 This reverses the window half of ruling 79, which kept the window unbudgeted because no hook could
 read it as it filled; every assistant record carries its usage, and every hook is handed the

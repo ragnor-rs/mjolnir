@@ -354,7 +354,10 @@ Register, and the language, are
 - which port fallback was taken, where one was;
 - anything that could not be established, named rather than omitted
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish));
-- what happens next: this role hands to nobody and enters nothing. The artifact is the only durable
+- what happens next: this role hands to nobody and enters nothing. ⛔ A save the window's threshold
+  prompted ends no turn: the work it interrupted goes on at once, by
+  [`§ 11`](../../config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills),
+  and no reply is written for the save. The artifact is the only durable
   thing this pass leaves, read by a later pass of whatever role holds the work. Where the item is
   still open, say what carries it on: the published claim
   ([`§ 10`](../../config/schema/13-s10-branch-model.md#the-claim-on-a-work-item)), not this reply or the window;

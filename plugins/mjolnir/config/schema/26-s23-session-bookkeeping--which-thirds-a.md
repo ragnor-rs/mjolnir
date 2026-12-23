@@ -76,7 +76,8 @@ license different next steps.
 Two things meet the compaction boundary, and neither is the role. The first is the warning before
 it: past a project's `context.window.save_at`, a hook tells the session that the save is owed now
 ([§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)), so a session
-that acts on it takes the save before the harness compacts. The second is the event that fires
+that acts on it takes the save before the harness compacts, and goes on with its work in the same
+turn. The second is the event that fires
 before a compaction, `PreCompact`, measured firing on 2026-12-20 under Claude Code 2.1.326 for a
 manual and an auto compaction
 ([§ 7](10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)). It runs a
