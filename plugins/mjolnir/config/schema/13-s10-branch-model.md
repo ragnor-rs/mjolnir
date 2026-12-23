@@ -11,6 +11,10 @@ branch_model:
   resource_up: "<the command that prints what a tree started and is still up>"   # may be left unwritten; read only under worktree
   resources_running: "<the command that lists every running resource with its tree>"   # may be left unwritten; read only under worktree
   resource_stop: "<the command that stops a resource whose tree is gone>"   # may be left unwritten; refused without resources_running
+  resource_left: "<the command that prints what a tree's stopped stack left on the machine>"   # may be left unwritten; read only under worktree
+  resource_remove: "<the command that removes one of those>"   # may be left unwritten; refused without resource_left and resource_up
+  resource_kept:                             # may be left unwritten; refused without resource_left
+    - { matches: "<an expression found in a printed line>", why: "<why this project keeps it>" }
   prune_on_merge: false                      # may be left unwritten; read only under worktree
   prune_on_open: remove | list               # may be left unwritten (remove); read only under worktree
   regenerable: ["<an ignored path a rebuild writes again>"]   # required_when: branch_model.kind = worktree
@@ -51,7 +55,9 @@ a removal happens where no role is reading steps. What runs it, and when, is
 answers whether anything a tree started [is still up](#the-resource-a-tree-started-and-the-removal-it-holds).
 **`resources_running` is the same reading turned round**: it starts from the resources, so it finds
 one whose tree is [already gone](#a-resource-whose-tree-is-gone), and `resource_stop` is the one
-step taken on what it finds.
+step taken on what it finds. **`resource_left` reads what the stack leaves once it is stopped**, its
+volumes and its images among it, and [what becomes of each](#what-a-stopped-stack-leaves) is
+`resource_remove`'s and `resource_kept`'s to state.
 
 **`mechanics` is steps and never a location, and `tree_dir` is the location.** A path is not a
 step: a project with nothing to install and nothing to tear down still has to say where its trees
@@ -1041,9 +1047,10 @@ claim whole. A project stating none has none run.
   machine tells the two apart. The override a release takes for an occupied tree reaches the
   teardown; the sweep has none.
 
-**The release reads the key itself**, and `resource_up` with it, from the configuration at the
+**The release reads the key itself**, and `resource_up` and the keys on
+[what a stack leaves](#what-a-stopped-stack-leaves) with it, from the configuration at the
 skills root; no caller passes it. A configuration that does not resolve refuses the release, since
-whether it states either is unknown; one that is absent, or that states no code root in
+whether it states any of them is unknown; one that is absent, or that states no code root in
 this repository, is named in what the release reports.
 
 ### The resource a tree started, and the removal it holds
@@ -1068,6 +1075,62 @@ it keeps keeps its claim whole. A project stating none has none asked.
   made to answer.
 - **The sweep asks inside its own bound.** With less than a second of it left the check is not
   asked, which is the unanswered row.
+
+### What a stopped stack leaves
+
+**Where `resource_left` is stated, the release and the sweep each ask it before removing a tree**,
+after the resource check above and before the published ref goes, so it reads a stack nothing of
+which is running. It prints one line for each thing the tree's stack left on the machine: a volume,
+an image, a database. A project stating none has none asked, and its removal is unchanged.
+
+Each line takes the first row that holds:
+
+| the line | what the removal does |
+|---|---|
+| matches an entry of `resource_kept` | leaves it, and says the entry's `why` |
+| is one the person chose to keep, recorded for this tree | leaves it, and says the person's words |
+| and no `resource_remove` is stated | leaves it, and says that nothing stated removes it |
+| is printed for the main checkout or another registered tree too | leaves it, and names that tree |
+| and the command went unanswered for one of those trees | leaves it, and says whose it is could not be read |
+| none of the above | removes it with `resource_remove` |
+
+- ⛔ **Comparing the trees is what protects another tree's data.** A line two trees print belongs to
+  both, so a command that ignores the tree it is asked about has every line kept and removes
+  nothing. An attempt's tree is the claim's own and is not asked. ⚠️ Another clone's trees are not
+  registered here and are not asked either, so the command has to print what is this tree's alone.
+- **Both commands are run as the teardown above is**: `MJOLNIR_TREE`, at the main checkout. The
+  removal is also told the line, as printed, in `MJOLNIR_RESOURCE`.
+- **The listing asked again is the verdict on a removal, never the exit.** A thing already gone
+  counts as removed. One still printed keeps the tree and its claim, and the report says how the
+  command ended, so `resource_remove` has to be repeatable.
+- **An unanswered listing for the tree itself keeps the tree and its claim**, by the bounds and the
+  rows of the resource check above, and so does a sweep whose time runs out part way. No override
+  skips either.
+- **`resource_kept` is the project's choice**: a list of `matches`, a regular expression searched
+  for in the line, and `why`. A bare name would match one tree's and no other's, the name of what a
+  tree leaves usually carrying the tree's.
+- **The person's choice is recorded before the release**, by
+  `claim.py keep --repo-root <code-root> --tree <tree> --resource <the line> --why <their words>`.
+  It lives in the tree's own metadata, so it goes with the tree and binds no later one. A record
+  that cannot be read keeps the tree. A line the listing does not print yet, the stack still
+  running, is recorded and said so. Where the release does not find it either, it removes nothing
+  this table's last row would have, since any of those lines may be the one meant.
+- **`resource_remove` is refused without `resource_up`**: removing the data of a stack that may
+  still be running is not a cleanup. Each of the three is read only under `kind: worktree`.
+- **What became of each line is said**: in the release's report, and in the sweep's on the event
+  that opens a session. A release that stops after a removal ran names it in its refusal.
+
+```yaml
+branch_model:
+  resource_left: "<the command that prints what a tree's stopped stack left>"
+  resource_remove: "<the command that removes one of them>"
+  resource_kept:
+    - { matches: "<an expression found in the printed line>", why: "<why this project keeps it>" }
+```
+
+What a role does where the key is unstated is
+[§ Nothing is deferred](03-the-loop.md#nothing-is-deferred)'s: the leftovers of the item's own stack
+are the session's to clear, never the person's.
 
 ### A resource whose tree is gone
 
@@ -1363,7 +1426,8 @@ command for a resource whose tree is gone, which is named with what a removing s
 it. The resource check the release asks is read, since it writes nothing, and a tree it would keep
 is kept in the list. Where a teardown runs first, that check reads what the teardown left, so a list
 that runs no teardown cannot read it: the tree is listed with that proviso stated, and never listed
-as certain.
+as certain. What a stopped stack left is under the same proviso; where no teardown is stated it is
+read and named, and never removed.
 
 ```yaml
 branch_model:

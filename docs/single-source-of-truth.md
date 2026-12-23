@@ -1107,6 +1107,7 @@ with no remote claims locally and says so.
 | 17 | The **window in front of the orphaned reading**, held on both sides of its bound and on the half it declines on — planted by setting the bound to zero, which is the carrier as the defect was measured on it | two clones, with both instants stated | computed |
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
 | 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
+| 20 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
 
 Check 0 is run once per arm. Two sessions claiming one item push the **same** integration tip, so
 git declines to send the push at all — exit zero, no update attempted, the lease requiring the ref
@@ -1294,6 +1295,7 @@ calls it on the event that opens a session.
 | 29 | A stated teardown runs before the removal and is told the tree; one that failed, outlasted what is left of the bound or had too little left to start keeps the tree and reaches the person; a kept tree is never torn down | one landed tree, the clock stated | computed |
 | 30 | A landed tree whose resource check names something is kept and the name reported; one whose check failed, or that the bound left no time for, is kept and reported unanswered; one whose check names nothing is removed; the event hands the sweep the configured check | one landed tree, its check answered each way, and the arguments captured at the boundary | computed |
 | 31 | An entry under the tree directory that is no registered tree and holds no file is removed, an empty tree of directories and one of symlinks alike; one holding a file is kept and the file named; a registered tree, a symlink to one and an entry registered between the reading and the removal are untouched; a list-only run lists and removes nothing; an unreadable directory is unread and an absent one is silent — [schema § 10 → A directory under `tree_dir` that is no longer a tree](../plugins/mjolnir/config/schema/13-s10-branch-model.md#a-directory-under-tree_dir-that-is-no-longer-a-tree) | a tree's recreated shell beside a file, a stray file, symlinks and a live tree | computed |
+| 32 | What a landed tree's stack left is removed with the tree and told to the person, or kept and told with the reason; a sweep out of time removes neither; a list-only run names it and removes nothing, and says it is not established where a teardown runs first | one landed tree, a file standing for what is left | computed |
 
 Check 16 holds, for the reason § 10 gives about a carrier the harness kills, that the timeout
 covers the budget **plus** what one tree is allowed to cost.
@@ -1575,6 +1577,32 @@ forms added for it were swept over the turn-final reply of every turn in every l
 Over 3383 replies, 322 were red before and 387 after, and no reply red before turned green.
 `Remaining` and `Outstanding` were swept as headings and not added: 2 hits, a report of fixes and a
 backlog table, and none.
+
+### The two forms about what a stack left, measured 2026-12-23
+
+A landing reply told the person to delete a stack's volume if they did not want it, and a later one
+asked whether to (#894). Two forms were added, and counted before they shipped over the last reply
+of every turn in every session store of the harness on this machine: 931 transcripts, 3707 replies.
+Each form is read in a landing alone, so it was counted twice: as shipped, where the reply itself
+says something landed, and as though every session's item had landed, which is the most the second
+route to a landing could add.
+
+| form | reply says it landed | every item taken as landed | reading |
+|---|---|---|---|
+| a removal verb beside *if you don't want it*, first wording | 0 | 4 | all 4 wrong: a draft, a line of a document, an unused import |
+| *should I* or *want me to* before a removal verb, first wording | 1 | 5 | 1 right, a landed item's own temporary folders; 4 wrong, each about something no stack left |
+| the first, once the line must name what a stack leaves | 0 | 1 | wrong: *old stack* in a document's line, in a session no landing was read for |
+| the second, the same | 0 | 0 | – |
+
+Eight of nine were wrong where every item counts as landed, so both were narrowed to a line naming a
+volume, an image, a container, a network, a stack, a database, a cache or a dump. The one right
+match is given up by it. The review then changed what reads as a landing, as the thing removed and
+as a choice to keep it, and a recount over 938 transcripts and 3738 replies gave the last two rows
+again. Neither wording of #894 is among the stored replies, so what holds them is
+the suite, which plants both.
+
+What the two do not hold: a leftover named in none of those words, or in the line before; and
+whether what a reply reports removed is gone, which the release reads back and the reply does not.
 
 ### What each arm handed back, and whether it was right
 

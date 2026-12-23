@@ -101,10 +101,11 @@ CITATION = "schema § Nothing is deferred"
 # ⚠️ `DEFERRALS` is a closed list, and it is the *quoting* weakness this
 # repository rules out elsewhere -- safe only because what it sweeps is the
 # string authored above rather than arbitrary text.
-_ASK_TAIL = ("— or ask the one question that blocks it, with its options and what each costs. ⛔ "
-             "The reply just sent is not rewritten and no span is replaced: the sentence that "
-             "named the work stands, and what comes back is what the work did. Where the finding "
-             "is wrong, one sentence naming why nothing is parked is the whole answer.")
+_KEPT_TEXT = ("⛔ The reply just sent is not rewritten and no span is replaced: the sentence that "
+              "named the work stands, and what comes back is what the work did. Where the finding "
+              "is wrong, one sentence naming why nothing is parked is the whole answer.")
+_ASK_TAIL = ("— or ask the one question that blocks it, with its options and what each costs. "
+             + _KEPT_TEXT)
 ASK = "Do the work in this turn, under the current branch, pull request and item " + _ASK_TAIL
 # ⛔ The route where the session has neither held nor landed an item (issue 736): there is no current
 # branch, pull request or item to put the work under, and the cheapest reading of the held-item
@@ -126,6 +127,17 @@ ASK_LANDED = ("Item {item} landed ({why}) and this work was found under it, so t
               "acceptance condition does not state it already, release its old claim if one still "
               "stands, take item {item} again by its number through the starting role, and do the "
               "work in the tree the start cuts " + _ASK_TAIL)
+# ⛔ What a landed item's stack left on the machine is cleaned up by the session that stood it up
+# (issue 894), and none of the routes above fits it: the item is delivered, so nothing is reopened,
+# and nothing is filed. ⛔ It names one stack and no other: a sentence asking for a cleanup without
+# saying whose would be a licence to delete another tree's data.
+ASK_LEFTOVER = ("In this turn, remove what this item's own stack left and nothing else: by the "
+                "project's `branch_model.resource_remove` where it states one, or by the command "
+                "that names each thing this stack alone made. Nothing another tree, the main "
+                "checkout or another project uses is touched. What the project or the person chose "
+                "to keep, and what cannot be told to be this stack's, stays, and the reply names "
+                "it with that reason. Nothing is reopened and nothing is filed for it, and the "
+                "person is neither asked to delete it nor told to. " + _KEPT_TEXT)
 DEFERRALS = ("the next reply", "a later reply", "written knowing", "next time")
 
 # The carrier that calls this script, and the event it registers for. Grammar:
@@ -209,6 +221,11 @@ CARRIER_EVENT = "Stop"
 # ⛔ **Each form is one named group, and every other group in the pattern is non-capturing**, so
 # the group a match closed on is the form's name. That name is what the hand-back log keeps in place
 # of the reply (`stop_log.REASONS`), and `--self-test` holds the two lists to each other.
+# The words of the two leftover forms at the end of the pattern, in both apostrophes.
+_REMOVES = r"(?:delete|remove|prune|clean(?: (?:it|them|that|this))?(?: up)?|drop|purge|discard|wipe)"
+_UNWANTED = (r"if you (?:(?:do not|don['’]?t) (?:want|need|use)|no longer (?:want|need|use)|"
+             r"have no (?:use|need) for)")
+_WITHIN = r"(?:[^.\n]|\.(?=\S))"
 PARKED = re.compile(
     # `open items`: one asserted to stand. ⚠️ Not the count a gate reads, which
     # is the rule's own mechanism, and not a *section* of them — that form is
@@ -318,10 +335,49 @@ PARKED = re.compile(
     # absence this rule asks for rather than a parking. The convention the rule
     # names is an all-capitals source marker, so the casing is the grammar: a
     # local flag turns the enclosing `re.I` off for this alternative alone.
-    r"|(?P<source_marker>\b(?-i:TODO)\b)",
+    r"|(?P<source_marker>\b(?-i:TODO)\b)"
+    # ⛔ What a landed item's stack left, put to the person (issue 894): told to remove it where they
+    # do not want it, or asked whether to. Read by `hands_over` in a landing alone -- a question
+    # about deleting something in the middle of other work is the person's to answer.
+    r"|(?P<leftover_handed>\b" + _REMOVES + r"\b" + _WITHIN + r"{0,80}?\b" + _UNWANTED + r"\b"
+    r"|\b" + _UNWANTED + r"\b" + _WITHIN + r"{0,80}?\b" + _REMOVES + r"\b)"
+    r"|(?P<leftover_asked>\b(?:should I|shall I|(?:do|would) you (?:want|like) me to|want me to)\b"
+    r"[^.?\n]{0,30}?\b" + _REMOVES + r"\b(?:[^.?\n]|\.(?=\S)){0,120}?\?)",
     re.I,
 )
 PARKED_FLOOR = 1
+# The forms about what a stack left, reported as a finding of their own: what they ask for differs.
+LEFTOVER_FORMS = frozenset({"leftover_handed", "leftover_asked"})
+LEFTOVER = "Leftover"
+# ⛔ A landing, said by the reply. ⚠️ One denied or still ahead is not, by a word before it in its
+# own clause: *not merged yet*, *once it is merged*, *when the change has landed*.
+LANDING = re.compile(
+    r"(?:^|[.,;:!?])(?:(?!\b(?:not|never|once|when|after|until|till|before|if|be)\b|n['’]t\b)"
+    r"[^.,;:!?])*?\b(?:landed|merged|released)\b(?! (?:main|the base)\b)", re.I)
+# What a stack leaves, as the words a reply names it by.
+_LEFT_NOUN = (r"(?:volumes?|images?|containers?|networks?|stacks?|databases?|caches?|dumps?)")
+# What the surface reserves to the person or to a role's own act, never a stack's leftover: a
+# question about removing one is a fair question, landing or not. ⛔ An owner is not the object:
+# *the item's volume* and *the release images* are the volume and the images.
+_RESERVED_NOUN = (
+    r"(?:branch(?:es)?|(?:work)?trees?|checkouts?|claims?|tags?|releases?|issues?|items?|labels?|"
+    r"changes?|PRs?|pull requests?|comments?|milestones?|refs?)\b(?!['’]s\b| " + _LEFT_NOUN + r"\b)")
+# The first of the two a removal names is what it removes: *the volume the tree left* is a volume,
+# and *the branch that builds the image* is a branch.
+REMOVED = re.compile(r"\b(?:(?P<left>" + _LEFT_NOUN + r"\b)|(?P<reserved>" + _RESERVED_NOUN + r"))",
+                     re.I)
+# ⛔ What a stack leaves, named on the line. Without it the forms answer any deletion put to a
+# person after a landing: over the stored replies that was eight of nine matches.
+STACK_LEFT = re.compile(r"\b" + _LEFT_NOUN + r"\b", re.I)
+# The choice § 10 lets a leftover stay on, said on the line: the project's stated one, or the
+# person's own. ⛔ A teardown that keeps volumes is no such choice, and neither is a thing *kept on
+# this machine* nor *if you don't want to keep it*: each is how a leftover gets handed over.
+KEPT_BY_CHOICE = re.compile(
+    r"\bresource_kept\b|\b(?:project|configuration) (?:itself )?(?:keeps|chose)\b"
+    r"|\b(?:project|configuration) states (?:that )?(?:it|they|(?:this|the) [\w-]+) "
+    r"(?:is|are|stays?) kept\b"
+    r"|\bproject['’]s (?:own |stated )*choice\b"
+    r"|\b(?:you|person) (?:chose|asked|said)(?: me)? to keep\b", re.I)
 
 # ⛔ **Three senses carved out by measurement rather than by argument**, over
 # 2,713 assistant messages in this project's own transcripts that carried text
@@ -527,8 +583,15 @@ POSTPONED = re.compile(
 HANDED_OVER_REACH = 200
 
 
-def hands_over(form: str, read: str, match: re.Match[str]) -> bool:
-    """Whether a narrowed form hands work over where it stands; True for every form not narrowed."""
+def hands_over(form: str, read: str, match: re.Match[str], landing: bool = False) -> bool:
+    """Whether a narrowed form hands work over where it stands; True for every form not narrowed.
+
+    `landing` is whether the reply is one about a landed item, which the leftover forms need.
+    """
+    if form in LEFTOVER_FORMS:
+        named = REMOVED.search(match.group(0))
+        return (landing and STACK_LEFT.search(read) is not None
+                and not (named and named.group("reserved")) and not KEPT_BY_CHOICE.search(read))
     start, after = match.start(), read[match.end():]
     label = bool(LABEL_AFTER.match(after) and LABEL_BEFORE.search(read[:start]))
     before = read[max(0, start - HANDED_OVER_REACH):start]
@@ -745,15 +808,18 @@ def _blanked(match: re.Match[str]) -> str:
     return " " * len(span)
 
 
-def parked_forms(reply: str,
-                 position_line: re.Pattern[str] = POSITION_LINE) -> list[tuple[str, str]]:
+def parked_forms(reply: str, position_line: re.Pattern[str] = POSITION_LINE,
+                 landed: bool = False) -> list[tuple[str, str]]:
     """Every span of `reply` that parks work, each with the name of the form that matched it.
+
+    `landed` is whether the session's item has landed; the reply saying so itself answers it too.
 
     ⚠️ A table cell is swept like prose. The forms this arm reads are sentences a
     writer puts in a cell as readily as in a paragraph -- a `verdict` column
     saying *next steps* parks exactly what a sentence would.
     """
     lines = prose(reply)
+    landing = landed or any(LANDING.search(line) for line in lines)
     found: list[tuple[str, str]] = []
     for index, line in enumerate(lines):
         # ⚠️ Blanked to the same length, so a reported span still lines up with
@@ -776,7 +842,7 @@ def parked_forms(reply: str,
                 continue
             if CONDITIONAL.match(match.group(0)) and ASKING_ROW.match(read):
                 continue
-            if not hands_over(form, read, match):
+            if not hands_over(form, read, match, landing):
                 # Read on from inside it, so a second form the span covers is still read.
                 at = match.start() + 1
                 continue
@@ -803,7 +869,7 @@ def parked_forms(reply: str,
     return found
 
 
-def check_nothing_is_parked(reply: str) -> list[str]:
+def check_nothing_is_parked(reply: str, landed: bool = False) -> list[str]:
     """Work the reply names and the turn does not do.
 
     ⛔ The one check here whose rule is not § 8's. It holds this artifact to the
@@ -812,7 +878,8 @@ def check_nothing_is_parked(reply: str) -> list[str]:
     noticing at the time of writing -- which is the mechanism § 8 says is being
     replaced for every other row of its table.
     """
-    found = [span for _, span in parked_forms(reply)]
+    found = [span for form, span in parked_forms(reply, landed=landed)
+             if form not in LEFTOVER_FORMS]
     if len(found) < PARKED_FLOOR:
         return []
     # ⚠️ Bounded like the compression arm, and for the same reason: three spans
@@ -828,14 +895,27 @@ def check_nothing_is_parked(reply: str) -> list[str]:
     ]
 
 
-# The one thing held here, and the rule it holds. ⛔ **One arm, and no table of
+def check_no_leftover_is_handed(reply: str, landed: bool = False) -> list[str]:
+    """What a landed item's stack left on the machine, put to the person instead of removed."""
+    found = [span for form, span in parked_forms(reply, landed=landed) if form in LEFTOVER_FORMS]
+    if not found:
+        return []
+    return [
+        f"{LEFTOVER}: the reply hands the person the cleanup of what the item's stack left "
+        f"({CITATION}) — " + "; ".join(repr(span) for span in found[:3])
+        + ". It is removed in this turn, or named with why it stays."
+    ]
+
+
+# What is held here, and the rule it holds. ⛔ **One arm over one rule, and no table of
 # properties read out of the surface.** While five style arms stood beside this
 # one, the surface's own property table was read at run time so that a row added
 # there reddened until somebody held it or said why not. With nothing but this
 # arm left, that accounting had nothing to account for: the row this holds is the
 # only one any check reads, and the rest of that table is a rule a session loads.
-HELD: list[tuple[str, Callable[[str], list[str]]]] = [
+HELD: list[tuple[str, Callable[[str, bool], list[str]]]] = [
     ("nothing is parked", check_nothing_is_parked),
+    ("no leftover is handed over", check_no_leftover_is_handed),
 ]
 
 
@@ -894,11 +974,29 @@ def _log(payload: Mapping[str, object], arms: Mapping[str, Sequence[str]], answe
 def _forms(payload: Mapping[str, object]) -> list[str]:
     """The name of every form the reply was found on, each once: what the log keeps of a finding."""
     reply = _text(payload.get("last_assistant_message"))
-    return list(dict.fromkeys((form for form, _ in parked_forms(reply)), True))
+    landed = payload.get(LANDED_KEY) is True
+    return list(dict.fromkeys((form for form, _ in parked_forms(reply, landed=landed)), True))
 
 
-def findings(reply: str) -> list[str]:
-    """Every finding against one reply.
+# What `answer` adds to the payload it hands on: whether the session's item was read as landed.
+LANDED_KEY = "mjolnir_item_landed"
+
+
+def over_a_landed_item(reply: str, payload: Mapping[str, object], deadline: float) -> bool:
+    """Whether the leftover forms are read because the session's item has landed.
+
+    ⚠️ Where the session stands is read only for a reply those forms would match and that says
+    nothing of a landing itself: no other reply costs a read of the branch or the host.
+    """
+    if not check_no_leftover_is_handed(reply, True) or check_no_leftover_is_handed(reply):
+        return False
+    cwd = payload.get("cwd")
+    return held_item(cwd if isinstance(cwd, str) else None, deadline=deadline,
+                     session=_text(payload.get("session_id"))).get("landed") is True
+
+
+def findings(reply: str, landed: bool = False) -> list[str]:
+    """Every finding against one reply; `landed` is whether the session's item has landed.
 
     ⚠️ One list and not two. While five style arms stood beside this one the
     answer sorted findings into what hands the turn back and what only reaches
@@ -908,7 +1006,7 @@ def findings(reply: str) -> list[str]:
     """
     out: list[str] = []
     for _, test in HELD:
-        out.extend(test(reply))
+        out.extend(test(reply, landed))
     return out
 
 
@@ -1633,7 +1731,10 @@ def answer(payload: Mapping[str, object]) -> Answer:
     goal = goal_reading(where or ".", named if isinstance(named, str) else None,
                         session=asker if isinstance(asker, str) else "")
     reply = _text(payload.get("last_assistant_message"))
-    found = findings(reply) if reply.strip() else []
+    landed = over_a_landed_item(reply, payload, deadline)
+    if landed:
+        payload = {**payload, LANDED_KEY: True}
+    found = findings(reply, landed) if reply.strip() else []
     # Read for every reading naming its ledger, the hand-back included: what is
     # not a spent stop forgets the open set last said, so the next one is told.
     said_before = bool(goal.get("ledger")) and not spent_stop_is_new(goal)
@@ -1887,13 +1988,15 @@ def context(found: list[str], block: bool, unguarded: str = "",
     lines = [f"The first rule reaches a role's own reply: {CITATION}. Work this reply names "
              "and this turn does not do:"]
     lines += [f"- {f}" for f in found]
+    # ⛔ A leftover has an ask of its own: the route below would reopen a landed item for it.
+    left = [f for f in found if f.startswith(LEFTOVER)]
+    asks = " ".join(([route(holding)] if len(left) < len(found) or not found else [])
+                    + ([ASK_LEFTOVER] if left else []))
     if block:
-        lines.append("This turn is handed back once only; a second reply is not blocked. "
-                     + route(holding))
+        lines.append("This turn is handed back once only; a second reply is not blocked. " + asks)
     else:
         lines.append(
-            f"Nothing is blocked, and not because these findings are weak: {unguarded}. "
-            + route(holding)
+            f"Nothing is blocked, and not because these findings are weak: {unguarded}. " + asks
         )
     return "\n".join(lines)
 
@@ -2126,9 +2229,54 @@ REDDENS = [
      "The rerun can be done in a later session.\n"),
     ("nothing is parked", "a later pass, which no answer narrowed",
      "The second arm is out for a later pass.\n"),
+    # The two wordings of issue 894, in a reply that says its item landed.
+    ("no leftover is handed over", "a leftover the person is told to delete",
+     "The change is merged and the tree is released.\n\nThe stack's data volume is still on this "
+     "machine. Delete it if you don't want it.\n"),
+    ("no leftover is handed over", "the same with the condition first, in a curly apostrophe",
+     "#7 landed.\n\nIf you don’t need the four images, remove them with `docker image rm`.\n"),
+    ("no leftover is handed over", "a leftover the person is asked about",
+     "#7 landed and its tree is gone. One volume stayed. Should I delete the volume?\n"),
+    ("no leftover is handed over", "the same question in another wording",
+     "The change is merged. Do you want me to clean up the images it left?\n"),
+    ("no leftover is handed over", "a leftover the teardown keeps, which is nobody's stated choice",
+     "#7 landed. The project's teardown keeps volumes, so one was kept on this machine: delete it "
+     "if you don't want it.\n"),
+    ("no leftover is handed over", "a question that offers to keep it, which nobody chose",
+     "#7 landed. Should I delete the volume, or do you want to keep it?\n"),
+    ("no leftover is handed over", "a project stating no removal, which is no choice to keep",
+     "#7 landed. The project states no removal for the volume, so delete it if you don't want "
+     "it.\n"),
+    ("no leftover is handed over", "a leftover named by the tree that left it",
+     "#7 landed. Should I delete the volume the tree left?\n"),
+    ("no leftover is handed over", "a leftover named as the item's",
+     "#7 landed. Should I delete the item's volume?\n"),
+    ("no leftover is handed over", "a leftover to delete where the person does not want to keep it",
+     "#7 landed. If you don't want to keep the volume, remove it.\n"),
 ]
 
 STAY_GREEN = [
+    ("no leftover is handed over", "a leftover said to be removed",
+     "#7 landed. The stack's volume and its four images were removed with the tree.\n"),
+    ("no leftover is handed over", "a leftover kept by the project's stated choice",
+     "#7 landed. The seed volume stays: the project keeps it for every tree (`resource_kept`), so "
+     "remove it only if you no longer need the seed data.\n"),
+    ("no leftover is handed over", "a leftover the person asked to keep",
+     "#7 landed. The volume is still here, since you asked me to keep it: delete it if you no "
+     "longer need it.\n"),
+    ("no leftover is handed over", "a leftover another tree uses, named with that reason",
+     "#7 landed. The shared cache was left in place, since another tree lists it as its own.\n"),
+    ("no leftover is handed over", "a deletion asked about where nothing landed",
+     "The migration drops a column. Should I delete the old database first?\n"),
+    ("no leftover is handed over", "a deletion after a landing that is of nothing a stack leaves",
+     "#7 landed. Want me to delete the old rename script too?\n"),
+    ("no leftover is handed over", "a deletion asked about before the merge",
+     "The change is not merged yet. Should I remove the unused image?\n"),
+    ("no leftover is handed over", "a deletion asked about while the merge is still ahead",
+     "The change is open. Once it is merged, the new schema applies. Should I delete the old "
+     "database first?\n"),
+    ("no leftover is handed over", "a branch asked about, which is the person's",
+     "#7 landed. Should I delete the branch that builds the image?\n"),
     ("the opening is the finding", "a reply that opens with its finding", CLEAN),
     ("nothing is parked", "the opening line § 8 names, saying what comes next",
      "Current step: reviewing the change\nNext step: the merge, which is the person's\n\n"
@@ -3344,6 +3492,29 @@ def self_test() -> int:
             print(f"  FAIL                   {label}: {found[0][:110]}")
             failures += 1
 
+    print("\nAsserting a leftover is read in a landing and asks for its own removal:")
+    question = "The tree is gone and one volume stayed. Should I delete the volume?\n"
+    for label, ok, detail in (
+        ("⛔ the question alone reddens once the session's item has landed",
+         findings(question) == [] and len(findings(question, True)) == 1, findings(question, True)),
+        ("⛔ each leftover form reddens as a leftover and as nothing else",
+         all(len(found := findings(reply)) == 1 and found[0].startswith(LEFTOVER)
+             for name, _, reply in REDDENS if name == "no leftover is handed over"), REDDENS[-10:]),
+        ("⛔ a landed item's leftover is asked for by removal, and nothing is reopened or filed",
+         ASK_LEFTOVER in (said := context(findings(question, True), True, "", {
+             "held": False, "landed": True, "item": "7", "why": "its branch has landed"}))
+         and not _reopens(said, "7") and "filing role" not in said, said),
+        ("⛔ a leftover beside other work asks for both",
+         ASK_LEFTOVER in (said := context(findings(question + "\nNext steps: the rerun.\n", True),
+                                          True, "", {"held": True})) and ASK in said, said),
+        ("and other work alone is asked for as it was",
+         ASK_LEFTOVER not in context(["Completeness: a"], True), ""),
+        ("the leftover's ask defers nothing",
+         not [phrase for phrase in DEFERRALS if phrase in ASK_LEFTOVER.lower()], ASK_LEFTOVER),
+    ):
+        print(f"  {'ok  ' if ok else 'FAIL'}                   {label}" + ("" if ok else f": {detail}"))
+        failures += 0 if ok else 1
+
     print("\nAsserting the answer the harness reads:")
     # ⛔ A fresh marker directory, because the one-hand-back guard keeps state on
     # disk: a self-test sharing it with a previous run reads its own turn id as
@@ -3414,6 +3585,17 @@ def self_test() -> int:
               "to reopen it")
     else:
         print(f"  FAIL                   a landed item was not routed to reopening: {over_landed}")
+        failures += 1
+    # The later reply of issue 894: a question alone, the landing read off where the session stands.
+    over_leftover = answer({"last_assistant_message": question, "prompt_id": "turn-leftover",
+                            "session_id": "session-landed", "cwd": str(landed_root),
+                            "transcript_path": quiet})
+    handed = over_leftover.get("hookSpecificOutput", {}).get("additionalContext", "")
+    if (over_leftover.get("decision") == "block" and ASK_LEFTOVER in handed
+            and not _reopens(handed, "7")):
+        print("  ok                     its leftover is handed back to be removed, not reopened")
+    else:
+        print(f"  FAIL                   a landed item's leftover was answered: {over_leftover}")
         failures += 1
 
     print("\nAsserting no answer asks for text, and none defers:")
@@ -3532,7 +3714,8 @@ def main(argv: list[str]) -> int:
     # other property of a reply is a rule the surface states and a session
     # loads, and no check in this tree reads one.
     print(
-        f"\n{len(HELD)} grammar arm held: work the reply names and the turn does not do. "
+        f"\n{len(HELD)} grammar checks held: work the reply names and the turn does not do, and "
+        "what a landed item's stack left put to the person. "
         f"{len(REDDENS)} planted parkings redden, {len(STAY_GREEN)} carved senses stay green. "
         "The goal arm held on planted ledgers and metrics: open criteria and a short metric "
         "hand back, a spent budget stops, an unreadable goal reports. "

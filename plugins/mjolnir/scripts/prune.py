@@ -128,9 +128,6 @@ LEFTOVER_REASON = "under tree_dir, not a registered tree, and holding no file"
 # How many of a kept leftover's files its line names before it counts the rest.
 LEFTOVER_SHOWN = 5
 
-# How a stop command is told which resource it is for, beside the tree in `MJOLNIR_TREE` (§ 10).
-RESOURCE_VARIABLE = "MJOLNIR_RESOURCE"
-
 # ⛔ What the host's confirmation of a merge may cost, taken off the sweep's budget on that event
 # rather than added past it: the two run under one registered timeout.
 CONFIRM_TIMEOUT_SECONDS = 10
@@ -683,6 +680,7 @@ def sweep(
     tree_dir: str | Path | None = None,
     teardown: str | None = None,
     resource_up: str | None = None,
+    left_behind: claim.StackLeft | None = None,
     resources_running: str | None = None,
     resource_stop: str | None = None,
     here: str | None = None,
@@ -714,7 +712,8 @@ def sweep(
     resource whose tree is gone is stopped. ⛔ The
     decision is `_decide`'s in both runs, so the two cannot disagree about which tree goes.
 
-    `give_back` is `claim.release`'s: what gives a removed tree's places back.
+    `give_back` is `claim.release`'s: what gives a removed tree's places back. `left_behind` is
+    its reading of what the tree's stack left, and what became of each goes in the verdict.
 
     `only` narrows the sweep to the tree holding that one branch, which is what the carrier on a
     merge the session made asks for. ⛔ Every other tree is passed over without a verdict: it is the
@@ -735,7 +734,7 @@ def sweep(
     # what the removal after it still costs.
     remove = remove if remove is not None else _remover(
         root, remote, delete_branch, lambda: budget - (clock() - started), teardown, resource_up,
-        give_back,
+        give_back, left_behind,
     )
     try:
         trees = registered(root, tree_dir)
@@ -802,7 +801,8 @@ def sweep(
                     standing=standing,
                     remove=remove,
                     listing=listing,
-                    ahead=_ahead(root, teardown, resource_up, lambda: budget - (clock() - started)),
+                    ahead=_ahead(root, teardown, resource_up, lambda: budget - (clock() - started),
+                                 left_behind),
                     landed=landed if asking else None,
                     person=person,
                 )
@@ -965,7 +965,7 @@ def _gone_trees(
             root,
             stop,
             bound,
-            {claim.TREE_VARIABLE: tree, RESOURCE_VARIABLE: resource},
+            {claim.TREE_VARIABLE: tree, claim.RESOURCE_VARIABLE: resource},
             stderr=subprocess.STDOUT,
         )
         if failed is not None:
@@ -1349,7 +1349,8 @@ def _decide(
 
 
 def _ahead(
-    root: str | Path, teardown: str | None, resource_up: str | None, left: Seconds
+    root: str | Path, teardown: str | None, resource_up: str | None, left: Seconds,
+    left_behind: claim.StackLeft | None = None,
 ) -> Ahead:
     """What the release asks before it removes, taken without removing: `(kept for, proviso)`.
 
@@ -1357,16 +1358,35 @@ def _ahead(
     neither the teardown nor anything after it. So where a teardown is stated the verdict rests on
     it, and is said with that proviso; where only `resource_up` is stated the check is read, since
     it writes nothing, and a tree it would keep is kept here with the release's own reason.
+
+    What the stack left is read here only where no teardown runs before it, and is named and never
+    removed: whether another tree lists it too is the removing run's to ask.
     """
+
+    def leaving(tree: str) -> tuple[str, str]:
+        if left_behind is None:
+            return "", ""
+        lines, unanswered = claim.lines_for_tree(root, tree, left_behind.listing, left())
+        if unanswered is not None:
+            return (
+                "its branch has landed and what its stack left went unanswered, so a removing "
+                f"sweep keeps it: {unanswered}"
+            ), ""
+        if not lines:
+            return "", ""
+        return "", (
+            f"once what its stack left is removed, or kept with its reason: {'; '.join(lines)}"
+        )
 
     def run(tree: str) -> tuple[str, str]:
         if teardown:
             return "", (
                 "once the teardown it runs first succeeds and leaves nothing up; a list runs no "
                 "teardown, so that part is not established"
+                + (", nor is what its stack left" if left_behind is not None else "")
             )
         if not resource_up:
-            return "", ""
+            return leaving(tree)
         up, unanswered = claim.read_resource_up(root, tree, resource_up, left())
         if unanswered is not None:
             return (
@@ -1378,7 +1398,7 @@ def _ahead(
                 "its branch has landed and a resource started from it is still up, so a removing "
                 f"sweep keeps it: {up}"
             ), ""
-        return "", ""
+        return leaving(tree)
 
     return run
 
@@ -1391,6 +1411,7 @@ def _remover(
     teardown: str | None = None,
     resource_up: str | None = None,
     give_back: Callable[[str], str] | None = None,
+    left_behind: claim.StackLeft | None = None,
 ) -> Remove:
     """The removal, with `delete_branch` deciding whether the published ref is reached.
 
@@ -1421,6 +1442,7 @@ def _remover(
                     keep_ref=delete_branch != PROCEDURE_DELETES,
                     teardown=teardown,
                     resource_up=resource_up,
+                    left_behind=left_behind,
                     seconds_left=left,
                     give_back=give_back,
                 ),
@@ -1484,6 +1506,7 @@ class Sweeper(Protocol):
         tree_dir: str | Path | None = ...,
         teardown: str | None = ...,
         resource_up: str | None = ...,
+        left_behind: claim.StackLeft | None = ...,
         resources_running: str | None = ...,
         resource_stop: str | None = ...,
         here: str | None = ...,
@@ -1585,6 +1608,7 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
             tree_dir=stated,
             teardown=_stated(loaded.get("branch_model.teardown")),
             resource_up=_stated(loaded.get("branch_model.resource_up")),
+            left_behind=claim.stack_left(loaded.get),
             give_back=claim.place_giver(loaded.skills_root),
             resources_running=_stated(loaded.get("branch_model.resources_running")),
             resource_stop=_stated(loaded.get("branch_model.resource_stop")),
@@ -1929,7 +1953,8 @@ def stop_held(
             root,
             resource_stop,
             bound,
-            {claim.TREE_VARIABLE: os.path.realpath(tree), RESOURCE_VARIABLE: resource},
+            {claim.TREE_VARIABLE: os.path.realpath(tree),
+             claim.RESOURCE_VARIABLE: resource},
             stderr=subprocess.STDOUT,
         )
         if failed is not None:
@@ -2187,6 +2212,7 @@ def merged_answer(
             tree_dir=_stated(view.get("branch_model.tree_dir")),
             teardown=_stated(view.get("branch_model.teardown")),
             resource_up=_stated(view.get("branch_model.resource_up")),
+            left_behind=claim.stack_left(view.get),
             give_back=claim.place_giver(skills_root),
             here=cwd,
             # Exactly the remainder the stop left, and the whole share where nothing stopped.
@@ -2987,6 +3013,72 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "a check that names nothing is told the tree, and the removal follows it",
             not Path(tree).exists() and len(report.removed) == 1
             and ran.read_text().strip() == os.path.realpath(_trees(tmp)) + "/1-landed",
+            report.report(),
+        )
+
+    print("\nwhat a landed tree's stopped stack left:")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work, branch, tree = _landed_world(tmp)
+        state = Path(tmp) / "left"
+        state.write_text("a-volume\n")
+        # Answers for the landed tree alone, as a listing that reads its tree does.
+        own = f"case \"$MJOLNIR_TREE\" in */{os.path.basename(tree)}) cat '{state}';; esac"
+        empties = f": > '{state}'"
+
+        def leaving(
+            stated: claim.StackLeft, *, listing: bool = False, teardown: str | None = None,
+            clock: Seconds = time.monotonic,
+        ) -> Report:
+            return sweep(work, [], "procedure", tree_dir=_trees(tmp), left_behind=stated,
+                         teardown=teardown, occupants=lambda _p: [], listing=listing, clock=clock)
+
+        listed = leaving(claim.StackLeft(own, empties), listing=True)
+        suite.ok(
+            "⛔ a list-only run names it and removes nothing",
+            state.read_text() == "a-volume\n" and Path(tree).exists() and len(listed.listed) == 1
+            and "a-volume" in listed.message(),
+            listed.report(),
+        )
+        listed = leaving(claim.StackLeft(own, empties), listing=True, teardown="true")
+        suite.ok(
+            "⛔ and where a teardown runs first, says that what is left is not established",
+            "nor is what its stack left" in listed.message()
+            and "a-volume" not in listed.message(),
+            listed.report(),
+        )
+        listed = leaving(claim.StackLeft("exit 1", empties), listing=True)
+        suite.ok(
+            "⛔ a list-only run keeps a tree whose listing fails, as the removing run does",
+            not listed.listed and "unanswered" in listed.message(),
+            listed.report(),
+        )
+        ticks = iter([0.0, 0.0])
+        report = leaving(claim.StackLeft(own, empties),
+                         clock=lambda: next(ticks, float(BUDGET_SECONDS)))
+        suite.ok(
+            "⛔ a sweep out of time removes neither what was left nor the tree, and says so",
+            Path(tree).exists() and state.read_text() == "a-volume\n"
+            and "was not asked" in report.message(),
+            report.report(),
+        )
+        report = leaving(claim.StackLeft(own, empties))
+        suite.ok(
+            "⛔ the sweep removes what the stack left with the tree, and tells the person",
+            not Path(tree).exists() and state.read_text() == ""
+            and all("removed `a-volume`" in said
+                    for said in (report.message(), report.told(), report.report())),
+            report.report(),
+        )
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work, branch, tree = _landed_world(tmp)
+        report = sweep(work, [], "procedure", tree_dir=_trees(tmp), occupants=lambda _p: [],
+                       left_behind=claim.StackLeft("echo a-volume", "exit 1"))
+        suite.ok(
+            "⛔ and what it keeps is told with the reason, the tree going all the same",
+            not Path(tree).exists() and "kept `a-volume`" in report.message()
+            and "as its own too" in report.message(),
             report.report(),
         )
 
@@ -5173,6 +5265,7 @@ def main(argv: list[str]) -> int:
                 tree_dir=stated,
                 teardown=_stated(loaded.get("branch_model.teardown")),
                 resource_up=_stated(loaded.get("branch_model.resource_up")),
+                left_behind=claim.stack_left(loaded.get),
                 give_back=claim.place_giver(loaded.skills_root),
                 resources_running=_stated(loaded.get("branch_model.resources_running")),
                 resource_stop=_stated(loaded.get("branch_model.resource_stop")),

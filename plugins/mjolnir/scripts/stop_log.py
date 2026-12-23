@@ -90,7 +90,7 @@ REASONS: dict[str, tuple[str, ...]] = {
         "remains_to", "out_of_scope", "later_pass", "later_session", "say_the_word", "tell_me",
         "if_you_want", "have_not", "which_have_not", "work_still_open", "you_could",
         "would_run_again", "would_fix", "source_marker", "open_items_section",
-        "still_open_section"),
+        "still_open_section", "leftover_handed", "leftover_asked"),
 }
 ARMS: tuple[str, ...] = tuple(REASONS)
 

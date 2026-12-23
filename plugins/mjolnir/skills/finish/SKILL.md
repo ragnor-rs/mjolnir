@@ -383,8 +383,8 @@ What is released once the work has landed is
 and teardown are its `mechanics` pointer, named here and never absorbed. Where it is null there is
 nothing to run, and that is an answer.
 
-⛔ Read [`references/teardown.md`](references/teardown.md) when the project states a `teardown`, or
-the tree started a resource or a stack.
+⛔ Read [`references/teardown.md`](references/teardown.md) when the project states a `teardown` or a
+`resource_left`, or the tree started a resource or a stack.
 
 Confirm the landing from the host before removing anything, per step 8 — the tree and the branch
 are the only copies of the work until the merge is read back. This step releases the tree and the

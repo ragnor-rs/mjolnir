@@ -53,7 +53,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save.py" form
 
 The boundary is the value whose occasion, as `form` prints it, is a landing. Every other value is
 one this pass read, never one it composed: the merge as step 8 read it back, step 10's release as
-it came back — released, or reported and why, by [`release-refused.md`](release-refused.md) — the
+it came back — released, or reported and why, by [`release-refused.md`](release-refused.md), with
+what the tree's stack left and what became of it, by [`teardown.md`](teardown.md) — the
 done list's readings at the merged head, and every question this pass put with its answer. A
 question the item's earlier artifact left open, and that nothing in this pass answered, is carried
 into the new one as still open: the replacement drops the older file, never what it left open.

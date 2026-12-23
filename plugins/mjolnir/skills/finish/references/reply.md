@@ -6,7 +6,9 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
 - the three read-back facts: the merge, the item's move, the release — each with what was read
   rather than what was attempted, and for the merge **both** reads: the change's state and whether
   the branch ref is gone; and for the release, that the tree was left before it was removed, or
-  that no exit was available and the tree is therefore reported rather than released;
+  that no exit was available and the tree is therefore reported rather than released; and what the
+  tree's stack left on the machine, each thing removed or kept with its reason, by
+  [`teardown.md`](teardown.md), where it stood one up;
 - after a landing, the artifact: where it was written, the boundary it names, that `save.py check`
   held, and under `committed: true` that it was left uncommitted — or that no store is carried and
   nothing was written;
