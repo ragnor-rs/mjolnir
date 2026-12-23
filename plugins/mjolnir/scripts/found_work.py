@@ -593,19 +593,21 @@ def _second_act(described: str) -> str:
     """The fault of a description another act follows, or an empty string."""
     for found in _JOINS.finditer(described):
         before, after = described[:found.start()], described[found.end():].lstrip()
-        if found.group("alone") == ",":
+        apart: str | None = found.group("apart")
+        alone: str | None = found.group("alone")
+        if alone == ",":
             if _OPENS_ACT.match(after):
                 return SECOND_ACT
             continue
-        words = found.group("words") or ""
-        fault = _which(words)
+        joined: str | None = found.group("words")
+        fault = _which(joined or "")
         if _OPENS_QUESTION.match(after):
             return fault
         if fault == A_CHOICE and (_OR_NOT.match(after) or _A_SMALLER_WAY.match(after)):
             return fault
         if not _OPENS_ACT.match(after) and not _OPENS_VERB.match(after):
             continue
-        if found.group("apart") or found.group("alone"):
+        if apart or alone:
             return fault
         if _ACT_BEFORE.search(before) and _ACT_AND_NOUN.match(after):
             continue
