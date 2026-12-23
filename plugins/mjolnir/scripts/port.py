@@ -6496,6 +6496,12 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         check("held: admitted on a typed yes to the one question, whether to file the named work",
               passed(agreed), agreed[1][-300:])
         found_work.write_transcript(store / "-p" / "session-a.jsonl", [
+            here, found_work.replied(f"Is it worth filing? I think so. {found_work.OBSERVED}"),
+            found_work.prompt("yes")])
+        agreed = create(asked="yes")
+        check("held: and to a question describing the work with a second verb, beside one the reply "
+              "answered", passed(agreed), agreed[1][-300:])
+        found_work.write_transcript(store / "-p" / "session-a.jsonl", [
             here, found_work.prompt(f"Good. {words}.")])
         abroad = create(asked=words, skills_root=other, cwd=other)
         check("⛔ and in another repository, on the same typed words", passed(abroad),
@@ -6587,7 +6593,7 @@ def main(argv: list[str]) -> int:
         metavar="WORDS",
         help="the person's own typed words asking for a `create_item` filing, quoted as "
         "they typed them: a request naming the work, a `file` closing their prompt, or a yes "
-        "to a reply whose one question was whether to file it. Required where this session "
+        "to a reply whose one open question was whether to file it. Required where this session "
         "holds an item or has landed one, since work found then belongs to that item "
         "(§ Nothing is deferred), and held to the session's transcript; any other operation "
         "refuses it",
