@@ -3611,7 +3611,6 @@ def resources_up(
     The reading `read_resource_up` joins into one sentence, kept line by line for a caller that
     acts on each resource rather than naming them.
     """
-    bound = RESOURCE_UP_SECONDS if left is None else min(RESOURCE_UP_SECONDS, left)
     lines, why = lines_for_tree(root, tree, command, left)
     return [" ".join(line.split()) for line in lines], why
 
