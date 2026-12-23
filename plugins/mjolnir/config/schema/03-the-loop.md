@@ -602,7 +602,8 @@ It is no leave for a role to offer a filing: work found under an item is still d
 description are no second act: *file an issue saying the session should wait and then finish the
 cleanup* asks one thing. An act is a second one where a comma sets it apart, where nothing in the
 description governs its verb, *saying the export drops rows and then merge the change*, and, under
-*or*, wherever it could be an act on the work in hand. **A question the reply answered itself, in
+*or*, wherever it could be an act on the work in hand, or a comment or a note in the filing's place.
+**A question the reply answered itself, in
 the sentence straight after it, is not open**: *Is it worth filing? I think so.* One asking the
 person's leave is closed only by the reply's own no, its yes to that being a recommendation. A
 wording still in doubt is refused, and `file it` is enough.
@@ -614,7 +615,8 @@ beside the words what they were about, as `asked_about`: the question a yes answ
 the words stand in, or the end of the reply they followed. A refusal over the words opens on what
 is wrong with them, then names a wording that is enough, and the item last. Over a yes it names
 which of these decided it: a second act, a choice, several questions left open, none left open, no
-question about filing, no work named, or no reply straight before it.
+question about filing, a filing not asked of this session, no work named, or no reply straight
+before it.
 
 **Where something cannot be read, the filing is what waits.** With an item held or landed and the
 transcript unreadable, the create is refused, saying so, and so it is where the record of what the

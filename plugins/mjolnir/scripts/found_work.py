@@ -460,21 +460,34 @@ _SAYS_NOTHING = re.compile(
 #   `and` or `then`, governed, no comma                      the description: a yes to both acts covers
 #                                                            the filing, and is leave for no other
 #   `or`, governed, the act one on the work in hand          a choice: a yes does not say of which
+#   a plural subject's verb, *workers crash and leave a lock*  the description, unless the act is one
+#                                                            a session does: *and fix the import*
+#   an act that is a noun as well, *timeout and retry limits*  the description, where the noun after it
+#                                                            is one of a short list
 
 # The words a description opens on, after the filing phrase.
 _DESCRIBES = re.compile(
     r"\b(?:saying|stating|describing|explaining|noting|proposing|suggesting|asking|requesting|"
     r"reporting|titled|called|about|covering|regarding|concerning|for|on|over|against|with|that|which|"
     r"where|when|whose|because|since|to)\b|:", re.IGNORECASE)
+_BETWEEN = (r"(?:and|or|then|also|just|simply|instead|please|now|maybe|perhaps|first|next|afterwards|"
+            r"later|meanwhile|after\s+that|right\s+away|at\s+once|[a-z]+ly)")
 _JOINS = re.compile(
-    r"(?P<apart>[,;—–]|\s-(?=\s))?\s*(?P<words>(?:\b(?:and|or|then)\b|\s/|/\s)"
-    r"(?:\s*,?\s*\b(?:and|or|then|also|just|simply|instead|please|now)\b)*)|(?P<alone>[,;])",
-    re.IGNORECASE)
+    r"(?P<apart>[,;—–]|\s-(?=\s))?\s?(?P<words>(?:\b(?:and|or|then|plus|as\s+well\s+as)\b|\s/|/\s|&)"
+    rf"(?:\s?,?\s?\b{_BETWEEN}\b)*)|(?P<alone>[,;])", re.IGNORECASE)
 _AN_ACT = (rf"(?:{_ACTS}|ask|tell|wait|hold|check|test|publish|cut|tag|save|send|post|comment|notify|"
            r"try|retry|rebase|build|install|set|put|let|handle|resolve|repair|patch|investigate|defer|"
            r"postpone|ignore|forget|approve|reject|clean|clear|record|track|process|address|discuss|"
-           r"dismiss)(?![\w-])")
+           r"dismiss|proceed|ship|get|work|begin|finalize|wrap|pick|resume|squash|bump|upgrade|use|"
+           r"treat|fold|include|switch|jump|turn|return|look|dig|read|apply|implement|complete|edit|"
+           r"amend|adjust|extend|rework|redo|rewrite|restore|reset|undo|split|pause|abandon|cancel|"
+           r"schedule|queue|escalate|raise|report|file|submit|request|propose|draft|document|replace|"
+           r"disable|enable|silence|suppress|mute|monitor|watch|hand|pass|give|bring|call|see|find|"
+           r"rerun|redeploy|trigger|stick|kick)"
+           r"(?![\w-])")
 _OPENS_ACT = re.compile(_AN_ACT, re.IGNORECASE)
+# ⚠️ After a comma alone, the shorter list: a list of nouns runs on commas, *errors, test failures*.
+_LISTS_ACT = re.compile(_ACTS + r"(?![\w-])", re.IGNORECASE)
 _DETERMINER = r"(?:the|an?|this|that|these|those|its?|them|their|my|your|our|him|her|all|both|every|each)"
 # A word in its bare form with an object or a particle after it is a verb, listed or not.
 _OPENS_VERB = re.compile(
@@ -485,27 +498,52 @@ _OPENS_VERB = re.compile(
     r"said|saw|sent|showed|threw|told|took|went|wrote|both|all|even|half|such)\b)"
     r"(?!\w+(?:ed|ing|ly|(?<!s)s)\s)[a-z]+\s+"
     rf"(?:{_DETERMINER}|off|up|down|out|back|away)\b", re.IGNORECASE)
+_AUXILIARY = r"(?:should|shall|may|can|could|will|would|do|does|did|is|are|was|were|has|have|had)"
 _OPENS_QUESTION = re.compile(
-    r"(?:(?:should|shall|may|can|could|will|would|do|does|is|are)\s+(?:i|we|you|it|this|that|there)|"
-    r"i|we)\b", re.IGNORECASE)
-_OR_NOT = re.compile(r"(?:not|no|neither|nothing|none)\W*$", re.IGNORECASE)
+    rf"{_AUXILIARY}\s+(?:i|we|you)\b|"
+    rf"we(?:['’]ll|\s+(?:will|can|could|should|shall|must|then|also|just))*\s+{_AN_ACT}|"
+    r"[^,;.]*\b(?:i|you|me)\b", re.IGNORECASE)
+# *or does 904 cover it?*, *or is the fix small enough?*: under `or`, any question is another act.
+_OR_ASKS = re.compile(rf"{_AUXILIARY}\s+(?:{_DETERMINER}|it|there|they|\d+)\b", re.IGNORECASE)
 # What takes a bare verb after it, so that one joined to it is its own. ⚠️ Not the `to` of a purpose,
 # *an issue to track it and merge the change*, and not *is not*, which takes none.
 _GOVERNS = re.compile(
     r"\b(?:should|must|can|could|will|would|may|might|cannot|(?:do|does|did)\s+not|"
     r"(?:do|does|did|ca|wo|should|could|would|must)n['’]t|"
     r"(?:needs?|needed|has|have|had|fails?|failed|tries|tried|how|ought|supposed|wants?|able|unable|"
-    r"allowed|required|expected)\s+to)\b", re.IGNORECASE)
-_IN_HAND = re.compile(
-    r"(?:merge|land|push|ship|deploy|commit)\b|[\w-]+\s+(?:it|them)\b|"
-    r"[\w-]+\s+(?:this|that|these|those)\b(?!\s+\w)|[^,;.]*\b(?:here|now|instead|myself)\W*$",
+    r"allowed|required|expected)\s+to|(?:proposing|suggesting|asking|requesting)\s+that)\b",
     re.IGNORECASE)
-_A_SMALLER_WAY = re.compile(r"[^,;.]*\b(?:here|instead|myself)\W*$", re.IGNORECASE)
+# A place in the work in hand: *in this PR*, *under 904*.
+_IN_THIS = (r"(?:in|into|on|onto|to|under|with|within|of|as)\s+(?:(?:this|the|that)\s+(?:same\s+)?"
+            r"(?:PR|pull\s+request|change|branch|item)\b|(?:PR|item|issue)?\s?#?\d{2,}\b)")
+_IN_HAND = re.compile(
+    r"(?:merge|land|push|ship|deploy|commit|proceed|continue)\b|[\w-]+\s+(?:it|them|nothing)\b|"
+    r"[\w-]+\s+(?:this|that|these|those)\b(?!\s+\w)|"
+    r"[\w-]+\s+(?:the\s+|this\s+)?(?:PR|pull|change|branch|item|issue)\b|"
+    rf"[^,;.]*\b(?:here|now|instead|myself)\W*$|[^,;.]*\b{_IN_THIS}", re.IGNORECASE)
+# What `or` offers in the filing's place: nothing, a note, or the work done in hand.
+_IN_ITS_PLACE = re.compile(
+    r"(?:not|no|neither|nothing|none)\W*$|(?:an?|the|another)\s+(?:\w+\s+)?(?:comment|note|reply)\b|"
+    rf"[^,;.]*\b(?:here|now|instead|myself)\W*$|[^,;.]*\b{_IN_THIS}", re.IGNORECASE)
+# An act that is a noun as readily, before a noun it goes with: *test failures*, *the release notes*.
+_NOUNS = (r"(?:notes?|failures?|limits?|errors?|warnings?|buttons?|times?|steps?|settings?|pages?|"
+          r"dialogs?|handlers?|paths?|scripts?|cases?|suites?|events?|flags?|options?|states?|keys?|"
+          r"fields?|counts?|polic(?:y|ies)|rules?|messages?|commands?|hooks?|links?|menus?|icons?)")
+_IS_A_NOUN = re.compile(
+    r"(?!(?:fix|close|merge|land|ship|proceed|get|begin|continue|open|reopen|delete|remove|add|make|"
+    r"create|write|rewrite|ask|tell|resolve|handle|keep|leave|take|update|change|review|commit|push|"
+    rf"edit|see|find|use|apply)\b){_AN_ACT}\s+(?:{_NOUNS}|issues|bugs)\b", re.IGNORECASE)
 # Two acts naming one noun: *the open and close buttons*.
 _ACT_BEFORE = re.compile(rf"\b{_AN_ACT}\s*$", re.IGNORECASE)
-_ACT_AND_NOUN = re.compile(
-    rf"{_AN_ACT}\s+(?!(?:{_DETERMINER}|everything|anything|nothing|main|PR|pull|off|up|down|out|back|"
-    r"away|on|in|to|now|here|instead|myself|\d+)\b)[a-z]", re.IGNORECASE)
+_ACT_AND_NOUN = re.compile(rf"{_AN_ACT}\s+{_NOUNS}\b", re.IGNORECASE)
+# A plural subject and its verb, whose next verb has the bare form too: *the workers crash and leave*.
+_PLURAL_VERB = re.compile(
+    r"\b(?:saying|the|some|all|these|both|when|where|because)\s+[a-z]+(?<![su])s\s+"
+    r"(?!(?:and|or|then|in|on|of|for|to|with|from|at|by|as|is|are|was|were|has|have|had|page|data)\b)"
+    r"[a-z]+(?<!s)(?<!ed)(?<!ing)\b", re.IGNORECASE)
+_BY_ITSELF = re.compile(
+    r"(?:leave|keep|drop|stop|skip|hold|wait|retry|ignore|write|send|let|forget|run|delete|remove|"
+    rf"return|read)\b|(?!{_AN_ACT})", re.IGNORECASE)
 _NAMES_US = re.compile(r"\b(?:i|we|me|us|you|your)\b", re.IGNORECASE)
 _ORDERS = re.compile(rf"^\W*{_LEAD}{_AN_ACT}", re.IGNORECASE)
 
@@ -521,7 +559,9 @@ _SAYS_NO = re.compile(rf"^\W*(?:no|nope)\b{_ENDS_HERE}", re.IGNORECASE)
 _SAYS_WHICH = re.compile(
     r"^\W*(?:yes|yep|yeah|probably(?:\s+not)?|definitely(?:\s+not)?|not\s+really|"
     r"i\s+(?:think|believe)\s+so|i\s+do(?:n['’]t|\s+not)\s+think\s+so|i\s+doubt\s+it|"
-    r"(?:it|they|this|that|he|she|there)\s+(?:is|are|was|were|does|do|did|has|have|had|will|would|can|"
+    r"i(?:['’]d|\s+would)\s+say\s+(?:so|yes|no|not)|"
+    r"(?:i\s+(?:think|believe)\s+)?(?:it|they|this|that|he|she|there)\s+"
+    r"(?:is|are|was|were|does|do|did|has|have|had|will|would|can|"
     rf"could)(?:\s+not|n['’]t)?)\b{_ENDS_HERE}", re.IGNORECASE)
 _SAYS_BECAUSE = re.compile(r"^\W*because\b", re.IGNORECASE)
 _YES_OR_NO = re.compile(r"^\W*(?:is|are|was|were|does|do|did|has|have|had|will|would|can|could)\b",
@@ -534,6 +574,8 @@ _HANDS_BACK = re.compile(r"\b(?:you|your|if|unless)\b", re.IGNORECASE)
 NO_REPLY = ("no reply stands straight before them, as where another prompt or a tool call came "
             "between")
 NO_FILING = "the reply straight before them did not ask whether to file anything"
+NOT_OURS = ("the question they answer names a filing, and does not ask whether this session should "
+            "make it")
 SEVERAL = "the reply straight before them left more than one question open"
 NONE_OPEN = "the reply straight before them answered its own question and left none open"
 A_CHOICE = "the question they answer asked for a choice, and a yes does not say of which"
@@ -575,7 +617,13 @@ def _answered(asks: str, following: str) -> int | None:
             found = _SAYS_WHICH.search(following)
         elif _ASKS_WHY.search(asks):
             found = _SAYS_BECAUSE.search(following)
-    return len(_words(following[found.end():])) if found else None
+    if found is None:
+        return None
+    # *Yes, I think so.* answers twice and states nothing.
+    rest = following[found.end():]
+    while again := _SAYS_WHICH.search(rest):
+        rest = rest[again.end():]
+    return len(_words(rest))
 
 
 def _which(joined: str) -> str:
@@ -586,33 +634,43 @@ def _which(joined: str) -> str:
 def _another_act(text: str) -> str:
     """The fault of text outside the description that puts another act, or an empty string."""
     found = _ANOTHER_ACT.search(text)
-    return _which(found.group(0)) if found else ""
+    if found is None:
+        return ""
+    # *file it, fix it here, or leave it* is one choice, whatever its first mark.
+    return _which(text[found.start():] if found.group(0).startswith(",") else found.group(0))
 
 
 def _second_act(described: str) -> str:
     """The fault of a description another act follows, or an empty string."""
+    described = _folded(described)
     for found in _JOINS.finditer(described):
         before, after = described[:found.start()], described[found.end():].lstrip()
         apart: str | None = found.group("apart")
         alone: str | None = found.group("alone")
         if alone == ",":
-            if _OPENS_ACT.match(after):
-                return SECOND_ACT
+            if _LISTS_ACT.match(after) and not _IS_A_NOUN.match(after):
+                return _which(after)
             continue
         joined: str | None = found.group("words")
         fault = _which(joined or "")
         if _OPENS_QUESTION.match(after):
             return fault
-        if fault == A_CHOICE and (_OR_NOT.match(after) or _A_SMALLER_WAY.match(after)):
+        if fault == A_CHOICE and (_IN_ITS_PLACE.match(after) or _OR_ASKS.match(after)):
             return fault
         if not _OPENS_ACT.match(after) and not _OPENS_VERB.match(after):
             continue
+        if _IS_A_NOUN.match(after) or (_ACT_BEFORE.search(before) and _ACT_AND_NOUN.match(after)):
+            continue
         if apart or alone:
             return fault
-        if _ACT_BEFORE.search(before) and _ACT_AND_NOUN.match(after):
+        in_hand = _IN_HAND.match(after)
+        if _GOVERNS.search(before) and not (
+                fault == A_CHOICE and (in_hand or after.lower().startswith("leave "))):
             continue
-        if not _GOVERNS.search(before) or (fault == A_CHOICE and _IN_HAND.match(after)):
-            return fault
+        if (fault == SECOND_ACT and not in_hand and _BY_ITSELF.match(after)
+                and _PLURAL_VERB.search(before)):
+            continue
+        return fault
     return ""
 
 
@@ -628,7 +686,7 @@ def _act_beside(put: str, clause: int, phrase_end: int) -> str:
             return fault
     opens = _DESCRIBES.search(asks, phrase_end)
     fault = _another_act(asks[clause:opens.start() if opens else len(asks)])
-    return fault or (_second_act(asks[opens.end():]) if opens else "")
+    return fault or (_second_act(asks[opens.start():]) if opens else "")
 
 
 def read_question(reply: str) -> Put:
@@ -690,7 +748,7 @@ def _filing_put(reply: str, spans: list[tuple[int, int]], at: int, put: str,
             continue
         filing = put[found.start():]
         if not filing.lower().startswith("file") and not _ON_TRACKER.search(filing):
-            continue
+            return Put(fault=NO_FILING)
         clause = found.start() - len(before)
         fault = _act_beside(put, clause, found.end())
         if fault:
@@ -704,7 +762,7 @@ def _filing_put(reply: str, spans: list[tuple[int, int]], at: int, put: str,
             named = True
         return Put(reply[start:stop].strip()) if named else Put(fault=NO_WORK)
     # *Should I merge the change and file the export bug?* asks for a filing behind another act.
-    return Put(fault=(_another_act(put) if named_at else "") or NO_FILING)
+    return Put(fault=(_another_act(put) or NOT_OURS) if named_at else NO_FILING)
 
 
 def filing_question(reply: str) -> str:
@@ -1276,6 +1334,36 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
         ("Should I file an issue for the export bug or not?", False),
         ("Should I file an issue for the export bug or hold off?", False),
         ("Should I file an issue for the export bug or a note here?", False),
+        ("Should I file an issue for the export bug or just a comment on the PR?", False),
+        ("Should I file an issue for the export bug, or a comment on 904?", False),
+        ("Should I file it on the tracker or in this PR?", False),
+        ("Should I file an issue for the export bug or proceed?", False),
+        ("Should I file an issue for the export bug or work on it now?", False),
+        ("Should I file an issue for the export bug, or did you want it fixed under 904?", False),
+        ("Should I file an issue for the export bug, or does 904 cover it?", False),
+        ("Should I file an issue for the export bug or is the fix small enough for this PR?", False),
+        ("Should I file an issue saying the export should keep its rows or do nothing?", False),
+        ("Should I file an issue saying the export should keep its rows or leave things alone?",
+         False),
+        ("Should I file an issue for the export bug and proceed with the merge?", False),
+        ("Should I file an issue for the export bug and get started on it?", False),
+        ("Should I file an issue for the export bug and ship PR 905?", False),
+        ("Should I file an issue for the export bug & merge the change?", False),
+        ("Should I file an issue for the export bug as well as merge the change?", False),
+        ("Should I file an issue for the failing tests and rerun CI?", False),
+        ("Should I file an issue for the export bug or stick with the workaround?", False),
+        ("Should I file an issue for the export bug and then immediately merge the change?", False),
+        ("Should I file an issue for the export bug or maybe fix it under 904?", False),
+        ("Should I file an issue for the flaky test and close item 904?", False),
+        ("Should I file an issue saying the workers crash and fix the import?", False),
+        ("Should I file an issue saying the workers crash and leave the lock file behind?", True),
+        ("Should I file an issue saying the export drops rows and we have no test for it?", True),
+        ("Should I file an issue proposing that the port wait and retry when throttled?", True),
+        ("Should I file a bug about the timeout and retry limits?", True),
+        ("Should I file a bug about the changelog and release notes?", True),
+        ("Should I file an issue for the lint and test issues?", True),
+        ("Should I file an issue for the lint errors, test failures and the slow build?", True),
+        ("Should I file an issue saying the hook fails or hangs when the file is empty?", True),
         ("Should I file an issue saying the export should keep its rows or merge the change?", False),
         ("Merge the change and close it, should I file the export bug?", False),
         ("Should I file the export bug? Should I merge the change?", False),
@@ -1300,6 +1388,9 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
         (f"Is it worth fixing here?\n\nYes. {export}", False),
         (f"Which release has it? The log does not say. {export}", False),
         (f"{worth} Should I file it?", False),
+        ("Is it worth filing? Yes, I think so. Should I file it?", False),
+        (f"Is it worth filing? I think it is. {export}", True),
+        (f"Is it worth filing? I'd say yes. {export}", True),
     ):
         check(f"{'admits' if wanted else '⛔ does not admit'} a yes: {reply!r}",
               reads("yes", replied(reply), prompt("yes")) is wanted)
@@ -1505,6 +1596,10 @@ def self_test() -> int:
                 ("a second act before the filing",
                  [replied("Should I merge it and file the zorb bug?"), yes], SECOND_ACT),
                 ("a choice", [replied("Should I file the zorb bug or fix it here?"), yes], A_CHOICE),
+                ("a choice written as a list",
+                 [replied("Should I file the zorb bug, fix it here, or leave it?"), yes], A_CHOICE),
+                ("a filing asked of nobody here", [replied("Should we file the zorb bug?"), yes],
+                 NOT_OURS),
                 ("two questions left open",
                  [replied("Should I file the zorb bug? Should I merge it?"), yes], SEVERAL),
                 ("a question the reply answered", [replied("Is zorb broken? Yes."), yes], NONE_OPEN),
