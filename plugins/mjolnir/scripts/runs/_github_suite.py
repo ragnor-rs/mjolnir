@@ -2203,40 +2203,40 @@ def self_test() -> int:
 
         def awaiting(*reads: object, change: str = A_CHANGE) -> tuple[_Host, port.Outcome]:
             clock.now, clock.paused = 0.0, []
-            waiting = _Host({pull: _Sequence(*reads)})
-            return waiting, _port(waiting).invoke("await_merge", change)
+            awaited = _Host({pull: _Sequence(*reads)})
+            return awaited, _port(awaited).invoke("await_merge", change)
 
         interval = implementation.LIST_SECONDS
         opened, landed_view = _pull("open", False), _pull("closed", True)
         no_answer = port.HostUnavailable("the host said no")
 
-        waiting, outcome = awaiting(opened, opened, landed_view)
-        said = answer(outcome)
+        awaited, outcome = awaiting(opened, opened, landed_view)
+        landed = answer(outcome)
         check(
             "a change merged on the third read ends `merged`, paced between the reads",
-            said.get("ended") == "merged" and len(waiting.asked) == 3
+            landed.get("ended") == "merged" and len(awaited.asked) == 3
             and clock.paused == [interval, interval],
             f"answered {outcome!r}, paused {clock.paused!r}",
         )
         check(
             "and carries the head, the branch, the base and the address as the host states them",
-            (said.get("head"), said.get("branch"), said.get("base"), said.get("url"))
+            (landed.get("head"), landed.get("branch"), landed.get("base"), landed.get("url"))
             == (A_COMMIT, "feature/9-x", "main", A_CHANGE_URL),
-            f"answered {said!r}",
+            f"answered {landed!r}",
         )
         check(
             "the wait writes nothing, and never asks for the host client's own watch",
-            not waiting.writing and not any("watch" in shown for shown in waiting.asked),
-            f"asked {waiting.asked!r}",
+            not awaited.writing and not any("watch" in shown for shown in awaited.asked),
+            f"asked {awaited.asked!r}",
         )
-        waiting, outcome = awaiting(landed_view)
+        awaited, outcome = awaiting(landed_view)
         check(
             "a change already merged is answered by one read and no pause",
-            answer(outcome).get("ended") == "merged" and len(waiting.asked) == 1
+            answer(outcome).get("ended") == "merged" and len(awaited.asked) == 1
             and not clock.paused,
             f"answered {outcome!r}",
         )
-        waiting, outcome = awaiting(opened, _pull("closed", False))
+        awaited, outcome = awaiting(opened, _pull("closed", False))
         check(
             "a change closed unmerged ends `closed`, never `merged`",
             answer(outcome).get("ended") == "closed" and "unanswered" in answer(outcome),
@@ -2244,7 +2244,7 @@ def self_test() -> int:
         )
         # ⚠️ Closed after four hundred reads, so a wait with its bound gone ends
         # and reddens rather than never coming back.
-        waiting, outcome = awaiting(*[opened] * 400, _pull("closed", False))
+        awaited, outcome = awaiting(*[opened] * 400, _pull("closed", False))
         check(
             "a change nobody merges ends `timed_out` at the bound, never a failed call",
             answer(outcome).get("ended") == "timed_out"
@@ -2253,39 +2253,39 @@ def self_test() -> int:
         )
         check(
             "and stays inside the request budget: a read a pass, every pass at the interval",
-            len(waiting.asked) == len(clock.paused) + 1
+            len(awaited.asked) == len(clock.paused) + 1
             == implementation.MERGE_SECONDS // interval + 1
             and set(clock.paused) == {interval},
-            f"asked {len(waiting.asked)} times",
+            f"asked {len(awaited.asked)} times",
         )
 
-        waiting, outcome = awaiting(no_answer)
+        awaited, outcome = awaiting(no_answer)
         check(
             "a first read that fails is a failed call at once",
-            outcome.failed and len(waiting.asked) == 1 and not clock.paused, str(outcome),
+            outcome.failed and len(awaited.asked) == 1 and not clock.paused, str(outcome),
         )
-        waiting, outcome = awaiting(opened, no_answer, no_answer, no_answer, no_answer, landed_view)
+        awaited, outcome = awaiting(opened, no_answer, no_answer, no_answer, no_answer, landed_view)
         check(
             "four failed reads in a row are read past, and the merge after them is seen",
             answer(outcome).get("ended") == "merged", str(outcome),
         )
-        waiting, outcome = awaiting(opened, no_answer, opened, *[no_answer] * 4, landed_view)
+        awaited, outcome = awaiting(opened, no_answer, opened, *[no_answer] * 4, landed_view)
         check(
             "a read that answers starts the count of failures over",
             answer(outcome).get("ended") == "merged", str(outcome),
         )
-        waiting, outcome = awaiting(opened, *[no_answer] * 5, landed_view)
+        awaited, outcome = awaiting(opened, *[no_answer] * 5, landed_view)
         check(
             "the fifth in a row is a failed call, never `timed_out` and never `merged`",
-            outcome.failed and len(waiting.asked) == 6, str(outcome),
+            outcome.failed and len(awaited.asked) == 6, str(outcome),
         )
-        waiting, outcome = awaiting(
+        awaited, outcome = awaiting(
             *[opened] * (implementation.MERGE_SECONDS // interval), no_answer)
         check(
             "a read failing at the bound is a failed call there, never the change reported open",
-            outcome.failed and len(waiting.asked) == implementation.MERGE_SECONDS // interval + 1
+            outcome.failed and len(awaited.asked) == implementation.MERGE_SECONDS // interval + 1
             and sum(clock.paused) == implementation.MERGE_SECONDS,
-            f"answered {outcome!r}, asked {len(waiting.asked)} times",
+            f"answered {outcome!r}, asked {len(awaited.asked)} times",
         )
         for label, shape in (
             ("no merged flag", {"state": "closed"}),

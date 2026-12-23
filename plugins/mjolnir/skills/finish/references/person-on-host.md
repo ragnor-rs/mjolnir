@@ -37,12 +37,12 @@ states its interval, its bound and its request budget. No loop is written by han
 the port has no such operation, nothing waits: the reply says so, and the change is read when this
 role is entered on it again. When it ends, the pass goes on where it stood:
 
-| how it ended | what this role does |
+| what it answers | what this role does |
 |---|---|
-| `merged` | this answer is the host's own record of the merge, so it is the read-back and no other is made. Then the checks standing after `merged`, step 9, and step 10 as below. A merged head that is not the head the change was named at is said in the reply |
-| `closed` | nothing is released. The reply says the change was closed unmerged |
-| `timed_out` | nothing is released. The reply says the change was still open when the wait ended |
-| `throttled`, a failed call, or a wait stopped from outside | nothing is released. The reply says which, and that whether the change merged is not established |
+| `ended: merged` | this answer is the host's own record of the merge, so it is the read-back and no other is made. Then the checks standing after `merged`, step 9, and step 10 as below. A merged head that is not the head the change was named at is said in the reply |
+| `ended: closed` | nothing is released. The reply says the change was closed unmerged |
+| `ended: timed_out` | nothing is released. The reply says the change was still open when the wait ended |
+| `ended: throttled`, a failed call, or a wait stopped from outside | nothing is released. The reply says which, and that whether the change merged is not established |
 
 ⛔ The wait is not started again by itself after any of them. Where the person says they merged
 while it runs, the wait is stopped and the host is read: their word starts the read and never
