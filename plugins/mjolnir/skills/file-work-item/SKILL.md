@@ -75,8 +75,9 @@ then quotes those words in its text, in quotation marks, and section 5 passes th
 none, this role is not entered and the work is done under that item.
 
 A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
-and so are `file` closing their prompt and a typed yes to a reply that asked one question alone,
-whether to file named work. ⛔ **The last two file only the work described beside them, or named in
+and so are `file` closing their prompt and a typed yes to a reply that left one question open,
+whether to file named work. Where the port refuses a yes, tell the person the reason it gave, never
+another. ⛔ **The last two file only the work described beside them, or named in
 the question they answer**, and never other work this session found: no script compares the two, so
 this role does. Each is spent once the person types again, so what this role has to ask on one goes
 through the question tool, never into a reply that ends the turn.

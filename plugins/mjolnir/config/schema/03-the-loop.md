@@ -605,18 +605,31 @@ agent. The person types it as a prompt.
 *file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and
 a typed yes. A sentence with two readings, *file upload bug* or *add name, size, file*, is none. ⛔
 **A typed yes admits the filing its question named and nothing else**, and only where the reply
-straight before it asked one question alone, whether to file named work: the person typed it with
+straight before it left one question open, whether to file named work: the person typed it with
 that question in front of them, where a pick is words a role wrote. A yes to any other question, to
-several at once or to a choice between acts admits nothing, and neither does one with another
-prompt or a tool call between, or one queued before the reply ended. It is no leave for a role to
-offer a filing: work found under an item is still done there.
+several left open, to a choice between acts or to a second act beside the filing admits nothing, and
+neither does one with another prompt or a tool call between, or one queued before the reply ended.
+It is no leave for a role to offer a filing: work found under an item is still done there.
+
+**What the question says the work is asks for nothing.** *And*, *then* and *or* inside that
+description are no second act: *file an issue saying the session should wait and then finish the
+cleanup* asks one thing. An act is a second one where a comma sets it apart, where nothing in the
+description governs its verb, *saying the export drops rows and then merge the change*, and, under
+*or*, wherever it could be an act on the work in hand, or a comment or a note in the filing's place.
+**A question the reply answered itself, in
+the sentence straight after it, is not open**: *Is it worth filing? I think so.* One asking the
+person's leave is closed only by the reply's own no, its yes to that being a recommendation. A
+wording still in doubt is refused, and `file it` is enough.
 
 **`file` alone and a yes name no work, so each is spent once the person types again.** A prompt
 taken into the turn it was typed in leaves it standing, unless it takes the request back; one kept
 until that turn ended does not. A request naming its work is never spent. The port's answer prints
 beside the words what they were about, as `asked_about`: the question a yes answered, the prompt
 the words stand in, or the end of the reply they followed. A refusal over the words opens on what
-is wrong with them, then names a wording that is enough, and the item last.
+is wrong with them, then names a wording that is enough, and the item last. Over a yes it names
+which of these decided it: a second act, a choice, several questions left open, none left open, no
+question about filing, a filing not asked of this session, no work named, or no reply straight
+before it.
 
 **Where something cannot be read, the filing is what waits.** With an item held or landed and the
 transcript unreadable, the create is refused, saying so, and so it is where the record of what the

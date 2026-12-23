@@ -386,10 +386,17 @@ Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A confirming question asks one thing, in one positive sentence, and names what it is about
 
-issue 896: found_work.py reads a typed yes as a filing request only after a reply holding exactly
-one question, to file named work; that only the next prompt counts is this design's own rule
+issue 896: found_work.py reads a typed yes as a filing request only after a reply that left one
+question open, to file named work; that only the next prompt counts is this design's own rule
 
 Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confirm
+
+## A confirmation whose wording leaves the person's aim in doubt is asked again, not acted on whole
+
+issue 904: found_work.py refuses a typed yes where the question it answers still has two readings,
+naming the reason and a wording that is enough
+
+Looked up at: https://www.microsoft.com/en-us/haxtoolkit/guideline/scope-services-when-in-doubt/
 
 ## A refusal opens on what decided it, and then says how to fix it
 
