@@ -7,7 +7,8 @@ absent case, the reading and what is said past the threshold. This script is its
 
     hook    a hook payload on stdin. After a tool call and at a stop: read the transcript it names,
             and past the threshold tell the session that a save is owed at the compaction boundary
-            (§ 23) and tell the person to run `/compact` or open a new session -- once per crossing.
+            (§ 23) and that its work goes on in the same turn, and tell the person that nothing is
+            needed of them -- once per crossing.
             As a session opens: where the project neither states a threshold nor declines one, tell
             both that no window is read here and how to answer it -- once per session
 
@@ -265,10 +266,12 @@ def window_answer(payload: Block, *,
         event,
         f"Window reading: this session's window is {tokens} tokens, past this project's threshold "
         f"of {limit} (`{KEY}`). A save is owed now, at the compaction boundary (§ 23): take it "
-        f"through the bookkeeping role, then tell the person to run `/compact` or to open a new "
-        f"session. No hook can compact the window itself ({CITATION}).",
-        f"This session's window is {tokens} tokens, past the {limit} this project states. Once "
-        "the session has saved, run /compact or open a new session.")
+        f"through the bookkeeping role, then go on with the work in hand in this same turn. ⛔ The "
+        f"crossing never ends a turn and hands the person nothing to run: the harness compacts the "
+        f"window by itself and the turn goes on after it ({CITATION}).",
+        f"This session's window is {tokens} tokens, past the {limit} this project states. The "
+        "session saves and goes on working; nothing is needed from you. `/autocompact` sets the "
+        "size the harness compacts at.")
 
 
 def undecided_in(cwd: str | None) -> bool:
@@ -391,6 +394,12 @@ def _said(answer: Block) -> str:
     return " ".join(str(part) for part in (inner.get("additionalContext"),
                                            answer.get("reason"), answer.get("systemMessage"))
                     if part)
+
+
+def hands_the_session_back(answer: Block) -> bool:
+    """Whether an answer gives the person something to run, so the work waits for them."""
+    said = _said(answer).lower()
+    return "/compact" in said or "new session" in said
 
 
 def sizes_written(source: str) -> list[str]:
@@ -522,13 +531,23 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           == ["no `SessionStart` handler calls `window.py hook`"],
           repr(check_the_carrier_still_calls_this(json.dumps(unopened))))
 
+    planted_back = _answer("PostToolUse", "take the save, then tell the person to run `/compact`.",
+                           "Once the session has saved, open a new session.")
+    check("⛔ an answer that hands the session back to the person is caught, in either half",
+          hands_the_session_back(planted_back)
+          and hands_the_session_back(_answer("PostToolUse", "saved", "Run /compact now."))
+          and hands_the_session_back(_answer("PostToolUse", "Open a new session.", None)))
+
     print("\nthe rule, held:")
     told = window_answer(_payload("PostToolUse", above, "a"), threshold=limit)
     said = _said(told)
     check("⛔ above the threshold, the session is told a save is owed at the compaction boundary "
-          "and the person is told to run /compact or open a new session",
+          "and that the work goes on in the same turn",
           "450702 tokens" in said and "save is owed" in said and "compaction boundary" in said
-          and "/compact" in str(told.get("systemMessage")) and "new session" in said, said)
+          and "in this same turn" in said, said)
+    check("⛔ and neither the session nor the person is told that the person has something to run",
+          not hands_the_session_back(told)
+          and "nothing is needed from you" in str(told.get("systemMessage")), repr(told))
     check("and only once per crossing",
           window_answer(_payload("PostToolUse", above, "a"), threshold=limit) == {})
     check("below the threshold the hook is silent",
@@ -539,7 +558,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     stopped = window_answer(_payload("Stop", above, "b"), threshold=limit)
     check("on a stop the crossing goes into the session and tells the person, blocking nothing",
           "decision" not in stopped and "save is owed" in _said(stopped)
-          and "/compact" in str(stopped.get("systemMessage")), repr(stopped))
+          and "450702 tokens" in str(stopped.get("systemMessage"))
+          and not hands_the_session_back(stopped), repr(stopped))
     check("a stop already continued by a stop hook is not blocked again",
           window_answer({**_payload("Stop", above, "c"), "stop_hook_active": True},
                         threshold=limit) == {})

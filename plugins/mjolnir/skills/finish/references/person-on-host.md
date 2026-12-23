@@ -1,47 +1,77 @@
-# Finish: `merge.mode: person_on_host`, steps 8, 10 and 11
+# Finish: a merge the person makes on the host, steps 8, 10 and 11
 
-**Where the project states `merge.mode: person_on_host`, the merge is the person's on the host, and
-this step stops here.** [`§ The loop → A merge a person makes on the host`](../../../config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host)
-states the rule. What this role does under it:
+This is read on two conditions: the project states `merge.mode: person_on_host`, or the merge ask
+was answered that the person merges on the host.
+[`§ The loop → A merge a person makes on the host`](../../../config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host)
+states the rule for both. ⛔ No merge call is made on either.
 
-- **Before the merge, step 8's six establishments are made exactly as they are under `ask`.** Then
-  the reply names the change by its address on the host, read as
-  [*The ask names the change by its address on the host*](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host)
-  states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. It
-  also quotes the
-  reviewing leg's record and the `Evidence` summary, as an ask would. ⛔ No merge call is made, the
-  policy is not run, the merge question is not asked, and nothing is recorded. The guard refuses
-  every merge here, and its refusal is the setting working. A wait is waited out, so the pass ends
-  with the change open. ⛔ No guard stands at a merge made on the host, so where the change edits a
-  rules file `rules_files.py check`, as
-  [`open-the-change.md`](open-the-change.md) runs it, is run again before the change is named as
-  waiting, and its exit 1 or 2 is a stop.
-- **Entered again on the change, the change's state is read first**, with step 8's read-back. A
-  change still open is reported as still waiting, and one closed unmerged as closed. ⛔ Neither
-  releases anything, so steps 9 and 10 do not run. A change the host reports merged takes step 9,
-  then step 10 with its two `host-merged` steps. The rest of this step, the policy and the ask
-  included, is not this setting's.
+## Before the wait
 
-Step 10, around the release:
+**Under `merge.mode: person_on_host`**, step 8's six establishments are made exactly as they are
+under `ask`. The policy is not run, the merge question is not asked, and nothing is recorded. The
+guard refuses every merge here, and its refusal is the setting working. ⛔ No guard stands at a
+merge made on the host, so where the change edits a rules file `rules_files.py check`, as
+[`open-the-change.md`](open-the-change.md) runs it, is run again before the change is named as
+waiting, and its exit 1 or 2 is a stop.
 
-**Under `merge.mode: person_on_host` one command comes before the release and one after it**, by
-[`§ The loop → A merge a person makes on the host`](../../../config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host).
+**Where the ask was answered so**, the establishments are already made, and the answer is recorded
+as *later* with the words as given before the wait starts. A rules file is checked again here too.
+
+On both, the message before the wait names the change by its address on the host, read as
+[*The ask names the change by its address on the host*](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host)
+states, on the `PR` line, with the person's merge in the brackets of the `Current step` line. Under
+`person_on_host` it also quotes the reviewing leg's record and the `Evidence` summary, as an ask
+would.
+
+## The wait
+
+⛔ Run this in the background, with the longest time limit the harness takes, so that its end
+re-enters the session:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --port host.runs.kind --invoke await_merge --argument <number>
+```
+
+[`§ 29`](../../../config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)
+states its interval, its bound and its request budget. No loop is written by hand beside it. Where
+the port has no such operation, nothing waits: the reply says so, and the change is read when this
+role is entered on it again. When it ends, the pass goes on where it stood:
+
+| how it ended | what this role does |
+|---|---|
+| `merged` | step 8's read-back, the checks standing after `merged`, step 9, then step 10 as below. A merged head that is not the head the change was named at is said in the reply |
+| `closed` | nothing is released. The reply says the change was closed unmerged |
+| `timed_out` | nothing is released. The reply says the change was still open when the wait ended |
+| `throttled`, a failed call, or a wait stopped from outside | nothing is released. The reply says which, and that whether the change merged is not established |
+
+⛔ The wait is not started again by itself after any of them. Where the person says they merged
+while it runs, the wait is stopped and the host is read: their word starts the read and never
+stands for it.
+
+**Entered again on the change, its state is read first**, with step 8's read-back. A change the host
+reports merged goes on as `merged` above, and one closed unmerged as `closed`. For one still open
+the wait is run again, this entry being what starts it.
+
+## Step 10, around the release
+
+**One command comes before the release, and under `merge.mode: person_on_host` one comes after it.**
 Each reads the host's record of the change again, and exits 4 without acting on a change the host
 does not report merged:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged stop --change <owner>/<repo>#<number> --skills-root <skills-root>
-# leave the tree, then step 10's release
+# leave the tree, then step 10's release; the next command only under person_on_host
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
 ```
 
 `stop` is [`stop_on_merge`](../../../config/schema/13-s10-branch-model.md#the-resource-a-merged-changes-tree-holds)'s stop,
 and says so where that key is off. `forward` fast-forwards the shared checkout's copy of the base
-branch, or says why it left the checkout untouched. Both lines go in the reply as they came back.
-Exit 3 means the project states another value, and neither command is run under one.
+branch, or says why it left the checkout untouched, and exits 3 where the project states another
+value. The lines go in the reply as they came back.
 
-Step 11's reply carries:
+## Step 11's reply carries
 
-- under `merge.mode: person_on_host`, the change's address as waiting on the person's merge in
-  place of the ask, or, on a pass entered again, the state the host reported and the `host-merged`
-  lines as they came back;
+- how the wait ended, in the words of the table above, and the change's address;
+- the `host-merged` lines as they came back, where the change merged;
+- under `merge.mode: person_on_host`, before the wait ends, the change's address as waiting on the
+  person's merge in place of the ask.

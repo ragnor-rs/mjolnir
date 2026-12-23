@@ -1239,7 +1239,9 @@ ANSWERED_BY: dict[str, Answer] = {
         "hook reads how full a window is, so sessions grow until the harness compacts them "
         "and nobody is told to save first. A figure at or above the size the harness compacts "
         "at is never crossed, so a project whose models have a smaller window than the "
-        "suggestion fits answers below that size. A project that wants no threshold answers "
+        "suggestion fits answers below that size. The session saves and goes on working, so each "
+        "person sets how soon after it the window is compacted with the harness's own "
+        "`/autocompact`, at a size above this one. A project that wants no threshold answers "
         "`context.window.absent_reason` with why, in place of this key (§ 11).",
     ),
 

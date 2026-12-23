@@ -59,8 +59,11 @@
   [`§ 59 → A correction a person gives`](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-correction-a-person-gives-and-where-it-goes). The
   change goes back to the implementing role with it, which records the rule and writes the fix in
   one change, and the ask is put again at the new head.
-- **Later is reported as an outcome**, not as a stop: the change stays open, the item stays where it
-  is, step 10 does not run, and what is left is named the way step 7 names it.
+- **An answer that the person merges on the host themselves** is recorded as *later* with the words
+  as given, and this role makes no merge call. ⛔ Read [`person-on-host.md`](person-on-host.md) then,
+  and run its wait: the merge is noticed in this session, and the person types nothing.
+- **Every other later is reported as an outcome**, not as a stop: the change stays open, the item
+  stays where it is, step 10 does not run, and what is left is named the way step 7 names it.
 - **The answer is written where the next pass can read it**, not only into the reply, so a *later*
   answered in one window is not re-asked from scratch in the next. The form and the one command that
   writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which

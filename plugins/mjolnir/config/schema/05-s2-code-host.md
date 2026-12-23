@@ -421,9 +421,10 @@ A role says which it has, and **an environment failure consumes no fix cycle**.
 costs. **The cap counts the pass and not a particular red answer**: scoped to one answer, a loop
 that turns each red into a different red is unbounded.
 
-**Never sleep, and never wait in a loop of the role's own.** The wait is [§
+**Never sleep, and never wait in a loop of the role's own.** The wait for a run is [§
 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which
-reads the host on a fixed schedule within the request budget that section states. ⚠️ No read is
+reads the host on a fixed schedule within the request budget that section states. The wait for a
+merge a person makes on the host is its `await_merge`, on the same terms. ⚠️ No read is
 free: every session on a machine spends one account's limits, so the host's own watching client,
 which reads every three seconds, is not used either. A sleep worth writing is refused at the start
 of a command anyway. A role's own re-listing loop is the poll this rule refuses, and its failures

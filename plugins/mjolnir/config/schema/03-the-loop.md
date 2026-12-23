@@ -348,16 +348,24 @@ go on a live write keeps none: nothing read at a head stands to a write on a liv
 and no session performs it.** The setting is declared in
 [§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps). The ask above is not
 put, because there is nothing for a session to do with a yes. What the route still owes the person
-is everything before the merge, and the cleanup after it. A project that merges by hand on the host
-gets neither of those from `ask`: under `ask` its trees and its shared checkout wait for somebody
-to notice that the change landed.
+is everything before the merge, and the cleanup after it.
 
-- **The finishing role carries the change up to the merge and stops there.** Green runs, the
+- **The finishing role carries the change up to the merge and waits for it there.** Green runs, the
   reviewing leg's record and every `done:` check standing before `merged`
   ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) are read as
   under `ask`. Then the reply names the change by its address on the host, under the rule below,
   as **waiting on the person's merge**. That is a wait, not a question: the merge question is
   not asked and nothing is recorded.
+- ⛔ **The open session notices the merge itself, and the person types nothing.** Once the change
+  is named as waiting, the finishing role runs
+  [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s
+  `await_merge`, within the bound and the request budget that section states, so that its end
+  re-enters the session as the same pass, by
+  [*A go is asked for in the pass, and a wait is waited out*](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
+  A change it reports merged is read back, and what the merge releases happens then, in that
+  session. A change closed unmerged, one still open at the bound, and a wait that was throttled,
+  failed or stopped each release nothing. The reply says which it was, and the wait is not started
+  again by itself.
 - ⛔ **The guard refuses every merge a session attempts**, by every route
   [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads) holds: the client's merge subcommand, a
   write to the merge endpoint, and a local merge into a held branch. The refusal names this
@@ -366,9 +374,9 @@ to notice that the change landed.
   leave a route by which the session merges instead.
 - **What the merge releases happens once the host reports the change merged.** That is read from
   the host's record of a merged change for the branch, and never inferred from the branch's
-  content. Two carriers read it: the finishing role entered again on the change, and the sweep on
-  the event that opens a session ([§ 10](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)). Either one, in
-  this order:
+  content. The carriers that read it are the finishing role, as its wait ends or entered again on
+  the change, and the sweep on the event that opens a session
+  ([§ 10](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)). Each, in this order:
   1. the item moves. The finishing role moves it at its step 9, as after any merge. The sweep moves
      nothing itself: the item moves by the merge's own closing reference, as after any merge made
      outside a session, and an item that needs an advance gets it from the finishing role entered
@@ -390,9 +398,14 @@ to notice that the change landed.
   unestablished rather than read as merged. The finishing role removes no tree for it and reports
   it as still waiting, or as closed. The sweep's removal is § 10's alone, unchanged by this
   setting, so a branch whose work has not reached the base keeps its tree.
-- **`ask`, `auto_when_proven` and an unstated key read none of this.** Under those values the
-  route is the one this section states above, so the guard, the sweep and the finishing role behave
-  exactly as they do without this subsection.
+- **A merge ask answered that the person merges on the host runs the same wait**, whatever
+  `merge.mode` states. The answer is recorded as *later*, with the words as given, and the session
+  makes no merge call. Once the host reports the change merged, the item moves, what the tree holds
+  is stopped where `stop_on_merge` is on, and the tree is released. The shared checkout is not
+  fast-forwarded, as it is not after a merge the session makes under those values.
+- **Nothing else here is read under `ask`, `auto_when_proven` or an unstated key.** The route is the
+  one this section states above, and the guard and the sweep behave exactly as they do without this
+  subsection.
 
 #### The ask names the change by its address on the host
 

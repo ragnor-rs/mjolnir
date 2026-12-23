@@ -2881,11 +2881,11 @@ with `checks: []` that is legitimate in both directions.
 
 What the implementation holds, and the suite beside it is where each can fail:
 
-- **Three of the four operations write nothing**
+- **Every operation but the dispatch and the re-run writes nothing**
   ([§ 29](../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)),
   asserted over the calls a read actually made: every host call declares whether it writes, and the
-  listing, the conclusion and the log are held to making none that does. The dispatch is asserted
-  to be the one that does, so the relation is held in both directions.
+  listing, the conclusion, the log and the wait for a merge are held to making none that does. The
+  dispatch is asserted to be one that does, so the relation is held in both directions.
 - **An empty step list is *unavailable* and never zero.** The host answers with no job list for a
   run it has not expanded and with a job carrying no step list at all, and zero executed steps is
   § 2's never-started reading. Both shapes come back with the reading withheld and precondition 3
@@ -2900,6 +2900,12 @@ What the implementation holds, and the suite beside it is where each can fail:
   the refusal one level under the transport: a pass's read refused twice is paused out twice inside
   the bound, each pause straight after its refusal, and a throttle standing at the bound ends
   `throttled` rather than `timed_out`.
+- **A wait for a merge ends as what the host reported, and never as merged on anything less.** The
+  suite plants a change merged on a later pass, one closed unmerged, one never merged, a throttle,
+  reads that fail and recover, reads that keep failing, and a body stating no merged flag. It holds
+  each end, the pace, the bound and the count of reads. It also compares § 29's budget row with the
+  code's own figures, and reads that § The loop's subsection names the operation: each comparison
+  is first shown a planted copy that must fail.
 - **A supersession is read only where the project states a group.** § 2 makes an absent
   `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
   *call* and not only on the reading.

@@ -1175,7 +1175,9 @@ branch_model:
 - **It runs only after the host confirms the merge**, on the same event, the same grammar and the
   same read of the host's record as [`prune_on_merge`](#pruning-a-tree-whose-branch-has-landed).
   The call finishing is not the confirmation, so a merge queued behind the host's automatic merge
-  stops nothing.
+  stops nothing. A merge a person makes on the host fires no such event, so the finishing role runs
+  the same stop once the host reports it merged, by
+  [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host).
 - **The tree is the one holding the merged branch**, one level under `tree_dir`. A merge whose
   branch no such tree holds stops nothing and says nothing.
 - **What that tree holds is what `resource_up` prints for it**, asked as the resource check above
@@ -1410,10 +1412,10 @@ branch_model:
 **Where a person merges on the host, the sweep releases what that merge landed.** Under
 `merge.mode: person_on_host` no session makes the merge, so neither the merge carrier nor the third
 one ever fires. The sweep on the event that opens a session is the carrier that remains, beside the
-finishing role entered again. For a tree whose branch has landed, the sweep stops what the tree
-holds where `stop_on_merge` is on, before the removal. After the trees, it fast-forwards the shared
-checkout's copy of each base those branches landed on. What each of those acts may touch, and what
-leaves the shared checkout untouched, is
+finishing role waiting for the merge or entered again. For a tree whose branch has landed, the
+sweep stops what the tree holds where `stop_on_merge` is on, before the removal. After the trees, it
+fast-forwards the shared checkout's copy of each base those branches landed on. What each of those
+acts may touch, and what leaves the shared checkout untouched, is
 [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host)'s. A
 list-only sweep does neither.
 
