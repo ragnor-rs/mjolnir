@@ -1704,12 +1704,13 @@ def host_merged(
     run: HostRun | None = None,
     reader: Reader | None = None,
 ) -> tuple[int, str]:
-    """`(exit, what was said)` for the finishing role entered again on a change a person merged.
+    """`(exit, what was said)` for the finishing role, on a change a person merged on the host.
 
     The rule is § The loop's *A merge a person makes on the host*. `stop` runs before the tree is
-    released and `forward` after it, each only once the host reports the change merged. The exits:
-    0 performed, the sentence saying what; 3 the project does not state `person_on_host`, so
-    nothing here is this route's; 4 the host does not report the change merged, so nothing is
+    released, under every merge mode, since an ask may be answered that the person merges on the
+    host. `forward` runs after it and is `person_on_host`'s alone. Each acts only once the host
+    reports the change merged. The exits: 0 performed, the sentence saying what; 3 `forward` under
+    another mode, which moves nothing; 4 the host does not report the change merged, so nothing is
     released; 1 a reading that failed; 2 a configuration or a change that could not be read.
     """
     reader = reader if reader is not None else shared_reader()
@@ -1723,9 +1724,10 @@ def host_merged(
         return 2, ("⛔ this project's configuration did not resolve, so nothing was released. "
                    f"{reader.REFUSAL_PREFACE} {stop}" if stop else
                    "this project states no configuration, so nothing here is this route's.")
-    if not person_merges(loaded):
+    if step != "stop" and not person_merges(loaded):
         return 3, (f"`{MERGE_MODE_KEY}` is `{loaded.get(MERGE_MODE_KEY) or 'ask'}` here, not "
-                   f"`{MERGE_MODE_PERSON}`, so nothing here is this route's ({PERSON_ANCHOR}).")
+                   f"`{MERGE_MODE_PERSON}`, so the shared checkout is not fast-forwarded "
+                   f"({PERSON_ANCHOR}).")
     found = re.fullmatch(r"(?P<slug>[\w.-]+/[\w.-]+)#(?P<number>\d+)", change.strip())
     if not found:
         return 2, f"⛔ {change!r} is not a change as `<owner>/<repo>#<number>`."
@@ -2807,10 +2809,54 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         )
         code, said = host_merged("forward", "o/r#9", one, run=merged_host)
         suite.ok(
-            "⛔ and the finishing role's arm answers that nothing here is this route's",
+            "⛔ and the finishing role's fast-forward answers that it is another setting's",
             code == 3 and MERGE_MODE_PERSON in said,
             f"{code} {said}",
         )
+
+        # ⛔ An ask may be answered that the person merges on the host, so the stop runs under
+        # every mode, and the shared checkout is moved under one alone.
+        moded = "  mode: auto_when_proven\n"
+        stopping = (
+            '  kind: worktree\n  resource_up: "a-check"\n  resources_running: "a-listing"\n'
+            '  resource_stop: "a-stop"\n  stop_on_merge: true\n'
+        )
+        for label, asking in (
+            ("`ask`", stated.replace(moded, "  mode: ask\n", 1)),
+            ("no stated mode", re.sub(r"(?m)^merge:\n(?: .*\n)+", "", stated)),
+        ):
+            suite.ok(f"the plant states {label}", moded not in asking and asking != stated)
+            configured.write_text(asking, encoding="utf-8")
+            code, said = host_merged("stop", "o/r#9", one, run=merged_host)
+            suite.ok(
+                f"under {label} a merged change with `stop_on_merge` off stops nothing, and says so",
+                code == 0 and "stop_on_merge" in said,
+                f"{code} {said}",
+            )
+            for host_state in ("OPEN", "CLOSED"):
+                code, said = host_merged("stop", "o/r#9", one,
+                                         run=_Host(host_state, "feature/9-x", 0, base="main"))
+                suite.ok(
+                    f"⛔ under {label} a change the host reports {host_state} releases nothing",
+                    code == 4 and "nothing was released" in said,
+                    f"{code} {said}",
+                )
+            before = _head(one)
+            code, said = host_merged("forward", "o/r#9", one, run=merged_host)
+            suite.ok(
+                f"⛔ under {label} the shared checkout is not moved",
+                code == 3 and _head(one) == before,
+                f"{code} {said}",
+            )
+            configured.write_text(asking.replace("  kind: worktree\n", stopping, 1),
+                                  encoding="utf-8")
+            code, said = host_merged("stop", "o/r#9", one, run=merged_host)
+            suite.ok(
+                f"and under {label} with `stop_on_merge` on the stop looks for the branch's tree",
+                code == 0 and "no tree here holds" in said,
+                f"{code} {said}",
+            )
+        configured.write_text(stated, encoding="utf-8")
 
         state(stated.replace("  mode: auto_when_proven\n", f"  mode: {MERGE_MODE_PERSON}\n", 1))
         handed = _Handed()
@@ -5205,7 +5251,7 @@ def main(argv: list[str]) -> int:
     on_host = sub.add_parser(
         HOST_MERGED_ARM,
         help="release what a merge a person made on the host landed: `stop` before the tree is "
-             "released, `forward` after it",
+             "released, under every merge mode; `forward` after it, under `person_on_host` alone",
     )
     on_host.add_argument("step", choices=HOST_MERGED_STEPS)
     on_host.add_argument("--change", required=True, help="the change, as <owner>/<repo>#<number>")
