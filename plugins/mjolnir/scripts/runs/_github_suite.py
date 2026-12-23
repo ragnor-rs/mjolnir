@@ -2282,8 +2282,10 @@ def self_test() -> int:
         waiting, outcome = awaiting(
             *[opened] * (implementation.MERGE_SECONDS // interval), no_answer)
         check(
-            "a read failing at the bound is a failed call, never the change reported open",
-            outcome.failed, str(outcome),
+            "a read failing at the bound is a failed call there, never the change reported open",
+            outcome.failed and len(waiting.asked) == implementation.MERGE_SECONDS // interval + 1
+            and sum(clock.paused) == implementation.MERGE_SECONDS,
+            f"answered {outcome!r}, asked {len(waiting.asked)} times",
         )
         for label, shape in (
             ("no merged flag", {"state": "closed"}),

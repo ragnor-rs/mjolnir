@@ -1474,8 +1474,7 @@ transcripts, by what the session was doing when the harness compacted it:
 
 So an idle compaction starts no turn, and one inside a turn ends none. How soon after the save the
 window is compacted is each person's own setting, `/autocompact` with a size above `save_at`; left
-alone, the harness compacts a model with a 1M window near 400k tokens.
-<https://code.claude.com/docs/en/model-config.md>
+alone, it is the harness's default above.
 
 The age past which a save artifact no longer covers work no item holds passes the same test, at a
 different event (#808). A stop hands every hook its working directory, so the tree's state, the

@@ -107,9 +107,8 @@ A wait never asks the host's own watching client, which reads the host every thr
 ⛔ **A rate-limit refusal is failed and throttled.** Its wait: `retry-after`, else to the reset,
 else 60 s, doubled per repeat; paused in a wait's bound, else `throttled`.
 
-⛔ Every operation but `dispatch` and `rerun` writes nothing on the host. An implementation whose
-merge state, listing, conclusion or log makes a call that writes is a defect in that implementation,
-and is held there, where the calls are.
+⛔ Every operation but `dispatch` and `rerun` writes nothing on the host. An implementation of any
+other whose call writes is a defect in that implementation, and is held there, where the calls are.
 
 ⚠️ `runs_for_ref` is keyed on a commit, and a branch is not one. A branch names whatever is newest
 at the moment it is read, and precondition 2 asks about *this* commit, so an operation answering for

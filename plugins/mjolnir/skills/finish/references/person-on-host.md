@@ -39,7 +39,7 @@ role is entered on it again. When it ends, the pass goes on where it stood:
 
 | how it ended | what this role does |
 |---|---|
-| `merged` | step 8's read-back, the checks standing after `merged`, step 9, then step 10 as below. A merged head that is not the head the change was named at is said in the reply |
+| `merged` | this answer is the host's own record of the merge, so it is the read-back and no other is made. Then the checks standing after `merged`, step 9, and step 10 as below. A merged head that is not the head the change was named at is said in the reply |
 | `closed` | nothing is released. The reply says the change was closed unmerged |
 | `timed_out` | nothing is released. The reply says the change was still open when the wait ended |
 | `throttled`, a failed call, or a wait stopped from outside | nothing is released. The reply says which, and that whether the change merged is not established |
@@ -48,9 +48,16 @@ role is entered on it again. When it ends, the pass goes on where it stood:
 while it runs, the wait is stopped and the host is read: their word starts the read and never
 stands for it.
 
-**Entered again on the change, its state is read first**, with step 8's read-back. A change the host
-reports merged goes on as `merged` above, and one closed unmerged as `closed`. For one still open
-the wait is run again, this entry being what starts it.
+**Entered again on the change, the same command is run**: a change already merged or closed is
+answered by its first read and goes on by the table, and for one still open this entry is what
+starts the wait again.
+
+**Where the item's move after the merge is the person's**, as `port.py --after-merge` answers
+`person`, *later* is no go for it, and under `person_on_host` nothing was asked. Once the change is
+merged this role asks for that move alone, through the question tool, naming the status and the item
+by identifier and title. On a yes it writes the answer as a comment on the item through the port,
+quoting it with who gave it, and makes the move with that comment's address as `--approval`.
+Without one the move is reported unmade.
 
 ## Step 10, around the release
 

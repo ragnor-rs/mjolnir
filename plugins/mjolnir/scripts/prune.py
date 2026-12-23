@@ -146,7 +146,7 @@ OPEN_LISTS = "list"
 MERGE_MODE_KEY = "merge.mode"
 MERGE_MODE_PERSON = "person_on_host"
 PERSON_ANCHOR = "a-merge-a-person-makes-on-the-host"
-# The arm the finishing role runs when it is entered again on a change a person merged.
+# The arm the finishing role runs on a change a person merged on the host.
 HOST_MERGED_ARM = "host-merged"
 HOST_MERGED_STEPS = ("stop", "forward")
 
