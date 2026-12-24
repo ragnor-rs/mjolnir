@@ -430,10 +430,10 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
     """What `session` holds or has landed in the clones `roots` are in: held first, newest first.
 
     *Held* where the tree's holder record names the session; nothing where it names another, whose
-    claim it then is, or where this session handed it over; *landed* where the tree is gone. ⚠️ A landing nobody could read counts as one:
-    a tree is removed over landed work, and a claim given up is dropped by `forget`. A holder
-    record naming the session with no entry beside it — a claim taken before the entries were
-    kept — is held.
+    claim it then is, or where this session handed it over; *landed* where the tree is gone.
+    ⚠️ A landing nobody could read counts as one: a tree is removed over landed work, and a claim
+    given up is dropped by `forget`. A holder record naming the session with no entry beside it — a
+    claim taken before the entries were kept — is held.
     """
     if not session:
         return []
@@ -689,7 +689,7 @@ def verdict_at(path: Path, tree: str, session: str, *, take_over: bool = True,
 
 def _taken(path: Path, tree: str, session: str, at: datetime,
            reading: tuple[str, str, int | None]) -> Verdict:
-    """Write `session` as the holder, over what `classify` read. ⛔ Called under the record's lock."""
+    """Write `session` as the holder over what `classify` read. ⛔ Called under the record's lock."""
     was, holder, age = reading
     previous = "" if was == GAVE_UP else holder
     _write(path, _fresh(session, at, previous or None))
@@ -930,8 +930,8 @@ def _paths_named(payload: Mapping[str, object]) -> list[Path]:
 # a live holder's refusal is decided before it.
 
 PLAIN_READS = frozenset((
-    "[", "basename", "cat", "cksum", "cmp", "column", "cut", "diff", "dirname", "du", "echo", "egrep",
-    "false", "fgrep", "find", "grep", "head", "jq", "ls", "md5sum", "nl", "od", "printf", "pwd",
+    "[", "basename", "cat", "cksum", "cmp", "column", "cut", "diff", "dirname", "du", "echo",
+    "egrep", "false", "fgrep", "find", "grep", "head", "jq", "ls", "md5sum", "nl", "od", "printf", "pwd",
     "readlink", "realpath", "rg", "sha256sum", "shasum", "sleep", "sort", "stat", "tail", "test",
     "tr", "true", "wc"))
 # The words that open or close a loop or a condition and run nothing themselves.
@@ -1546,7 +1546,7 @@ def _hold_guard(check: Checker) -> None:
               denied(ask("", "Bash", tree, command="ls")))
         mark_ended("session-a", str(main))
         taken = ask("session-b", "Bash", tree, command="touch x")
-        check("once A ended, B's call that writes there takes the claim over and says so in context",
+        check("once A ended, B's call that writes there takes the claim over, saying so in context",
               not denied(taken) and TOOK_OVER in json.dumps(taken), json.dumps(taken))
         check("a payload that does not parse is swallowed", guard(_Stream("{nope")) == "")
 
@@ -1586,8 +1586,8 @@ def _hold_reading(check: Checker) -> None:
     with tempfile.TemporaryDirectory() as raw:
         world = _World(Path(raw).resolve())
         main, tree, file, out = world.main, world.tree, world.file, world.outside
-        # The plugin's own scripts stand in a directory of the fixture's: the suite may itself be run
-        # from a claimed tree, whose holder would answer for every command naming a script in it.
+        # The plugin's own scripts stand in a directory of the fixture's: the suite may itself be
+        # run from a claimed tree, whose holder would answer for every command naming a script in it.
         module, scripts = sys.modules[__name__], out / "scripts"
         kept_here, kept = HERE, goes_back
         setattr(module, "HERE", scripts)
@@ -1600,7 +1600,8 @@ def _hold_reading(check: Checker) -> None:
             f"{own}/claim.py status --repo-root {tree} --item 7",
             f"{own}/port.py --invoke read_comments --argument 7",
             f"{own}/boundary.py read --file {file}", f"{own}/save.py check --file {file}",
-            f"{own}/save.py memory --skills-root {tree}", f"{own}/holder.py status --root {tree} --item 7",
+            f"{own}/save.py memory --skills-root {tree}",
+            f"{own}/holder.py status --root {tree} --item 7",
         ]
         reading = [
             f"cat {file}", f"wc -c {file}", f"grep -c x {file}", f"ls -la {tree} | head -3",
@@ -1736,7 +1737,7 @@ def _hold_hand_over(check: Checker) -> None:
               world.ask(a, f"cat {world.file}") == {} and world.ask(a, f"cd {main}", tree) == {})
         for command in ("git commit -m x", f"cd {tree}"):
             answer = world.ask(a, command, tree)
-            check(f"⛔ its `{command.split()[0]}` there is refused, saying how to take the claim back",
+            check(f"⛔ its `{command.split()[0]}` there is refused, saying how to take it back",
                   _denied(answer) and "holder.py adopt" in json.dumps(answer), json.dumps(answer))
         check("⛔ and so is its edit", _denied(world.edit(a, world.file)))
         try:

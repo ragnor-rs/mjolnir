@@ -5525,7 +5525,8 @@ def _hold_handed_over(suite: Suite, tmp: str) -> None:
     before = tips()
     holder.hand_over(world.one, "7", a)
     suite.ok("⛔ a claim handed over leaves the ref, the branch and the tree, at the same commits",
-             world.left("7") == ["ref", "branch", "tree"] and tips() == before, repr(world.left("7")))
+             world.left("7") == ["ref", "branch", "tree"] and tips() == before,
+             repr(world.left("7")))
     code, said = world.run(a, "in-flight")
     suite.ok("and is in flight no longer for the session that gave it up", code == 0, said)
     code, said = world.take(a, "8")

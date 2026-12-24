@@ -620,24 +620,24 @@ research, ledger and QA record and split one goal-return budget. So the claim re
 and every check on a claimed item reads it.
 
 **The record.** `take` writes the taking session into the claimed tree's own metadata directory
-(`mjolnir-holder.json`: the session, when it was taken, its lease, and an ended mark), so it lives
-and dies with the tree; the main checkout is no item's tree and takes none. The session is the hook
-payload's `session_id` in a hook and `CLAUDE_CODE_SESSION_ID` in a shell, measured 2026-12-21 to
-carry the same value, and a dispatched agent's shell measured to carry its parent's — so a planner
-or a worker acts as the session that dispatched it, never as a second session. ⚠️ A § 50 leg run as
-a workflow agent, and a window cleared in place, are unmeasured: a leg carrying an id of its own is
-refused its writes as another session's, and a cleared window that ends its session takes the
-claim over by the end mark below. A take by a session with no readable identity records no holder,
-and its claim is read as every claim was before the record existed; what that session already holds
-is unread, and its take says so.
+(`mjolnir-holder.json`: the session, when it was taken, its lease, an ended mark, and a hand-over
+mark where its holder gave the claim up), so it lives and dies with the tree; the main checkout is
+no item's tree and takes none. The session is the hook payload's `session_id` in a hook and
+`CLAUDE_CODE_SESSION_ID` in a shell, measured 2026-12-21 to carry the same value, and a dispatched
+agent's shell measured to carry its parent's — so a planner or a worker acts as the session that
+dispatched it, never as a second session. ⚠️ A § 50 leg run as a workflow agent, and a window
+cleared in place, are unmeasured: a leg carrying an id of its own is refused its writes as another
+session's, and a cleared window that ends its session takes the claim over by the end mark below. A
+take by a session with no readable identity records no holder, and its claim is read as every claim
+was before the record existed; what that session already holds is unread, and its take says so.
 
 **What the session took is kept beside it**, one file a session in the clone's common git directory
 (`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
 asked after that. Taking a claim writes the item, the branch and the tree; taking one over moves the
 entry to the session that did; a release whose work was read as unlanded drops it. The state is
 derived at the read and written nowhere: *held* while the tree's record names the session, *landed*
-once the tree is gone, and nothing where the record names another session. ⚠️ A landing nobody could
-read counts as one.
+once the tree is gone, and nothing where the record names another session or this one handed the
+claim over. ⚠️ A landing nobody could read counts as one.
 
 **What reads it.** One verdict, keyed by the repository and the item rather than by the tree a call
 names, answers each of these, and each refuses a session that does not hold the claim:
@@ -646,7 +646,7 @@ names, answers each of these, and each refuses a session that does not hold the 
 |---|---|
 | `take`'s refusal and `status` | nothing: they say the claim is **another session's**, never wording a session can read as its own — a refused push created no ref, so its refusal is never this session's claim, and a provisional reading is another session mid-start. The exception is an item this session itself holds, or landed with its ref still standing: the refusal says the claim is **this session's own** ([below](#an-item-in-flight-in-the-session-and-the-start-it-stops)) |
 | entering the item's tree | another session's entry, by path or by name; the holder's passes |
-| a shell, edit or write call reaching into the tree — standing in it, a word of a command naming a path in it, or a file path in it | another session's call: a shell `cd` and a path are the routes around the entry tool |
+| a shell, edit or write call reaching into the tree — standing in it, a word of a command naming a path in it, or a file path in it, a file not there yet included | another session's call, one that only reads included, while the claim is that session's: a shell `cd` and a path are the routes around the entry tool. Once the holder has ended or handed the claim over, a call that only reads passes and takes nothing, and one that goes back takes the claim over (below) |
 | the per-item store writers — `research.py`, `practices.py keep`, `ledger.py`'s writes, `qa.py`'s writes | another session's write, before anything is written |
 | the Stop hook's goal-return count | another session's return: the budget is the claim's, not the item's |
 | what holds found work to its item | a filing, or a question offering one, by the session that holds the item or landed it ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)) |
@@ -666,15 +666,38 @@ The bound is long (half an hour), because a lease older than it reads as a holde
 crashed, and a holder waiting on a person must not read so.
 
 **When the holder ends.** The session's end marks every claim it holds as ended, and ⛔ **the next
-session to go back to the tree — entering it, or writing one of its stores — takes the claim over
-and says so**, in a `took over:` line its reply carries — but never on an entry refused for
-another reason, which takes nothing. Two sessions meeting one ended mark are arbitrated by a
-compare-and-set: one takes it over, and the other is refused. ⛔ The holder coming back under its own
-id clears its end mark and renews its lease, so a resumed session is never taken over. A holder that
-recorded no end and whose lease is stale **may have crashed**: it is refused like a live one and
-put to the person, and only on their answer is it adopted (`holder.py adopt`), compared and set under
-the record's lock like every other write to it. ⛔ A status reading
-takes nothing over.
+session to go back to the tree — entering it, moving into it by a shell `cd`, editing or writing a
+file in it, or writing one of its stores — takes the claim over and says so**, in a `took over:`
+line its reply carries — but never on an entry refused for another reason, which takes nothing. Two
+sessions meeting one ended mark are arbitrated by a compare-and-set: one takes it over, and the
+other is refused. ⛔ The holder coming back under its own id clears its end mark and renews its
+lease, so a resumed session is never taken over. A holder that recorded no end and whose lease is
+stale **may have crashed**: it is refused like a live one and put to the person, and only on their
+answer is it adopted (`holder.py adopt`), compared and set under the record's lock like every other
+write to it.
+
+⛔ **Reading a tree takes nothing over**, whether a role's status reading or a shell call does it,
+and whether the call stands in the tree or names a path in it: a session reads every paused item
+before the person has said which one to work on. A shell call only reads where every command in it
+is on the guard's reviewed list, in the form it is given, and none of its output is redirected into
+the tree. Any other call goes back to the tree: a command the list does not carry, a substitution,
+and a call that cannot be parsed among them. So a call nobody reviewed takes over a claim that was
+open to the session, rather than passing as a read.
+
+**When the holder hands the claim over.** `holder.py hand-over --root <code-root> --item <the item>`
+gives up one claim, and the published ref, the tree, the branch and the open change all stay as they
+are, where a release removes the first three. ⛔ It is the holder's own act: a session the record
+does not name as the holder is refused, whatever state the claim is in. The session's other claims
+stay held, and the item is no longer in flight for it.
+
+- The next session to go back to the tree takes the claim over with no question, though the first is
+  still running.
+- ⛔ The session that gave it up does not get it back by its next call. Its lease is not renewed,
+  and its edits, store writes and shell calls that go back to the tree are refused. Its reads pass
+  until another session holds the claim. It takes the claim back only by entering the tree again
+  with the entry tool, or by `holder.py adopt`.
+- It stops the agents it has working in the tree and leaves the tree at once: from the takeover on,
+  every shell call standing there is refused as another session's.
 
 ### An item in flight in the session, and the start it stops
 

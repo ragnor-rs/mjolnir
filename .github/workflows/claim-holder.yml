@@ -3,9 +3,11 @@ name: Claim holder
 # Two sessions in one checkout read the same claim ref, the same trees and the same per-item stores,
 # so a claim records which session took it. This run holds the carrier that reads it: each verdict a
 # session can get on a claimed item (holding it, another session's, no identity, ended and taken
-# over, possibly crashed), the lease a holder's own calls refresh, the end mark, every per-item store
-# writer refusing a session that does not hold the claim with the holder's documents unchanged, and
-# the plugin's carrier registering the hook on every tool call and at a session's end.
+# over, possibly crashed), the lease a holder's own calls refresh, the end mark, a call that only
+# reads an ended holder's tree taking nothing over, a claim its holder hands over, every per-item
+# store writer refusing a session that does not hold the claim with the holder's documents
+# unchanged, and the plugin's carrier registering the hook on every tool call and at a session's
+# end.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

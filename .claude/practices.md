@@ -292,6 +292,14 @@ records, hand-backs and grouping records under mjolnir/records there, beside the
 
 Looked up at: https://git-scm.com/docs/git-worktree
 
+## A live holder gives up a lease by re-reading it, writing the release only if it names itself
+
+issue 907: holder.py hand-over compares and sets under the record's lock, and tells the session to
+stop its work in the tree
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes/client-go/master/tools/leaderelection/leaderelection.go
+
 ## State files are moved between directories under an exclusive lock
 
 An flock on a fixed lock file, each entry re-checked under the lock, renamed within a filesystem and
