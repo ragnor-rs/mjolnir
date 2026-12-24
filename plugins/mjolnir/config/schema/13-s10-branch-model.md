@@ -680,9 +680,9 @@ write to it.
 and whether the call stands in the tree or names a path in it: a session reads every paused item
 before the person has said which one to work on. A shell call only reads where every command in it
 is on the guard's reviewed list, in the form it is given, and none of its output is redirected into
-the tree. Any other call goes back to the tree: a command the list does not carry, a substitution,
-and a call that cannot be parsed among them. So a call nobody reviewed takes over a claim that was
-open to the session, rather than passing as a read.
+the tree. Any other call goes back to the tree: a command the list does not carry, a substitution, a
+here-document and a call that cannot be parsed among them. So a call nobody reviewed takes over a
+claim that was open to the session, rather than passing as a read.
 
 **When the holder hands the claim over.** `holder.py hand-over --root <code-root> --item <the item>`
 gives up one claim, and the published ref, the tree, the branch and the open change all stay as they

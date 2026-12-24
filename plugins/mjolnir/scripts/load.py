@@ -4141,14 +4141,14 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
             holder.record(second, "session-x")
             holder.hand_over(clone, "42", "session-x")
             given = holder_kept.read_bytes() if holder_kept is not None else b""
-            offered = _held_by(taken_now, second, None, False, nobody)
+            handed = _held_by(taken_now, second, None, False, nobody)
             os.environ[holder.SESSION_ENV] = "session-x"
             own = _held_by(taken_now, second, None, True, nobody)
             check("a claim handed over reads so to the next session and to the one that gave it "
                   "up, and neither reading moves it",
-                  offered[0] == own[0] == HOLDER_ENDED and "handed it over" in offered[1]
+                  handed[0] == own[0] == HOLDER_ENDED and "handed it over" in handed[1]
                   and "by this session" in own[1] and holder_kept is not None
-                  and holder_kept.read_bytes() == given, repr((offered, own)))
+                  and holder_kept.read_bytes() == given, repr((handed, own)))
         finally:
             if inherited is None:
                 os.environ.pop(holder.SESSION_ENV, None)

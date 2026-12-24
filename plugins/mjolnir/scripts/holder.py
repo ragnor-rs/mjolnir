@@ -37,7 +37,6 @@ import fcntl
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -887,8 +886,138 @@ def hook(source: Readable) -> int:
     return 0
 
 
-# A redirection written against its target, `>out` or `2>>log`: the target is the path.
-GLUED = re.compile(r"^\d*(?:&>>?|>>?[|&]?|<>?)(?=[^<>&|])")
+# --- a shell call, read by the shell's own quoting -----------------------------
+#
+# ⛔ Whether a character is quoted decides whether it is an operator, a comment or text, so a token
+# here says so. A lexer handing back bare words cannot: `grep '<<' f` and a here-document read
+# alike, and an apostrophe in a comment opens a quote the shell never sees.
+
+
+@dataclass(frozen=True)
+class _Token:
+    """One word of a shell call with its quoting taken off, or one unquoted operator."""
+
+    text: str
+    operator: bool = False
+    # Whether the shell rewrites the word before the command sees it: a variable or a brace list.
+    expands: bool = False
+    # Whether it carries an unquoted pattern character, which the shell matches against file names.
+    globs: bool = False
+
+    @property
+    def literal(self) -> bool:
+        return not (self.operator or self.expands or self.globs)
+
+
+SHELL_OPERATORS = ("&>>", "<<<", "<<-", "&&", "||", ";;", "&>", ">>", ">&", ">|", "<<", "<&", "<>",
+                   ";", "&", "|", "(", ")", "<", ">", "\n")
+WRITES_TO = frozenset((">", ">>", ">|", ">&", "&>", "&>>", "<>"))
+READS_FROM = frozenset(("<", "<&", "<<<"))
+HERE_DOCUMENTS = frozenset(("<<", "<<-"))
+_NAMES_A_VARIABLE = re.compile(r"\$[A-Za-z_0-9{@*#?!$-]")
+
+
+class _Scan:
+    """The tokens of one call. `whole` is false where part of it is a command or a document the
+    scan does not read as one: a substitution, or a here-document."""
+
+    def __init__(self, command: str) -> None:
+        self._command = command
+        self._at = 0
+        self._word: list[str] = []
+        self._open = self._quoted = self._expands = self._globs = self._braced = False
+        self.tokens: list[_Token] = []
+        self.whole = True
+        while self._at < len(command):
+            self._step()
+        self._close()
+
+    def _close(self) -> None:
+        if self._open:
+            text = "".join(self._word)
+            listed = self._braced and ("," in text or ".." in text)
+            self.tokens.append(_Token(text, expands=self._expands or listed, globs=self._globs))
+        self._word = []
+        self._open = self._quoted = self._expands = self._globs = self._braced = False
+
+    def _add(self, text: str, length: int, *, quoted: bool = False) -> None:
+        self._word.append(text)
+        self._open = True
+        self._quoted = self._quoted or quoted
+        self._at += length
+
+    def _step(self) -> None:
+        command, at = self._command, self._at
+        char, pair = command[at], command[at:at + 2]
+        if pair == "\\\n":
+            self._at += 2
+        elif char == "\\":
+            self._add(pair[1:], 2, quoted=True)
+        elif char == "'":
+            end = command.index("'", at + 1)
+            self._add(command[at + 1:end], end + 1 - at, quoted=True)
+        elif char == '"':
+            self._double()
+        elif char in " \t\r":
+            self._close()
+            self._at += 1
+        elif char == "#" and not self._open:
+            end = command.find("\n", at)
+            self._at = len(command) if end < 0 else end
+        elif char == "`" or pair in ("$(", "<(", ">(", "$'", '$"'):
+            self.whole = False
+            self._close()
+            # What stands inside is still scanned for the paths it names, `$'…'` as a plain quote.
+            self._at += 2 if char in "$<>" and pair[1:] == "(" else 1
+        elif char == "$":
+            self._expands = self._expands or bool(_NAMES_A_VARIABLE.match(command, at))
+            self._add(char, 1)
+        else:
+            self._plain(char)
+
+    def _plain(self, char: str) -> None:
+        operator = next((one for one in SHELL_OPERATORS
+                         if self._command.startswith(one, self._at)), "")
+        if not operator:
+            self._globs = self._globs or char in "*?["
+            self._braced = self._braced or char == "{"
+            self._add(char, 1)
+            return
+        if operator[0] in "<>" and not self._quoted and "".join(self._word).isdigit():
+            # `2>`: the digits are the descriptor the operator is about, not a word.
+            self._word, self._open = [], False
+        self._close()
+        self.tokens.append(_Token(operator, operator=True))
+        self.whole = self.whole and operator not in HERE_DOCUMENTS
+        self._at += len(operator)
+
+    def _double(self) -> None:
+        command, at = self._command, self._at + 1
+        text: list[str] = []
+        while command[at] != '"':
+            pair = command[at:at + 2]
+            if pair == "\\\n":
+                at += 2
+                continue
+            if command[at] == "\\" and pair[1:] in ("$", "`", '"', "\\"):
+                text.append(pair[1:])
+                at += 2
+                continue
+            if command[at] == "`" or pair == "$(":
+                self.whole = False
+            elif _NAMES_A_VARIABLE.match(command, at):
+                self._expands = True
+            text.append(command[at])
+            at += 1
+        self._add("".join(text), at + 1 - self._at, quoted=True)
+
+
+def _scan(command: str) -> _Scan | None:
+    """The call's tokens, or None where a quote is never closed."""
+    try:
+        return _Scan(command)
+    except (IndexError, ValueError):
+        return None
 
 
 def _paths_named(payload: Mapping[str, object]) -> list[Path]:
@@ -901,24 +1030,22 @@ def _paths_named(payload: Mapping[str, object]) -> list[Path]:
     named += [_text(tool_input.get(key)) for key in PATH_KEYS if _text(tool_input.get(key))]
     command = _text(tool_input.get("command"))
     if command:
-        try:
-            words = shlex.split(command, comments=True)
-        except ValueError:
-            words = command.split()
-        for given in words[:WORDS_READ]:
-            word = GLUED.sub("", given)
+        scan = _scan(command)
+        words = ([one.text for one in scan.tokens if not one.operator] if scan is not None
+                 else command.split())
+        for word in words[:WORDS_READ]:
             named.append(word.split("=", 1)[1] if word.startswith("-") and "=" in word else word)
     found: list[Path] = []
     for name in named:
-        candidate = Path(name).expanduser()
-        if not candidate.is_absolute():
-            if not cwd:
-                continue
-            candidate = Path(cwd) / candidate
         try:
+            candidate = Path(name).expanduser()
+            if not candidate.is_absolute():
+                if not cwd:
+                    continue
+                candidate = Path(cwd) / candidate
             if candidate.exists() or candidate.parent.exists():
                 found.append(candidate)
-        except (OSError, ValueError):
+        except (OSError, RuntimeError, ValueError):
             continue
     return found
 
@@ -930,25 +1057,26 @@ def _paths_named(payload: Mapping[str, object]) -> list[Path]:
 # a live holder's refusal is decided before it.
 
 PLAIN_READS = frozenset((
-    "[", "basename", "cat", "cksum", "cmp", "column", "cut", "diff", "dirname", "du", "echo",
-    "egrep", "false", "fgrep", "find", "grep", "head", "jq", "ls", "md5sum", "nl", "od", "printf", "pwd",
-    "readlink", "realpath", "rg", "sha256sum", "shasum", "sleep", "sort", "stat", "tail", "test",
+    ":", "[", "[[", "basename", "cat", "cksum", "cmp", "column", "cut", "diff", "dirname", "du",
+    "echo", "egrep", "false", "fgrep", "grep", "head", "jq", "ls", "md5sum", "nl", "od", "printf",
+    "pwd", "read", "readlink", "realpath", "sha256sum", "shasum", "sleep", "stat", "tail", "test",
     "tr", "true", "wc"))
-# The words that open or close a loop or a condition and run nothing themselves.
-LOOP_WORDS = frozenset(("for", "done", "fi"))
-READING_WRAPPERS = frozenset(("timeout", "nice", "xargs"))
+# The words that stand before a command, and the ones that close what such a word opened.
+BEFORE_A_COMMAND = frozenset(("!", "{", "command", "do", "elif", "else", "exec", "if", "then",
+                              "until", "while"))
+CLOSING_WORDS = frozenset(("done", "fi", "}"))
+ASSIGNS = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\+?=")
 # Per command, the long options that write a file or run a program, refused whole and abbreviated.
 WRITING_LONG = {"sort": ("--output", "--compress-program"), "rg": ("--pre", "--hostname-bin")}
 FIND_WRITES = ("-delete", "-fls", "-fprint")
 FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
-# A word the shell rewrites before the command sees it, so what it was handed cannot be read.
-EXPANDS = re.compile(r"\$[A-Za-z_0-9{@*#?!-]|\{[^}]*(?:,|\.\.)")
-NOT_LITERAL = re.compile(r"[$*?\[{\s]")
+# `xargs` flags in the forms every implementation reads alike. A bare `-l`, `-i` or `-e` takes a
+# value in one and none in another, so the word after it may be the command.
+XARGS_ALONE = re.compile(r"-[0rtx]+|--null|--no-run-if-empty|-[nPLIsd].+")
+XARGS_VALUED = re.compile(r"-[nPLIsd]")
 _SED_ADDRESS = r"(?:\d+|\$|/(?:[^/\\]|\\.)*/)"
 SED_PRINTS = re.compile(rf"\s*(?:(?:{_SED_ADDRESS}(?:,{_SED_ADDRESS})?)?\s*[pqd=])?\s*")
 SED_OPTION = re.compile(r"-(?:[nEr]+e?|e)")
-SHELL_MARKS = frozenset("();<>|&\n")
-WRITES_TO = (">", ">>", ">&", "&>", "&>>")
 INDEX_REFRESHED = ("status", "diff")
 # The toolkit's own scripts beside those a worker may run: what the restoring role runs, whose
 # writes are the session's own reading record, and the two commands that decide the claim
@@ -967,61 +1095,62 @@ def _inside(path: Path, tree: Path) -> bool:
     return path.expanduser().resolve().is_relative_to(tree.resolve())
 
 
-def _outside_redirections(tokens: list[str], cwd: str, tree: Path, moves: bool) -> bool:
-    """Whether every output redirection among `tokens` goes to a descriptor or outside `tree`."""
-    for at, token in enumerate(tokens):
-        if ">" not in token or not set(token) <= SHELL_MARKS:
-            continue
-        target = tokens[at + 1] if at + 1 < len(tokens) else ""
-        if token not in WRITES_TO:
+def _writes_outside(operator: str, target: _Token | None, cwd: str, tree: Path,
+                    moves: bool) -> bool:
+    """Whether an output redirection goes to a descriptor or to a path outside `tree`."""
+    if target is None or not target.literal or not target.text or target.text.startswith("!"):
+        return False
+    if operator == ">&" and (target.text.isdigit() or target.text == "-"):
+        return True
+    place = Path(target.text)
+    if not place.is_absolute() and not target.text.startswith("~"):
+        if moves or not cwd:
             return False
-        if token == ">&" and (target.isdigit() or target == "-"):
-            continue
-        place = Path(target)
-        if not target or NOT_LITERAL.search(target):
-            return False
-        if not place.is_absolute() and not target.startswith("~"):
-            if moves or not cwd:
-                return False
-            place = Path(cwd) / place
-        if _inside(place, tree):
-            return False
-    return True
+        place = Path(cwd) / place
+    return not _inside(place, tree)
 
 
-def _sed_prints(arguments: list[str]) -> bool:
+def _values_only(words: list[_Token], flags: tuple[str, ...]) -> bool:
+    """Whether every word the shell rewrites stands as the value of an option in front of it: one
+    of `flags`, or any long one where none is named. Anywhere else it may be an option itself."""
+    return all(at > 0 and not words[at - 1].expands
+               and (words[at - 1].text in flags if flags else words[at - 1].text.startswith("--"))
+               for at, word in enumerate(words) if word.expands)
+
+
+def _sed_prints(words: list[_Token]) -> bool:
     """Whether a `sed` call only prints: no option but the reviewed ones, and every part of its
     script an address and one of the commands that print, delete from the output or stop."""
+    if any(word.expands for word in words):
+        return False
     scripts: list[str] = []
     plain: list[str] = []
     at = 0
-    while at < len(arguments):
-        word = arguments[at]
+    while at < len(words):
+        word = words[at].text
         at += 1
         if not word.startswith("-") or word == "-":
             plain.append(word)
         elif SED_OPTION.fullmatch(word) is None:
             return False
         elif word.endswith("e"):
-            scripts += arguments[at:at + 1]
+            scripts += [one.text for one in words[at:at + 1]]
             at += 1
-    if not scripts:
-        scripts, plain = plain[:1], plain[1:]
-    return (bool(scripts) and not any(EXPANDS.search(word) for word in plain)
-            and all(SED_PRINTS.fullmatch(part) for script in scripts
-                    for part in re.split(r"[;\n]", script)))
+    scripts = scripts or plain[:1]
+    return bool(scripts) and all(SED_PRINTS.fullmatch(part) for script in scripts
+                                 for part in re.split(r"[;\n]", script))
 
 
-def _script_reads(arguments: list[str], here: str) -> bool:
+def _script_reads(words: list[_Token], here: str) -> bool:
     """Whether an interpreter call runs one of this plugin's own scripts in a form that reads."""
     import research  # noqa: PLC0415 -- the reviewed forms, read only where a claim is open
 
-    if not arguments or arguments[0].startswith("-") or EXPANDS.search(arguments[0]):
+    if not words or not words[0].literal or not _values_only(words, ()):
         return False
-    script = (Path(here) / arguments[0]).expanduser().resolve()
+    script = (Path(here) / words[0].text).expanduser().resolve()
     if script.parent != HERE:
         return False
-    rest = arguments[1:]
+    rest = [word.text for word in words[1:]]
     if script.name == "load.py" and (not rest or (rest[0] == research.GLOBAL_FLAG
                                                   and len(rest) == 2)):
         # The restoring role's first call: the bare command, which prints what the project carries.
@@ -1029,29 +1158,54 @@ def _script_reads(arguments: list[str], here: str) -> bool:
     return research.script_reason(script.name, rest, {**research.SCRIPTS, **SCRIPT_READS}) is None
 
 
-def _command_reads(name: str, arguments: list[str], here: str) -> bool:
+def _git_reads(words: list[_Token]) -> bool:
+    import research  # noqa: PLC0415 -- the reviewed forms, read only where a claim is open
+
+    if not _values_only(words, ("-C",)):
+        return False
+    given = [word.text for word in words]
+    if given[-2:] in (["branch", "--show-current"], ["worktree", "list"]):
+        # Each in this one form, with nothing before it but the directory it is asked of.
+        return len(given) == 2 or (len(given) == 4 and given[0] == "-C")
+    return research.git_reason(given, (*research.GIT_READS, *INDEX_REFRESHED)) is None
+
+
+def _find_reads(words: list[_Token], here: str) -> bool:
+    if any(word.expands or word.text.startswith(FIND_WRITES) for word in words):
+        return False
+    for at, word in enumerate(words):
+        if word.text in FIND_RUNS:
+            run = words[at + 1:]
+            ends = [end for end, one in enumerate(run) if one.text in (";", "+")]
+            if not run or not _command_reads(run[:ends[0]] if ends else run, here):
+                return False
+    return True
+
+
+def _command_reads(command: list[_Token], here: str) -> bool:
     """Whether one command, named bare, is on the reviewed list in the form it is given."""
     import research  # noqa: PLC0415 -- the reviewed forms, read only where a claim is open
 
-    if name in research.INTERPRETERS:
-        return _script_reads(arguments, here)
-    if name == "git":
-        named = ("branch",) if arguments[-2:] == ["branch", "--show-current"] else ()
-        return research.git_reason(
-            arguments, (*research.GIT_READS, *INDEX_REFRESHED, *named)) is None
-    if name == "sed":
-        return _sed_prints(arguments)
-    if name not in PLAIN_READS:
+    if not command or command[0].expands:
         return False
-    if name not in ("find", "sort", "rg"):
+    name, words = command[0].text, command[1:]
+    if name in PLAIN_READS:
         return True
-    if any(EXPANDS.search(word) for word in arguments):
-        return False
+    if name in research.INTERPRETERS:
+        return _script_reads(words, here)
+    if name == "git":
+        return _git_reads(words)
+    if name == "sed":
+        return _sed_prints(words)
     if name == "find":
-        return (not any(word.startswith(FIND_WRITES) for word in arguments)
-                and all(_command_reads(arguments[at + 1], arguments[at + 2:], here)
-                        for at, word in enumerate(arguments[:-1]) if word in FIND_RUNS))
-    for word in arguments:
+        return _find_reads(words, here)
+    if name not in ("sort", "rg", "uniq") or any(word.expands for word in words):
+        return False
+    given = [word.text for word in words]
+    if name == "uniq":
+        # A second operand is the file it writes.
+        return sum(not word.startswith("-") for word in given) <= 1
+    for word in given:
         long = word.split("=", 1)[0]
         if len(long) > 2 and long.startswith("--") and any(
                 one.startswith(long) for one in WRITING_LONG[name]):
@@ -1061,44 +1215,81 @@ def _command_reads(name: str, arguments: list[str], here: str) -> bool:
     return True
 
 
+def _run_by(command: list[_Token]) -> list[_Token] | None:
+    """What a command runs once the reviewed wrappers in front of it are taken off, or None where a
+    wrapper's own words are not in a reviewed form."""
+    rest = command
+    while rest and rest[0].literal and rest[0].text in ("nice", "timeout", "xargs"):
+        name, rest = rest[0].text, rest[1:]
+        if name == "nice" and rest and rest[0].text == "-n":
+            rest = rest[2:]
+        elif name == "timeout":
+            if not rest or not rest[0].literal or not rest[0].text[:1].isdigit():
+                return None
+            rest = rest[1:]
+        elif name == "xargs":
+            while rest and rest[0].text.startswith("-"):
+                if not rest[0].literal:
+                    return None
+                if XARGS_VALUED.fullmatch(rest[0].text):
+                    rest = rest[2:]
+                elif XARGS_ALONE.fullmatch(rest[0].text):
+                    rest = rest[1:]
+                else:
+                    return None
+            # The words it adds come from its input, so only a command no option makes write.
+            return rest if not rest or rest[0].text in PLAIN_READS else None
+    return rest
+
+
 def _only_reads(command: str, cwd: str, tree: Path) -> bool:
     """Whether every command of a shell call only reads, and none moves into `tree`.
 
     ⚠️ A substitution runs a command whose output the outer one is handed, so neither can be read
-    off the text: a call carrying one goes back."""
-    import spend  # noqa: PLC0415 -- the one reading of where a command stands in a call
-
-    texts = spend.calls(command)
-    if not command.strip() or len(texts) != 1 or not spend.readable(command):
+    off the text: a call carrying one goes back, and so does one with a here-document."""
+    scan = _scan(command)
+    if scan is None or not scan.whole or not scan.tokens:
         return False
-    commands = spend.segments(command)
-    moves = [one for one in commands if "cd" in one]
-    if not _outside_redirections(spend.words(texts[0]), cwd, tree, bool(moves)):
-        return False
+    moves = any(one.text == "cd" for one in scan.tokens)
+    commands: list[list[_Token]] = [[]]
+    following = iter(scan.tokens)
+    for token in following:
+        if not token.operator:
+            commands[-1].append(token)
+        elif token.text in READS_FROM or token.text in WRITES_TO:
+            target = next(following, None)
+            if target is None or target.operator:
+                return False
+            if token.text in WRITES_TO and not _writes_outside(
+                    token.text, target, cwd, tree, moves):
+                return False
+        else:
+            commands.append([])
     here, moved = cwd, False
-    for segment in commands:
-        if spend.ASSIGNMENT.match(segment[0]):
+    for words in commands:
+        while words and words[0].literal and words[0].text in BEFORE_A_COMMAND:
+            words = words[1:]
+        if not words or (len(words) == 1 and words[0].text in CLOSING_WORDS):
+            continue
+        if ASSIGNS.match(words[0].text):
             return False
-        for name, arguments in spend.command_chain(segment):
-            if name in spend.INTRODUCERS or name in READING_WRAPPERS:
-                continue
-            if name in LOOP_WORDS:
-                break
-            if name != "cd":
-                if not _command_reads(name, arguments, here):
-                    return False
-                break
-            if len(arguments) != 1 or NOT_LITERAL.search(arguments[0]) or arguments[0] == "-":
+        if words[0].text == "for" and [one.text for one in words[2:3]] in ([], ["in"]):
+            continue
+        if words[0].text != "cd":
+            run = _run_by(words)
+            if run is None or (run and not _command_reads(run, here)):
                 return False
-            place = Path(arguments[0]).expanduser()
-            # Where an earlier `cd` stands in the call, whether it ran is unknown, so what a
-            # relative one after it is relative to is too.
-            if not place.is_absolute() and (moved or not here):
-                return False
-            here, moved = str(Path(here) / place), True
-            if _inside(Path(here), tree):
-                return False
-            break
+            continue
+        if len(words) != 2 or not words[1].literal or words[1].text in ("", "-"):
+            return False
+        place = Path(words[1].text).expanduser()
+        # Where an earlier `cd` stands in the call, whether it ran is unknown, so what a relative
+        # one after it is relative to is too.
+        if not place.is_absolute() and (moved or not here):
+            return False
+        here, moved = str(Path(here) / place), True
+        if _inside(Path(here), tree):
+            return False
     return True
 
 
@@ -1587,7 +1778,7 @@ def _hold_reading(check: Checker) -> None:
         world = _World(Path(raw).resolve())
         main, tree, file, out = world.main, world.tree, world.file, world.outside
         # The plugin's own scripts stand in a directory of the fixture's: the suite may itself be
-        # run from a claimed tree, whose holder would answer for every command naming a script in it.
+        # run from a claimed tree, whose holder would answer for each command naming one of them.
         module, scripts = sys.modules[__name__], out / "scripts"
         kept_here, kept = HERE, goes_back
         setattr(module, "HERE", scripts)
@@ -1610,7 +1801,12 @@ def _hold_reading(check: Checker) -> None:
             f"find {tree} -name '*.txt' -exec cat {{}} \\;", f"cat {file} > {out}/copy",
             f"cat {file} 2>/dev/null", f"cat {file} 2>&1", f"cd {out} && cat {file}",
             f"for f in {file}; do cat $f; done", f"if test -f {file}; then echo yes; fi",
-            f"timeout 5 cat {file}", f"sort {file}",
+            f"timeout 5 cat {file}", f"sort {file}", f"grep -c '>' {file}", f"grep '<<' {file}",
+            f"cut -d '|' -f 2 {file}", f"sort -t ';' {file}", f"cat {file} | sort | uniq -c",
+            f"find {tree} \\( -name a -o -name b \\)", f"# look, it's a file\ncat {file}",
+            f"git -C {tree} worktree list", f"while read -r l; do echo $l; done < {file}",
+            f"for t in {tree}; do git -C \"$t\" status; {own}/load.py where --repo-root $t; done",
+            f"ls {tree} | xargs -n 1 echo", f"{own}/load.py record --form; ls {tree}",
         ]
         goes = [
             f"cd {tree}", f"cd {tree} && ls", f"cd {main} && cd ../trees/7-x", f"echo x > {file}",
@@ -1622,7 +1818,13 @@ def _hold_reading(check: Checker) -> None:
             f"unheard-of {file}", f"sort -o {file} {file}", f"sort --outp={file} {file}",
             f"cat {file} && rm {out}/copy", f"python3 {tree}/tool.py", f"python3 -c pass {tree}",
             f"{own}/practices.py keep --item 7 --file {file}", f"{own}/load.py --self-test {tree}",
-            f"T=1 cat {file}", f"tee {file}", f"/tmp/cat {file}",
+            f"T=1 cat {file}", f"tee {file}", f"/tmp/cat {file}", f"cd {tree}; ls",
+            f"(cd {tree}; ls)", f"echo x>{tree}/new", f"grep '<<' {file}\nrm {file}",
+            f"cat {file} # it's here\nrm {file} # it's gone", f"cat {file} | xargs -l rm",
+            f"cat {file} | xargs -I {{}} rm {{}}", f"git -C {tree} log {{--output={tree}/x,-1}}",
+            f"for o in --output={tree}/x; do git -C {tree} log $o; done",
+            f"for p in 'w {tree}/x'; do sed -n \"$p\" {file}; done", f"uniq {file} {tree}/new",
+            f"cat <<EOF > {file}\nx\nEOF", f"cat {file} >! {tree}/new",
         ]
         before = world.end()
         for command in restoring + reading:
