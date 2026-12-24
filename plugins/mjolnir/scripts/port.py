@@ -3097,7 +3097,9 @@ _ADDRESSED_BY = ("project.owner", "project.number", "site", "project_key", "boar
 
 def tracker_named(answering: "Port") -> str:
     """The tracker a filing goes to, as the person reads it: its kind, and the address
-    its own block states, or the repository's where it states none.
+    its own block states, or the repository's where it states none. A project's board
+    holds the items of repositories, so the one the item is created in stands beside it:
+    a yes for one repository is not a yes for another on the same board.
 
     Empty where the port addresses nothing, so nobody is asked about a filing with
     nowhere to go.
@@ -3105,9 +3107,12 @@ def tracker_named(answering: "Port") -> str:
     if not answering.configured:
         return ""
     block = answering.name.split(".", 1)[0]
-    stated = [answering.config.get(f"{block}.{key}") for key in _ADDRESSED_BY]
-    address = " ".join(str(one) for one in stated if one is not None)
-    return f"{answering.kind}: {address or _word(answering.config.get('host.repo')) or ''}"
+    stated = {key: answering.config.get(f"{block}.{key}") for key in _ADDRESSED_BY}
+    address = " ".join(str(one) for one in stated.values() if one is not None)
+    if address and stated["project.number"] is None:
+        return f"{answering.kind}: {address}"
+    repository = _word(answering.config.get("host.repo")) or ""
+    return f"{answering.kind}: {', '.join(one for one in (address, repository) if one)}"
 
 
 def _filing_grouping(answering: "Port") -> tuple[bool, bool, bool]:
@@ -6431,6 +6436,12 @@ def self_test() -> int:
             else not filing_to,
             filing_to,
         )
+        if filing_configuration.get("tracker.project.number") is not None:
+            check(
+                f"{filing_from}: a board is named with the repository its items are created in",
+                filing_to.endswith(f", {filing_configuration.get('host.repo')}"),
+                filing_to,
+            )
 
     _hold_filing(check)
 
@@ -7403,19 +7414,19 @@ def main(argv: list[str]) -> int:
                 ))
             return loaded[0]
 
-        verdict = found_work.Verdict()
+        filing = found_work.Verdict()
         try:
             if invoked == "create_item":
                 # ⛔ Before the port is loaded: a filing this session may not make is refused
                 # whatever its configuration says, and before anything is asked of the host.
                 # The tracker is named, and so the port loaded, only for a question.
-                verdict = found_work.create_verdict(
+                filing = found_work.create_verdict(
                     asked_words, title=arguments[0] if arguments else "",
                     tracker=lambda: tracker_named(answering_port()),
                     session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
                 )
-                if verdict.refusal:
-                    print(f"Refused: {verdict.refusal}.", file=sys.stderr)
+                if filing.refusal:
+                    print(f"Refused: {filing.refusal}.", file=sys.stderr)
                     return 2
             answering = answering_port()
             stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
@@ -7426,9 +7437,9 @@ def main(argv: list[str]) -> int:
                     return 2
                 if filed_into is not None:
                     stated[FILED_INTO] = filed_into
-                if verdict.question is not None:
+                if filing.question is not None:
                     print(json.dumps(
-                        question_report(answering.name, invoked, verdict.why, verdict.question),
+                        question_report(answering.name, invoked, filing.why, filing.question),
                         indent=2, ensure_ascii=False))
                     return ASKS_FIRST
             outcome = answering.invoke(
@@ -7456,7 +7467,7 @@ def main(argv: list[str]) -> int:
             # they are: a session that took no item files without them, and they went unchecked.
             # Beside them stands what they were about, a `file` or a yes naming no work itself.
             said.update(found_work.asked_report(
-                asked_words, verdict.request
+                asked_words, filing.request
                 or found_work.typed_request(asked_words, holder.identity())))
         print(
             json.dumps(

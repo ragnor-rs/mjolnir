@@ -334,6 +334,9 @@ _ORDERED = re.compile(
 _I_WANT = re.compile(rf"^\W*{_LEAD}i\s+(?:(?:also|just|really)\s+)*$", re.IGNORECASE)
 _WANTS = re.compile(r"(?:want|need)\b", re.IGNORECASE)
 _JOINED = re.compile(r"\b(?:and|then)\s+$", re.IGNORECASE)
+_ASKS_KINDLY = re.compile(rf"\bplease\b|\b{_WILL_YOU}$", re.IGNORECASE)
+_SO = re.compile(r"\bso\W*$", re.IGNORECASE)
+_BREAK_WORD = re.compile(r"\b(?:but|then)\W*$", re.IGNORECASE)
 _A_QUESTION_WORD = re.compile(r"^\W*(?:why|did|who|how|whether|should)\b", re.IGNORECASE)
 _AND_BEFORE = re.compile(r"\band\s+$", re.IGNORECASE)
 _NO_NAME = (r"(?:an?|the|in|into|on|onto|for|of|from|at|with|under|by|to|as|about|and|or|but|nor|"
@@ -383,9 +386,11 @@ def _told(sentence: str, found: re.Match[str], breaks: re.Pattern[str]) -> bool:
     joined = _JOINED.search(whole)
     if joined and not _ORDERED.search(whole):
         # *Fix the reader and file an issue* is told to do both; *sessions find work and file an
-        # issue* describes them.
+        # issue* describes them, and so does *add a page where users sign in and file a bug*.
         clause = _clause_before(sentence, joined.start(), breaks)
-        opens = _TOLD_TO_ACT.search(clause if _words(clause) else whole)
+        if _words(clause) and not _leads_on(whole[:joined.start() - len(clause)]):
+            return False
+        opens = _ONE_ACT.search(clause if _words(clause) else whole[:joined.start()])
         if opens is None or _A_QUESTION_WORD.match(sentence) or _NOT_ASKED.search(whole):
             return False
         return bool(opens.group("you")) or not _ends_asking(sentence)
@@ -393,7 +398,19 @@ def _told(sentence: str, found: re.Match[str], breaks: re.Pattern[str]) -> bool:
         return False
     if _WANTS.match(found.group(0)):
         return bool(_I_WANT.search(before))
-    return bool(_ORDERED.search(before) or _TOLD_YOU.search(before))
+    if _TOLD_YOU.search(before):
+        return True
+    return bool(_ORDERED.search(before)) and bool(
+        _ASKS_KINDLY.search(before) or _leads_on(whole[:len(whole) - len(before)]))
+
+
+def _leads_on(head: str) -> bool:
+    """Whether what stands before a clause leaves it an instruction: nothing but lead words, another
+    instruction, or a reason closing on `so`. ⚠️ *Sessions find a bug, file an issue, and move on*
+    lists what sessions do, so a statement before a comma leaves the reading open."""
+    head = _BREAK_WORD.sub("", head)
+    return bool(not _words(head) or _SO.search(head) or _ORDERED.search(head)
+                or _ONE_ACT.search(head))
 
 
 def _names_a_noun(sentence: str) -> bool:
@@ -446,17 +463,21 @@ _SAYS_NOT_TO = re.compile(
     rf"^\W*{_LEAD}(?:you\s+)?(?:do\s*n[o'’]?t|never|(?:should|must)(?:\s+not|n['’]?t))"
     r"(?:\W+(?:please|just|ever|even))*\W*$", re.IGNORECASE)
 _SAYS_NO_FILING = re.compile(r"\b(?:avoid|stop|no)\s+$", re.IGNORECASE)
+_AND_NO_MORE = re.compile(
+    rf"\W*(?:(?:{_THEM}|(?:an?|any|the|this|that|another)\s+(?:new\s+)?{_WORK})\b\W*)?"
+    r"(?:(?:please|now|yet|here|anywhere|at\s+all|for\s+(?:it|this|that))\b\W*)*", re.IGNORECASE)
 
 
 def _forbids(sentence: str) -> bool:
-    """Whether a sentence plainly says not to file, at every place it speaks of filing."""
-    if _ends_asking(sentence):
+    """Whether a sentence plainly says not to file, and nothing after that. ⛔ *Do not file it as a
+    bug, put it on the tracker as a story* corrects a filing, so the person is asked."""
+    found = list(_FILING_WORD.finditer(sentence))
+    if not found or _ends_asking(sentence):
         return False
-    said = [(found.group(0).lower(), _clause_before(sentence, found.start()))
-            for found in _FILING_WORD.finditer(sentence)]
-    return bool(said) and all(
-        (_SAYS_NOT_TO if word == "file" else _SAYS_NO_FILING).search(before)
-        for word, before in said)
+    if not _AND_NO_MORE.fullmatch(sentence[found[-1].end():]):
+        return False
+    return all((_SAYS_NOT_TO if one.group(0).lower() == "file" else _SAYS_NO_FILING).search(
+        _clause_before(sentence, one.start())) for one in found)
 
 
 def _folded(text: str) -> str:
@@ -599,7 +620,13 @@ _BY_ITSELF = re.compile(
     rf"return|read)\b|(?!{_AN_ACT})", re.IGNORECASE)
 _NAMES_US = re.compile(r"\b(?:i|we|me|us|you|your)\b", re.IGNORECASE)
 _ORDERS = re.compile(rf"^\W*{_LEAD}{_AN_ACT}", re.IGNORECASE)
-_TOLD_TO_ACT = re.compile(rf"^\W*{_LEAD}(?P<you>{_WILL_YOU})?{_AN_ACT}", re.IGNORECASE)
+# One act and its object, whole, told or forbidden: *fix the reader*, *don't start it*. ⛔ Whole, as
+# *add a page where users sign in* carries somebody else's act, which what follows may join.
+_ONE_ACT = re.compile(
+    rf"^\W*{_LEAD}(?P<you>{_WILL_YOU})?(?:(?:do\s*n[o'’]?t|never)\s+)?"
+    rf"(?!(?:let|make|get|help|see|watch|find)\b){_AN_ACT}"
+    rf"(?:\s+(?:here|now|yet|first|{_THEM}|(?:an?|the|my|your|our)\s+[\w'’-]+(?:\s+[\w'’-]+)?))"
+    r"{0,2}\W*$", re.IGNORECASE)
 
 
 # --- a question the reply answered itself ---
@@ -981,10 +1008,11 @@ def _content(text: str) -> set[str]:
 
 
 def fits(title: str, asked_about: str) -> bool:
-    """Whether a title may be the work a question named: two words of content shared, or one where
-    either has no more. ⚠️ Rough, and it need not be more: a title that does not fit is asked about."""
+    """Whether a title may be the work a question named: two words of content shared, or the one
+    word where neither has more. ⚠️ Rough, and it need not be more: a title that does not fit is
+    asked about."""
     named, put = _content(title), _content(asked_about)
-    return bool(named) and bool(put) and len(named & put) >= min(2, len(named), len(put))
+    return len(named & put) > 1 or bool(named) and named == put
 
 
 # --- the question the check puts itself ---------------------------------------
@@ -1136,9 +1164,9 @@ def answers(records: Iterable[Mapping[str, object]]) -> list[Answer]:
 
 
 def _yes_stands(answer: Answer, prompts: Iterable[Typed]) -> bool:
-    """Whether an answer is a yes that nothing typed since takes back."""
-    return answer.kind == YES and not any(
-        one.at > answer.at and _TAKES_BACK.search(one.text) for one in prompts)
+    """Whether an answer is a yes, and the person has typed nothing since. ⛔ Whatever they typed: no
+    list of wordings says which message takes a yes back, and asking again costs a pick."""
+    return answer.kind == YES and not any(one.at > answer.at for one in prompts)
 
 
 # --- the item this session stands on ------------------------------------------
@@ -1197,6 +1225,7 @@ _ANSWERED = {
     OWN_WORDS: " The person answered this question in words of their own: act on those first, and put "
                "it again only where they still want the filing.",
     NOBODY: " The last time it was put, it closed with nobody answering.",
+    YES: " The person said yes to it and has typed since, which may take that back.",
 }
 TITLE_APART = "say yes to a question that does not describe the work this title names"
 
@@ -1310,25 +1339,29 @@ def _verdict_on(words: str, title: str, tracker: Callable[[], str],
     about = [one for one in answers(records) if one.asking.title == title]
     where = _folded(tracker()) if about else ""
     said = next((one for one in reversed(about) if one.asking.tracker == where), None)
+    if said is not None and _yes_stands(said, prompts):
+        return Verdict(request=Request(said.text, answer=FILE_IT))
     readable = prompts
-    if said is not None:
-        if _yes_stands(said, prompts):
-            return Verdict(request=Request(said.text, answer=FILE_IT))
-        if said.kind in (NO, DISMISSED):
-            readable = [one for one in prompts if one.at > said.at]
-            if _misquoted(words, readable):
-                turned = ("answered that it is not to be filed" if said.kind == NO
-                          else "closed the question about it without an answer")
-                return refused(
-                    f"were typed before the person {turned}",
-                    "That holds for this title on this tracker, and no other title is a way round "
-                    "it. Only a message they type later is read for a request again.")
+    # ⛔ The latest no, whatever came of the question after it: one that closed unanswered since is no
+    # leave to read a request from before the no.
+    no = next((one for one in reversed(about)
+               if one.asking.tracker == where and one.kind in (NO, DISMISSED)), None)
+    if no is not None:
+        readable = [one for one in prompts if one.at > no.at]
+        if _misquoted(words, readable):
+            turned = ("answered that it is not to be filed" if no.kind == NO
+                      else "closed the question about it without an answer")
+            return refused(
+                f"were typed before the person {turned}",
+                "That holds for this title on this tracker, and no other title is a way round it. "
+                "Only a message they type later is read for a request again.")
     request = admitted(words, readable)
     if request is not None and (not request.agreed or fits(title, request.agreed)):
         return Verdict(request=request)
     if _forbidden(words, readable):
         return refused("stand in a sentence that says not to file")
-    if said is not None and said.kind == UNMARKED:
+    if said is not None and said.kind == UNMARKED and _misquoted(
+            words, [one for one in readable if one.at > said.at]):
         return refused(
             "were put to the person, and this harness's record of the answer does not show that a "
             "person gave it",
@@ -2021,7 +2054,7 @@ def self_test() -> int:
           stands_in("file an issue", denied) and not asked("file an issue", denied))
     check("one word is no quotation", not asked("file", typed_prompts([prompt("file it now")])))
     check("words running over two lines are found",
-          asked("these two: file them", typed_prompts([prompt("about these two:\nfile them")])))
+          asked("please file them", typed_prompts([prompt("ok, please\nfile them")])))
 
     assert_short_requests(check)
     assert_its_question(check)
@@ -2032,6 +2065,9 @@ def self_test() -> int:
                           ("Import hangs on an empty file", False), ("", False)):
         check(f"{'fits' if wanted else '⛔ does not'}: {title!r}",
               fits(title, "The export drops rows. Should I file it?") is wanted)
+    for title, wanted in (("The export bug", True), ("Export hangs on empty input", False)):
+        check(f"{'fits' if wanted else '⛔ does not'} a question of one word: {title!r}",
+              fits(title, "Should I file the export bug?") is wanted)
     check("fits: a title in other endings",
           fits("An open session waits for a merge made on GitHub", OBSERVED))
 
@@ -2209,11 +2245,25 @@ def self_test() -> int:
                 given = verdict(words, said(*agreed_to), title=title, tracker=lambda: tracker)
                 check(f"⛔ {state}: a yes does not admit {label}, which is asked about",
                       given.request is None and given.question == its(words, title, tracker), given)
-            given = verdict(words, said(*agreed_to, prompt("go on")))
-            check(f"{state}: a yes stands after another message, so a create that failed runs again",
-                  given.request is not None, given)
-            given = verdict(words, said(*agreed_to, prompt("no, wait")))
-            check(f"⛔ {state}: and not after one taking it back", given.request is None, given)
+            given = verdict(words, said(*agreed_to, called("Trying again.")))
+            check(f"{state}: a yes stands while they type nothing, so a create that failed runs "
+                  "again", given.request is not None, given)
+            for since in ("no, wait", "Actually no, leave it out", "go on"):
+                given = verdict(words, said(*agreed_to, prompt(since)))
+                check(f"⛔ {state}: and once they typed {since!r}, they are asked again",
+                      given.request is None and given.question is not None
+                      and "typed since" in given.why, given)
+            maybe = "well, maybe do"
+            again = its(maybe)
+            closed = [prompt(ENOUGH), *put, answered(its(words), LEAVE_IT), prompt(maybe),
+                      put_question(again, "q2")]
+            for label, last in (
+                ("closing unanswered", answered(again, FILE_IT, "q2", afkTimeoutMs=1)),
+                ("answered in their own words", answered(again, "hm", "q2")),
+            ):
+                given = verdict(ENOUGH, said(*closed, last))
+                check(f"⛔ {state}: a no outlasts a later question {label}",
+                      bool(given.refusal) and given.request is None, given)
             for label, record, note in (
                 ("words of their own", answered(its(words), "later"), "in words of their own"),
                 ("nobody answering", answered(its(words), FILE_IT, afkTimeoutMs=1), "nobody"),
@@ -2225,6 +2275,10 @@ def self_test() -> int:
             given = verdict(words, said(*put, answered(its(words), FILE_IT, source="hook")))
             check(f"⛔ {state}: an answer not marked as the person's files nothing, and the refusal "
                   "names what does", given.question is None and f"`{ENOUGH}`" in given.refusal, given)
+            given = verdict("well, maybe do", said(
+                *put, answered(its(words), FILE_IT, source="hook"), prompt("well, maybe do")))
+            check(f"{state}: while a message typed after it is asked about",
+                  given.question is not None and given.request is None, given)
             menu = question("File it", "Fix it here")
             given = verdict(None, said(prompt("go on"), put_question(menu), answered(menu, FILE_IT)))
             check(f"⛔ {state}: a pick from a menu the session wrote is no request",
@@ -2254,9 +2308,9 @@ def self_test() -> int:
                       f"{'refused, naming item 7' if standing_on else 'admitted'}",
                       ("belongs to item 7" in why) if standing_on else not why, why)
             if standing_on:
-                words = MISREAD[0]
-                own, at = its_question(_TITLE, _TRACKER_NAME, words), scratch / "own.jsonl"
-                write_transcript(at, [prompt(words)])
+                unknown = MISREAD[0]
+                own, at = its_question(_TITLE, _TRACKER_NAME, unknown), scratch / "own.jsonl"
+                write_transcript(at, [prompt(unknown)])
                 check(f"{state}: the check's own question is admitted", not put(own, at), put(own, at))
                 check(f"⛔ {state}: and not over words nobody typed", bool(put(own)))
                 one = _block(_items(own["questions"])[0])
@@ -2264,14 +2318,14 @@ def self_test() -> int:
                 check(f"⛔ {state}: nor changed, being told to put it as printed",
                       "exactly as `create_item` printed it" in put(changed, at), put(changed, at))
                 split = question("File it as one item", "File it as two",
-                                 text=f'You typed "{words}". One item or two?')
+                                 text=f'You typed "{unknown}". One item or two?')
                 check(f"⛔ {state}: a menu quoting an unknown wording is refused, naming the way",
                       f"run `create_item` with the title and `{ASKED_FLAG}`" in put(split, at),
                       put(split, at))
-                write_transcript(at, [prompt(words), put_question(own), answered(own, FILE_IT)])
+                write_transcript(at, [prompt(unknown), put_question(own), answered(own, FILE_IT)])
                 check(f"{state}: and admitted once the person confirmed that message",
                       not put(split, at), put(split, at))
-                write_transcript(at, [prompt(words), put_question(own), answered(own, LEAVE_IT)])
+                write_transcript(at, [prompt(unknown), put_question(own), answered(own, LEAVE_IT)])
                 check(f"⛔ {state}: and not where they said no", bool(put(split, at)))
                 check(f"{state}: a question quoting the typed request is admitted",
                       not put(question("File it as one item", "File it as two",
@@ -2373,6 +2427,17 @@ def self_test() -> int:
         ("sessions find work and file an issue for it", False),
         ("sessions find work, and file an issue for it", False),
         ("sessions find work then file an issue for it", False),
+        ("sessions find a bug, file an issue, and move on", False),
+        ("what sessions do: file an issue, move on", False),
+        ("sessions find bugs, fix them and file an issue", False),
+        ("sessions skip the fix but file an issue", False),
+        ("add a page where users sign in and file a bug", False),
+        ("let users sign in and file a bug", False),
+        ("The export drops rows, please file an issue", True),
+        ("The export drops rows, can you file an issue?", True),
+        ("The export drops rows, I want an issue for it", True),
+        ("When you are done, file an issue for the export bug", True),
+        ("fix the reader, and file an issue for the writer", True),
         ("no, file it", False), ("file it?", False), ("you should file it", False),
         ("Do not just file it, fix it here.", False),
         ("Do not, please, file it", False),
@@ -2396,6 +2461,9 @@ def self_test() -> int:
         ("do not, please, file it", True), ("you should not file this", True),
         ("Avoid filing; never file it", True), ("no filing", True),
         ("no, file it", False), ("don't file two, file one", False), ("do not file it?", False),
+        ("do not file it yet", True), ("do not file it as a bug", False),
+        ("do not file it as a bug, put it on the app tracker as a story", False),
+        ("don't file it on that tracker", False),
         ("I didn't ask you to file it", False), (MISREAD[0], False), ("fix it here", False),
     ):
         check(f"{'forbids' if wanted else 'does not'}: {sentence}", _forbids(sentence) is wanted)
@@ -2421,9 +2489,9 @@ def self_test() -> int:
         surface = ""
     check(f"the subsection `{ANCHOR}` names all three mechanisms, and the old route is gone",
           states_the_rule(surface))
-    for old in (RETIRED, RETIRED_DOUBT):
-        check(f"a planted surface saying *{old}* is not read as stating it",
-              not states_the_rule(surface + f"\nIt is {old}.\n"))
+    for gone in (RETIRED, RETIRED_DOUBT):
+        check(f"a planted surface saying *{gone}* is not read as stating it",
+              not states_the_rule(surface + f"\nIt is {gone}.\n"))
     for name in (*MECHANISMS, A_YES, ONE_OPEN, PUT_TO_THEM, COVERS):
         at = surface.find(f"### {ANCHOR}")
         planted = surface[:at] + _folded_plant(surface[at:], name)

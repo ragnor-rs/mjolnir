@@ -686,12 +686,13 @@ def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> Non
     options = _items(one["options"])
     reworded: dict[str, object] = {**one, "options": [
         {**_block(options[0]), "label": "File it now"}, options[1]]}
-    for label, changed in (
+    changes: tuple[tuple[str, dict[str, object]], ...] = (
         ("with one option reworded", {"questions": [reworded]}),
         ("with a second question beside it", {"questions": [one, one]}),
         ("quoting words nobody typed",
          found_work.its_question(title, "a-tracker: OWNER/REPO", "file them all")),
-    ):
+    )
+    for label, changed in changes:
         check(f"refused {label}", _refused(put(changed)), json.dumps(put(changed)))
 
 

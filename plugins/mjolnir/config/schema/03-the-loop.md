@@ -613,10 +613,11 @@ refused plain requests and admitted remarks, and each fix met the wordings seen 
 **What the answer covers is one title on one tracker.** Only the pick that files admits, and only
 where the harness's record marks it as the person's, since a hook can supply an answer too. Another
 title or another tracker is another question. A no, or the question dismissed, holds until the
-person types again, and then only what they typed since is read. A yes stands until they take it
-back, so a create that failed at the host runs again on it. Words of their own typed into the
-question, a dialog that closed with nobody answering, and an answer nothing marks admit nothing: the
-first two are put again, and the third is refused, `file it` typed as a prompt being what files
+person types again, and then only what they typed since is read, whatever came of a later question.
+A yes stands until they type again, so a create that failed at the host runs again on it, and a
+message that may take it back is asked about. Words of their own typed into the question, a dialog
+that closed with nobody answering, and an answer nothing marks admit nothing: the first two are put
+again, and after the third the same words are refused, `file it` typed as a prompt being what files
 there. The question hook admits this question in its exact form alone, over words the person typed;
 one changed in any part is read as a role's own menu.
 
@@ -630,8 +631,9 @@ straight before it left one question open, whether to file named work: the perso
 that question in front of them, where a pick is words a role wrote. A yes to any other question, to
 several left open, to a choice between acts or to a second act beside the filing admits nothing, and
 neither does one with another prompt or a tool call between, or one queued before the reply ended.
-One whose question shares no more than a word with the title being filed is put to the person too.
-It is no leave for a role to offer a filing: work found under an item is still done there.
+One whose question shares fewer than two words with the title being filed, where either says more,
+is put to the person too. It is no leave for a role to offer a filing: work found under an item is
+still done there.
 
 **What the question says the work is asks for nothing.** *And*, *then* and *or* inside that
 description are no second act: *file an issue saying the session should wait and then finish the

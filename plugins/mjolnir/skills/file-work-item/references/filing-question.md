@@ -18,8 +18,9 @@ the question nor decides it.
 | is refused, exit 2 | they said no or dismissed it, or the harness's record does not show that a person answered | files nothing and says so. ⛔ A no is final for that work: never the same work under another title |
 | exits 5 again | they wrote words of their own, or nobody answered | acts on their words first, and puts the question again only where they still want the filing |
 
-⛔ **One yes is one title on one tracker.** A title corrected after the yes, a second item of the
-same request and the same item on another tracker are each a question of their own.
+⛔ **One yes is one title on one tracker, until the person types again.** A title corrected after
+the yes, a second item of the same request and the same item on another tracker are each a question
+of their own.
 
 **Where this role has a question of its own to put**, a split or a duplicate, and the question hook
 refuses it because the words it quotes are not plainly a request: run the create first with the
