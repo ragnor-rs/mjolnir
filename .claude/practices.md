@@ -65,8 +65,8 @@ Looked up at: https://jscpd.dev/guides/how-detection-works
 
 ## An order between undated GitHub milestones is stated outside the tracker
 
-issue 640: GitHub orders milestones only by due date or completeness; this repository's 0.2.0, 0.3.0
-and 0.4.0 are undated, so the ordering record states their sequence (§ 40 order: stated)
+issue 640: GitHub orders milestones only by due date or completeness; this repository's are undated,
+so `ordering.record.sequence` in `.claude/mjolnir.yaml` states their order (§ 40 order: stated)
 
 Looked up at: https://docs.github.com/en/rest/issues/milestones#list-milestones
 
