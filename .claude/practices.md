@@ -416,7 +416,7 @@ Looked up at: https://code.claude.com/docs/en/hooks
 ## A person's approval covers the exact action it was shown for, and a changed field voids it
 
 issue 908: a yes to the filing check's question admits one title on one tracker; the source wants
-each approval used once, while this one lasts until the person types again, so a failed create reruns
+each approval used once, while this one lasts until the person types again, for a create that failed
 
 Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
 
