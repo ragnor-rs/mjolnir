@@ -3,10 +3,10 @@
 
 The rule is `schema.md § Nothing is deferred -> What holds found work to its item`, and none of it is
 restated here: work a session finds belongs to the item it holds or has just landed, and is filed as
-an item of its own only where the person typed the request. This module is the one reading two of
-that rule's three mechanisms share:
+an item of its own only where the person asked for it. This module is the one reading two of that
+rule's three mechanisms share:
 
-- **the port**, whose `create_item` asks `create_refusal` before it creates anything (`port.py`);
+- **the port**, whose `create_item` asks `create_verdict` before it creates anything (`port.py`);
 - **the question hook**, which asks `question_refusal` before a question reaches the person
   (`named_work.py`).
 
@@ -14,8 +14,13 @@ The third, the `Stop` hook's reopening route, reads `holder.standing` itself, as
 
 ⛔ **What the person typed is read off the session's transcript, never off a flag alone.** A role
 quotes the words (`--asked`), and the quotation admits a filing only where it stands in a prompt the
-harness marks as the person's. A pick from a question's options is a tool result, so it is no ask,
-and neither is text typed into a question's own free-text answer.
+harness marks as the person's. A pick from a question's options is no ask, the words being the
+role's, and neither is text typed into a question's own free-text answer.
+
+⛔ **The one exception is the question this module writes** (`its_question`). Typed words it does not
+know as a request are put to the person with the title, the tracker and the words themselves, and
+their pick admits that title on that tracker and nothing else. It is read off the harness's record
+of the answer, which has to mark it as the person's (`answers`).
 
 A request that names no work, a bare `file` or a yes to a filing question, is admitted only until the
 person types again, and what it was about is printed beside the filing (`asked_report`).
@@ -61,7 +66,7 @@ A_YES = "typed yes"
 ONE_OPEN = "one question open"
 
 ASKED_FLAG = "--asked"
-# The shortest wording that always admits a filing: every refusal names it.
+# The shortest wording that always admits a filing. Named only where the person cannot be asked.
 ENOUGH = "file it"
 # The filing role's own name, typed as a slash command: the one ask read in any language.
 FILING_SKILL = "file-work-item"
@@ -105,6 +110,7 @@ class Typed:
     `reply` is the reply standing straight before it, empty where anything stands between or the
     prompt was queued. `at_rest` is false for a prompt taken into the turn it was typed in: one the
     harness kept until that turn ended opens a turn of its own, so it is at rest and only `queued`.
+    `at` is where its record stands in the transcript, so an answer is placed before or after it.
     """
 
     text: str
@@ -112,6 +118,7 @@ class Typed:
     reply: str = ""
     at_rest: bool = True
     queued: bool = False
+    at: int = 0
 
 
 def _text(value: object) -> str:
@@ -179,7 +186,7 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
     marked = any(record.get("type") == "user" and _origin(record) for record in read)
     found: list[Typed] = []
     replied: list[str] = []
-    for record in read:
+    for at, record in enumerate(read):
         if record.get("isSidechain"):
             continue
         if record.get("type") == "assistant":
@@ -209,11 +216,11 @@ def typed_prompts(records: Iterable[dict[str, object]]) -> list[Typed]:
         if name:
             args = _COMMAND_ARGS.search(said)
             found.append(Typed(f"/{name.group(1)} {args.group(1) if args else ''}".strip(),
-                               name.group(1), at_rest=at_rest, queued=waited))
+                               name.group(1), at_rest=at_rest, queued=waited, at=at))
             continue
         own = _PASTED.sub("\n", said)
         found.append(Typed(own if own.strip() else said, reply=reply, at_rest=at_rest,
-                           queued=waited))
+                           queued=waited, at=at))
     return found
 
 
@@ -253,9 +260,10 @@ def read_transcript(path: Path | None) -> list[dict[str, object]] | None:
 
 # --- whether the words ask for a filing ---------------------------------------
 #
-# ⚠️ English, apart from the slash command: a request in another language, or in a wording read here
-# as none, is not recognised, and the refusal says how it is passed. A sentence with two readings is
-# read as no request: that error costs a retype, and the other one files the work.
+# ⚠️ English, apart from the slash command. A request in another language, in a wording not known
+# here, or with two readings is read as none, and the person is then asked whether it is one: that
+# error costs a pick, and the other one files the work. ⛔ So no wording is added here to spare the
+# pick, a list of wordings being what refused plain requests and admitted remarks (issue 908).
 
 _WORK = r"(?:issue|item|bug|ticket|card|task|story|stories|defect)s?"
 # The nouns no product shows: beside `add` or `make`, a card, a task or an item is as often a thing
@@ -314,6 +322,13 @@ _TOLD_YOU = re.compile(
     rf"^\W*{_LEAD}i(?:['’](?:ve|d))?\s+(?:(?:already|just|have|had|also|explicitly|clearly)\s+)*"
     r"(?:told|asked|want(?:ed)?|need(?:ed)?|(?:would\s+)?like)\s+you\s+to\s+"
     r"(?:(?:please|just|also)\s+)*$", re.IGNORECASE)
+# What stands before the verb of an instruction, whole. *Sessions like to file an issue* is none.
+_ORDERED = re.compile(
+    r"^\W*(?:(?:when|once|after)\s+you(?:['’]re|\s+are)\s+(?:done|finished|ready)\b\W*)?"
+    rf"{_LEAD}(?:{_WILL_YOU})?(?:go\s+)?$", re.IGNORECASE)
+_I_WANT = re.compile(rf"^\W*{_LEAD}i\s+(?:(?:also|just|really)\s+)*$", re.IGNORECASE)
+_WANTS = re.compile(r"(?:want|need)\b", re.IGNORECASE)
+_JOINED = re.compile(r"\b(?:and|then)\s+$", re.IGNORECASE)
 _A_QUESTION_WORD = re.compile(r"^\W*(?:why|did|who|how|whether|should)\b", re.IGNORECASE)
 _AND_BEFORE = re.compile(r"\band\s+$", re.IGNORECASE)
 _NO_NAME = (r"(?:an?|the|in|into|on|onto|for|of|from|at|with|under|by|to|as|about|and|or|but|nor|"
@@ -345,25 +360,40 @@ _BARE_FILE = re.compile(
     r"(?<![\w./\\-])file(?:\s*,?\s*(?:please|now|too|already))*\s*[.!?]*\s*$", re.IGNORECASE)
 
 
+def _ends_asking(sentence: str) -> bool:
+    return sentence.rstrip(" \"')”’").endswith("?")
+
+
 def _only_asks(sentence: str, before: str) -> bool:
     """Whether the sentence asks about a filing rather than for one: *should we file?*"""
     if _A_QUESTION_WORD.match(sentence):
         return True
-    return sentence.rstrip(" \"')”’").endswith("?") and not _ASKS_YOU.search(before)
+    return _ends_asking(sentence) and not _ASKS_YOU.search(before)
+
+
+def _told(sentence: str, found: re.Match[str], breaks: re.Pattern[str]) -> bool:
+    """Whether the act `found` in a sentence is an instruction, by what stands before it."""
+    whole = sentence[:found.start()]
+    before = _clause_before(sentence, found.start(), breaks)
+    joined = _JOINED.search(whole)
+    if joined and not _ORDERED.search(whole):
+        # *Fix the reader and file an issue* is told to do both; *sessions find work and file an
+        # issue* describes them.
+        clause = _clause_before(sentence, joined.start(), breaks)
+        opens = _TOLD_TO_ACT.search(clause if _words(clause) else whole)
+        if opens is None or _A_QUESTION_WORD.match(sentence) or _NOT_ASKED.search(whole):
+            return False
+        return bool(opens.group("you")) or not _ends_asking(sentence)
+    if _only_asks(sentence, before):
+        return False
+    if _WANTS.match(found.group(0)):
+        return bool(_I_WANT.search(before))
+    return bool(_ORDERED.search(before) or _TOLD_YOU.search(before))
 
 
 def _names_a_noun(sentence: str) -> bool:
     """Whether a sentence asks for a filing by a project's own noun: *file mjolnir bug*."""
-    for found in _NAMED_NOUN.finditer(sentence):
-        before = _clause_before(sentence, found.start(), _HEAD_CLAUSE)
-        if _only_asks(sentence, before):
-            continue
-        # *Merge the change and file mjolnir bug*: the noun after it says that `file` is a verb.
-        joined = (_AND_BEFORE.search(before)
-                  and not _NOT_ASKED.search(sentence[:found.start()]))
-        if joined or _INSTRUCTS.search(before) or _TOLD_YOU.search(before):
-            return True
-    return False
+    return any(_told(sentence, found, _HEAD_CLAUSE) for found in _NAMED_NOUN.finditer(sentence))
 
 
 def _bare_request(sentence: str) -> bool:
@@ -401,9 +431,27 @@ def _names_filing(sentence: str) -> bool:
     for found in _ASKS.finditer(sentence):
         before = _clause_before(sentence, found.start())
         noun = found.group(0).lower().startswith("file") and _A_NOUN.search(before)
-        if not noun and not _NOT_ASKED.search(before):
+        if not noun and _told(sentence, found, _CLAUSE):
             return True
     return _names_a_noun(sentence)
+
+
+_FILING_WORD = re.compile(r"\bfil(?:e|ing)\b", re.IGNORECASE)
+_SAYS_NOT_TO = re.compile(
+    rf"^\W*{_LEAD}(?:you\s+)?(?:do\s*n[o'’]?t|never|(?:should|must)(?:\s+not|n['’]?t))"
+    r"(?:\W+(?:please|just|ever|even))*\W*$", re.IGNORECASE)
+_SAYS_NO_FILING = re.compile(r"\b(?:avoid|stop|no)\s+$", re.IGNORECASE)
+
+
+def _forbids(sentence: str) -> bool:
+    """Whether a sentence plainly says not to file, at every place it speaks of filing."""
+    if _ends_asking(sentence):
+        return False
+    said = [(found.group(0).lower(), _clause_before(sentence, found.start()))
+            for found in _FILING_WORD.finditer(sentence)]
+    return bool(said) and all(
+        (_SAYS_NOT_TO if word == "file" else _SAYS_NO_FILING).search(before)
+        for word, before in said)
 
 
 def _folded(text: str) -> str:
@@ -546,6 +594,7 @@ _BY_ITSELF = re.compile(
     rf"return|read)\b|(?!{_AN_ACT})", re.IGNORECASE)
 _NAMES_US = re.compile(r"\b(?:i|we|me|us|you|your)\b", re.IGNORECASE)
 _ORDERS = re.compile(rf"^\W*{_LEAD}{_AN_ACT}", re.IGNORECASE)
+_TOLD_TO_ACT = re.compile(rf"^\W*{_LEAD}(?P<you>{_WILL_YOU})?{_AN_ACT}", re.IGNORECASE)
 
 
 # --- a question the reply answered itself ---
@@ -784,9 +833,15 @@ _TAKES_BACK = re.compile(
 
 @dataclass(frozen=True)
 class Request:
-    """A request the person typed, and what it was about: what a reader judges the filing by."""
+    """The person's request, and what it was about: what a reader judges the filing by.
+
+    `agreed` is the whole question a typed yes answered, and `answer` what the person picked on the
+    check's own question; each is empty where the request is neither.
+    """
 
     about: str
+    agreed: str = ""
+    answer: str = ""
 
 
 def asked(words: str, prompts: Iterable[Typed]) -> bool:
@@ -825,7 +880,7 @@ def admitted(words: str, prompts: Iterable[Typed]) -> Request | None:
                     return Request(_about(wanted, prompt))
                 question = filing_question(prompt.reply) if live and _YES.fullmatch(text) else ""
                 if question:
-                    return Request(_cut(question))
+                    return Request(_cut(question), agreed=question)
         live = live and not prompt.at_rest and not _TAKES_BACK.search(prompt.text)
     return None
 
@@ -854,7 +909,8 @@ def asked_report(words: str, request: Request | None) -> dict[str, object]:
     they were about."""
     if request is None:
         return {"asked_not_typed_by_the_person": words}
-    return {"asked": words, "asked_about": request.about}
+    said: dict[str, object] = {"asked": words, "asked_about": request.about}
+    return {**said, "asked_answer": request.answer} if request.answer else said
 
 
 def _asks_in(wanted: str, said: str, asks: Callable[[str], bool]) -> bool:
@@ -896,6 +952,188 @@ def _asks_around(wanted: str, text: str, asks: Callable[[str], bool]) -> bool:
             return True
         at = text.find(wanted, at + 1)
     return False
+
+
+# --- whether a title is the work a typed yes was about ------------------------
+
+_COMMON = frozenset(
+    "a an the and or but nor of in on onto into to for from with without by at as is are was were be "
+    "been has have had do does did not no it its this that these those them they there i me my we us "
+    "our you your he she one when where which who what why how if so than should shall may can could "
+    "will would must want like after before while about again still any all some each every "
+    "other".split())
+_ENDING = re.compile(r"(?:ing|ed|es|e|s)$")
+
+
+def _content(text: str) -> set[str]:
+    """The words of a text that say what it is about, their endings cut."""
+    found: set[str] = set()
+    for word in _words(text.lower()):
+        if word in _COMMON or _SAYS_NOTHING.fullmatch(word) or re.fullmatch(_AGREES, word):
+            continue
+        found.add(_ENDING.sub("", word) if len(word) > 3 else word)
+    return found
+
+
+def fits(title: str, asked_about: str) -> bool:
+    """Whether a title may be the work a question named: two words of content shared, or one where
+    either has no more. ⚠️ Rough, and it need not be more: a title that does not fit is asked about."""
+    named, put = _content(title), _content(asked_about)
+    return bool(named) and bool(put) and len(named & put) >= min(2, len(named), len(put))
+
+
+# --- the question the check puts itself ---------------------------------------
+#
+# Laid out by § 8: each fact on a line of its own, the ask last and alone. Every value is folded, so
+# none runs over its line and the text reads back one way only.
+
+QUESTION_TOOL = "AskUserQuestion"
+_OPENING = "The filing check cannot tell whether your message asks for this item to be filed."
+_THE_ASK = "Do you want this item filed?"
+_ITS_HEADER = "File item"
+FILE_IT = "File it"
+LEAVE_IT = "Do not file it"
+_FILES = "Files this one item on that tracker. It covers no other item and no other title."
+_FILES_NOTHING = ("Files nothing. You are not asked about this title again unless a message you type "
+                  "later may ask for it.")
+_ITS_TEXT = re.compile(
+    re.escape(_OPENING) + r"\n\nYour message: \"(?P<words>[^\n]+)\"\nTracker: (?P<tracker>[^\n]+)\n"
+    r"Title: \"(?P<title>[^\n]+)\"\n\n" + re.escape(_THE_ASK))
+# How long a message is shown whole.
+LONGEST = 300
+
+
+@dataclass(frozen=True)
+class Asking:
+    """What one question of the check is about."""
+
+    title: str
+    tracker: str
+    words: str
+
+
+def its_question(title: str, tracker: str, words: str) -> dict[str, object]:
+    """The question tool's whole input, for words the check does not know as a request."""
+    text = (f'{_OPENING}\n\nYour message: "{_folded(words)}"\nTracker: {_folded(tracker)}\n'
+            f'Title: "{_folded(title)}"\n\n{_THE_ASK}')
+    options: list[object] = [{"label": FILE_IT, "description": _FILES},
+                             {"label": LEAVE_IT, "description": _FILES_NOTHING}]
+    one: dict[str, object] = {"question": text, "header": _ITS_HEADER, "options": options,
+                              "multiSelect": False}
+    return {"questions": [one]}
+
+
+def read_its_question(tool_input: Mapping[str, object]) -> Asking | None:
+    """What the question is about where the input is exactly one the check writes, or None.
+
+    ⛔ An equality and not a likeness: the input is composed again from the three values read out of
+    it, so a changed label, a third option or a second question is a role's own menu.
+    """
+    listed = _items(tool_input.get("questions"))
+    one = _block(listed[0]) if len(listed) == 1 else {}
+    found = _ITS_TEXT.fullmatch(_text(one.get("question")))
+    if found is None:
+        return None
+    asking = Asking(found["title"], found["tracker"], found["words"])
+    whole: dict[str, object] = {**tool_input, "questions": [{"multiSelect": False, **one}]}
+    return asking if whole == its_question(asking.title, asking.tracker, asking.words) else None
+
+
+def shown_words(words: str, prompts: Iterable[Typed]) -> str:
+    """What the question quotes: the latest prompt the words stand in, whole where it is short, so
+    words lifted out of a sentence show in it. Empty where neither is short enough to show."""
+    wanted = _folded(words)
+    holding = [_folded(one.text) for one in prompts if wanted and wanted in _folded(one.text)]
+    if holding and len(holding[-1]) <= LONGEST:
+        return holding[-1]
+    return wanted if holding and len(wanted) <= LONGEST else ""
+
+
+# --- the answer to it ---
+#
+# Measured 2026-12-24 on Claude Code 2.1.355, in auto mode, by the result record of the question:
+#
+#   a person's pick        `permissionDecision` of `accept` by `user_temporary`; `toolUseResult` holding
+#                          the `questions` as put and `answers`, a label to a question's text
+#   text typed into it     the same, the value matching no label
+#   turned away            `reject` by `user_reject`, `toolUseResult` a string
+#   refused by a hook      `reject` by `hook`: the person never saw it
+#   approved by a classifier, on other tools   `accept` by `config`
+#
+# ⛔ A completed result alone does not prove that a person answered: the harness lets a hook supply
+# the answers. ⚠️ Known from its documentation and seen in no transcript here: a dialog that timed out
+# carries `afkTimeoutMs`, or `unanswered` in `annotations`, and one answered in prose a `response`.
+
+YES = "yes"
+NO = "no"
+OWN_WORDS = "own words"
+NOBODY = "nobody"
+DISMISSED = "dismissed"
+UNMARKED = "unmarked"
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What came back on one question of the check, `at` being where its record stands."""
+
+    asking: Asking
+    kind: str
+    at: int
+    text: str
+
+
+def _answer_kind(record: Mapping[str, object], asking: Asking, text: str) -> str:
+    """How a question's result record reads, empty where the question never reached the person."""
+    decided = _block(record.get("permissionDecision"))
+    decision, source = decided.get("decision"), decided.get("source")
+    if decision == "reject" and source == "hook":
+        return ""
+    if decision == "reject" and source == "user_reject":
+        return DISMISSED
+    result = _block(record.get("toolUseResult"))
+    if (decision != "accept" or source != "user_temporary"
+            or read_its_question({"questions": result.get("questions")}) != asking):
+        return UNMARKED
+    noted = _block(_block(result.get("annotations")).get(text))
+    if result.get("afkTimeoutMs") is not None or noted.get("unanswered"):
+        return NOBODY
+    value = _text(_block(result.get("answers")).get(text))
+    if result.get("response") or noted:
+        return OWN_WORDS
+    return {FILE_IT: YES, LEAVE_IT: NO, "": UNMARKED}.get(value, OWN_WORDS)
+
+
+def answers(records: Iterable[Mapping[str, object]]) -> list[Answer]:
+    """Every answer to a question of the check, in order.
+
+    ⛔ A result counts only under the call it answers, an `AskUserQuestion` of the session itself: a
+    person's leave for another tool carries the same mark.
+    """
+    put: dict[str, tuple[Asking, str]] = {}
+    found: list[Answer] = []
+    for at, record in enumerate(records):
+        if record.get("isSidechain") or record.get("type") not in ("assistant", "user"):
+            continue
+        for part in map(_block, _items(_block(record.get("message")).get("content"))):
+            if record.get("type") == "assistant":
+                asked_with = _block(part.get("input"))
+                asking = (read_its_question(asked_with) if part.get("type") == "tool_use"
+                          and part.get("name") == QUESTION_TOOL else None)
+                if asking and _text(part.get("id")):
+                    text = _text(_block(_items(asked_with.get("questions"))[0]).get("question"))
+                    put[_text(part.get("id"))] = (asking, text)
+            elif part.get("type") == "tool_result" and _text(part.get("tool_use_id")) in put:
+                asking, text = put[_text(part.get("tool_use_id"))]
+                kind = _answer_kind(record, asking, text)
+                if kind:
+                    found.append(Answer(asking, kind, at, text))
+    return found
+
+
+def _yes_stands(answer: Answer, prompts: Iterable[Typed]) -> bool:
+    """Whether an answer is a yes that nothing typed since takes back."""
+    return answer.kind == YES and not any(
+        one.at > answer.at and _TAKES_BACK.search(one.text) for one in prompts)
 
 
 # --- the item this session stands on ------------------------------------------
@@ -944,22 +1182,46 @@ def belongs(stood: holder.Stood) -> str:
             "starting role, and the work is done there.")
 
 
-# --- the port's refusal -------------------------------------------------------
+# --- the port's verdict -------------------------------------------------------
 
-_HOW = (f"Where the person typed a request to file this, pass their words as they typed them: "
-        f"`{ASKED_FLAG} '<the words>'`. `{ENOUGH}`, typed as a prompt, is enough. A pick from a "
-        "question's options, or text typed into a question, is not such a request.")
+_HOW = (f"Where the person typed a message asking for this, pass their words as they typed them: "
+        f"`{ASKED_FLAG} '<the words>'`. Where their wording is not plainly a request, the create "
+        "files nothing and prints a question to put to them. A pick from any other question, or text "
+        "typed into one, is no request.")
+_ANSWERED = {
+    OWN_WORDS: " The person answered this question in words of their own: act on those first, and put "
+               "it again only where they still want the filing.",
+    NOBODY: " The last time it was put, it closed with nobody answering.",
+}
+TITLE_APART = "say yes to a question that does not describe the work this title names"
 
 
-def _fault(words: str, prompts: list[Typed]) -> str:
-    """Why the words admit no filing. ⛔ It repeats nothing the person typed."""
+@dataclass(frozen=True)
+class Verdict:
+    """What a create is answered: a refusal, a question to put to the person first, with why, or
+    neither, and then the request that admits it where one was needed."""
+
+    refusal: str = ""
+    question: dict[str, object] | None = None
+    why: str = ""
+    request: Request | None = None
+
+
+def _misquoted(words: str, prompts: list[Typed]) -> str:
+    """Why the words are no quotation of the person, or an empty string."""
     if not stands_in(words, prompts):
         return "stand in no prompt the person typed in this session"
     wanted = _folded(words)
-    within = [one for one in prompts if wanted in _folded(one.text)]
-    if len(wanted.split()) < 2 and not any(_is_whole(wanted, _folded(one.text)) for one in within):
+    if len(wanted.split()) < 2 and not any(_is_whole(wanted, _folded(one.text)) for one in prompts):
         return ("are one word out of a longer prompt, which is no quotation: the words beside it are "
                 "quoted with it")
+    return ""
+
+
+def _not_plain(words: str, prompts: list[Typed]) -> str:
+    """Why words the person typed are not plainly a request. ⛔ It repeats nothing they typed."""
+    wanted = _folded(words)
+    within = [one for one in prompts if wanted in _folded(one.text)]
     # The latest yes answers before an earlier one is called spent: what it is to is what was asked.
     agreed = [one for one in within if _YES.fullmatch(_folded(one.text))
               and (len(wanted.split()) > 1 or _is_whole(wanted, _folded(one.text)))]
@@ -972,51 +1234,116 @@ def _fault(words: str, prompts: list[Typed]) -> str:
     if any(asked(words, [one]) for one in within):
         return ("name no work, and the person typed another prompt since, so what they asked for "
                 "then is not known to be this")
-    return "stand in a sentence that asks for no filing"
+    return "stand in a sentence that is not plainly a request to file"
 
 
-def create_refusal(words: str | None, *, session: str, cwd: str | Path,
-                   skills_root: str | Path = "", transcript: Path | None = None) -> str | None:
-    """Why `create_item` is refused, or None where it goes on.
+def _forbidden(words: str, prompts: list[Typed]) -> bool:
+    """Whether the latest prompt the words stand in plainly says not to file."""
+    wanted = _folded(words)
+    holding = [one for one in prompts if wanted in _folded(one.text)]
+    return bool(holding) and _asks_in(wanted, holding[-1].text, _forbids)
 
-    Refused while the session holds an item or has landed one, unless `words` are the person's and
-    ask for the filing. ⛔ A transcript that cannot be read is no ask: it refuses, saying so. ⚠️ A
-    call with no readable session is refused only from a tree whose claim a session holds, an
-    unreadable identity being never the holder (§ 10).
+
+def create_verdict(words: str | None, *, title: str, tracker: Callable[[], str], session: str,
+                   cwd: str | Path, skills_root: str | Path = "",
+                   transcript: Path | None = None) -> Verdict:
+    """Whether `create_item` goes on, is refused, or waits on a question put to the person.
+
+    Asked only while the session holds an item or has landed one. `words` that are the person's and
+    plainly ask for the filing admit it; words of theirs that may be a request come back as the
+    question to put. ⛔ A transcript that cannot be read is no ask: it refuses, saying so. ⚠️ A call
+    with no readable session is refused only from a tree whose claim a session holds, an unreadable
+    identity being never the holder (§ 10).
+
+    `tracker` names the tracker for the person, and is asked for only where an answer or a question
+    needs it: every refusal that does not comes before the configuration is read.
     """
     if not session:
         for place in (cwd, skills_root):
             path = holder.record_path(place) if place else None
             who = _text((holder.read_record(path) or {}).get("session")) if path else ""
             if who:
-                return (f"this call carries no readable session identity ({holder.SESSION_ENV} "
-                        f"unset) and stands in a tree whose claim session {holder.short(who)} "
-                        f"holds, so whose filing this is cannot be told ({CITATION})")
-        return None
+                return Verdict(
+                    f"this call carries no readable session identity ({holder.SESSION_ENV} "
+                    f"unset) and stands in a tree whose claim session {holder.short(who)} "
+                    f"holds, so whose filing this is cannot be told ({CITATION})")
+        return Verdict()
     records = read_transcript(transcript or transcript_of(session))
     stood = standing_for(session, cwd, skills_root, records)
     if not stood:
         damaged = holder.unread(session, _roots(cwd, skills_root, records))
         if damaged is None:
-            return None
+            return Verdict()
         under = (f"What this session took is kept in {damaged.name} under the clone's "
                  f"{'/'.join(holder.SESSIONS_DIR)}, which could not be read, so whether it holds or "
                  "landed an item is not known.")
     else:
         under = belongs(stood[0])
-    prompts = [] if records is None else typed_prompts(records)
-    if records is not None and words is not None:
-        if asked(words, prompts):
-            return None
-        # The wording is what decided this one, so it is said before the item is.
-        return (f"the words passed as `{ASKED_FLAG}` {_fault(words, prompts)}, so a new item is not "
-                f"filed on them. {_HOW} {under} ({CITATION})")
     opening = f"a new item is not filed for work found under another. {under}"
     if records is None:
-        return (f"{opening} What the person typed in this session could not be read, so no request "
-                f"of theirs is established, and a filing is never admitted on one nobody read "
-                f"({CITATION})")
-    return f"{opening} {_HOW} ({CITATION})"
+        return Verdict(
+            f"{opening} What the person typed in this session could not be read, so no request "
+            f"of theirs is established, and a filing is never admitted on one nobody read "
+            f"({CITATION})")
+    if words is None:
+        return Verdict(f"{opening} {_HOW} ({CITATION})")
+    return _verdict_on(words, _folded(title), tracker, records, under)
+
+
+def _verdict_on(words: str, title: str, tracker: Callable[[], str],
+                records: list[dict[str, object]], under: str) -> Verdict:
+    """The verdict on words passed for a title, `under` naming the item found work belongs to."""
+
+    def refused(fault: str, how: str = _HOW) -> Verdict:
+        # The wording is what decided this one, so it is said before the item is.
+        return Verdict(f"the words passed as `{ASKED_FLAG}` {fault}, so a new item is not filed on "
+                       f"them. {how} {under} ({CITATION})")
+
+    prompts = typed_prompts(records)
+    if fault := _misquoted(words, prompts):
+        return refused(fault)
+    about = [one for one in answers(records) if one.asking.title == title]
+    where = _folded(tracker()) if about else ""
+    said = next((one for one in reversed(about) if one.asking.tracker == where), None)
+    readable = prompts
+    if said is not None:
+        if _yes_stands(said, prompts):
+            return Verdict(request=Request(said.text, answer=FILE_IT))
+        if said.kind in (NO, DISMISSED):
+            readable = [one for one in prompts if one.at > said.at]
+            if _misquoted(words, readable):
+                turned = ("answered that it is not to be filed" if said.kind == NO
+                          else "closed the question about it without an answer")
+                return refused(
+                    f"were typed before the person {turned}",
+                    "That holds for this title on this tracker, and no other title is a way round "
+                    "it. Only a message they type later is read for a request again.")
+    request = admitted(words, readable)
+    if request is not None and (not request.agreed or fits(title, request.agreed)):
+        return Verdict(request=request)
+    if _forbidden(words, readable):
+        return refused("stand in a sentence that says not to file")
+    if said is not None and said.kind == UNMARKED:
+        return refused(
+            "were put to the person, and this harness's record of the answer does not show that a "
+            "person gave it",
+            f"The question is not put again: a request typed as a prompt, `{ENOUGH}`, files it.")
+    where = where or _folded(tracker())
+    if not title or not where:
+        return refused(f"are not plainly a request, and this create names no "
+                       f"{'title' if not title else 'tracker'} to ask the person about")
+    shown = shown_words(words, readable)
+    if not shown:
+        return refused(f"are over {LONGEST} characters of a longer prompt, too long to show the "
+                       "person", f"Pass the part that asks: `{ASKED_FLAG} '<the words>'`.")
+    why = TITLE_APART if request is not None else _not_plain(words, readable)
+    return Verdict(
+        question=its_question(title, where, shown),
+        why=(f"the words passed as `{ASKED_FLAG}` {why}, so nothing is filed yet and the person is "
+             f"asked.{_ANSWERED.get(said.kind, '') if said else ''} Put `question` through the "
+             "question tool exactly as printed, alone in its call, then run this same command again: "
+             "the answer is read from the session's own record. It covers this title on this tracker "
+             f"and nothing else, so another title is another question ({CITATION})"))
 
 
 # --- the question's options ---------------------------------------------------
@@ -1112,34 +1439,55 @@ def _quotes(tool_input: Mapping[str, object]) -> list[str]:
     return [found.group(0)[1:-1] for text in said for found in _QUOTED.finditer(text)]
 
 
+def _records_of(payload: Mapping[str, object]) -> list[dict[str, object]] | None:
+    named = _text(payload.get("transcript_path"))
+    return read_transcript(Path(named) if named else None)
+
+
+def is_its_question(payload: Mapping[str, object]) -> bool:
+    """Whether the question tool is called with a question the check wrote, over words the person
+    typed in this session. ⛔ False where the transcript cannot be read."""
+    asking = read_its_question(_block(payload.get("tool_input")))
+    records = _records_of(payload) if asking else None
+    return (asking is not None and records is not None
+            and shown_words(asking.words, typed_prompts(records)) == asking.words)
+
+
 def question_refusal(payload: Mapping[str, object]) -> str | None:
     """Why a question is refused for what its options offer, or None where it goes on.
 
     ⛔ The options are read first and the session only where one matches, so a question offering
-    nothing of the kind costs no read. A question quoting the person's own typed request is
-    admitted, by the check the port holds a create to.
+    nothing of the kind costs no read. A question quoting the person's own request is admitted: one
+    the check knows as a request, or one they confirmed on the check's own question.
     """
     tool_input = _block(payload.get("tool_input"))
     offered = offers_filing(tool_input)
+    reworded = any(_text(_block(one).get("question")).startswith(_OPENING)
+                   for one in _items(tool_input.get("questions")))
     session = holder.identity(payload, env={})
-    if not offered or not session:
+    if not (offered or reworded) or not session or is_its_question(payload):
         return None
-    named = _text(payload.get("transcript_path"))
-    records = read_transcript(Path(named) if named else None)
+    records = _records_of(payload)
     stood = standing_for(session, _text(payload.get("cwd")) or ".", "", records)
     if not stood:
         return None
+    if reworded:
+        return ("This opens as the filing check's own question and is not the one it wrote. Put "
+                "`question` exactly as `create_item` printed it, alone in its call, with the words "
+                f"the person typed ({CITATION}).")
     quotes = _quotes(tool_input)
     if quotes and records is not None:
         prompts = typed_prompts(records)
-        if any(asked(words, prompts) for words in quotes):
+        confirmed = {one.asking.words for one in answers(records) if _yes_stands(one, prompts)}
+        if any(asked(words, prompts) or _folded(words) in confirmed for words in quotes):
             return None
     listed = ", ".join(f'"{label}"' for label in offered)
     return (f"This question offers to file work found in this session, or to leave it: {listed}. "
             f"{belongs(stood[0])} Neither is an option to put to the person: offer the ways of "
             f"doing the work under item {stood[0].item}, or do it without asking. Where the person "
-            f"typed a request to file it, quote their words in the question's text: `{ENOUGH}`, "
-            f"typed as a prompt, is enough ({CITATION}).")
+            "typed a message asking to file it, quote their words in the question's text. Where "
+            f"those are not plainly a request, run `create_item` with the title and `{ASKED_FLAG}` "
+            f"first: it files nothing on them and prints the question to put ({CITATION}).")
 
 
 # --- the suite ----------------------------------------------------------------
