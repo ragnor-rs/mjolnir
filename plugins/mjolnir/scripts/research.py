@@ -336,8 +336,9 @@ def script_reason(script: str, args: list[str],
     return None
 
 
-def git_reason(args: list[str]) -> str | None:
-    """Why a git call is refused, or None where it reads only."""
+def git_reason(args: list[str], reads: tuple[str, ...] = GIT_READS) -> str | None:
+    """Why a git call is refused, or None where it reads only. `reads` is the subcommands
+    admitted, for a caller whose question the index refresh does not change."""
     rest = list(args)
     while rest and rest[0] in ("--no-pager", "-C"):
         if rest[0] == "-C":
@@ -348,7 +349,7 @@ def git_reason(args: list[str]) -> str | None:
             rest = rest[1:]
     if not rest:
         return "git with no subcommand"
-    if rest[0] not in GIT_READS:
+    if rest[0] not in reads:
         return f"`git {rest[0]}` is not a subcommand that only reads"
     for arg in rest[1:]:
         hit = next((flag for flag in GIT_REFUSED if _spells(arg, flag)
