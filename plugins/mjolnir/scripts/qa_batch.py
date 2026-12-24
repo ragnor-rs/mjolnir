@@ -883,7 +883,7 @@ def follow(resolved: reader.Config, tracker: Tracker, root: str, item: str,
             raise BatchError(
                 f"item {item} was not stepped back: {outcome.detail} Ask the person to reopen it "
                 f"on the tracker, and record it with `follow --reopened`; an item is filed for the "
-                f"failure, and named with `follow --filed`, only on a request they typed "
+                f"failure, and named with `follow --filed`, only on their own request "
                 f"({CITATION})."
             )
         fields = [("changes", changes), ("did", STEPPED_BACK), ("at", _now())]

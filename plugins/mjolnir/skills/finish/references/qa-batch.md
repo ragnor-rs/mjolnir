@@ -33,6 +33,6 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" record --root <code-root> --
   `file`, or the step back was refused: ask the person to reopen the item on the tracker, and
   record it with
   `qa_batch.py follow --root <code-root> --item <N> --reopened`. Where they
-  type a request to file it instead, the filing role at [`skills/file-work-item/`](../../file-work-item/)
+  ask to file it instead, the filing role at [`skills/file-work-item/`](../../file-work-item/)
   files the failure from their words, and
   `qa_batch.py follow --root <code-root> --item <N> --filed <the new item>` names it.

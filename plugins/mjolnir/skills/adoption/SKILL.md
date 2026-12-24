@@ -98,7 +98,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <t
 
 Its `items`, one per directory of baselined files, are shown and put as one question per target:
 file them or not. ⛔ Nothing is filed without the person's yes — and where this session holds an item
-or has landed one, without the request typed as a prompt, by
+or has landed one, without their own request, typed or picked on the port's question, by
 [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item). On it, each item is filed in that
 target's tracker through the filing role, [`skills/file-work-item/`](../file-work-item/).
 

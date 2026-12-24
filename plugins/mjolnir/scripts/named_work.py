@@ -46,6 +46,11 @@ refusals are independent, and one answer names each that stands.
 `found_work.question_refusal`'s: while the session holds an item, or has landed one, a question
 offering to file work as an item of its own, or to leave it, is refused, named.
 
+⛔ **One question passes all three unread: the one the filing check writes itself**, over words the
+person typed (`found_work.is_its_question`). Its options offer to file by design, and it quotes a
+title and a message as they stand, a bare number in them included. It is told by equality with what
+the check composes, so a role's own menu shaped like it is read as any other.
+
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
     named_work.py check --file PATH [--root DIR]
@@ -452,6 +457,16 @@ def _filing_refusal(payload: Mapping[str, object]) -> Optional[str]:
         return None
 
 
+def _is_the_checks_own(payload: Mapping[str, object]) -> bool:
+    """Whether the question is the filing check's own. ⚠️ A reading that fails says no, so the
+    question is read as any other."""
+    try:
+        import found_work  # noqa: PLC0415 -- the path is set at the top
+        return found_work.is_its_question(payload)
+    except Exception:  # noqa: BLE001 -- a hook that raises would stop every question
+        return False
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
@@ -467,6 +482,8 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     cwd = payload.get("cwd")
     root = _project_root(cwd if isinstance(cwd, str) else None)
     if not (configured if configured is not None else root is not None):
+        return {}
+    if _is_the_checks_own(payload):
         return {}
     tool_input = _block(payload.get("tool_input"))
     found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
@@ -632,6 +649,55 @@ def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
         if state == "held":
             subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
                            check=True, capture_output=True)
+
+
+def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> None:
+    """The filing check's own question, over a title and a message carrying bare numbers."""
+    import found_work  # noqa: PLC0415 -- the path is set at the top
+    import holder  # noqa: PLC0415
+
+    scratch = Path(tempfile.mkdtemp())
+    checkout, tree = holder.plant_repository(scratch)
+    holder.record(tree, "session-a")
+    typed = "make sure you filed them, item 9 too"
+    transcript = found_work.write_transcript(scratch / "t.jsonl", [found_work.prompt(typed)])
+
+    def put(tool_input: dict[str, object]) -> dict[str, object]:
+        return answer({"tool_name": QUESTION_TOOL, "cwd": str(checkout), "session_id": "session-a",
+                       "transcript_path": str(transcript), "tool_input": tool_input},
+                      key=key, configured=True)
+
+    print("\nThe filing check's own question:")
+    title = "Closing item 7 leaves #7 open"
+    own = found_work.its_question(title, "a-tracker: OWNER/REPO", typed)
+    said = put(own)
+    check("admitted, the numbers in its title and its message included", said == {},
+          json.dumps(said))
+    module = sys.modules[__name__]
+    kept: object = getattr(module, "_is_the_checks_own")
+    setattr(module, "_is_the_checks_own", _is_never_its_own)
+    try:
+        planted = put(own)
+    finally:
+        setattr(module, "_is_the_checks_own", kept)
+    check("with the exemption planted away it is refused (so the exemption is what admits it)",
+          _refused(planted), json.dumps(planted))
+    one = _block(_items(own["questions"])[0])
+    options = _items(one["options"])
+    reworded: dict[str, object] = {**one, "options": [
+        {**_block(options[0]), "label": "File it now"}, options[1]]}
+    changes: tuple[tuple[str, dict[str, object]], ...] = (
+        ("with one option reworded", {"questions": [reworded]}),
+        ("with a second question beside it", {"questions": [one, one]}),
+        ("quoting words nobody typed",
+         found_work.its_question(title, "a-tracker: OWNER/REPO", "file them all")),
+    )
+    for label, changed in changes:
+        check(f"refused {label}", _refused(put(changed)), json.dumps(put(changed)))
+
+
+def _is_never_its_own(_payload: Mapping[str, object]) -> bool:
+    return False
 
 
 def _no_refusal(_payload: Mapping[str, object]) -> Optional[str]:
@@ -831,6 +897,7 @@ def self_test() -> int:
           answer(put(asked("Design", "A")), key=key, configured=False) == {})
 
     _hold_filing(check, key)
+    _hold_its_question(check, key)
 
     print("\nThe naming a carrier prints:")
     check("a title read is quoted after the number", named("4", "Read it") == '#4 "Read it"')

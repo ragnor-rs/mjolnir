@@ -39,7 +39,8 @@ free-text answer (`typed_enters: named`)
   same. Look for an open item whose outcome is the split, and where there is none file one through
   the filing role; then take it with the same `take` and `--rules-split`, and say in the reply which
   item was set aside for it. Where the filing is refused because this session already holds or has
-  landed an item, say that the person types the request, or that a new session starts it. ⛔ Never
+  landed an item, say that the person asks for it in their own words, or that a new session starts
+  it. ⛔ Never
   raise the ceiling to get past the refusal: that figure is the person's.
 - A cheap pre-filter avoids pointless attempts, asked about the work item rather than about one
   name:

@@ -393,17 +393,38 @@ Looked up at: https://learn.microsoft.com/en-us/windows/win32/uxguide/mess-confi
 
 ## A confirmation whose wording leaves the person's aim in doubt is asked again, not acted on whole
 
-issue 904: found_work.py refuses a typed yes where the question it answers still has two readings,
-naming the reason and a wording that is enough
+issue 904: found_work.py files nothing on a typed yes where the question it answers still has two
+readings, and has the person asked again, about one title; issue 908 does the same for any typed
+wording it does not know
 
 Looked up at: https://www.microsoft.com/en-us/haxtoolkit/guideline/scope-services-when-in-doubt/
 
 ## A refusal opens on what decided it, and then says how to fix it
 
-issue 896: create_refusal states the wording's fault first, then a wording that is accepted, then
-the item the work may belong to
+issue 896: a refusal in found_work.py states the fault of the words first, then how they are
+passed, then the item the work may belong to
 
 Looked up at: https://spectrum.adobe.com/page/writing-for-errors/
+
+## A question tool's completed result is no proof a person answered: a hook can supply the answer
+
+issue 908: found_work.py counts a pick only where the harness's record marks the answer as the
+person's, on its own exact question
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A person's approval covers the exact action it was shown for, and a changed field voids it
+
+issue 908: a yes to the filing check's question admits one title on one tracker; the source wants
+each approval used once, while this one lasts until the person types again, for a create that failed
+
+Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html
+
+## A confirming question's options say what each does, and none is marked as the default
+
+issue 908: the filing check's question offers `File it` and `Do not file it`, neither recommended
+
+Looked up at: https://www.nngroup.com/articles/confirmation-dialog/
 
 ## A holder just admitted on measured free capacity stays reserved until a reading can show it
 
