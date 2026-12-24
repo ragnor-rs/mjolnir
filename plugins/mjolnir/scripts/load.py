@@ -2136,6 +2136,15 @@ def _held_by(
                 return HOLDER_ENDED, (
                     f"its session ({holder.short(recorded.holder)}) ended; the next session to go "
                     f"back to its working copy takes it over and says so{merged}"), missing
+            if recorded.kind == holder.HANDED_OVER:
+                return HOLDER_ENDED, (
+                    f"its session ({holder.short(recorded.holder)}) handed it over; the next "
+                    f"session to go back to its working copy takes it over and says so{merged}"
+                    ), missing
+            if recorded.kind == holder.GAVE_UP:
+                return HOLDER_ENDED, (
+                    "handed over by this session; the next session to go back to its working copy "
+                    f"takes it over, and this one takes it back by entering it{merged}"), missing
             if recorded.kind == holder.CRASHED and not landed:
                 return POSSIBLY_ABANDONED, (
                     f"possibly abandoned: session {holder.short(recorded.holder)} holds it and "
@@ -4129,6 +4138,17 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
             check("an ended holder reads ended, and the reading takes nothing over",
                   ended[0] == HOLDER_ENDED and holder.verdict_for_tree(
                       second, "session-y", take_over=False).kind == holder.ENDED, repr(ended))
+            holder.record(second, "session-x")
+            holder.hand_over(clone, "42", "session-x")
+            given = holder_kept.read_bytes() if holder_kept is not None else b""
+            offered = _held_by(taken_now, second, None, False, nobody)
+            os.environ[holder.SESSION_ENV] = "session-x"
+            own = _held_by(taken_now, second, None, True, nobody)
+            check("a claim handed over reads so to the next session and to the one that gave it "
+                  "up, and neither reading moves it",
+                  offered[0] == own[0] == HOLDER_ENDED and "handed it over" in offered[1]
+                  and "by this session" in own[1] and holder_kept is not None
+                  and holder_kept.read_bytes() == given, repr((offered, own)))
         finally:
             if inherited is None:
                 os.environ.pop(holder.SESSION_ENV, None)

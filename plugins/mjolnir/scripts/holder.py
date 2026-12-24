@@ -19,6 +19,8 @@ Usage:
     holder.py status --root R --item I       the verdict for this session, taking nothing over
     holder.py adopt --root R --item I        take over a claim whose holder recorded no end,
                                              run only on the person's answer
+    holder.py hand-over --root R --item I    give up this session's claim, its ref, tree, branch
+                                             and change left standing for the next session
     holder.py hook                           the PostToolUse (lease) and SessionEnd (ended) arms
     holder.py guard                          the PreToolUse arm on a shell, edit or write call
     holder.py --self-test                    plant each verdict and assert it
@@ -93,7 +95,10 @@ LEASE_SECONDS = 1800
 
 HOLDS, FREE, OTHER, NO_IDENTITY, ENDED, TAKEN_OVER, CRASHED = (
     "holds", "free", "another-session", "no-identity", "ended", "taken-over", "crashed")
-REFUSALS = (OTHER, NO_IDENTITY, CRASHED)
+# A claim its holder gave up: open to the next session to go back, and refused to the one that gave
+# it up, which would otherwise take it back by its next call.
+HANDED_OVER, GAVE_UP = "handed-over", "gave-up"
+REFUSALS = (OTHER, NO_IDENTITY, CRASHED, GAVE_UP)
 
 TOOK_OVER = "took over:"
 
@@ -370,18 +375,19 @@ def _note_taken(record_at: Path, session: str, at: datetime, previous: str = "")
             kept: list[object] = [one for one in _claims(path) if one.get("branch") != branch]
             _write(path, {"session": session, "claims": [*kept, entry]})
         if previous and previous != session:
-            _drop(_sessions_in(common, previous), branch)
+            _drop(_sessions_in(common, previous), branch, _tree_at(gitdir))
     except OSError:
         return
 
 
-def _drop(path: Path | None, branch: str) -> bool:
-    """Take `branch` off one session's file. Whether it was there."""
+def _drop(path: Path | None, branch: str, tree: str = "") -> bool:
+    """Take the claim on `branch`, or in `tree`, off one session's file. Whether it was there."""
     if path is None or not path.is_file():
         return False
     with _locked(path):
         claims = _claims(path)
-        kept: list[object] = [one for one in claims if one.get("branch") != branch]
+        kept: list[object] = [one for one in claims if one.get("branch") != branch
+                              and not (tree and one.get("tree") == tree)]
         if len(kept) == len(claims):
             return False
         _write(path, {**(read_record(path) or {}), "claims": kept})
@@ -424,7 +430,7 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
     """What `session` holds or has landed in the clones `roots` are in: held first, newest first.
 
     *Held* where the tree's holder record names the session; nothing where it names another, whose
-    claim it then is; *landed* where the tree is gone. ⚠️ A landing nobody could read counts as one:
+    claim it then is, or where this session handed it over; *landed* where the tree is gone. ⚠️ A landing nobody could read counts as one:
     a tree is removed over landed work, and a claim given up is dropped by `forget`. A holder
     record naming the session with no entry beside it — a claim taken before the entries were
     kept — is held.
@@ -440,7 +446,7 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
         seen.add(common)
         for path in sorted((common / "worktrees").glob(f"*/{RECORD_NAME}")):
             holding, branch = read_record(path) or {}, _branch_at(path.parent)
-            if _text(holding.get("session")) == session and item_of(branch):
+            if _held_for(holding, session) and item_of(branch):
                 found[(str(common), item_of(branch))] = Stood(
                     item_of(branch), HELD, branch, _tree_at(path.parent),
                     _text(holding.get("taken")))
@@ -450,8 +456,9 @@ def standing(session: str, roots: Iterable[str | Path]) -> list[Stood]:
             item, tree = _text(entry.get("item")), _text(entry.get("tree"))
             if not item or (str(common), item) in found:
                 continue
-            other = _holder_of(tree)
-            if other and other != session:
+            recorded = _record_of(tree)
+            other = _text(recorded.get("session"))
+            if other and not _held_for(recorded, session):
                 continue
             # A tree standing with this session's record in it is held, though its HEAD is detached
             # and so names no branch above: a rebase under way is not a landing.
@@ -511,6 +518,8 @@ def in_flight(session: str, root: str | Path) -> InFlight:
         holding = read_record(path) or {}
         recorded = _text(holding.get("session"))
         if recorded == session:
+            if not _held_for(holding, session):
+                continue
             if _text(holding.get("previous")):
                 previous[tree] = _text(holding.get("previous"))
             if any(one.tree == tree for one in held):
@@ -535,13 +544,20 @@ def _taken_at(one: Stood) -> str:
     return one.taken
 
 
-def _holder_of(tree: str) -> str:
-    """The session recorded at `tree` itself. ⚠️ Empty for a directory left where a tree stood,
+def _record_of(tree: str) -> dict[str, object]:
+    """The holder record of `tree` itself. ⚠️ Empty for a directory left where a tree stood,
     which resolves to the checkout around it."""
     place = tree_of(tree) if tree else None
     if place is None or place[0] != Path(tree).resolve():
-        return ""
-    return _text((read_record(place[1]) or {}).get("session"))
+        return {}
+    return read_record(place[1]) or {}
+
+
+def _held_for(held: Mapping[str, object], session: str) -> bool:
+    """Whether a record says `session` holds the claim. ⛔ Not once that session handed it over,
+    though the record still names it until another takes the claim."""
+    return (bool(session) and _text(held.get("session")) == session
+            and _moment(held.get("handed_over")) is None)
 
 
 # --- the verdict --------------------------------------------------------------
@@ -576,6 +592,8 @@ class Verdict:
     holder: str = ""
     session: str = ""
     lease_age: int | None = None
+    # What a claim read as before it was taken over, for the sentence that says so.
+    was: str = ""
 
     @property
     def refused(self) -> bool:
@@ -592,7 +610,8 @@ class Verdict:
             return f"holder: no session is recorded as holding {what}{where}."
         if self.kind == OTHER:
             return (f"holder: another session ({short(self.holder)}) holds {what}{where}{age}. "
-                    f"It is not this session's claim ({CITATION}).")
+                    f"It is not this session's claim ({CITATION}). The session holding it can give "
+                    "it up, its branch and tree kept, with `holder.py hand-over`.")
         if self.kind == NO_IDENTITY:
             return (f"holder: session {short(self.holder)} holds {what}{where}, and this caller "
                     f"carries no readable session identity ({SESSION_ENV} unset), which is never "
@@ -600,9 +619,21 @@ class Verdict:
         if self.kind == ENDED:
             return (f"holder: session {short(self.holder)}, which held {what}{where}, ended; the "
                     f"next session to go back to the tree takes it over ({CITATION}).")
+        if self.kind == HANDED_OVER:
+            return (f"holder: session {short(self.holder)}, which held {what}{where}, handed it "
+                    f"over; the next session to go back to the tree takes it over ({CITATION}).")
+        if self.kind == GAVE_UP:
+            return (f"holder: this session handed {what}{where} over, so it changes nothing there "
+                    f"any more ({CITATION}). To take it back, enter the tree again with the entry "
+                    "tool, or run `holder.py adopt`.")
+        if self.kind == TAKEN_OVER and self.was == GAVE_UP:
+            return (f"{TOOK_OVER} this session took back {what}{where}, which it had handed over; "
+                    f"say so in the reply ({CITATION}).")
         if self.kind == TAKEN_OVER:
+            why = {HANDED_OVER: "which handed it over",
+                   CRASHED: "which recorded no end"}.get(self.was, "which ended")
             return (f"{TOOK_OVER} this session took over {what}{where} from session "
-                    f"{short(self.holder)}, which ended; say so in the reply ({CITATION}).")
+                    f"{short(self.holder)}, {why}; say so in the reply ({CITATION}).")
         return (f"holder: session {short(self.holder)} holds {what}{where}{age} and recorded no "
                 f"end, so it may have crashed or may be waiting on a person. Ask the person: take "
                 f"it over (`holder.py adopt`), or leave it. Never taken over unasked ({CITATION}).")
@@ -619,6 +650,8 @@ def classify(held: Mapping[str, object] | None, session: str,
     age = int((at - lease).total_seconds()) if lease else None
     if not session:
         return NO_IDENTITY, holder, age
+    if _moment(held.get("handed_over")) is not None:
+        return GAVE_UP if session == holder else HANDED_OVER, holder, age
     if session == holder:
         return HOLDS, holder, age
     if _moment(held.get("ended")) is not None:
@@ -629,13 +662,15 @@ def classify(held: Mapping[str, object] | None, session: str,
 
 
 def verdict_at(path: Path, tree: str, session: str, *, take_over: bool = True,
-               now: datetime | None = None) -> Verdict:
+               take_back: bool = False, now: datetime | None = None) -> Verdict:
     """The verdict on one record, acting on it under its lock.
 
     ⛔ The holder coming back clears its own end mark and renews its lease: a session that resumed
     under its id is live, and leaving the mark would let another session take its claim. ⛔ An
     ended holder is taken over here, compared and set under one lock, so of two sessions meeting
-    one mark exactly one takes it.
+    one mark exactly one takes it. A claim handed over is taken over the same way; the session that
+    handed it over gets it back only where the caller says `take_back`, which entering the tree
+    does and no other call may.
     """
     if not path.exists():
         return Verdict(FREE, tree=tree, session=session)
@@ -647,22 +682,31 @@ def verdict_at(path: Path, tree: str, session: str, *, take_over: bool = True,
             held["ended"] = None
             held["lease"] = _stamp(at)
             _write(path, held)
-        if kind == ENDED and take_over:
-            _write(path, _fresh(session, at, holder))
-            _note_taken(path, session, at, holder)
-            kind = TAKEN_OVER
+        if take_over and (kind in (ENDED, HANDED_OVER) or (kind == GAVE_UP and take_back)):
+            return _taken(path, tree, session, at, (kind, holder, age))
         return Verdict(kind, tree, holder, session, age)
 
 
+def _taken(path: Path, tree: str, session: str, at: datetime,
+           reading: tuple[str, str, int | None]) -> Verdict:
+    """Write `session` as the holder, over what `classify` read. ⛔ Called under the record's lock."""
+    was, holder, age = reading
+    previous = "" if was == GAVE_UP else holder
+    _write(path, _fresh(session, at, previous or None))
+    _note_taken(path, session, at, previous)
+    return Verdict(TAKEN_OVER, tree, holder, session, age, was)
+
+
 def verdict_for_tree(tree: str | Path, session: str, *, take_over: bool = True,
-                     now: datetime | None = None) -> Verdict:
+                     take_back: bool = False, now: datetime | None = None) -> Verdict:
     path = record_path(tree)
     if path is None:
         return Verdict(FREE, tree=str(tree), session=session)
-    return verdict_at(path, str(tree), session, take_over=take_over, now=now)
+    return verdict_at(path, str(tree), session, take_over=take_over, take_back=take_back, now=now)
 
 
-RANK = {OTHER: 0, NO_IDENTITY: 0, CRASHED: 0, TAKEN_OVER: 1, ENDED: 1, HOLDS: 2, FREE: 3}
+RANK = {OTHER: 0, NO_IDENTITY: 0, CRASHED: 0, GAVE_UP: 0, TAKEN_OVER: 1, ENDED: 1, HANDED_OVER: 1,
+        HOLDS: 2, FREE: 3}
 
 
 def _rank(reading: Verdict) -> int:
@@ -706,7 +750,8 @@ def guard_write(root: str | Path, item: str, what: str) -> None:
 
 def adopt(root: str | Path, item: str, session: str | None = None,
           now: datetime | None = None) -> Verdict:
-    """Take over a claim whose holder recorded no end. ⛔ Run only on the person's answer, and
+    """Take over a claim whose holder recorded no end, or take back one this session handed over.
+    ⛔ Over another session's claim it is run only on the person's answer, and
     compared and set under the record's lock: a holder that refreshed or ended meanwhile is read as
     it stands at the write."""
     asker = identity() if session is None else session
@@ -720,16 +765,55 @@ def adopt(root: str | Path, item: str, session: str | None = None,
             continue
         with _locked(path):
             kind, holder, age = classify(read_record(path), asker, at)
-            if kind in (CRASHED, ENDED):
-                _write(path, _fresh(asker, at, holder))
-                _note_taken(path, asker, at, holder)
-                return Verdict(TAKEN_OVER, tree, holder, asker, age)
+            if kind in (CRASHED, ENDED, HANDED_OVER, GAVE_UP):
+                return _taken(path, tree, asker, at, (kind, holder, age))
             if kind == OTHER:
                 raise HolderError(f"refused: adopting item {item}'s claim. "
                                   f"{Verdict(kind, tree, holder, asker, age).line(item)} A live "
                                   "holder is never taken over.")
     raise HolderError(f"refused: item {item} has no claim recorded as held by a session that may "
                       f"have crashed, so there is nothing to adopt ({CITATION}).")
+
+
+def hand_over(root: str | Path, item: str, session: str | None = None,
+              now: datetime | None = None) -> list[str]:
+    """Give up this session's claim on `item`. The trees whose claim it gave up.
+
+    ⛔ The record alone is written, compared and set under its lock, and only where it names the
+    asker as the holder: no other session gives a claim up for it. No ref, tree, branch or change
+    is touched, and no host is asked. The end mark goes with the hand-over, so a reader that knows
+    the mark alone still reads the claim as open to the next session.
+    """
+    asker = identity() if session is None else session
+    if not asker:
+        raise HolderError(f"refused: handing item {item}'s claim over needs a readable session "
+                          f"identity ({SESSION_ENV}) ({CITATION}).")
+    at = now or _now()
+    given: list[str] = []
+    found: Verdict | None = None
+    for tree in trees_for(root, item):
+        path = record_path(tree)
+        if path is None or not path.exists():
+            continue
+        with _locked(path):
+            held = read_record(path)
+            kind, holder, age = classify(held, asker, at)
+            if held is None or kind != HOLDS:
+                found = Verdict(kind, tree, holder, asker, age)
+                continue
+            _write(path, {**held, "handed_over": _stamp(at), "ended": _stamp(at)})
+        given.append(tree)
+        common = _common_of(path.parent)
+        # A note left behind reads as nothing held: the record above is asked before it.
+        with contextlib.suppress(OSError):
+            _drop(_sessions_in(common, asker) if common is not None else None,
+                  _branch_at(path.parent), _tree_at(path.parent))
+    if not given:
+        why = found.line(item) if found is not None else (
+            f"No tree of this repository carries a recorded claim on it ({CITATION}).")
+        raise HolderError(f"refused: handing item {item}'s claim over. {why} Only the session "
+                          "holding a claim gives it up.")
+    return given
 
 
 # --- the hook arms ------------------------------------------------------------
@@ -739,7 +823,8 @@ def refresh(session: str, cwd: str | Path, now: datetime | None = None) -> int:
     """Renew the lease on every claim this session holds in the repository `cwd` is in. The count.
 
     ⛔ Read off the repository's metadata directories, never off the working directory's tree: a
-    session standing in its tree only through a shell `cd` may report any directory of it.
+    session standing in its tree only through a shell `cd` may report any directory of it. ⛔ A
+    claim this session handed over is not one it holds: renewed, it would be taken back unasked.
     """
     if not session:
         return 0
@@ -748,7 +833,7 @@ def refresh(session: str, cwd: str | Path, now: datetime | None = None) -> int:
     for path in records_from(cwd):
         with _locked(path):
             held = read_record(path)
-            if held and _text(held.get("session")) == session:
+            if held and _held_for(held, session):
                 held["lease"] = stamp
                 held["ended"] = None
                 _write(path, held)
@@ -765,7 +850,7 @@ def mark_ended(session: str, cwd: str | Path, now: datetime | None = None) -> in
     for path in records_from(cwd):
         with _locked(path):
             held = read_record(path)
-            if held and _text(held.get("session")) == session and not held.get("ended"):
+            if held and _held_for(held, session) and not held.get("ended"):
                 held["ended"] = stamp
                 _write(path, held)
                 count += 1
@@ -802,9 +887,14 @@ def hook(source: Readable) -> int:
     return 0
 
 
+# A redirection written against its target, `>out` or `2>>log`: the target is the path.
+GLUED = re.compile(r"^\d*(?:&>>?|>>?[|&]?|<>?)(?=[^<>&|])")
+
+
 def _paths_named(payload: Mapping[str, object]) -> list[Path]:
-    """Every existing path a shell, edit or write call reaches: its working directory, the paths
-    its input names, and each word of a shell command that names an existing path."""
+    """Every path a shell, edit or write call reaches: its working directory, the paths its input
+    names, and each word of a shell command that names one. ⛔ A path not there yet counts where its
+    directory is: a file written new into a tree is a write in it."""
     cwd = _text(payload.get("cwd"))
     named: list[str] = [cwd] if cwd else []
     tool_input = _block(payload.get("tool_input"))
@@ -815,7 +905,8 @@ def _paths_named(payload: Mapping[str, object]) -> list[Path]:
             words = shlex.split(command, comments=True)
         except ValueError:
             words = command.split()
-        for word in words[:WORDS_READ]:
+        for given in words[:WORDS_READ]:
+            word = GLUED.sub("", given)
             named.append(word.split("=", 1)[1] if word.startswith("-") and "=" in word else word)
     found: list[Path] = []
     for name in named:
@@ -825,16 +916,211 @@ def _paths_named(payload: Mapping[str, object]) -> list[Path]:
                 continue
             candidate = Path(cwd) / candidate
         try:
-            if candidate.exists():
+            if candidate.exists() or candidate.parent.exists():
                 found.append(candidate)
-        except OSError:
+        except (OSError, ValueError):
             continue
     return found
 
 
+# --- whether a call goes back to a tree, or only reads it ---------------------
+#
+# ⛔ A list of what reads and never of what writes: a command nobody reviewed goes back. What a wrong
+# answer costs is bounded either way, since it is asked only once a claim is open to the asker, and
+# a live holder's refusal is decided before it.
+
+PLAIN_READS = frozenset((
+    "[", "basename", "cat", "cksum", "cmp", "column", "cut", "diff", "dirname", "du", "echo", "egrep",
+    "false", "fgrep", "find", "grep", "head", "jq", "ls", "md5sum", "nl", "od", "printf", "pwd",
+    "readlink", "realpath", "rg", "sha256sum", "shasum", "sleep", "sort", "stat", "tail", "test",
+    "tr", "true", "wc"))
+# The words that open or close a loop or a condition and run nothing themselves.
+LOOP_WORDS = frozenset(("for", "done", "fi"))
+READING_WRAPPERS = frozenset(("timeout", "nice", "xargs"))
+# Per command, the long options that write a file or run a program, refused whole and abbreviated.
+WRITING_LONG = {"sort": ("--output", "--compress-program"), "rg": ("--pre", "--hostname-bin")}
+FIND_WRITES = ("-delete", "-fls", "-fprint")
+FIND_RUNS = ("-exec", "-execdir", "-ok", "-okdir")
+# A word the shell rewrites before the command sees it, so what it was handed cannot be read.
+EXPANDS = re.compile(r"\$[A-Za-z_0-9{@*#?!-]|\{[^}]*(?:,|\.\.)")
+NOT_LITERAL = re.compile(r"[$*?\[{\s]")
+_SED_ADDRESS = r"(?:\d+|\$|/(?:[^/\\]|\\.)*/)"
+SED_PRINTS = re.compile(rf"\s*(?:(?:{_SED_ADDRESS}(?:,{_SED_ADDRESS})?)?\s*[pqd=])?\s*")
+SED_OPTION = re.compile(r"-(?:[nEr]+e?|e)")
+SHELL_MARKS = frozenset("();<>|&\n")
+WRITES_TO = (">", ">>", ">&", "&>", "&>>")
+INDEX_REFRESHED = ("status", "diff")
+# The toolkit's own scripts beside those a worker may run: what the restoring role runs, whose
+# writes are the session's own reading record, and the two commands that decide the claim
+# themselves, which the guard must not move first.
+SCRIPT_READS: dict[str, tuple[str, ...] | None] = {
+    "load.py": ("where", "session", "replay", "plan", "brief", "record", "claim-reading"),
+    "save.py": ("form", "entry", "check", "recall", "memory"),
+    "claim.py": ("status", "name", "in-flight", "route"),
+    "practices.py": ("decide", "form", "read"),
+    "holder.py": ("whoami", "status", "adopt", "hand-over"),
+    "surface.py": None,
+}
+
+
+def _inside(path: Path, tree: Path) -> bool:
+    return path.expanduser().resolve().is_relative_to(tree.resolve())
+
+
+def _outside_redirections(tokens: list[str], cwd: str, tree: Path, moves: bool) -> bool:
+    """Whether every output redirection among `tokens` goes to a descriptor or outside `tree`."""
+    for at, token in enumerate(tokens):
+        if ">" not in token or not set(token) <= SHELL_MARKS:
+            continue
+        target = tokens[at + 1] if at + 1 < len(tokens) else ""
+        if token not in WRITES_TO:
+            return False
+        if token == ">&" and (target.isdigit() or target == "-"):
+            continue
+        place = Path(target)
+        if not target or NOT_LITERAL.search(target):
+            return False
+        if not place.is_absolute() and not target.startswith("~"):
+            if moves or not cwd:
+                return False
+            place = Path(cwd) / place
+        if _inside(place, tree):
+            return False
+    return True
+
+
+def _sed_prints(arguments: list[str]) -> bool:
+    """Whether a `sed` call only prints: no option but the reviewed ones, and every part of its
+    script an address and one of the commands that print, delete from the output or stop."""
+    scripts: list[str] = []
+    plain: list[str] = []
+    at = 0
+    while at < len(arguments):
+        word = arguments[at]
+        at += 1
+        if not word.startswith("-") or word == "-":
+            plain.append(word)
+        elif SED_OPTION.fullmatch(word) is None:
+            return False
+        elif word.endswith("e"):
+            scripts += arguments[at:at + 1]
+            at += 1
+    if not scripts:
+        scripts, plain = plain[:1], plain[1:]
+    return (bool(scripts) and not any(EXPANDS.search(word) for word in plain)
+            and all(SED_PRINTS.fullmatch(part) for script in scripts
+                    for part in re.split(r"[;\n]", script)))
+
+
+def _script_reads(arguments: list[str], here: str) -> bool:
+    """Whether an interpreter call runs one of this plugin's own scripts in a form that reads."""
+    import research  # noqa: PLC0415 -- the reviewed forms, read only where a claim is open
+
+    if not arguments or arguments[0].startswith("-") or EXPANDS.search(arguments[0]):
+        return False
+    script = (Path(here) / arguments[0]).expanduser().resolve()
+    if script.parent != HERE:
+        return False
+    rest = arguments[1:]
+    if script.name == "load.py" and (not rest or (rest[0] == research.GLOBAL_FLAG
+                                                  and len(rest) == 2)):
+        # The restoring role's first call: the bare command, which prints what the project carries.
+        return True
+    return research.script_reason(script.name, rest, {**research.SCRIPTS, **SCRIPT_READS}) is None
+
+
+def _command_reads(name: str, arguments: list[str], here: str) -> bool:
+    """Whether one command, named bare, is on the reviewed list in the form it is given."""
+    import research  # noqa: PLC0415 -- the reviewed forms, read only where a claim is open
+
+    if name in research.INTERPRETERS:
+        return _script_reads(arguments, here)
+    if name == "git":
+        named = ("branch",) if arguments[-2:] == ["branch", "--show-current"] else ()
+        return research.git_reason(
+            arguments, (*research.GIT_READS, *INDEX_REFRESHED, *named)) is None
+    if name == "sed":
+        return _sed_prints(arguments)
+    if name not in PLAIN_READS:
+        return False
+    if name not in ("find", "sort", "rg"):
+        return True
+    if any(EXPANDS.search(word) for word in arguments):
+        return False
+    if name == "find":
+        return (not any(word.startswith(FIND_WRITES) for word in arguments)
+                and all(_command_reads(arguments[at + 1], arguments[at + 2:], here)
+                        for at, word in enumerate(arguments[:-1]) if word in FIND_RUNS))
+    for word in arguments:
+        long = word.split("=", 1)[0]
+        if len(long) > 2 and long.startswith("--") and any(
+                one.startswith(long) for one in WRITING_LONG[name]):
+            return False
+        if name == "sort" and "o" in word and word.startswith("-") and not word.startswith("--"):
+            return False
+    return True
+
+
+def _only_reads(command: str, cwd: str, tree: Path) -> bool:
+    """Whether every command of a shell call only reads, and none moves into `tree`.
+
+    ⚠️ A substitution runs a command whose output the outer one is handed, so neither can be read
+    off the text: a call carrying one goes back."""
+    import spend  # noqa: PLC0415 -- the one reading of where a command stands in a call
+
+    texts = spend.calls(command)
+    if not command.strip() or len(texts) != 1 or not spend.readable(command):
+        return False
+    commands = spend.segments(command)
+    moves = [one for one in commands if "cd" in one]
+    if not _outside_redirections(spend.words(texts[0]), cwd, tree, bool(moves)):
+        return False
+    here, moved = cwd, False
+    for segment in commands:
+        if spend.ASSIGNMENT.match(segment[0]):
+            return False
+        for name, arguments in spend.command_chain(segment):
+            if name in spend.INTRODUCERS or name in READING_WRAPPERS:
+                continue
+            if name in LOOP_WORDS:
+                break
+            if name != "cd":
+                if not _command_reads(name, arguments, here):
+                    return False
+                break
+            if len(arguments) != 1 or NOT_LITERAL.search(arguments[0]) or arguments[0] == "-":
+                return False
+            place = Path(arguments[0]).expanduser()
+            # Where an earlier `cd` stands in the call, whether it ran is unknown, so what a
+            # relative one after it is relative to is too.
+            if not place.is_absolute() and (moved or not here):
+                return False
+            here, moved = str(Path(here) / place), True
+            if _inside(Path(here), tree):
+                return False
+            break
+    return True
+
+
+def goes_back(payload: Mapping[str, object], tree: Path) -> bool:
+    """Whether a guarded call goes back to `tree`, rather than only reading it. Every edit does,
+    and so does a shell call that is not wholly made of reviewed reads, or could not be read."""
+    if _text(payload.get("tool_name")) != "Bash":
+        return True
+    command = _text(_block(payload.get("tool_input")).get("command"))
+    try:
+        return not _only_reads(command, _text(payload.get("cwd")), tree)
+    except Exception:  # noqa: BLE001 -- a call nobody could read is never read as only reading
+        return True
+
+
 def guard_answer(payload: Mapping[str, object]) -> dict[str, object]:
     """The `PreToolUse` answer on a shell, edit or write call: a refusal where it reaches into a
-    tree whose claim another session holds, a note where it takes an ended holder's claim over.
+    tree whose claim another session holds, a note where it takes over a claim its holder ended or
+    handed over.
+
+    ⛔ The refusal is read first and covers a read too. Only once the claim is open is it asked what
+    the call does: one that only reads leaves the record as it was, and says nothing.
 
     ⛔ The entry tool is `entering.py`'s; this arm holds the routes around it -- a shell `cd`, a
     command or an edit naming the tree's files by path -- which § 10 names as ways a session comes
@@ -850,7 +1136,11 @@ def guard_answer(payload: Mapping[str, object]) -> dict[str, object]:
         if found is None or found[1] in seen:
             continue
         seen.add(found[1])
-        reading = verdict_at(found[1], str(found[0]), session)
+        reading = verdict_at(found[1], str(found[0]), session, take_over=False)
+        if reading.kind in (ENDED, HANDED_OVER, GAVE_UP):
+            if not goes_back(payload, found[0]):
+                continue
+            reading = verdict_at(found[1], str(found[0]), session)
         if reading.refused:
             return {"hookSpecificOutput": {
                 "hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -1255,10 +1545,226 @@ def _hold_guard(check: Checker) -> None:
         check("a call naming no session is refused in a held tree",
               denied(ask("", "Bash", tree, command="ls")))
         mark_ended("session-a", str(main))
-        taken = ask("session-b", "Bash", tree, command="ls")
-        check("once A ended, B's call takes the claim over and says so in context",
+        taken = ask("session-b", "Bash", tree, command="touch x")
+        check("once A ended, B's call that writes there takes the claim over and says so in context",
               not denied(taken) and TOOK_OVER in json.dumps(taken), json.dumps(taken))
         check("a payload that does not parse is swallowed", guard(_Stream("{nope")) == "")
+
+
+class _World:
+    """One planted repository whose item 7 session A took, and the calls sessions make at it."""
+
+    def __init__(self, scratch: Path) -> None:
+        self.main, self.tree = plant_repository(scratch)
+        self.file = self.tree / "file.txt"
+        self.file.write_text("x\n", encoding="utf-8")
+        self.at = record_path(self.tree) or scratch / "absent"
+        self.outside = scratch / "outside"
+        self.outside.mkdir()
+
+    def ask(self, session: str, command: str, cwd: Path | None = None) -> dict[str, object]:
+        return guard_answer({"tool_name": "Bash", "session_id": session,
+                             "cwd": str(cwd or self.main), "tool_input": {"command": command}})
+
+    def edit(self, session: str, path: Path, tool: str = "Edit") -> dict[str, object]:
+        return guard_answer({"tool_name": tool, "session_id": session, "cwd": str(self.main),
+                             "tool_input": {"file_path": str(path)}})
+
+    def end(self) -> bytes:
+        """A's claim, ended. The record as it then stands."""
+        record(self.tree, "session-a")
+        mark_ended("session-a", str(self.main))
+        return self.at.read_bytes()
+
+
+def _denied(answer: dict[str, object]) -> bool:
+    return _block(answer.get("hookSpecificOutput")).get("permissionDecision") == "deny"
+
+
+def _hold_reading(check: Checker) -> None:
+    """A call that only reads an ended holder's tree moves nothing; one that goes back takes it."""
+    with tempfile.TemporaryDirectory() as raw:
+        world = _World(Path(raw).resolve())
+        main, tree, file, out = world.main, world.tree, world.file, world.outside
+        # The plugin's own scripts stand in a directory of the fixture's: the suite may itself be run
+        # from a claimed tree, whose holder would answer for every command naming a script in it.
+        module, scripts = sys.modules[__name__], out / "scripts"
+        kept_here, kept = HERE, goes_back
+        setattr(module, "HERE", scripts)
+        own = f"python3 {scripts}"
+        restoring = [
+            f"{own}/config.py --facets branch_model", f"{own}/load.py --skills-root {tree}",
+            f"{own}/load.py where --repo-root {tree}", f"{own}/load.py session --root {tree}",
+            f"{own}/load.py --skills-root {tree} brief --here {tree}",
+            f"{own}/load.py record --root {tree}", f"{own}/load.py plan --root {tree}",
+            f"{own}/claim.py status --repo-root {tree} --item 7",
+            f"{own}/port.py --invoke read_comments --argument 7",
+            f"{own}/boundary.py read --file {file}", f"{own}/save.py check --file {file}",
+            f"{own}/save.py memory --skills-root {tree}", f"{own}/holder.py status --root {tree} --item 7",
+        ]
+        reading = [
+            f"cat {file}", f"wc -c {file}", f"grep -c x {file}", f"ls -la {tree} | head -3",
+            f"git -C {tree} status --short", f"git -C {tree} log --oneline -3",
+            f"git -C {tree} branch --show-current", f"sed -n 1,5p {file}", f"sed -n -e '$p' {file}",
+            f"find {tree} -name '*.txt' -exec cat {{}} \\;", f"cat {file} > {out}/copy",
+            f"cat {file} 2>/dev/null", f"cat {file} 2>&1", f"cd {out} && cat {file}",
+            f"for f in {file}; do cat $f; done", f"if test -f {file}; then echo yes; fi",
+            f"timeout 5 cat {file}", f"sort {file}",
+        ]
+        goes = [
+            f"cd {tree}", f"cd {tree} && ls", f"cd {main} && cd ../trees/7-x", f"echo x > {file}",
+            f"echo x >{tree}/new", f"echo x >| {file}", f"echo x &> {tree}/log",
+            f"sed -i '' s/x/y/ {file}", f"sed -n 'w {file}' {file}", f"rm {file}",
+            f"git -C {tree} commit -m x", f"git -C {tree} branch new", f"find {tree} -delete",
+            f"find {tree} -exec rm {{}} +", f"find {tree} -exec cat {{}} \\; -delete",
+            f"cat {file} | xargs rm", f"cat $(rm {file})", f"cat `rm {file}`", f"cat {file} 'x",
+            f"unheard-of {file}", f"sort -o {file} {file}", f"sort --outp={file} {file}",
+            f"cat {file} && rm {out}/copy", f"python3 {tree}/tool.py", f"python3 -c pass {tree}",
+            f"{own}/practices.py keep --item 7 --file {file}", f"{own}/load.py --self-test {tree}",
+            f"T=1 cat {file}", f"tee {file}", f"/tmp/cat {file}",
+        ]
+        before = world.end()
+        for command in restoring + reading:
+            answer = world.ask("session-b", command)
+            check(f"a read leaves an ended claim alone: {command.replace(raw, '')[:90]}",
+                  answer == {} and world.at.read_bytes() == before, json.dumps(answer))
+        for command, stands in (("ls", tree), ("cat file.txt", tree), (f"cd {main}", tree)):
+            answer = world.ask("session-b", command, stands)
+            check(f"and so does one made standing in the tree: {command.replace(raw, '')}",
+                  answer == {} and world.at.read_bytes() == before, json.dumps(answer))
+        for command in goes:
+            world.end()
+            answer = world.ask("session-b", command)
+            check(f"⛔ going back takes it over and says so: {command.replace(raw, '')[:90]}",
+                  not _denied(answer) and TOOK_OVER in json.dumps(answer)
+                  and _held_for(read_record(world.at) or {}, "session-b"), json.dumps(answer))
+        for command in ("echo x > new.txt", "cat file.txt > copy", "unheard-of"):
+            world.end()
+            check(f"⛔ and so does one made standing in the tree: {command}",
+                  TOOK_OVER in json.dumps(world.ask("session-b", command, tree)))
+        for tool, path in (("Edit", file), ("Write", file), ("Write", tree / "new.txt")):
+            world.end()
+            check(f"⛔ and so does {tool} of {path.name}",
+                  TOOK_OVER in json.dumps(world.edit("session-b", path, tool)))
+
+        def refused(session: str) -> bool:
+            stood = world.at.read_bytes()
+            answers = [world.ask(session, f"cat {file}"), world.ask(session, "ls", tree),
+                       world.edit(session, tree / "new.txt", "Write")]
+            return all(_denied(one) for one in answers) and world.at.read_bytes() == stood
+
+        record(tree, "session-a")
+        check("⛔ a live holder's tree still refuses another session's reads, and a new file in it",
+              refused("session-b"))
+        record(tree, "session-a", _now() - timedelta(seconds=LEASE_SECONDS + 60))
+        check("⛔ and so does one whose holder may have crashed", refused("session-b"))
+        world.end()
+        check("⛔ and an ended one refuses a caller with no identity", refused(""))
+
+        setattr(module, "goes_back", _always_goes_back)
+        try:
+            world.end()
+            planted = world.ask("session-b", f"cat {file}")
+        finally:
+            setattr(module, "goes_back", kept)
+            setattr(module, "HERE", kept_here)
+        check("with the reading of the call planted away a plain read takes the claim over (so it "
+              "is what holds it)", TOOK_OVER in json.dumps(planted), json.dumps(planted))
+
+
+def _always_goes_back(_payload: Mapping[str, object], _tree: Path) -> bool:
+    return True
+
+
+def _hold_hand_over(check: Checker) -> None:
+    """A holder gives a claim up and goes on working elsewhere; the next session takes it."""
+
+    def git(root: Path, *args: str) -> str:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+                              check=True).stdout
+
+    def refused(root: Path, session: str) -> str:
+        try:
+            hand_over(root, "7", session)
+        except HolderError as error:
+            return str(error)
+        return ""
+
+    with tempfile.TemporaryDirectory() as raw:
+        world = _World(Path(raw).resolve())
+        main, tree, a, b = world.main, world.tree, "session-a", "session-b"
+        second = tree.parent / "8-y"
+        git(main, "worktree", "add", "-q", str(second), "-b", "feature/8-y")
+        check("a claim nobody recorded is not handed over", "refused" in refused(main, a))
+        record(tree, a)
+        record(second, a)
+        held = world.at.read_bytes()
+        said = refused(main, b)
+        check("⛔ a session that does not hold the claim is refused, naming the holder's",
+              "another session" in said and world.at.read_bytes() == held, said)
+        said = refused(main, "")
+        check("⛔ and so is a caller with no identity",
+              "identity" in said and world.at.read_bytes() == held, said)
+        ended = world.end()
+        said = refused(main, b)
+        check("⛔ and so is one over an ended holder, which takes nothing over either",
+              "ended" in said and world.at.read_bytes() == ended, said)
+        record(tree, a)
+
+        refs, trees = git(main, "for-each-ref"), git(main, "worktree", "list", "--porcelain")
+        check("the holder hands its claim over", hand_over(main, "7", a) == [str(tree)])
+        check("⛔ with every ref, branch and tree as it was",
+              git(main, "for-each-ref") == refs
+              and git(main, "worktree", "list", "--porcelain") == trees and world.file.exists())
+        given = world.at.read_bytes()
+        for event in ("PostToolUse", "SessionEnd"):
+            fired: dict[str, str] = {"hook_event_name": event, "session_id": a, "cwd": str(main)}
+            hook(_Stream(json.dumps(fired)))
+            check(f"⛔ the old holder's {event} does not take it back",
+                  world.at.read_bytes() == given)
+        check("⛔ giving one claim up leaves the session's other one held",
+              [(one.item, one.state) for one in standing(a, [main])] == [("8", HELD)]
+              and [one.item for one in in_flight(a, main).held] == ["8"]
+              and in_flight(a, main).unread == [], str(in_flight(a, main)))
+        git(tree, "checkout", "-q", "--detach")
+        check("and a detached HEAD changes none of it",
+              [one.item for one in standing(a, [main])] == ["8"]
+              and [one.item for one in in_flight(a, main).held] == ["8"])
+        git(tree, "checkout", "-q", "feature/7-x")
+
+        check("the old holder's read and its way out of the tree pass",
+              world.ask(a, f"cat {world.file}") == {} and world.ask(a, f"cd {main}", tree) == {})
+        for command in ("git commit -m x", f"cd {tree}"):
+            answer = world.ask(a, command, tree)
+            check(f"⛔ its `{command.split()[0]}` there is refused, saying how to take the claim back",
+                  _denied(answer) and "holder.py adopt" in json.dumps(answer), json.dumps(answer))
+        check("⛔ and so is its edit", _denied(world.edit(a, world.file)))
+        try:
+            require(main, "7", "writing research", a)
+            check("⛔ and its write to the item's stores", False)
+        except HolderError as error:
+            check("⛔ and its write to the item's stores", "handed" in str(error), str(error))
+        check("⛔ none of which moved the record", world.at.read_bytes() == given)
+        check("another session's status reads it as handed over, taking nothing",
+              verdict(main, "7", b, take_over=False).kind == HANDED_OVER
+              and world.ask(b, f"cat {world.file}") == {} and world.at.read_bytes() == given)
+
+        refresh(a, str(main))
+        taken = require(main, "7", "writing research", b) or ""
+        check("⛔ the next session takes it over by a store write while the first goes on running",
+              taken.startswith(TOOK_OVER) and "handed it over" in taken, taken)
+        refresh(a, str(main))
+        check("⛔ and keeps it through the first one's next call",
+              verdict(main, "7", b).kind == HOLDS and verdict(main, "7", a).kind == OTHER)
+        hand_over(main, "7", b)
+        check("and a shell `cd` into the tree takes one handed over too",
+              TOOK_OVER in json.dumps(world.ask("session-c", f"cd {tree}")))
+
+        hand_over(main, "7", "session-c")
+        back = adopt(main, "7", "session-c")
+        check("a session takes back what it handed over by asking for it",
+              "took back" in back.line("7") and verdict(main, "7", "session-c").kind == HOLDS
+              and [one.item for one in standing("session-c", [main])] == ["7"], back.line("7"))
 
 
 def self_test() -> int:
@@ -1380,6 +1886,12 @@ def self_test() -> int:
     print("\nA shell, edit or write call reaching into a tree:")
     _hold_guard(check)
 
+    print("\nA call that only reads an ended holder's tree, and one that goes back to it:")
+    _hold_reading(check)
+
+    print("\nA claim its holder hands over:")
+    _hold_hand_over(check)
+
     print("\nThe per-item store writers, session A holding item 7 and session B asking:")
     _hold_writers(check)
 
@@ -1416,7 +1928,7 @@ def main(argv: list[str]) -> int:
     sub.add_parser("whoami", help="the session identity this shell carries")
     sub.add_parser("hook", help="the PostToolUse and SessionEnd arms, payload on stdin")
     sub.add_parser("guard", help="the PreToolUse arm on a shell, edit or write call")
-    for name in ("status", "adopt"):
+    for name in ("status", "adopt", "hand-over"):
         one = sub.add_parser(name)
         one.add_argument("--root", default=".")
         one.add_argument("--item", required=True)
@@ -1439,6 +1951,18 @@ def main(argv: list[str]) -> int:
         reading = verdict(arguments.root, arguments.item, take_over=False)
         print(reading.line(arguments.item))
         return 1 if reading.refused else 0
+    if command == "hand-over":
+        try:
+            given = hand_over(arguments.root, arguments.item)
+        except HolderError as error:
+            print(str(error))
+            return 1
+        print(f"handed over: item {arguments.item}'s claim (tree {', '.join(given)}). Its "
+              "published ref, branch, tree and open change are untouched, and the next session to "
+              "enter the tree takes the claim over. Stop any agent this session has working there "
+              "and leave the tree now: once another session holds the claim, every shell call "
+              f"standing in it is refused ({CITATION}).")
+        return 0
     if command == "adopt":
         try:
             print(adopt(arguments.root, arguments.item).line(arguments.item))

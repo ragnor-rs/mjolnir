@@ -2238,14 +2238,15 @@ def in_flight_answer(
                      f"{'`' + stood.branch + '`' if stood.branch else 'unread'}, tree "
                      f"{stood.tree or 'unread'}.")
         if previous:
-            lines.append(f"    taken over from session {holder.short(previous)}, which ended.")
+            lines.append(f"    taken over from session {holder.short(previous)}.")
         if why:
             lines.append(f"    unread: {why}.")
     lines += [f"  unread: {line}." for line in missing]
     lines.append(_resume_line(own or held[0][0]))
     if own is None:
-        lines.append("To start another item, land or release the one held first, or start it in "
-                     "another session.")
+        lines.append("To start another item, land or release the one held first, hand its claim "
+                     "over with its branch and tree kept (`holder.py hand-over`), or start the "
+                     "other in another session.")
     return InFlightAnswer(ITEM_HELD, "\n".join(lines))
 
 
@@ -5355,7 +5356,8 @@ def _hold_in_flight(suite: Suite) -> None:
             _fake_tracker({"assign": assigns, "read_item": _free_item}))
     setattr(this_module, "_sleep", at_once)
     try:
-        for hold in (_hold_second_item, _hold_ended_items, _hold_grouping_run, _hold_unread_flight):
+        for hold in (_hold_second_item, _hold_handed_over, _hold_ended_items, _hold_grouping_run,
+                     _hold_unread_flight):
             with tempfile.TemporaryDirectory() as tmp:
                 hold(suite, tmp)
     finally:
@@ -5505,6 +5507,34 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
     code, said = world.take(b, "7")
     suite.ok("while the held item is still refused to it, as the session's holding it",
              code == 1 and "this session already holds item 8" in said, said)
+
+
+def _hold_handed_over(suite: Suite, tmp: str) -> None:
+    """A claim given up keeps its ref, branch and tree, and no longer stops its session's start."""
+    import holder  # noqa: PLC0415 -- the suite's
+
+    world = _Starts(tmp)
+    a, b = "session-a-907", "session-b-907"
+    world.take(a, "7")
+    world.work("7")
+
+    def tips() -> list[str]:
+        ref = f"{REFS_PREFIX}feature/7-x"
+        return [git(where, "rev-parse", ref).stdout.strip() for where in (world.origin, world.one)]
+
+    before = tips()
+    holder.hand_over(world.one, "7", a)
+    suite.ok("⛔ a claim handed over leaves the ref, the branch and the tree, at the same commits",
+             world.left("7") == ["ref", "branch", "tree"] and tips() == before, repr(world.left("7")))
+    code, said = world.run(a, "in-flight")
+    suite.ok("and is in flight no longer for the session that gave it up", code == 0, said)
+    code, said = world.take(a, "8")
+    suite.ok("⛔ which takes another item", code == 0 and len(world.left("8")) == 3, said)
+    taken = holder.verdict_for_tree(world.tree("7"), b)
+    kinds = [holder.verdict_for_tree(world.tree("8"), one, take_over=False).kind for one in (a, b)]
+    suite.ok("⛔ while the next session takes the first over, the second staying where it is",
+             taken.kind == holder.TAKEN_OVER and kinds == [holder.HOLDS, holder.OTHER],
+             repr((taken, kinds)))
 
 
 def _hold_ended_items(suite: Suite, tmp: str) -> None:

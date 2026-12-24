@@ -428,7 +428,8 @@ HOLDER_CITATION = "schema.md § 10 → The session holding a claim"
 
 def holder_answer(payload: dict[str, object]) -> dict[str, object]:
     """The `PreToolUse` answer on the holder: a refusal to enter a claimed tree this session does
-    not hold, a note where it takes an ended holder's claim over, and nothing otherwise.
+    not hold, a note where it takes over a claim its holder ended or handed over, and nothing
+    otherwise.
 
     ⛔ The payload's session is the asker, and a dispatched agent's payload carries its parent's,
     so an agent entering its parent's tree is the holder. A payload naming no session is refused
@@ -446,7 +447,8 @@ def holder_answer(payload: dict[str, object]) -> dict[str, object]:
         path = str(named) if named else ""
     if not path or not Path(path).is_dir():
         return {}
-    reading = holder.verdict_for_tree(path, holder.identity(payload, env={}))
+    # Entering is the deliberate way back, so a session that handed the claim over takes it back.
+    reading = holder.verdict_for_tree(path, holder.identity(payload, env={}), take_back=True)
     if reading.refused:
         return _deny(f"Entering {path} is refused. {reading.line()} Only the session holding a "
                      f"claim enters its tree ({HOLDER_CITATION}); an auto-picked start that lost "
@@ -801,6 +803,19 @@ def self_test() -> int:
               not denied(taken) and holder.TOOK_OVER in json.dumps(taken)
               and "additionalContext" in json.dumps(taken), json.dumps(taken))
         check("after which A is the one refused", denied(enter("session-a")))
+        holder.hand_over(main, "7", "session-b")
+        given = (holder.record_path(tree) or Path("/x")).read_bytes()
+        check("⛔ an entry refused for running agents leaves a claim handed over as it was",
+              denied(whole("session-a", busy))
+              and (holder.record_path(tree) or Path("/x")).read_bytes() == given)
+        back = enter("session-b")
+        check("the session that handed a claim over takes it back by entering the tree again",
+              not denied(back) and "took back" in json.dumps(back), json.dumps(back))
+        holder.hand_over(main, "7", "session-b")
+        taken = enter("session-a")
+        check("⛔ and another session entering takes it over with no question, saying so",
+              not denied(taken) and holder.TOOK_OVER in json.dumps(taken)
+              and "handed it over" in json.dumps(taken), json.dumps(taken))
 
     print("\nThe turn a Stop event ends, read off the same records:")
     earlier = [_prompt("first"), _use("t-old", "Bash", {"command": "ls"}), _result("t-old", "a")]
