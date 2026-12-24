@@ -3091,6 +3091,25 @@ def filing_grouping(groupings: dict[str, config.Block], create: object) -> tuple
     return bool(milestones) and all(milestones), any(milestones), places
 
 
+# What a tracker's block states its address by, over every kind.
+_ADDRESSED_BY = ("project.owner", "project.number", "site", "project_key", "board")
+
+
+def tracker_named(answering: "Port") -> str:
+    """The tracker a filing goes to, as the person reads it: its kind, and the address
+    its own block states, or the repository's where it states none.
+
+    Empty where the port addresses nothing, so nobody is asked about a filing with
+    nowhere to go.
+    """
+    if not answering.configured:
+        return ""
+    block = answering.name.split(".", 1)[0]
+    stated = [answering.config.get(f"{block}.{key}") for key in _ADDRESSED_BY]
+    address = " ".join(str(one) for one in stated if one is not None)
+    return f"{answering.kind}: {address or _word(answering.config.get('host.repo')) or ''}"
+
+
 def _filing_grouping(answering: "Port") -> tuple[bool, bool, bool]:
     """The readings for the port being invoked."""
     adapter = answering.adapter
@@ -3142,6 +3161,27 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict[str, o
     its own is a role writing two readers, and the second one is the one nobody
     tests.
     """
+    return {**_unperformed(name, operation, str(error), refused=True), "key": error.key}
+
+
+# What a create exits with where a question goes to the person before it: the exit
+# `levels.py` answers with for the same thing.
+ASKS_FIRST = 5
+
+
+def question_report(
+    name: str, operation: str, why: str, question: Mapping[str, object]
+) -> dict[str, object]:
+    """What a create comes back as where the person is asked first (§ Nothing is deferred).
+
+    `question` is the question tool's whole input, put as printed. Nothing was filed
+    and nothing was refused, so both read false.
+    """
+    return {**_unperformed(name, operation, why, refused=False), "question": question}
+
+
+def _unperformed(name: str, operation: str, detail: str, *, refused: bool) -> dict[str, object]:
+    """An outcome's own keys, for an operation nothing performed."""
     return {
         "port": name,
         "operation": operation,
@@ -3149,19 +3189,18 @@ def refusal_report(name: str, operation: str, error: ConfigError) -> dict[str, o
         "failed": False,
         "throttled": False,
         "wait": None,
-        "refused": True,
-        "detail": str(error),
+        "refused": refused,
+        "detail": detail,
         "result": None,
         # ⛔ Present and null rather than absent: the shape is the same shape, and
-        # a refusal that dropped three keys would be the second reader the
-        # docstring above forbids. A `ConfigError` names a key and never a writer,
-        # a trigger, a role or a grouping, so null is the honest value for each.
+        # a refusal that dropped three keys would be the second reader
+        # `refusal_report` forbids. Neither reader of this names a writer, a trigger,
+        # a role or a grouping, so null is the honest value for each.
         "writer": None,
         "to_role": None,
         "trigger": None,
         "grouping": None,
         "closed": None,
-        "key": error.key,
     }
 
 
@@ -6383,6 +6422,16 @@ def self_test() -> int:
                 f"stdout {short.stdout.strip()[:160]!r}",
             )
 
+    for filing_from, filing_configuration in _loaded().items():
+        filing_port = Port(filing_configuration)
+        filing_to = tracker_named(filing_port)
+        check(
+            f"{filing_from}: the tracker is named by its kind and an address, or not at all",
+            bool(re.fullmatch(r"\S+: \S.*", filing_to)) if filing_port.configured
+            else not filing_to,
+            filing_to,
+        )
+
     _hold_filing(check)
 
     if failures:
@@ -6396,7 +6445,8 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
     ⛔ The port runs as a child, as a role runs it, with the session, the harness's store and the
     working directory planted: nothing of the session running this suite reaches it. A create that
     passes this refusal is met by the configuration's own, the planted project stating none, so
-    nothing is ever asked of a host.
+    nothing is ever asked of a host. Where a question is put, the project states an example's
+    configuration, and a stand-in for the host's command records what reached it and fails.
     """
     import tempfile
     from pathlib import Path
@@ -6410,18 +6460,25 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         holder.record(tree, "session-a")
         home = scratch / "home"
         store = home / config.HARNESS_STORE
+        stand_in, reached = scratch / "bin", scratch / "reached"
+        stand_in.mkdir()
+        command = stand_in / "gh"
+        command.write_text(f'#!/bin/sh\necho "$@" >> "{reached}"\nexit 1\n', encoding="utf-8")
+        command.chmod(0o755)
         here = found_work.prompt("go on", cwd=str(checkout))
         found_work.write_transcript(store / "-p" / "session-a.jsonl", [
             here, found_work.pick(words)])
         found_work.write_transcript(store / "-p" / "session-b.jsonl", [here])
 
         def create(session: str = "session-a", asked: str | None = None,
-                   skills_root: Path = checkout, cwd: Path = checkout) -> tuple[int, str]:
-            env = {**os.environ, holder.SESSION_ENV: session, "CLAUDE_CONFIG_DIR": str(home)}
+                   skills_root: Path = checkout, cwd: Path = checkout, title: str = "A title",
+                   *more: str) -> tuple[int, str]:
+            env = {**os.environ, holder.SESSION_ENV: session, "CLAUDE_CONFIG_DIR": str(home),
+                   "PATH": os.pathsep.join([str(stand_in), os.environ.get("PATH", "")])}
             words_given = [] if asked is None else [found_work.ASKED_FLAG, asked]
             done = subprocess.run(
                 [sys.executable, os.path.abspath(__file__), "--skills-root", str(skills_root),
-                 "--invoke", "create_item", "--argument", "A title", *words_given],
+                 "--invoke", "create_item", "--argument", title, *more, *words_given],
                 capture_output=True, text=True, env=env, cwd=str(cwd), timeout=60, check=False)
             return done.returncode, done.stdout + done.stderr
 
@@ -6431,7 +6488,8 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
                     and "belongs to item 7" in answer[1])
 
         def passed(answer: tuple[int, str]) -> bool:
-            return "belongs to item 7" not in answer[1] and "Traceback" not in answer[1]
+            return ("belongs to item 7" not in answer[1] and "Traceback" not in answer[1]
+                    and answer[0] != ASKS_FIRST)
 
         def hold(state: str) -> None:
             bare_create = create()
@@ -6452,7 +6510,7 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
               refused(unread) and "could not be read" in unread[1], unread[1][-300:])
         holder.record(tree, "session-a")
         this_module = sys.modules[__name__]
-        kept: object = getattr(found_work, "create_refusal")
+        kept: object = getattr(found_work, "create_verdict")
         planted_env = {holder.SESSION_ENV: "session-a", "CLAUDE_CONFIG_DIR": str(home)}
         before = {name: os.environ.get(name) for name in planted_env}
 
@@ -6466,10 +6524,10 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         os.environ.update(planted_env)
         try:
             control = in_process()
-            setattr(found_work, "create_refusal", _never_refused)
+            setattr(found_work, "create_verdict", _never_refused)
             planted = in_process()
         finally:
-            setattr(found_work, "create_refusal", kept)
+            setattr(found_work, "create_verdict", kept)
             for name, value in before.items():
                 if value is None:
                     os.environ.pop(name, None)
@@ -6492,13 +6550,13 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         found_work.write_transcript(store / "-p" / "session-a.jsonl", [
             here, found_work.replied("The export drops rows. Should I file it?"),
             found_work.prompt("yes")])
-        agreed = create(asked="yes")
+        agreed = create(asked="yes", title="Export drops rows")
         check("held: admitted on a typed yes to the one question, whether to file the named work",
               passed(agreed), agreed[1][-300:])
         found_work.write_transcript(store / "-p" / "session-a.jsonl", [
             here, found_work.replied(f"Is it worth filing? I think so. {found_work.OBSERVED}"),
             found_work.prompt("yes")])
-        agreed = create(asked="yes")
+        agreed = create(asked="yes", title="An open session waits for a merge made on GitHub")
         check("held: and to a question describing the work with a second verb, beside one the reply "
               "answered", passed(agreed), agreed[1][-300:])
         found_work.write_transcript(store / "-p" / "session-a.jsonl", [
@@ -6509,6 +6567,51 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
         unasked = create(skills_root=other, cwd=other)
         check("where without them it is refused, the item held elsewhere still found",
               refused(unasked), unasked[1][-300:])
+
+        print("\n  a wording the check does not know, put to the person:")
+        example, address = _filing_into_the_repository()
+        stated_at = other / config.CONFIG_PATH
+        stated_at.parent.mkdir(parents=True)
+        stated_at.write_text(Path(example).read_text(encoding="utf-8"), encoding="utf-8")
+
+        def file_as(asked: str, title: str = "Export drops rows") -> tuple[int, str]:
+            return create("session-a", asked, other, other, title, "--argument", "A body",
+                          "--grouping-value", "0.1.0", "--no-check-paths")
+
+        def transcript(*records: Mapping[str, object]) -> None:
+            found_work.write_transcript(store / "-p" / "session-a.jsonl", [here, *records])
+
+        def printed(answer: tuple[int, str]) -> dict[str, object]:
+            try:
+                parsed: object = json.loads(answer[1])
+            except ValueError:
+                return {}
+            return _mapping((_mapping(parsed) or {}).get("question")) or {}
+
+        for asked in found_work.MISREAD:
+            transcript(found_work.prompt(asked))
+            put = file_as(asked)
+            its = printed(put)
+            read = found_work.read_its_question(its)
+            check(f"{asked!r}: exits {ASKS_FIRST} with a question naming the title and the tracker, "
+                  "and nothing reaches the host",
+                  put[0] == ASKS_FIRST and read is not None and read.title == "Export drops rows"
+                  and address in read.tracker and not reached.exists(), put[1][-400:])
+            transcript(found_work.prompt(asked), found_work.put_question(its),
+                       found_work.answered(its, found_work.LEAVE_IT))
+            turned = file_as(asked)
+            check("⛔ a no refuses the same command", turned[0] == 2 and not reached.exists(),
+                  turned[1][-300:])
+            transcript(found_work.prompt(asked), found_work.put_question(its),
+                       found_work.answered(its, found_work.FILE_IT))
+            elsewhere = file_as(asked, "Import hangs")
+            check("⛔ a yes given for one title asks again for another",
+                  elsewhere[0] == ASKS_FIRST and not reached.exists(), elsewhere[1][-300:])
+            agreed = file_as(asked)
+            check("and lets the same command reach the host, the answer printed",
+                  reached.exists() and '"asked_answer"' in agreed[1], agreed[1][-400:])
+            reached.unlink(missing_ok=True)
+
         beside = subprocess.run(
             [sys.executable, os.path.abspath(__file__), "--invoke", "read_item", "--argument", "1",
              found_work.ASKED_FLAG, words], capture_output=True, text=True, timeout=60, check=False)
@@ -6516,8 +6619,19 @@ def _hold_filing(check: Callable[[str, object, str], None]) -> None:
               beside.returncode == 2 and found_work.ASKED_FLAG in beside.stderr, beside.stderr)
 
 
-def _never_refused(*_args: object, **_kwargs: object) -> str | None:
-    return None
+def _never_refused(*_args: object, **_kwargs: object) -> found_work.Verdict:
+    return found_work.Verdict()
+
+
+def _filing_into_the_repository() -> tuple[str, str]:
+    """An example whose tracker states no address of its own, and the repository it files into."""
+    for example in _examples():
+        configuration = _loaded()[os.path.basename(example)]
+        repository = None if configuration.per_root("host.repo") else _word(
+            configuration.get("host.repo"))
+        if repository and tracker_named(Port(configuration)).endswith(f": {repository}"):
+            return example, repository
+    raise AssertionError("no example files into its own repository")
 
 
 # --- entry point -----------------------------------------------------------
@@ -6592,11 +6706,12 @@ def main(argv: list[str]) -> int:
         found_work.ASKED_FLAG,
         metavar="WORDS",
         help="the person's own typed words asking for a `create_item` filing, quoted as "
-        "they typed them: a request naming the work, a `file` closing their prompt, or a yes "
-        "to a reply whose one open question was whether to file it. Required where this session "
-        "holds an item or has landed one, since work found then belongs to that item "
-        "(§ Nothing is deferred), and held to the session's transcript; any other operation "
-        "refuses it",
+        "they typed them, whether or not their wording is plainly a request. Required where this "
+        "session holds an item or has landed one, since work found then belongs to that item "
+        "(§ Nothing is deferred), and held to the session's transcript. Words not plainly a "
+        f"request file nothing: the call exits {ASKS_FIRST} and prints `question`, the question "
+        "tool's input to put to the person as it stands, and the same call run again reads their "
+        "answer. Any other operation refuses it",
     )
     parser.add_argument(
         "--advance-to",
@@ -7276,23 +7391,33 @@ def main(argv: list[str]) -> int:
                 file=sys.stderr,
             )
             return 2
-        if invoked == "create_item":
-            # ⛔ Before the port is loaded: a filing this session may not make is refused
-            # whatever its configuration says, and before anything is asked of the host.
-            unasked = found_work.create_refusal(
-                asked_words, session=holder.identity(), cwd=os.getcwd(),
-                skills_root=skills_root,
-            )
-            if unasked is not None:
-                print(f"Refused: {unasked}.", file=sys.stderr)
-                return 2
+        loaded: list[Port] = []
+
+        def answering_port() -> Port:
+            if not loaded:
+                loaded.append(load(
+                    skills_root,
+                    port_name,
+                    root=root,
+                    check_paths=not no_check_paths,
+                ))
+            return loaded[0]
+
+        verdict = found_work.Verdict()
         try:
-            answering = load(
-                skills_root,
-                port_name,
-                root=root,
-                check_paths=not no_check_paths,
-            )
+            if invoked == "create_item":
+                # ⛔ Before the port is loaded: a filing this session may not make is refused
+                # whatever its configuration says, and before anything is asked of the host.
+                # The tracker is named, and so the port loaded, only for a question.
+                verdict = found_work.create_verdict(
+                    asked_words, title=arguments[0] if arguments else "",
+                    tracker=lambda: tracker_named(answering_port()),
+                    session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
+                )
+                if verdict.refusal:
+                    print(f"Refused: {verdict.refusal}.", file=sys.stderr)
+                    return 2
+            answering = answering_port()
             stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
             if invoked == "create_item":
                 unplaced = filing_grouping_refusal(*_filing_grouping(answering), filed_into)
@@ -7301,6 +7426,11 @@ def main(argv: list[str]) -> int:
                     return 2
                 if filed_into is not None:
                     stated[FILED_INTO] = filed_into
+                if verdict.question is not None:
+                    print(json.dumps(
+                        question_report(answering.name, invoked, verdict.why, verdict.question),
+                        indent=2, ensure_ascii=False))
+                    return ASKS_FIRST
             outcome = answering.invoke(
                 invoked,
                 *answering.from_command_line(invoked, arguments),
@@ -7326,7 +7456,8 @@ def main(argv: list[str]) -> int:
             # they are: a session that took no item files without them, and they went unchecked.
             # Beside them stands what they were about, a `file` or a yes naming no work itself.
             said.update(found_work.asked_report(
-                asked_words, found_work.typed_request(asked_words, holder.identity())))
+                asked_words, verdict.request
+                or found_work.typed_request(asked_words, holder.identity())))
         print(
             json.dumps(
                 said,

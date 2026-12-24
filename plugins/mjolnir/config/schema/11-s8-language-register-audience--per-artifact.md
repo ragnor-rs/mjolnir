@@ -254,8 +254,10 @@ gives the change's address. Measured on this toolkit: a start's question offered
 echoed a plan's *doing 59*, and the person had to ask what each was. The question is held to the
 rule before it is put: `scripts/named_work.py`, matched before the question tool, refuses one
 naming work by number with no title anywhere in it, or a change with no titled item beside it, and
-names each reference under the part of its naming it misses. That is a reading of whether a
-referent is identified, not a judgement of the prose around it.
+names each reference under the part of its naming it misses. The filing check's own question is the
+one it lets through unread, quoting a title and a message as they stand
+([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)). That is a reading of
+whether a referent is identified, not a judgement of the prose around it.
 
 ⛔ **A question put to the person is laid out in lines.** The ask is the last line, alone. Each fact
 it rests on is a line or list item of its own, and facts of several kinds are grouped: each kind

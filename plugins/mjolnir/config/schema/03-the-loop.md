@@ -537,8 +537,9 @@ findings, which are the ones nobody returns to — measured on #639, where a rep
 finding was being filed under it. Where the work needs a decision, the one question that blocks it
 is asked where the next section puts it, and filing is not an answer to that question. An item a
 person asks to have filed is the filing role's request and not a role's own, and nothing here stops
-it: the person asks by **typing the request as a prompt**. ⛔ Their pick from a role's own option is
-not that request, since the role wrote the words. The gate on the change reads the body and its
+it: the person asks by **typing the request as a prompt**, or by picking it on the one question the
+tracker port composes over what they typed. ⛔ Their pick from a role's own option is not that
+request, since the role wrote the words. The gate on the change reads the body and its
 threads for work handed to another item, and refuses the merge over it.
 
 **A failure whose remedy is a change to a file the repository holds is found work**, whatever it
@@ -587,28 +588,49 @@ tree and its claim are gone.
 
 | the mechanism | what it does while the session holds an item, or after it landed one |
 |---|---|
-| the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it |
+| the tracker port's `create_item` — `port.py` | refuses the create, naming the item and saying the work belongs to it; on a typed message it cannot read as a request, files nothing and prints a question for the person, naming the title and the tracker |
 | the question hook — `named_work.py` | refuses a question with an option offering to file the work as an item, a follow-up or a separate change, or to leave it undone; an option that does the work under the item passes |
 | the `Stop` hook — `check_reply_defers_nothing.py` | hands a reply naming work not done back to the item: held, under its own branch and tree; landed, by reopening it on [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s `work_added_under_a_finished_item` and taking it again, or, where the project rules no such edge, by asking the person to reopen it. After a landing it also hands back a reply that tells the person to delete what the item's stack left, or asks whether to, for the removal and with nothing reopened |
 
-**What admits a filing is the person's typed request, quoted.** The role passes the words as they
+**What admits a filing is the person's own request, quoted.** The role passes the words as they
 were typed — `create_item`'s `--asked`, or in quotation marks in the question's text — and the
 words are held to the session's transcript: they stand in a prompt the harness marks as the
 person's, and the sentence they stand in asks for a filing. The filing role typed as a slash
 command is such a request. The same words admit every create of one request, whichever repository
 it is filed in, and the port's answer prints them, apart from words nobody typed. ⛔ Not such a
-request: a pick from a question, text typed into a question's free-text answer, a skill's or a
-hook's text, a pasted block beside the person's own words, and a message or a brief from another
-agent. The person types it as a prompt.
+request: a pick from a question, the port's own question below apart, text typed into a question's
+free-text answer, a skill's or a hook's text, a pasted block beside the person's own words, and a
+message or a brief from another agent.
+
+**A wording the check does not know is put to the person, never refused for another one.** Where the
+words stand in a prompt they typed, and are neither plainly a request nor plainly against the
+filing, `create_item` files nothing, exits 5 and prints `question`: the question tool's whole input,
+carrying the title, the tracker, the person's own message and two options, file it or do not. The
+role puts it exactly as printed, alone in its call, and runs the same command again, which reads the
+answer from the session's transcript. No list of wordings is widened to spare that pick: such lists
+refused plain requests and admitted remarks, and each fix met the wordings seen until then (#908).
+
+**What the answer covers is one title on one tracker.** Only the pick that files admits, and only
+where the harness's record marks it as the person's, since a hook can supply an answer too. Another
+title or another tracker is another question. A no, or the question dismissed, holds until the
+person types again, and then only what they typed since is read. A yes stands until they take it
+back, so a create that failed at the host runs again on it. Words of their own typed into the
+question, a dialog that closed with nobody answering, and an answer nothing marks admit nothing: the
+first two are put again, and the third is refused, `file it` typed as a prompt being what files
+there. The question hook admits this question in its exact form alone, over words the person typed;
+one changed in any part is read as a role's own menu.
 
 **Three short wordings are requests too.** A filing verb with a project's own noun and no article,
 *file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and
-a typed yes. A sentence with two readings, *file upload bug* or *add name, size, file*, is none. ⛔
-**A typed yes admits the filing its question named and nothing else**, and only where the reply
+a typed yes. A sentence with two readings, *file upload bug* or *add name, size, file*, is not
+plainly one, and neither is a filing verb nobody is told to act on, *sessions like to file an
+issue*.
+⛔ **A typed yes admits the filing its question named and nothing else**, and only where the reply
 straight before it left one question open, whether to file named work: the person typed it with
 that question in front of them, where a pick is words a role wrote. A yes to any other question, to
 several left open, to a choice between acts or to a second act beside the filing admits nothing, and
 neither does one with another prompt or a tool call between, or one queued before the reply ended.
+One whose question shares no more than a word with the title being filed is put to the person too.
 It is no leave for a role to offer a filing: work found under an item is still done there.
 
 **What the question says the work is asks for nothing.** *And*, *then* and *or* inside that
@@ -619,15 +641,16 @@ description governs its verb, *saying the export drops rows and then merge the c
 **A question the reply answered itself, in
 the sentence straight after it, is not open**: *Is it worth filing? I think so.* One asking the
 person's leave is closed only by the reply's own no, its yes to that being a recommendation. A
-wording still in doubt is refused, and `file it` is enough.
+wording still in doubt is put to the person.
 
 **`file` alone and a yes name no work, so each is spent once the person types again.** A prompt
 taken into the turn it was typed in leaves it standing, unless it takes the request back; one kept
 until that turn ended does not. A request naming its work is never spent. The port's answer prints
 beside the words what they were about, as `asked_about`: the question a yes answered, the prompt
-the words stand in, or the end of the reply they followed. A refusal over the words opens on what
-is wrong with them, then names a wording that is enough, and the item last. Over a yes it names
-which of these decided it: a second act, a choice, several questions left open, none left open, no
+the words stand in, or the end of the reply they followed; and as `asked_answer` what they picked
+on the port's question. A refusal over the words opens on what is wrong with them, then says how
+they are passed, and the item last. Where a yes is put to the person instead, the port says which of
+these decided it: a second act, a choice, several questions left open, none left open, no
 question about filing, a filing not asked of this session, no work named, or no reply straight
 before it.
 
@@ -638,11 +661,13 @@ session holds, an unreadable identity being never the holder, and admitted elsew
 that took no item is asked for nothing.
 
 ⚠️ What they do not reach: whether the quoted request is about the work being filed, which the
-filing role holds and what is printed leaves to whoever reads the answer; a request typed in
-another language than English, the slash command apart, or in a wording read as no request, which
-is refused until it is retyped; an item held in another clone than the one the call stands in,
-where the transcript naming that clone cannot be read; an option worded in none of the forms the
-hook reads; and a create through an MCP tracker tool.
+filing role holds and what is printed leaves to whoever reads the answer; a message that asks for
+nothing, which a session can still quote, or a title it can change, to raise the question, the
+person seeing their own words in it and saying no; the body filed under the title they were shown;
+a harness that does not mark who answered, where only a typed request admits; an item held in
+another clone than the one the call stands in, where the transcript naming that clone cannot be
+read; an option worded in none of the forms the hook reads; and a create through an MCP tracker
+tool.
 
 ### A design question is asked before the first edit, and never after it
 

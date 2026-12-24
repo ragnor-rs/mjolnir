@@ -1796,6 +1796,7 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/duplicate.md"
         - "plugins/mjolnir/skills/file-work-item/references/exempt.md"
         - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
+        - "plugins/mjolnir/skills/file-work-item/references/filing-question.md"
         - "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
         - "plugins/mjolnir/skills/file-work-item/references/grouping.md"
         - "plugins/mjolnir/skills/file-work-item/references/levels.md"
@@ -1846,6 +1847,9 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       may_name: ["plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/filing-question.md"
+      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
       may_name:

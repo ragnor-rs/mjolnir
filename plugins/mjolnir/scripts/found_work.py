@@ -60,10 +60,15 @@ SURFACE = HERE.parent / "config" / "schema.md"
 MECHANISMS = ("port.py", "named_work.py", "check_reply_defers_nothing.py")
 # What the surface said before the rule: a landed item's found work answered by a new one.
 RETIRED = "filed as a new item and started"
+# And of a wording the check does not know, before the person was asked about it.
+RETIRED_DOUBT = "wording still in doubt is refused"
 # What the subsection says of a yes, by its own words.
 A_YES = "typed yes"
 # And of the reply it answers.
 ONE_OPEN = "one question open"
+# Of a wording the check does not know, and of the answer to the question it puts.
+PUT_TO_THEM = "put to the person, never refused for another one"
+COVERS = "What the answer covers"
 
 ASKED_FLAG = "--asked"
 # The shortest wording that always admits a filing. Named only where the person cannot be asked.
@@ -1511,6 +1516,34 @@ def pick(text: str) -> dict[str, object]:
     return {"type": "user", "message": message}
 
 
+def put_question(tool_input: Mapping[str, object], use_id: str = "q1",
+                 **more: object) -> dict[str, object]:
+    """The `assistant` record of a call putting a question, as the harness writes it."""
+    record = replied(**more)
+    used: dict[str, object] = {"type": "tool_use", "id": use_id, "name": QUESTION_TOOL,
+                               "input": {**tool_input}}
+    _items(_block(record["message"])["content"]).append(used)
+    return record
+
+
+def answered(tool_input: Mapping[str, object], value: str, use_id: str = "q1", *,
+             decision: str = "accept", source: str = "user_temporary",
+             **result: object) -> dict[str, object]:
+    """The `user` record a question's answer comes back in, as measured on 2.1.355: `value` is the
+    label picked, or the text typed, and `result` whatever else `toolUseResult` holds."""
+    put = _text(_block(_items(tool_input.get("questions"))[0]).get("question"))
+    said = f'Your questions have been answered: "{put}"="{value}".'
+    part: dict[str, object] = {"type": "tool_result", "tool_use_id": use_id, "content": said}
+    message: dict[str, object] = {"role": "user", "content": [part]}
+    mark: dict[str, object] = {"decision": decision, "source": source, "grantScope": "once",
+                               "reasonCode": "unknown"}
+    chosen: dict[str, object] = {put: value}
+    noted: dict[str, object] = {}
+    held: dict[str, object] = {"questions": tool_input.get("questions"), "answers": chosen,
+                               "annotations": noted, **result}
+    return {"type": "user", "message": message, "toolUseResult": held, "permissionDecision": mark}
+
+
 def queued(text: str, kind: str) -> dict[str, object]:
     origin: dict[str, object] = {"kind": kind}
     attached: dict[str, object] = {"type": "queued_command", "commandMode": "prompt",
@@ -1567,16 +1600,16 @@ def write_transcript(path: Path, records: Iterable[Mapping[str, object]]) -> Pat
 
 
 def states_the_rule(surface: str) -> bool:
-    """Whether the surface's subsection names all three mechanisms and what a typed yes admits, and
-    the old route is gone."""
+    """Whether the surface's subsection names all three mechanisms, what a typed yes admits, and the
+    question an unknown wording leads to, and the old routes are gone."""
     at = surface.find(f"### {ANCHOR}")
-    if at < 0 or RETIRED in _folded(surface):
+    if at < 0 or any(one in _folded(surface) for one in (RETIRED, RETIRED_DOUBT)):
         return False
     after = surface.find("\n## ", at)
     unit = surface[at:after if after > 0 else len(surface)]
     following = unit.find("\n### ", 1)
     unit = unit[:following] if following > 0 else unit
-    return (all(one in _folded(unit) for one in (A_YES, ONE_OPEN))
+    return (all(one in _folded(unit) for one in (A_YES, ONE_OPEN, PUT_TO_THEM, COVERS))
             and all(name in unit for name in MECHANISMS))
 
 
@@ -1812,6 +1845,116 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
           asked_report("file it", None) == {"asked_not_typed_by_the_person": "file it"})
 
 
+# The three messages issue 908 was filed over, word for word, and a remark that asks for nothing.
+MISREAD = ("i mean file you", "it's your job to route to file item", "make sure you filed them botrh")
+A_REMARK = "sessions like to file an issue too early"
+_TITLE = "Export drops rows"
+_TRACKER_NAME = "a-tracker: OWNER/REPO"
+
+
+def assert_its_question(check: Callable[[str, bool], None]) -> None:
+    """The question the check writes, read back whole and never from a likeness."""
+    print("\nThe question the check writes:")
+    for label, title, words in (
+        ("a plain title", _TITLE, MISREAD[0]),
+        ("a title holding quotation marks and numbers", 'Item 7 and #7 say "no"', 'file "that" one'),
+        ("values running over lines", "Export\n drops\trows", "do\nit"),
+        ("a title written as the question's own lines", f'x"\n\n{_THE_ASK}', f"{_OPENING} y"),
+    ):
+        read = read_its_question(its_question(title, _TRACKER_NAME, words))
+        check(f"reads back: {label}",
+              read == Asking(_folded(title), _TRACKER_NAME, _folded(words)))
+    whole = its_question(_TITLE, _TRACKER_NAME, MISREAD[0])
+    one = _block(_items(whole["questions"])[0])
+    text, options = _text(one["question"]), [_block(each) for each in _items(one["options"])]
+    lines = text.split("\n")
+    check("each fact stands on a line of its own, and the ask last and alone",
+          lines[2:5] == [f'Your message: "{MISREAD[0]}"', f"Tracker: {_TRACKER_NAME}",
+                         f'Title: "{_TITLE}"'] and lines[5:] == ["", _THE_ASK])
+    check("no option is recommended, and each says what it does", all(
+        "recommended" not in json.dumps(each).lower() and _text(each.get("description"))
+        for each in options))
+    check("⛔ its options offer to file, so the exemption is what lets it through",
+          bool(offers_filing(whole)))
+
+    def with_one(**more: object) -> dict[str, object]:
+        return {"questions": [{**one, **more}]}
+
+    for label, changed in (
+        ("a changed label", with_one(options=[{**options[0], "label": "Yes, file it"}, options[1]])),
+        ("a changed description", with_one(options=[{**options[0], "description": "Go."},
+                                                    options[1]])),
+        ("the options turned round", with_one(options=[options[1], options[0]])),
+        ("a third option", with_one(options=[*options, {"label": "Later", "description": ""}])),
+        ("a preview", with_one(options=[{**options[0], "preview": "x"}, options[1]])),
+        ("a changed header", with_one(header="Work")),
+        ("a changed text", with_one(question=text.replace(_THE_ASK, "File it now?"))),
+        ("several picks allowed", with_one(multiSelect=True)),
+        ("a second question", {"questions": [one, one]}),
+        ("answers supplied with it", {**whole, "answers": {text: FILE_IT}}),
+    ):
+        check(f"⛔ not the check's own: {label}", read_its_question(changed) is None)
+    unstated = {name: value for name, value in one.items() if name != "multiSelect"}
+    check("`multiSelect` left out changes nothing",
+          read_its_question({"questions": [unstated]}) is not None)
+
+    long = "the export is slow. " * 20
+    typed = typed_prompts([prompt(f"{long}{A_REMARK}"), prompt(f"well, {MISREAD[0]}")])
+    check("words lifted out of a short prompt show it whole",
+          shown_words(MISREAD[0], typed) == f"well, {MISREAD[0]}")
+    check("words out of a long one are shown alone", shown_words(A_REMARK, typed) == A_REMARK)
+    check("⛔ and words too long to show are not", not shown_words(_folded(long), typed))
+
+
+def assert_answers(check: Callable[[str, bool], None]) -> None:
+    """What each record of an answer reads as. ⛔ Every shape but a marked pick is no yes."""
+    whole = its_question(_TITLE, _TRACKER_NAME, MISREAD[0])
+    text = _text(_block(_items(whole["questions"])[0]).get("question"))
+
+    def kinds(*records: dict[str, object]) -> list[str]:
+        return [one.kind for one in answers(records)]
+
+    print("\nThe answer to it, each shape as measured or documented:")
+    asks = put_question(whole)
+    noted: dict[str, object] = {text: {"notes": "only the reader"}}
+    unanswered: dict[str, object] = {text: {"unanswered": True}}
+    turned_away = {**answered(whole, "", decision="reject", source="user_reject"),
+                   "toolUseResult": "Error: The user doesn't want to proceed"}
+    for label, record, wanted in (
+        ("the pick that files", answered(whole, FILE_IT), [YES]),
+        ("the pick that does not", answered(whole, LEAVE_IT), [NO]),
+        ("text typed into it", answered(whole, "file it, but later"), [OWN_WORDS]),
+        ("a pick with a note", answered(whole, FILE_IT, annotations=noted), [OWN_WORDS]),
+        ("an answer in prose", answered(whole, FILE_IT, response="both"), [OWN_WORDS]),
+        ("a dialog that timed out", answered(whole, FILE_IT, afkTimeoutMs=60000), [NOBODY]),
+        ("one marked unanswered", answered(whole, FILE_IT, annotations=unanswered), [NOBODY]),
+        ("the question turned away", turned_away, [DISMISSED]),
+        ("⛔ one a hook refused is no answer", answered(whole, "", decision="reject", source="hook"),
+         []),
+        ("⛔ an answer a hook supplied", answered(whole, FILE_IT, source="hook"), [UNMARKED]),
+        ("⛔ one a classifier approved", answered(whole, FILE_IT, source="config"), [UNMARKED]),
+        ("⛔ one with no mark", {**answered(whole, FILE_IT), "permissionDecision": None},
+         [UNMARKED]),
+        ("⛔ the label with no result beside it", {**answered(whole, FILE_IT), "toolUseResult": None},
+         [UNMARKED]),
+        ("⛔ a result over other questions",
+         answered(whole, FILE_IT, questions=question("File it")["questions"]), [UNMARKED]),
+        ("⛔ an answer to another text", answered(whole, FILE_IT, answers={"Other?": FILE_IT}),
+         [UNMARKED]),
+        ("⛔ a sidechain's", {**answered(whole, FILE_IT), "isSidechain": True}, []),
+        ("⛔ one answering no call here", answered(whole, FILE_IT, use_id="q2"), []),
+    ):
+        check(f"{label}: {', '.join(wanted) or 'nothing'}", kinds(asks, record) == wanted)
+    other = put_question(whole)
+    _block(_items(_block(other["message"])["content"])[-1])["name"] = "Bash"
+    check("⛔ the same marks on another tool's call are no answer",
+          kinds(other, answered(whole, FILE_IT)) == [])
+    supplied = answered(whole, FILE_IT, source="hook")
+    check("with the mark planted as the person's the same record is a yes (so the mark refuses it)",
+          kinds(asks, {**supplied, "permissionDecision":
+                       answered(whole, FILE_IT)["permissionDecision"]}) == [YES])
+
+
 def self_test() -> int:
     failures = 0
 
@@ -1881,6 +2024,16 @@ def self_test() -> int:
           asked("these two: file them", typed_prompts([prompt("about these two:\nfile them")])))
 
     assert_short_requests(check)
+    assert_its_question(check)
+    assert_answers(check)
+
+    print("\nWhether a title may be the work a question named:")
+    for title, wanted in (("Export drops rows", True), ("Rows missing after an export", True),
+                          ("Import hangs on an empty file", False), ("", False)):
+        check(f"{'fits' if wanted else '⛔ does not'}: {title!r}",
+              fits(title, "The export drops rows. Should I file it?") is wanted)
+    check("fits: a title in other endings",
+          fits("An open session waits for a merge made on GitHub", OBSERVED))
 
     with tempfile.TemporaryDirectory() as raw:
         scratch = Path(raw)
@@ -1892,9 +2045,20 @@ def self_test() -> int:
             prompt(f"{words}.", cwd=str(main_checkout)), prompt("go on", cwd=str(tree))])
         picked = write_transcript(scratch / "picked.jsonl", [prompt("go on"), pick(words)])
 
+        def verdict(said: str | None, transcript: Path, session: str = "session-a",
+                    cwd: Path = main_checkout, title: str = _TITLE,
+                    tracker: Callable[[], str] = lambda: _TRACKER_NAME) -> Verdict:
+            return create_verdict(said, title=title, tracker=tracker, session=session, cwd=cwd,
+                                  transcript=transcript)
+
         def refused(said: str | None, transcript: Path, session: str = "session-a",
                     cwd: Path = main_checkout) -> str:
-            return create_refusal(said, session=session, cwd=cwd, transcript=transcript) or ""
+            """The refusal, or what a question put instead is put for: empty only where admitted."""
+            given = verdict(said, transcript, session, cwd)
+            return given.refusal or given.why
+
+        def unneeded() -> str:
+            raise AssertionError("the tracker was asked for where no question needs it")
 
         def assert_create(state: str) -> None:
             for label, said, transcript in (
@@ -1922,21 +2086,34 @@ def self_test() -> int:
                 ("nobody typed", "file a card for it", [later], "stand in no prompt"),
                 ("out of a longer prompt", "file", [prompt("file it now")], "are one word out"),
                 ("forbidding it", "do not file it", [prompt("do not file it")],
-                 "asks for no filing"),
+                 "says not to file"),
+                ("lifted out of a sentence forbidding it", "file an issue",
+                 [prompt("do not file an issue")], "says not to file"),
+            )
+            for label, passed, records, reason in table:
+                given = verdict(passed, said(*records), tracker=unneeded)
+                why = given.refusal
+                places = [why.find(one) for one in (
+                    f"the words passed as `{ASKED_FLAG}`", reason, "item is not filed on them",
+                    "prints a question")] + [why.lower().find("item 7")]
+                check(f"⛔ {state}: words {label} are refused, the reason first and the item last",
+                      places[0] == 0 and places == sorted(places) and len(set(places)) == 5
+                      and given.question is None, why)
+                check(f"{state}: and nobody is told to type `{ENOUGH}`", f"`{ENOUGH}`" not in why, why)
+            for label, passed, records, reason in (
                 ("saying yes to another question", "yes",
                  [replied("Should I merge it?"), prompt("yes")], "say yes"),
                 ("that are a `file` typed past", "file", [prompt("file"), later], "name no work"),
                 ("that are a yes typed past", "yes", [asks, prompt("yes"), later], "name no work"),
                 ("that are a yes queued", "yes", [asks, prompt("yes", promptSource="queued")],
                  "before the reply had ended"),
-            )
-            for label, passed, records, reason in table:
-                why = refused(passed, said(*records))
-                places = [why.find(one) for one in (
-                    f"the words passed as `{ASKED_FLAG}`", reason, "item is not filed on them",
-                    f"`{ENOUGH}`")] + [why.lower().find("item 7")]
-                check(f"⛔ {state}: words {label} are refused, the reason first and the item last",
-                      places[0] == 0 and places == sorted(places) and len(set(places)) == 5, why)
+                ("that may ask for nothing", "go on", [prompt("go on")], "not plainly a request"),
+            ):
+                given = verdict(passed, said(*records))
+                check(f"⛔ {state}: words {label} are asked about, for that reason",
+                      read_its_question(given.question or {}) == Asking(_TITLE, _TRACKER_NAME, passed)
+                      and reason in given.why and given.request is None and not given.refusal,
+                      given)
             yes = prompt("yes")
             for label, records, reason in (
                 ("a second act", [replied("Should I file the zorb bug and merge it?"), yes],
@@ -1958,19 +2135,111 @@ def self_test() -> int:
                  [asks, yes, later, replied("Should I file the zorb bug or fix it here?"), yes],
                  A_CHOICE),
             ):
-                why = refused("yes", said(*records))
-                check(f"⛔ {state}: a yes to {label} is told that, in none of the reply's words",
-                      f"`{ASKED_FLAG}` say yes, and {reason}, so" in why and "zorb" not in why, why)
-            check(f"{state}: a yes to the one filing question is admitted",
-                  not refused("yes", said(asks, prompt("yes"))))
-            check(f"{state}: and so is `file` as the whole prompt",
-                  not refused("file", said(prompt("file"))))
-            check(f"{state}: a session where nobody asked is refused, with words and without",
-                  bool(refused(None, said(prompt("go on")))
-                       and refused("go on", said(prompt("go on")))))
-            check(f"{state}: the wording every refusal names is admitted when typed",
-                  f"`{ENOUGH}`" in refused(None, typed)
-                  and not refused(ENOUGH, said(prompt(ENOUGH))))
+                given = verdict("yes", said(*records))
+                check(f"⛔ {state}: a yes to {label} is asked about for that, in none of the reply's "
+                      "words", f"`{ASKED_FLAG}` say yes, and {reason}, so" in given.why
+                      and "zorb" not in given.why and given.question is not None, given)
+            for label, passed, records in (
+                (f"`{ENOUGH}`", ENOUGH, [prompt(ENOUGH)]), ("a lone `file`", "file", [prompt("file")]),
+                ("a yes to the one filing question", "yes", [asks, prompt("yes")]),
+            ):
+                given = verdict(passed, said(*records), tracker=unneeded)
+                check(f"{state}: {label} files with no further question",
+                      given.request is not None and given.question is None and not given.refusal,
+                      given)
+            for label, title, records, wanted in (
+                ("its work in other words", "Rows missing after an export", [asks, prompt("yes")],
+                 True),
+                ("another work", "Import hangs on an empty file", [asks, prompt("yes")], False),
+                ("the work of a longer question", "An open session waits for a merge made on GitHub",
+                 [replied(OBSERVED), prompt("yes")], True),
+            ):
+                given = verdict("yes", said(*records), title=title)
+                check(f"{'' if wanted else '⛔ '}{state}: a typed yes and a title naming {label} "
+                      f"{'files' if wanted else 'is asked about'}",
+                      (given.request is not None) is wanted and (given.question is None) is wanted
+                      and (wanted or TITLE_APART in given.why), given)
+            check(f"{state}: `{ENOUGH}` admits whatever title it is passed with",
+                  verdict(ENOUGH, said(prompt(ENOUGH)), title="Import hangs").request is not None)
+
+        def assert_asked(state: str) -> None:
+            """What the person is asked over a wording the check does not know, and what each answer
+            does: the item's own statement, a row to a bullet."""
+            def said(*records: dict[str, object]) -> Path:
+                return write_transcript(scratch / "asked.jsonl", records)
+
+            def its(words: str, title: str = _TITLE, tracker: str = _TRACKER_NAME
+                    ) -> dict[str, object]:
+                return its_question(title, tracker, words)
+
+            for words in (*MISREAD, A_REMARK):
+                first = verdict(words, said(prompt(words)))
+                check(f"{state}: {words!r} files nothing by itself, and the person is asked, the "
+                      "title and the tracker named",
+                      first.request is None and not first.refusal
+                      and first.question == its(words), first)
+                agreed = verdict(words, said(prompt(words), put_question(its(words)),
+                                             answered(its(words), FILE_IT)))
+                check(f"{state}: and on their pick it is filed, nothing typed again",
+                      agreed.request is not None and agreed.request.answer == FILE_IT
+                      and agreed.question is None and not agreed.refusal, agreed)
+            words = MISREAD[0]
+            put = [prompt(words), put_question(its(words))]
+            for label, answer_to in (
+                ("a no", answered(its(words), LEAVE_IT)),
+                ("a dismissal", {**answered(its(words), "", decision="reject", source="user_reject"),
+                                 "toolUseResult": "Error"}),
+            ):
+                given = verdict(words, said(*put, answer_to))
+                check(f"⛔ {state}: {label} files nothing, and the same words are not asked about "
+                      "again", bool(given.refusal) and given.question is None, given)
+                given = verdict("well, maybe do", said(*put, answer_to, prompt("well, maybe do")))
+                check(f"{state}: after {label} a later message is read, and asked about",
+                      given.question is not None and given.request is None, given)
+                given = verdict(ENOUGH, said(prompt(ENOUGH), *put, answer_to))
+                check(f"⛔ {state}: and a request typed before {label} does not outlast it",
+                      bool(given.refusal), given)
+                given = verdict(ENOUGH, said(*put, answer_to, prompt(ENOUGH)))
+                check(f"{state}: while one typed after it files", given.request is not None, given)
+            agreed_to = [*put, answered(its(words), FILE_IT)]
+            for label, title, tracker in (
+                ("another title", "Import hangs", _TRACKER_NAME),
+                ("the same title on another tracker", _TITLE, "a-tracker: OTHER/REPO"),
+            ):
+                given = verdict(words, said(*agreed_to), title=title, tracker=lambda: tracker)
+                check(f"⛔ {state}: a yes does not admit {label}, which is asked about",
+                      given.request is None and given.question == its(words, title, tracker), given)
+            given = verdict(words, said(*agreed_to, prompt("go on")))
+            check(f"{state}: a yes stands after another message, so a create that failed runs again",
+                  given.request is not None, given)
+            given = verdict(words, said(*agreed_to, prompt("no, wait")))
+            check(f"⛔ {state}: and not after one taking it back", given.request is None, given)
+            for label, record, note in (
+                ("words of their own", answered(its(words), "later"), "in words of their own"),
+                ("nobody answering", answered(its(words), FILE_IT, afkTimeoutMs=1), "nobody"),
+            ):
+                given = verdict(words, said(*put, record))
+                check(f"⛔ {state}: {label} files nothing, and it is put again, saying so",
+                      given.request is None and given.question is not None and note in given.why,
+                      given)
+            given = verdict(words, said(*put, answered(its(words), FILE_IT, source="hook")))
+            check(f"⛔ {state}: an answer not marked as the person's files nothing, and the refusal "
+                  "names what does", given.question is None and f"`{ENOUGH}`" in given.refusal, given)
+            menu = question("File it", "Fix it here")
+            given = verdict(None, said(prompt("go on"), put_question(menu), answered(menu, FILE_IT)))
+            check(f"⛔ {state}: a pick from a menu the session wrote is no request",
+                  bool(given.refusal) and given.question is None, given)
+            check(f"⛔ {state}: nor are words nobody typed, or none at all, asked about",
+                  all(verdict(one, said(prompt("go on")), tracker=unneeded).refusal
+                      for one in (None, "", "please make a card")))
+            long = f"{'the export is slow, ' * 30}{A_REMARK}"
+            check(f"{state}: words too long to show are refused, asking for the part that asks",
+                  "too long to show" in verdict(_folded(long), said(prompt(long))).refusal
+                  and verdict(A_REMARK, said(prompt(long))).question == its(A_REMARK))
+            for label, title, tracker in (("title", " ", _TRACKER_NAME), ("tracker", _TITLE, "")):
+                given = verdict(words, said(prompt(words)), title=title, tracker=lambda: tracker)
+                check(f"⛔ {state}: a create naming no {label} is refused, saying so",
+                      f"names no {label}" in given.refusal and given.question is None, given)
 
         def assert_question(state: str, standing_on: bool) -> None:
             def put(tool_input: dict[str, object], transcript: Path = picked) -> str:
@@ -1985,6 +2254,25 @@ def self_test() -> int:
                       f"{'refused, naming item 7' if standing_on else 'admitted'}",
                       ("belongs to item 7" in why) if standing_on else not why, why)
             if standing_on:
+                words = MISREAD[0]
+                own, at = its_question(_TITLE, _TRACKER_NAME, words), scratch / "own.jsonl"
+                write_transcript(at, [prompt(words)])
+                check(f"{state}: the check's own question is admitted", not put(own, at), put(own, at))
+                check(f"⛔ {state}: and not over words nobody typed", bool(put(own)))
+                one = _block(_items(own["questions"])[0])
+                changed: dict[str, object] = {"questions": [{**one, "header": "Work"}]}
+                check(f"⛔ {state}: nor changed, being told to put it as printed",
+                      "exactly as `create_item` printed it" in put(changed, at), put(changed, at))
+                split = question("File it as one item", "File it as two",
+                                 text=f'You typed "{words}". One item or two?')
+                check(f"⛔ {state}: a menu quoting an unknown wording is refused, naming the way",
+                      f"run `create_item` with the title and `{ASKED_FLAG}`" in put(split, at),
+                      put(split, at))
+                write_transcript(at, [prompt(words), put_question(own), answered(own, FILE_IT)])
+                check(f"{state}: and admitted once the person confirmed that message",
+                      not put(split, at), put(split, at))
+                write_transcript(at, [prompt(words), put_question(own), answered(own, LEAVE_IT)])
+                check(f"⛔ {state}: and not where they said no", bool(put(split, at)))
                 check(f"{state}: a question quoting the typed request is admitted",
                       not put(question("File it as one item", "File it as two",
                                        text=f'You asked to "{words}". One item or two?'), typed))
@@ -1995,12 +2283,12 @@ def self_test() -> int:
                 check(f"{state}: and one quoting a lone `file`", not put(put_file, lone))
                 write_transcript(lone, [prompt("file"), prompt("go on")])
                 why = put(put_file, lone)
-                check(f"⛔ {state}: refused once the person typed again, saying what is enough",
-                      f"`{ENOUGH}`" in why, why)
+                check(f"⛔ {state}: refused once the person typed again", bool(why), why)
 
         print("\nA filing while the item is held:")
         assert_create("held")
         assert_wording("held")
+        assert_asked("held")
         assert_question("held", True)
         check("a call naming no session, from the held tree, is refused",
               "no readable session" in refused(None, typed, session="", cwd=tree))
@@ -2012,6 +2300,7 @@ def self_test() -> int:
         print("\nAnd once it has landed and its tree is gone:")
         assert_create("landed")
         assert_wording("landed")
+        assert_asked("landed")
         assert_question("landed", True)
         check("landed: the refusal says the item is reopened",
               "reopened" in refused(None, typed), refused(None, typed))
@@ -2077,6 +2366,14 @@ def self_test() -> int:
         ("Don't fix it here, just file it", True),
         ("I want an issue for the slow export", True),
         ("Create a card for the slow export", True),
+        ("go file it", True), ("yes file it", True), ("ok, and file it", True),
+        ("fix the reader and file an issue for the writer", True),
+        ("Can you fix the reader and file an issue for the writer?", True),
+        *((said, False) for said in MISREAD), (A_REMARK, False),
+        ("sessions find work and file an issue for it", False),
+        ("sessions find work, and file an issue for it", False),
+        ("sessions find work then file an issue for it", False),
+        ("no, file it", False), ("file it?", False), ("you should file it", False),
         ("Do not just file it, fix it here.", False),
         ("Do not, please, file it", False),
         ("You shouldn't file an issue for this", False),
@@ -2092,6 +2389,16 @@ def self_test() -> int:
     ):
         check(f"{'asks' if wanted else 'does not ask'}: {sentence}",
               asks_for_filing(sentence) is wanted)
+
+    print("\nA sentence that plainly says not to:")
+    for sentence, wanted in (
+        ("do not file it", True), ("Don't file that", True), ("yes, but do not file it", True),
+        ("do not, please, file it", True), ("you should not file this", True),
+        ("Avoid filing; never file it", True), ("no filing", True),
+        ("no, file it", False), ("don't file two, file one", False), ("do not file it?", False),
+        ("I didn't ask you to file it", False), (MISREAD[0], False), ("fix it here", False),
+    ):
+        check(f"{'forbids' if wanted else 'does not'}: {sentence}", _forbids(sentence) is wanted)
 
     print("\nAn option, label by label:")
     for option, wanted in (
@@ -2114,9 +2421,10 @@ def self_test() -> int:
         surface = ""
     check(f"the subsection `{ANCHOR}` names all three mechanisms, and the old route is gone",
           states_the_rule(surface))
-    check("a planted surface carrying the old route is not read as stating it",
-          not states_the_rule(surface + f"\nThe work is {RETIRED}.\n"))
-    for name in (*MECHANISMS, A_YES, ONE_OPEN):
+    for old in (RETIRED, RETIRED_DOUBT):
+        check(f"a planted surface saying *{old}* is not read as stating it",
+              not states_the_rule(surface + f"\nIt is {old}.\n"))
+    for name in (*MECHANISMS, A_YES, ONE_OPEN, PUT_TO_THEM, COVERS):
         at = surface.find(f"### {ANCHOR}")
         planted = surface[:at] + _folded_plant(surface[at:], name)
         check(f"nor is one whose subsection does not name {name}", not states_the_rule(planted))

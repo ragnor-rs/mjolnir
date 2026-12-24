@@ -1,10 +1,12 @@
 name: Found work
 
 # Work found while a session holds an item, or after it landed one, is filed as a new item only on
-# the person's typed request. This run holds the reading that rule's port and question refusals
-# share: which records of a transcript the person typed, whether their words ask for a filing, which
-# item the session holds or has landed, which options offer to file or leave the work -- each first
-# shown a planted violation -- and that the surface states the rule and names its three mechanisms.
+# the person's own request, typed or picked on the question the check composes. This run holds the
+# reading that rule's port and question refusals share: which records of a transcript the person
+# typed, whether their words ask for a filing, the question put where that is not plain and what
+# counts as their answer to it, which item the session holds or has landed, which options offer to
+# file or leave the work -- each first shown a planted violation -- and that the surface states the
+# rule and names its three mechanisms.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
