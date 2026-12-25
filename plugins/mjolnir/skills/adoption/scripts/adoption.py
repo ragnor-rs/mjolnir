@@ -762,6 +762,20 @@ def local_checks_lines(loaded: config.Config) -> list[str]:
     return lines
 
 
+def local_tests_lines(loaded: config.Config) -> list[str]:
+    out: list[str] = []
+    for key in loaded.root_keys:
+        local = loaded.root(key).local_tests()
+        said = local.get("says")
+        if isinstance(said, str):
+            out.append(said)
+        out.extend(config.as_text(suite.get("says"))
+                   for suite in config.as_blocks(local.get("suites"))
+                   if suite.get("tier") == "unit")
+    return [said for place, said in enumerate(out) if said not in out[:place]] or [
+        "nothing is stated"]
+
+
 def performance_targets(loaded: config.Config) -> str:
     stated = config.as_blocks(config.as_block(loaded.get(config.PERFORMANCE_KEY)).get("targets"))
     if not stated:
@@ -1196,6 +1210,10 @@ def main(argv: list[str]) -> int:
             print(line("checks before a push", on_or_off))
             for one in kept_out:
                 print(line("", one))
+            first, *rest = local_tests_lines(loaded)
+            print(line("local tests", first))
+            for said in rest:
+                print(line("", said))
         session_start_lines(project_dir)
 
         adapter: str | None = None
@@ -1770,6 +1788,31 @@ def self_test() -> int:
             code, text = run([asking, "--carriers", carriers_file, "--no-host"])
             check(f"the checks before a push are reported {how}, and the project stays READY",
                   code == 0 and all(said in text for said in expected) and absent not in text)
+
+        a_suite: config.Block = {"tier": "unit", "needs": [], "started": "automatic",
+                                 "selects": "a planted criterion"}
+        for how, tiers, wanted, unwanted in (
+                ("with no way to run locally is named with the key",
+                 {"carrier": "list", "tiers": [a_suite]},
+                 "`test_tiers.tiers[0].affected.command`", "\0"),
+                ("with an affected-tests command is not named as having no way",
+                 {"carrier": "list", "tiers": [
+                     {**a_suite, "affected": {"command": "a-planted-runner"}}]},
+                 "runs the tests this change affects", "no way to run locally"),
+                ("a project states none of, said as an absence",
+                 {"carrier": "none", "absent_reason": "a planted reason"},
+                 "`test_tiers.carrier: none`", "no way to run locally")):
+            answering = os.path.join(stage, f"local-{len(how)}")
+            shutil.copytree(served, answering)
+            retiered = config.as_block(yaml.safe_load(example_text))
+            retiered["test_tiers"] = config.as_value(tiers)
+            with open(os.path.join(answering, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(retiered, sort_keys=False, allow_unicode=True))
+            code, text = run([answering, "--carriers", carriers_file, "--no-host"])
+            check(f"a unit suite {how}, and the project stays READY",
+                  code == 0 and wanted in text and unwanted not in text
+                  and "VERDICT                   READY" in text)
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

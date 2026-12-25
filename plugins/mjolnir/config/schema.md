@@ -246,6 +246,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - An opt-in tier is never started without being asked for
   - Which target a tier is refused against
   - How a need is established before a suite is launched
+  - The tests a session runs on its own machine
   - Where a tier's verdict comes from, and the tier that has none
 - 32. A status that moves backwards
   [35-s32-a-status-that-moves-backwards.md](schema/35-s32-a-status-that-moves-backwards.md)

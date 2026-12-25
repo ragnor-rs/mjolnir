@@ -38,6 +38,10 @@ Its answer is one of § 2's four and `reached` is not green — it names the run
 worth reading, under step 6's four preconditions. The other three each read as *run it here*, and
 none of them as covered.
 
+One reading stands apart: the tests step 3 of [`open-the-change.md`](open-the-change.md) runs are
+[`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)'s,
+taken before the push, and the mirroring run is still read here.
+
 Step 7's `local` check:
 
 - **A `local` check is run here and never handed over**, with the command and the tree it ran in —

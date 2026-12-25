@@ -71,18 +71,22 @@ reviewing role **records** — the verdicts, and the answer to every ask it make
 **never merges and never waives**; a hook (§7) is what refuses an act on the strength of that
 record, and the record is written whether or not one is installed.
 
-**Launching a change's test tiers is the reviewing leg's, and the one other launch is a
-release's, at the head it releases
-([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).** No role on this list launches one
-anywhere else. [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) states what
-each tier needs before it can run at all, and the launch is the act over that list. What the act
-comprises and which suites it is owed for are the role's own — the first because the report's form
-is procedure, the second because it is a question about what the project's own build already runs.
-The deploy role reads which tiers ran out of what its invocation delivered and launches none, by
-that role's own statement. The launch is an arm of a leg, not a leg of its own: what it may do is
-what the reviewing role may do — run a command in a tree, record a verdict, merge nothing. So the
-leg table is unchanged, and **a project mapping no reviewing role loses the launch with that leg**
-(the absent-reviewing-role bullet below).
+**Launching a change's test tiers is the reviewing leg's, and the one other launch is a release's,
+at the head it releases
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).**
+No role on this list launches one anywhere else.
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
+states what each tier needs before it can run at all, and the launch is the act over that list. What
+the act comprises and which suites it is owed for are the role's own — the first because the
+report's form is procedure, the second because it is a question about what the project's own build
+already runs. The deploy role reads which tiers ran out of what its invocation delivered and
+launches none, by that role's own statement. The launch is an arm of a leg, not a leg of its own:
+what it may do is what the reviewing role may do — run a command in a tree, record a verdict, merge
+nothing. The tests a session runs on its own machine before a change is opened
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine))
+are no such launch: they answer earlier than the host can, and replace no verdict of it. So the leg
+table is unchanged, and **a project mapping no reviewing role loses the launch with that leg** (the
+absent-reviewing-role bullet below).
 
 **The surface's axes are independent:** the work-item tracker (§3), the code host (§2), the code
 root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch

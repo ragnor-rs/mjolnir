@@ -1,10 +1,10 @@
 # Finish: the commit, the push and the pull request, steps 3 to 5
 
-Contents: step 3, the commit and what the branch admits; the checks run between the commit and the
-push; step 4, the push and the upstream hazard; step 5, the pull request — its title, its base, the
-criteria held past the merge, the closing reference, the summary, the change's own plan as driven,
-the open items, the `Evidence` section, the outward check on the body, and `open_change.py`, the one
-command the change is opened through.
+Contents: step 3, the commit and what the branch admits; the tests and the checks run between the
+commit and the push; step 4, the push and the upstream hazard; step 5, the pull request — its title,
+its base, the criteria held past the merge, the closing reference, the summary, the change's own
+plan as driven, the open items, the `Evidence` section, the outward check on the body, and
+`open_change.py`, the one command the change is opened through.
 
 ## 3. The commit
 
@@ -41,11 +41,31 @@ A dirty tree here is **derived** from the branch model rather than configured, w
 derivation over [`§ 10`](../../../config/schema/13-s10-branch-model.md#10-branch-model)'s key. Report what was found,
 state plainly that nothing was stashed or moved, and leave it alone.
 
-## The checks this push starts, before it
+## The tests the change affects, and then the checks this push starts
 
-⛔ **Between the commit and the push, the checks the push would start are run on that commit**, for
-the change's first push and for a base merged in alike. The order, what each result is worth and
-what stops the loop are [`§ 18 → The checks a push starts, run here before it`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)'s. Start it in the
+⛔ **The tests are run on this machine once the change is committed, and no change is opened until they
+are green**, by
+[`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-root> run --root <work-root>
+```
+
+- **It exits 0** ⇒ every covered suite passed, or the change affects no test. Go on.
+- **It exits 1** ⇒ a suite failed or executed nothing, or the run moved the tree. Nothing is pushed
+  and nothing is opened: return to the implementing role with what the run printed, and run it again
+  over the new commit.
+- **It exits 2** ⇒ a stop, reported as it printed it.
+- **It exits 3** ⇒ nothing failed, and a suite was not answered. Go on, and say which suite and why
+  in the change's own plan and the reply. ⛔ Never written as passed.
+
+Each line of `reply` goes in the reply as printed, with the sentence saying that no affected-tests
+command is stated where one says it. The change's own plan carries each command with its count and
+the commit.
+
+⛔ **Then the checks the push would start are run on that commit**, for the change's first push and
+for a base merged in alike. A suite they mirror runs whole here and was not run whole above. The
+order, what each result is worth and what stops the loop are [`§ 18 → The checks a push starts, run here before it`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)'s. Start it in the
 background and go on when it ends:
 
 ```bash
@@ -178,8 +198,8 @@ direction that passes. A step that was not run is written as not run.
 
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read. The
-pass before the push is written beside those lines, as `report` prints it, and never in the place
-of one. Any other local line is written only for a command no workflow mirrors, or for a run
+pass before the push and step 3's local tests are written beside those lines, as each was printed,
+and never in the place of one. Any other local line is written only for a command no workflow mirrors, or for a run
 [`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s escape admits.
 
 **The open items section states that there are none, and that statement is read back.** By

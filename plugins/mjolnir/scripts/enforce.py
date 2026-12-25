@@ -142,12 +142,14 @@ class Reading(position.Reads, Protocol):
 
 
 class Configuration(Reading, Protocol):
-    """What the already-run arm reads beside: the code root and the facet's mirror records."""
+    """What the already-run arm reads beside: the code root, the mirror records, § 31's reading."""
 
     @property
     def code_root(self) -> str: ...
 
     def mirrors(self) -> list[Block]: ...
+
+    def local_tests(self) -> Block: ...
 
 
 class LocalMerge(TypedDict):
@@ -179,6 +181,9 @@ class ClaimCarrier(Protocol):
 
     def base_branch(self, root: str, remote: str, branch: str,
                     timeout: float | None = None) -> tuple[str, bool]: ...
+
+    def change_in(self, root: str, remote: str, timeout: float | None = None,
+                  ) -> tuple[str, str, list[str], str | None]: ...
 
     def remote_ref_sha(self, root: str, remote: str, branch: str,
                        timeout: float | None = None) -> str | None: ...
@@ -255,6 +260,8 @@ GUARDED_CITATION = ("schema § 18 → What may be guarded, and the two ways a re
 LOCAL_PASS_CITATION = "schema § 18 → The checks a push starts, run here before it"
 UNCHECKED_PUSH_CITATION = ("schema § 7 → A push whose checks have not passed here, held at the "
                            "call")
+LOCAL_TESTS_CITATION = "schema § 31 → The tests a session runs on its own machine"
+LOCAL_TESTS_CARRIER = "local_tests.py"
 HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
                                  "nothing is said")
 PROMPT_CITATION = ("schema § 7 → A merge put to the person at the prompt, and the record it "
@@ -1293,14 +1300,14 @@ def _launches(held: Held, entry: Block, session: str, command: str,
 def record_process(stated: list[Block], store: Path, session: str, cwd: str, command: str,
                    now: float, table: Table | None = None, me: int | None = None,
                    started: Started = _started, launchers: Sequence[Block] = (),
-                   call: str = "") -> list[str]:
+                   call: str = "", carried: Sequence[str] = ()) -> list[str]:
     """Write which process a launched background call started onto its lease.
 
     Returns the resources whose process could not be identified.
     """
     mine = [entry for entry in stated
             if entry.get("background_end") == "process"
-            and claims(entry, command, launchers)]
+            and any(claims(entry, one, launchers) for one in (command, *carried))]
     if not mine:
         return []
     held = {at: live_leases(at, now)
@@ -4818,11 +4825,7 @@ def in_command_position(call: str, wanted: str, launchers: Sequence[Block] = ())
     return False
 
 
-def _outermost(segment: list[str]) -> list[str]:
-    """The command in a segment's outermost position, with its arguments."""
-    # A negation stands before a command and is not one.
-    chain = position.command_chain(segment[1:] if segment[:1] == ["!"] else segment)
-    return [chain[0][0], *chain[0][1]] if chain else []
+_outermost = position.outermost
 
 
 def _sets(call: str, names: list[str], forms: list[str],
@@ -5314,6 +5317,17 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     # runs it: sorted on the written form, a form-resolved record would be
     # ordered by a string this call never contained.
     records.sort(key=lambda r: -len(as_text(r["runs_normalised"])))
+    local = config.local_tests()
+    held_to = [record for record in records
+               if not _runs_locally(config, record, command, launchers, cwd, local)]
+    if not held_to:
+        noted["mirrors"] = "\x00".join(sorted(str(record["workflow"]) for record in records))
+        noted["arm"] = "local_tests"
+        return {"systemMessage": (
+            f"{REPORT_PREFIX}: this is a command § 31 names for a session's own machine, so it "
+            f"was not held to the host's runs ({LOCAL_TESTS_CITATION}). "
+            f"`{LOCAL_TESTS_CARRIER} run` tells it the change and keeps the record.")}
+    records = held_to
     noted["mirrors"] = "\x00".join(sorted(str(record["workflow"]) for record in records))
     exempt = next(
         (entry for entry in as_list(stated)
@@ -5384,9 +5398,9 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     noted["head"] = head
     if unread:
         return _held_nothing(unread)
-    local = _the_local_passes(config, records, command, launchers)
-    if dirty and local is not None:
-        return local
+    here = _the_local_passes(config, records, command, launchers)
+    if dirty and here is not None:
+        return here
     if dirty:
         # § 2's first precondition, read for the opposite act: an edit the host
         # never received is an edit no run answered about yet. ⛔ Whether one will
@@ -5399,7 +5413,7 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             change, declined,
         )
     runs, unread = runs_for_commit(slug, head, root, run=host)
-    green_here = local if local is not None and local.get("hookSpecificOutput") else None
+    green_here = here if here is not None and here.get("hookSpecificOutput") else None
     if unread:
         return green_here or _held_nothing(unread)
     answered = [
@@ -5419,7 +5433,7 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             f"`{_ran(record, command, launchers)}`{_where(record)} locally spends the time a "
             f"second time and holds whatever place the call puts at stake. Read that run "
             f"through the runs port's `settle`; a red one is answered by an edit, pushed."
-            f"{_admitted(config)}{declined}"
+            f"{_locally(record, local)}{_admitted(config)}{declined}"
         )
     # ⛔ A record the host has made no run of for this commit is read on the change,
     # as an edited tree is, and **before the host is asked whether the change is
@@ -5432,8 +5446,8 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     if green_here is not None:
         return green_here
     unrun = [a[0] for a in answered if a[1] == NO_RUN_YET]
-    if unrun and local is not None:
-        return local
+    if unrun and here is not None:
+        return here
     if unrun:
         refused = _the_hosts_to_run(
             config, unrun, command, launchers,
@@ -5626,6 +5640,55 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
     return {}
 
 
+def _segments_of(text: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
+    return [_outermost(segment) for segment in position.segments(text, launchers)]
+
+
+def _runs_locally(config: Configuration, record: Block, command: str,
+                  launchers: Sequence[Block], cwd: str | None, local: Block) -> bool:
+    calls = position.marked_calls(command)
+    if any(position.nested(call)[1] for call in calls):
+        return False
+    exact: list[list[list[str]]] = []
+    for suite in as_blocks(local.get("suites")):
+        for admitted in as_blocks(suite.get("admits")):
+            if not _call_is_in_the_root(config, admitted, cwd):
+                continue
+            exact.extend(_segments_of(position.marked_calls(form)[0])
+                         for form in _forms(admitted))
+    ran = [segment for call in calls for segment in _segments_of(call, launchers)]
+    covered: set[int] = set()
+    for form in exact:
+        for start in range(len(ran) - len(form) + 1):
+            if form and ran[start:start + len(form)] == form:
+                covered.update(range(start, start + len(form)))
+    if not covered:
+        return False
+    for wanted in (_segments_of(position.marked_calls(form)[0]) for form in _forms(record)):
+        if not wanted:
+            continue
+        for start in range(len(ran) - len(wanted) + 1):
+            window = ran[start:start + len(wanted)]
+            matched = window[:-1] == wanted[:-1] and \
+                window[-1][:len(wanted[-1])] == wanted[-1]
+            if matched and not covered.issuperset(range(start, start + len(wanted))):
+                return False
+    return True
+
+
+def _locally(record: Block, local: Block) -> str:
+    for suite in as_blocks(local.get("suites")):
+        admitted = as_blocks(suite.get("admits"))
+        if not admitted or suite.get("workflow") != record.get("workflow"):
+            continue
+        named = " or ".join(f"`{as_text(one.get('runs'))}`" for one in admitted)
+        return (f" Of that suite a session runs {named} on its own machine, exactly as "
+                f"written ({LOCAL_TESTS_CITATION})"
+                + ("." if suite.get("before_push") else
+                   "; `test_tiers.full_suite_locally` admits the whole of it."))
+    return ""
+
+
 def _names(records: list[Block]) -> str:
     """The workflows these records name, as a refusal says them."""
     return ", ".join(sorted({str(record["mirrored_by"]) for record in records}))
@@ -5717,7 +5780,7 @@ def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
             f"code run twice. Commit, push — opening the change where there is none — and "
             f"read the run through the runs port's `settle`; a conflicted change gets no run "
             f"until its base is merged in, which `settle` reports."
-            f"{_admitted(config)}{declined}"
+            f"{_locally(record, config.local_tests())}{_admitted(config)}{declined}"
         )
     unknown = [a for a in elsewhere
                if a["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
@@ -5729,7 +5792,11 @@ def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
 
 
 def _this_change(root: str) -> tuple[str, str, list[str], str | None]:
-    """(the branch, its base, every path, or why not) of the change this tree is pushed as."""
+    """(the branch, its base, every path, or why not) of the change this tree is pushed as.
+
+    ⛔ **The claim carrier's one derivation of it** (§ 10), which § 31's local tests are
+    told too. Which events a push of the branch produces is the guard's to derive from it.
+    """
     carrier = _claim()
     if carrier is None:
         return "", "", [], (
@@ -5793,10 +5860,45 @@ def _at_its_cap(entry: Block, store: Path, session: str, standing: int, cap: int
     )
 
 
+def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
+    if not isinstance(loaded, Config):
+        return []
+    launchers = position.launchers_of(loaded)
+    runs = False
+    at = cwd
+    for segment in position.segments(command, launchers):
+        for called, arguments in position.command_chain(segment, launchers):
+            words = [called, *arguments]
+            if os.path.basename(called).startswith("python"):
+                words = words[1:]
+            if words and os.path.basename(words[0]) == LOCAL_TESTS_CARRIER and "run" in words[1:]:
+                runs = True
+                for place, word in enumerate(words):
+                    if word.startswith("--root="):
+                        at = os.path.join(cwd, word.partition("=")[2])
+                    elif word == "--root" and place + 1 < len(words):
+                        at = os.path.join(cwd, words[place + 1])
+    if not runs:
+        return []
+    try:
+        addressed = [loaded.standing_in(at)]
+    except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
+        if type(error).__name__ != "ConfigError":
+            raise
+        addressed = list(loaded.views.values())
+    launched: list[str] = []
+    for view in addressed:
+        for suite in as_blocks(view.local_tests().get("suites")):
+            launched.extend(run for one in as_blocks(suite.get("runs"))
+                            if (run := as_text(one.get("runs"))) not in launched)
+    return launched
+
+
 def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
                    *, now: float, store: Path | None = None,
                    probe: ShellRun | None = None, asks_by: float | None = None,
-                   call: str = "", transcript: str = "", agent: str = "") -> Block:
+                   call: str = "", transcript: str = "", agent: str = "",
+                   carried: Sequence[str] = ()) -> Block:
     """Hold a place on whatever this call puts at stake, or refuse the call.
 
     `asks_by` is the moment on the monotonic clock after which nothing more is asked,
@@ -5818,7 +5920,7 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
     undo: list[Callable[[], object]] = []
     waits: list[str] = []
     claimed = [(number, entry) for number, entry in enumerate(stated, 1)
-               if claims(entry, command, launchers)]
+               if any(claims(entry, one, launchers) for one in (command, *carried))]
     begun = time.monotonic()
     ends = begun + GUARD_ASKS_BY if asks_by is None else asks_by
     bounded = any(entry.get("room") is not None for _number_of, entry in claimed)
@@ -6110,6 +6212,7 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         call=as_text(payload.get("tool_use_id")),
         transcript=as_text(payload.get("transcript_path")),
         agent=as_text(payload.get("agent_id")),
+        carried=_launched_locally(loaded, command, str(payload.get("cwd") or ".")),
     )
     # ⛔ A refusal below wins, and the arm above still gets to say what it found:
     # two arms answering one call must not silence each other, and only one of
@@ -6486,6 +6589,8 @@ def _process_recorded(loaded: Reading | None, payload: Block, event: str, *, now
         time.time() if now is None else now,
         launchers=position.launchers_of(loaded),
         call=as_text(payload.get("tool_use_id")),
+        carried=_launched_locally(loaded, str(tool_input.get("command") or ""),
+                                  str(payload.get("cwd") or ".")),
     )
     if not missed:
         return ""
@@ -7460,6 +7565,9 @@ class _Loaded:
     def mirrors(self) -> list[Block]:
         return []
 
+    def local_tests(self) -> Block:
+        return {"carried": False, "full_suite_locally": False, "suites": []}
+
 
 def _a_config(resources_stated: list[Value], repo: str | None = "an-owner/a-repository",
               root: str = ".") -> _Loaded:
@@ -7647,11 +7755,38 @@ A_FORM_MIRRORED_RUN: list[Value] = [{
 }]
 
 
+def _two_code_roots_with_suites(where: Path) -> Config:
+    import yaml  # noqa: PLC0415 -- a fixture's dependency, not the arm's
+    import config as reader  # noqa: PLC0415 -- the path is set by the caller
+
+    roots: Block = {}
+    for name in ("first", "second"):
+        (where / name).mkdir(parents=True)
+        roots[name] = {"path": str(where / name), "host": {
+            "repo": f"an-owner/{name}",
+            "checks": [{"workflow": f"Suite {name}", "mirrors": f"a-runner {name}",
+                        "triggers": "pull_request -> *"}]}}
+    with open(SURFACE.parent / "examples" / "github-issues.yaml", encoding="utf-8") as handle:
+        loaded: object = yaml.safe_load(handle)
+    data = as_block(as_value(loaded))
+    as_block(data["roots"])["code"] = roots
+    for key in ("repo", "checks"):
+        as_block(data["host"]).pop(key, None)
+    data["checks_local"] = []
+    as_block(data["work_item"])["code_root"] = {
+        "carrier": "none", "absent_reason": "the fixture reads no item"}
+    data["test_tiers"] = {"carrier": "list", "tiers": [
+        {"tier": "unit", "needs": [], "started": "automatic", "selects": "a criterion",
+         "workflow": f"Suite {name}"} for name in roots]}
+    return reader.load_text(yaml.safe_dump(data), str(where), check_paths=False)
+
+
 def _a_project(checks: Value, never_guard: list[str] | None = None,
                escape: str | None = None, operational_when: str | None = None,
                repo: str = "an-owner/a-repository", command_roots: Value = None,
                unguarded_when_set: list[str] | None = None, root: str = ".",
-               run_checks_locally: bool = False) -> Config:
+               run_checks_locally: bool = False, test_tiers: Value = None,
+               resources_stated: Value = None) -> Config:
     """A loadable configuration carrying this facet and this guard's own keys.
 
     ⛔ Built from an example and loaded through the shared reader rather than
@@ -7678,6 +7813,10 @@ def _a_project(checks: Value, never_guard: list[str] | None = None,
     # § 17's collision refusal reads `host.checks`, so the example's own local
     # list is cleared rather than left to collide with a planted entry.
     data["checks_local"] = []
+    if test_tiers is not None:
+        data["test_tiers"] = test_tiers
+    if resources_stated is not None:
+        as_block(data["branch_model"])["exclusive_resources"] = resources_stated
     named: list[Value] = list(never_guard or [])
     stated: Block = {"never_guard": named}
     if escape is not None:
@@ -7937,6 +8076,10 @@ class _OneReadMissing:
     def base_branch(self, root: str, remote: str, branch: str,
                     timeout: float | None = None) -> tuple[str, bool]:
         return self._real.base_branch(root, remote, branch, timeout)
+
+    def change_in(self, root: str, remote: str, timeout: float | None = None,
+                  ) -> tuple[str, str, list[str], str | None]:
+        return self._real.change_in(root, remote, timeout)
 
     def remote_ref_sha(self, root: str, remote: str, branch: str,
                        timeout: float | None = None) -> str | None:
@@ -8955,19 +9098,34 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
 
     for here in (True, False):
         for whole in (True, False):
-            suite = pass_.a_project(
-                str(fresh(f"both-{here}-{whole}")),
-                [pass_.a_check("Units", "sh units.sh")], host={"run_checks_locally": here},
-                more={"test_tiers": {"carrier": "list", "full_suite_locally": whole, "tiers": [
-                    {"tier": "unit", "needs": [], "started": "automatic",
-                     "selects": "every case", "workflow": "Units"}]}},
-                files={"units.sh": "true\n"})
-            pass_.commit_in(suite, "app/more.txt", "more\n")
-            wanted = denied(asked(suite, push))
-            allowed = not denied(asked(suite, "sh units.sh"))
-            check(f"run_checks_locally {here} with full_suite_locally {whole}: the unit suite is "
-                  f"{'asked for and let through' if here else 'neither asked for nor run here'}",
-                  wanted is here and allowed is here, f"asked for {wanted}, let through {allowed}")
+            for reached in (None, "sh units.sh --affected"):
+                stated: Block = {"tier": "unit", "needs": [], "started": "automatic",
+                                 "selects": "every case", "workflow": "Units"}
+                if reached is not None:
+                    stated["affected"] = {"command": reached}
+                suite = pass_.a_project(
+                    str(fresh(f"both-{here}-{whole}-{reached is None}")),
+                    [pass_.a_check("Units", "sh units.sh")], host={"run_checks_locally": here},
+                    more={"test_tiers": {"carrier": "list", "full_suite_locally": whole,
+                                         "tiers": [stated]}},
+                    files={"units.sh": "true\n"})
+                pass_.commit_in(suite, "app/more.txt", "more\n")
+                wanted = denied(asked(suite, push))
+                runs = [as_text(one["runs"]) for one in as_blocks(as_blocks(
+                    reader.load(suite).local_tests()["suites"])[0]["runs"])]
+                refused = [one for one in runs if denied(asked(suite, one))]
+                allowed = not denied(asked(suite, "sh units.sh"))
+                combined = (f"run_checks_locally {here}, full_suite_locally {whole}, "
+                            f"{'an' if reached else 'no'} affected command")
+                check(f"{combined}: a push waits for the suite only where the setting is on, and "
+                      "the suite is let through wherever anything asks for it",
+                      wanted is here and allowed is (here or whole or reached is None),
+                      f"asked for {wanted}, let through {allowed}")
+                check(f"{combined}: what the local tests run is let through, the whole suite only "
+                      "where no pass before the push runs it",
+                      not refused and runs == ([reached] if reached and (here or not whole)
+                                               else [] if here else ["sh units.sh"]),
+                      f"runs {runs}, refused {refused}")
 
     import rules_files  # noqa: PLC0415
 
@@ -12851,6 +13009,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("and its paths are every path it differs from the base by, committed or not",
               change_read[2] == ["a-committed-file.txt", "an-untracked-file.txt", "base.txt"],
               repr(change_read))
+        _in(worktree, "mv", "base.txt", "a-new-name.txt")
+        renamed_read = _this_change(worktree)
+        check("a renamed file is listed under the name it left and the one it took",
+              renamed_read[2] == ["a-committed-file.txt", "a-new-name.txt",
+                                  "an-untracked-file.txt", "base.txt"], repr(renamed_read))
         _in(worktree, "checkout", "--quiet", "--detach")
         check("a tree whose branch cannot be read is unestablished, never a change",
               _this_change(worktree)[3] is not None, repr(_this_change(worktree)))
@@ -13276,6 +13439,141 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               not denied(already("a-task-runner one-task", project=jobbed_parts,
                                  jobs=[{"name": "another-job",
                                         "steps": [{"name": "a-step"}]}])))
+
+        out.append("")
+        out.append("The commands § 31 names for the session's own machine, and nothing beside them:")
+        suite_and_lint: list[Value] = [
+            {"workflow": "A suite", "mirrors": "a-suite-runner --all",
+             "parts": ["a-suite-runner one-part"], "triggers": "pull_request -> *"},
+            {"workflow": "Another suite", "mirrors": "another-suite-runner",
+             "triggers": "pull_request -> *"},
+            {"workflow": "A lint", "mirrors": "a-lint-command", "triggers": "pull_request -> *"},
+            {"workflow": "A bare runner", "mirrors": "a-suite-runner",
+             "triggers": "pull_request -> *"},
+        ]
+
+        def tiered(affected: str | None, whole: bool | None = None,
+                   affected_root: str | None = None, roots: Value = None) -> Config:
+            unit: Block = {"tier": "unit", "needs": [], "started": "automatic",
+                           "selects": "a criterion the cases are chosen by",
+                           "workflow": "A suite"}
+            if affected is not None:
+                stated_command: Block = {"command": affected}
+                if affected_root is not None:
+                    stated_command["command_root"] = affected_root
+                unit["affected"] = stated_command
+            tiers: Block = {"carrier": "list", "tiers": [unit, {
+                "tier": "integration", "needs": ["dependency"], "stood_up_by": "run",
+                "started": "automatic", "selects": "a criterion the cases are chosen by",
+                "workflow": "Another suite"}]}
+            if whole is not None:
+                tiers["full_suite_locally"] = whole
+            return _a_project(suite_and_lint, test_tiers=tiers, command_roots=roots)
+
+        reaching = "a-suite-runner --affected"
+        with_affected, set_whole = tiered(reaching), tiered(reaching, True)
+        none_stated = tiered(None)
+        reading_a_file = 'a-suite-runner $(cat "$MJOLNIR_CHANGED_FILES")'
+        told_by_a_file = tiered(reading_a_file)
+
+        def before_a_push(call: str, project: Config, cwd: str | None = None) -> Block:
+            return already(call, project=project, tree=_a_tree(dirty=True), cwd=cwd,
+                           change=A_CHANGE_IT_REACHES)
+
+        for label, call, project in (
+            ("the affected-tests command", reaching, with_affected),
+            ("it with its output redirected", f"{reaching} > a-file 2>&1", with_affected),
+            ("it told a variable", f"MJOLNIR_BASE=a-base {reaching}", with_affected),
+            ("the whole suite, no affected command stated", "a-suite-runner --all", none_stated),
+            ("a stated part of that suite", "a-suite-runner one-part", none_stated),
+            ("the whole suite, the setting on", "a-suite-runner --all", set_whole),
+            ("the affected command, the setting on", reaching, set_whole),
+            ("an affected command stated with a substitution", reading_a_file, told_by_a_file),
+            ("it with its output redirected, the substitution kept", f"{reading_a_file} > a-file",
+             told_by_a_file),
+        ):
+            for state, let_through in (("before a push", before_a_push(call, project)),
+                                  ("over a run the host made", already(
+                                      call, project=project,
+                                      runs=[_a_run(workflow="A suite"),
+                                            _a_run(workflow="A bare runner")]))):
+                check(f"{label}, {state}: proceeds, naming the carrier that records it",
+                      not denied(let_through) and LOCAL_TESTS_CARRIER in message_of(let_through),
+                      repr(let_through)[:250])
+        for label, call, project in (
+            ("the whole suite, the setting off", "a-suite-runner --all", with_affected),
+            ("a part of it, the setting off", "a-suite-runner one-part", with_affected),
+            ("the affected command with an argument added", f"{reaching} --all", with_affected),
+            ("the affected command with an argument a substitution prints",
+             f"{reaching} $(echo --all)", with_affected),
+            ("a command stated with a substitution, printing something else",
+             "a-suite-runner $(echo --all)", told_by_a_file),
+            ("the affected command with a lint in a substitution",
+             f"{reaching} && echo $(a-lint-command)", with_affected),
+            ("a command stated with a substitution, joined to a lint",
+             f"{reading_a_file} && a-lint-command", told_by_a_file),
+            ("the affected command joined to a lint", f"{reaching} && a-lint-command",
+             with_affected),
+            ("a lint joined to the affected command", f"a-lint-command; {reaching}",
+             with_affected),
+            ("the affected command joined to the whole suite",
+             f"{reaching} && a-suite-runner --all", with_affected),
+            ("the integration suite, stating no affected command", "another-suite-runner",
+             set_whole),
+            ("a lint, an affected command stated", "a-lint-command", with_affected),
+            ("a lint, none stated", "a-lint-command", none_stated),
+            ("a lint, the setting on", "a-lint-command", set_whole),
+        ):
+            check(f"{label}: refused", denied(before_a_push(call, project)),
+                  repr(before_a_push(call, project))[:250])
+        refused_whole = reason(before_a_push("a-suite-runner --all", with_affected))
+        check("and a refused suite names the command a session does run, and the setting",
+              f"`{reaching}`" in refused_whole and "full_suite_locally" in refused_whole,
+              refused_whole[:600])
+        check("while a refused lint names neither",
+              "full_suite_locally" not in reason(before_a_push("a-lint-command", with_affected)))
+        rooted = tiered(reaching, affected_root="a-root-that-has-run", roots=TWO_PACKAGE_ROOTS)
+        check("an affected command is let through in the package root it names",
+              not denied(before_a_push(reaching, rooted, cwd=str(Path("a-package-root").resolve()))))
+        check("and refused in another one",
+              denied(before_a_push(reaching, rooted,
+                                   cwd=str(Path("another-package-root").resolve()))))
+
+        carrier_call = f"python3 a-root/{LOCAL_TESTS_CARRIER} --skills-root . run"
+        check("the carrier's run launches what § 31 names",
+              _launched_locally(with_affected, carrier_call, ".") == [reaching],
+              repr(_launched_locally(with_affected, carrier_call, ".")))
+        for label, call in (
+            ("its plan", f"python3 a-root/{LOCAL_TESTS_CARRIER} plan"),
+            ("its record read", f"python3 a-root/{LOCAL_TESTS_CARRIER} read"),
+            ("another script's run", "python3 a-root/another.py run"),
+            ("a call only naming it", f"a-printing-command {LOCAL_TESTS_CARRIER} run"),
+        ):
+            check(f"{label} launches nothing", _launched_locally(with_affected, call, ".") == [])
+        two_roots = _two_code_roots_with_suites(fresh("local-tests-roots"))
+        for label, call, stands, started_there in (
+            ("the root the carrier is told, wherever the session stands",
+             f"{carrier_call} --root {two_roots.views['second'].code_root}",
+             two_roots.views["first"].code_root, ["a-runner second"]),
+            ("the root the session stands in, where it is told none", carrier_call,
+             two_roots.views["first"].code_root, ["a-runner first"]),
+            ("every root, where the one it is told has no answer", f"{carrier_call} --root $TREE",
+             "/", ["a-runner first", "a-runner second"]),
+        ):
+            launches = _launched_locally(two_roots, call, stands)
+            check(f"{label}: its suites are what is launched", launches == started_there, repr(launches))
+        claimed_store = fresh("local-tests-places")
+        held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
+        taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False,
+                                     now=1000.0, store=claimed_store, carried=[reaching])
+        check("a resource the affected command claims is taken by the carrier's call",
+              taken_place == {} and len(live_leases(claimed_store, 1000.0)) == 1, repr(taken_place)[:200])
+        check("and refused at its cap to another session's",
+              denied(capacity_guard(held_by_suite, carrier_call, "another-session", ".", False,
+                                    now=1000.0, store=claimed_store, carried=[reaching])))
+        release(claimed_store, "a-session", "call", carrier_call, 1001.0)
+        check("and given back when that call ends",
+              not live_leases(claimed_store, 1001.0), repr(live_leases(claimed_store, 1001.0)))
 
         # ⛔ § 18's `unguarded_when_set`: a run against a project's own database
         # is not the host's verdict, and the variable the call sets is what says

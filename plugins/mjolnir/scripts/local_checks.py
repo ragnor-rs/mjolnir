@@ -332,7 +332,7 @@ def _count_pass(directory: str, branch: str, failed: bool) -> None:
             "branch": branch, "failing": failing_passes(directory, branch) + 1 if failed else 0})
 
 
-def _environment() -> dict[str, str]:
+def environment() -> dict[str, str]:
     return {name: value for name, value in os.environ.items()
             if name not in GIT_LOCATION and name not in SESSION_NAMES
             and not name.startswith(SESSION_PREFIX)}
@@ -356,7 +356,7 @@ def _in_its_own_group(command: str, at: str,
 
 
 def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:
-    held = {**_environment(),
+    held = {**environment(),
             STORE_VARIABLE: os.path.join(ledger.common_dir(clone), "mjolnir", "local")}
     command = resolved.local_environment()
     if command is None:
@@ -481,7 +481,7 @@ class Launched:
         return text
 
 
-def _tail(output: str) -> str:
+def tail(output: str) -> str:
     return "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:])
 
 
@@ -490,7 +490,7 @@ def _ended(signum: int, _frame: FrameType | None) -> None:
 
 
 @contextlib.contextmanager
-def _ended_by_a_signal() -> Iterator[None]:
+def ended_by_a_signal() -> Iterator[None]:
     before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
     try:
         yield
@@ -553,7 +553,7 @@ class Sweep:
             if over:
                 result["why"] = f"it did not finish in {self.timeout:g} seconds"
             if result["state"] != PASSED:
-                result.update({"output": _tail(output), "whole": output})
+                result.update({"output": tail(output), "whole": output})
             done.append((one, result))
         return done
 
@@ -708,7 +708,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                 f"of no commit. Edit nothing during a pass; where a check itself writes files, "
                 f"take it with `--in-a-clean-tree` ({CITATION}).")
 
-    with _ended_by_a_signal():
+    with ended_by_a_signal():
         with contextlib.ExitStack() as stack:
             tree = root
             if in_a_clean_tree:
@@ -846,7 +846,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     check = failed[0]
     base = _git(root, "merge-base", f"{REMOTE}/{answer['base']}", "HEAD").strip()
     said: reader.Block = {"check": workflow, "base": base}
-    with _ended_by_a_signal(), clean_tree(resolved, root, base, branch) as at:
+    with ended_by_a_signal(), clean_tree(resolved, root, base, branch) as at:
         told, unprepared = prepare(resolved, at, root)
         if unprepared is not None:
             raise Unreadable(unprepared)
