@@ -408,8 +408,8 @@ ends on**, whatever a harness instruction says about where a question goes. The 
 carries the facts, and the question carries the change and at least two options, each saying what it
 costs, the recommended one marked: merge now, and leave it open, with any act that would strengthen
 the change first, such as the base merged in and the runs taken again. Where the harness offers no
-question tool, the reply asks it with the same options written out. Measured on this toolkit: a merge
-asked as the last line of a reply was sent back by the person for carrying no options.
+question tool, the reply asks it with the same options written out. Measured on this toolkit: a
+merge asked as the last line of a reply was sent back by the person for carrying no options.
 
 #### The shared checkout after a merge
 

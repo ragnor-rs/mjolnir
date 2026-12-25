@@ -2298,9 +2298,6 @@ ANSWERED_BY: dict[str, Answer] = {
         "changes and more on risky ones. With `none`, or a stated reason, every change is "
         "planned and reviewed at the same level (§ 57).",
     ),
-    "levels.radius.absent_reason": skip(
-        "Asked with `levels.radius.mode`: the reason that declines it.",
-    ),
     "levels.radius.guarded": ask(
         "Which paths does a mistake let something through on — a login, a permission, a "
         "payment check, a merge guard — written as globs from the repository's top? A change "
@@ -4234,9 +4231,6 @@ UNREAD_WITHOUT: dict[str, str] = {
     config.WINDOW_THRESHOLD:
         "nothing would read how full a session's window is, and nobody would be told to save "
         "before it compacts (§ 11)",
-    config.RADIUS_MODE:
-        "every change would be planned and reviewed at the same level, whatever it can break "
-        "(§ 57)",
 }
 
 

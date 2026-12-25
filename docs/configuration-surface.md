@@ -4619,8 +4619,8 @@ is
   iteration count, which a new window does not reset. Zero is refused, since it would forbid the
   returns rather than bound them.
 - **`critics` is read by the reviewing role, for the diff alone.** Its default is still one. A
-  configuration that stated a larger number while the key was marked unread gets that many critics on
-  each diff from the version that removed the mark.
+  configuration that stated a larger number while the key was marked unread gets that many critics
+  on each diff from the version that removed the mark.
 - **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
   reader takes a bare `off` as the boolean false, which would then be refused as a value outside the
   alternation it was written from.

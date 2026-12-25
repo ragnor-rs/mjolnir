@@ -18868,7 +18868,7 @@ MARKED_UNREAD = [
 
 # The keys the surface marks `# suggested`: optional, offered with a value, and asked of a project
 # because its absence leaves something unread that nobody would notice. Held by the same comparison.
-MARKED_SUGGESTED = [WINDOW_THRESHOLD, RADIUS_MODE]
+MARKED_SUGGESTED = [WINDOW_THRESHOLD]
 
 MARKED_PRIVATE = [
     "day_log.attribute_to",
@@ -31749,13 +31749,10 @@ def _unread_suite(check: _Check) -> None:
 
     blank = copy.deepcopy(stated)
     _must_block(blank["goal"])["on_spent"] = None
-    blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("goal.on_spent") == "stop" and silent_blank.get("critics") == 1
-          and silent_blank.unread == {},
-          f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
-          f"unread {silent_blank.unread!r}")
+          silent_blank.get("goal.on_spent") == "stop" and silent_blank.unread == {},
+          f"read {silent_blank.get('goal.on_spent')!r}, unread {silent_blank.unread!r}")
 
     # § 49's setting is read, and its tiers are an optional limit on what it admits.
     a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
@@ -31945,12 +31942,12 @@ def _suggested_suite(check: _Check) -> None:
     unread_radius = copy.deepcopy(document)
     _must_block(unread_radius[LEVELS_KEY]).pop("radius", None)
     open_radius = load_text(_dump_yaml(unread_radius, sort_keys=False), EXAMPLES)
-    check("a configuration stating no radius mode loads, undecided, with nothing applied, and is "
-          "told how to decide it",
-          open_radius.undecided() == [RADIUS_MODE] and open_radius.get(RADIUS_MODE) is None
+    check("a configuration stating no radius mode loads with nothing applied, and is told how to "
+          "decide it",
+          open_radius.get(RADIUS_MODE) is None
           and any(RADIUS_MODE in line and declined_by(RADIUS_MODE) in line
                   for line in open_radius.unavailable()),
-          f"undecided {open_radius.undecided()!r}")
+          f"said {open_radius.unavailable()!r}")
 
     def under(window: Block | None) -> Config:
         planted = copy.deepcopy(document)

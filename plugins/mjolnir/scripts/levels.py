@@ -1083,9 +1083,10 @@ def kept_readings(directory: str) -> list[Reading]:
 def keep_reading(directory: str, reading: Reading) -> list[Reading]:
     readings = [*kept_readings(directory), reading]
     os.makedirs(directory, exist_ok=True)
+    document: dict[str, object] = {"readings": readings}
     handle, temporary = tempfile.mkstemp(dir=directory)
     with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump({"readings": readings}, out, indent=2, ensure_ascii=False)
+        json.dump(document, out, indent=2, ensure_ascii=False)
     os.replace(temporary, os.path.join(directory, RADIUS_FILE))
     return readings
 
@@ -2735,16 +2736,17 @@ def radius_cli(args: _Arguments, config: reader.Config) -> int:
     import research  # noqa: PLC0415
 
     if config.get(reader.RADIUS_MODE) != reader.RADIUS_READ:
-        print(json.dumps({"reads": False, "reason": f"`{reader.RADIUS_MODE}` is not "
-                          f"`{reader.RADIUS_READ}`, so no level moves (§ 57)."}, indent=2,
-                         ensure_ascii=False))
+        off: dict[str, object] = {"reads": False, "reason": (
+            f"`{reader.RADIUS_MODE}` is not `{reader.RADIUS_READ}`, so no level moves (§ 57).")}
+        print(json.dumps(off, indent=2, ensure_ascii=False))
         return RADIUS_OFF
     try:
         directory = research.item_dir(ledger.record_store(config, args.root), args.root, args.item)
         if args.action == "show":
             readings = kept_readings(directory)
             if not readings:
-                print(json.dumps({"reads": True, "kept": 0}, indent=2))
+                empty: dict[str, object] = {"reads": True, "kept": 0}
+                print(json.dumps(empty, indent=2))
                 return NONE_KEPT
         else:
             wanted = {"item": args.file, "plan": ".", "diff": args.base}.get(args.at or "")
