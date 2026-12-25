@@ -111,9 +111,11 @@ reported with the key named, and the reader resolves nothing from it.** The repo
 `unavailable`, which every role reads before acting, and it names the path as the file spells it — a
 list entry by its index. ⛔ **Reported and not refused**: a file written against a newer surface
 carries keys an older reader's surface does not declare, and a refusal would make that file
-unreadable to every role still on the older one. What the person running a role does about it is
-one of two acts — declare the key here with what reads it, or take it out of the file — and the
-test between them is [§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s:
+unreadable to every role still on the older one. One block is the exception, `merge` under
+`auto_when_proven`, for the reason [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
+states. What the person running a role does about it is one of two acts — declare the key here with
+what reads it, or take it out of the file — and the test between them is
+[§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s:
 whether any role reads it to decide what to do next.
 
 What counts as declared is read off every fence as the configuration would be read, so a key a
