@@ -4771,7 +4771,7 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
-## The merge policy: a proven change merges unasked, inside a tier and under a record
+## The merge policy: a proven change merges unasked, under a record
 
 Before this, every merge waited on the person's ask, and the one setting the surface admitted in its
 place, `merge.mode: auto_when_proven`, resolved to the ask and was reported. The person's ruling of
@@ -4783,7 +4783,16 @@ counts a bot's review as a review, so the separation has to be held outside it (
 agents press merge*). The rule is
 [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 
-- **Tiers are deterministic rules over what the host lists**, at
+- **The end-to-end runs are the ones already kept per criterion**, at
+  [`schema.md § 49 → The end-to-end reading`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
+  The tie between a criterion and its scenarios already keeps each run with its commit, exit status
+  and executed count, so a second record would have been a second answer. Every criterion is held,
+  and not only those of a change touching a judged tree: nobody is asked, so a criterion no scenario
+  reaches has to say so. The record gained the place a run was made, which is printed and not
+  judged, since which places are acceptable is a separate decision.
+- **A reading that does not apply is said, not passed**, at the same section. A project with no
+  end-to-end suite, or no tier, would otherwise get a record that reads as if the check had run.
+- **Tiers are a limit a project may add, as deterministic rules over what the host lists**, at
   [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
   Paths, lines changed and lines deleted, read from the change's file list, and nothing judged. A
   renamed file's old path is held to the tier too, since a rename out of a guarded directory is a
@@ -4829,8 +4838,9 @@ agents press merge*). The rule is
 
 ### What this does not establish
 
-None of the five readings has been taken against a real change, and no `SubagentStop` record has
-been written by a live critic's dispatch: the carrier's suite plants a host and a store. Whether
+No reading has been taken against a real change, and no `SubagentStop` record has been written by a
+live critic's dispatch: the carrier's suite plants a host and a store. The end-to-end reading was
+taken over runs the suite made itself in a scratch repository, never a project's own. Whether
 the harness hands the dispatching role the same agent id it reports to the hook is the first live
 dispatch's to show. The diff critic's and the test critics' passes are not read; only the QA pass
 over the bundle is held to having been a critic's. A `done:` check a person answers, or a gate

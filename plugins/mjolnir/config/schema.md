@@ -392,6 +392,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
 - 49. A merge a project's policy admits, and the record it writes
   [52-s49-a-merge-a-projects-policy-admits-and-the.md](schema/52-s49-a-merge-a-projects-policy-admits-and-the.md)
   - What the policy reads
+  - The end-to-end reading, and when a reading does not apply
   - The critic is not the implementing session
   - The record the policy writes
   - What the policy's carrier holds, and what it never decides

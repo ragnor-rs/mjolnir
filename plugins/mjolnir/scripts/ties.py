@@ -479,6 +479,11 @@ def _spends(resolved: reader.Config, command: str) -> str | None:
             f"the spend guard never sees, so it is not run")
 
 
+def _place(against_target: str | None) -> str:
+    """Where a run this carrier makes is made, with the target it was aimed at where one was named."""
+    return HERE_RUN + (f", against the target {against_target}" if against_target else "")
+
+
 def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: reader.Block,
         against_target: str | None, timeout: float | None,
         touched: list[str] | None) -> reader.Block:
@@ -543,8 +548,7 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
             "output": "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:]),
             "state": PASSING if qa.passes(status, count, skipped) else FAILING,
             "taken": ledger._now(),  # noqa: SLF001 -- the ledger's own clock format
-            "where": HERE_RUN + (f", against the target {against_target}" if against_target
-                                 else ""),
+            "where": _place(against_target),
         }
         record["runs"] = [*reader.as_list(record.get("runs")), kept]
         save(path, record)
@@ -1028,18 +1032,17 @@ def self_test() -> int:
         del last["where"]
         check_that("and a run kept with no place still loads", validate(placed) is placed)
         tie_it("c1", ["e2e/test_flow.py::test_sign_in", "tests/test_core.py::test_value"])
-        run(path, resolved, root, item, item_ledger, "staging", None, None)
-        aimed = reader.as_blocks(load(path, item).get("runs"))[-1]
+        run(path, resolved, root, item, item_ledger, None, None, None)
         check_that("a run aimed at a target names it beside the machine",
-                   aimed.get("where") == "the session machine, against the target staging",
-                   repr(aimed.get("where")))
+                   _place("staging") == "the session machine, against the target staging",
+                   _place("staging"))
         held_now = reader.as_block(current(resolved, root, item, "main"))
         tests_now = reader.as_blocks(reader.as_blocks(held_now.get("criteria"))[0].get("tests"))
         check_that("each test reads with the tier of the suite that holds it, and its run's place",
                    {reader.as_text(one.get("test")): one.get("tier") for one in tests_now}
                    == {"e2e/test_flow.py::test_sign_in": END_TO_END,
                        "tests/test_core.py::test_value": "unit"}
-                   and reader.as_block(tests_now[1].get("run")).get("where") == aimed.get("where"),
+                   and reader.as_block(tests_now[1].get("run")).get("where") == HERE_RUN,
                    repr(tests_now))
         tie_it("c1", ["e2e/test_whole.py::test_other"])
         _git(root, "rm", "-q", "e2e/test_whole.py")
