@@ -770,6 +770,45 @@ no further round: a decline ends the pass with the claim and the tree kept, by �
 description states that, and carries no off-machine note, since nothing it starts searches. This
 section adds no setting, and a project stating nothing is held to it.
 
+### A question that can end the work is put alone, and before the rest
+
+**A question with an option after which the work is not done goes in a call of its own**, before
+any question that has a subject only if the work goes on. Such an option ends, releases, declines
+or leaves the work, or files nothing. Put beside a question about how to do the work, it has the
+person settle details their other answer discards.
+
+- **An answer that ends the work** ⇒ no question about that work is put.
+- **An answer that carries it on** ⇒ the remaining questions are put in the same pass. They may
+  share a call only where none depends on another's answer.
+
+Where a role puts its questions in the reply rather than through the question tool, the reply asks
+the ending one alone, in the same order.
+
+**It reaches every ask with such an option**, whichever kind
+[the section above](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)
+makes it: releasing or keeping a claim, a take-over, the finding of
+[§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s
+built check, [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s
+go on the approach, the filing role's duplicate, fit, built, contract and exemption asks, setup's
+offers to write or apply what it prepared, an offer to file a type baseline's burn-down, the gate's
+three outcomes, the go of a deploy, of its live data step or of a release, a question an agent or a
+leg hands back to the session, and any other stop whose options include not doing the work. ⛔ The
+rejection a design question carries is not such an option: it starts a further round and ends
+nothing, except on § 43's ask, whose decline does end the pass.
+
+The merge ask and the checks a person answers before it are outside this rule, since no answer to
+them ends the work: what may share a question there is
+[§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does)'s alone.
+
+**An ending question is declared in its `header`, which ends with `go?`**: `Claim: go?`,
+`Built: go?`. The mark stands at the end because a design question's stands at the start, so one
+`header` carries both, as § 43's `Design: go?` does, inside the tool's 12 characters.
+`scripts/named_work.py` refuses a call that puts a question so marked beside any other, naming it.
+⛔ It reads the mark and never the wording: an ending question put without the mark is admitted,
+since a false match would refuse a live question, so each role's text names the mark where it puts
+one. The enforcement suite reddens on a sentence of a shipped skill, reference, agent or script
+that joins an ending question to one depending on it. This section adds no setting.
+
 ### An artifact states what is true now
 
 **No artifact a role writes carries a record of the pass that wrote it unless the person running

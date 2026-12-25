@@ -51,6 +51,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import fnmatch
 import functools
@@ -4215,6 +4216,92 @@ def bundled_skill_lines() -> list[str]:
     for path in sorted([*plugin.glob("skills/**/*.md"), *plugin.glob("agents/*.md")]):
         found.extend(f"{path.relative_to(plugin)}: {sentence}"
                      for sentence in bundled_asks(path.read_text(encoding="utf-8")))
+    return found
+
+
+# § The loop → A question that can end the work is put alone, and before the rest (#876): a
+# sentence joining such a question to one that has a subject only if the work goes on.
+# ⚠️ A reading of prose, held by the self-test over the shipped text and never at run time.
+ENDING_WORDS = re.compile(
+    r"\bgo\?|\b(?:releas|keep|abandon)\w* (?:\w+ ){0,2}claim\b|\btak\w* (?:\w+ ){0,2}over\b|"
+    r"\bclaim (?:question|ask)\b|\btake-?over\b|\bbuilt (?:check|finding|step|question)\b|"
+    r"\b(?:the|a|its) go (?:of|on|for)\b|\bapproach (?:ask|go|question)\b|\bexempt\w*|"
+    r"\bgate'?s? (?:\w+ )?outcomes?\b|\boutcomes of the gate\b|\bburn-down\b|"
+    r"\bcontract (?:ask|question|to the person)\b|"
+    r"\b(?:fit|duplicate) (?:ask|gate|question|check)\b|\bend(?:s|ing)? the work\b",
+    re.IGNORECASE)
+DEPENDENT_WORDS = re.compile(
+    r"\bthe split\b|\bhow (?:to do )?the work\b|\bscope\b|\bdesign questions?\b|"
+    r"\b(?:other|remaining) (?:questions?|ones)\b|\brest of the questions\b", re.IGNORECASE)
+ENDING_JOIN = re.compile(
+    r"\b(?:same|one|single) (?:question|ask|prompt|call|confirmation)\b|question group|"
+    r"\btogether (?:with|in)\b|\balongside\b|\bbundl\w*", re.IGNORECASE)
+# ⛔ Only a sentence about asking is read, so an instruction to act is never one.
+ASKING_WORDS = re.compile(r"\b(?:ask|put|question|confirm|prompt)\w*", re.IGNORECASE)
+APART_WORDS = re.compile(r"\b(?:alone|on its own|of its own|by itself)\b", re.IGNORECASE)
+# A bullet whose question is named only as `the question` takes its subject from the file's title.
+UNNAMED_SUBJECT = re.compile(r"\bthe question\b", re.IGNORECASE)
+
+
+def bundled_endings(text: str) -> list[str]:
+    """Every sentence in `text` that joins a question that can end the work to one depending on it.
+
+    A joining phrase is cleared by a negation just before it, or by the ending question having
+    been put apart earlier in the sentence, unless that is itself negated.
+    """
+    def cleared(before: str) -> bool:
+        return bool(NEGATING_WORDS.search(before)) or any(
+            not NEGATING_WORDS.search(before[:apart.start()])
+            for apart in APART_WORDS.finditer(before))
+
+    titled = re.search(r"^# (.+)$", text, re.MULTILINE)
+    title = titled.group(1) if titled else ""
+    found: list[str] = []
+    paragraphs: list[str] = re.split(r"\n\s*\n|\n(?=\s*[-*] )", text)
+    for paragraph in paragraphs:
+        sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
+        for sentence in sentences:
+            subject = f"{sentence} {title}" if UNNAMED_SUBJECT.search(sentence) else sentence
+            if not (ENDING_WORDS.search(subject) and DEPENDENT_WORDS.search(sentence)
+                    and ASKING_WORDS.search(sentence)):
+                continue
+            if any(not cleared(sentence[:joined.start()])
+                   for joined in ENDING_JOIN.finditer(sentence)):
+                found.append(sentence)
+    return found
+
+
+def script_strings(source: str) -> list[str]:
+    """Every string a script carries, an f-string's fixed parts read as one."""
+    tree = ast.parse(source)
+    found: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            found.append("…".join(part.value for part in node.values
+                                  if isinstance(part, ast.Constant)
+                                  and isinstance(part.value, str)))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            found.append(node.value)
+    return found
+
+
+def bundled_ending_lines(plugin: Path | None = None) -> list[str]:
+    """`bundled_endings` over every skill, reference and agent, and every script's strings.
+
+    ⛔ This file alone is left out, by its exact path: its suite holds the planted sentences.
+    """
+    here = Path(__file__).resolve()
+    root = plugin if plugin is not None else here.parent.parent
+    found: list[str] = []
+    for path in sorted([*root.glob("skills/**/*.md"), *root.glob("agents/*.md")]):
+        found.extend(f"{path.relative_to(root)}: {sentence}"
+                     for sentence in bundled_endings(path.read_text(encoding="utf-8")))
+    for path in sorted(root.glob("scripts/**/*.py")):
+        if path.resolve() == here:
+            continue
+        for value in script_strings(path.read_text(encoding="utf-8")):
+            found.extend(f"{path.relative_to(root)}: {sentence}"
+                         for sentence in bundled_endings(value))
     return found
 
 
@@ -10484,6 +10571,51 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         shipped = bundled_skill_lines()
         check("the shipped skills and references carry no bundling sentence", not shipped,
               "; ".join(shipped)[:300])
+
+        out.append("")
+        out.append("Nothing shipped joins a question that can end the work to one depending on it:")
+        # The measured line (#876), under its file's own title, which is where its subject is named.
+        exempt_ask = (
+            "# File a work item: a unit the project exempts\n\n"
+            "- **`ask`** ⇒ the question goes into the same confirmation the split does, with the "
+            "class and its\n  kinds named. Not resolved by filing anyway.\n")
+        check("the exemption line as it shipped reddens", bool(bundled_endings(exempt_ask)),
+              repr(bundled_endings(exempt_ask)))
+        joining = (
+            "Put whether to release the claim and the scope in one call.",
+            "Ask the take-over together with the remaining questions.",
+            "The built finding goes in the same question as the design questions.",
+            "Ask the go on the approach alongside how the work is split, and the other questions.",
+            "Put the `Claim: go?` question and the design question in a single prompt.",
+            "Ask for the go of the deploy in the same call as the remaining questions.",
+            "Put the gate's three outcomes in one call with the design questions.",
+            "Put the contract to the person together with the remaining questions.",
+            "Offer to file the burn-down in the same question as the scope.",
+            "The claim question is not put alone: it goes in the same call as the design questions.",
+        )
+        for prose in joining:
+            check(f"the planted {prose[:44]!r} reddens", bool(bundled_endings(prose)))
+        for prose in (
+            "Put the claim question alone, then the design questions in one call.",
+            "The exemption is asked first, never in the same call as the split.",
+            "The built finding is not put in one question with the design questions.",
+            "The remaining questions may share one call where none depends on another.",
+            "Release the claim and read its scope in one call.",
+            "Take the claim and read the scope of the item at once.",
+        ):
+            check(f"the conforming {prose[:44]!r} stays green", not bundled_endings(prose),
+                  repr(bundled_endings(prose)))
+        with tempfile.TemporaryDirectory() as planted_at:
+            planted_plugin = Path(planted_at)
+            (planted_plugin / "scripts").mkdir()
+            (planted_plugin / "scripts" / "ask.py").write_text(
+                f"ASK = {joining[0]!r}\nSAID = f'{{ASK}} once'\n", encoding="utf-8")
+            carried = bundled_ending_lines(planted_plugin)
+            check("a script carrying such a sentence in a string reddens, named by its file",
+                  len(carried) == 1 and carried[0].startswith("scripts/ask.py: "), repr(carried))
+        joined_lines = bundled_ending_lines()
+        check("the shipped skills, references, agents and scripts carry no such sentence",
+              not joined_lines, "; ".join(joined_lines)[:300])
 
         out.append("")
         out.append("No skill folds a setup step into a person-answered check's question:")
