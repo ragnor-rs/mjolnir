@@ -645,6 +645,11 @@ this section names, an unanswered `human_verification` apart: that one it report
 offer. So a check left unput is caught before the ask is put rather than at the merge. A host that
 does not answer is no pass there either.
 
+**A `performance` check standing before `merged` holds every route above as these do**, on the
+comment [§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge)
+names. The procedure answers that check, and it is held here because a figure past its limit would
+otherwise be refused by a role's text alone.
+
 ### The newest run of a body-reading gate holds the merge beside the done checks
 
 **A workflow whose [§ 2](05-s2-code-host.md#2-code-host) `checks` triggers name a change's own

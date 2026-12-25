@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import functools
 import io
 import json
 import os
@@ -249,7 +250,7 @@ def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, st
     """The change's state, head, file count, the items it closes and its checks at its head."""
     code, out = host(["pr", "view", number, "--repo", slug, "--json",
                       "state,isDraft,headRefOid,changedFiles,statusCheckRollup,"
-                      "closingIssuesReferences"])
+                      "closingIssuesReferences,baseRefName"])
     if code != 0:
         return {}, _unanswered(out, "the host did not answer for the change", "the change")
     try:
@@ -323,8 +324,9 @@ def _expected(resolved: Reads) -> list[str]:
     return sorted(set(expected))
 
 
-def done_reading(resolved: Reads, change: reader.Block) -> Reading:
-    """Whether every `done:` check before `merged` is the gate, and the gate is green on the host.
+def done_reading(resolved: Reads, change: reader.Block,
+                 performance_why: Callable[[], str] | None = None) -> Reading:
+    """Whether the host answers every `done:` check before `merged`, and the gate is green there.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
     what the gate has read passing at the head, so a `done` with no `gate_green`
@@ -337,7 +339,8 @@ def done_reading(resolved: Reads, change: reader.Block) -> Reading:
         if name == MERGED:
             break
         before.append(name)
-    others = [name for name in before if name != GATE_GREEN]
+    others = [name for name in before if name != GATE_GREEN
+              and not (name == reader.PERFORMANCE_DONE and performance_why is not None)]
     persons = [name for name in others if any(
         entry.get("check") == name and entry.get("answered_by") == HUMAN for entry in checks)]
     if others:
@@ -376,6 +379,10 @@ def done_reading(resolved: Reads, change: reader.Block) -> Reading:
                     f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
                     f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
                 ) if part)}
+    if performance_why is not None:
+        why = performance_why()
+        if why:
+            return {"admits": False, "why": why}
     return {"admits": True, "checks": len(rollup)}
 
 
@@ -573,7 +580,8 @@ def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host:
     return tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
 
 
-def decide(resolved: Reads, change: str, held: ItemState, host: HostRun) -> reader.Block:
+def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
+           performance_why: Callable[[str], str] | None = None) -> reader.Block:
     """Every reading that applies, each one taken, and whether together they admit the change."""
     found = CHANGE.match(change.strip())
     if not found:
@@ -602,7 +610,10 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun) -> read
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
-        taken["done"] = done_reading(resolved, state)
+        base = reader.as_text(state.get("baseRefName"))
+        taken["done"] = done_reading(
+            resolved, state,
+            None if performance_why is None else functools.partial(performance_why, base))
         taken["threads"] = threads_reading(slug, number, host)
     taken.update(without)
     fell_back = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
@@ -875,6 +886,18 @@ def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
     return ItemState(answer, bundle, tree_head, store, repository, tied=tied)
 
 
+def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
+    import ledger  # noqa: PLC0415
+    import performance  # noqa: PLC0415
+
+    try:
+        return performance.policy_reading(resolved, root, f"origin/{base}",
+                                          performance._through_the_port(skills_root))
+    except (performance.PerformanceError, reader.ConfigError, ledger.LedgerError,
+            ledger.Unreadable) as error:
+        return f"the performance targets are unread: {error}"
+
+
 def main(argv: list[str], host: HostRun = run_host) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -913,7 +936,9 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
     root = os.path.abspath(_arg(args, "root") or ".")
     try:
         held = _item_state(resolved, root, _arg(args, "item") or "")
-        decision = decide(resolved, _arg(args, "change") or "", held, host)
+        decision = decide(resolved, _arg(args, "change") or "", held, host,
+                          functools.partial(_measured, resolved, root,
+                                            _arg(args, "skills_root") or "."))
     except Unreadable as error:
         _print({"mode": AUTO, "admits": False, "unread": str(error),
                 "detail": f"nothing was written, so the merge is asked ({CITATION})."})
@@ -1058,11 +1083,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def decided(config: _Settings | None = None, host: HostRun | None = None,
                     answer: reader.Block | None = None, bundle: reader.Block | None = None,
                     tree_head: str = HEAD, tied: reader.Block | None = None,
-                    ties_unread: str = "", no_ledger: str = "") -> reader.Block:
+                    ties_unread: str = "", no_ledger: str = "",
+                    performance_why: Callable[[str], str] | None = None) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger), host or _a_host())
+                tied, ties_unread, no_ledger), host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -1237,6 +1263,33 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("`**/` matches no directory and `*` stays within one",
                    bool(glob("**/a.md").fullmatch("a.md")) and not glob("*.md").fullmatch(
                        "docs/a.md") and bool(glob("docs/**").fullmatch("docs/x/y.md")))
+
+        with_figures = _a_config(done=[{"check": GATE_GREEN},
+                                       {"check": reader.PERFORMANCE_DONE}, {"check": MERGED}])
+        unasked = decided(config=with_figures)
+        check_that("a performance check nothing read the host for falls back to the ask",
+                   unasked.get("admits") is False
+                   and reader.PERFORMANCE_DONE in why(unasked, "done"), why(unasked, "done"))
+        based: list[str] = []
+
+        def figures_say(said: str) -> reader.Block:
+            def answer(base: str) -> str:
+                based.append(base)
+                return said
+            return decided(config=with_figures, host=_a_host(state={"baseRefName": "a-base"}),
+                           performance_why=answer)
+
+        missed = figures_say("a target is missed")
+        check_that("a performance reading that does not clear falls back, with its reason",
+                   missed.get("admits") is False and why(missed, "done") == "a target is missed",
+                   str(missed))
+        without = decided(host=_a_host(state={"baseRefName": "a-base"}),
+                          performance_why=lambda base: "the check was taken away")
+        check_that("⛔ and it is asked where the change's own `done` carries no such check",
+                   without.get("admits") is False
+                   and why(without, "done") == "the check was taken away", str(without))
+        check_that("one that clears is admitted, read against the change's own base",
+                   figures_say("").get("admits") is True and set(based) == {"a-base"}, str(based))
 
         # Acceptance 1: a stale bundle, read through § 48's own reader.
         criterion_text = "the criterion"

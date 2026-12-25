@@ -190,6 +190,9 @@ readiness:
 # hand over a type-this/expect-that script and never produce the answer itself.
 done:
   - { check: gate_green, answered_by: procedure, stop: "The host's runs are not green for this commit." }
+  # Reads the targets `performance` states below, at the change's own commit (§ 60).
+  - { check: performance, answered_by: procedure,
+      stop: "A performance target is missed, unread, or not yet measured for this commit." }
   - { check: human_verification, answered_by: human,
       stop: "Drive the change in the running application and report what you saw." }
   - { check: merged, answered_by: procedure, stop: "The change has not landed." }
@@ -678,6 +681,21 @@ try_it:
   # § 53's absent case: no not-live target is named, so nothing is stood up for
   # `human_verification`, and the merge offer carries the facts `try_it.py decide` prints.
   target: none
+
+# § 60. The figures a change is held to, each limit this project's own. The first is shown in the
+# merge ask where it is missed; the second holds the merge until it is met.
+performance:
+  targets:
+    - name: "time to the first screen"
+      command: "<the command that prints first_screen_ms and its value>"
+      figure: first_screen_ms
+      max: 2000
+    - name: "size of the shipped bundle"
+      command: "<the command that prints bundle_kb and its value>"
+      figure: bundle_kb
+      max: 900
+      paths: ["src/**"]
+      on_miss: block
 
 # § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
 type_check:

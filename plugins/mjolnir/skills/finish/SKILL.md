@@ -232,6 +232,8 @@ not a gap: completion is then the merge and step 6's verdict, said in the reply.
 check, and no earlier step of this pass read it or the window was compacted since.
 ⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check
 and step 6 did not read it, or the window was compacted since.
+⛔ Read [`references/performance.md`](references/performance.md) when it carries a `performance` check,
+or the change touches the project's configuration file.
 ⛔ Read [`references/no-host-runs.md`](references/no-host-runs.md) when the host runs nothing
 (`checks: []`).
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a
@@ -291,8 +293,8 @@ when this pass reaches the merge, before the sixth below.
    ```
 
    It reads the change on the host too, and withdraws on every done check a person answers
-   before `merged` that has no passing answer at the head, and on a configured try-it target's run
-   missing there, by
+   before `merged` that has no passing answer at the head, on a `performance` check there that no
+   clear measuring comment answers, and on a configured try-it target's run missing there, by
    [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
    `human_verification` with no answer there withdraws nothing: `offer: true` says that the merge
    is asked as the offer carrying it, by [`references/merge-ask.md`](references/merge-ask.md).
