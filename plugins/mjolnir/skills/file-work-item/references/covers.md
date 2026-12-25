@@ -28,7 +28,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/covers.py" check --file <the reading> \
 | 0 | keeps the reading for section 5, and its `table` for the reply |
 | 1 | fixes what `refused` names, and runs it again |
 | 2 | a stop, reported as printed |
-| 5 | puts each question under `open`, as below |
+| 5 | puts each question it leaves open, as below |
 
 **On exit 5**, put the question of each open entry through the question tool exactly as printed, one
 to a call, then run `check` again: it reads the answer from the session's own record. An entry
