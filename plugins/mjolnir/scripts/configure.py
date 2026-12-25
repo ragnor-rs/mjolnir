@@ -8289,11 +8289,11 @@ def self_test() -> int:
                           search_root=search_dir, sibling=alike_name)
     listed = [config.as_block(one).get("check")
               for one in config.as_list(held_to_one["proposal"].get("done"))]
-    placed = [config.as_block(one).get("check") for one in _with_performance_done(
+    done_order = [config.as_text(config.as_block(one).get("check")) for one in _with_performance_done(
         [{"check": "gate_green"}, {"check": "merged"}], True)]
     check("a stated target brings the done check that reads it, before the merge",
-          config.PERFORMANCE_DONE in listed and placed == ["gate_green", "performance", "merged"],
-          f"done {listed!r}, placed {placed!r}")
+          config.PERFORMANCE_DONE in listed and done_order == ["gate_green", "performance", "merged"],
+          f"done {listed!r}, placed {done_order!r}")
     check("⛔ a sibling's targets and the check reading them are never carried over",
           _with_performance_done(held_to_one["proposal"].get("done"), False)
           == [one for one in config.as_list(held_to_one["proposal"].get("done"))
