@@ -1255,11 +1255,13 @@ def _spawn(session: Path, stem: str, agent: str | None, *records: reader.Block |
     directory = session.with_suffix("") / "subagents" / under
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"agent-{stem}.jsonl"
+    side_chain: reader.Block = {"isSidechain": True}
     path.write_text("".join(
-        (one if isinstance(one, str) else json.dumps({"isSidechain": True, **one})) + "\n"
+        (one if isinstance(one, str) else json.dumps(side_chain | one)) + "\n"
         for one in records), encoding="utf-8")
     if agent is not None:
-        path.with_suffix(".meta.json").write_text(json.dumps({"agentType": agent}), "utf-8")
+        meta: reader.Block = {"agentType": agent}
+        path.with_suffix(".meta.json").write_text(json.dumps(meta), "utf-8")
     return path
 
 

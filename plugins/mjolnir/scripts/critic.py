@@ -517,6 +517,12 @@ def _counts(documents: list[reader.Block]) -> reader.Block:
     }
 
 
+def _when_read(reading: tuple[str, str, reader.Block]) -> tuple[str, str]:
+    """A reading's place among its tree's: when it was handed back, then its agent."""
+    at, agent, _document = reading
+    return at, agent
+
+
 def figures(directory: str, since: datetime.datetime, until: datetime.datetime) -> reader.Block:
     """The diff readings kept from `since` up to `until`, counted by the tree each was read in.
 
@@ -550,7 +556,7 @@ def figures(directory: str, since: datetime.datetime, until: datetime.datetime) 
             held.setdefault(tree, []).append((at.isoformat(), agent, document))
     by_tree: reader.Block = {}
     for tree, readings in sorted(held.items()):
-        ordered = sorted(readings, key=lambda one: one[:2])
+        ordered = sorted(readings, key=_when_read)
         by_tree[tree] = _counts([document for _at, _agent, document in ordered])
     rows = [reader.as_block(row) for row in by_tree.values()]
     total: reader.Block = {
@@ -746,7 +752,8 @@ def _figure_cases(where: str) -> int:
                 got["reproduced_first"], got["unread"]) == (3, 5, 4, 4, 3, []), str(got))
     check_that("⛔ no finding's text is printed", "zq" not in json.dumps(got))
     edited_path = keep("edited", "2-two", 4, "c", 1)
-    held = reader.as_block(reader.as_value(json.loads(Path(edited_path).read_text("utf-8"))))
+    kept: object = json.loads(Path(edited_path).read_text("utf-8"))
+    held = reader.as_block(reader.as_value(kept))
     _findings(held)[0]["claim"] = "reworded"
     _write(edited_path, held)
     after = figures(directory, since, until)
