@@ -1,0 +1,47 @@
+# Implement: a correction to the item's own text, design stage
+
+What is corrected and what is asked is
+[`§ The loop`](../../../config/schema/03-the-loop.md#what-an-acceptance-condition-is-written-as)'s, and
+the record is
+[`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text)'s.
+Both are cited here and not restated. In order:
+
+1. **Read the record**: `ask` lists each correction waiting on the person, `write` each that may be
+   written.
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" corrections --item <the item> --root <work-root>
+   ```
+
+   A correction the planner reported and the record lacks is recorded first, with
+   `research.py correction`, in the form `research.py form` prints.
+2. **Put each one under `ask` to the person** through the harness's question tool, as a design
+   question: the old text, the proposed text and the evidence, with the options to write the
+   proposal, to leave the item as it is, and last the one that rejects the proposals. Record what
+   they answered, in their words and under their name:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" answer-correction --item <the item> --id <its id> \
+     --as proposed|own|declined --given "<their words>" --by "<who answered>" [--text "<their own text>"] --root <work-root>
+   ```
+
+   ⛔ Where no person can be reached, stop here and name the correction. Never record an answer
+   nobody gave.
+3. **Write them onto the item**:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write-corrections --item <the item> --root <work-root>
+   ```
+
+   - **Exit 0** ⇒ none is open.
+   - **Exit 1** ⇒ one still waits on the person, listed under `ask`, or the write was refused with
+     the reason printed.
+   - **Exit 3** ⇒ somebody edited the item since. Nothing was written. Put the printed `body`
+     through the ingestion step and read it, then run the command again with `--read <the digest>`.
+     A correction whose old text is gone from it is recorded again against the new text.
+4. **Then the plan.** Where every correction was a fact, keep the draft the planner named with
+   `research.py write --kind implementation`. Where one was asked about, dispatch a fresh planner
+   whose brief carries the answers and the condition as the item now states it.
+
+The reply names each correction, the old text and the new one, who answered where one was asked,
+and whether it was written onto the item, added as a dated section or left as a comment.

@@ -83,7 +83,9 @@ refused every call it could not attribute would have to be turned off to work.
 
 The planner writes the item's documents, so the same hook admits for it, beside the researcher's
 reads, the commands whose writes land in § 11's record store or § 59's note and nowhere else:
-`research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
+`research.py write`, `draft` and `correction`, `practices.py keep` and `questions`, and
+`built.py check`. It may read the record of corrections and may neither answer one nor write one
+onto the item, which are the session's.
 `practices.py record` is not one, since the project's record is in the tree. It also admits
 `boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
 is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form only:
@@ -152,11 +154,12 @@ reboot removes it.
 |---|---|---|
 | the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom. In the role's own window it is `mode: none` with no worker, and binds the documents to the tree the research reads | it does not hold to the format, runs a slice twice, runs more code readers than the cap, names no worker where workers run, or names one where none does |
 | the research | after every worker has answered: what each found, and what each could not establish. In the role's own window, what the role read and what it could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
-| the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none |
+| the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none; or [a correction to the item's own text](#a-correction-to-the-items-own-text) is open |
 
 Keeping a new plan starts a new pass and removes the research and implementation plan of the
 last one, since they answered another plan. It never removes the rejected-set record
-[below](#a-deeper-round-after-every-proposal-is-rejected), which the new pass is steered by. Where the project asks for the person's go
+[below](#a-deeper-round-after-every-proposal-is-rejected) or the record of corrections, which the
+new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -193,6 +196,40 @@ plan is built on its answer. The approach go is the one ask after it, since its 
 plan.
 
 The order adds no question: each step asks only what its own section already asks.
+
+### A correction to the item's own text
+
+What the research finds wrong in the item itself is kept in a record beside the three documents,
+and the item is corrected from that record. What is corrected, and what the person is asked first,
+is [§ The loop](03-the-loop.md#what-an-acceptance-condition-is-written-as)'s rule.
+
+| step | whose it is | command |
+|---|---|---|
+| each correction recorded: the old text, the new text, where the evidence was read, and whether it changes a fact, the outcome or a criterion | the planner, once the research is kept | `research.py correction` |
+| each one that needs an answer put to the person as a design question, showing the old text, the proposed text and the evidence, and the answer recorded in their words | the session | `research.py answer-correction` |
+| every correction that may be written, written onto the item | the session | `research.py write-corrections` |
+
+- **Whether a correction needs an answer is read off the text.** One that changes what the outcome
+  or the acceptance section says needs one, whatever the planner called it, a path inside a
+  criterion included. So does one the planner marked as changing either. The headings are
+  [§ 4.4](07-s4-work-item-facets.md#44-template)'s where the project maps them and the planner's
+  report names them otherwise; where an item has no such section, every correction to it is asked
+  about.
+- **A correction is refused** with no evidence, where its old text does not stand in the item
+  exactly once, and where the result loses a heading, empties a section or states fewer criteria.
+  ⛔ An answer does not lift the last: this route rewrites a criterion and drops none.
+- ⛔ **The implementation plan is refused, and the kept documents do not hold, while a correction is
+  open** — neither written nor declined by the person — or while a planner's kept report names one
+  the record lacks.
+- **How the plan then comes to be kept.** Where every correction is a fact, the planner leaves its
+  implementation plan as a draft written against the corrected text, and the session writes the
+  corrections and keeps the draft. Where one needs an answer there is no draft: the session asks,
+  records, writes, and dispatches a fresh planner.
+- **The write is [§ 3](06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read)'s
+  `write_body`.** A text that changed since the corrections were reported is printed and nothing is
+  written: the session reads it and runs the command again with the digest it printed. Under
+  `tracker.duplicate: append` the existing text stays as it was and the corrections go in one dated
+  section, their source in a comment. A tracker that writes no body takes them as one comment.
 
 ### A deeper round, after every proposal is rejected
 

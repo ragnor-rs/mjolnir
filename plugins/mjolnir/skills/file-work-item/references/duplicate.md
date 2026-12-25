@@ -7,5 +7,15 @@ states:
 - **`rewrite`**: the body is rewritten to what the work now is.
 - **`append`**: [`duplicate-append.md`](duplicate-append.md).
 
+Either body is written through the port's `write_body`, with the body as read beside it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/port.py" --invoke write_body --argument <the item> \
+  --argument "<the body to write>" --argument "<the body as read>"
+```
+
+An answer `refused` because the body changed is read again and composed again, never sent over it.
+Where the operation is absent, the new material goes in the comment below.
+
 Under either mode the source is cited in a comment, or in the run report where the tracker has no
 comments.
