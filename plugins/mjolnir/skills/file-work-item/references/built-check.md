@@ -19,7 +19,9 @@ the request and over every **closed** candidate 2c tiered above Low.
   which says which bullets take it. ⛔ The reply names every bullet the answer lists under
   `unread`, with where it will be read where it has a place, whatever this role does next.
 - **What comes back decides what this role does**: proceed with the finding in the reply, stop and
-  put it to the person, or **ask, with the two offers it names**, which is the closed candidate
+  put it to the person, alone and with the header "Built: go?" by
+  [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+  or **ask, with the two offers it names**, which is the closed candidate
   whose work is absent or only partly built. § 3's duplicate outcome would send the request to that
   item. Reopening it keeps its history, and filing anew starts clean. Which one is the person's
   choice.
