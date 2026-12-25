@@ -68,6 +68,7 @@ from adapters.trello import (  # noqa: E402
     set_field,
     set_labels,
     set_state,
+    write_body,
 )
 
 # What the suite puts in the shell so a call can be made at all, and ⛔ what no
@@ -1671,7 +1672,8 @@ def self_test() -> int:
     for label, call in (
         ("create_item", lambda: create_item("a title", planted)),
         ("comment", lambda: comment(1, planted)),
-        ("set_field", lambda: set_field(1, "desc", planted)),
+        ("set_field", lambda: set_field(1, "name", planted)),
+        ("write_body", lambda: write_body(1, planted, "what card 1 is")),
         ("checklist_write", lambda: checklist_write(1, planted)),
     ):
         guarded = host()
@@ -1681,6 +1683,53 @@ def self_test() -> int:
             reported == "tracker.policy.forbid_on_item" and not guarded.writes(),
             f"reported {reported!r} after {guarded.calls}",
         )
+    def describing(held: str, stores: str | None = None) -> _Host:
+        card = _card(1, "a first card")
+        card["desc"] = held
+
+        def update(_path: str, params: Params) -> Reply:
+            card["desc"] = str(params["desc"]) if stores is None else stores
+            return {"id": "card-1"}
+
+        return host({"cards": [card], "update": update})
+
+    def replacing(on: _Host, before: str, new: str = "a new body") -> str:
+        answer = with_host(on, lambda: write_body(1, new, before))
+        said = got(answer, "<raised>")
+        return str(got(answer, "body")) if said is None else str(said).split(":", 1)[0]
+
+    edited = describing("what it says\r\n")
+    check("`write_body` replaces the description that was read, and reads it back",
+          replacing(edited, "what it says") == "a new body" and edited.writes() == ["update"],
+          f"called {edited.calls}")
+    moved_on = describing("what somebody wrote since")
+    check("⛔ a description edited since it was read is refused, with no write call",
+          replacing(moved_on, "what it says") == "ChangedSince" and not moved_on.writes(),
+          f"called {moved_on.calls}")
+    equal = describing("a new body")
+    check("a description already equal to the new one is written nowhere",
+          replacing(equal, "what it says") == "a new body" and not equal.writes(),
+          f"called {equal.calls}")
+    dropping = describing("what it says", stores="what it says")
+    check("a write the host does not show on the read-back is a failed call",
+          replacing(dropping, "what it says") == "HostUnavailable" and bool(dropping.writes()),
+          f"called {dropping.calls}")
+    long_one = describing("what it says")
+    check("a body over the card's own limit is refused before any call",
+          replacing(long_one, "what it says", "x" * (under_test.BODY_LIMIT + 1)) == "ConfigError"
+          and not long_one.calls, f"called {long_one.calls}")
+    carried_over = describing(planted)
+    check("a barred line the card already carries does not refuse the write that keeps it",
+          replacing(carried_over, planted, f"{planted}\nand a line")
+          == f"{planted}\nand a line", f"called {carried_over.calls}")
+    asked_for = under_test._built("PUT", "/cards/card-1", {"desc": "a new body", "key": A_KEY})
+    check("⛔ a description travels in the request's body, never in its address",
+          asked_for.data == b'{"desc": "a new body"}' and "desc" not in asked_for.full_url
+          and A_KEY in asked_for.full_url, f"built {asked_for.full_url!r} with {asked_for.data!r}")
+    in_query = under_test._built("PUT", "/cards/card-1", {"name": "a title", "key": A_KEY})
+    check("and every other value stays in the query",
+          in_query.data is None and "name=a+title" in in_query.full_url, f"built {in_query.full_url!r}")
+
     # The last acceptance item, as far as a suite can answer it: a pass over
     # every write, inspecting the parameters that reach the card.
     # ⚠️ The filed card is in the index this fixture answers with, because the
@@ -1699,7 +1748,7 @@ def self_test() -> int:
     with_host(sweeping, lambda: (
         create_item("a clean title", STAYS_GREEN, ["alpha"]),
         set_state(1, status=second),
-        set_field(1, "desc", STAYS_GREEN),
+        set_field(1, "name", STAYS_GREEN),
         comment(1, STAYS_GREEN),
         set_labels(1, ["alpha"]),
         assign(1),
@@ -1750,7 +1799,6 @@ def self_test() -> int:
             os.environ.pop(variable, None)
         else:
             os.environ[variable] = was_value
-
 
 
     if failures:
