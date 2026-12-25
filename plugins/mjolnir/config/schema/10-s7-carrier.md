@@ -72,10 +72,11 @@ an item and never author it.
   published, the tree cut under `tree_dir`, the assignee written and the status advanced. Neither
   `carriers.implement` nor a pipeline is entered, and the starting pass writes nothing into the
   tree. Its reply ends on the person's working brief, which `claim.py brief` prints: the tree's
-  path, the branch and the branch it was cut from, the upstream as read, the build and check
-  commands the project configures as configured (or that it configures none), how to commit and
-  how to push to the claim branch — the first push naming the remote branch — and that the
-  finishing role is entered on the tree when the person is done, and what it then does.
+  path, the branch and the branch it was cut from, the upstream as read or that it went unread and
+  why, the build and check commands the project configures as configured (or that it configures
+  none), how to commit and how to push to the claim branch — the first push naming the remote
+  branch — and that the finishing role is entered on the tree when the person is done, and what it
+  then does.
 - **The claim, read later.** A claim with no commit of its own reads `orphaned-candidate` or
   `provisional` by § 10's table. On such an item the load and the sweep report it as **the
   person's** instead, and neither offers it to a session to resume or release. Once the person

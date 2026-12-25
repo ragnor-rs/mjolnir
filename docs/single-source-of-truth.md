@@ -1109,6 +1109,7 @@ with no remote claims locally and says so.
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
 | 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
 | 20 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
+| 21 | A claim taken with a **relative tree** from outside the code root records its holder — planted by reading the path against the process's directory; a holder that could not be recorded, and a cut that failed after it made the tree, give back the ref, the tree and the branch, name the reason found and name what still stands; a brief says an upstream it could not read is unread, never that there is none | one clone of a bare repository, the command run from a directory outside it | computed |
 
 Check 0 is run once per arm. Two sessions claiming one item push the **same** integration tip, so
 git declines to send the push at all — exit zero, no update attempted, the lease requiring the ref
@@ -1356,9 +1357,9 @@ covers the budget **plus** what one tree is allowed to cost.
 
 ## The rules loaded rather than checked
 
-`plugins/mjolnir/scripts/load_the_rules.py`, on two `SessionStart` hooks, one for the rules live
-everywhere and one for the tree rule, and on a `PostToolUse` hook matched on the tool that enters a
-tree. It reads a table out of the
+`plugins/mjolnir/scripts/load_the_rules.py`, on three `SessionStart` hooks, one for the rules on how
+a session replies and reads, one for where a stated preference is kept and one for the tree rule,
+and on a `PostToolUse` hook matched on the tool that enters a tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -1370,6 +1371,8 @@ how a citation of the surface is read,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
 how independent reads are issued,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request),
+where a preference the person states is kept,
+[schema § 59](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
@@ -1403,7 +1406,7 @@ register table and none of the rules after it, while the self-test, asserting wh
 prints, was green. So the opening event registers the script once per scope, and the run asserts
 that each registered call is under the limit with a long tree path in it, that each prints its own
 scope's rules from the command line on, that the scopes together carry each rule once, and that a
-carrier missing either registration is red. The limit asserts delivery and is no size budget: a
+carrier missing any registration is red. The limit asserts delivery and is no size budget: a
 scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
@@ -4618,6 +4621,39 @@ reported as one red where the truth is one red and a dozen unrun.
   move is. The status itself is `orderer`'s, and no run here can establish that somebody looked —
   the same limit the merge guard's own record carries one role over.
 
+## What a run did, read from its log
+
+`plugins/mjolnir/scripts/run_log.py --self-test`, mirrored by the `Run log` run that
+[`.claude/mjolnir.yaml`](../.claude/mjolnir.yaml) states and
+[`.github/workflows/run-log.yml`](../.github/workflows/run-log.yml) defines. The rule it serves is
+in
+[`schema.md § 11 → The store, and when an in-tree store is safe`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
+The suite is `_run_log_suite.py` beside it. It plants hooks, scripts and repositories of its own and
+runs them as the harness does. It holds:
+
+- a failure, a refusal, a slow step and a killed call to being found in the timeline;
+- two sessions on one item to one timeline, and two items at once to two;
+- a marker planted in a prompt, a command, its output, a path and an error to being in no byte of
+  the store and no printed line;
+- a call's output, error stream and exit to what they are with no log, where the log is unwritable
+  or damaged, and to the same answer within the stated wait where it is locked;
+- each record or file lost to being named;
+- every shipped script, each harness event the log is taken from and every shipped agent to leaving
+  a record. A script that does not end in `run_log.run` reddens it, and so does an agent whose
+  stated name is not its file's.
+
+### What this check deliberately does not hold
+
+- **Whether a refusal was right.** The log says which rule refused, and never whether it should
+  have.
+- **A call that ends while its imports load.** The wrapper runs after them, so a script that cannot
+  load its configuration reader leaves nothing.
+- **A call with no session**, a person's own shell among them, and a call in another clone or on
+  another machine.
+- **A permission prompt's wait.** It is inside no call the log sees, so it reads as a silence.
+- **Where a skill ends.** The harness states no such event, so the timeline infers it and says so.
+- **What the harness really sends.** The payloads are planted in the form its hook reference gives.
+
 ## What a project's sessions spent, read as numbers
 
 `plugins/mjolnir/scripts/session_figures.py --self-test`, mirrored by the `Session figures` run that
@@ -4628,6 +4664,8 @@ rule it serves is
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+A subagent's transcript is held to its own count, by the type the harness wrote beside it and the
+model, and a request a fork copied from its session is counted once.
 It also holds which shell commands count as reading, for the share of lone consecutive reads: a
 command is one only where every part of it is in a list of what reads, and a redirection into a file
 ends it.
@@ -4645,8 +4683,10 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a lone read could have been joined.** The figure counts single reads straight after
   another, and a transcript does not say which of them needed the answer before it, so it is an
   upper bound.
-- **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
-  another machine or one whose transcript the harness has deleted.
+- **What was spent where no transcript is.** A session on another machine, or one whose transcript
+  the harness has deleted, is in no figure, and neither are its subagents.
+- **What an issue cost.** Subagents are counted by type and model over a range. The issues landed in
+  it are counted at the tracker, by whoever divides the one by the other.
 
 ## Strict typing
 
