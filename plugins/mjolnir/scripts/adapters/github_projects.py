@@ -340,8 +340,6 @@ def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
     return done.returncode, done.stdout, done.stderr
 
 
-
-
 # The two seams. ⛔ Named, rather than left as calls this module makes directly:
 # what earns a test here is a parse, an ordering or a guard over the host's
 # answers, and every one of those is unreachable from a suite that cannot answer
@@ -1242,7 +1240,6 @@ def _page(owner: str, number: int, cursor: Value, *, bodies: bool = False) -> Va
     return _at(owned, "projectV2", "items")
 
 
-
 def _label_exists(repo: str, label: str) -> bool:
     """Whether the repository has this label, asked for by name.
 
@@ -1522,6 +1519,17 @@ def close_item(number: int | str) -> Block:
     return read_item(number)
 
 
+def write_body(number: int | str, body: str, before: str) -> Block:
+    item = read_item(number)
+    if port.same_body(item.get("body"), body):
+        return item
+    port.hold_as_read(item["number"], item.get("body"), before)
+    _gh(["issue", "edit", str(item["number"]), "--repo", _repo(), "--body", body], parse=False)
+    written = read_item(_item_number_of(item))
+    port.hold_as_written(item["number"], written.get("body"), body)
+    return written
+
+
 def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
@@ -1684,7 +1692,6 @@ def read_blockers(number: object) -> Block:
         "number": item["number"],
         "blockers": _listed(relation.blockers_of(_gh(["api", "--paginate", path]), path)),
     }
-
 
 
 def link_for_close(number: int | str) -> str:
@@ -1856,7 +1863,6 @@ def read_closing_list(change: int | str, *landing: str) -> Block:
     return closing_reading.closing_list(
         repo, addressed, _get(answer, "repository"), landing
     )
-
 
 
 MILESTONES_QUERY = """
@@ -2261,6 +2267,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "set_state": set_state,
     "close_item": close_item,
     "set_field": set_field,
+    "write_body": write_body,
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,
@@ -2352,7 +2359,6 @@ def self_test() -> int:
         if isinstance(outcome, int):
             return outcome
     return 1
-
 
 
 def main(argv: list[str]) -> int:

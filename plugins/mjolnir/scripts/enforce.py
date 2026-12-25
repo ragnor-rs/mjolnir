@@ -7619,6 +7619,10 @@ class _OneReadMissing:
                        timeout: float | None = None) -> str | None:
         return self._real.remote_ref_sha(root, remote, branch, timeout)
 
+    def change_in(self, root: str, remote: str,
+                  timeout: float | None = None) -> tuple[str, str, list[str], str | None]:
+        return self._real.change_in(root, remote, timeout)
+
     def git(self, root: str, *args: str, check: bool = True,
             timeout: float | None = None) -> GitResult:
         if args and args[0] == self._which:

@@ -326,7 +326,8 @@ def _count_pass(directory: str, branch: str, failed: bool) -> None:
 
 def _environment() -> dict[str, str]:
     return {name: value for name, value in os.environ.items()
-            if name not in GIT_LOCATION + SESSION_NAMES and not name.startswith(SESSION_PREFIX)}
+            if name not in GIT_LOCATION and name not in SESSION_NAMES
+            and not name.startswith(SESSION_PREFIX)}
 
 
 def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:

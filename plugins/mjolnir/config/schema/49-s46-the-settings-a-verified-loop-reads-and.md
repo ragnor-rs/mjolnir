@@ -19,7 +19,7 @@ orchestration:
   width: 1                                # default
 merge:
   mode: ask | auto_when_proven | person_on_host   # default: ask
-  tiers:                                  # required_when: merge.mode = auto_when_proven
+  tiers:                                  # optional: absent, no path or size limit narrows it
     - name: "<the name a record carries>"
       paths: ["<a glob every path the change touches matches>"]
       max_changed_lines: <lines added plus lines deleted, across the change>
@@ -53,7 +53,7 @@ project stating a marked value is not configured for anything by stating it.
 | `orchestration.attempts` | **read**: `1`, the implementing leg runs once, in the claim tree, exactly as [§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#50-an-items-legs-run-as-one-pipeline-and-the-session-that-owns-it) states without it | a whole number of two or more: a pipeline runs that many implementations of the item side by side, each in a tree cut from the same base, graded by the criteria ledger's checks, by [§ 50 → Several attempts](53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them) |
 | `orchestration.milestone` | **read**: `none`, items are started one at a time, from the ordering ([§ 12](15-s12-ordering.md#12-ordering)) | `workflow`: a grouping's items are run as a set, as a chain of workflows from the optional second plugin, split at every ask, by [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | `orchestration.width` | **read**: `1`, a run over a grouping runs one item pipeline at a time | a whole number of two or more: the item pipelines one link of [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set)'s chain runs side by side, and never more |
-| `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](03-the-loop.md#the-merge-ask-is-the-default) | `auto_when_proven` admits a change inside one of `merge.tiers` without the ask, where everything [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes. `person_on_host` leaves the merge to the person on the code host's own interface: the finishing role waits for it, the guard refuses every merge a session attempts, and the host's report of the merge releases the tree and fast-forwards the shared checkout, by [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host) |
+| `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](03-the-loop.md#the-merge-ask-is-the-default) | `auto_when_proven` admits a proven change without the ask, inside one of `merge.tiers` where the project states them, and where everything [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes. `person_on_host` leaves the merge to the person on the code host's own interface: the finishing role waits for it, the guard refuses every merge a session attempts, and the host's report of the merge releases the tree and fast-forwards the shared checkout, by [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host) |
 
 **The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`, `qa_passes`,
 `goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
@@ -81,10 +81,11 @@ exit status, and the figure is what it prints.
 
 `goal.metric`, `contract.grouping` and `merge.tiers` carry no mark because they have no default to
 resolve to. Each is read only under its arm — `goal.source: metric`, `contract.scope: grouping`,
-`merge.mode: auto_when_proven`. The reader holds each to being written where its arm is stated,
-holds `merge.tiers` to the shape § 49 states, and holds `contract.grouping` to naming a grouping
+`merge.mode: auto_when_proven`. The reader holds the first two to being written where their arm is
+stated, and holds `contract.grouping` to naming a grouping
 [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into) carries: one of the collection's names,
-or `grouping` for the single form, which is the name the reader gives it.
+or `grouping` for the single form, which is the name the reader gives it. `merge.tiers` may be left
+out, and one that is written is held to the shape § 49 states.
 
 These keys belong to no facet of [§ 4](07-s4-work-item-facets.md#4-work-item-facets) and to no leg of [§ The loop](03-the-loop.md#the-loop):
 no `carriers` entry answers for them. Which role reads each one is that role's own file, and while a

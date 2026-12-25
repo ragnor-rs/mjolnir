@@ -78,6 +78,7 @@ from adapters.jira import (  # noqa: E402
     set_field,
     set_labels,
     set_state,
+    write_body,
 )
 
 # What the suite puts in the shell so a call can be made at all, and ⛔ what no
@@ -1996,17 +1997,66 @@ def self_test() -> int:
         f"sent {plain.sent_for('create')!r} after {plain.calls}",
     )
 
+    def describing(document: config.Value) -> _Host:
+        on = host()
+        config.as_block(on.issues[key(1)]["fields"])["description"] = document
+        return on
+
+    def replacing(on: _Host, before: str, item: str = "", new: str = "a new body") -> str:
+        answer = with_host(on, lambda: write_body(item or key(1), new, before))
+        said = got(answer, "<raised>")
+        return str(got(answer, "body")) if said is None else str(said).split(":", 1)[0]
+
     bodied = host()
-    with_host(bodied, lambda: set_field(key(1), "Description", A_BODY))
+    came = replacing(bodied, A_BODY.replace("\n", "\r\n"))
     check(
-        "the body field is written as a document, which is what makes a rewrite possible",
-        isinstance(_block(body_of(bodied, "update").get("fields")).get("description"), dict),
-        f"sent {bodied.sent_for('update')!r}",
+        "`write_body` replaces the description that was read, as a document, and reads it back",
+        came == "a new body"
+        and _block(body_of(bodied, "update").get("fields")).get("description")
+        == as_document("a new body"),
+        f"{came!r} after {bodied.sent_for('update')!r}",
     )
+    empty = describing(None)
+    check("an item with no description is written over an empty one",
+          replacing(empty, "") == "a new body", f"called {empty.calls}")
+    elsewhere = describing(as_document("what somebody wrote since"))
+    check("⛔ a description edited since it was read is refused, with no write call",
+          replacing(elsewhere, A_BODY) == "ChangedSince" and not elsewhere.writes(),
+          f"called {elsewhere.calls}")
+    equal = describing(as_document("a new body"))
+    check("a description already equal to the new one is written nowhere",
+          replacing(equal, A_BODY) == "a new body" and not equal.writes(),
+          f"called {equal.calls}")
+    unshown = host({"update": None})
+    check("a write the host does not show on the read-back is a failed call",
+          replacing(unshown, A_BODY) == "HostUnavailable" and unshown.writes() == ["update"],
+          f"called {unshown.calls}")
+    abroad = host()
+    check("⛔ a key of another project is refused before any call",
+          replacing(abroad, A_BODY, foreign(1)) == "ConfigError" and not abroad.calls,
+          f"called {abroad.calls}")
+    bold: config.Block = {"type": "text", "text": "bold", "marks": [{"type": "strong"}]}
+    cell: config.Block = {"type": "tableCell", "content": [
+        {"type": "paragraph", "content": [{"type": "text", "text": "a cell"}]}]}
+    deep: config.Block = {"type": "listItem", "content": [
+        {"type": "paragraph", "content": [{"type": "text", "text": "outer"}]},
+        *config.as_list(as_document("- inner")["content"])]}
+    lost_as_text: list[tuple[str, config.Block]] = [
+        ("a mark inside a sentence", {"type": "paragraph", "content": [bold]}),
+        ("a table", {"type": "table", "content": [{"type": "tableRow", "content": [cell]}]}),
+        ("a nested list", {"type": "bulletList", "content": [deep]}),
+    ]
+    for label, block in lost_as_text:
+        stored: config.Block = {"type": "doc", "version": 1, "content": [block]}
+        rich = describing(stored)
+        check(f"⛔ a description holding {label} is absent for the write, never flattened",
+              replacing(rich, as_text(stored)) == "AbsentForShape" and not rich.writes(),
+              f"called {rich.calls}")
     # ⛔ Each field another operation owns, refused by the **id** it resolves to
     # rather than by the name the caller used.
     owners = {
         "Labels": "labels", "Status": "status", "Assignee": "assignee",
+        "Description": "description",
     }
     for name, identifier in owners.items():
         owned = host()
@@ -3509,7 +3559,8 @@ def self_test() -> int:
             "a title", PLANTS["branch_names"], type=_a_type(configuration)
         )),
         ("comment", lambda: comment(key(1), PLANTS["branch_names"])),
-        ("set_field", lambda: set_field(key(1), "Description", PLANTS["branch_names"])),
+        ("set_field", lambda: set_field(key(1), "Summary", PLANTS["branch_names"])),
+        ("write_body", lambda: write_body(key(1), PLANTS["branch_names"], A_BODY)),
         ("set_field, of a list", lambda: set_field(key(1), "Words", [PLANTS["branch_names"]])),
         ("create_item, of a field", lambda: create_item(
             "a title", "a body", type=_a_type(configuration),
@@ -3533,7 +3584,7 @@ def self_test() -> int:
     with_host(sweeping, lambda: (
         create_item("a clean title", STAYS_GREEN, ["alpha"], type=_a_type(configuration)),
         set_state(key(1), status=second),
-        set_field(key(1), "Description", STAYS_GREEN),
+        write_body(key(1), STAYS_GREEN, A_BODY),
         comment(key(1), STAYS_GREEN),
         set_labels(key(1), ["beta"]),
         assign(key(1)),

@@ -127,6 +127,53 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A condition that does not apply is reported as a state of its own, never as passed or missing
+
+issue 874: merge_policy.py answers applies false for the tier with none stated and the end-to-end
+reading with no suite, and names both in the reply
+
+Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
+
+## What a push carries is read from the commit being pushed, never from the working tree
+
+Applies to: a guard or a runner that reads what a push carries
+
+the push arm of the guard, and the key a local check result is kept under
+
+Looked up at: https://git-scm.com/docs/githooks
+
+## A Python virtual environment is built at its final path and never moved into place
+
+Applies to: building a virtual environment
+
+tools/local_python.py
+
+Looked up at: https://docs.python.org/3/library/venv.html
+
+## A cached tool environment is built under a lock kept outside it and marked as installed last
+
+Applies to: building a cached tool environment
+
+tools/local_python.py: the marker is read again once the lock is held, so two builders install once
+
+Looked up at: https://raw.githubusercontent.com/pre-commit/pre-commit/main/pre_commit/repository.py
+
+## A check that failed beside others is run again alone once the others have ended
+
+Applies to: running checks side by side
+
+the local pass that runs checks side by side: a pass on the second run is reported as one, never as
+a first pass
+
+Looked up at: https://playwright.dev/docs/test-retries
+
+## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
+
+Looked up at:
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)
@@ -161,6 +208,13 @@ issue 754: ls-remote exits 0 whenever it reached the remote, listing nothing for
 only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
+
+## An unset git configuration key is read only from exit 1 of git config --get; the rest is unread
+
+issue 937: claim.py brief says no upstream is configured only on exit 1, for a well-formed key in a
+tree it has already read; every other failure is reported as unread
+
+Looked up at: https://git-scm.com/docs/git-config
 
 ## A reviewer runs a change only in an environment the repository defines; with none it runs none
 
@@ -721,27 +775,28 @@ by kind of change
 Looked up at:
 https://raw.githubusercontent.com/kubernetes/kubernetes/master/CHANGELOG/CHANGELOG-1.33.md
 
-## What a push carries is read from the commit being pushed, never from the working tree
+## A Trello card update may carry its values in a JSON request body instead of the query string
 
-the push arm of the guard, and the key a local check result is kept under
+Applies to: writes to a Trello card
 
-Looked up at: https://git-scm.com/docs/githooks
+the card description is sent in the request body, since a long one would not travel safely in the
+URL
 
-## A Python virtual environment is built at its final path and never moved into place
+Looked up at: https://developer.atlassian.com/cloud/trello/rest/api-group-cards/
 
-tools/local_python.py
+## A Trello card description holds up to 16384 characters
 
-Looked up at: https://docs.python.org/3/library/venv.html
+Applies to: writes to a Trello card
 
-## A cached tool environment is built under a lock kept outside it and marked as installed last
+write_body refuses a longer body before any call
 
-tools/local_python.py: the marker is read again once the lock is held, so two builders install once
+Looked up at: https://developer.atlassian.com/cloud/trello/guides/rest-api/object-definitions/
 
-Looked up at: https://raw.githubusercontent.com/pre-commit/pre-commit/main/pre_commit/repository.py
+## Where no conditional write exists, read just before replacing a whole field and keep one writer
 
-## A check that failed beside others is run again alone once the others have ended
+Applies to: replacing a whole field over an API with no conditional write
 
-the local pass that runs checks side by side: a pass on the second run is reported as one, never as
-a first pass
+write_body compares the tracker's body with the one the session read immediately before writing, and
+only the session holding the item writes corrections
 
-Looked up at: https://playwright.dev/docs/test-retries
+Looked up at: https://developers.capacities.io/api/overview/concurrency
