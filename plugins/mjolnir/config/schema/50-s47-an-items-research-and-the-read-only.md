@@ -301,7 +301,10 @@ the asks that may come after the first edit.
 - **What a change is.** A line that stands and is no longer in the kept plan, compared whole with
   its spacing folded, so another order is no change. A reason nothing can show a criterion gives way
   freely once a line shows it. A scenario file is compared by its content. What the base branch
-  brought is not this branch's change, and the reading says so.
+  brought is not this branch's change, and the reading says so. A branch whose own base is not known
+  is unread. An item with no kept test plan has nothing to hold.
+- **A line that moves a scenario to another file** takes both files into its change: the question
+  shows what the file said and what the new one says, or that it is not written yet.
 - **A criterion the person corrected** after the plan was kept takes its own lines and scenarios out
   of date, edited or not. They are one change, put to the person once the plan is kept again for the
   corrected text. The other criteria stand.
@@ -313,8 +316,8 @@ the asks that may come after the first edit.
 - **The record** carries the person's words, who gave them and both texts. It is kept with the
   item's documents and as a comment on the item, read back before anything moves. Where the tracker
   holds no comments the first is the only one, and the reading says so. ⛔ An answer whose
-  giver names a role, an agent or a model is refused. An answer covers the two texts it was given on
-  and no later one. A text the person kept out or rejected is not put again.
+  giver names a role, an agent, a model or the session itself is refused. An answer covers the two
+  texts it was given on and no later one. A text the person kept out or rejected is not put again.
 - **A run that cannot reach a person stops at the question**, with the change named. It records no
   answer.
 

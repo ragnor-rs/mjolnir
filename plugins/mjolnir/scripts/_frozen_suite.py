@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -7,9 +9,11 @@ from functools import partial
 from typing import Callable
 from unittest import mock
 
+import claim
 import config as reader
 import corrections
 import frozen
+import ledger
 import named_work
 import research
 import test_plan
@@ -125,6 +129,8 @@ def cases(check_that: Check) -> None:
         _the_files(check_that, scratch, suite)
         _the_question(check_that, scratch, suite)
         _the_answer(check_that, scratch, suite)
+        _another_file(check_that, scratch, suite)
+        _the_command(check_that, scratch, project)
         _a_correction(check_that, scratch, suite)
         _planted(check_that, scratch, suite)
     for operation in ("changed", "ask-change", "answer-change", "repair"):
@@ -325,7 +331,8 @@ def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:
     world.tests(_agreed(SOFTER))
     first = world.ident()
     for name, by, given, fragment in (
-            ("the session", "the implementing role", "yes", "names the route"),
+            ("the session", "the session", "yes", "names the route"),
+            ("a role", "the implementing role", "yes", "names the route"),
             ("a model", "Claude", "yes", "names the route"),
             ("nobody", " ", "yes", "one of the two is empty"),
             ("a person whose words are not given", PERSON, " ", "one of the two is empty")):
@@ -339,6 +346,21 @@ def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:
         PERSON, "main"), "could not be read")
     check_that("⛔ an answer the item does not carry afterwards leaves the change waiting",
                ok and len(world.waiting()) == 1, detail)
+    unread = corrections.FakeTracker("the item")
+
+    def lost(operation: str, *given: object) -> object:
+        came = corrections.FakeTracker.invoke(unread, operation, *given)
+        if operation == "comment":
+            unread.answers = "failed"
+        return came
+
+    held = world.reading()
+    with mock.patch.object(unread, "invoke", lost):
+        ok, detail = _refused(lambda: frozen.answer(
+            world.directory, world.root, ITEM, held, suite, unread, first, frozen.APPROVED, "yes",
+            PERSON, "main"), "could not be read back")
+    check_that("⛔ nor does one sent to the item and not read back settle it",
+               ok and len(unread.comments) == 1 and len(world.waiting()) == 1, detail)
     world.answer(frozen.APPROVED, given="fine by me")
     body = repr(world.tracker.comments)
     record = repr(frozen.load(world.directory, ITEM))
@@ -424,6 +446,76 @@ def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:
     os.remove(os.path.join(dropped.root, SCENARIO))
     check_that("a scenario whose line the person let go no longer stands", not dropped.waiting(),
                repr(dropped.waiting()))
+
+
+def _another_file(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    there = "e2e/test_moved.py"
+    world = World(scratch, "another-file", suite)
+    world.record()
+    world.tests(_agreed(path=there))
+    unwritten = world.ident()
+    os.remove(os.path.join(world.root, SCENARIO))
+    world.put(there, WEAKER)
+    waiting = world.waiting()
+    asked = reader.as_text(world.ask().get("message"))
+    check_that("⛔ a scenario moved to another file is one change, and the question shows what the "
+               "file said and what the new one says", len(waiting) == 1
+               and "assert title() == 'Home'" in asked and "    assert title()\n" in asked
+               and world.ident() != unwritten, asked)
+    world.answer(frozen.APPROVED)
+    check_that("once approved, the new file stands and the old one does not", not world.waiting(),
+               repr(world.waiting()))
+    world.put(there, WRITTEN)
+    check_that("⛔ and an edit to the new file waits",
+               [one.get("subject") for one in world.waiting()] == [there])
+
+    kept = World(scratch, "another-file-kept", suite)
+    kept.record()
+    kept.tests(_agreed(path=there))
+    os.remove(os.path.join(kept.root, SCENARIO))
+    kept.answer(frozen.KEPT)
+    check_that("⛔ kept, the file that stood is still missed",
+               [one.get("subject") for one in kept.waiting()] == [SCENARIO], repr(kept.waiting()))
+
+
+def _the_command(check_that: Check, scratch: str, project: str) -> None:
+    where = os.path.join(scratch, "command")
+    os.makedirs(where)
+    root = ties._a_repository(where)
+    directory = research.item_dir(ledger.record_store(reader.load(project), root), root, ITEM)
+
+    def run(operation: str, *given: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = research.main(["--skills-root", project, operation, "--item", ITEM, "--root",
+                                  root, *given])
+        return code, out.getvalue() + err.getvalue()
+
+    code, said = run("changed")
+    check_that("`research.py changed` exits 0 for an item with no kept test plan, and says so",
+               code == 0 and "no test plan is kept" in said, said)
+    _put(root, "e2e/test_whole.py", "def test_all():\n    assert True\n")
+    code, said = run("changed")
+    check_that("and holds no scenario of the suite for it", code == 0, said)
+    _git(root, "checkout", "--", "e2e/test_whole.py")
+    os.makedirs(directory)
+    condition = test_plan.condition_of(ITEM, "acceptance", [FIRST, SECOND])
+    for name, held in (("condition.json", condition), (test_plan.TESTS, _agreed())):
+        with open(os.path.join(directory, name), "w", encoding="utf-8") as out:
+            json.dump(held, out)
+    frozen.freeze(directory, ITEM, None, _agreed())
+    code, said = run("changed")
+    check_that("⛔ a branch that names itself as its base is unread, which exits 2",
+               code == 2 and "its own base" in said, said)
+    _git(root, "config", f"branch.feature.{claim.BASE_KEY}", "main")
+    code, said = run("changed")
+    check_that("with nothing changed it exits 0", code == 0, said)
+    with open(os.path.join(directory, test_plan.TESTS), "w", encoding="utf-8") as out:
+        json.dump(_agreed(SOFTER), out)
+    code, said = run("changed")
+    check_that("⛔ and with a reworded line it exits 1, showing the old line and the new one",
+               code == 1 and "- unit test: checks: a half is rounded down" in said
+               and "+ unit test: checks: a half is rounded somehow" in said, said)
 
 
 def _a_correction(check_that: Check, scratch: str, suite: reader.Block) -> None:

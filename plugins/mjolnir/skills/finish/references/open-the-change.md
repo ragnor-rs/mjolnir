@@ -262,8 +262,12 @@ made by hand is refused at the call, by
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_change.py" --repo <owner>/<repo> \
   --branch <the claim's branch> --title "<the rendered title>" --body-file <the body> \
   --repo-root <code-root> --source-root <the session's opening directory> \
-  --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]]
+  --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
+  [--item <an item the change also closes>]…
 ```
+
+⛔ `--item` names each item the change carries whose number the branch does not, so that its kept
+test plan is held as well.
 
 It derives the base, holds the title to the form and the title and body to the outward check
 before it writes, makes the create once and reads the change back.

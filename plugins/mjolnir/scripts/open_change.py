@@ -191,8 +191,8 @@ def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
                 refused.append(frozen.refusal(read_back))
             notes.extend(config.as_texts(read_back.get("notes")))
             notes.extend(
-                f"a repair is stated for {config.as_text(one.get('subject'))}: "
-                f"{config.as_text(one.get('why'))}"
+                "\n".join([f"a repair is stated for {config.as_text(one.get('subject'))}: "
+                           f"{config.as_text(one.get('why'))}", *frozen.differences(one)])
                 for one in config.as_blocks(read_back.get("repairs")))
     except (test_plan.Unreadable, test_plan.PlanError, ledger.Unreadable, OSError) as error:
         raise Refused(f"what stands of the item's test plan is unread, so nothing is opened: "
@@ -227,8 +227,9 @@ def prepared(args: _Arguments,
         notes.append(f"the title: {why}")
         notes.extend(hold_what_stands(args, loaded, base, tracker))
     else:
-        notes.append(f"the title's form is unread: `{args.skills_root}` states no configuration, "
-                     "so `--skills-root` names no project here (§ 2)")
+        raise Refused(f"`{args.skills_root}` states no configuration, so the title's form and what "
+                      "stands of the item's test plan are unread: name the project with "
+                      "`--skills-root` (§ 2, § 47)")
     try:
         body = Path(str(args.body_file)).read_text(encoding="utf-8")
     except OSError as error:
@@ -489,8 +490,9 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
         claim.git(root, "checkout", "--", "e2e/test_new.py")
         frozen.repair(str(directory), root, "7", reading(), "e2e/test_new.py", "a renamed page")
         opened_so, said = opens()
-        check("with a repair stated for that edit it opens, and the repair is named",
-              opened_so and "a renamed page" in said, said)
+        check("with a repair stated for that edit it opens, and the repair is named with what it "
+              "changed", opened_so and "a renamed page" in said
+              and "  - " in said and "  +     assert paid()" in said, said)
         commit("def test_new():\n    pass\n")
         opened_so, said = opens()
         check("⛔ and an edit after the repair is refused", not opened_so, said)
@@ -506,6 +508,29 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
         with unittest.mock.patch.object(frozen, "file_changes", nothing):
             check("⛔ planted: with the comparison left out, that edit would have opened",
                   caught and opens()[0], "")
+
+        def made(skills_root: str) -> tuple[bool, str]:
+            args.skills_root = skills_root
+            try:
+                return True, "\n".join(prepared(args, tracker)[2])
+            except Refused as error:
+                return False, str(error)
+
+        origin = str(Path(tmp) / "origin.git")
+        claim.git(root, "init", "--quiet", "--bare", "-b", "main", origin)
+        claim.git(root, "remote", "add", "origin", origin)
+        claim.git(root, "push", "--quiet", "origin", "main")
+        opened_so, said = made(resolved.skills_root)
+        check("⛔ the command itself refuses that edit before it makes any call",
+              not opened_so and "the scenario file e2e/test_new.py" in said, said)
+        empty = Path(tmp) / "empty"
+        empty.mkdir()
+        opened_so, said = made(str(empty))
+        check("⛔ and refuses as unread where no configuration is named",
+              not opened_so and "unread" in said, said)
+        approve()
+        opened_so, said = made(resolved.skills_root)
+        check("and goes on once the person approved it", opened_so, said)
 
 
 def self_test() -> int:

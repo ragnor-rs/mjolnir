@@ -463,9 +463,14 @@ def base_branch(root: str) -> str:
 
     try:
         named = test_plan._git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        return claim.base_branch(root, "origin", named)[0]
+        base = claim.base_branch(root, "origin", named)[0]
     except claim.ClaimError as error:
         raise Unreadable(f"the branch this one was cut from is unread: {error}") from error
+    if base == named:
+        raise Unreadable(f"`{named}` is its own base here, so what it was cut from is not known "
+                         f"and its scenarios cannot be compared: work on the branch the item's "
+                         f"claim cut ({CITATION})")
+    return base
 
 
 def _first_record(directory: str, item: str, plan: reader.Block | None) -> reader.Block:
@@ -478,13 +483,54 @@ def _first_record(directory: str, item: str, plan: reader.Block | None) -> reade
     return _copy(record)
 
 
+def _text_lines(content: bytes) -> list[str]:
+    return content.decode("utf-8", "replace").splitlines()
+
+
+def _with_scenarios(directory: str, record: reader.Block, change: Change, files: Files,
+                    at_base: CommitFiles | None, moved: list[Change]) -> None:
+    held = _entries(record)
+    stood, planned = _paths(change.stands), _paths(change.planned)
+    others = {path for one in reader.as_blocks(record.get("criteria")) if one is not change.stands
+              for path in _paths(one)}
+
+    def branches_own(path: str) -> bool:
+        return at_base is None or at_base.read(path) is None
+
+    let_go = {path for path in stood - planned - others if path in held and branches_own(path)}
+    taken_in = {path for path in (planned if change.corrected else planned - stood)
+                if path not in held and branches_own(path)}
+    for path in sorted(stood | planned if change.corrected else let_go | taken_in):
+        content = files.read(path)
+        change.files[path] = digest_of(content) if content is not None else None
+        change.seed.append(f"{path} {change.files[path]}")
+        if path in let_go:
+            digest = _held_digest(held[path])
+            text = _kept_text(directory, digest) if digest else None
+            change.old.extend([f"{path}, as it stands:", *(
+                _text_lines(text) if text is not None
+                else ["what the file said was not kept, only its digest"])])
+            change.new.append(f"{path} is no longer held to what it says")
+        elif path in taken_in:
+            change.new.extend([f"{path}, as it is now:", *_text_lines(content)]
+                              if content is not None else [f"{path} is not written yet"])
+        for one in moved:
+            if one.subject == path and path not in let_go:
+                change.old.extend([f"{path}, as it stands:", *one.old])
+                change.new.extend([f"{path}, as it is now:", *one.new])
+
+
 def reading(directory: str, root: str, item: str, suite: reader.Block, files: Files | None,
             branch: str | None = None, head: str = "HEAD",
             tracker: corrections.Tracker | None = None, answered: bool = True) -> Reading:
     notes: list[str] = []
     plan = test_plan._load(os.path.join(directory, test_plan.TESTS))
     condition = test_plan._load(os.path.join(directory, "condition.json"))
-    record = load(directory, item) or _first_record(directory, item, plan)
+    kept = load(directory, item)
+    if plan is None and kept is None:
+        notes.append(f"no test plan is kept for {item}, so there is none to hold")
+        return Reading(empty(item), [], [], notes, None, condition)
+    record = kept or _first_record(directory, item, plan)
     if condition is None and reader.as_list(record.get("criteria")):
         raise Unreadable(f"no condition is kept for item {item}, so whether a criterion was "
                          f"corrected is unread ({CITATION})")
@@ -503,16 +549,9 @@ def reading(directory: str, root: str, item: str, suite: reader.Block, files: Fi
             notes.append("the project states no pattern for its scenario files, so those the "
                          "suite already had and the test plan does not name were not compared")
         moved = file_changes(directory, root, record, files, base, suite, planned, notes)
+        at_base = CommitFiles(root, base) if base is not None else None
         for change in changes:
-            if change.corrected:
-                for path in sorted(_paths(change.stands) | _paths(change.planned)):
-                    content = files.read(path)
-                    change.files[path] = digest_of(content) if content is not None else None
-                    change.seed.append(f"{path} {change.files[path]}")
-                    for one in moved:
-                        if one.subject == path:
-                            change.old.extend([f"{path}, as it stands:", *one.old])
-                            change.new.extend([f"{path}, as it is now:", *one.new])
+            _with_scenarios(directory, record, change, files, at_base, moved)
         taken = {path for change in changes for path in change.files}
         for change in moved:
             if change.subject in taken:
@@ -537,6 +576,11 @@ def report(item: str, read: Reading) -> reader.Block:
             "notes": notes}
 
 
+def differences(one: reader.Block) -> list[str]:
+    return [*(f"  - {line}" for line in reader.as_texts(one.get("old"))),
+            *(f"  + {line}" for line in reader.as_texts(one.get("new")))]
+
+
 def refusal(said: reader.Block) -> str:
     parts: list[str] = []
     for one in reader.as_blocks(said.get("waiting")):
@@ -544,9 +588,7 @@ def refusal(said: reader.Block) -> str:
             else f"the test plan's lines for {reader.as_text(one.get('subject'))!r}"
         parts.append("\n".join([
             f"{name} ({'the criterion was corrected' if one.get('corrected') else 'changed'}, "
-            f"change {one.get('id')}):",
-            *(f"  - {line}" for line in reader.as_texts(one.get("old"))),
-            *(f"  + {line}" for line in reader.as_texts(one.get("new")))]))
+            f"change {one.get('id')}):", *differences(one)]))
     return "\n".join(parts)
 
 
@@ -755,10 +797,6 @@ def _moved(directory: str, root: str, read: Reading, change: Change, chosen: str
                 if (digest_of(content) if content is not None else None) == digest \
                         and (content is not None or path in held):
                     put(path, content)
-        for path in sorted(_paths(planned) - set(held) - set(touched)):
-            content = files.read(path)
-            if content is not None and (at_base is None or at_base.read(path) is None):
-                put(path, content)
         named = {path for one in reader.as_blocks(record.get("criteria")) for path in _paths(one)}
         for path in sorted(_paths(stands) - named):
             if path in held and (at_base is None or at_base.read(path) is None):
@@ -818,6 +856,13 @@ def answer(directory: str, root: str, item: str, read: Reading, suite: reader.Bl
         noted, why = True, "the tracker holds no comments: kept in the clone's own record alone"
     else:
         noted, why = corrections._noted(tracker, item, note)
+        try:
+            shown = _on_the_item(tracker, item) if noted else None
+        except Unreadable as error:
+            raise FrozenError(f"the answer was sent to item {item} and could not be read back, so "
+                              f"nothing was recorded and the change still waits: record it again "
+                              f"({error})") from error
+        noted = shown is not None and (ident, chosen) in shown
     if not noted:
         raise FrozenError(f"the answer did not land on item {item} ({why}), so the change still "
                           f"waits ({CITATION}).")
