@@ -5877,8 +5877,8 @@ FIT_CHECK_KEY = "fit_check"
 FIT_CHECK_RUNS = f"{FIT_CHECK_KEY}.runs"
 FIT_CHECK_SOURCES = f"{FIT_CHECK_KEY}.sources"
 FIT_CHECK_CORPUS = f"{FIT_CHECK_KEY}.corpus"
-# § 59's practices: the documents a project states them in, the record a
-# person's corrections are appended to, and whether an unstated one is looked up.
+# § 59's practices: the documents a project states them in, the record a person's
+# preferences and corrections are kept in, and whether an unstated one is looked up.
 PRACTICES_KEY = "practices"
 PRACTICES_SOURCES = f"{PRACTICES_KEY}.sources"
 PRACTICES_RECORD = f"{PRACTICES_KEY}.record"
@@ -11433,7 +11433,7 @@ def _validate_practices(data: Block) -> None:
         _a_document(
             record,
             PRACTICES_RECORD,
-            "the one file a person's design corrections are appended to",
+            "the one file a person's preferences and design corrections are kept in",
             "§ 59",
         )
         if isinstance(record, str) and os.path.normpath(record).split(os.sep)[0] == "..":

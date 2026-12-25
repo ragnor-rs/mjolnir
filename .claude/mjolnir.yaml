@@ -1418,6 +1418,7 @@ documents:
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
+        - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
@@ -1856,6 +1857,7 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
+        - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       may_name: ["plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"]
@@ -2465,6 +2467,7 @@ documents:
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/SKILL.md"
@@ -3455,6 +3458,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
       derived_from: []

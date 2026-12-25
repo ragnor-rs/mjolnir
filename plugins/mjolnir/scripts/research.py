@@ -193,7 +193,7 @@ PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
     "boundary.py": ("read", "env", "write"),
     "research.py": ("decide", "form", "path", "read", "write", "draft"),
-    "practices.py": ("decide", "form", "check", "read", "keep", "questions"),
+    "practices.py": ("decide", "form", "check", "read", "keep", "questions", "list", "show"),
 }
 
 # The one surface a planner's outward check names: § 59's lookup sends its questions to a web
@@ -1058,9 +1058,26 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the implementation plan cites no practice note: a line "
                                 f"`Practices: <the note>` says which practices its design was "
                                 f"read against ({CITATION}; schema.md § 59).")
+        waiting = _unanswered(note)
+        if waiting:
+            raise ResearchError(f"the implementation plan waits for the person: "
+                                f"{'; '.join(waiting)}. Return each as a question with both "
+                                f"texts, and keep the note again with the `answer` "
+                                f"({CITATION}; schema.md § 59).")
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
     return {"item": item, "kept": kind, "path": path}
+
+
+def _unanswered(note: str) -> list[str]:
+    import practices
+
+    try:
+        open_ones = practices.open_conflicts(practices.kept(note))
+    except practices.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    return [f"the practice `{one.get('entry')}` contradicts the {one.get('against')} at "
+            f"{one.get('where')}, which says `{one.get('says')}`" for one in open_ones]
 
 
 def step_reasons(text: str) -> list[str]:
@@ -1701,6 +1718,8 @@ def self_test() -> int:
         f"python3 {research_script} draft --item 7 --name l.md --text='- a list $(x)'",
         f"python3 {practices_script} keep --item 7 --file /store/drafts/note.json",
         f"python3 {practices_script} questions --file /store/drafts/q.txt",
+        f"python3 {practices_script} list --root /tree",
+        f"python3 {practices_script} show --rule 'Speak GraphQL' --root /tree",
         f"python3 {os.path.join(HERE, 'boundary.py')} write --file /store/drafts/q.txt "
         "--surface 'a web search' --no-project",
         f"python3 {os.path.join(HERE, 'boundary.py')} write --no-project "
@@ -1712,6 +1731,20 @@ def self_test() -> int:
     for command in planner_admitted:
         reason = refusal(command, here, agent=PLANNER)
         check_that(f"a planner may run: {command[-60:]!r}", reason is None, str(reason))
+    reference = os.path.join(HERE, "..", "skills", "implement", "references", "practices.md")
+    with open(reference, encoding="utf-8") as handle:
+        spelled = handle.read().replace("\\\n", " ")
+    carrier = '"${CLAUDE_PLUGIN_ROOT}/scripts/practices.py"'
+    record_reads = [line for line in spelled.splitlines()
+                    if line.startswith((f"python3 {carrier} list", f"python3 {carrier} show"))]
+    check_that("the planner's reference spells both reads of the record", len(record_reads) == 2,
+               f"{record_reads}")
+    for line in record_reads:
+        filled = re.sub(r"\[[^\]]*\]…?", "", line).replace(carrier, practices_script) \
+            .replace("<work-root>", "/tree")
+        reason = refusal(filled, here, agent=PLANNER)
+        check_that(f"⛔ a planner may run it as spelled: {filled[-50:]!r}", reason is None,
+                   str(reason))
     check_that("⛔ a worker is still refused a document write a planner may make",
                refusal(planner_admitted[0], here) is not None)
     # The lookup's outward check is the planner's (§ 59, measured refused on #822's design
@@ -2130,6 +2163,22 @@ def self_test() -> int:
         ok, detail = refused(lambda: write(directory, root, "7", "implementation",
                                            ONE_STEP, note), "cites no practice note")
         check_that("an implementation plan that cites no practice note is refused", ok, detail)
+        for against, where_it_is in (("specification", "docs/spec.md"), ("check", "lint.toml")):
+            open_note: reader.Block = {"conflicts": [{
+                "entry": "Speak GraphQL", "against": against, "where": where_it_is,
+                "says": "only REST"}]}
+            with open(note, "w", encoding="utf-8") as handle:
+                json.dump(open_note, handle)
+            ok, detail = refused(lambda: write(directory, root, "7", "implementation", cites,
+                                               note), "waits for the person")
+            check_that(f"⛔ a practice that contradicts a {against} stops the plan, both texts "
+                       "named", ok and "Speak GraphQL" in detail and "only REST" in detail,
+                       detail)
+        answered_note: reader.Block = {"conflicts": [{
+            "entry": "Speak GraphQL", "against": "check", "where": "lint.toml",
+            "says": "only REST", "answer": "the practice holds"}]}
+        with open(note, "w", encoding="utf-8") as handle:
+            json.dump(answered_note, handle)
         write(directory, root, "7", "implementation", cites, note)
         check_that("all three documents kept in the role's own window read as holding",
                    read(directory, root, "7").get("holds") is True)

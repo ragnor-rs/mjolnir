@@ -5362,14 +5362,43 @@ rejected the open change in one line. The rule they gave reached no later item. 
   The person chose it over being asked to confirm the wording and over recording only on request:
   the wording is in the diff they read before the merge, so an ask would put the same text in front
   of them twice.
+- **A preference stated up front is a third kind of entry in the same record**, at
+  [`schema.md § 59 → A preference the person states up front`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes).
+  Two stores would be two places to look and a rule for which one wins. The entry closes on the
+  day the person stated it, so a later reader can tell it from a practice somebody looked up, and a
+  lookup may not replace it. The rule reaches a session that runs no role, because such a session is
+  where a preference is often said, so it is handed over when a session opens and not kept in a
+  role's file.
+- **The record is listed and read by the entry**, at
+  [`schema.md § 59 → Which entries of the record are read`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#which-entries-of-the-record-are-read).
+  It grows with every item, and a whole read charges each item for all of it. `Applies to:` is what
+  is picked by, held to a length a list can carry. An older entry has none and stays in the list, so
+  nothing recorded before is lost to a reader.
+- **An entry says what kind it is on its own closing line**, at
+  [`schema.md § 59 → The form of an entry`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-form-of-an-entry).
+  A person reads and edits the file by hand, so the kind stands in words where they see it and not
+  in a field of a second file, and an entry written by hand with no such line is still read.
+- **What a lookup found becomes an entry, once a design follows it**, at
+  [`schema.md § 59 → What a looked-up practice leaves behind`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-looked-up-practice-leaves-behind).
+  The next item then reads it as stated and sends no question for it. The address stays with it, so
+  a reader can check what the entry rests on.
+- **A contradiction stops the plan and is the person's**, at the same subsection. The record, the
+  specification and a check are each the project's own statement, so a role that picked one would
+  overrule the other two. The plan's carrier refuses it on the note's own field; that an entry and a
+  text contradict each other is the role's reading, and nothing checks a contradiction it missed.
 - **The carrier holds the shape and never reads a practice**, at
   [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-practices-carrier-and-what-it-holds).
   What a question may not carry is held only for the shapes a pattern recognises — an item's
   number, a key of the project's own tracker, an address, the repository's own address on its
   host — and the rest is the role's, since no script can tell a client's name from a framework's.
+  Nor can one tell whose words `--said` carries: they are printed back for the reply, and what holds
+  them is that the person reads the wording there and in the diff.
 - **Measured** on the carrier's own suite and on one item of this repository (#655): one lookup was
-  sent to the web reader, its finding was kept in the note, and the practice it found is the one
-  rule `.claude/practices.md` records. No project has yet stated a source a role read.
+  sent to the web reader, its finding was kept in the note, and the practice it found was the first
+  rule `.claude/practices.md` recorded. No project has yet stated a source a role read. The entries
+  were measured in ten trials (#915), which the same subsection gives with what they do not show.
+  Three of the first six opened the record's file whole before listing it, which is why the
+  planner's own definition says the record is never opened as a file.
 
 ## The performance a change is held to, which no check read
 
