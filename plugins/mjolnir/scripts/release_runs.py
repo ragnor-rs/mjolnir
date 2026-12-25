@@ -543,7 +543,6 @@ def self_test() -> int:
                    and any("unestablished" in one and "sh named.sh e2e" in one for one in refused),
                    repr(refused))
 
-        # A release launches its end-to-end tests itself, on a target that contains its head.
         later = os.path.join(scratch, "later")
         driven = reader.load(ties._with_a_target(ties._a_project(  # noqa: SLF001
             os.path.join(scratch, "d"), root, store, register_carried=False, e2e_needs=""),

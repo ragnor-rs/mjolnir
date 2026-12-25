@@ -253,9 +253,6 @@ def save(path: str, record: reader.Block) -> None:
     os.replace(scratch, path)
 
 
-# --- the record of an item's end-to-end runs, which `scenarios.py` writes ----
-
-
 def scenario_path(resolved: reader.Config, root: str, item: str) -> str:
     return os.path.join(ledger.record_store(resolved, root), SCENARIOS_SUBDIR,
                         ledger.repository_key(root), f"{item}.json")
@@ -1212,7 +1209,6 @@ def self_test() -> int:
                    and "e2e/test_flow.py::test_sign_in: not run" in cells["c1"], repr(cells))
         check_that("and a criterion given a reason shows it",
                    "uncovered: a value no interface shows" in cells["c2"], repr(cells))
-        # The runs `scenarios.py` keeps, read beside the ones kept here.
         flow_file = "e2e/test_flow.py"
         fits: dict[str, reader.Block] = {
             "the scenario itself": _a_scenario_run(resolved, root, [flow]),
