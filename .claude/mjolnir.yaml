@@ -2968,6 +2968,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
       may_name:
+        - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
