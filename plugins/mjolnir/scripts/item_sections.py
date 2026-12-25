@@ -169,6 +169,53 @@ def sections_of(body: str) -> dict[str, list[str]]:
     return found
 
 
+ENTRY = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(?P<text>.+?)\s*$")
+
+
+def _listed_and_beside(lines: list[str]) -> tuple[list[str], list[str]]:
+    entries: list[str] = []
+    paragraphs: list[str] = []
+    into = paragraphs
+    fenced: str | None = None
+    apart = True
+    for line in lines:
+        fence = FENCE.match(line)
+        if fence:
+            marker = _group(fence, 1)[0]
+            fenced = None if fenced == marker else (fenced or marker)
+            apart = True
+            continue
+        if fenced:
+            continue
+        if NOISE.match(line):
+            apart = True
+            continue
+        entry = ENTRY.match(line)
+        if entry:
+            entries.append(str(entry["text"]))
+            into = entries
+        elif into and (not apart or (into is entries and line[:1] in (" ", "\t"))):
+            into[-1] += " " + line.strip()
+        else:
+            paragraphs.append(line.strip())
+            into = paragraphs
+        apart = False
+    return entries, paragraphs
+
+
+def criteria_under(body: str, heading: str) -> list[str] | None:
+    lines = sections_of(body).get(_fold(heading))
+    if lines is None:
+        return None
+    entries, paragraphs = _listed_and_beside(lines)
+    return entries or paragraphs
+
+
+def beside_the_list(body: str, heading: str) -> list[str]:
+    entries, paragraphs = _listed_and_beside(sections_of(body).get(_fold(heading)) or [])
+    return [one for one in paragraphs if not one.rstrip("*_ ").endswith(":")] if entries else []
+
+
 def _content(lines: list[str]) -> list[str]:
     return [line for line in lines if not NOISE.match(line)]
 
@@ -668,6 +715,21 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         os.path.dirname(os.path.abspath(config.__file__)) == HERE,
         f"imported {config.__file__}, which is not in this tree",
     )
+
+    print("\nthe criteria listed under one heading")
+    listed = ("## Accept\n\n- [ ] one\n  goes on\n* two\nlazily\n1. three\n2) four\n\n"
+              "```\n- not one\n```\n\nA note after them.\n\n## Other\n\n- elsewhere\n")
+    check("⛔ every entry, bulleted or numbered, with its continuation and nothing fenced or beside",
+          criteria_under(listed, "accept") == ["one goes on", "two lazily", "three", "four"],
+          str(criteria_under(listed, "accept")))
+    check("⛔ a paragraph beside the entries is given apart, and a line introducing them is not",
+          beside_the_list("Accept:\n" + listed.replace("## Accept\n", "## Accept\n\nAll hold:\n"), "accept")
+          == ["A note after them."] and beside_the_list("# A\n\nFirst.\n", "A") == [])
+    check("each paragraph where there is no entry",
+          criteria_under("# A\n\nFirst\nline.\n\n<!-- x -->\n\nSecond.\n", "A")
+          == ["First line.", "Second."])
+    check("a heading the body lacks is None, and one with nothing under it is empty",
+          criteria_under(listed, "Absent") is None and criteria_under("# A\n\n# B\n", "A") == [])
 
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp, [A_PLAN, A_NOTE])

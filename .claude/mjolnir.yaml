@@ -296,6 +296,9 @@ host:
     - workflow: "Performance carrier"
       mirrors: "python3 plugins/mjolnir/scripts/performance.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Coverage carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/covers.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Filing window"
       mirrors: "python3 plugins/mjolnir/scripts/file_window.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1832,6 +1835,7 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/citation.md"
         - "plugins/mjolnir/skills/file-work-item/references/classification.md"
         - "plugins/mjolnir/skills/file-work-item/references/contract.md"
+        - "plugins/mjolnir/skills/file-work-item/references/covers.md"
         - "plugins/mjolnir/skills/file-work-item/references/declared-sections.md"
         - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
         - "plugins/mjolnir/skills/file-work-item/references/duplicate.md"
@@ -1874,6 +1878,9 @@ documents:
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/covers.md"
+      may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/declared-sections.md"
       may_name: ["plugins/mjolnir/config/schema/07-s4-work-item-facets.md"]
@@ -2596,6 +2603,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/pipeline.md"
         - "plugins/mjolnir/skills/start/references/port-fallbacks.md"
         - "plugins/mjolnir/skills/start/references/qa-batch.md"
+        - "plugins/mjolnir/skills/start/references/relies.md"
         - "plugins/mjolnir/skills/start/references/running-agents.md"
         - "plugins/mjolnir/skills/start/references/several-roots.md"
         - "plugins/mjolnir/skills/start/references/spec-corpus.md"
@@ -2627,6 +2635,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
+        - "plugins/mjolnir/skills/start/references/relies.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/held-reading.md"
       may_name:
@@ -2662,6 +2671,11 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/qa-batch.md"
       may_name: []
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/relies.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/running-agents.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
@@ -2791,6 +2805,7 @@ documents:
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
       derived_from: []

@@ -198,6 +198,7 @@ LINK_FOR_CLOSE = "link_for_close"
 WROTE_A_STATUS = "set_state"
 
 WRITE_BODY = "write_body"
+LINK_DEPENDENCY = "link_dependency"
 
 # The kind that addresses nothing, shared by every port: § 3's trackerless
 # configuration and § 26's project with no destination are the same statement one
@@ -6859,6 +6860,13 @@ def main(argv: list[str]) -> int:
         "answer. Any other operation refuses it",
     )
     parser.add_argument(
+        "--covers",
+        metavar="FILE",
+        help="the reading `covers.py check` holds, of what a blocked item needs against its "
+        "blocker (§ 3). Required on `link_dependency`, and on a `create_item` whose body leaves "
+        "something out; any other operation refuses it",
+    )
+    parser.add_argument(
         "--advance-to",
         metavar="ROLE",
         help="ask for an advance to one of § 4.2's status **roles**, never to a "
@@ -7058,6 +7066,7 @@ def main(argv: list[str]) -> int:
     after_merge: str | None = args.after_merge
     empty_change: bool = args.empty_change
     no_check_paths: bool = args.no_check_paths
+    covers_reading: str | None = args.covers
     self_test_asked: bool = args.self_test
 
     if self_test_asked:
@@ -7076,6 +7085,14 @@ def main(argv: list[str]) -> int:
         print(
             f"Refused: `{found_work.ASKED_FLAG}` quotes what admits a filing, so it is "
             "asked for with `--invoke create_item` and nothing else reads it.",
+            file=sys.stderr,
+        )
+        return 2
+    if covers_reading is not None and invoked not in ("create_item", LINK_DEPENDENCY):
+        print(
+            "Refused: `--covers` is the reading a filing and a relation are held to, so it is "
+            f"asked for with `--invoke create_item` or `--invoke {LINK_DEPENDENCY}` and nothing "
+            "else reads it.",
             file=sys.stderr,
         )
         return 2
@@ -7553,7 +7570,13 @@ def main(argv: list[str]) -> int:
                 ))
             return loaded[0]
 
+        import covers  # noqa: PLC0415
+
         filing = found_work.Verdict()
+        covered: dict[str, object] = {}
+        if invoked == LINK_DEPENDENCY and covers_reading is None:
+            print(f"Refused: {covers.NO_READING}.", file=sys.stderr)
+            return 2
         try:
             if invoked == "create_item":
                 # ⛔ Before the port is loaded: a filing this session may not make is refused
@@ -7566,6 +7589,24 @@ def main(argv: list[str]) -> int:
                 )
                 if filing.refusal:
                     print(f"Refused: {filing.refusal}.", file=sys.stderr)
+                    return 2
+                uncovered = covers.create_refusal(
+                    covers_reading, arguments[0] if arguments else "",
+                    arguments[1] if len(arguments) > 1 else "",
+                    answering_port() if covers_reading is not None else None, skills_root,
+                )
+                if uncovered:
+                    print(f"Refused: {uncovered}.", file=sys.stderr)
+                    return 2
+            if invoked == LINK_DEPENDENCY and covers_reading is not None:
+                if len(arguments) != 2:
+                    print(f"Refused: `{LINK_DEPENDENCY}` takes the blocked item and then its "
+                          "blocker, and nothing else.", file=sys.stderr)
+                    return 2
+                uncovered, covered = covers.link_verdict(
+                    covers_reading, arguments[0], arguments[1], answering_port(), skills_root)
+                if uncovered:
+                    print(f"Refused: {uncovered}.", file=sys.stderr)
                     return 2
             answering = answering_port()
             stated: dict[str, object] = {} if filed_type is None else {"type": filed_type}
@@ -7600,7 +7641,7 @@ def main(argv: list[str]) -> int:
                 )
             )
             return 1
-        said = invocation_report(answering.name, invoked, outcome)
+        said = {**invocation_report(answering.name, invoked, outcome), **covered}
         if asked_words is not None:
             # Printed so whoever reads the reply can judge them, and as the person's only where
             # they are: a session that took no item files without them, and they went unchecked.

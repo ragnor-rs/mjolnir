@@ -83,7 +83,6 @@ VERDICT_MARK = "<!-- mjolnir:qa-batch-verdict -->"
 ASK_MARK = "<!-- mjolnir:qa-batch-ask -->"
 FOLLOW_MARK = "<!-- mjolnir:qa-batch-follow-up -->"
 LINE = re.compile(r"^- (?P<key>[a-z_]+): (?P<value>.*?)\s*$", re.MULTILINE)
-BULLET = re.compile(r"^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(?P<text>.+?)\s*$")
 
 FORM: reader.Block = {
     "batch": "the batch the verdicts are for, as `checklist` named it",
@@ -512,17 +511,7 @@ def criteria(resolved: reader.Config, body: str) -> list[str] | None:
     heading = item_sections.semantic_headings(resolved).get("acceptance")
     if not heading:
         return None
-    lines = item_sections.sections_of(body).get(heading.strip().casefold())
-    if lines is None:
-        return None
-    found: list[str] = []
-    for line in lines:
-        bullet = BULLET.match(line)
-        if bullet:
-            found.append(bullet.group("text"))
-        elif found and line.strip() and line[:1] in (" ", "\t"):
-            found[-1] += " " + line.strip()
-    return found
+    return item_sections.criteria_under(body, heading)
 
 
 def _cells(line: str) -> list[str]:

@@ -138,13 +138,13 @@ survey did not reach, are in [`docs/configuration-surface.md`](../../../../docs/
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
 | `search_items` | the items matching a query — terms, or a field's value with no terms at all — across every state the tracker holds, the closed ones included | the duplicate check cannot run, so the filing role **asks** before writing and never reports a check it did not perform; an unsearchable tracker is not a tracker with no duplicates, by § 2's rule that absence of signal is not an answer |
-| `create_item` | a new work item, from the body the filing role wrote, carrying [§ 4.1](07-s4-work-item-facets.md#41-type)'s type where that is native and the filing states one, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s milestone where the tracker places one at creation — ⛔ refused naming none where every grouping the project carries is a milestone, so no create through the port leaves an item in no grouping; ⛔ and refused while the session holds an item or has landed one, but on the person's own request, typed or picked on the question the port composes ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)) | nothing is filed, and the run report carries the body and says what it would have created |
+| `create_item` | a new work item, from the body the filing role wrote, carrying [§ 4.1](07-s4-work-item-facets.md#41-type)'s type where that is native and the filing states one, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s milestone where the tracker places one at creation — ⛔ refused naming none where every grouping the project carries is a milestone, so no create through the port leaves an item in no grouping; ⛔ and refused while the session holds an item or has landed one, but on the person's own request, typed or picked on the question the port composes ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)); ⛔ and refused where its body leaves something out that nothing shows the person left out ([below](#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)) | nothing is filed, and the run report carries the body and says what it would have created |
 | `read_item` | the item's own facts: its body, its state, its fields | the role proceeds on what its argument and its branch already state, and the report names what could not be read |
 | `write_body` | the item's body replaced, by a caller that hands over the body it read beside the one to write: ⛔ written only where the tracker still holds the body as read, and read back after the write ([below](#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read)) | the correction goes on the item as a comment, which later legs read, and is read back where `read_comments` exists; ⛔ never a body written with no comparison |
 | `set_state` | a move to a **role**, never to a status word (§ 4.2) — an advance, or the step backwards [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) rules | the move is reported for whoever does make it; § 4.2's writer refusal is the second, stricter reason the same move is not made |
 | `close_item` | the item closed as completed, inside a stated-empty move to `terminal` (§ 4) — ⛔ never by name | the move was the close: no closed state is kept apart from the status |
 | `item_number` | the identifier the branch name and the pull request carry | the number is read from the argument the role was given, and a role with neither stops rather than inventing one |
-| `link_dependency` | one item recorded as blocked by another | the dependency is written into both items' bodies as prose, which is the one case [`An edge is a relation`](#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it) below admits prose carrying an edge at all |
+| `link_dependency` | one item recorded as blocked by another — ⛔ refused without a reading of the blocked item's criteria against its blocker ([below](#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)) | the dependency is written into both items' bodies as prose, which is the one case [`An edge is a relation`](#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it) below admits prose carrying an edge at all |
 | `read_blockers` | the items one item is recorded as blocked by, each with its own state — ⛔ never a verdict about whether the item may start, the bar being § 5's and not a tracker's | § 5's `no_open_blockers` has no source, so it reports **no answer** and never *no blockers*, by § 2's rule that absence of signal is not an answer; and a prose edge `link_dependency`'s fallback wrote is read for the report rather than for the verdict |
 | `link_relation` | one item recorded as standing in a relation to another that blocks nothing, under a name the project maps in `tracker.relations` ([below](#a-relation-that-blocks-nothing)) — ⛔ never a dependency, which is `link_dependency`'s | the relation stays a line of prose in the item's own body, which is where it lived before the operation existed, and the report says it went there rather than to the tracker |
 | `read_relations` | the items one item is recorded as related to, each under the project's own relation name and read from that item's side — ⛔ never read by a readiness check | the relations are reported **unread**, never as none (§ 2) |
@@ -449,6 +449,61 @@ Procedure rather than configuration, and there is no key that turns it off — t
 [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md), which is also where each
 tracker's own form for both halves is recorded, the absence included. **No tracker's own name for
 the relation reaches a role**: the procedure names the two operations above.
+
+### What a blocked item needs, read before its blocker is related and before it starts
+
+**An item that unblocks another covers everything the blocked one needs, and what it leaves out is
+left out by the person.** So before a blocker is filed for an item, or a relation between two is
+written, the blocked item's own criteria are read one by one against the blocker. The filing role
+and the close-out role take that reading; `scripts/covers.py` lists the criteria off the tracker
+itself, so one nobody answered is named by the script.
+
+| answer | what it carries | what follows |
+|---|---|---|
+| delivered by the blocker | the blocker's own words that deliver it | nothing |
+| there already | the path, the commit or the change | nothing |
+| left out by the person | words of the request, or words the person typed | shown as left out |
+| the blocked item's own work | why it is | said to be so, and the blocker is not widened |
+| covered by another item | that item, and its words that cover it | said to be so, and the blocker is not widened |
+| a gap | nothing | the person is asked, with the question the script prints |
+
+- ⛔ **A criterion read for one item never stands for another.** A second item related to the same
+  blocker is read on its own criteria.
+- **Criteria that could not be listed are unread, with the reason**: the item could not be read, or
+  states none. The relation is written and its answer says the coverage is unread, never that the
+  blocker covers it. A paragraph beside a list of criteria is shown as not read as one.
+- ⛔ **An exclusion the person did not state is asked about before the create.** A body that puts
+  something out of scope is held to words of the request that leave something out, to such words the
+  person typed, or to their pick. A pick to cover it stands until they type otherwise.
+- **Where the request says one part mirrors another**, the original's parts are listed with where
+  each one is, and each is found in the mirror or answered as a criterion is.
+- ⛔ **A gap in an item already being built changes that item only on the person's answer**, and the
+  question says that the work is under way and on which branch, or that this could not be read. The
+  pick to widen it closes nothing until the item's text on the tracker delivers the criterion.
+- ⛔ **A run with no person to ask** writes no relation past an open gap, files nothing over an open
+  exclusion, and picks no answer itself.
+- **A reply that says an item covers another shows the table**, so the claim can be checked.
+
+⛔ **A gap and an exclusion are asked about under both of [§ 5's `open_questions`
+modes](08-s5-readiness-gate--an-ordered-predicate.md#an-item-filed-with-its-questions-open)**: an
+item filed marked has already been filed with the exclusion in it.
+
+**The same is read once more at the start, off the code.** An item can wait on something no relation
+names: a screen, a section, a command or a service its condition is done *through*. The starting
+role names each one, looks for it in the code, and reports one that is missing with what it read,
+before the claim. This runs on every start, whatever
+[§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s
+`points` names, since that check asks whether the work is done and not whether it can be. An item
+done through nothing of the kind is reported as nothing.
+
+The port holds both writes to the reading, for every caller. ⚠️ What no script holds: that quoted
+words truly deliver a criterion, that words leaving something out speak of this thing and not of
+another, that the request handed over is what the person sent, that a role named every item the new
+one unblocks, and that an exclusion worded in another way, or in another language, is recognised as
+one.
+
+Procedure rather than configuration, as [the section
+above](#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it) is.
 
 ### A relation that blocks nothing
 

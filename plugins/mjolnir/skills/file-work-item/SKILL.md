@@ -395,6 +395,24 @@ is written for ([`§ 8`](../../config/schema/11-s8-language-register-audience--p
 request asks for is open — a source short of what the item needs, or an acceptance condition the
 request cannot yet support — and when this role is run on the answers to an item filed marked.
 
+## 4b. What the item leaves out, and what an item it unblocks still needs
+
+[`§ 3 → What a blocked item needs`](../../config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)
+states the rule. Run this for every item, naming each item this one unblocks as `--blocks` and each
+one it waits on as `--blocked-by`:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/covers.py" owed --request <the request, as received> \
+  --title <the title> --body-file <the body> [--blocks <an item>]… [--blocked-by <an item>]…
+```
+
+⛔ Whatever it exits, where `named_and_not_related` lists an item this one unblocks or waits on, its
+flag was left out: run it again with that flag.
+
+- **It exits 3** ⇒ nothing is owed, no question is put, and the reply mentions none.
+- ⛔ Read [`references/covers.md`](references/covers.md) when it exits anything else, before
+  section 5.
+
 ## 5. Write it, and record the relations
 
 **The fields the tracker requires at creation go in that call**, where
@@ -412,6 +430,8 @@ milestone where every grouping the project carries is one.
 request. A `file` that closes a longer prompt is quoted with the words beside it: one word counts
 only as the whole prompt. An unusual wording is passed as it is, and a refusal over the words is
 never answered by other words than the person's, nor by asking them to type it again.
+**The reading 4b kept goes on the create, and on each relation, as `--covers <the reading>`**: the
+port refuses a relation without one, and a create whose body leaves something out.
 ⛔ Read [`references/filing-question.md`](references/filing-question.md) when the create exits 5:
 nothing was filed, and the question it printed goes to the person first.
 **An item exists the moment that call returns**: a later label, relation or field call that fails
@@ -468,6 +488,8 @@ It carries:
   and every candidate above Low with its tier and its relationship. Where a candidate was found and
   an item was filed anyway, name it, the relationship, and the grounds;
 - every relation written, and which other items were edited to carry the reverse end;
+- ⛔ **for each item said to cover another, the table `covers.py check` printed**, with every
+  criterion that is unread or was left out by the person;
 - the labels each item carries and § 4.9's verdict on the read-back, and every request the set
   could not place, with the set named;
 - where the project carries no corpus, **that no corpus is configured**, never that nothing
