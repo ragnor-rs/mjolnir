@@ -434,8 +434,9 @@ role writes to: the change's body, a review comment, and this reply.
 - whether the kept implementation plan was read back or none was kept, and every step the change
   departs from;
 - the same for the kept test plan: every planned test that is missing or checks something else, each
-  added unit test with no reason for being critical, and whether the scenarios were recorded before
-  the first edit;
+  added unit test with no reason for being critical, whether the scenarios were recorded before
+  the first edit, each change to the plan or a scenario still waiting for the person's go, and each
+  repair with what it changed;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

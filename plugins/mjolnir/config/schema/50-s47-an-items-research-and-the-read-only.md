@@ -85,7 +85,7 @@ The planner writes the item's documents, so the same hook admits for it, beside 
 reads, the commands whose writes land in § 11's record store or § 59's note and nowhere else:
 `research.py write`, `draft` and `correction`, `practices.py keep` and `questions`, and
 `built.py check`. It may read the record of corrections and may neither answer one nor write one
-onto the item, which are the session's.
+onto the item, which are the session's, as is every command about a change to the kept test plan.
 `practices.py record` is not one, since the project's record is in the tree. It also admits
 `boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
 is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form only:
@@ -161,9 +161,10 @@ reboot removes it.
 
 Keeping a new plan starts a new pass and removes the research, the implementation plan and the test
 plan of the last one, since they answered another plan. It never removes the item's kept condition
-or the record of its scenarios, nor the rejected-set record
-[below](#a-deeper-round-after-every-proposal-is-rejected) or the record of corrections, which the
-new pass is steered by. Where the project asks for the person's go
+or the record of its scenarios, nor [what stands of its test
+plan](#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go), the rejected-set
+record [below](#a-deeper-round-after-every-proposal-is-rejected) or the record of corrections, which
+the new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -266,12 +267,70 @@ it is tied to
 ([§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#what-a-criterion-names-and-what-refuses-it))
 are then the plan's: `ledger.py` and `ties.py` refuse a write that disagrees, naming the criterion,
 and `ledger.py read` does not hold until the two agree. To change one, the plan is changed first and
-kept again.
+kept again, by [the next
+subsection](#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go).
 
 An item designed before it had a test plan keeps its documents: `read` names what is missing, the
 session keeps the condition, and a planner writes the test plan alone. An item [routed to the
 person](10-s7-carrier.md#an-item-routed-to-the-person) goes through no design stage, so no test plan
 is owed for it, none is kept, and the reply says so.
+
+### A kept test plan and a written scenario change only on the person's go
+
+**What was going to be tested stands from the moment it is first kept, and a change to it is the
+person's to approve.** A test that fails is passed most easily by changing what it was going to
+check, so the session that writes the code does not decide that alone. ⛔ The person is asked as
+soon as the need shows, before the edit that rests on the change, by [§ The
+loop](03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)'s list of
+the asks that may come after the first edit.
+
+| the change | the person's go |
+|---|---|
+| a unit test edited, renamed, split or replaced, still checking what its line says | none |
+| a test or a scenario file added beyond the plan, and a line added to the plan | none |
+| a scenario repaired with no step and no expected result changed, such as a selector or a broken fixture, or a scenario added to a file beside those already there | none, but it is stated as a repair, and the review reads it |
+| a line of the plan removed, weakened, or pointed at something else | asked at once |
+| a scenario removed, or a step or an expected result of one changed | asked at once |
+
+- **What stands.** Each line of the plan as first kept, each line added and kept since, each
+  planned scenario as `research.py scenarios` recorded it, and each scenario the suite already had
+  as the branch's merge base holds it. The last are the files the register's `cases` pattern or an
+  `end_to_end` tier's names, and those a plan names. Where the project states no pattern, the
+  reading says that the others were not compared. An approved change stands in the place of what it
+  changed.
+- **What a change is.** A line that stands and is no longer in the kept plan, compared whole with
+  its spacing folded, so another order is no change. A reason nothing can show a criterion gives way
+  freely once a line shows it. A scenario file is compared by its content. What the base branch
+  brought is not this branch's change, and the reading says so.
+- **A criterion the person corrected** after the plan was kept takes its own lines and scenarios out
+  of date, edited or not. They are one change, put to the person once the plan is kept again for the
+  corrected text. The other criteria stand.
+- **The question** is a [design
+  question](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
+  It shows what stands, what is proposed and why, and offers approving the change, keeping what
+  stands, and last rejecting both. The rejection starts no deeper round and no search: what stands
+  is still held, and the session comes back with another proposal.
+- **The record** carries the person's words, who gave them and both texts. It is kept with the
+  item's documents and as a comment on the item, read back before anything moves. Where the tracker
+  holds no comments the first is the only one, and the reading says so. ⛔ An answer whose
+  giver names a role, an agent or a model is refused. An answer covers the two texts it was given on
+  and no later one. A text the person kept out or rejected is not put again.
+- **A run that cannot reach a person stops at the question**, with the change named. It records no
+  answer.
+
+⛔ **The work is held at two points.** `research.py changed` is read where the implementing role
+hands over, and `open_change.py` takes the same reading over the branch's commit where the finishing
+role opens the change. Both refuse while a change has neither an answer that settles it nor, for a
+scenario file alone, a stated repair, and both show the lines or name the file. An answer relied on
+is read back off the item, and one that is gone or was edited settles nothing. A reading that could
+not be taken is a refusal of its own.
+
+⚠️ **What this does not hold.** No script tells a repair from a changed expectation, so each stated
+repair is listed with what it changed, and the reviewing role reports one that changed a step or an
+expected result. The comment shows the person's words as the session wrote them down. A scenario
+written after the code was never recorded, so there is nothing for it to differ from, which `read`
+says. The record is in the clone, and one removed by hand is started again from the plan as it then
+stands.
 
 ### A correction to the item's own text
 
@@ -386,7 +445,9 @@ exits 3 where none does, the documents then written in the role's own window. `g
 `draft` keeps a planner's text under the item's directory and prints its path. `write` keeps one
 document and removes the draft it came from, holds an implementation plan's steps to their form and
 to § 59's note where that step runs, and holds a test plan to the kept condition. `condition` keeps
-the item's criteria, and `scenarios` records the planned scenarios. `read` reports what is kept,
+the item's criteria, and `scenarios` records the planned scenarios. `changed` reads the kept plan and
+the scenarios against what stands, `ask-change` composes the question about one change,
+`answer-change` keeps the answer, and `repair` keeps a stated repair. `read` reports what is kept,
 what is missing and what moved since the plan, and exits zero only where the condition and all four
 documents are kept, the test plan states the condition's criteria, and the tree's head descends from
 the commit the plan was kept at: documents over a head that does not are reported stale, and the

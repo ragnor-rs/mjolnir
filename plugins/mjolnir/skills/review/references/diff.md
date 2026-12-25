@@ -125,8 +125,18 @@ anything is said about it.
   read against its lines. Each of these is a finding: a planned test the change does not carry; a
   test that checks something other than its line says; where the project has an end-to-end suite, an
   added unit test for which the plan gives no reason its logic is critical; and scenarios the read
-  reports `unrecorded`, `stale` or `changed`, naming the files. A line the plan was kept again to change
-  is read as it stands now. A test plan never kept, on an item designed before it had one or one
+  reports `unrecorded` or `stale`, naming the files. What changed of the plan and the scenarios since
+  they were kept is read apart
+  ([`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)):
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" changed --item <the item> --root <work-root>
+  ```
+
+  Every entry under `waiting` is a finding. ⛔ Every entry under `repairs` is read for what it
+  changed, and one that changed a step or an expected result is a finding that names the file: no
+  script tells the two apart. The output goes into the critic's brief. A line the person approved is
+  read as it stands now. A test plan never kept, on an item designed before it had one or one
   the person wrote by hand, is said in the reply and grounds no finding.
 - **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard
   holds that no unit of text is lost

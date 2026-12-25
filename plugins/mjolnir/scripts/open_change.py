@@ -9,14 +9,17 @@ call it makes, and refuses the same create typed by hand.
 Usage:
     open_change.py --repo OWNER/REPO --branch BRANCH --title TEXT --body-file FILE \
         --repo-root DIR --source-root DIR [--remote NAME] \
-        [--grouping-value VALUE [--grouping NAME]] [--skills-root DIR]
+        [--grouping-value VALUE [--grouping NAME]] [--skills-root DIR] [--item ID]...
     open_change.py --self-test
 
 A change carries the base, the head, the title and the body, and nothing else (§ 6 -> The pull
 request title and body). The base is derived here, by `claim.change_base`, from the claim's branch
 and the grouping value the item carries, so it is the branch the claim was cut from and never one
 typed per pass. The title is held to the project's form and the title and body to the outward check
-before anything is written; a refusal opens nothing. No word sets any other field: a milestone, a
+before anything is written; a refusal opens nothing. So are the kept test plan of each item the branch
+carries, or `--item` names, and its written scenarios as the branch has them: a change to either
+that neither the person's recorded go nor a stated repair settles is refused with what changed
+(§ 47). No word sets any other field: a milestone, a
 label, an assignee, a reviewer, a project or a draft state is refused on the command line, since no
 step states when a change carries one.
 
@@ -41,9 +44,10 @@ import re
 import subprocess
 import sys
 import tempfile
+import unittest.mock
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import NoReturn, Optional
+from typing import TYPE_CHECKING, NoReturn, Optional
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -52,7 +56,12 @@ if str(HERE) not in sys.path:
 import boundary  # noqa: E402 -- the outward check on what the change carries
 import claim  # noqa: E402 -- the one derivation of a change's base
 import config  # noqa: E402 -- the one typing of a parsed document
+import frozen  # noqa: E402
+import test_plan  # noqa: E402
 import title_form  # noqa: E402 -- what a title opens with
+
+if TYPE_CHECKING:
+    import corrections
 
 OPENED = 0
 REFUSED = 1
@@ -88,6 +97,7 @@ class _Arguments(argparse.Namespace):
     grouping_value: Optional[str] = None
     grouping: Optional[str] = None
     skills_root: str = "."
+    item: list[str] = []
 
 
 class Refused(Exception):
@@ -119,6 +129,8 @@ def parser() -> _Parser:
     made.add_argument("--grouping", default=None, help="that grouping's name, where several")
     made.add_argument("--skills-root", default=".",
                       help="the root the configuration is resolved relative to")
+    made.add_argument("--item", action="append", default=list[str](),
+                      help="an item the change carries whose identifier the branch does not name")
     return made
 
 
@@ -144,8 +156,56 @@ def read(argv: Sequence[str]) -> _Arguments:
 # --- before the write: the base, the title and the body ---------------------
 
 
-def prepared(args: _Arguments) -> tuple[str, str, list[str]]:
-    """`(the base, the body's text, notes)`, or `Refused` before any host call."""
+def _published(root: str, remote: str, branch: str) -> str:
+    for ref in (f"refs/remotes/{remote}/{branch}", f"refs/heads/{branch}"):
+        with contextlib.suppress(test_plan.Unreadable):
+            return test_plan._git(root, "rev-parse", "--verify", "--quiet",
+                                  f"{ref}^{{commit}}").strip()
+    raise test_plan.Unreadable(f"no commit of `{branch}` is here to read")
+
+
+def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
+                     tracker: Optional[corrections.Tracker] = None) -> list[str]:
+    import ledger  # noqa: PLC0415
+    import port  # noqa: PLC0415
+
+    root, branch = str(args.repo_root), str(args.branch)
+    notes: list[str] = []
+    refused: list[str] = []
+    try:
+        store = Path(ledger.record_store(resolved, root)) / test_plan.SUBDIR \
+            / ledger.repository_key(root)
+        kept = sorted(each.name for each in store.iterdir()) if store.is_dir() else []
+        items = [name for name in kept if name in args.item or claim.ref_is_for_item(branch, name)]
+        items = [name for name in items if (store / name / test_plan.TESTS).exists()
+                 or (store / name / frozen.RECORD).exists()]
+        for name in sorted({*args.item} - {*items}) or ([] if items else [branch]):
+            notes.append(f"no test plan is kept for {name}, so there is none to hold (§ 47)")
+        for name in items:
+            commit = _published(root, args.remote, branch)
+            read_back = frozen.report(name, frozen.reading(
+                str(store / name), root, name, test_plan.suite_of(resolved),
+                frozen.CommitFiles(root, commit), base, commit,
+                tracker if tracker is not None else port.Port(resolved)))
+            if read_back.get("holds") is not True:
+                refused.append(frozen.refusal(read_back))
+            notes.extend(config.as_texts(read_back.get("notes")))
+            notes.extend(
+                f"a repair is stated for {config.as_text(one.get('subject'))}: "
+                f"{config.as_text(one.get('why'))}"
+                for one in config.as_blocks(read_back.get("repairs")))
+    except (test_plan.Unreadable, test_plan.PlanError, ledger.Unreadable, OSError) as error:
+        raise Refused(f"what stands of the item's test plan is unread, so nothing is opened: "
+                      f"{error}") from None
+    if refused:
+        raise Refused("the kept test plan or a written scenario changed with neither the person's "
+                      "go nor a stated repair (§ 47):\n" + "\n".join(refused))
+    return notes
+
+
+def prepared(args: _Arguments,
+             tracker: Optional[corrections.Tracker] = None) -> tuple[str, str, list[str]]:
+    """`(the base, the body's text, notes)`, or `Refused` before anything is sent to the host."""
     try:
         base, note = claim.change_base(
             str(args.repo_root), args.remote, branch=args.branch,
@@ -165,6 +225,7 @@ def prepared(args: _Arguments) -> tuple[str, str, list[str]]:
         if verdict is False:
             raise Refused(f"the title: {why}")
         notes.append(f"the title: {why}")
+        notes.extend(hold_what_stands(args, loaded, base, tracker))
     else:
         notes.append(f"the title's form is unread: `{args.skills_root}` states no configuration, "
                      "so `--skills-root` names no project here (§ 2)")
@@ -342,6 +403,111 @@ def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
     return one, stack
 
 
+def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
+    import corrections  # noqa: PLC0415
+    import ledger  # noqa: PLC0415
+    import ties  # noqa: PLC0415
+
+    print("\nA test plan or a scenario changed with no go is refused before the host is called:")
+    unit: config.Block = {"checks": "a half is rounded down", "critical": "it moves money"}
+    soft: config.Block = {**unit, "checks": "a half is rounded somehow"}
+
+    def planned(line: config.Block) -> config.Block:
+        return {"format": 1, "item": "7", "criteria": [{
+            "id": "c1", "text": "it rounds", "units": [line],
+            "scenarios": [{"does": "pays", "expects": "a receipt", "path": "e2e/test_new.py"}]}]}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = ties._a_repository(tmp)
+        body = Path(tmp) / "body.md"
+        body.write_text("A summary.\n")
+        resolved = config.load(ties._a_project(tmp, root, str(Path(tmp) / "store"),
+                                               register_carried=True, e2e_needs=""))
+        claim.git(root, "branch", "-m", "feature", "feature/7-x")
+        args = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
+                     "--body-file", str(body), "--repo-root", root, "--source-root", root])
+        tracker = corrections.FakeTracker("the item")
+        directory = Path(ledger.record_store(resolved, root)) / test_plan.SUBDIR \
+            / ledger.repository_key(root) / "7"
+        scenario = Path(root) / "e2e" / "test_new.py"
+        suite = test_plan.suite_of(resolved)
+
+        def keep(line: config.Block) -> None:
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "condition.json").write_text(json.dumps(
+                test_plan.condition_of("7", "acceptance", ["it rounds"])))
+            frozen.freeze(str(directory), "7", None, planned(line))
+            (directory / test_plan.TESTS).write_text(json.dumps(planned(line)))
+
+        def commit(text: str) -> None:
+            scenario.write_text(text)
+            claim.git(root, "add", "-A")
+            claim.git(root, "commit", "--quiet", "--allow-empty", "-m", "the work")
+
+        def opens() -> tuple[bool, str]:
+            try:
+                return True, "\n".join(hold_what_stands(args, resolved, "main", tracker))
+            except Refused as error:
+                return False, str(error)
+
+        def reading() -> frozen.Reading:
+            return frozen.reading(str(directory), root, "7", suite, frozen.TreeFiles(root),
+                                  "main", tracker=tracker)
+
+        def approve() -> None:
+            held = reading()
+            frozen.answer(str(directory), root, "7", held, suite, tracker, held.waiting[0].ident,
+                          frozen.APPROVED, "yes", "A. Person", "main")
+
+        opened_so, said = opens()
+        check("an item with no kept test plan opens as before, with a note",
+              opened_so and "no test plan is kept" in said, said)
+        keep(unit)
+        commit("def test_new():\n    assert paid() == 1\n")
+        frozen.record_texts(str(directory), root, reading(), suite, "main")
+        opened_so, said = opens()
+        check("a plan and a scenario as they stand open", opened_so, said)
+        keep(soft)
+        opened_so, said = opens()
+        check("⛔ a reworded line is refused, with the old line and the new one",
+              not opened_so and "- unit test: checks: a half is rounded down" in said
+              and "+ unit test: checks: a half is rounded somehow" in said, said)
+        approve()
+        opened_so, said = opens()
+        check("with the person's go it opens", opened_so, said)
+        tracker.answers = "failed"
+        opened_so, said = opens()
+        check("⛔ where the answers cannot be read it is refused as unread",
+              not opened_so and "unread" in said, said)
+        tracker.answers = "as sent"
+        stood = scenario.read_text()
+        commit("def test_new():\n    assert paid()\n")
+        scenario.write_text(stood)
+        opened_so, said = opens()
+        check("⛔ a changed scenario the branch committed is refused by its name, though the work "
+              "tree hides it", not opened_so and "the scenario file e2e/test_new.py" in said, said)
+        claim.git(root, "checkout", "--", "e2e/test_new.py")
+        frozen.repair(str(directory), root, "7", reading(), "e2e/test_new.py", "a renamed page")
+        opened_so, said = opens()
+        check("with a repair stated for that edit it opens, and the repair is named",
+              opened_so and "a renamed page" in said, said)
+        commit("def test_new():\n    pass\n")
+        opened_so, said = opens()
+        check("⛔ and an edit after the repair is refused", not opened_so, said)
+        approve()
+        opened_so, said = opens()
+        check("until the person approves it", opened_so, said)
+
+        def nothing(*_given: object) -> list[frozen.Change]:
+            return []
+
+        commit("def test_new():\n    return\n")
+        caught = not opens()[0]
+        with unittest.mock.patch.object(frozen, "file_changes", nothing):
+            check("⛔ planted: with the comparison left out, that edit would have opened",
+                  caught and opens()[0], "")
+
+
 def self_test() -> int:
     failures = 0
 
@@ -459,6 +625,8 @@ def self_test() -> int:
         except Refused as error:
             check("a body carrying a credential is refused before any host call",
                   "outward check" in str(error), str(error))
+
+    _hold_the_test_plan(check)
 
     print("\nThe change is read back from the host, never from the call's exit status:")
     with tempfile.TemporaryDirectory() as tmp:

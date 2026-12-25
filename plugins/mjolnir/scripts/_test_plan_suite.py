@@ -83,6 +83,13 @@ def cases(check_that: Check) -> None:
                    and suite.get("globs") == ["e2e/*.py"], repr(suite))
         check_that("a project with neither has none, with the reason it states",
                    none.get("stated") is False and none.get("reason") == "planted", repr(none))
+        check_that("the scenario files a suite already had are found by the register's pattern, by "
+                   "a tier's, and by neither where neither is stated",
+                   test_plan.suite_files(root, "main", {**suite, "globs": []})
+                   == ["e2e/test_flow.py", "e2e/test_whole.py"]
+                   == test_plan.suite_files(root, "main", {**suite, "cases": None})
+                   and test_plan.suite_files(root, "main", {**suite, "cases": None, "globs": []})
+                   == [] and none.get("cases") is None, repr(suite))
         condition = test_plan.condition_of(ITEM, "acceptance", [FIRST, SECOND])
         _the_form(check_that, condition, suite, none)
         _the_condition(check_that, scratch, root)
@@ -283,6 +290,9 @@ def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Blo
     os.makedirs(directory)
     plan: reader.Block = {**_good(), "support": [{"path": "testlib/browser",
                                                   "what": "the page helpers"}]}
+    with open(os.path.join(directory, research.FILES["condition"]), "w",
+              encoding="utf-8") as handle:
+        json.dump(test_plan.condition_of(ITEM, "acceptance", [FIRST, SECOND]), handle)
 
     def planned(document: reader.Block) -> None:
         with open(os.path.join(directory, research.FILES["tests"]), "w",

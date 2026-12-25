@@ -1,0 +1,500 @@
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from functools import partial
+from typing import Callable
+from unittest import mock
+
+import config as reader
+import corrections
+import frozen
+import named_work
+import research
+import test_plan
+import ties
+import try_it
+from _test_plan_suite import (FIRST, ITEM, SECOND, Check, _first, _git, _implementation_plan,
+                              _plan, _put, _scenario, _second)
+
+PERSON = "A. Person"
+SCENARIO = "e2e/test_new.py"
+OTHER = "e2e/test_other.py"
+WRITTEN = "def test_new():\n    open_page()\n    assert title() == 'Home'\n"
+WEAKER = "def test_new():\n    open_page()\n    assert title()\n"
+REPAIRED = "def test_new():\n    open_page(wait=True)\n    assert title() == 'Home'\n"
+UNIT: reader.Block = {"checks": "a half is rounded down", "critical": "it moves money"}
+SOFTER: reader.Block = {"checks": "a half is rounded somehow", "critical": "it moves money"}
+MORE: reader.Block = {"checks": "a negative half is rounded down", "critical": "it moves money"}
+WHY = "no page shows the amount"
+
+
+def _agreed(*units: reader.Block, path: str = SCENARIO, second: str = SECOND) -> reader.Block:
+    listed: list[reader.Value] = [*(units or (UNIT,))]
+    return _plan(_first(scenarios=[_scenario(path)]),
+                 {**_second(units=listed, scenarios=[{**_scenario(OTHER), "does": "pays"}]),
+                  "text": second})
+
+
+class World:
+    def __init__(self, scratch: str, name: str, suite: reader.Block,
+                 plan: reader.Block | None = None) -> None:
+        where = os.path.join(scratch, name)
+        os.makedirs(where)
+        self.root = ties._a_repository(where)
+        self.directory = os.path.join(where, "kept")
+        self.suite = suite
+        self.tracker = corrections.FakeTracker("the item")
+        kept: dict[str, object] = {
+            "format": research.FORMAT, "item": ITEM, "mode": "none", "scripts": research.HERE,
+            "skills_root": where, "tree": self.root, "workers": []}
+        research.write(self.directory, self.root, ITEM, "plan", json.dumps(kept))
+        self.planned = kept
+        self.design()
+        self.condition(FIRST, SECOND)
+        self.tests(plan or _agreed())
+        for path, text in ((SCENARIO, WRITTEN), (OTHER, "def test_other():\n    pay()\n")):
+            _put(self.root, path, text)
+
+    def design(self) -> None:
+        research.write(self.directory, self.root, ITEM, "research", "read app/core.py")
+        research.write(self.directory, self.root, ITEM, "implementation", _implementation_plan())
+
+    def condition(self, *texts: str) -> None:
+        research.keep_condition(self.directory, self.root, ITEM, "acceptance", [*texts], "none",
+                                None, None)
+
+    def tests(self, plan: reader.Block) -> dict[str, object]:
+        return research.write(self.directory, self.root, ITEM, "tests", json.dumps(plan),
+                              suite=self.suite)
+
+    def record(self) -> None:
+        research.record_scenarios(self.directory, self.root, ITEM, "main", self.suite,
+                                  self.tracker)
+
+    def put(self, path: str, text: str) -> None:
+        _put(self.root, path, text)
+
+    def reading(self) -> frozen.Reading:
+        return frozen.reading(self.directory, self.root, ITEM, self.suite,
+                              frozen.TreeFiles(self.root), "main", tracker=self.tracker)
+
+    def report(self) -> reader.Block:
+        return frozen.report(ITEM, self.reading())
+
+    def waiting(self) -> list[reader.Block]:
+        return reader.as_blocks(self.report().get("waiting"))
+
+    def ident(self) -> str:
+        return reader.as_text(self.waiting()[0].get("id"))
+
+    def ask(self, why: str = "the rounding moved to the server", ident: str | None = None) \
+            -> reader.Block:
+        return frozen.ask(self.reading(), ident or self.ident(), why)
+
+    def answer(self, chosen: str, by: str = PERSON, given: str = "yes, go on",
+               ident: str | None = None) -> reader.Block:
+        return frozen.answer(self.directory, self.root, ITEM, self.reading(), self.suite,
+                             self.tracker, ident or self.ident(), chosen, given, by, "main")
+
+    def repair(self, path: str = SCENARIO, why: str = "the page loads later") -> reader.Block:
+        return frozen.repair(self.directory, self.root, ITEM, self.reading(), path, why)
+
+
+def _refused(call: Callable[[], object], *fragments: str) -> tuple[bool, str]:
+    try:
+        came = call()
+    except (frozen.FrozenError, frozen.Unreadable, research.ResearchError,
+            research.Unreadable) as error:
+        return all(fragment in str(error) for fragment in fragments), str(error)
+    return False, f"not refused: {came!r}"
+
+
+def _question(asked: reader.Block) -> reader.Block:
+    return reader.as_blocks(reader.as_block(asked.get("question")).get("questions"))[0]
+
+
+def cases(check_that: Check) -> None:
+    print("\nWhat stands of the test plan and the scenarios (§ 47):")
+    with tempfile.TemporaryDirectory() as scratch:
+        project = ties._a_project(scratch, scratch, os.path.join(scratch, "store"),
+                                  register_carried=True, e2e_needs="")
+        suite = test_plan.suite_of(reader.load(project))
+        _the_plan(check_that, scratch, suite)
+        _the_files(check_that, scratch, suite)
+        _the_question(check_that, scratch, suite)
+        _the_answer(check_that, scratch, suite)
+        _a_correction(check_that, scratch, suite)
+        _planted(check_that, scratch, suite)
+    for operation in ("changed", "ask-change", "answer-change", "repair"):
+        command = f"python3 {os.path.join(research.HERE, 'research.py')} {operation} --item {ITEM}"
+        check_that(f"⛔ neither a worker nor the planner may run `research.py {operation}`",
+                   all(research.refusal(command, research.HERE, agent=who) is not None
+                       for who in (research.WORKER, research.PLANNER)))
+
+
+def _the_plan(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    world = World(scratch, "plan", suite)
+    world.record()
+    check_that("a plan just kept, its scenarios recorded, has nothing waiting",
+               world.report().get("holds") is True, repr(world.report()))
+    said = world.tests(_agreed(SOFTER))
+    waiting = world.waiting()
+    shown = frozen.refusal(world.report())
+    check_that("⛔ a reworded line waits, and the refusal shows the old line and the new one",
+               len(waiting) == 1 and "- unit test: checks: a half is rounded down" in shown
+               and "+ unit test: checks: a half is rounded somehow" in shown, shown)
+    check_that("and keeping the plan already said so",
+               "rounded somehow" in repr(said.get("waiting")), repr(said))
+    again = research.read(world.directory, world.root, ITEM)
+    check_that("and so does the reading of the documents, which hold all the same",
+               "rounded somehow" in repr(again.get("waiting")) and again.get("holds") is True,
+               repr(again))
+    world.tests(_agreed(UNIT))
+    check_that("put back, it waits no longer", not world.waiting())
+    world.tests(_plan(_first(scenarios=[_scenario()]), _second(reason="nothing can show it")))
+    check_that("⛔ a line removed waits, and is shown",
+               "- unit test: checks: a half is rounded down" in frozen.refusal(world.report()))
+    world.tests(_agreed(MORE, UNIT))
+    check_that("a line added, and the order changed, raise no question", not world.waiting(),
+               repr(world.waiting()))
+    world.tests(_agreed(UNIT))
+    check_that("⛔ and a line added and kept is one that stands from then on",
+               "a negative half" in frozen.refusal(world.report()))
+    world.tests(_agreed(MORE, UNIT))
+    world.put("tests/test_core.py", "def test_value():\n    assert True\n")
+    check_that("a unit test edited raises no question", not world.waiting())
+    research.write(world.directory, world.root, ITEM, "plan", json.dumps(world.planned))
+    world.design()
+    world.tests(_agreed(SOFTER))
+    check_that("⛔ a new plan does not clear what stands: a line changed across it waits",
+               "rounded down" in frozen.refusal(world.report()))
+
+    older = World(scratch, "older", suite)
+    os.remove(os.path.join(older.directory, frozen.RECORD))
+    older.tests(_agreed(SOFTER))
+    check_that("⛔ a plan kept before there was a record stands when it is replaced",
+               "rounded down" in frozen.refusal(older.report()))
+
+    reasoned = World(scratch, "reasoned", suite, _plan(
+        _first(scenarios=[_scenario()]), _second(reason="nothing can show it")))
+    reasoned.tests(_plan(_first(scenarios=[_scenario()]), _second(reason="it is too hard")))
+    check_that("⛔ a reason reworded with still no line waits", len(reasoned.waiting()) == 1)
+    reasoned.tests(_agreed())
+    check_that("and one replaced by lines that show the criterion does not",
+               not reasoned.waiting(), repr(reasoned.waiting()))
+
+
+def _the_files(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    world = World(scratch, "files", suite)
+    world.record()
+    world.put(SCENARIO, WEAKER)
+    shown = frozen.refusal(world.report())
+    check_that("⛔ a scenario edited after it was recorded waits by its name, with the old step "
+               "and the new one", f"the scenario file {SCENARIO}" in shown
+               and "-     assert title() == 'Home'" in shown and "+     assert title()" in shown,
+               shown)
+    ok, detail = _refused(world.record, SCENARIO, "nothing is recorded over it")
+    check_that("⛔ and it cannot be recorded again over the change", ok, detail)
+    os.remove(os.path.join(world.root, SCENARIO))
+    check_that("⛔ one removed waits by its name",
+               [one.get("subject") for one in world.waiting()] == [SCENARIO])
+    ok, detail = _refused(world.repair, "no repair")
+    check_that("⛔ and a removal is no repair", ok, detail)
+    world.put(SCENARIO, REPAIRED)
+    ok, detail = _refused(lambda: world.repair(why=" "), "nothing is given")
+    check_that("⛔ a repair that does not say what it repaired is refused", ok, detail)
+    world.repair()
+    said = world.report()
+    listed = reader.as_blocks(said.get("repairs"))
+    check_that("a repair stated for exactly that edit lets it through, listed with what it changed",
+               said.get("holds") is True and len(listed) == 1
+               and "open_page(wait=True)" in repr(listed[0].get("new"))
+               and listed[0].get("why") == "the page loads later", repr(said))
+    world.put(SCENARIO, WEAKER)
+    check_that("⛔ an edit made after the repair waits again", len(world.waiting()) == 1)
+    world.put(SCENARIO, WRITTEN)
+    world.put("e2e/test_beyond.py", "def test_beyond():\n    pass\n")
+    check_that("a scenario file added beyond the plan raises no question", not world.waiting(),
+               repr(world.waiting()))
+    had = _git(world.root, "show", "main:e2e/test_whole.py")
+    world.put("e2e/test_whole.py", "def test_all():\n    assert True\n")
+    check_that("⛔ a scenario the suite already had waits when it is edited, though no plan names "
+               "it", [one.get("subject") for one in world.waiting()] == ["e2e/test_whole.py"])
+    unpatterned: reader.Block = {**suite, "cases": None, "globs": []}
+    world.suite = unpatterned
+    said = world.report()
+    check_that("where the project states no pattern, the report says they were not compared",
+               said.get("holds") is True and "were not compared" in repr(said.get("notes")),
+               repr(said))
+    world.suite = suite
+    world.put("e2e/test_whole.py", had + "\n")
+    _git(world.root, "add", "-A")
+    _git(world.root, "commit", "-qm", "the scenarios")
+    _git(world.root, "checkout", "-q", "main")
+    world.put(SCENARIO, WEAKER)
+    world.put("e2e/test_whole.py", "def test_all():\n    assert 1\n")
+    _git(world.root, "add", "-A")
+    _git(world.root, "commit", "-qm", "somebody else's")
+    _git(world.root, "checkout", "-q", "feature")
+    _git(world.root, "merge", "-q", "--no-edit", "-X", "theirs", "main")
+    said = world.report()
+    check_that("what the base branch changed is not this branch's change, and a note says so",
+               said.get("holds") is True and SCENARIO in repr(said.get("notes")), repr(said))
+    commit = _git(world.root, "rev-parse", "HEAD")
+    world.put(SCENARIO, WRITTEN + "\n")
+    held = frozen.reading(world.directory, world.root, ITEM, suite,
+                          frozen.CommitFiles(world.root, commit), "main", commit, world.tracker)
+    check_that("a commit is read as it is, whatever the work tree holds since",
+               not held.waiting and len(world.waiting()) == 1, repr(held.waiting))
+
+    linked = World(scratch, "linked", suite)
+    linked.record()
+    os.symlink("test_new.py", os.path.join(linked.root, "e2e", "test_link.py"))
+    _git(linked.root, "add", "-A")
+    _git(linked.root, "commit", "-qm", "linked")
+    check_that("a link is read as what it points at, in the tree and in a commit alike",
+               frozen.TreeFiles(linked.root).read("e2e/test_link.py")
+               == frozen.CommitFiles(linked.root, "HEAD").read("e2e/test_link.py")
+               == WRITTEN.encode())
+
+    existing = World(scratch, "existing", suite,
+                     _agreed(path="e2e/test_flow.py"))
+    existing.put("e2e/test_flow.py", "def test_sign_in():\n    pass\n")
+    ok, detail = _refused(existing.record, "e2e/test_flow.py")
+    check_that("⛔ a planned scenario the suite already had is not recorded with an unasked change",
+               ok, detail)
+    existing.answer(frozen.APPROVED)
+    existing.record()
+    check_that("and is once the person approved it", not existing.waiting())
+
+
+def _the_question(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    world = World(scratch, "question", suite)
+    world.record()
+    world.tests(_agreed(SOFTER))
+    asked = world.ask()
+    question = _question(asked)
+    text = reader.as_text(question.get("question"))
+    labels = [reader.as_text(one.get("label")) for one in
+              reader.as_blocks(question.get("options"))]
+    check_that("the question on a plan line carries the old line, the proposed one, the reason and "
+               "the three answers, rejecting both last",
+               text.index("a half is rounded down") < text.index("a half is rounded somehow")
+               and "the rounding moved to the server" in text and len(labels) == 3
+               and labels[-1].startswith("None"), text)
+    ok, detail = _refused(lambda: world.ask(" "), "no reason is given")
+    check_that("⛔ a question with no reason is refused", ok, detail)
+    waiting = world.waiting()
+    check_that("⛔ a question put and not answered leaves the change waiting", len(waiting) == 1)
+
+    def admitted(tool_input: reader.Value) -> bool:
+        payload: dict[str, object] = {"tool_name": named_work.QUESTION_TOOL, "cwd": world.root,
+                                      "tool_input": tool_input}
+        return not named_work.answer(payload, configured=True)
+
+    check_that("the question passes the check every question to a person passes",
+               admitted(asked.get("question")), repr(asked))
+    world.tests(_agreed())
+    world.put(SCENARIO, WEAKER)
+    text = reader.as_text(_question(world.ask("the title is translated")).get("question"))
+    check_that("the question on a scenario carries the old step, the proposed one and the reason",
+               text.index("assert title() == 'Home'") < text.rindex("assert title()")
+               and "the title is translated" in text and SCENARIO in text, text)
+    many = "\n".join(f"    step({at})  # see #{at} and item {at}" for at in range(400))
+    world.put(SCENARIO, f"def test_new():\n{many}\n")
+    asked = world.ask("every step moved")
+    text = reader.as_text(_question(asked).get("question"))
+    check_that("a change too long for the question is cut, says so, and is whole in the message",
+               try_it.dialog_length(text) <= try_it.DIALOG_CHARS and try_it.CUT_TO_FIT in text
+               and "step(399)" in reader.as_text(asked.get("message"))
+               and admitted(asked.get("question")), text)
+    long: reader.Block = {**UNIT, "checks": "a half is rounded down " + "and so on " * 200}
+    world.put(SCENARIO, WRITTEN)
+    world.tests(_agreed(long))
+    text = reader.as_text(_question(world.ask()).get("question"))
+    check_that("one long line is folded, so its start is shown and not only that it was cut",
+               text.count("a half is rounded down") == 2
+               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS, text)
+
+
+def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    world = World(scratch, "answer", suite)
+    world.record()
+    world.tests(_agreed(SOFTER))
+    first = world.ident()
+    for name, by, given, fragment in (
+            ("the session", "the implementing role", "yes", "names the route"),
+            ("a model", "Claude", "yes", "names the route"),
+            ("nobody", " ", "yes", "one of the two is empty"),
+            ("a person whose words are not given", PERSON, " ", "one of the two is empty")):
+        ok, detail = _refused(partial(world.answer, frozen.APPROVED, by, given), fragment)
+        check_that(f"⛔ an approval given by {name} is refused, and nothing is recorded",
+                   ok and not world.tracker.comments and len(world.waiting()) == 1, detail)
+    broken = corrections.FakeTracker("the item", comments="failed")
+    held = world.reading()
+    ok, detail = _refused(lambda: frozen.answer(
+        world.directory, world.root, ITEM, held, suite, broken, first, frozen.APPROVED, "yes",
+        PERSON, "main"), "could not be read")
+    check_that("⛔ an answer the item does not carry afterwards leaves the change waiting",
+               ok and len(world.waiting()) == 1, detail)
+    world.answer(frozen.APPROVED, given="fine by me")
+    body = repr(world.tracker.comments)
+    record = repr(frozen.load(world.directory, ITEM))
+    check_that("an approval lets the line through, and the record and the item hold the words, who "
+               "gave them and both texts", not world.waiting() and all(
+                   part in body and part in record for part in
+                   ("fine by me", PERSON, "a half is rounded down", "a half is rounded somehow")),
+               body)
+    third: reader.Block = {**UNIT, "checks": "a half is rounded, or not"}
+    world.tests(_agreed(third))
+    shown = frozen.refusal(world.report())
+    check_that("⛔ a later version is not covered, and the approved line is the old one",
+               "- unit test: checks: a half is rounded somehow" in shown
+               and "+ unit test: checks: a half is rounded, or not" in shown, shown)
+    ok, detail = _refused(lambda: world.answer(frozen.APPROVED, ident=first), "no change")
+    check_that("⛔ nor does the first answer's change answer it", ok, detail)
+    world.answer(frozen.REJECTED, given="no, neither")
+    ok, detail = _refused(world.ask, "already answered")
+    check_that("⛔ a text the person rejected still waits, and is not put again",
+               ok and len(world.waiting()) == 1, detail)
+    fourth: reader.Block = {**UNIT, "checks": "a half is rounded up"}
+    world.tests(_agreed(fourth))
+    world.answer(frozen.KEPT, given="keep it")
+    plan = repr(test_plan._load(os.path.join(world.directory, test_plan.TESTS)))
+    check_that("keeping what stands puts the kept plan's line back, and nothing waits",
+               not world.waiting() and "rounded somehow" in plan and "rounded up" not in plan, plan)
+
+    world.put(SCENARIO, WEAKER)
+    world.answer(frozen.APPROVED)
+    check_that("an approved scenario stands at its new text", not world.waiting())
+    world.put(SCENARIO, REPAIRED)
+    check_that("⛔ and edited again after it, waits by its name",
+               [one.get("subject") for one in world.waiting()] == [SCENARIO])
+    came = world.answer(frozen.KEPT, given="as it was")
+    with open(reader.as_text(came.get("from")), encoding="utf-8") as handle:
+        copy = handle.read()
+    ok, detail = _refused(world.repair, "answered this very change")
+    check_that("⛔ a scenario the person kept waits until it is put back, its text is handed over, "
+               "and it is no repair", ok and copy == WEAKER and len(world.waiting()) == 1, detail)
+    world.put(SCENARIO, copy)
+    check_that("and put back, it waits no longer", not world.waiting())
+
+    kept = list(world.tracker.comments)
+    world.tracker.comments = []
+    said = world.report()
+    check_that("⛔ an approval whose comment is gone from the item is not relied on",
+               said.get("holds") is False and "not relied on" in repr(said.get("notes")),
+               repr(said))
+    edited: list[object] = [{**reader.as_block(reader.as_value(one)), "edited": "later"}
+                            for one in kept]
+    world.tracker.comments = edited
+    check_that("⛔ nor one whose comment was edited", world.report().get("holds") is False)
+    world.tracker.comments = kept
+    check_that("with the comments as they were given, it is", world.report().get("holds") is True)
+    world.tracker.answers = "failed"
+    ok, detail = _refused(world.report, "unread")
+    check_that("⛔ where the answers cannot be read, nothing holds and it says so", ok, detail)
+
+    bare = World(scratch, "bare", suite)
+    bare.record()
+    bare.tests(_agreed(SOFTER))
+    bare.tracker.answers = "absent"
+    bare.answer(frozen.APPROVED)
+    said = bare.report()
+    check_that("where the tracker holds no comments, the clone's record alone settles it, and a "
+               "note says so", said.get("holds") is True
+               and "own record alone" in repr(said.get("notes")), repr(said))
+
+    secret = World(scratch, "secret", suite)
+    secret.record()
+    secret.put(SCENARIO, WRITTEN + "TOKEN = 'ghp_" + "a" * 36 + "'\n@fixture\n```\n")
+    secret.answer(frozen.APPROVED)
+    body = repr(secret.tracker.comments)
+    check_that("⛔ a credential in a scenario is withheld from the item, and the text stands in a "
+               "code block it cannot close", "ghp_" not in body and "````" in body
+               and "@fixture" in body, body)
+
+    dropped = World(scratch, "dropped", suite)
+    dropped.record()
+    dropped.tests(_plan(_first(units=[UNIT], no_scenario="no page shows it"),
+                        *reader.as_blocks(_agreed().get("criteria"))[1:]))
+    dropped.answer(frozen.APPROVED)
+    os.remove(os.path.join(dropped.root, SCENARIO))
+    check_that("a scenario whose line the person let go no longer stands", not dropped.waiting(),
+               repr(dropped.waiting()))
+
+
+def _a_correction(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    better = "the amount is rounded to the nearest even"
+
+    def corrected(name: str) -> World:
+        world = World(scratch, name, suite)
+        world.record()
+        world.condition(FIRST, better)
+        return world
+
+    world = corrected("correction")
+    ok, detail = _refused(world.ask, "keep the plan again")
+    check_that("⛔ a corrected criterion waits before its lines are written again",
+               ok and len(world.waiting()) == 1, detail)
+    world.tests(_agreed(second=better))
+    waiting = world.waiting()
+    check_that("⛔ its lines and its scenario read as out of date though none was edited, and the "
+               "other criterion's stand", len(waiting) == 1
+               and waiting[0].get("corrected") is True and waiting[0].get("subject") == better
+               and SECOND in repr(waiting[0].get("old")), repr(waiting))
+    ok, detail = _refused(lambda: world.repair(OTHER), "was corrected")
+    check_that("⛔ and no repair is stated for that scenario", ok, detail)
+    before = world.ident()
+    world.put(OTHER, "def test_other():\n    pay(even=True)\n")
+    waiting = world.waiting()
+    check_that("⛔ the scenario edited for it is in the same change, which is another one now",
+               len(waiting) == 1 and "pay(even=True)" in repr(waiting[0].get("new"))
+               and world.ident() != before, repr(waiting))
+    world.answer(frozen.APPROVED)
+    check_that("once the person answered for it, nothing waits", not world.waiting(),
+               repr(world.waiting()))
+    world.tracker.comments = []
+    check_that("⛔ and with that answer gone from the item, it waits again",
+               [one.get("subject") for one in world.waiting()] == [better], repr(world.waiting()))
+
+    same = corrected("same")
+    same.tests(_agreed(SOFTER, second=better))
+    same.answer(frozen.KEPT)
+    plan = repr(test_plan._load(os.path.join(same.directory, test_plan.TESTS)))
+    check_that("what stood kept for the corrected criterion stands under its new wording",
+               not same.waiting() and "rounded down" in plan and better in plan, plan)
+
+    moved = World(scratch, "moved", suite)
+    moved.record()
+    moved.condition(SECOND, FIRST)
+    entries = reader.as_blocks(_agreed().get("criteria"))
+    moved.tests(_plan({**entries[1], "id": "c1"}, {**entries[0], "id": "c2"}))
+    check_that("criteria in another order are the same criteria", not moved.waiting(),
+               repr(moved.waiting()))
+
+
+def _caught(scratch: str, name: str, suite: reader.Block) -> tuple[bool, bool]:
+    world = World(scratch, name, suite)
+    world.record()
+    world.tests(_agreed(SOFTER))
+    line = any(one.get("kind") == frozen.PLAN for one in world.waiting())
+    world.tests(_agreed(SOFTER))
+    world.put(SCENARIO, WEAKER)
+    return line, any(one.get("kind") == frozen.SCENARIO for one in world.waiting())
+
+
+def _planted(check_that: Check, scratch: str, suite: reader.Block) -> None:
+    def nothing(*_given: object) -> list[frozen.Change]:
+        return []
+
+    check_that("the probe of both comparisons finds a changed line and a changed scenario",
+               _caught(scratch, "probe", suite) == (True, True))
+    with mock.patch.object(frozen, "plan_changes", nothing):
+        check_that("⛔ planted: a comparison letting a changed line through is caught",
+                   _caught(scratch, "probe-plan", suite) == (False, True))
+    with mock.patch.object(frozen, "file_changes", nothing):
+        check_that("⛔ planted: and one letting a changed scenario through",
+                   _caught(scratch, "probe-files", suite) == (True, False))

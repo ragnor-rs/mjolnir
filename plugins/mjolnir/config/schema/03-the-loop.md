@@ -749,10 +749,13 @@ where it is raised. This section adds no setting, and a project stating nothing 
 The asks other sections own are not design questions and are unchanged by it: a spend, a dispatch's
 go, a model family above the session's, a command a guard holds
 ([above](#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out)), the go on a changed plan where a
-project asks for one on the approach (§ 43), and a stop for the person at a spent return budget or
-at the QA critic's pass cap (§ 48). The go on a changed plan is the one of them that is a design
-question by [the next section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none):
-it is the approach ask again, put where it is because the plan it answers changed.
+project asks for one on the approach (§ 43), the go on a changed test plan or scenario ([§
+47](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
+and a stop for the person at a spent return budget or at the QA critic's pass cap (§ 48). The two
+goes are the ones among them that are design questions by [the next
+section](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
+The first is the approach ask again, put where it is because the plan it answers changed. The second
+is asked at once because work done on a plan or a scenario known to be wrong is work thrown away.
 
 ### A design question carries an option rejecting every proposal, and a closed question none
 
@@ -771,12 +774,12 @@ question tool's free-text answer and do the role's search for it.
   option's: that further round before the decision, and what it spends. ⛔ Its description says
   that choosing it **sends web searches about the item off the machine**, since that round
   dispatches the web reader: the choice is the person's ask for one, which § 47 requires.
-- **A closed question** offers a fixed set that no further search could add to, and carries no
-  such option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no
-  question, the asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
-  names as not design questions except § 43's go on a changed plan, which is the approach ask
-  again, the gate's three outcomes, the filing role's duplicate gate, and setup's menus, each the
-  closed set of values a key admits.
+- **A closed question** offers a fixed set that no further search could add to, and carries no such
+  option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no question, the
+  asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
+  names as not design questions, which leaves out § 43's go on a changed plan and § 47's on a
+  changed test plan or scenario, the gate's three outcomes, the filing role's duplicate gate, and
+  setup's menus, each the closed set of values a key admits.
 
 **The kind is declared in the question's `header`.** A design question's `header` opens with
 `Design`, and a question whose `header` does not is closed. The harness shows the `header` as a
@@ -800,12 +803,15 @@ hook on the question tool refuses a question whose `header` opens with `Design` 
 option's label does not open with `None`, naming the question. A question whose kind it cannot read
 is admitted, never guessed from its wording, since a question can be asked again.
 
-[§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach
-ask offers one plan, first and again on a changed plan, and its decline is the rejection option on
-that ask, worded as one; it adds no answer and no record value. It is the one rejection that starts
-no further round: a decline ends the pass with the claim and the tree kept, by § 43, so its
-description states that, and carries no off-machine note, since nothing it starts searches. This
-section adds no setting, and a project stating nothing is held to it.
+[§ 43](46-s43-the-persons-go-on-the-approach-before.md#the-ask-and-what-it-carries)'s approach ask
+offers one plan, first and again on a changed plan, and its decline is the rejection option on that
+ask, worded as one; it adds no answer and no record value. It is one of the two rejections that
+start no further round: a decline ends the pass with the claim and the tree kept, by § 43, so its
+description states that, and carries no off-machine note, since nothing it starts searches. The
+other is the rejection of a [change to the test plan or a
+scenario](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go):
+what stands is still held, and the session proposes another change or none. This section adds no
+setting, and a project stating nothing is held to it.
 
 ### A question that can end the work is put alone, and before the rest
 
@@ -1069,21 +1075,25 @@ edit](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenar
 by the person's decision rather than by anything the reading above supports.
 
 What this does not reach: a red whose cause is a stub or an absent import rather than an absent
-behaviour is the rule above's, and where a project states a floor it is also
-[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s — a red's cause
-cannot be read off where the test came from. A test weakened, re-aimed or deleted in the same
-change that reddens it is a later act than the one this governs, and is a reviewer's finding with
-no mechanism behind it. The **design** claim usually made for writing the test first — that
-wanting to call something that is not there is what exposes a bad interface — rests on an
-experience a model writer does not have, is unmeasured for one, and is not what this rules on
-([the gaps](../../../../docs/test-first-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
+behaviour is the rule above's, and where a project states a floor it is also [§
+16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
+— a red's cause cannot be read off where the test came from. A test weakened, re-aimed or deleted in
+the same change that reddens it is a later act than the one this governs. What the item's test plan
+names, and an end-to-end scenario, are held by [§
+47](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go).
+A unit test's code that no longer checks what its line says is a reviewer's finding with no
+mechanism behind it. The **design** claim usually made for writing the test first — that wanting to
+call something that is not there is what exposes a bad interface — rests on an experience a model
+writer does not have, is unmeasured for one, and is not what this rules on ([the
+gaps](../../../../docs/test-first-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
 Where an item keeps no ledger, nothing decides this rule: no check reads where a test's text came
-from, the one record of what a session has already read is
-[§ 22](25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)'s and is kept for deduplication,
-and the reader named at the top of this subsection is frequently the session that wrote the test.
-Where an item keeps one, the test each criterion is read by is written in a context holding no
-reading tool and confirmed by a critic that did not write it, which
-[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it) states.
+from, the one record of what a session has already read is [§
+22](25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)'s
+and is kept for deduplication, and the reader named at the top of this subsection is frequently the
+session that wrote the test. Where an item keeps one, the test each criterion is read by is written
+in a context holding no reading tool and confirmed by a critic that did not write it, which [§
+44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)
+states.
 
 **Assert values, never key sets.** A parity check written over key sets passes on the very defect
 it exists to catch: two structures whose keys agree and whose values do not. **A fixture thinner
