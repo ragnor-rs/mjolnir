@@ -1443,7 +1443,7 @@ def main(argv: list[str], *,
                 _print({"item": item, "into": target, "section": SECTION,
                         "summary": rendered.splitlines()[0]})
                 return 0
-            clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
+            clean = ledger.worktree_digest(root) == ledger.CLEAN
             change_head = _arg(args, "head") or ""
             held = done_held(resolved, _arg(args, "change") or "", change_head, host)
             verdict = ask(rendered_from, _body(_arg(args, "body") or ""), change_head,

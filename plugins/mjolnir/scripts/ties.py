@@ -589,7 +589,8 @@ def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
             else:
                 last = latest[-1]
                 reading["run"] = {part: last.get(part) for part in
-                                  ("head", "executed", "status", "command", "taken", "where")}
+                                  ("head", "worktree", "executed", "skipped", "status", "command",
+                                   "taken", "where")}
                 moved = ledger.stale_by(last, now)
                 if moved:
                     reading["reading"] = STALE

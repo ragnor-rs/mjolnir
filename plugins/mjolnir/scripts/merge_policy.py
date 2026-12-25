@@ -506,6 +506,8 @@ def end_to_end_reading(answer: reader.Block | None, host_head: str) -> Reading:
     reason says why none covers it, never why one that does may fail. A test of another tier is
     the gate's to read, so a criterion tied to unit tests alone names no scenario here.
     """
+    import ledger  # noqa: PLC0415 -- § 44's binding, which says what a clean tree reads
+
     if answer is None:
         return {"admits": False, "why": "the tests tied to the item's criteria went unread"}
     misses: list[str] = [f"a tie does not hold: {text}"
@@ -539,6 +541,13 @@ def end_to_end_reading(answer: reader.Block | None, host_head: str) -> Reading:
             elif state != "passing":
                 why = reader.as_text(scenario.get("why"))
                 misses.append(f"{named} reads {state or 'nothing'}" + (f": {why}" if why else ""))
+            elif taken.get("worktree") != ledger.CLEAN:
+                misses.append(f"{named} passed over a tree holding uncommitted work, so not at the "
+                              "commit alone")
+            elif reader.as_list(taken.get("skipped")):
+                # ⛔ One state is kept for the whole run, so which case it skipped is unknown.
+                misses.append(f"{named} passed in a run that skipped a case, and the run does not "
+                              "say which")
             elif not place:
                 misses.append(f"{named} passed in a run that does not say where it was made")
             else:
@@ -1122,7 +1131,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         scenario_id = "e2e/a.py::test_a"
 
         def a_run(**parts: reader.Value) -> reader.Block:
-            made: reader.Block = {"head": HEAD, "executed": 2, "status": 0, "command": "run",
+            made: reader.Block = {"head": HEAD, "worktree": ledger.CLEAN, "executed": 2,
+                                  "skipped": [], "status": 0, "command": "run",
                                   "taken": "2026-12-01T00:00:00Z", "where": "the session machine"}
             made.update(parts)
             return {part: value for part, value in made.items() if value is not None}
@@ -1153,6 +1163,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    reasoned.get("admits") is True and record_answer(reasoned).endswith(
                        "; end-to-end no run, no scenario by a written reason: c1"),
                    record_answer(reasoned) + str(reasoned.get("fell_back")))
+        no_criterion: reader.Block = {"criteria": [], "refused": []}
         for name, tied, wanted in (
             ("a scenario run at another commit", tied_to([a_test("stale", a_run(head=OTHER))]),
              "was run at bbbbbbbbbbbb"),
@@ -1164,6 +1175,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a scenario never run", tied_to([a_test("not run")]), "was not run"),
             ("a run that does not say where it was made",
              tied_to([a_test(run=a_run(where=None))]), "does not say where"),
+            ("a run that skipped a case beside the ones it executed",
+             tied_to([a_test(run=a_run(skipped=[{"count": 1, "wanted": "a browser"}]))]),
+             "skipped a case"),
+            ("a run over uncommitted work", tied_to([a_test(run=a_run(worktree=DIGEST))]),
+             "uncommitted work"),
             ("a criterion with neither a scenario nor a reason", tied_to([]), "no written reason"),
             ("a criterion tied to a unit test alone",
              tied_to([a_test(run=a_run(), tier="unit")]), "no written reason"),
@@ -1171,7 +1187,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              tied_to([a_test("failing", a_run(status=1))], reason="flaky"), "reads failing"),
             ("a tie no suite holds", tied_to([a_test(run=a_run())], refused="gone"),
              "a tie does not hold: gone"),
-            ("a ledger with no criterion", {"criteria": [], "refused": []}, "no criterion"),
+            ("a ledger with no criterion", no_criterion, "no criterion"),
         ):
             got = decided(config=suited, tied=tied)
             check_that(f"{name} falls back to the ask, with the reason",
@@ -1488,6 +1504,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    real.get("admits") is True and len(real_runs) == 1
                    and real_runs[0].get("where") == ties.HERE_RUN, str(real))
         ties._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
+        dirty = ran("e2e/test_flow.py::test_sign_in")
+        check_that("and one it ran over uncommitted work at the same head does not",
+                   dirty.get("admits") is False and "uncommitted work" in str(dirty.get("why")),
+                   str(dirty))
         ties._git(flow_repo, "commit", "-qam", "move the head")  # noqa: SLF001
         moved_on = _item_state(flowing, flow_repo, "7")
         at_old = end_to_end_reading(moved_on.tied, moved_on.tree_head)

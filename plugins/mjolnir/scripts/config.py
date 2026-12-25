@@ -11510,6 +11510,7 @@ QA_PASSES_KEY = "qa_passes"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
+MERGE_KEYS = {"mode", "tiers", "absent_reason", "revisit_when"}
 MERGE_TIER_BOUNDS = ("max_changed_lines", "max_deleted_lines")
 
 
@@ -11520,9 +11521,21 @@ def _validate_merge_tiers(data: Block) -> None:
     path, a bound that is no count, or a name the record cannot tell apart would
     otherwise reach a merge as a policy admitting nothing, or the wrong thing.
     A key left out states no limit. One written empty is refused, since it could
-    mean no limit or a limit somebody has yet to write.
+    mean no limit or a limit somebody has yet to write. ⛔ So is any other key of
+    the block under this mode: a limit written under a misspelt name would
+    otherwise read as no limit at all.
     """
-    if _get(data, "merge.mode") != "auto_when_proven" or not _has(data, MERGE_TIERS_KEY):
+    if _get(data, "merge.mode") != "auto_when_proven":
+        return
+    unknown = sorted(str(key) for key in set(as_block(data.get("merge"))) - MERGE_KEYS)
+    if unknown:
+        raise ConfigError(
+            f"merge.{unknown[0]}",
+            "is no key of `merge`. Under `merge.mode: auto_when_proven` it is refused rather than "
+            f"reported, since it may be a limit written under another name than `{MERGE_TIERS_KEY}` "
+            "(§ 49).",
+        )
+    if not _has(data, MERGE_TIERS_KEY):
         return
     tiers = _get(data, MERGE_TIERS_KEY)
     if not isinstance(tiers, list) or not tiers:
@@ -31722,6 +31735,9 @@ def _unread_suite(check: _Check) -> None:
         ("a list of tiers written blank, for the same reason",
          lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": None}),
          "merge.tiers"),
+        ("a list of tiers under a misspelt key, which would read as no limit",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tier": [a_tier]}),
+         "merge.tier"),
         ("a tier with no glob, which holds no path",
          lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
              {"name": "a", "paths": [], "max_changed_lines": 1, "max_deleted_lines": 0}]}),

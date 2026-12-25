@@ -25,12 +25,15 @@ count as deleted. ⛔ **A file the host lists with no line added and none delete
 zero**: a binary or a mode change has a size no line bound reads, and a rename is no exception,
 since the host lists a rename whose content changed the same way. A change carrying one is asked
 about. ⛔ **The reader refuses at load** a `tiers` key written empty, a tier with no name or a name
-stated twice, one with no glob, and a bound that is not a whole number of zero or more.
+stated twice, one with no glob, and a bound that is not a whole number of zero or more. Under this
+setting it refuses any other key in the block too, since a limit written under a misspelt name would
+otherwise read as no limit.
 
 ### What the policy reads
 
-Each reading below is taken about the change at its head on the host. ⛔ **Every one is taken whatever
-another answers**, so a change the policy does not admit is asked about with every reason named:
+Each reading below is taken about the change at its head on the host. ⛔ **Every one is taken
+whatever another answers**, so a change the policy does not admit is asked about with every reason
+named:
 
 | reading | admits where | read from |
 |---|---|---|
@@ -65,9 +68,11 @@ change touches:
 - **Each scenario it is tied to passed**, in the latest run
   [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) keeps for it, at the exact
   commit the host reports as the change's head. A run at another commit, a failed one, a missing one
-  and a tie that does not hold do not admit. Nor does a run that does not say where it was made.
-- **Or it is tied to no scenario and carries a written reason for that.** ⛔ A reason written beside a
-  scenario excuses nothing about the scenario: it still has to pass. A test of another tier is no
+  and a tie that does not hold do not admit. Nor does a run that does not say where it was made, one
+  taken over a tree holding uncommitted work, or one that skipped a case: a run keeps one state for
+  every scenario in it and does not say which was skipped.
+- **Or it is tied to no scenario and carries a written reason for that.** ⛔ A reason written beside
+  a scenario excuses nothing about the scenario: it still has to pass. A test of another tier is no
   scenario, and its verdict is the gate's.
 
 The run is taken as it was recorded, and its place is said and not judged.
