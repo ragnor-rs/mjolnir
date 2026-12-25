@@ -4605,6 +4605,8 @@ rule it serves is
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+A subagent's transcript is held to its own count, by the type the harness wrote beside it and the
+model, and a request a fork copied from its session is counted once.
 It also holds which shell commands count as reading, for the share of lone consecutive reads: a
 command is one only where every part of it is in a list of what reads, and a redirection into a file
 ends it.
@@ -4622,8 +4624,10 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a lone read could have been joined.** The figure counts single reads straight after
   another, and a transcript does not say which of them needed the answer before it, so it is an
   upper bound.
-- **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
-  another machine or one whose transcript the harness has deleted.
+- **What was spent where no transcript is.** A session on another machine, or one whose transcript
+  the harness has deleted, is in no figure, and neither are its subagents.
+- **What an issue cost.** Subagents are counted by type and model over a range. The issues landed in
+  it are counted at the tracker, by whoever divides the one by the other.
 
 ## Strict typing
 

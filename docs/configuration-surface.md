@@ -1434,7 +1434,8 @@ A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
 grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
 call, the token share of lone consecutive reads and how often a session opened the toolkit's own
-text by hand, each beside its session and request counts.
+text by hand, each beside its session and request counts. What the sessions' subagents were sent is
+printed apart, by the agent's type and the model.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
