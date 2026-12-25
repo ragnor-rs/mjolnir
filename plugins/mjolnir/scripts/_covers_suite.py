@@ -493,7 +493,7 @@ class _Host:
                             "user.email=", *words], check=True, capture_output=True)
 
         remote = str(self.at / "remote")
-        subprocess.run(["git", "init", "-q", "--bare", remote], check=True, capture_output=True)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", remote], check=True, capture_output=True)
         git("remote", "add", "origin", remote)
         git("commit", "-q", "--allow-empty", "-m", "base")
         git("push", "-q", "origin", "HEAD:refs/heads/main")
