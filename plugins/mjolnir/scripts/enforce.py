@@ -12187,14 +12187,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("it with its output redirected, the substitution kept", f"{reading_a_file} > a-file",
              told_by_a_file),
         ):
-            for state, answer in (("before a push", before_a_push(call, project)),
+            for state, let_through in (("before a push", before_a_push(call, project)),
                                   ("over a run the host made", already(
                                       call, project=project,
                                       runs=[_a_run(workflow="A suite"),
                                             _a_run(workflow="A bare runner")]))):
                 check(f"{label}, {state}: proceeds, naming the carrier that records it",
-                      not denied(answer) and LOCAL_TESTS_CARRIER in message_of(answer),
-                      repr(answer)[:250])
+                      not denied(let_through) and LOCAL_TESTS_CARRIER in message_of(let_through),
+                      repr(let_through)[:250])
         for label, call, project in (
             ("the whole suite, the setting off", "a-suite-runner --all", with_affected),
             ("a part of it, the setting off", "a-suite-runner one-part", with_affected),
@@ -12259,8 +12259,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: its suites are what is launched", launches == started_there, repr(launches))
         claimed_store = fresh("local-tests-places")
         held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
-        taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False, now=1000.0,
-                               store=claimed_store, launched=[reaching])
+        taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False,
+                                     now=1000.0, store=claimed_store, launched=[reaching])
         check("a resource the affected command claims is taken by the carrier's call",
               taken_place == {} and len(live_leases(claimed_store, 1000.0)) == 1, repr(taken_place)[:200])
         check("and refused at its cap to another session's",
