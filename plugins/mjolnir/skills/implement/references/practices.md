@@ -30,7 +30,8 @@ A refusal is fixed and handed over again. What the practices reader found, read 
 file the hand-back hook wrote for it (§ 45), is written into the note as `looked_up`; what a `web`
 reader found for the item is the research's, and is not. A practice
 that was looked up and that the design follows is written into the project's record, with the
-address it was read at, so the next item reads it as stated. The record is in the tree, so the
+address it was read at, so the next item reads it as stated; one that asks for comments in code
+never is, by § 59. The record is in the tree, so the
 planner returns each such practice under `record` and the implementing session writes it:
 
 ```bash
