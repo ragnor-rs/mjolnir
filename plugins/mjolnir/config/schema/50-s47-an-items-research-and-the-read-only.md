@@ -93,13 +93,15 @@ is sent them, which reads the file, prints a verdict and writes nothing — ⛔ 
 whole. The same check aimed at any other surface, or carrying any other flag or an abbreviation
 the parser would accept, is refused. The planner holds no
 tool that writes a file, so a document reaches those carriers through `research.py draft`, which
-takes the text as one argument and keeps it under the item's directory. ⛔ Its arguments may carry
-any character inside single quotes, where the shell keeps every character literal, and the hook
-reads the call's quoting as the shell does: outside single quotes, a double quote, a backslash
-other than one before a quote, and every character the researcher is refused are refused. A
-subagent's tool list cannot narrow its `Agent` to some types — that form holds only a main-thread
-agent — so ⛔ the hook holds the planner's dispatches instead, to `mjolnir:researcher` and
-`mjolnir:web-reader`, refusing every other type.
+takes the text as one argument and keeps it under the item's directory. ⛔ A draft is removed
+once the document it holds is kept, and one that was refused stays to be fixed. Keeping the test
+plan, which ends the design stage, removes every draft left. ⛔ Its arguments may carry any character
+inside single quotes, where the shell keeps every character literal, and the hook reads the call's
+quoting as the shell does: outside single quotes, a double quote, a backslash other than one before
+a quote, and every character the researcher is refused are refused. A subagent's tool list cannot
+narrow its `Agent` to some types — that form holds only a main-thread agent — so ⛔ the hook holds
+the planner's dispatches instead, to `mjolnir:researcher` and `mjolnir:web-reader`, refusing every
+other type.
 
 `research.py agent` holds each shipped definition to its tool list, refuses a definition naming no
 tool list, and refuses a definition holding a shell, or the agent tool, where the plugin's hooks
@@ -382,13 +384,13 @@ documents' order and binding, workers or none. `decide` says whether workers run
 exits 3 where none does, the documents then written in the role's own window. `guard` is the hook.
 `agent` holds the shipped definitions. `form` prints the brief, findings and document formats.
 `draft` keeps a planner's text under the item's directory and prints its path. `write` keeps one
-document, holds an implementation plan's steps to their form and to § 59's note where that step
-runs, and holds a test plan to the kept condition. `condition` keeps the item's criteria, and
-`scenarios` records the planned scenarios. `read` reports what is kept, what is missing and what
-moved since the plan, and exits zero only where the condition and all four documents are kept, the
-test plan states the condition's criteria, and the tree's head descends from the commit the plan was
-kept at: documents over a head that does not are reported stale, and the research is run again.
-`reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper
-round, and `decide --deeper` lists that round's workers. What a worker found, whether the
-implementation plan answers the item, and whether a planned test would show its criterion, are the
-implementing role's reading. The carrier holds none of them.
+document and removes the draft it came from, holds an implementation plan's steps to their form and
+to § 59's note where that step runs, and holds a test plan to the kept condition. `condition` keeps
+the item's criteria, and `scenarios` records the planned scenarios. `read` reports what is kept,
+what is missing and what moved since the plan, and exits zero only where the condition and all four
+documents are kept, the test plan states the condition's criteria, and the tree's head descends from
+the commit the plan was kept at: documents over a head that does not are reported stale, and the
+research is run again. `reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set
+record of a deeper round, and `decide --deeper` lists that round's workers. What a worker found,
+whether the implementation plan answers the item, and whether a planned test would show its
+criterion, are the implementing role's reading. The carrier holds none of them.
