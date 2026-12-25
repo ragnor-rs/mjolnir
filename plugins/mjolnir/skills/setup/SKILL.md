@@ -113,6 +113,11 @@ keys behind it.
   is not read without it, and the question's own warning about a model with a smaller window. A
   person who wants none is asked why, and the reason goes in the answers as
   `context.window.absent_reason`, in place of the key.
+- ⛔ **Whether a change's radius moves the levels is asked the same way**, by
+  [`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).
+  Put `levels.radius.mode` with the value under `offered`. On `read`, ask for the `guarded` and the
+  `irreversible` globs too, each `[]` where the project has none. A person who wants none answers
+  `none`, or gives a reason, which goes in the answers as `levels.radius.absent_reason`.
 - **The performance question is under `report`**, with any measuring script this tree already has, by
   [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
   Put it once. ⛔ The limit is the person's number, never this role's suggestion. Targets go in the
@@ -157,7 +162,8 @@ The plan first, then the write. Nothing is written unless every answer holds, an
 
 - **A refusal is a refusal.** The report names every key that is short, all of them at once. Answer
   them and run again; nothing is written in between. A configuration that neither states nor
-  declines the window threshold is refused here, though every role still reads it.
+  declines the window threshold, or the radius mode, is refused here, though every role still reads
+  it.
 - **A key new to a file that already exists is placed inside the block it belongs to**, or at the
   end of the file where its whole block is absent — which is how a question left open on the first
   run is answered on a later one. A key the carrier could not place is named, not appended, and the
@@ -351,6 +357,7 @@ the content enumerates. Beyond the shared rules, it states:
 - **the preferences recorded**, each with its wording, or that there were none, or that the project
   keeps no record and the wording it would have held;
 - **the window threshold**: the number answered, or that it was declined and the reason;
+- **the radius mode**: the value answered with its globs, or that it was declined and the reason;
 - **what a session starts with**: the `said` lines, which ids the person accepted, and the file
   written, or that nothing was;
 - **what the project can now do, and what it still cannot.** A configuration this role wrote is

@@ -846,7 +846,8 @@ ANSWERED_BY: dict[str, Answer] = {
 
     "recorded_answer.verdict": skip(
         "the verdicts a merge answer is recorded under are § 7's own closed list "
-        "and no project states them: the guard allows one of them, and a project "
+        "and no project states them: the guard allows a merge on `approved` alone, "
+        "and passes `waived` for one check on the person's own pick, so a project "
         "that could add a word would be adding one that holds every merge",
     ),
 
@@ -4269,6 +4270,9 @@ UNREAD_WITHOUT: dict[str, str] = {
     config.WINDOW_THRESHOLD:
         "nothing would read how full a session's window is, and nobody would be told to save "
         "before it compacts (§ 11)",
+    config.RADIUS_MODE:
+        "every change would be planned and reviewed at the same level, whatever it can break "
+        "(§ 57)",
 }
 
 
