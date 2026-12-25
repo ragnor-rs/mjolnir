@@ -307,13 +307,6 @@ def tree_for(tree_dir: str | Path, item: str | int, title: str) -> Path:
 
 
 def tree_at(root: str | Path, tree: str | Path) -> str:
-    """`tree` as an absolute path: a relative one is read against `root`, as git reads it.
-
-    ⛔ `git -C <root> worktree add` resolves a relative path against the root it is given, while
-    everything else in a process resolves it against the directory the process stands in. So the
-    path is resolved here, once, and the cut, the holder record, the brief and every line printed
-    use the answer.
-    """
     return str(tree) if Path(tree).is_absolute() else str((Path(root) / tree).resolve())
 
 
@@ -2617,17 +2610,11 @@ def take(
     # after the real claim lands and its tree is removed, so the item is skipped on behalf of a
     # session that never held it. Hence whether this call made the branch is what decides whether
     # it may be deleted after: deleting unconditionally would delete somebody else's.
-    #
-    # ⛔ The branch is made by a command of its own, which git refuses where the name is taken, and
-    # never read first and made after: between the two another start can make it, and the tree it
-    # holds would then be given back as this call's.
     cut = git(root, "branch", branch, base, check=False)
     made_branch = cut.returncode == 0
     if made_branch:
         cut = git(root, "worktree", "add", str(tree), branch, check=False)
     if cut.returncode != 0:
-        # ⛔ A cut can fail after the tree is made: git answers with a `post-checkout` hook's own
-        # exit status.
         left = _give_back_cut(
             root, remote, branch, _checked_out_at(root, branch) if made_branch else None,
             published=published, made_branch=made_branch,
@@ -2650,8 +2637,6 @@ def take(
         # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
         holding_line = _record_holder(tree, session)
     except ClaimError as unrecorded:
-        # ⛔ Given back and never kept: the claim would read as held by nobody, and nothing adopts
-        # or hands over a claim that carries no record.
         left = _give_back_cut(root, remote, branch, _checked_out_at(root, branch) or tree,
                               published=published, made_branch=True)
         raise ClaimError(
@@ -2678,13 +2663,6 @@ def _give_back_cut(
     root: str | Path, remote: str, branch: str, tree: str | None, *,
     published: bool, made_branch: bool,
 ) -> list[str]:
-    """Give back what a failed start made: the ref, the tree and the branch. What still stands,
-    each with the command that clears it.
-
-    ⛔ Each half is attempted whatever became of the one before it, and read back rather than
-    assumed, so the refusal never says given back over something that is still there, nor still
-    there over something that is gone.
-    """
     left: list[str] = []
     at = f"git -C {shlex.quote(str(root))}"
     if published:
@@ -2713,17 +2691,12 @@ def _give_back_cut(
 
 
 def _not_whole(left: list[str]) -> str:
-    """What a refusal ends on where something the start made could not be given back."""
     return "\n".join(["It was not given back whole. Clear what is left, then take the item again.",
                       *(f"- {one}." for one in left)])
 
 
 def _record_holder(tree: str | Path, session: str | None) -> str:
-    """Record the taking session as the tree's holder, and the `holder:` line saying so.
-
-    Raises `ClaimError`, carrying the reason found, where a session with an identity could not be
-    recorded.
-    """
+    """Record the taking session as the tree's holder, and the `holder:` line saying so."""
     import holder  # noqa: PLC0415 -- the one writer of the holder record
 
     asker = holder.identity() if session is None else session
@@ -2960,12 +2933,6 @@ def _configured_commands(configuration: config.Config) -> list[str]:
 
 
 def _no_upstream(root: str | Path, tree: str, branch: str) -> str:
-    """What the brief says where git named no upstream: that none is set, or that it went unread.
-
-    ⛔ Git fails the same way over a branch tracking nothing, a tree that is not there and an
-    upstream it cannot resolve. Only exit 1 of `git config --get`, in a tree known to hold the
-    branch, says that nothing is configured.
-    """
     settle = "Settle it before any push."
     if not tree_holds(root, tree, branch):
         return (f"unread: `{tree}` could not be read as a tree of this repository with "
@@ -5625,7 +5592,6 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
 
 @contextlib.contextmanager
 def _standing_outside(tmp: str) -> Iterator[None]:
-    """The process standing in a directory that is outside every clone of the suite's world."""
     outside = Path(tmp) / "outside"
     outside.mkdir(exist_ok=True)
     before = os.getcwd()
@@ -5637,8 +5603,7 @@ def _standing_outside(tmp: str) -> Iterator[None]:
 
 
 def _hold_relative_tree(suite: Suite, tmp: str) -> None:
-    """Issue 937: a relative tree is the code root's at the cut, in the record and in the line."""
-    import holder  # noqa: PLC0415 -- the suite's
+    import holder  # noqa: PLC0415
 
     this_module = sys.modules[__name__]
     world = _Starts(tmp)
@@ -5653,8 +5618,6 @@ def _hold_relative_tree(suite: Suite, tmp: str) -> None:
         at = holder.record_path(world.tree(item))
         return (holder.read_record(at) or {}).get("session") if at else None
 
-    # ⛔ The plant: with the path left as it was handed over, the holder is looked for against the
-    # process's directory. The claim is refused, so nothing passes for held.
     resolver = tree_at
 
     def as_handed(_root: str | Path, tree: str | Path) -> str:
@@ -5717,25 +5680,25 @@ def _hold_relative_tree(suite: Suite, tmp: str) -> None:
 
 
 def _denies(answer: Mapping[str, object]) -> bool:
-    """Whether a tool-call hook's answer refuses the call."""
     return '"permissionDecision": "deny"' in json.dumps(answer)
 
 
 def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
-    """A session with an identity whose holder record fails gets no claim, and is told why."""
-    import holder  # noqa: PLC0415 -- the suite's
+    import holder  # noqa: PLC0415
 
     world = _Starts(tmp)
     a = "session-u-937"
     recorder = holder.record
 
-    def unwritable(*_args: object, **_named: object) -> Path | None:
+    def unwritable(_tree: str | Path, _asker: str) -> Path | None:
         raise PermissionError("the record's directory is read-only")
 
-    def unreadable(*_args: object, **_named: object) -> Path | None:
+    def unreadable(_tree: str | Path, _asker: str) -> Path | None:
         return None
 
-    def with_record(answer: Callable[..., Path | None], item: str) -> tuple[int, str]:
+    def with_record(
+        answer: Callable[[str | Path, str], Path | None], item: str
+    ) -> tuple[int, str]:
         setattr(holder, "record", answer)
         try:
             return world.take(a, item)
@@ -5768,10 +5731,12 @@ def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
     git(world.origin, "config", "receive.denyDeletes", "false")
     told = re.search(r"clear it with `git -C (\S+) (push origin --delete \S+)`", said)
     if told:
-        git(told.group(1), *told.group(2).split(), check=False)
+        clone: str = told.group(1)
+        clear: str = told.group(2)
+        git(clone, *clear.split(), check=False)
     suite.ok("⛔ and the command the refusal names clears it", world.left("8") == [], said)
 
-    def gone_first(*_args: object, **_named: object) -> Path | None:
+    def gone_first(_tree: str | Path, _asker: str) -> Path | None:
         git(world.origin, "update-ref", "-d", f"{REFS_PREFIX}feature/9-x")
         raise PermissionError("the record's directory is read-only")
 
@@ -5779,12 +5744,14 @@ def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
     suite.ok("⛔ a ref already gone when the delete ran is read back, and not said to be there",
              code == 1 and "still there" not in said and "is given back" in said, said)
 
-    # The claim's other records are written before the holder's: one that fails leaves no holder
-    # either, so it gives the claim back too.
     lock = Path(world.one) / ".git" / "config.lock"
+
+    def locked() -> None:
+        lock.write_text("")
+
     try:
         take(world.one, "feature/10-x", str(world.tree("10")), item="10", session=a,
-             grouping_run="v1", _after_publish=lambda: lock.write_text(""))
+             grouping_run="v1", _after_publish=locked)
         said = ""
     except ClaimError as stopped:
         said = str(stopped)
@@ -5796,7 +5763,6 @@ def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
 
 
 def _hold_failed_cut(suite: Suite, tmp: str) -> None:
-    """A cut git reports as failed after it made the tree leaves none of it."""
     world = _Starts(tmp)
     hook = Path(world.one) / ".git" / "hooks" / "post-checkout"
     hook.parent.mkdir(exist_ok=True)
@@ -5808,11 +5774,10 @@ def _hold_failed_cut(suite: Suite, tmp: str) -> None:
              f"{world.left('7')} {said}")
     hook.unlink()
 
-    # ⛔ With no remote no push arbitrates, so another start can take the branch and the tree at
-    # any moment before this one's cut. Planted at the last call before it.
     git(world.one, "remote", "remove", "origin")
     tree = world.tree("8")
-    real_git, won = git, []
+    real_git = git
+    won: list[bool] = []
 
     def beaten(
         root: str | Path, *args: str, check: bool = True, timeout: float | None = None
