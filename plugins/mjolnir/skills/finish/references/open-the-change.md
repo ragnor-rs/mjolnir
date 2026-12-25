@@ -90,7 +90,8 @@ reason.
 
 ⛔ **The item's end-to-end scenarios are run at the same commit, and no change is opened until they
 pass**, by
-[`§ 31 → The end-to-end scenarios a change runs before it is opened`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened):
+[`§ 31 → The end-to-end scenarios a change runs before it is opened`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened). It
+starts in the background, and this role goes on when it ends:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root> run --item <the item> --root <work-root>
