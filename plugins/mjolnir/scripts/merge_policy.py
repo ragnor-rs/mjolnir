@@ -1522,7 +1522,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def ran(test: str) -> Reading:
             ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [test], None)
-            ties.run(tie_path, flowing, flow_repo, "7", flow_ledger, None, None, None)
+            ties.run(tie_path, flowing, flow_repo, "7", flow_ledger, None, None, None,
+                     release=True)
             now_held = _item_state(flowing, flow_repo, "7")
             return end_to_end_reading(now_held.tied, now_held.tree_head)
 
@@ -1549,6 +1550,23 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("and a scenario it ran and kept as failed does not admit",
                    broken.get("admits") is False and "reads failing" in str(broken.get("why")),
                    str(broken))
+        flow_test = "e2e/test_flow.py::test_sign_in"
+        ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [flow_test], None)
+
+        def kept_run_at(**over: reader.Value) -> Reading:
+            ties._keep_scenario_runs(  # noqa: SLF001
+                flowing, flow_repo, "7",
+                ties._a_scenario_run(flowing, flow_repo, [flow_test], **over))  # noqa: SLF001
+            held_now = _item_state(flowing, flow_repo, "7")
+            return end_to_end_reading(held_now.tied, held_now.tree_head)
+
+        before_the_change = kept_run_at()
+        check_that("a scenario kept before the change was opened admits at its commit",
+                   before_the_change.get("admits") is True, str(before_the_change))
+        elsewhere = kept_run_at(head="0" * 40)
+        check_that("and one kept at another commit does not",
+                   elsewhere.get("admits") is False and "was run at" in str(elsewhere.get("why")),
+                   str(elsewhere))
         with open(tie_path, "w", encoding="utf-8") as out:
             out.write("not a record")
         unread_ties = _item_state(flowing, flow_repo, "7")

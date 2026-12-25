@@ -62,8 +62,10 @@ refused where it states a `background` run, or a `tree` condition holding the de
 asking for the primary checkout, a branch or a remote tip asks for a tree this start does not stand
 in. A command that never returns is not a stack this start can tell came up.
 
-A target serves two readers: `human_verification`, and the plan a review drives, below. So one
-stated beside no `human_verification` entry in `done:` loads, and serves the review alone.
+A target serves three readers: `human_verification`, the plan a review drives, below, and the copy
+[an item's end-to-end scenarios](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)
+run against before the change is opened. So one stated beside no `human_verification` entry in
+`done:` loads, and serves the other two.
 
 ⛔ **Stopping the stack is § 10's, so this facet names no stop of its own.** A target is refused
 unless the project states

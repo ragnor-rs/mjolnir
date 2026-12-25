@@ -935,19 +935,34 @@ def _decision(kind: str, reason: str) -> Block:
 MEASURER = "performance.py"
 
 
-def _agreed_to(segment: list[str]) -> list[str]:
+SCENARIO_RUNNER = "scenarios.py"
+
+
+def _agreed_to(segment: list[str], carrier: str, operation: str,
+               flag: str = "--spends") -> list[str]:
     at = next((place for place, word in enumerate(segment)
-               if os.path.basename(word) == MEASURER), None)
-    if at is None or "measure" not in segment[at + 1:]:
+               if os.path.basename(word) == carrier), None)
+    if at is None or operation not in segment[at + 1:]:
         return []
     named: list[str] = []
     after = segment[at + 1:]
     for place, word in enumerate(after):
-        if word == "--spends":
+        if word == flag:
             named.append(after[place + 1] if place + 1 < len(after) else "")
-        elif word.startswith("--spends="):
+        elif word.startswith(f"{flag}="):
             named.append(word.partition("=")[2])
     return named
+
+
+def running_scenarios(config: Reads, command: str) -> list[str]:
+    lines: list[str] = []
+    for position, segment in enumerate(segments(command, launchers_of(config)), start=1):
+        scenarios = _agreed_to(segment, SCENARIO_RUNNER, "run", "--scenario")
+        lines.extend(
+            f"segment {position} — runs the end-to-end suite {name!r} with `--spends`, which costs "
+            f"money. The scenarios it runs: {', '.join(scenarios) or 'none is named'}"
+            for name in _agreed_to(segment, SCENARIO_RUNNER, "run"))
+    return lines
 
 
 def measuring(config: Reads, command: str) -> list[str]:
@@ -958,7 +973,7 @@ def measuring(config: Reads, command: str) -> list[str]:
             by_name[str(one.get("name"))] = str(one.get("command") or "")
     lines: list[str] = []
     for position, segment in enumerate(segments(command, launchers_of(config)), start=1):
-        for name in _agreed_to(segment):
+        for name in _agreed_to(segment, MEASURER, "measure"):
             if name not in by_name:
                 lines.append(f"segment {position} — measures {name!r} with `--spends`, and no "
                              "performance target has that name, so what it costs is unread")
@@ -974,10 +989,11 @@ def measuring(config: Reads, command: str) -> list[str]:
 def spend_guard(config: Reads, command: str) -> Block:
     """Hold a call that this project says spends, or answer nothing at all."""
     stated = entries(config)
-    if not stated:
+    lines = running_scenarios(config, command)
+    if not stated and not lines:
         return {}
     found = matches(command, stated, launchers_of(config))
-    lines = measuring(config, command)
+    lines.extend(measuring(config, command))
     if not found and not lines:
         return {}
     kind = approval_of(config)
@@ -1658,6 +1674,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and a project that denies nothing is asked nothing",
           guard_answer(_call(f"{carrier} measure --base b --spends 'the paid one'"),
                        config=nothing) == {})
+
+    out.append("A call that runs a paid end-to-end suite is asked about once (§ 31):")
+    runner = "python3 /a/toolkit/scripts/scenarios.py --skills-root ."
+    paid_run = (f"{runner} run --item 7 --spends 'a paid suite' --scenario e2e/a.py "
+                "--scenario=e2e/b.py")
+    for label, project, answers in (
+        ("where the project lists no spending command", nothing, "ask"),
+        ("where it lists one", one, "ask"),
+        ("under `approval: denied`", _a_config([], approval="denied"), "deny"),
+    ):
+        answered = guard_answer(_call(paid_run), config=project)
+        check(f"{label}: {answers}, naming the suite and each scenario",
+              decision(answered) == answers and all(
+                  reason(answered).count(named) == 1
+                  for named in ("a paid suite", "e2e/a.py", "e2e/b.py")), repr(answered)[:300])
+    for free in (f"{runner} run --item 7", f"{runner} read --item 7",
+                 f"{runner} run --item 7 --refused 'a paid suite'",
+                 "python3 another.py run --spends 'a paid suite'"):
+        check(f"nothing is asked for: {free[-34:]}",
+              guard_answer(_call(free), config=nothing) == {})
 
     # ⛔ The tables themselves, which are a surface nothing else holds: a
     # mistyped runner, a flag written without its dash or a shape whose first

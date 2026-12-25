@@ -4,7 +4,8 @@ Contents: step 3, the commit and what the branch admits; the tests and the check
 commit and the push; step 4, the push and the upstream hazard; step 5, the pull request — its title,
 its base, the criteria held past the merge, the closing reference, the summary, the change's own
 plan as driven, the open items, the `Evidence` section, the outward check on the body, and
-`open_change.py`, the one command the change is opened through.
+`open_change.py`, the one command the change is opened through. The item's end-to-end scenarios are
+run between the checks and the push.
 
 ## 3. The commit
 
@@ -84,6 +85,33 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
 change's own plan as they come: a check named there as not run is written as not run, with its
 reason.
+
+## The item's end-to-end scenarios, before the change is opened
+
+⛔ **The item's end-to-end scenarios are run at the same commit, and no change is opened until they
+pass**, by
+[`§ 31 → The end-to-end scenarios a change runs before it is opened`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened). It
+starts in the background, and this role goes on when it ends:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root> run --item <the item> --root <work-root>
+```
+
+| Exit | What this role does |
+|---|---|
+| 0 | goes on: pushes, and opens the change |
+| 1 | opens nothing. A missing scenario or a failed one goes back to the implementing role with what was printed; the code is what changes there. The command runs again over the new commit |
+| 2 | a stop, reported as printed. A host run still going, or one not made yet, is waited for by running the command again |
+| 3 | goes on, and says why nothing was owed only where the project has an end-to-end suite |
+| 4 | pushes the branch, then runs the command again before opening anything |
+| 5 | for a suite that costs money, makes the printed `--spends` call, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused`, and a later yes is passed the same way as a first one |
+| 6 | a stop: the printed reason, and each way on it names, go to the person as a question |
+
+⛔ Opening a draft is not a way on from any of them: a draft is an open change. A start by hand is
+asked about each time.
+
+The change's own plan carries each scenario with its count, its commit and where it ran, and names
+each touched file the answer lists as reaching no scenario.
 
 ## 4. The push, and the upstream hazard
 

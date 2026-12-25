@@ -17,6 +17,7 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import config as reader  # noqa: E402
+import host_checks  # noqa: E402
 import ledger  # noqa: E402
 import performance  # noqa: E402
 
@@ -105,7 +106,7 @@ def _state(answer: reader.Block, name: str = "start-up time") -> str:
 
 
 class _Host:
-    def __init__(self, printed: str = f"{FIGURE} 150", *, conclusion: str | None = "success",
+    def __init__(self, printed: str = f"{FIGURE} 150", *, conclusion: str | None = host_checks.GREEN,
                  runs: int = 1, attempt: int = 1, part: bool = False,
                  workflow: str = WORKFLOW) -> None:
         self.runs: list[reader.Value] = [
@@ -127,7 +128,7 @@ class _Host:
             self.at = arguments[0]
             return {"runs": self.runs}
         if operation == "conclusion":
-            return {"conclusion": self.ended}
+            return {"reading": self.ended}
         lines = len(self.text.splitlines())
         if self.at != self.head:
             return {"text": f"a job\ta step\t{STAMP} {FIGURE} 150", "lines": 1, "of": 1}
@@ -488,7 +489,7 @@ def self_test() -> int:  # noqa: PLR0915
         for label, host, wanted in (
             ("its figure is read off the log", _Host(), performance.MET),
             ("a miss there is a miss", _Host(f"{FIGURE} 300"), performance.MISSED),
-            ("⛔ a run that did not conclude green is unread", _Host(conclusion="failure"),
+            ("⛔ a run that did not conclude green is unread", _Host(conclusion=host_checks.FAILED),
              performance.UNREAD),
             ("⛔ a log that came back in part is unread", _Host(part=True), performance.UNREAD),
             ("⛔ the figure printed twice is unread", _Host(f"{FIGURE} 150\n{FIGURE} 150"),
@@ -532,7 +533,7 @@ def self_test() -> int:  # noqa: PLR0915
         check("met on the host's first attempt, with nothing loosened: admitted",
               policy(data, _Host()) == "", policy(data, _Host()))
         for label, host in (("missed", _Host(f"{FIGURE} 300")), ("met on a repeat",
-                            _Host(attempt=2)), ("unread", _Host(conclusion="failure")),
+                            _Host(attempt=2)), ("unread", _Host(conclusion=host_checks.FAILED)),
                             ("still running", _Host(conclusion=None))):
             check(f"⛔ {label}: not admitted", policy(data, host) != "")
         by_session = _stating(_target())

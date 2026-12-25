@@ -11,7 +11,21 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
   --against-target <the target this change is verified on, where the project states one>
 ```
 
-- **Which suites this is owed for is read off the verdict source, never off a tier's name.** A
+- ⛔ **An `end_to_end` suite is not launched here, whole or in part, except for what is out of
+  date.** The item's scenarios ran before the change was opened, and their results are read at the
+  head, by
+  [`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened):
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root> read --item <the item> --root <work-root>
+  ```
+
+  On 0 and 3 nothing runs. On 1 the same command with `run` in place of `read` runs what has no
+  result at this commit, its exits read as [the opening role's
+  table](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened)
+  reads them; a failure is step 5's to fix, in the code. The record's scenarios, counts and places
+  are the report. The rest of this list is about the other tiers.
+- **Which other suites this is owed for is read off the verdict source, never off a tier's name.** A
   suite whose verdict is a `workflow` was answered by that workflow's own triggers
   ([`§ 2`](../../../config/schema/05-s2-code-host.md#2-code-host)) and read at the head of this step, so nothing here
   starts it; a suite whose verdict is a `command` is a `checks_local` entry, and whether that
@@ -45,11 +59,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
 - ⛔ **A suite reported `started: asked` is never started unasked**, and what performs the asking is
   [`§ 19`](../../../config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)'s
   guard rather than a question composed here. A pass without it names the suite and what that leaves
-  unmeasured. Where the project's end-to-end register names the trees each row covers, the ask
-  carries the scenarios this change reaches, read by
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_e2e_register.py" --reaches --base <the base branch>`
-  ([`§ 15`](../../../config/schema/18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)), and every touched file it lists
-  as reaching no scenario is named beside them, never dropped.
+  unmeasured.
 - **A suite whose `verdict` comes back `null` is reported as the reading reports it, and this step
   folds it into no green** (§ 31's no-answer arm). The person-judged tier is not that shape: it is
   answered by

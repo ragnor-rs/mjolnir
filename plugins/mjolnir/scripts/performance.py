@@ -48,6 +48,7 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402
 import figures  # noqa: E402
+import host_checks  # noqa: E402
 
 CITATION = "§ 60"
 SUBDIR = "performance"
@@ -475,9 +476,9 @@ def host_run(target: reader.Block, commit: str, host: HostRead, *,
     run = reader.as_text(newest.get("run"))
     entry: reader.Block = {"run": run, "attempt": newest.get("attempt")}
     ended = host("conclusion", [run], named)
-    if not ended.get("conclusion"):
+    if not ended.get("reading"):
         return None
-    if ended.get("conclusion") != "success":
+    if ended.get("reading") != host_checks.GREEN:
         return {**entry, "unread": f"run {run} of `{workflow}` did not conclude green"}
     log = host("log", [run, WHOLE_LOG], named)
     try:
@@ -489,11 +490,19 @@ def host_run(target: reader.Block, commit: str, host: HostRead, *,
         return {**entry, "unread": unread.why}
 
 
+class Throttled(PerformanceError):
+    def __init__(self, why: str, wait: float | None) -> None:
+        super().__init__(why)
+        self.wait = wait
+
+
 def _through_the_port(skills_root: str) -> HostRead:
     def read(operation: str, arguments: list[str], root: str | None) -> reader.Block:
         import port  # noqa: PLC0415
 
         outcome = port.load(skills_root, RUNS_PORT, root=root).invoke(operation, *arguments)
+        if outcome.throttled:
+            raise Throttled(f"{outcome.detail} ({CITATION})", outcome.wait)
         if not outcome.performed:
             raise PerformanceError(f"{outcome.detail} ({CITATION})")
         return reader.as_block(reader.as_value(outcome.result))

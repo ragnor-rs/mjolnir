@@ -107,9 +107,9 @@ locally — a line of the change's own plan, a `local` check of step 7 — befor
 writes the plan, and step 1 did not read it or the window was compacted since. ⛔ Read
 [`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or
 writes the change — the first pass, or a conflict step 6 resolves: the change is opened through
-`open_change.py` there, and never by a create typed here. ⛔ The tests the change affects are run
-there first, on this machine, and a failure opens nothing. It is read here where step 1 did not read
-it, or the window was compacted since. ⛔ Read
+`open_change.py` there, and never by a create typed here. ⛔ The tests the change affects, and the
+item's end-to-end scenarios, are run there first, and a failure opens nothing. It is read here where
+step 1 did not read it, or the window was compacted since. ⛔ Read
 [`references/person-route.md`](references/person-route.md) before acting on it where `claim.py route
 --item <the item>` exits 0 or 4 (unread): the commits are the person's.
 

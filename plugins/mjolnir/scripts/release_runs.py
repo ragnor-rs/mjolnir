@@ -97,7 +97,7 @@ def _tail(output: str) -> str:
 def _smoke(resolved: reader.Config, root: str, head: str, tier: str,
            against_target: str | None, timeout: float | None) -> list[reader.Value]:
     """Every suite of the smoke tier, launched as the reviewing leg launches one."""
-    established = needs.establish(resolved, tier, head, against_target)
+    established = needs.establish(resolved, tier, head, against_target, release=True)
     reading = resolved.tier(tier, against_target)
     runs: list[reader.Value] = []
     for index, suite in enumerate(reader.as_blocks(reading.get("suites"))):
@@ -165,7 +165,7 @@ def _item(resolved: reader.Config, root: str, item: str, against_target: str | N
                 "why": "the item names no tests (§ 55)"}
     try:
         answer = ties.run(tie_path, resolved, root, item, item_ledger, against_target, timeout,
-                          None)
+                          None, release=True)
     except ties.TieError as error:
         return {"item": item, "tests": [*named], "state": FAILING, "why": str(error)}
     return {"item": item, "tests": [*named], "suites": answer.get("suites"),
@@ -542,6 +542,25 @@ def self_test() -> int:
                    record.get("holds") is False
                    and any("unestablished" in one and "sh named.sh e2e" in one for one in refused),
                    repr(refused))
+
+        later = os.path.join(scratch, "later")
+        driven = reader.load(ties._with_a_target(ties._a_project(  # noqa: SLF001
+            os.path.join(scratch, "d"), root, store, register_carried=False, e2e_needs=""),
+            f"cat {later}", "  at_release:\n    smoke: end_to_end\n    item_tests: true\n"))
+        ties._git(root, "commit", "-q", "--allow-empty", "-m", "past the head")  # noqa: SLF001
+        with open(later, "w", encoding="utf-8") as handle:
+            handle.write(ledger.head(root) + "\n")
+        ties._git(root, "reset", "-q", "--hard", "HEAD~1")  # noqa: SLF001
+        driven_ledger = ledger.init(ledger.path_for(driven, root, "31"), "31", ["it signs in"])
+        ties.tie(ties.path_for(driven, root, "31"), driven, root, "31", driven_ledger, "c1",
+                 ["e2e/test_flow.py::test_sign_in"], None)
+        record = run(driven, root, "5.0.0", ["31"], None, None)
+        check_that("a release launches its end-to-end tests, on a target serving a later commit "
+                   "that contains its head",
+                   record.get("holds") is True
+                   and reader.as_blocks(record.get("smoke"))[0].get("ran") is True
+                   and reader.as_blocks(reader.as_blocks(record.get("items"))[0].get("suites"))[0]
+                   .get("ran") is True, repr(record))
 
         # Nothing stated is a release as before.
         bare = reader.load(ties._a_project(os.path.join(scratch, "c"), root, store,  # noqa: SLF001

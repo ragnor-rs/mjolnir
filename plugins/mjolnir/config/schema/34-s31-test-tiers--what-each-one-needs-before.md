@@ -22,7 +22,9 @@ test_tiers:
       affected:             # optional; how the tests a change reaches are run locally
         command: "<runs the tests the told files reach, printing § 16's report>"
         command_root: "<the § 1 package root it runs in>"   # absent where it is the code root
+      starts_copy: true     # optional, end_to_end only; its own command starts the running system
   full_suite_locally: false # default; true runs a covered suite whole on the session's machine
+  remote_end_to_end: false  # default; true lets a change's end-to-end scenarios run remotely
   at_release:               # optional; absent, a release runs nothing at its head (§ 56)
     smoke: "<the tier a release runs whole>"
     item_tests: false
@@ -229,7 +231,9 @@ names the project states. ⛔ Held to the list and never to a root of it: a tier
 and a target names its own repository, so a tier refused on a target says nothing about which
 repository either is in. A project stating `deploy: []` may refuse a tier on nothing.
 
-The roles that launch a tier are the reviewing one
+The roles that launch a tier are the finishing one, for an item's end-to-end scenarios alone and
+[before its change is opened](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
+the reviewing one
 ([§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)) and a release at its head
 ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)), and the refusal is the launching
 role's to perform — ⛔ on a reading, not on this list parsed again: the reader answers whether a
@@ -245,14 +249,15 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
 
 | need | what establishes it |
 |---|---|
-| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the change's head. An older commit is reported naming both commits |
+| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the head read. An older commit is reported naming both commits. An `end_to_end` suite of a change is held more tightly, [below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened) |
 | every other need | a preflight command. Exit 0 establishes the need; any other exit reports it unestablished with the tail of what the command printed |
 
 - **One definition of *the target serves this commit*.** The `deploy` row reuses § 41's `identity`
   rather than stating a second command, so a target named here is held to a `verify.identity`
   entry at load, and a project judging nothing on a target (`verify.carrier: none`) has no way to
   establish `deploy`. *Contains* rather than *equals*, because a target serving a commit past the
-  head is serving the change.
+  head is serving what is released. A change's end-to-end scenarios are read at *equals*, since a
+  later commit can hold another change's repair of what this one broke.
 - **A preflight decides nothing but its own need.** It runs in the code root, with the environment
   the role already holds. A credential reaches it that way and never as an argument, by
   [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#14-what-a-role-holds-and-what-may-cross-the-boundary). One command named for several
@@ -271,7 +276,9 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   the person is asked about a run that would measure something, and nothing paid starts on a
   preflight that failed.
 - **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
-  is optional, and its absence is the configuration this subsection replaced.
+  is optional, and its absence is the configuration this subsection replaced. One exception, `money`
+  for a change's scenarios, is [the subsection
+  below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s.
 
 ⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
 blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command
@@ -345,7 +352,113 @@ The record carries each command, its exit status, the commit and the count it ex
 
 The finishing role runs it between the commit and the push, and opens no change over a suite that
 failed or executed nothing. The implementing role may run it while it works. Neither act launches a
-tier, which stays the reviewing role's.
+tier.
+
+### The end-to-end scenarios a change runs before it is opened
+
+⛔ **An item's end-to-end scenarios are run at its commit, and pass, before its change is opened.**
+A scenario first run in review finds a broken feature on a change that is already open. The
+finishing role runs them after the checks before a push and opens nothing until they pass. The
+reviewing role reads the results at the change's head and runs again only what a fix put out of
+date.
+
+**What is owed.** The scenarios [the item's test
+plan](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)
+names and the end-to-end tests
+[§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)
+ties to its criteria. Where the register states `covers`
+([§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)), the scenarios the
+change reaches are owed too, and a touched file that reaches none is named. Where it does not, the
+answer says so. ⛔ A planned scenario the commit does not contain is named, and nothing runs: a file
+only in the working tree is not in the change. Each scenario runs in the one suite whose
+`named.cases` holds it. An item with no test plan still owes the tied scenarios and the reached
+ones. A project with no `end_to_end` suite, and a change owing none, are asked for nothing.
+
+**Where they run.** `test_tiers.remote_end_to_end` is the one setting, and it is `false` where
+nothing is stated.
+
+| The setting | What a result is read from |
+|---|---|
+| `false` | a run on the session's machine, against a copy of the product started from the item's tree at its commit. No host run is read or asked for, and no deployed target is used |
+| `true` | for a suite stating a `workflow`, the host's run of it; for one whose `establish.deploy` names a target other than the copy, a run against that target; for any other, the machine as above |
+
+**The copy** is started by the target
+[§ 53](56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)
+names under `try_it.target`, and a command naming `{address:<service>}` is handed that copy's
+address. A suite whose own command starts the running system states `starts_copy: true` instead.
+⛔ With neither, the scenarios did not run: that is a stop naming both keys, and never a pass. ⛔ The
+tree is the item's, clean and at its commit. A tree of another item, one with uncommitted changes
+and a kept result whose copy came from another tree or commit are each refused, and so is a run
+that changed the tree. The command is the suite's `named.command` with each scenario after it, or
+its whole `command` where it states no `named`.
+
+⛔ **A run elsewhere counts only at exactly this commit.** A host run counts where it ran at the
+commit, passed, came back with its whole log, and printed one readable
+[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
+count above zero. A missing run is not a pass, and nor is one at another commit or one whose count
+is absent, printed twice or cut off. A run a pull request started is not read: it checks out a
+merge with the base, not the commit. A target counts where it serves exactly the commit, read
+before a run made here and after it, and after a workflow that names the target under
+`establish.deploy`.
+
+⛔ **A run that skipped a case, or executed fewer cases than the scenarios it was given, is no pass
+for any of them**, here or on the host: it does not say which one did not run.
+
+**What starts the host's run is read before the push**, from the workflow's `triggers`:
+
+- a push of the branch starts it: the branch is pushed, and the run is read before the change is
+  opened;
+- it is started by hand: the person is asked each time, by
+  [§ 29](32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations), once the branch is
+  pushed. Nobody is asked where a run of the commit exists;
+- ⛔ only a pull request starts it: it cannot run before the change is opened, so the change is not
+  opened. The two ways on are a push or a manual trigger on the workflow, or running the suite
+  locally with the setting off. Opening a draft is not one: a draft is an open change;
+- its triggers cannot be read: a stop of its own, naming that.
+
+⛔ **A target that is live, or that the suite lists under `refused_on`, is used under neither
+value**, and nothing is started against it.
+
+**A suite that costs money is asked about before it runs.** It costs where its `needs` hold
+`money`, it is `started: asked`, or [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+matches its command or the command that starts its copy. The target, the copy and every need are
+read first, so nobody is asked about a run that cannot start. The one question names the suite and
+every scenario. It is put by that
+section's guard on the call that runs them; for a workflow started by hand it is the question about
+the start, with the cost in it. `money` with no `establish` entry is met by the person's go. ⛔ A
+refusal is kept as *did not run*, never as a pass, and the change is not opened. It holds at that
+commit until a later go names the same start, and a run of the commit the person starts on the host
+themselves is read over it.
+
+⛔ **A scenario that fails or executes nothing sends the work back to the implementing role, and
+nothing is opened.** The code is what changes. A scenario changes only by [the
+rule on a written
+scenario](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go),
+and this run decides nothing about it.
+
+**A result is kept per commit** in
+[§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)'s record store, with
+where it was made. The same commit, clean tree and configuration read the kept result, a failure
+too, and nothing runs again. A run that did not start or did not finish is no result. § 55, § 48
+and § 49 read this record, so no role runs the scenarios a second time to show them. A criterion
+a scenario shows is read in [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#what-a-reading-is)'s
+bundle by `read --scenario <each one>`, which prints how many of them passed as § 16's count.
+
+`plugins/mjolnir/scripts/scenarios.py` is the one carrier: `plan` says what is owed, `run` runs what
+has no result at this commit, `read` starts nothing, and `path` names the record. Where several
+suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
+
+| Exit | What it says |
+|---|---|
+| 0 | every owed scenario passed at this commit |
+| 1 | a planned scenario is missing from the commit, or one failed or executed nothing. For `read`: one has no pass at this commit |
+| 2 | the configuration, the tree, the record or the host could not be read, or a host run has no result |
+| 3 | nothing is owed, and why |
+| 4 | what runs here passed, and a host run waits for the push |
+| 5 | the person is asked, the question printed |
+| 6 | a stop, for the printed reason |
+
+⛔ A change is opened on 0 and 3 alone.
 
 ### Where a tier's verdict comes from, and the tier that has none
 
@@ -378,7 +491,7 @@ the derivation above, so a machine verdict read for it is the failure § 13 call
 it; what starts a person looking is that section's record. The machine readings before that person
 is reached are taken by
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s role,
-which reads what the reviewing leg's launch reported and carries no suite and no launcher of its
+which reads what the launches before it reported and carries no suite and no launcher of its
 own. (§ 13's *check somebody turns off* names the opposite mistake:
 a machine reading handed to a person.) The sourceless shape is the only one `acceptance` has, and
 the no-answer rule above is **not** what it means: the tier is answered, by § 13, and reporting it

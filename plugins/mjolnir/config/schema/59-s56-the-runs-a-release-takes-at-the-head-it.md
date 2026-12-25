@@ -32,7 +32,9 @@ A tree carrying changes beyond its head is refused, since a run there is not of 
   [§ 31 → How a need is established](34-s31-test-tiers--what-each-one-needs-before.md#how-a-need-is-established-before-a-suite-is-launched), and
   then its own command runs in its own command root.
 - **Each carried item's named tests run** where `item_tests` is true, through
-  [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)'s own run. Which items a release
+  [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them)'s own run. The end-to-end ones are launched
+  here, whatever a change recorded for them, and a target establishes `deploy` for them where the
+  commit it serves contains the head. Which items a release
   carries is the batch
   [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#what-a-release-publishes-and-what-this-section-does-not-carry) reads. An item keeping no
   ledger, or naming no test, contributes no run and refuses nothing.

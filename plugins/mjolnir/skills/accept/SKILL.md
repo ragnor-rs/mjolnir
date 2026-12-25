@@ -154,12 +154,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify.py" commit --target "<the target's
 rule: the handover is made one criterion wide, not one item wide.
 
 ⛔ **This role launches no tier.** Launching a change's test tiers is the **reviewing leg's**, by
-[`§ The loop`](../../config/schema/03-the-loop.md#the-loop), which states
-that the one other launch is a release's at its head — so this step **reads what that launch
-reported**, as the deploying role does. Which tiers exist and what each needs is
+[`§ The loop`](../../config/schema/03-the-loop.md#the-loop), beside the finishing role's run of the
+item's end-to-end scenarios and a release's launch at its head — so this step **reads what those
+launches reported**, as the deploying role does. Which tiers exist and what each needs is
 [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s.
-Where the project maps no reviewing role nothing launched one at all: the machine half is whatever
-that project's own build already ran, said as that and not filled in here.
+Where the project maps no reviewing role, only those scenarios were launched: the machine half is
+they and whatever that project's own build already ran, said as that and not filled in here.
 
 - **A skip is a precondition and never a hope.** What a run executed is read against the count the
   deployed commit declares, by

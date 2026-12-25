@@ -25,7 +25,9 @@ Usage:
                                                        every tie held to the tree now
     ties.py [--skills-root S] plan --item N [--root R] the command each suite runs
     ties.py [--skills-root S] run --item N [--against-target T] [--timeout S] [--root R]
-                                                       run exactly the named tests, kept
+                                                       run exactly the named tests, kept; an
+                                                       end-to-end suite's result is read from the
+                                                       record `scenarios.py` keeps
     ties.py [--skills-root S] read --item N [--root R] every criterion's tests and latest runs
     ties.py --self-test                                plant each refused shape and assert it
 
@@ -109,6 +111,9 @@ FORM: reader.Block = {
     },
 }
 
+SCENARIOS_SUBDIR = "scenarios"
+SCENARIO_KEYS = {"format", "item", "runs", "refused"}
+RAN_ON = "ran_on"
 RECORD_KEYS = {"format", "item", "criteria", "runs"}
 CRITERION_KEYS = {"id", "text", "tests", "reason"}
 RUN_KEYS = {"suite", "tier", "tests", "command", *ledger.BOUND, "status", "executed",
@@ -154,6 +159,34 @@ def _text(value: reader.Value, where: str) -> str:
     return value
 
 
+def scenarios_pass(status: int, count: int | None, skipped: list[reader.Value],
+                   asked: int) -> bool:
+    return (qa.passes(status, count, skipped) and not skipped
+            and count is not None and count >= asked)
+
+
+def _validate_run(run_value: reader.Value, where: str, allowed: set[str]) -> None:
+    if not isinstance(run_value, dict):
+        raise TieError(f"{where} is not a mapping ({CITATION}).")
+    _keys(run_value, allowed, where)
+    if type(run_value.get("suite")) is not int or type(run_value.get("status")) is not int:
+        raise TieError(f"{where} names no suite or no exit status ({CITATION}).")
+    for part in ledger.BOUND:
+        _text(run_value.get(part), f"{where}.{part}")
+    if "where" in run_value:
+        _text(run_value.get("where"), f"{where}.where")
+    counted = run_value.get("executed")
+    skipped = reader.as_blocks(run_value.get("skipped"))
+    status, count = _int(run_value.get("status")), counted if type(counted) is int else None
+    passed = (scenarios_pass(status, count, [*skipped],
+                             len(reader.as_texts(run_value.get("tests"))))
+              if RAN_ON in allowed else qa.passes(status, count, [*skipped]))
+    if run_value.get("state") != (PASSING if passed else FAILING):
+        raise TieError(f"{where} reads {run_value.get('state')!r}, which its exit status and "
+                       f"its executed count do not give: a run passes only where it exited "
+                       f"zero and executed a case ({CITATION}, § 16).")
+
+
 def validate(value: reader.Value) -> reader.Block:
     """The record held to its format, or a refusal naming the first thing that is not."""
     if not isinstance(value, dict):
@@ -191,24 +224,7 @@ def validate(value: reader.Value) -> reader.Block:
     if not isinstance(runs, list):
         raise TieError(f"the record's runs are not a list ({CITATION}).")
     for index, run_value in enumerate(runs):
-        where = f"runs[{index}]"
-        if not isinstance(run_value, dict):
-            raise TieError(f"{where} is not a mapping ({CITATION}).")
-        _keys(run_value, RUN_KEYS, where)
-        if type(run_value.get("suite")) is not int or type(run_value.get("status")) is not int:
-            raise TieError(f"{where} names no suite or no exit status ({CITATION}).")
-        for part in ledger.BOUND:
-            _text(run_value.get(part), f"{where}.{part}")
-        if "where" in run_value:
-            _text(run_value.get("where"), f"{where}.where")
-        counted = run_value.get("executed")
-        skipped = reader.as_blocks(run_value.get("skipped"))
-        passed = qa.passes(_int(run_value.get("status")),
-                           counted if type(counted) is int else None, [*skipped])
-        if run_value.get("state") != (PASSING if passed else FAILING):
-            raise TieError(f"{where} reads {run_value.get('state')!r}, which its exit status and "
-                           f"its executed count do not give: a run passes only where it exited "
-                           f"zero and executed a case ({CITATION}, § 16).")
+        _validate_run(run_value, f"runs[{index}]", RUN_KEYS)
     return value
 
 
@@ -243,6 +259,65 @@ def save(path: str, record: reader.Block) -> None:
         json.dump(record, out, indent=2, ensure_ascii=False)
         out.write("\n")
     os.replace(scratch, path)
+
+
+def scenario_path(resolved: reader.Config, root: str, item: str) -> str:
+    return os.path.join(ledger.record_store(resolved, root), SCENARIOS_SUBDIR,
+                        ledger.repository_key(root), f"{item}.json")
+
+
+def validate_scenarios(value: reader.Value) -> reader.Block:
+    if not isinstance(value, dict):
+        raise TieError(f"the record is not a mapping ({CITATION}).")
+    _keys(value, SCENARIO_KEYS, "the record")
+    if value.get("format") != FORMAT:
+        raise TieError(f"the record's format is {value.get('format')!r}, not {FORMAT}.")
+    _text(value.get("item"), "the record's item")
+    for key in ("runs", "refused"):
+        if not isinstance(value.get(key), list):
+            raise TieError(f"the record's {key} are not a list ({CITATION}).")
+    for index, taken in enumerate(reader.as_list(value.get("runs"))):
+        _validate_run(taken, f"runs[{index}]", {*RUN_KEYS, RAN_ON})
+    return value
+
+
+def load_scenarios(path: str, item: str) -> reader.Block:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+    except FileNotFoundError:
+        return {"format": FORMAT, "item": item, "runs": [], "refused": []}
+    except (OSError, ValueError) as error:
+        raise Unreadable(f"the record at {path} could not be read: {error}") from error
+    try:
+        record = validate_scenarios(reader.as_value(loaded))
+    except (ValueError, TieError) as error:
+        raise Unreadable(f"the record at {path} does not hold to the format: {error}") from error
+    if record.get("item") != item:
+        raise Unreadable(f"the record at {path} is item {record.get('item')!r}'s, read as item "
+                         f"{item!r}'s ({CITATION}).")
+    return record
+
+
+def moved_since(taken: reader.Block, now: reader.Block, root: str) -> list[str]:
+    moved = ledger.stale_by(taken, now)
+    place = reader.as_block(taken.get(RAN_ON))
+    head = now.get("head")
+    copy = reader.as_block(place.get("copy"))
+    if copy and copy.get("tree") != os.path.realpath(ledger.top(root)):
+        moved.append("tree the copy was started from")
+    if copy and copy.get("head") != head:
+        moved.append("commit the copy was started at")
+    if "target" in place and place.get("served") != head:
+        moved.append("commit the target served")
+    if "workflow" in place and place.get("commit") != head:
+        moved.append("commit the host ran")
+    return moved
+
+
+def holds_test(taken: reader.Block, test: str) -> bool:
+    ran = reader.as_texts(taken.get("tests"))
+    return test in ran or register.node_id(test)[0] in ran
 
 
 # --- which suite holds a named test ------------------------------------------
@@ -482,9 +557,28 @@ def _place(against_target: str | None) -> str:
     return HERE_RUN + (f", against the target {against_target}" if against_target else "")
 
 
+def _kept_scenarios(tests: list[str], runs: list[reader.Block], now: reader.Block,
+                    root: str) -> reader.Block:
+    unmet: list[str] = []
+    for test in tests:
+        latest = [taken for taken in runs if holds_test(taken, test)]
+        if not latest:
+            unmet.append(f"{test}: {NOT_RUN}")
+            continue
+        moved = moved_since(latest[-1], now, root)
+        state = STALE if moved else reader.as_text(latest[-1].get("state"))
+        if state != PASSING:
+            unmet.append(f"{test}: {state}" + (f", at an earlier {', '.join(moved)}"
+                                               if moved else ""))
+    if not unmet:
+        return {"ran": True, "state": PASSING, "read_from": "the record `scenarios.py` keeps"}
+    return {"ran": False, "why": "a change's end-to-end scenarios are run by `scenarios.py run` "
+            "(§ 31), and its record holds no pass of each at this state: " + "; ".join(unmet)}
+
+
 def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: reader.Block,
         against_target: str | None, timeout: float | None,
-        touched: list[str] | None) -> reader.Block:
+        touched: list[str] | None, *, release: bool = False) -> reader.Block:
     """Run each suite's named tests once, keeping every run with its count and binding."""
     record = load(path, item)
     refusals = check(record, item_ledger, resolved, root, touched)
@@ -499,8 +593,15 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
         outcome: reader.Block = {"suite": planned.get("suite"), "tier": tier,
                                  "tests": planned.get("tests"), "command": command}
         before = ledger.binding(root, config)
+        if tier == END_TO_END and not release:
+            kept_runs = reader.as_blocks(
+                load_scenarios(scenario_path(resolved, root, item), item).get("runs"))
+            outcome.update(_kept_scenarios(reader.as_texts(planned.get("tests")), kept_runs,
+                                           before, root))
+            outcomes.append(outcome)
+            continue
         established = needs.establish(resolved, tier, reader.as_text(before.get("head")),
-                                      against_target)
+                                      against_target, release=release)
         this = [suite for suite in established["suites"]
                 if suite["verdict"] == reader.as_value(
                     {"from": "host.checks", "workflow": planned.get("verdict")})
@@ -561,10 +662,16 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
 # --- reading ----------------------------------------------------------------
 
 
+def _taken_at(taken: reader.Block) -> str:
+    return reader.as_text(taken.get("taken"))
+
+
 def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
-         refusals: list[str]) -> reader.Block:
+         refusals: list[str], scenarios: reader.Block | None = None,
+         root: str = ".") -> reader.Block:
     """Every criterion of the ledger with its tests and each test's latest run at `now`."""
-    runs = reader.as_blocks(record.get("runs"))
+    runs = sorted([*reader.as_blocks(record.get("runs")),
+                   *reader.as_blocks((scenarios or {}).get("runs"))], key=_taken_at)
     tied = {reader.as_text(entry.get("id")): entry
             for entry in reader.as_blocks(record.get("criteria"))}
     shown: list[reader.Value] = []
@@ -580,7 +687,7 @@ def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
             one["reason"] = entry.get("reason")
         readings: list[reader.Value] = []
         for test in reader.as_texts(entry.get("tests")):
-            latest = [taken for taken in runs if test in reader.as_texts(taken.get("tests"))]
+            latest = [taken for taken in runs if holds_test(taken, test)]
             reading: reader.Block = {"test": test}
             if not latest:
                 reading["reading"] = NOT_RUN
@@ -589,7 +696,7 @@ def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
                 reading["run"] = {part: last.get(part) for part in
                                   ("head", "worktree", "executed", "skipped", "status", "command",
                                    "taken", "where")}
-                moved = ledger.stale_by(last, now)
+                moved = moved_since(last, now, root)
                 if moved:
                     reading["reading"] = STALE
                     reading["why"] = (f"run at an earlier {', '.join(moved)}: "
@@ -621,7 +728,8 @@ def current(resolved: reader.Config, root: str, item: str,
         # ⛔ Shown as a refusal, which withdraws the ask, and never read as nothing required.
         refusals = [str(error)]
     now = ledger.binding(root, ledger.config_digest(resolved))
-    answer = read(record, item_ledger, now, refusals)
+    answer = read(record, item_ledger, now, refusals,
+                  load_scenarios(scenario_path(resolved, root, item), item), root)
     tracked = _tracked(root)
     for entry in reader.as_blocks(answer.get("criteria")):
         for reading in reader.as_blocks(entry.get("tests")):
@@ -754,7 +862,8 @@ def main(argv: list[str]) -> int:
             return 0 if answer["passed"] is True else 1
         refusals = check(record, item_ledger, resolved, root, touched)
         answer = read(record, item_ledger,
-                      ledger.binding(root, ledger.config_digest(resolved)), refusals)
+                      ledger.binding(root, ledger.config_digest(resolved)), refusals,
+                      load_scenarios(scenario_path(resolved, root, item), item), root)
         _print(answer)
         return 0 if answer["holds"] is True else 1
     except reader.ConfigError as error:
@@ -887,6 +996,52 @@ def _a_project(where: str, code_root: str, store: str, register_carried: bool,
     with open(os.path.join(project, ".claude", "mjolnir.yaml"), "w", encoding="utf-8") as handle:
         handle.write(text)
     return project
+
+
+def _with_a_target(project: str, serves: str, at_release: str = "",
+                   establish: bool = True) -> str:
+    path = os.path.join(project, ".claude", "mjolnir.yaml")
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    for key in ("deploy", "verify"):
+        text = _drop_block(text, key)
+    text = text.replace("test_tiers:\n  carrier: list\n",
+                        f"test_tiers:\n  carrier: list\n{at_release}", 1)
+    if establish:
+        text = text.replace(
+            "      selects: the register's rows\n",
+            "      selects: the register's rows\n      establish:\n        deploy: here\n")
+    text += (
+        "\ndeploy:\n  - name: here\n    not_live: true\n    invoke: command\n"
+        "    command: \"true\"\n    requires_role: none\n    advances: none\n"
+        "    batch: none\n    grouping: none\n    publishes: false\n"
+        f"verify:\n  carrier: list\n  identity:\n    here: {json.dumps(serves)}\n"
+        f"  baseline:\n    ref: main\n    harness: {json.dumps(project)}\n"
+        "  breakpoints: [640]\n")
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    return project
+
+
+def _a_scenario_run(resolved: reader.Config, root: str, tests: list[str],
+                    **over: reader.Value) -> reader.Block:
+    now = ledger.binding(root, ledger.config_digest(resolved))
+    taken: reader.Block = {
+        "suite": 1, "tier": END_TO_END, "tests": [*tests], "command": "sh named.sh e2e", **now,
+        "status": 0, "executed": len(tests), "skipped": [], "output": "", "state": PASSING,
+        "taken": "2099-01-01T00:00:00Z", "where": HERE_RUN,
+        RAN_ON: {"copy": {"tree": os.path.realpath(root), "head": now["head"]}}}
+    taken.update(over)
+    return taken
+
+
+def _keep_scenario_runs(resolved: reader.Config, root: str, item: str,
+                        *runs: reader.Block) -> None:
+    path = scenario_path(resolved, root, item)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    kept: reader.Block = {"format": FORMAT, "item": item, "runs": [*runs], "refused": []}
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(kept, handle)
 
 
 def self_test() -> int:
@@ -1046,10 +1201,16 @@ def self_test() -> int:
         check_that("the unit suite ran and passed, its count kept",
                    outcomes[0].get("state") == PASSING and outcomes[0].get("executed") == 1,
                    repr(outcomes[0]))
-        check_that("an end-to-end suite whose deploy is unestablished is not run",
+        check_that("a change's end-to-end suite is not launched here, and what runs it is named",
                    outcomes[1].get("ran") is False
-                   and "unestablished" in reader.as_text(outcomes[1].get("why")),
+                   and "scenarios.py run" in reader.as_text(outcomes[1].get("why")),
                    repr(outcomes[1]))
+        released = reader.as_blocks(run(path, resolved, root, item, item_ledger, None, None,
+                                        touched, release=True).get("suites"))
+        check_that("a release launches it, and not where its deploy is unestablished",
+                   released[1].get("ran") is False
+                   and "unestablished" in reader.as_text(released[1].get("why")),
+                   repr(released[1]))
         check_that("and the run as a whole does not read as passed", answer["passed"] is False)
         now = ledger.binding(root, ledger.config_digest(resolved))
         reading = read(load(path, item), item_ledger, now, [])
@@ -1060,6 +1221,51 @@ def self_test() -> int:
                    and "e2e/test_flow.py::test_sign_in: not run" in cells["c1"], repr(cells))
         check_that("and a criterion given a reason shows it",
                    "uncovered: a value no interface shows" in cells["c2"], repr(cells))
+        flow_file = "e2e/test_flow.py"
+        fits: dict[str, reader.Block] = {
+            "the scenario itself": _a_scenario_run(resolved, root, [flow]),
+            "the whole file that holds it": _a_scenario_run(resolved, root, [flow_file]),
+        }
+
+        def of_flow() -> reader.Block:
+            held = reader.as_block(current(resolved, root, item, "main"))
+            return next(one for one in reader.as_blocks(
+                reader.as_blocks(held.get("criteria"))[0].get("tests")) if one["test"] == flow)
+
+        for name, taken in fits.items():
+            _keep_scenario_runs(resolved, root, item, taken)
+            outcome = reader.as_blocks(run(path, resolved, root, item, item_ledger, None, None,
+                                           touched).get("suites"))[1]
+            check_that(f"a kept run of {name} at this commit is the test's result",
+                       of_flow().get("reading") == PASSING and outcome.get("state") == PASSING,
+                       repr((of_flow(), outcome)))
+        other = "0" * 40
+        for name, place in (
+            ("a copy started from another tree",
+             {"copy": {"tree": scratch, "head": ledger.head(root)}}),
+            ("a copy started at another commit",
+             {"copy": {"tree": os.path.realpath(root), "head": other}}),
+            ("a target that served another commit", {"target": "here", "served": other}),
+            ("a host run of another commit",
+             {"workflow": "A workflow", "run": "1", "commit": other}),
+        ):
+            planted_place = reader.as_block(reader.as_value(place))
+            _keep_scenario_runs(resolved, root, item,
+                                _a_scenario_run(resolved, root, [flow], **{RAN_ON: planted_place}))
+            outcome = reader.as_blocks(run(path, resolved, root, item, item_ledger, None, None,
+                                           touched).get("suites"))[1]
+            check_that(f"⛔ a kept run on {name} is refused, never a pass",
+                       of_flow().get("reading") == STALE and outcome.get("ran") is False,
+                       repr((of_flow(), outcome)))
+        _keep_scenario_runs(resolved, root, item, _a_scenario_run(
+            resolved, root, [flow], status=1, state=PASSING))
+        try:
+            current(resolved, root, item, "main")
+            edited = False
+        except Unreadable:
+            edited = True
+        check_that("a kept scenario run edited to pass over its exit status is unreadable", edited)
+        os.remove(scenario_path(resolved, root, item))
         _write(root, "app/core.py", "VALUE = 3\n")
         _git(root, "commit", "-qam", "move the head")
         now = ledger.binding(root, ledger.config_digest(resolved))

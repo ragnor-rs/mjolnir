@@ -5246,8 +5246,9 @@ and it ran only after the paid run had started. The rule is
 - **`deploy` reuses § 41's `identity`.** § 41 already defines what "the target serves this commit"
   reads from, and the two readings of it that are wrong. A second command for the same fact would
   be a second definition free to disagree, so `establish.deploy` names a target and is held to a
-  `verify.identity` entry at load. *Contains* rather than *equals*: a target serving a commit past
-  the head is serving the change.
+  `verify.identity` entry at load. For a release it is held to *contains* rather than *equals*: a
+  target serving a commit past the head carries what is released. A change's own scenarios are held
+  to *equals*, by the section below.
 - **Every other need is a preflight's exit status.** A credential, a budget or a project-specific
   precondition is something only the project's own command can read. The surface states that the
   command's exit answers, and keeps the tail of its output for the report. One command named for
@@ -5261,6 +5262,27 @@ and it ran only after the paid run had started. The rule is
   otherwise spend on every reading.
 - **A need with no stated way is unestablished, as before.** The key is optional, and a project
   that states none behaves exactly as it did.
+
+## An item's end-to-end scenarios, run before its change is opened
+
+**A scenario first ran in the review, on a change that was already open** (#870), so a broken
+feature reached a pull request before anyone exercised it. The rule is
+[`schema.md § 31 → The end-to-end scenarios a change runs before it is opened`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
+
+- **`test_tiers.remote_end_to_end` is one setting, `false` where unset.** The person ruled it on
+  2026-12-22: the scenarios run locally and block the pull request where one fails, and may run
+  remotely only where a project turns that on.
+- **`starts_copy` is a second key, on the suite.** `try_it.target` already names what starts a copy
+  from a tree. A suite whose own command starts the system has no such target, and without a key
+  saying so it reads the same as a suite nobody can run.
+- **A change is held to *equals* where a release is held to *contains*.** A target serving a later
+  commit can hold another change's repair of what this one broke, so its pass says nothing about
+  this commit alone.
+- **What starts a workflow is read before the push.** One that only a pull request starts cannot
+  answer before the change is opened, so it is a stop with two ways on, not a wait.
+
+**Measured** on the carrier's own suite only, in repositories it builds and against a planted host.
+This repository has no end-to-end suite, so no live run was taken.
 
 ## Whether a request fits the design, a judgement filing never made
 
@@ -5505,13 +5527,15 @@ feature could ship with every unit test green and no scenario exercising it (#58
   a suite states `named`, so a project carrying a register and stating nothing new is asked for
   nothing. A criterion naming only unit tests needs the
   reason too, since the gap the item closes is the missing scenario.
-- **The run belongs to the reviewing leg's launch**, not to a role of its own, at
-  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-run-of-exactly-the-named-tests). That keeps ruling 50
-  ([divergences and rulings](divergences-and-rulings.md)) as it stands. A command § 19 says spends
+- **The run belongs to the reviewing leg's launch**, not to a role of its own, and an end-to-end
+  test's to the finishing leg, before the change is opened, at
+  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-run-of-exactly-the-named-tests). Ruling 50
+  ([divergences and rulings](divergences-and-rulings.md)) names each caller of a launch. A command § 19 says spends
   is not run by the carrier, and neither is an opt-in suite, for the reason § 31's preflights are
   not: the spend guard reads the
   harness's calls, and a command a carrier runs is not one of them. So a spending suite reads `not
-  run` here, which the evidence section shows.
+  run` here, which the evidence section shows. A paid end-to-end suite has a run of its own, on the
+  person's go.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at
   [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown).
   A test not run or failing withdraws nothing, as an open criterion withdraws nothing under § 48:

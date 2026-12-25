@@ -30,8 +30,10 @@ is nothing to do here.
 | a refusal naming a scenario that stands and was changed | settle it by [`test-change.md`](test-change.md), then record. It is one recorded before, or one the suite already had: where the item changes what that one expects, the person is asked here, before the first edit |
 | exit 2 | the base branch or the tree could not be read. Nothing was recorded: settle what it names and run it again |
 
-⛔ The scenarios are not run here. A red now shows only that the behaviour is absent, and running
-them is not this step's.
+⛔ The scenarios are not run here. A red now shows only that the behaviour is absent. The finishing
+role runs them once the work is committed, before the change is opened, by
+[§ 31](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
+⛔ On a return for one that failed, the code is what changes, and never the scenario to fit it.
 
 A scenario edited after it was recorded reads `changed`, and is settled by
 [`test-change.md`](test-change.md).

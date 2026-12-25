@@ -703,6 +703,7 @@ def self_test() -> int:
                 "run": A_RUN,
                 "attempt": 1,
                 "created_at": "2026-03-04T10:00:00Z",
+                "event": "pull_request",
             }],
             f"listed {answer(listed)!r}",
         )

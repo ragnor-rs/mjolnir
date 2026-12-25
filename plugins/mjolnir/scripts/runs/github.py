@@ -849,6 +849,7 @@ def runs_for_ref(ref: str, change: str = "") -> config.Block:
                 "run": str(run.get("id")),
                 "attempt": run.get("run_attempt"),
                 "created_at": run.get("created_at"),
+                "event": run.get("event"),
             }
             for run in listed
         ],

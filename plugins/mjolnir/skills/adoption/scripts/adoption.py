@@ -776,6 +776,21 @@ def local_tests_lines(loaded: config.Config) -> list[str]:
         "nothing is stated"]
 
 
+def hosted_scenarios_lines(loaded: config.Config) -> list[str]:
+    out: list[str] = []
+    for key in loaded.root_keys:
+        tier = loaded.root(key).end_to_end()
+        if tier["remote"] is True:
+            continue
+        for suite in config.as_blocks(tier["suites"]):
+            if suite.get("workflow") is None or config.as_block(suite.get("named")):
+                continue
+            out.append(f"`{suite['name']}` is a host workflow and `{config.REMOTE_END_TO_END}` is "
+                       "off, so a change that owes one of its scenarios is not opened: turn the "
+                       "setting on, or state the suite's local command under `named`")
+    return list(dict.fromkeys(out, True))
+
+
 def performance_targets(loaded: config.Config) -> str:
     stated = config.as_blocks(config.as_block(loaded.get(config.PERFORMANCE_KEY)).get("targets"))
     if not stated:
@@ -1214,6 +1229,8 @@ def main(argv: list[str]) -> int:
             print(line("local tests", first))
             for said in rest:
                 print(line("", said))
+            for said in hosted_scenarios_lines(loaded):
+                print(line("end-to-end suite", said))
         session_start_lines(project_dir)
 
         adapter: str | None = None
@@ -1813,6 +1830,36 @@ def self_test() -> int:
             check(f"a unit suite {how}, and the project stays READY",
                   code == 0 and wanted in text and unwanted not in text
                   and "VERDICT                   READY" in text)
+
+        hosted: config.Block = {"tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
+                                "selects": "a planted criterion", "workflow": "A scenario run"}
+        also_local: config.Block = {**hosted, "named": {"cases": "e2e/*.py",
+                                                        "command": "a-planted-runner"}}
+        for how, suite, setting, named in (
+                ("a host workflow, the setting unset", hosted, None, True),
+                ("a host workflow, the setting off", hosted, False, True),
+                ("a host workflow, the setting on", hosted, True, False),
+                ("one with a local command too", also_local, False, False),
+                ("no end-to-end suite", a_suite, False, False)):
+            driven = os.path.join(stage, f"end-to-end-{len(how)}")
+            shutil.copytree(served, driven)
+            retiered = config.as_block(yaml.safe_load(example_text))
+            told: config.Block = {"carrier": "list", "tiers": [suite]}
+            if setting is not None:
+                told["remote_end_to_end"] = setting
+            retiered["test_tiers"] = told
+            host_stated = config.as_block(retiered["host"])
+            host_stated["checks"] = [*config.as_list(host_stated.get("checks")), {
+                "workflow": "A scenario run", "mirrors": "a-planted-suite",
+                "triggers": "push -> *"}]
+            with open(os.path.join(driven, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(retiered, sort_keys=False, allow_unicode=True))
+            code, text = run([driven, "--carriers", carriers_file, "--no-host"])
+            check(f"end-to-end scenarios, {how}: "
+                  + ("named with both ways on" if named else "no line about the setting"),
+                  code == 0 and ("`A scenario run` is a host workflow" in text) is named
+                  and ("test_tiers.remote_end_to_end" in text) is named)
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

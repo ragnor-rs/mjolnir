@@ -2,8 +2,10 @@
 
 ### 8b. The running work, read per criterion, where the item keeps a ledger
 
-1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches, or
-   against the running work stood up from this tree by step 6's source — each with a command
+1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches,
+   against the running work stood up from this tree by step 6's source, or, for a criterion an
+   end-to-end scenario shows, `scenarios.py` with `read --item <the item> --root <work-root>
+   --scenario <each scenario>`, which runs nothing — each with a command
    that prints
    [`§ 16`](../../../config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
    `executed` line for what it exercised. Where a criterion is about behaviour, the command writes
@@ -56,7 +58,8 @@
 
    A tie that does not hold is step 5's to fix, and no run is taken over it. A suite reported not
    run names why — a refusal, a need unestablished, or a command § 19 says spends — and is never
-   folded into a green. A fix pushed after this moves the head, and the run is taken again.
+   folded into a green. An end-to-end test is not launched by it: its result is the one step 8 read
+   from the scenarios' record. A fix pushed after this moves the head, and the run is taken again.
 4. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
    bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
    reported as they came back, and none is folded into a green.

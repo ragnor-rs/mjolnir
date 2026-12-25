@@ -184,6 +184,12 @@ reads that name back to the command and answers the call as the command itself
 ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge)). ⛔ A name it
 cannot read back is answered as a call that spends.
 
+A paid end-to-end suite is run the same way, by a call of `scenarios.py run` naming it under
+`--spends` and each scenario under `--scenario`
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)).
+The guard answers that call from the names in it alone, under this facet's `approval`, and so
+answers it where the project lists no command here: a suite can state that it needs `money`.
+
 `resume_bar_usd` is the one price the harness states before a turn runs, and a session priced above
 it is reported with the figure. Resuming a long session after a gap pays to rewrite the prompt
 cache, and the amount is handed to the event that opens the session, not inferred — the only cost

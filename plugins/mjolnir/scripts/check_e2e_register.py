@@ -297,17 +297,17 @@ class Subject:
 
 
 def tracked_at(root: str, commit: str) -> set[str]:
-    out = git(root, "ls-tree", "-r", "--name-only", commit)
+    out = git(root, "ls-tree", "-r", "-z", "--name-only", commit)
     if out.returncode != 0:
         raise Unreadable(f"the file list at `{commit[:12]}` could not be read: {out.stderr.strip()}")
-    return {line for line in out.stdout.splitlines() if line}
+    return {path for path in out.stdout.split("\0") if path}
 
 
 def tracked_now(root: str) -> set[str]:
-    out = git(root, "ls-files")
+    out = git(root, "ls-files", "-z")
     if out.returncode != 0:
         raise Unreadable(f"the tracked file list could not be read: {out.stderr.strip()}")
-    return {line for line in out.stdout.splitlines() if line}
+    return {path for path in out.stdout.split("\0") if path}
 
 
 def text_at(root: str, commit: str, path: str) -> str | None:
