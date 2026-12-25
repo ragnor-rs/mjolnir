@@ -331,14 +331,17 @@ GUARD_EVENT = "PreToolUse"
 
 # The events that give a place back, and what each of them covers. ⚠️ The keys
 # are the harness's event names and the values are what the sweep is scoped to --
-# the one call that just ended, or every place the session is holding.
+# the one call that just ended, the places the session took itself, the places
+# one of its subagents took, or every place it is holding. ⛔ A turn ends while
+# subagents of it are still running their calls, and one of them stops while the
+# others run theirs, so neither end gives back a place of a call it does not end.
 RELEASE_EVENTS = {
     "PostToolUse": "call",
     "PostToolUseFailure": "call",
-    "Stop": "session",
-    "StopFailure": "session",
+    "Stop": "turn",
+    "StopFailure": "turn",
     "SessionEnd": "session",
-    "SubagentStop": "session",
+    "SubagentStop": "agent",
 }
 
 # The one tool whose calls reach anything a project would guard. A place is held
@@ -1230,12 +1233,17 @@ def _unquoted(text: str) -> str:
 
 
 def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int,
-                     started: Started = _started) -> list[Value] | None:
+                     started: Started = _started, expected: int = 1,
+                     which: int = 0) -> list[Value] | None:
     """The process the harness started for this command, as `[pid, started]`.
 
     A child of something this process descends from, whose arguments carry the
     command. ⛔ Compared without quotes and whitespace, the harness quoting the
-    command again on its way into a shell. `None` where none or several match.
+    command again on its way into a shell. `None` where none matches, or more than
+    `expected`, which is how many launches of this command have no process yet.
+
+    `which` is this launch's place among those. Their processes are interchangeable,
+    and what matters is that no two launches take one.
     """
     line: set[int] = set()
     pid = me
@@ -1250,12 +1258,40 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
         one: list[Value] = [pid, started(pid, listed)]
         if tuple(one) not in recorded:
             found.append(one)
-    return found[0] if len(found) == 1 else None
+    found.sort(key=lambda one: _number(one[0]))
+    return found[which] if which < len(found) <= expected else None
+
+
+def _launches(held: Held, entry: Block, session: str, command: str,
+              call: str) -> tuple[Held, int, int]:
+    """(this launch's lease, how many processes to expect, this one's place among them).
+
+    ⚠️ A foreground call of the same command has a process that matches too and is on no
+    lease, so beside one a single process is expected and anything more is not guessed at.
+    """
+    def alike(lease: Block) -> bool:
+        return (lease.get("resource") == _resource(entry)
+                and (lease.get("project_id") or "") == _whose(entry)
+                and lease.get("said") == _call_key(session, command))
+
+    # In the order they were launched, so that with fewer processes to be seen than
+    # launches it is the later ones that go without.
+    waiting = sorted(((path, lease) for path, lease in held
+                      if alike(lease) and lease.get("background")
+                      and not lease.get("processes")),
+                     key=lambda one: (_number(one[1].get("taken")), one[0].name))
+    mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
+                    call, lambda: _whose(entry))
+    beside = any(alike(lease) and not lease.get("background") for _path, lease in held)
+    which = next((number for number, (path, _lease) in enumerate(waiting)
+                  if mine and path == mine[0][0]), 0)
+    return mine, 1 if beside else max(1, len(waiting)), which
 
 
 def record_process(stated: list[Block], store: Path, session: str, cwd: str, command: str,
                    now: float, table: Table | None = None, me: int | None = None,
-                   started: Started = _started, launchers: Sequence[Block] = ()) -> list[str]:
+                   started: Started = _started, launchers: Sequence[Block] = (),
+                   call: str = "") -> list[str]:
     """Write which process a launched background call started onto its lease.
 
     Returns the resources whose process could not be identified.
@@ -1270,18 +1306,23 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
     recorded = {tuple(as_list(one)) for leases in held.values() for _path, lease in leases
                 for one in as_list(lease.get("processes"))}
     read = process_table() if table is None else table
-    found = None if read is None else launched_process(
-        command, read, recorded, os.getpid() if me is None else me, started
-    )
     missed: list[str] = []
     for entry in mine:
-        key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
         at = _place(entry, store)
-        for path, lease in held[at] if at is not None else []:
-            if (lease.get("resource") != _resource(entry)
-                    or _lease_key(lease) != _held_key(_whose(entry), key)
-                    or not lease.get("background")):
-                continue
+        if at is None:
+            continue
+        expected, which = 1, 0
+        if entry.get("subject") == "tree":
+            key = _held_key(_whose(entry), _tree_key(cwd))
+            launched = [(path, lease) for path, lease in held[at]
+                        if lease.get("resource") == _resource(entry)
+                        and _lease_key(lease) == key and lease.get("background")]
+        else:
+            launched, expected, which = _launches(held[at], entry, session, command, call)
+        found = None if read is None else launched_process(
+            command, read, recorded, os.getpid() if me is None else me, started, expected, which
+        )
+        for path, lease in launched:
             if found is None:
                 # ⛔ Kept on the lease: a tree's place may cover work that was
                 # identified too, and its end is not this one's.
@@ -1579,15 +1620,24 @@ def _run_in_shell(command: str, root: str | Path, timeout: float,
 
 
 def _call_key(session: str, command: str) -> str:
-    """What holds a place under `subject: call`.
+    """One command of one session: what names a merge prompt's note.
 
-    Derived from the session and the command and not from the harness's id for the
-    call, which only a shared lease keeps, for its release. ⚠️ Two
-    identical commands in flight in one session therefore share one key, which is
-    stated rather than discovered: the second takes no second place, and the
-    first release gives the place back.
+    ⚠️ Two identical commands in flight in one session share it, so it holds no place
+    (`_place_key`). A lease carries it as `said`, for an exit that carries no call id.
     """
     return hashlib.sha256(f"{session}\0{command}".encode("utf-8")).hexdigest()[:16]
+
+
+def _place_key(entry: Block, session: str, cwd: str, call: str) -> str:
+    """What holds a place: the tree, or under `subject: call` this one call.
+
+    ⛔ Told by the harness's id for the call and never by its command, which several
+    calls in flight may share. A call carrying no id takes a key nothing else has: a
+    key it shared would let it past the cap.
+    """
+    if entry.get("subject") == "tree":
+        return _tree_key(cwd)
+    return _call_key(session, call or os.urandom(16).hex())
 
 
 def _tree_key(cwd: str) -> str:
@@ -1650,8 +1700,8 @@ def occupancy(entry: Block, leases: Held, counted: int | None,
 
 
 def take(entry: Block, store: Path, key: str, session: str, command: str,
-         background: bool, counted: int, now: float,
-         call: str = "") -> tuple[Path | None, bool, int, int]:
+         background: bool, counted: int, now: float, call: str = "",
+         agent: str = "") -> tuple[Path | None, bool, int, int]:
     """Take a place, or report that there is none.
 
     Returns (the lease this call wrote or None, taken, occupancy as it stood, cap)
@@ -1667,30 +1717,18 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
     ⛔ Where the resource keeps a line (`wait_holds_for`), a place a wait handed
     this session is the one this call takes, and everyone in line ahead of this
     session counts against the cap: a call that never waited does not take the
-    place somebody is waiting for.
+    place somebody is waiting for. ⛔ One call takes it and no second: the lease is
+    written first, and it is whoever then removes the handed one that has it.
 
-    `call` is the harness's id for the call, which a shared lease keeps so that the end
-    of another call in another project is not read as the end of this one.
+    `call` is the harness's id for the call and `agent` the one for the subagent making
+    it, which the lease keeps so that the end of another is not read as the end of this one.
     """
     cap = _cap(entry, store, now)
     held = live_leases(store, now)
     queued = _lined(entry)
-    if queued:
-        for path, lease in held:
-            if (lease.get("handed") and lease.get("resource") == _resource(entry)
-                    and lease.get("session") == session
-                    and (lease.get("project_id") or "") == _whose(entry)):
-                lease.pop("handed", None)
-                lease.update(key=key, command=command[:SHOWN], background=bool(background),
-                             taken=now, ttl=_whole(entry.get("ttl"), 1))
-                if _sharing(entry) and call:
-                    lease["call"] = call
-                _rewrite(path, lease)
-                _ticket_path(entry, store, session).unlink(missing_ok=True)
-                standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
-                return path, True, standing, cap
+    handed = _handed_to(entry, held, session) if queued else None
     standing, keys, _added = occupancy(entry, held, counted, now)
-    if _held_key(_whose(entry), key) in keys:
+    if handed is None and _held_key(_whose(entry), key) in keys:
         # The place is already this key's -- the `tree` case, where a second call
         # from the same tree takes no second place. ⛔ No path comes back, because
         # this call did not write the lease and must not give back a place a
@@ -1702,26 +1740,25 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         return None, True, standing, cap
 
     store.mkdir(parents=True, exist_ok=True)
-    lease = _with_terms(entry, {
-        "resource": _resource(entry),
-        "subject": entry.get("subject"),
-        "key": key,
-        "session": session,
-        "command": command[:SHOWN],
-        "background": bool(background),
-        "taken": now,
-        "ttl": _whole(entry.get("ttl"), 1),
-        **({"call": call} if _sharing(entry) and call else {}),
-    })
-    path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
+    ticket = _read_lease(_ticket_path(entry, store, session)) if queued else None
+    arrived = (handed[1] if handed is not None else ticket or {}).get("arrived")
     try:
-        _publish(path, lease)
-    except FileExistsError:
-        return None, True, standing, cap
+        path = _write_lease(entry, store, key, session, command, background, now, call, agent,
+                            None if handed is None else handed[1], arrived)
     except OSError:
         # ⛔ A store that cannot be written is a guard holding nothing, which is
         # the open direction for a call: the answer says so rather than refusing.
         return None, True, standing, cap
+    if handed is not None:
+        if _removed(handed[0]):
+            _ticket_path(entry, store, session).unlink(missing_ok=True)
+            standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
+            return path, True, standing, cap
+        # Another call took it meanwhile, or it ran out. This one is judged by the cap,
+        # with its own lease already written, unless that other call is of its own tree.
+        if _holds_a_place(entry, store, key, now, but=path):
+            path.unlink(missing_ok=True)
+            return None, True, standing, cap
 
     # ⛔ The cap is read again after the lease is written: a project that stated a
     # smaller one meanwhile did so before writing its own lease.
@@ -1730,10 +1767,101 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
     ahead = _ahead(_tickets(entry, store, now), session, _whose(entry)) if queued else 0
     if standing + ahead > cap:
         path.unlink(missing_ok=True)
-        return None, False, standing, cap
+        # This call's own lease is out of the figure it is refused with.
+        return None, False, standing - 1, cap
     if queued:
         _ticket_path(entry, store, session).unlink(missing_ok=True)
     return path, True, standing, cap
+
+
+def _write_lease(entry: Block, store: Path, key: str, session: str, command: str,
+                 background: bool, now: float, call: str, agent: str,
+                 handed: Block | None = None, arrived: Value = None) -> Path:
+    """Publish one call's lease, or raise `OSError`.
+
+    `handed_at` says which handed place the call took it on, and `arrived` since when its
+    session was in line, for a call that a later resource then refuses.
+    """
+    lease = _with_terms(entry, {
+        "resource": _resource(entry),
+        "subject": entry.get("subject"),
+        "key": key,
+        "session": session,
+        "command": command[:SHOWN],
+        "said": _call_key(session, command),
+        "background": bool(background),
+        "taken": now,
+        "ttl": _whole(entry.get("ttl"), 1),
+        **({"call": call} if call else {}),
+        **({"agent": agent} if agent else {}),
+        **({"handed_at": handed.get("taken")} if handed is not None else {}),
+        **({"arrived": arrived} if arrived is not None else {}),
+    })
+    path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
+    _publish(path, lease)
+    return path
+
+
+def _handed_to(entry: Block, held: Held, session: str | None) -> tuple[Path, Block] | None:
+    """The place a wait handed this session on this resource, or None."""
+    return next(((path, lease) for path, lease in held
+                 if lease.get("handed") and lease.get("resource") == _resource(entry)
+                 and _of_session(entry, lease, session)), None)
+
+
+def _removed(path: Path) -> bool:
+    """Whether it was this process that removed the file: of several, one."""
+    try:
+        path.unlink()
+    except OSError:
+        return False
+    return True
+
+
+def _undo_take(entry: Block, store: Path, path: Path, session: str, moment: float) -> None:
+    """Give back a place `take` wrote, for a call another resource then refused.
+
+    Its session goes back in line where it stood, the call not having run.
+    """
+    arrived = (_read_lease(path) or {}).get("arrived")
+    _give_back(entry, store, path, session,
+               _number(arrived) if arrived is not None and entry.get("wait_holds_for") is not None
+               else None, moment)
+
+
+def _give_back_unrun(entry: Block, store: Path, session: str, transcript: str,
+                     now: float) -> None:
+    """Free this session's places on a resource whose calls were refused before they ran.
+
+    No event fires for such a call, and what tells it from one still running is its answer:
+    the transcript has one for a call that is over. ⛔ A backgrounded call is answered at
+    launch, so only a failed answer says that its work never began. Whatever cannot be
+    read leaves the place counting.
+    """
+    held = {as_text(lease.get("call")): (path, lease)
+            for path, lease in live_leases(store, now)
+            if lease.get("resource") == _resource(entry) and lease.get("call")
+            and _of_session(entry, lease, session)}
+    if not held or not transcript:
+        return
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as lines:
+            told = [line for line in lines
+                    if '"tool_result"' in line and any(one in line for one in held)]
+    except OSError:
+        return
+    for line in told:
+        try:
+            loaded: object = json.loads(line)
+            read = as_block(as_value(loaded))
+        except ValueError:
+            continue
+        for part in as_blocks(as_block(read.get("message")).get("content")):
+            answered = held.get(as_text(part.get("tool_use_id")))
+            if answered is None or part.get("type") != "tool_result":
+                continue
+            if part.get("is_error") is True or not answered[1].get("background"):
+                answered[0].unlink(missing_ok=True)
 
 
 # --- room for one more ------------------------------------------------------
@@ -1916,7 +2044,8 @@ class RoomTake(NamedTuple):
 def take_with_room(entry: Block, store: Path, root: str | Path, key: str, session: str,
                    command: str, background: bool, counted: int | None, *,
                    run: ShellRun | None, left: Callable[[], float],
-                   clock: Callable[[], float], call: str = "") -> RoomTake:
+                   clock: Callable[[], float], call: str = "",
+                   agent: str = "") -> RoomTake:
     """`take`, for a resource that says whether there is room for one more holder.
 
     The cap decides first, the room second. ⛔ Asked before the place is written, since
@@ -1955,10 +2084,13 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     def spent() -> bool:
         """Whether another call of this session took the place a wait held for it.
 
-        One that is gone ran out, and costs its session no turn.
+        One merely gone ran out, and costs its session no turn. The call that took it
+        carries when it was handed over.
         """
-        still = _read_lease(waited) if waited is not None else None
-        return still is not None and not still.get("handed")
+        return waited is not None and handed is not None and any(
+            lease.get("resource") == _resource(entry) and _of_session(entry, lease, session)
+            and lease.get("handed_at") == handed[1].get("taken")
+            for _path, lease in live_leases(store, clock()))
 
     def refused(lacks: str, place: Path | None, written: Path | None = None) -> RoomTake:
         # ⛔ Only a place this call wrote is left out. The one a wait held is this call's to
@@ -1984,7 +2116,7 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     place = waited
     if counted is not None:
         place, taken, standing, _capped = take(entry, store, key, session, command, background,
-                                            counted, clock(), call)
+                                            counted, clock(), call, agent)
         if not taken:
             if waited is not None and not spent():
                 # The place a wait held ran out while the room was asked about.
@@ -2002,16 +2134,14 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
         # `take` leaves as it was handed. ⛔ It is this call's from here: left as handed, the
         # tree's next call would be asked about, and refused for its own use.
         path, before = handed
-        still = _read_lease(path)
-        lease = {**before, "key": key, "session": session, "command": command[:SHOWN],
-                 "background": bool(background), "taken": clock(),
-                 "ttl": _whole(entry.get("ttl"), 1)}
-        lease.pop("handed", None)
-        if _sharing(entry) and call:
-            lease["call"] = call
-        if still is not None and still.get("handed"):
-            _rewrite(path, lease)
-            undo.append(lambda: _rewrite(path, before))
+        with contextlib.suppress(OSError):
+            own = _write_lease(entry, store, key, session, command, background, clock(), call,
+                               agent, before, before.get("arrived"))
+            if _removed(path):
+                undo.extend([lambda: _rewrite(path, before),
+                             lambda: own.unlink(missing_ok=True)])
+            else:
+                own.unlink(missing_ok=True)
     elif place is not None:
         written = place
         undo.append(lambda: _give_back(entry, store, written, session, arrived, clock()))
@@ -2034,28 +2164,55 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
                     counted is not None or _holds_a_place(entry, store, key, clock()))
 
 
-def release(store: Path, session: str, scope: str, command: str, now: float) -> list[Block]:
+def _of_call(held: Held, session: str, command: str, call: str,
+             project: Callable[[], str]) -> Held:
+    """The leases one call of this session took, one per resource.
+
+    By the harness's id for the call. ⛔ Where either side carries none, the oldest place
+    of the same whole command, taken for `project`: one and never all, since each of the
+    identical calls holds its own and they end one at a time.
+    """
+    mine = [(path, lease) for path, lease in held
+            if lease.get("session") == session and not lease.get("handed")]
+    exact = [one for one in mine if call and one[1].get("call") == call]
+    if exact:
+        return exact
+    oldest: dict[Value, tuple[Path, Block]] = {}
+    for path, lease in sorted(mine, key=lambda one: (_number(one[1].get("taken")), one[0].name)):
+        if ((call and lease.get("call")) or lease.get("said") != _call_key(session, command)
+                or (lease.get("project_id") and lease.get("project_id") != project())):
+            continue
+        oldest.setdefault(as_text(lease.get("resource")), (path, lease))
+    return list(oldest.values())
+
+
+def release(store: Path, session: str, scope: str, command: str, now: float, call: str = "",
+            project: Callable[[], str] = str, agent: str = "") -> list[Block]:
     """Give back what this session holds, and report what was given back.
+
+    At `call` scope that is the place of the one call that ended, by `_of_call`. At `turn`
+    it is what the session took itself and at `agent` what that one subagent took: every
+    other subagent's calls may still be running.
 
     ⛔ A backgrounded call's place is skipped deliberately, by the surface's own
     table: the call itself finishes at launch, so a sweep that released it would
     hand the place back while the work ran. `end_background` is what frees one.
     """
-    given: list[Block] = []
-    for path, lease in live_leases(store, now):
-        if lease.get("session") != session:
-            continue
-        if lease.get("background"):
-            continue
-        if scope == "call" and lease.get("command") != command[:SHOWN]:
-            continue
+    held = [(path, lease) for path, lease in live_leases(store, now)
+            if lease.get("session") == session and not lease.get("background")]
+    if scope == "call":
+        held = _of_call(held, session, command, call, project)
+    elif scope in ("turn", "agent"):
+        whose = agent if scope == "agent" else ""
+        held = [(path, lease) for path, lease in held
+                if as_text(lease.get("agent")) == whose and (whose or scope == "turn")]
+    for path, _lease in held:
         path.unlink(missing_ok=True)
-        given.append(lease)
-    return given
+    return [lease for _path, lease in held]
 
 
 def release_shared(session: str, scope: str, command: str, call: str,
-                   project: Callable[[], str], now: float) -> list[Block]:
+                   project: Callable[[], str], now: float, agent: str = "") -> list[Block]:
     """`release`, over every shared store of this user.
 
     ⛔ Keyed on the session and never on where it stands: a session takes a place in one
@@ -2066,25 +2223,10 @@ def release_shared(session: str, scope: str, command: str, call: str,
     still be running in another project. Where either side carries no id, `project`
     answers which project the exit stands in, and only that project's place goes back.
     """
-    if scope != "call":
-        return [lease for store in shared_stores()
-                for lease in release(store, session, scope, command, now)]
-    given: list[Block] = []
-    here: str | None = None
-    for store in shared_stores():
-        for path, lease in live_leases(store, now):
-            if (lease.get("session") != session or lease.get("background")
-                    or lease.get("command") != command[:SHOWN]):
-                continue
-            if call and lease.get("call"):
-                mine = lease.get("call") == call
-            else:
-                here = project() if here is None else here
-                mine = lease.get("project_id") == here
-            if mine:
-                path.unlink(missing_ok=True)
-                given.append(lease)
-    return given
+    # Asked at most once: naming the project puts a git process on the exit.
+    here = functools.lru_cache(maxsize=1)(project)
+    return [lease for store in shared_stores()
+            for lease in release(store, session, scope, command, now, call, here, agent)]
 
 
 def release_tree_places(store: Path | None, tree: str | Path, now: float) -> list[Block]:
@@ -5440,11 +5582,13 @@ def _at_its_cap(entry: Block, store: Path, session: str, standing: int, cap: int
 def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
                    *, now: float, store: Path | None = None,
                    probe: ShellRun | None = None, asks_by: float | None = None,
-                   call: str = "") -> Block:
+                   call: str = "", transcript: str = "", agent: str = "") -> Block:
     """Hold a place on whatever this call puts at stake, or refuse the call.
 
     `asks_by` is the moment on the monotonic clock after which nothing more is asked,
-    read only where a resource the call reaches states `room`.
+    read only where a resource the call reaches states `room`. `transcript` is the
+    session's own, which says which of its earlier calls never ran, and `agent` the
+    subagent making the call, or empty where the session makes it itself.
 
     ⛔ Every refusal the arm above can make has already been made, which is the
     ordering the surface's own table implies and the measured leak it closes: a
@@ -5494,7 +5638,9 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
         notes.extend(differing)
         counted, unestablished = probe_count(entry, config.skills_root, run=counting,
                                              most=left() if bounded else None)
-        key = _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, command)
+        key = _place_key(entry, session, cwd, call)
+        if entry.get("subject") != "tree":
+            _give_back_unrun(entry, at, session, transcript, clock())
         lacks = ""
         # ⛔ The open direction, per the surface: a call can be run again, so
         # the answer says the place was not held rather than refusing.
@@ -5503,6 +5649,7 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
             got = take_with_room(
                 entry, at, config.skills_root, key, session, command, background,
                 None if unestablished else counted, run=probe, left=left, clock=clock, call=call,
+                agent=agent,
             )
             taken, standing, lacks = got.taken, got.standing, got.lacks
             if unestablished:
@@ -5515,10 +5662,10 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
             continue
         else:
             path, taken, standing, _capped = take(
-                entry, at, key, session, command, background, counted, now, call
+                entry, at, key, session, command, background, counted, now, call, agent
             )
             if path is not None:
-                undo.append(functools.partial(path.unlink, missing_ok=True))
+                undo.append(functools.partial(_undo_take, entry, at, path, session, clock()))
         if not taken:
             queued = entry.get("wait_holds_for") is not None
             cap = _cap(entry, at, clock())
@@ -5743,6 +5890,8 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         probe=probe,
         asks_by=asks_by,
         call=as_text(payload.get("tool_use_id")),
+        transcript=as_text(payload.get("transcript_path")),
+        agent=as_text(payload.get("agent_id")),
     )
     # ⛔ A refusal below wins, and the arm above still gets to say what it found:
     # two arms answering one call must not silence each other, and only one of
@@ -5982,12 +6131,12 @@ def release_answer(payload: Block, *, config: Configuration | None = None,
     # taken where the session stood then, and this project may state nothing (§ 7).
     shared: list[Block] = []
     with contextlib.suppress(OSError):
-        shared = release_shared(
+        shared = [] if _only_launched(payload, scope) else release_shared(
             str(payload.get("session_id") or ""), scope, _command(payload),
             as_text(payload.get("tool_use_id")),
             lambda: project_id(config.skills_root if config is not None
                                else _hook_root(_cwd(payload))),
-            time.time() if now is None else now,
+            time.time() if now is None else now, as_text(payload.get("agent_id")),
         )
     if config is None and not _states_a_configuration(_cwd(payload)):
         return {}
@@ -6118,6 +6267,7 @@ def _process_recorded(loaded: Reading | None, payload: Block, event: str, *, now
         str(tool_input.get("command") or ""),
         time.time() if now is None else now,
         launchers=position.launchers_of(loaded),
+        call=as_text(payload.get("tool_use_id")),
     )
     if not missed:
         return ""
@@ -6139,6 +6289,15 @@ def _states_resources(loaded: Reading) -> bool:
     return bool(resources(loaded))
 
 
+def _only_launched(payload: Block, scope: str) -> bool:
+    """Whether a finished call only launched its work, so that its end gives nothing back.
+
+    ⛔ Matched by its command where no id is carried, it would give back the place of an
+    identical call still running in the foreground.
+    """
+    return scope == "call" and bool(as_block(payload.get("tool_input")).get("run_in_background"))
+
+
 def _places_given_back(loaded: Reading | None, payload: Block, scope: str, *,
                        now: float | None, store: Path | None,
                        shared: Sequence[Block] = ()) -> str:
@@ -6154,13 +6313,16 @@ def _places_given_back(loaded: Reading | None, payload: Block, scope: str, *,
     no root.
     """
     given = list(shared)
-    if loaded is not None and _states_resources(loaded):
+    if (loaded is not None and not _only_launched(payload, scope)
+            and _states_resources(loaded)):
         given.extend(release(
             store if store is not None else store_for(loaded.skills_root),
             str(payload.get("session_id") or ""),
             scope,
             _command(payload),
             time.time() if now is None else now,
+            as_text(payload.get("tool_use_id")),
+            agent=as_text(payload.get("agent_id")),
         ))
     if not given:
         return ""
@@ -6464,6 +6626,16 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
     )
 
 
+def _handed_path(entry: Block, store: Path, key: str | None, session: str | None) -> Path:
+    """Where a place handed to this session is written, or to its tree under `subject: tree`.
+
+    ⛔ Named by whose it is and never by the moment, so that a second one is refused by the
+    name being taken: several waits of one session would each end holding a place.
+    """
+    whose = f"{_resource(entry)}\0{_whose(entry)}\0{session}\0{key or ''}"
+    return store / f"{hashlib.sha256(whose.encode('utf-8')).hexdigest()[:24]}.handed.json"
+
+
 def _hand_over(entry: Block, store: Path, key: str | None, session: str | None,
                counted: int | None, moment: float, *, asked: float | None = None) -> bool:
     """Take the place this session waited for, held for its next claiming call.
@@ -6488,12 +6660,11 @@ def _hand_over(entry: Block, store: Path, key: str | None, session: str | None,
         "ttl": holds,
         "handed": True,
     })
-    if asked is not None:
-        ticket = _read_lease(_ticket_path(entry, store, session))
-        lease["arrived"] = ticket.get("arrived") if ticket is not None else moment
+    ticket = _read_lease(_ticket_path(entry, store, session))
+    lease["arrived"] = ticket.get("arrived") if ticket is not None else moment
     try:
         store.mkdir(parents=True, exist_ok=True)
-        path = store / f"{hashlib.sha256(json.dumps(lease, sort_keys=True).encode()).hexdigest()[:24]}.json"
+        path = _handed_path(entry, store, key, session)
         _publish(path, lease)
     except OSError:
         return False
@@ -6614,6 +6785,15 @@ def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within:
                     _ticket_path(entry, where, session).unlink(missing_ok=True)
                 return (f"{name}: this tree already holds a place after "
                         f"{int(moment - started)}s, so the call is made in it."), 0
+            waiting = _handed_to(entry, leases, session) if queued else None
+            if waiting is not None:
+                # ⛔ Out of line for the same reason: another wait of this session ended
+                # holding its place, and a session is handed one at a time.
+                _ticket_path(entry, where, session).unlink(missing_ok=True)
+                left = _number(waiting[1].get("taken")) + _number(waiting[1].get("ttl")) - moment
+                return (f"{name}: a place is already held for this session, for its next claiming "
+                        f"call, which is made now: it is given back in {int(left)}s with no "
+                        "call taking it."), 0
             # ⛔ On a shared entry the line counts whether or not this project keeps one.
             ahead = len(_tickets(entry, where, moment)) if _lined(entry) and not queued else 0
             if queued:
@@ -6896,6 +7076,33 @@ def check_the_shared_exception_is_stated(text: str) -> list[str]:
         return ["the lease subsection no longer says when two repositories share a place."]
     return ["the lease subsection says two repositories never share a place and does not "
             "except a resource stating `shared_as`." for part in ruled if "`shared_as`" not in part]
+
+
+def check_a_call_holds_its_own_place(text: str) -> list[str]:
+    """§ 7 and § 10 say alike what identical calls hold: a place each.
+
+    § 7 may say that a call takes no second place, or is not asked about room, only of a
+    tree, and has to say of a call that the same command beside itself is one of its own.
+    """
+    inside, body = False, []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            inside = _anchor(line.lstrip("#").strip()) == ARM_ANCHORS["lease"]
+        elif inside:
+            body.append(line)
+    said = " ".join(" ".join(body).split())
+    problems = [
+        f"the lease subsection says {words!r} without limiting it to `subject: tree`."
+        for words in ("takes no second", "is not asked about")
+        for one in re.split(r"(?<=[.]) ", said) if words in one and "`subject: tree`" not in one
+    ]
+    if "the same command run beside itself" not in said:
+        problems.append("the lease subsection does not say that the same command run beside "
+                        "itself holds a place of its own.")
+    if "each invocation holds and releases its own, identical commands included" not in " ".join(
+            text.split()):
+        problems.append("`subject` does not say that identical commands each hold their own.")
+    return problems
 
 
 def check_every_exit_is_held(text: str, mapped: dict[str, str]) -> list[str]:
@@ -7552,6 +7759,15 @@ def _plant_in(text: str, what: str, replacement: str) -> str:
     return text.replace(what, replacement, 1)
 
 
+def _plant_across_lines(text: str, what: str, replacement: str) -> str:
+    """`_plant_in`, for wording a line break of the text may fall anywhere inside."""
+    planted, times = re.subn(r"\s+".join(re.escape(word) for word in what.split()),
+                             lambda _: replacement, text, count=1)
+    if not times:
+        raise AssertionError(f"the plant's target {what!r} is not in the text")
+    return planted
+
+
 def _reword_heading(text: str, slug: str) -> str:
     out: list[str] = []
     planted = False
@@ -7618,9 +7834,10 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
 
     def call(where: str, session: str, now: float = 1000.0, background: bool = False,
              asked: ShellRun | None = None, command: str = "a-claiming-command",
-             use: str = "", terms: Block | None = None, **stated: Value) -> Block:
+             use: str = "", terms: Block | None = None, agent: str = "",
+             **stated: Value) -> Block:
         payload = _call(command, session=session, cwd=where, background=background)
-        return guard_answer({**payload, "tool_use_id": use} if use else payload,
+        return guard_answer({**payload, "agent_id": agent, **({"tool_use_id": use} if use else {})},
                             config=config(where, **{**(terms or {}), **stated}), now=now,
                             store=private[where], probe=asked)
 
@@ -7764,10 +7981,11 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     for event, scope in sorted(RELEASE_EVENTS.items()):
         for label, where in (("the other project", in_b), ("no configuration", outside),
                              ("one that does not load", unreadable)):
-            call(in_a, "one", use="a-call")
+            by = "an-agent" if scope == "agent" else ""
+            call(in_a, "one", use="a-call", agent=by)
             answered = release_answer(
                 {**_exit(event, where, session="one", command="a-claiming-command"),
-                 "tool_use_id": "a-call"},
+                 "tool_use_id": "a-call", "agent_id": by},
                 config=config(in_b) if where == in_b else None, now=1000.0,
                 store=private[in_b] if where == in_b else None)
             check(f"⛔ {event}, standing in {label}: the shared place comes back",
@@ -7934,6 +8152,359 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
           check_the_shared_exception_is_stated(
               text.replace("share a place, except on a resource that states `shared_as`",
                            "share a place, whatever a resource states")) != [])
+
+
+class _Counted:
+    """One resource under test, in a store of its own, called by its sessions."""
+
+    def __init__(self, store: Path, root: str, outside: str, stated: Block,
+                 beside: Sequence[Block] = ()) -> None:
+        self.store, self.root, self.outside = store, root, outside
+        self.config = _a_config([_a_resource(**stated), *beside], root=root)
+        self.clock = _Clock()
+        self.asked: list[str] = []
+        self.room = "room\n"
+
+    def _probe(self, command: str, _root: str | Path, _timeout: float,
+               _told: dict[str, str] | None = None) -> tuple[int, str]:
+        self.asked.append(command)
+        return 0, self.room
+
+    def call(self, use: str, command: str = "a-claiming-command", session: str = "one",
+             background: bool = False, transcript: str = "", agent: str = "") -> bool:
+        """Whether one call is admitted. An empty `use` is a call that carries no id."""
+        answer = guard_answer(
+            {**_call(command, session=session, cwd=self.root, background=background),
+             "transcript_path": transcript, **({"agent_id": agent} if agent else {}),
+             **({"tool_use_id": use} if use else {})},
+            config=self.config, now=self.clock.at, store=self.store, probe=self._probe)
+        return "hookSpecificOutput" not in answer
+
+    def ends(self, use: str, command: str = "a-claiming-command", session: str = "one",
+             event: str = "PostToolUse", background: bool = False, agent: str = "") -> None:
+        payload = _exit(event, self.outside, session=session, command=command)
+        if agent:
+            payload["agent_id"] = agent
+        as_block(payload["tool_input"])["run_in_background"] = background
+        release_answer({**payload, **({"tool_use_id": use} if use else {})},
+                       config=self.config, now=self.clock.at, store=self.store)
+
+    def waits(self, session: str = "one") -> int:
+        return wait_for(self.config, 1, session=session, cwd=self.root, store=self.store,
+                        probe=self._probe, clock=self.clock.now, rest=self.clock.rest)[1]
+
+    def entry(self) -> Block:
+        return resources_here(self.config)[0]
+
+    def places(self) -> Held:
+        at = _place(self.entry(), self.store)
+        return [one for one in (live_leases(at, self.clock.at) if at is not None else [])
+                if one[1].get("resource") == _resource(self.entry())]
+
+    def line(self) -> list[Value]:
+        at = _place(self.entry(), self.store)
+        return [] if at is None else [
+            ticket.get("session") for _path, ticket in _tickets(self.entry(), at, self.clock.at)]
+
+
+# The cases a plant below is asserted to redden, by the words they are checked under.
+AT_ONCE = "three identical calls started together do not run past a cap of two"
+UNTOLD = "nor do three that carry no id"
+ONE_ENDS = "one of two identical calls ending leaves the other counted, and one place free"
+LONG_ALIKE = "commands alike in what a lease shows of them give back their own places"
+LONG_TREE = "nor does another call of a tree give back the place its first one took"
+ROOM_ASKED = "an identical call started while the first runs is asked about room"
+WAITED = "several waits of one session end holding one place"
+RACED = "one handed place admits one of two calls started together"
+TURN_KEPT = "a wait that ran out keeps its turn, and its call takes no second place"
+ONE_TREE = "two calls of one tree hold one place, and the second is not asked about room"
+LAUNCHED = "a background launch gives back no place of an identical call in the foreground"
+AGENTS = "a turn or a subagent ending frees no place of another subagent's running call"
+
+
+def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, run: str) -> None:
+    """What identical commands of one session hold, counted per repository and shared.
+
+    `run` keeps the stores of one pass over the cases apart from another's.
+    """
+    root = str(fresh(f"identical-{run}-project"))
+
+    def transcript(name: str, *answers: tuple[str, bool]) -> str:
+        at = fresh(f"identical-{run}-transcripts") / f"{name}.jsonl"
+        at.write_text("".join(
+            _dumps({"type": "user", "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": use, "is_error": failed,
+                 "content": "an answer"}]}}) + "\n" for use, failed in answers), encoding="utf-8")
+        return str(at)
+
+    for kind in ("per repository", "shared"):
+        made = itertools.count()
+
+        def held(kind: str = kind, made: Iterator[int] = made, beside: Sequence[Block] = (),
+                 **stated: Value) -> _Counted:
+            name = f"identical-{run}-{kind.replace(' ', '-')}-{next(made)}"
+            return _Counted(fresh(name), root, outside, {
+                **stated, **({"shared_as": name} if kind == "shared" else {})}, beside)
+
+        def said(words: str, ok: bool, detail: str = "", kind: str = kind) -> None:
+            check(f"{kind}: {words}", ok, detail)
+
+        one = held()
+        admitted = [one.call(use) for use in ("a", "b", "c")]
+        said(AT_ONCE, admitted == [True, True, False] and len(one.places()) == 2, repr(admitted))
+        one = held()
+        admitted = [one.call("") for _number in range(3)]
+        said(UNTOLD, admitted == [True, True, False] and len(one.places()) == 2, repr(admitted))
+        one = held()
+        gate = threading.Barrier(3, timeout=10)
+        answers: list[bool] = []
+
+        def together(use: str, one: _Counted = one, gate: threading.Barrier = gate,
+                     answers: list[bool] = answers) -> None:
+            gate.wait()
+            answers.append(one.call(use))
+
+        threads = [threading.Thread(target=together, args=(use,)) for use in ("a", "b", "c")]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(20)
+        said("nor do three held at one moment", len(answers) == 3 and sum(answers) <= 2
+             and len(one.places()) == sum(answers), repr(answers))
+
+        ended: list[str] = []
+        alike: list[str] = []
+        long = "a-claiming-command " + "x" * SHOWN
+        for event in ("PostToolUse", "PostToolUseFailure"):
+            for first, second in (("a", "b"), ("", "")):
+                one = held()
+                one.call(first)
+                one.call(second)
+                one.ends(first, event=event)
+                seen = [len(one.places()), one.call("c", session="two"),
+                        one.call("d", session="three")]
+                if seen != [1, True, False]:
+                    ended.append(f"{event} with id {first!r}: {seen}")
+                one = held()
+                one.call(first, long + "1")
+                one.call(second, long + "2")
+                one.ends(first, long + "1", event=event)
+                left = [lease.get("said") for _path, lease in one.places()]
+                if left != [_call_key("one", long + "2")]:
+                    alike.append(f"{event} with id {first!r}: {len(left)}")
+        said(ONE_ENDS, not ended, "; ".join(ended))
+        said(LONG_ALIKE, not alike, "; ".join(alike))
+        one = held(subject="tree")
+        one.call("a", long + "1")
+        one.call("b", long + "2")
+        one.ends("b", long + "2")
+        kept = len(one.places())
+        one.ends("a", long + "1")
+        said(LONG_TREE, [kept, len(one.places())] == [1, 0], repr([kept, one.places()]))
+
+        roomy: Block = {"room": "a-room-command", "room_grace": 1}
+        one = held(**roomy)
+        one.call("a")
+        one.clock.at += 10
+        one.room = "no room\n"
+        again = one.call("b")
+        said(ROOM_ASKED, not again and len(one.asked) == 2, repr([again, one.asked]))
+        one = held(subject="tree", **roomy)
+        first_in = one.call("a")
+        one.room = "no room\n"
+        said(ONE_TREE, first_in and one.call("b") and len(one.asked) == 1
+             and len(one.places()) == 1, repr([one.asked, one.places()]))
+
+        lined: Block = {"wait_up_to": 1, "wait_holds_for": 30}
+        one = held(**lined)
+        waits = [one.waits() for _number in range(3)]
+        handed = [lease.get("handed") for _path, lease in one.places()]
+        admitted = [one.call(use, f"a-claiming-command {use}") for use in ("a", "b", "c")]
+        said(WAITED, waits == [0, 0, 0] and handed == [True]
+             and admitted == [True, True, False] and len(one.places()) == 2,
+             repr([waits, handed, admitted]))
+        one = held(cap=1, **lined)
+        one.waits()
+        inner: list[bool] = []
+        linked = os.link
+
+        def meanwhile(source: str, target: Path, one: _Counted = one, inner: list[bool] = inner,
+                      linked: Callable[[str, Path], None] = linked) -> None:
+            setattr(os, "link", linked)
+            inner.append(one.call("b"))
+            linked(source, target)
+
+        setattr(os, "link", meanwhile)
+        try:
+            outer = one.call("a")
+        finally:
+            setattr(os, "link", linked)
+        said(RACED, inner == [True] and not outer and len(one.places()) == 1,
+             repr([inner, outer, one.places()]))
+
+        one = held(cap=1, **lined)
+        one.call("h", session="holder")
+        turns = [one.waits(), one.waits("two")]
+        one.ends("h", session="holder")
+        turns += [one.waits("two"), one.waits(), one.waits("two")]
+        said(TURN_KEPT, turns == [1, 1, 1, 0, 1] and one.call("a") and len(one.places()) == 1
+             and not one.call("b", session="two"), repr([turns, one.places()]))
+        full = _a_resource(name="a-full-thing", cap=1)
+        one = held(cap=1, beside=[full], **lined)
+        take(full, one.store, "a-key", "holder", "a-command", False, 0, one.clock.at)
+        one.waits()
+        said("a call another resource refuses gives back the place a wait held, and is in line "
+             "where it stood", not one.call("a") and not one.places() and one.line() == ["one"],
+             repr([one.places(), one.line()]))
+
+        # The second attempt after a call refused before it ran
+        attempts: tuple[tuple[str, bool, str, bool], ...] = (
+            ("a call answered as failed is over, and its place free", False,
+             transcript("failed", ("a", True)), True),
+            ("one with no answer still counts", False, transcript("another", ("z", True)), False),
+            ("a backgrounded one answered as launched still counts", True,
+             transcript("launched", ("a", False)), False),
+            ("a backgrounded one refused is over", True, transcript("refused", ("a", True)), True),
+            ("a transcript that cannot be read frees nothing", False,
+             str(Path(root) / "no-such-file"), False),
+        )
+        for words, background, told, admits in attempts:
+            one = held(cap=1)
+            one.call("a", background=background)
+            said(words, one.call("b", transcript=told) is admits and len(one.places()) == 1)
+
+        # Calls of subagents, which outlive the turn that dispatched them
+        one = held(cap=4)
+        one.call("m")
+        for use in ("a", "b", "c"):
+            one.call(use, agent=f"agent-{use}")
+        seen_by: list[list[str]] = []
+        for event, by in (("Stop", ""), ("SubagentStop", "agent-a"), ("StopFailure", ""),
+                          ("SubagentStop", ""), ("SessionEnd", "")):
+            one.ends("", event=event, agent=by)
+            seen_by.append(sorted(as_text(lease.get("agent")) for _path, lease in one.places()))
+        running = ["agent-b", "agent-c"]
+        said(AGENTS, seen_by == [["agent-a", *running], running, running, running, []],
+             repr(seen_by))
+        one = held()
+        one.call("m")
+        one.call("a", agent="agent-a")
+        one.ends("", event="SubagentStop", agent="agent-a")
+        said("nor does a subagent ending free one the session's own call holds",
+             [lease.get("call") for _path, lease in one.places()] == ["m"], repr(one.places()))
+
+        # Work put in the background
+        left_alone: list[str] = []
+        for front, launch in (("a", "b"), ("", "")):
+            one = held()
+            one.call(front)
+            one.call(launch, background=True)
+            one.ends(launch, background=True)
+            if sorted(bool(lease.get("background")) for _path, lease in one.places()) != [
+                    False, True]:
+                left_alone.append(f"with id {front!r}: {one.places()!r}")
+        said(LAUNCHED, not left_alone, "; ".join(left_alone))
+
+        def same(_pid: int, listed: str) -> str:
+            return listed
+
+        command = "a-claiming-command"
+        line: Table = {9: (1, "s", "an ancestor"), 10: (9, "s", "the hook")}
+        for words, before in (("both under way", (11, 12)), ("one under way", (11,))):
+            one = held(background_end="process")
+            for use in ("a", "b"):
+                one.call(use, background=True)
+                one.clock.at += 1
+            table = {**line, **{pid: (9, "t", command) for pid in before}}
+            missed = record_process([one.entry()], one.store, "one", root, command,
+                                    one.clock.at, table, 10, same, call="a")
+            table[12] = (9, "t", command)
+            missed += record_process([one.entry()], one.store, "one", root, command,
+                                     one.clock.at, table, 10, same, call="b")
+            named = sorted(repr(lease.get("processes")) for _path, lease in one.places())
+            del table[11]
+            end_background([one.entry()], one.store, one.clock.at, ".", table=table, started=same)
+            said(f"two identical launches record a process each, with {words} at the first "
+                 "reading", len(set(named)) == 2 and len(one.places()) == 1 and not missed,
+                 repr([missed, named]))
+        one = held(background_end="process")
+        one.call("a")
+        one.call("b", background=True)
+        table = {**line, 11: (9, "t", command), 12: (9, "t", command)}
+        missed = record_process([one.entry()], one.store, "one", root, command, one.clock.at,
+                                table, 10, same, call="b")
+        said("a launch beside an identical foreground call guesses at neither process",
+             len(missed) == 1 and not any(lease.get("processes")
+                                          for _path, lease in one.places()), repr(missed))
+
+
+def _planted_identical(check: Check, fresh: Callable[[str], Path], outside: str) -> None:
+    """Each rule on identical calls broken in turn, and the cases that notice."""
+    module = sys.modules[__name__]
+    moments = itertools.count()
+
+    def by_command(entry: Block, session: str, cwd: str, _call: str) -> str:
+        return _tree_key(cwd) if entry.get("subject") == "tree" else _call_key(session, "")
+
+    def by_id_in_a_tree(_entry: Block, session: str, _cwd: str, call: str) -> str:
+        return _call_key(session, call or os.urandom(16).hex())
+
+    def by_what_is_shown(held: Held, session: str, command: str, _call: str,
+                         _project: Callable[[], str]) -> Held:
+        return [(path, lease) for path, lease in held if lease.get("session") == session
+                and lease.get("command") == command[:SHOWN]]
+
+    def by_the_moment(_entry: Block, store: Path, _key: str | None,
+                      _session: str | None) -> Path:
+        return store / f"{next(moments)}.handed.json"
+
+    def none_handed(_entry: Block, _held: Held, _session: str | None) -> None:
+        return None
+
+    def always(path: Path) -> bool:
+        path.unlink(missing_ok=True)
+        return True
+
+    def never(_payload: Block, _scope: str) -> bool:
+        return False
+
+    swept = {event: "call" if scope == "call" else "session"
+             for event, scope in RELEASE_EVENTS.items()}
+
+    plants: tuple[tuple[str, dict[str, object], tuple[str, ...]], ...] = (
+        ("identical calls share one place again", {"_place_key": by_command},
+         (AT_ONCE, UNTOLD, ONE_ENDS, ROOM_ASKED)),
+        ("a finished call is matched by what a lease shows", {"_of_call": by_what_is_shown},
+         (ONE_ENDS, LONG_ALIKE)),
+        ("a handed place is named by the moment",
+         {"_handed_path": by_the_moment, "_handed_to": none_handed}, (WAITED,)),
+        ("a handed place is taken without its removal deciding whose it is",
+         {"_removed": always}, (RACED,)),
+        ("a tree's calls are told apart", {"_place_key": by_id_in_a_tree}, (ONE_TREE,)),
+        ("a launch gives back a place", {"_only_launched": never}, (LAUNCHED,)),
+        ("every end sweeps the whole session", {"RELEASE_EVENTS": swept}, (AGENTS,)),
+    )
+    for number, (words, replaced, noticed) in enumerate(plants):
+        red: list[str] = []
+
+        def collect(name: str, ok: bool, _detail: str = "", red: list[str] = red) -> None:
+            if not ok:
+                red.append(name)
+
+        # The project is asked for once a pass: each asking is a git process.
+        broken = {**replaced, "project_id": functools.lru_cache(project_id)}
+        kept = {name: getattr(module, name) for name in broken}
+        for name, plant in broken.items():
+            setattr(module, name, plant)
+        try:
+            _identical_cases(collect, fresh, outside, f"plant-{number}")
+        finally:
+            for name, real in kept.items():
+                setattr(module, name, real)
+        unseen = [f"{kind}: {one}" for kind in ("per repository", "shared") for one in noticed
+                  if f"{kind}: {one}" not in red]
+        check(f"⛔ planted, {words}: the cases written for it redden", not unseen,
+              "; ".join(unseen))
 
 
 def _said(answer: Block) -> str:
@@ -8108,14 +8679,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         for label, event, background in paths:
             where = fresh(f"exit-{event}")
             config = _a_config([_a_resource(cap=1)])
+            by: Block = {"agent_id": "an-agent"} if event == "SubagentStop" else {}
             check(f"{label}: the place is taken",
-                  guard_answer(_call("a-claiming-command", background=background),
+                  guard_answer({**_call("a-claiming-command", background=background), **by},
                                config=config, now=1000.0, store=where) == {})
             check(f"{label}: and the cap is then full",
                   denied(guard_answer(_call("a-claiming-command", session="another"),
                                       config=config, now=1000.0, store=where)))
-            release_answer(_exit(event, outside, command="a-claiming-command"), config=config,
-                           now=1000.0, store=where)
+            release_answer({**_exit(event, outside, command="a-claiming-command"), **by},
+                           config=config, now=1000.0, store=where)
             check(f"{label}: and the place comes back on `{event}`",
                   guard_answer(_call("a-claiming-command", session="another"),
                                config=config, now=1001.0, store=where) == {})
@@ -8873,6 +9445,23 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _shared_cases(check, fresh, outside)
 
         out.append("")
+        out.append("Identical commands of one session each hold a place of their own:")
+        _identical_cases(check, fresh, outside, "as-shipped")
+        _planted_identical(check, fresh, outside)
+        stated = _surface_text()
+        check("⛔ § 7 and § 10 say alike what identical calls hold",
+              check_a_call_holds_its_own_place(stated) == [],
+              "; ".join(check_a_call_holds_its_own_place(stated)))
+        for label, was, now_says in (
+            ("a second place refused to any key", "Under `subject: tree` a call from a tree "
+             "already in its place takes no second", "A call under its key takes no second"),
+            ("identical commands left out of `subject`",
+             "releases its own, identical commands included", "releases its own"),
+        ):
+            check(f"⛔ and reddens on {label}", check_a_call_holds_its_own_place(
+                _plant_across_lines(stated, was, now_says)) != [])
+
+        out.append("")
         out.append("A count that could not be established holds nothing, and says so:")
         where = fresh("unestablished")
         config = _a_config([_a_resource(cap=1, probe="a-command-that-counts-them")])
@@ -8964,10 +9553,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               reason(answered))
         check("and leaves neither a place nor room kept",
               not live_leases(where, 1000.0) and not kept_room(where))
-        check("the command is told which place asks",
-              full_machine.calls[-1][2] == {
-                  "MJOLNIR_PLACE_KEY": _call_key("a-session", "a-claiming-command"),
-                  "MJOLNIR_PLACE_COMMAND": "a-claiming-command"}, repr(full_machine.calls[-1]))
+        told_first = full_machine.calls[-1][2]
+        asks(where, full_machine)
+        told_again = full_machine.calls[-1][2]
+        check("the command is told which place asks, each identical call by a key of its own",
+              all(re.fullmatch(r"[0-9a-f]{16}", told["MJOLNIR_PLACE_KEY"])
+                  and told["MJOLNIR_PLACE_COMMAND"] == "a-claiming-command"
+                  for told in (told_first, told_again))
+              and told_first["MJOLNIR_PLACE_KEY"] != told_again["MJOLNIR_PLACE_KEY"],
+              repr([told_first, told_again]))
         uncounted = _Machine("no room\n")
         uncounted.count_prints = "lots\n"
         check("no room refuses where how many are held is not established either",

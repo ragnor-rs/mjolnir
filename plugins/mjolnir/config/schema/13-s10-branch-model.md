@@ -916,7 +916,8 @@ branch_model:
 - **`cap`** — how many may be in flight at once, never assumed to be one: caps of one *and* of two
   were measured side by side in one project.
 - **`subject`** — what holds a place: `tree`, where sessions in one tree share one place and trees
-  queue against each other, or `call`, where each invocation holds and releases its own.
+  queue against each other, or `call`, where each invocation holds and releases its own, identical
+  commands included.
 - **`claimed_by`** — what a call has to be for this resource to be at stake. A project fact, not a
   shape the procedure knows: a guard recognising a build tool or a launcher would be the toolkit
   branching on what the resource is. It decides whether a place is taken, never how many there
@@ -963,9 +964,10 @@ branch_model:
 - **`background_end`** — what establishes that work a call put in the background has ended. Unwritten
   is `expiry`: nothing is read and the lease counts until its `ttl`.
 - **`background_probe`** — the command `probe` asks, run from the skills root with the place's key
-  in `MJOLNIR_PLACE_KEY` — the tree's path, or a digest under `subject: call` — and the start of its
-  command in `MJOLNIR_PLACE_COMMAND`. It exits zero printing `running` or `ended`; anything else
-  is unestablished. Every place one reading asks about shares five seconds.
+  in `MJOLNIR_PLACE_KEY` — the tree's path, or under `subject: call` a digest that differs between
+  two runs of one command — and the start of its command in `MJOLNIR_PLACE_COMMAND`. It exits zero
+  printing `running` or `ended`; anything else is unestablished. Every place one reading asks about
+  shares five seconds.
 - **`background_grace`** — the seconds after a launch before that answer is read, from one to the
   entry's `ttl`. Both are stated under `probe` and refused elsewhere.
 - **`shared_as`** — the name under which several projects on one machine hold one count and one

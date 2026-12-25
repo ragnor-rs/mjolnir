@@ -489,6 +489,27 @@ issue 877: enforce.py publishing a lease, since a reader deletes a lease file it
 
 Looked up at: https://man7.org/linux/man-pages/man2/link.2.html
 
+## Each hold on a counted resource has an id of its own and is released only by that id
+
+issue 936: enforce.py keys a subject: call place by the harness's id for the call, so one of two
+identical commands ending leaves the other counted
+
+Looked up at: https://redisson.pro/docs/data-and-services/locks-and-synchronizers/
+
+## A refused Claude Code tool call fires no event after PreToolUse, but for an auto mode denial
+
+issue 936: enforce.py gives back the place of a call refused before it ran by reading its answer in
+the transcript, and at the end-of-turn sweep
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## Of several processes removing one file, the one whose unlink succeeds has taken it
+
+issue 936: enforce.py gives a handed place to the call that removes its file; that one call alone
+succeeds is inferred from the atomicity POSIX states
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html
+
 ## A notice about an optional setting names what silences it, and a stated setting turns it off
 
 issue 860: the once-per-session notice that no window threshold is stated names

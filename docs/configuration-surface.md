@@ -4892,6 +4892,19 @@ stable path. The rule is
   The key was declared in § 46's fence with an `# unread` mark. It loses the mark in the change that
   teaches the starting role to read it, so a stated `subagents` or `workflow` is obeyed rather than
   resolved to `none`, and a project stating nothing runs the loop exactly as before.
+- **Measured on 2026-12-25 with version 2.1.355, what a hook reads of one call.** Headless sessions
+  (`claude -p --plugin-dir <a copy of the plugin>`) ran in a scratch repository with one resource
+  capped at two and one capped at one, beside a hook that recorded every payload. `tool_use_id` was
+  on `PreToolUse`, `PostToolUse` and `PostToolUseFailure`, and equal across the events of one call.
+  Identical shell calls sent in one message ran one after another; three subagents each making the
+  same call ran it at once, two were admitted and the third refused. The session's `Stop` fired
+  while the subagents' calls were still running, and one subagent's `SubagentStop` while the others'
+  were. Both carried the session's own `session_id`, and `SubagentStop` alone an `agent_id`, equal
+  to the one on that subagent's calls. A call a hook refused had its failed answer in the transcript
+  by the `PreToolUse` of the same command run again. The transcript a subagent's call names is the
+  session's, and it held no answer to a subagent's call. With each end giving back its own places
+  alone, the two admitted calls each held theirs until it finished. The rules resting on this are at
+  [`schema § 7 → A lease on an exclusive resource`](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-lease-on-an-exclusive-resource-and-the-exit-paths-that-release-it).
 - **Measured on 2026-12-01, what the hooks see from inside a workflow.** A headless session
   (`claude -p --plugin-dir <tree>/plugins/mjolnir --settings <a recorder> --allowedTools Bash
   Workflow`) started one workflow with one agent, beside a hook that recorded every payload. The
