@@ -35,6 +35,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Item's criteria | `records/research` | `research.py condition`, for the implement role | the planner; `research.py`, which holds the test plan to them | design stage, before the planner is sent | |
 | Test plan | `records/research` | `research.py`, for the planner | the implement role; the review role and its critic; `research.py`; `ledger.py` and `ties.py` | design stage, last | |
 | Record of the planned scenarios | `records/research` | `research.py scenarios`, for the implement role | `research.py read`; the review role | before the first edit of anything but a scenario | |
+| Readings of how much a change can break | `records/research` | `levels.py radius`, for the implement and review roles | `levels.py`, which sets a level by the largest one; the review role | design stage, and each push of a review, where the project reads it | |
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
 | Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
 | Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the test plan is |
@@ -57,6 +58,8 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Findings and answers on a review thread | threads on the pull request | the review role | the review role on its next pass; the person; the `Nothing deferred` run | review | |
 | Result of a try-it check | a comment on the pull request | `try_it.py`, for the review role | the merge guard; the merge ask | review | |
 | Record of a pass | the pull request, or the item where none is open | the role that ran the pass | nobody | a pass that left something out of its reply | Kept: what a role owes is moved out of the reply and never dropped, by [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes). A pass that left nothing out writes none |
+| Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py` | before the merge ask, where the project states a target | |
+| Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
 | Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |

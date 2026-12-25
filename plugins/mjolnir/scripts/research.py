@@ -2592,10 +2592,10 @@ def self_test() -> int:
                                      _read_text(short), None, source=short), "names no file")
         check_that("⛔ a refused document's draft stays, to be fixed",
                    ok and os.path.isfile(short), detail)
-        early = str(draft(directory, "research.md", "what was read")["path"])
-        drop_draft(directory, early)
+        spent = str(draft(directory, "research.md", "what was read")["path"])
+        drop_draft(directory, spent)
         check_that("⛔ the draft of a document kept before the last goes, and no other draft does",
-                   not os.path.exists(early) and os.path.isfile(short))
+                   not os.path.exists(spent) and os.path.isfile(short))
         elsewhere = os.path.join(where, "mine.md")
         _replace(elsewhere, whole)
         drop_draft(directory, elsewhere)
@@ -2607,10 +2607,12 @@ def self_test() -> int:
         check_that("⛔ a draft handed over through a link is the file removed, never the link",
                    os.path.islink(link) and not os.path.exists(linked))
         waiting = str(draft(directory, "tests.json", "{}")["path"])
-        planned = str(draft(directory, "implementation.md", whole)["path"])
-        write(directory, root, "7", "implementation", whole, None, source=planned)
+        drafted_plan = str(draft(directory, "implementation.md", whole)["path"])
+        write(directory, root, "7", "implementation", whole, None,
+              source=drafted_plan)
         check_that("⛔ keeping the implementation plan leaves the test plan's draft, which is kept "
-                   "after it", not os.path.exists(planned) and os.path.isfile(waiting))
+                   "after it",
+                   not os.path.exists(drafted_plan) and os.path.isfile(waiting))
         _with_tests(directory, root, source=elsewhere)
         check_that("⛔ a test plan handed over from elsewhere clears the drafts too, and stays "
                    "where it stood",

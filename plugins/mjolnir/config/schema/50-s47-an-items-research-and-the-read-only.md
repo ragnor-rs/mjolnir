@@ -388,9 +388,9 @@ document and removes the draft it came from, holds an implementation plan's step
 to § 59's note where that step runs, and holds a test plan to the kept condition. `condition` keeps
 the item's criteria, and `scenarios` records the planned scenarios. `read` reports what is kept,
 what is missing and what moved since the plan, and exits zero only where the condition and all four
-documents are kept, the test plan states the condition's criteria, and the tree's head descends from the commit the plan was
-kept at: documents over a head that does not are reported stale, and the research is run again.
-`reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper
-round, and `decide --deeper` lists that round's workers. What a worker found, whether the
-implementation plan answers the item, and whether a planned test would show its criterion, are the
-implementing role's reading. The carrier holds none of them.
+documents are kept, the test plan states the condition's criteria, and the tree's head descends from
+the commit the plan was kept at: documents over a head that does not are reported stale, and the
+research is run again. `reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set
+record of a deeper round, and `decide --deeper` lists that round's workers. What a worker found,
+whether the implementation plan answers the item, and whether a planned test would show its
+criterion, are the implementing role's reading. The carrier holds none of them.
