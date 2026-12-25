@@ -104,7 +104,8 @@ is reported by step 6's record, and it holds the item.
 - ⛔ **A criterion with no referent holds the item whatever the measurable half says**, and the
   reply names **whose it is to supply**.
 - **A criterion that is genuinely wrong for this target is rewritten on the item before the
-  move**, never silently dropped —
+  move**, after the person's answer and through the port's `write_body`, never silently dropped —
+  [`§ The loop`](../../config/schema/03-the-loop.md#what-an-acceptance-condition-is-written-as),
   [`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
   One a later target answers stays [held](../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge);
   each held one this pass reads is recorded with `held.py reading`, by the id `held.py read` prints.
