@@ -76,7 +76,7 @@ key, not a value the starting role chooses for one run.
 | attempts | the session holding the claim, with one implementing leg per attempt | `orchestration.attempts` is two or more and the item keeps a criteria ledger, by [Several attempts](#several-attempts-and-what-grades-them) below |
 | implementation | the implementing leg | always: an absent implementing role does not skip its leg. Where attempts run, the first pass's implementation is theirs |
 | gate | the first finishing pass | the project maps the finishing role: the change opened or pushed to, and the host's runs at its head read |
-| critics | the reviewing role | the project maps it and the finishing role both, with § 46's `critics` dispatched for it at each point it dispatches one, the QA critic included where the item keeps a ledger |
+| critics | the reviewing role | the project maps it and the finishing role both, with § 46's `critics` reading the diff, or the number [§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break) gives the change's radius, and one critic at every other point it dispatches one, the QA critic included where the item keeps a ledger. ⚠️ A dispatch a workflow makes for a leg carries no level, so there a radius moves the number alone |
 | goal | the pipeline itself | after every pass, read as below |
 | merge ask | the session holding the claim | always, and never a leg |
 

@@ -15,7 +15,13 @@ Usage:
     levels.py check --role KEY [--part PART] [--model MODEL] [--effort LEVEL]
                     [--transcript PATH] [--answer TOKEN] [--skills-root DIR]
     levels.py dispatch (--role KEY [--part PART] | --agent NAME) [--model MODEL]
-                       [--answer TOKEN] [--raise-effort LEVEL] [--skills-root DIR]
+                       [--answer TOKEN] [--raise-effort LEVEL] [--radius small|medium|large]
+                       [--skills-root DIR]
+    levels.py radius read --item ID --at item --file TEXT [--root DIR] [--skills-root DIR]
+    levels.py radius read --item ID --at plan [--root DIR] [--skills-root DIR]
+    levels.py radius read --item ID --at diff --base REF [--head REF] [--root DIR]
+                          [--skills-root DIR]
+    levels.py radius show --item ID [--root DIR] [--skills-root DIR]
     levels.py --self-test
 
 `--model` is the model the harness told the session it runs on. `--effort` is read from the
@@ -25,13 +31,16 @@ call for the same role or agent in the same session. `--raise-effort` is the eff
 ran at, for a deeper round's dispatch (§ 47 → A deeper round): the dispatch carries the effort one
 step above it, `max` at most, and nothing else of the level changes. `--part` reads the level of
 one part of a role a project may state apart from the role, `edits` of `implement` alone today.
+`--radius` is how much the change can break, as `radius read` printed it, and moves the effort
+only where the project states `levels.radius.mode: read`.
 
 Exit status: 0 the level is printed, the session holds it or goes on, or the dispatch's
 arguments are printed; 3 `check`: the role composes in an agent dispatched with the arguments it
 printed, which name no family above the session's or one a go covers; 4 `check`: a half of the
 level could not be read; 5 `check` and `dispatch`: the dispatch would name a family above the
 session's with no go covering it, so nothing is dispatched until the printed `question` is
-answered; 2 the configuration could not be read or the command line was refused. ⛔ No question
+answered; `radius`: 0 the reading that stands is printed, 3 the project reads no radius, 1
+`show`: none is kept; 2 the configuration could not be read or the command line was refused. ⛔ No question
 asks the person to change the session's model or effort.
 """
 
@@ -43,9 +52,10 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple, NotRequired, Optional, TypedDict
 
@@ -66,6 +76,20 @@ USAGE = 2
 DISPATCHES = 3
 UNREAD = 4
 ASKS = 5
+NONE_KEPT = 1
+RADIUS_OFF = 3
+
+RADII = ("small", "medium", "large")
+POINTS = ("item", "plan", "diff")
+RADIUS_FILE = "radius.json"
+GIT_SECONDS = 30
+NAMED_BY_FILE = frozenset((
+    ".cfg", ".css", ".csv", ".graphql", ".html", ".ini", ".json", ".less", ".md", ".mdx", ".rst",
+    ".sass", ".scss", ".sh", ".sql", ".svg", ".toml", ".txt", ".xml", ".yaml", ".yml"))
+NAMED_BY_IMPORT = {
+    ".py": "python", ".pyi": "python",
+    **dict.fromkeys((".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".svelte", ".ts", ".tsx",
+                     ".vue"), "script")}
 
 # The model maker's pricing page, the one place a question sends the person for a figure. ⛔ No
 # figure is carried here: a price class is read from the family order, which the pricing reading in
@@ -143,6 +167,7 @@ class Level(TypedDict):
     # part states: the halves a dispatch carries even where the session is above them (§ 57).
     part: NotRequired[str]
     lowers: NotRequired[list[str]]
+    fixed: NotRequired[bool]
 
 
 class Ran(TypedDict):
@@ -432,6 +457,8 @@ def configured(config: reader.Config, subject: str, name: str,
                 level["model"], level["model_from"] = reader.as_text(entry.get("model")), where
             if entry.get("effort") is not None:
                 level["effort"], level["effort_from"] = reader.as_text(entry.get("effort")), where
+            if entry.get(reader.LEVEL_FIXED) is True:
+                level["fixed"] = True
             if wanted is not None:
                 lowers += [half for half in reader.LEVEL_HALVES if entry.get(half) is not None]
     if part is not None:
@@ -669,13 +696,17 @@ def check(level: Level, ran: Ran, environment: Mapping[str, str],
 
 
 def dispatch(level: Level, session_model: Optional[str], environment: Mapping[str, str],
-             go: Optional[Go] = None, raise_from: Optional[str] = None) -> Dispatch:
+             go: Optional[Go] = None, raise_from: Optional[str] = None,
+             radius: Optional[str] = None) -> Dispatch:
     """The arguments a dispatch of one agent or leg carries, what it cannot carry, and the
     question put first where it would name a family above the session's (§ 57).
 
     `raise_from` is the effort the last round ran at, where the dispatch is a deeper round's: its
     effort is raised one step, and the raise touches no other argument."""
+    level, note = (level, None) if radius is None else moved(level, radius)
     planned = _arguments(level, session_model, environment)
+    if note is not None:
+        planned["report"].append(note)
     if raise_from is not None:
         planned = raise_effort(planned, raise_from, environment)
     return gate(planned, session_model, go, role=False)[0]
@@ -759,6 +790,333 @@ def _arguments(level: Level, session_model: Optional[str],
                       f"{level['subject']} runs at the level its dispatch inherits.")
     return {"level": level, "arguments": arguments, "unapplied": unapplied, "report": report,
             "question": None}
+
+
+class Signals(TypedDict):
+    files: list[str]
+    guarded: list[str]
+    irreversible: list[str]
+    dependents: dict[str, int]
+    unread: list[str]
+
+
+class Thresholds(NamedTuple):
+    small: int
+    large: int
+
+
+class Reading(TypedDict):
+    at: str
+    radius: str
+    because: list[str]
+    files: list[str]
+    unread: list[str]
+    head: str
+
+
+Runner = Callable[[Sequence[str]], Optional[tuple[int, str]]]
+
+
+def radius_of(signals: Signals, thresholds: Thresholds) -> tuple[str, list[str]]:
+    because = [f"`{path}` matches `{key}`" for key, paths in (
+        ("guarded", signals["guarded"]), ("irreversible", signals["irreversible"]))
+        for path in paths]
+    because += [f"{count} files name `{path}`" for path, count in signals["dependents"].items()
+                if count >= thresholds.large]
+    if because:
+        return "large", because
+    most = max(signals["dependents"].values(), default=0)
+    if not signals["unread"] and signals["files"] and most <= thresholds.small:
+        return "small", [f"no path matched, and no touched file is named by more than {most}"]
+    if most > thresholds.small:
+        return "medium", [f"{count} files name `{path}`"
+                          for path, count in signals["dependents"].items()
+                          if count > thresholds.small]
+    return "medium", ["a signal was not read, so the change is not taken for a small one"]
+
+
+def moved(level: Level, radius: str) -> tuple[Level, Optional[str]]:
+    name, effort = level["name"], level["effort"]
+    step = {"small": -1, "large": 1}.get(radius, 0) if name == "planner" else (
+        1 if radius == "large" else 0)
+    if level["subject"] != "agent" or name not in reader.RADIUS_AGENTS or step == 0:
+        return level, None
+    kept = f"The {name}'s effort stays at `{effort}` for a {radius} radius: "
+    if level.get("fixed"):
+        return level, kept + "its entry states `fixed: true` (§ 57)."
+    if effort not in EFFORTS:
+        return level, kept + "it has no step in the order of efforts (§ 57)."
+    place = EFFORTS.index(effort) + step
+    if not 0 <= place < len(EFFORTS):
+        return level, kept + "it is at that end of the order already (§ 57)."
+    changed = level.copy()
+    changed["effort"] = EFFORTS[place]
+    changed["effort_from"] = f"{level['effort_from']}, moved one step for a {radius} radius"
+    return changed, (f"The {name}'s effort moves from `{effort}` to `{EFFORTS[place]}` for a "
+                     f"{radius} radius (§ 57).")
+
+
+def critic_count(critics: int, radius: str, fixed: bool) -> int:
+    return max(critics, 2) if radius == "large" and not fixed else critics
+
+
+def git_runner(root: str) -> Runner:
+    def run(words: Sequence[str]) -> Optional[tuple[int, str]]:
+        try:
+            ran = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True,
+                                 errors="replace", timeout=GIT_SECONDS, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return ran.returncode, ran.stdout
+
+    return run
+
+
+def _listed(run: Runner, words: Sequence[str]) -> Optional[list[str]]:
+    ran = run(words)
+    if ran is None or ran[0] != 0:
+        return None
+    return [one for one in ran[1].split("\0") if one]
+
+
+def _tracked(run: Runner, revision: str) -> Optional[list[str]]:
+    return _listed(run, ["ls-tree", "-r", "-z", "--name-only", "--full-tree", revision])
+
+
+def _escaped(name: str) -> str:
+    return re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", name)
+
+
+def _bounded(name: str) -> str:
+    return f"(^|[^A-Za-z0-9_.-]){_escaped(name)}($|[^A-Za-z0-9_-])"
+
+
+def _names(path: str, tracked: Sequence[str]) -> tuple[list[str], Optional[str]]:
+    base = os.path.basename(path)
+    stem, extension = os.path.splitext(base)
+    extension = extension.lower()
+    language = NAMED_BY_IMPORT.get(extension)
+    if language is None and extension not in NAMED_BY_FILE:
+        return [], f"what depends on `{path}`: nothing here reads that for its kind of file"
+    others = [one for one in tracked if one != path]
+    if all(os.path.basename(one) != base for one in others):
+        patterns = [_bounded(path), _bounded(base)]
+        if language == "python":
+            patterns.append("^[[:space:]]*(from|import)[[:space:]](.*[^A-Za-z0-9_])?"
+                            f"{_escaped(stem)}($|[^A-Za-z0-9_])")
+        elif language == "script":
+            patterns.append(f"['\"]([^'\"]*/)?{_escaped(stem)}['\"]")
+        return patterns, None
+    narrower = "/".join(path.split("/")[-2:])
+    if language is not None or "/" not in path or any(
+            one == narrower or one.endswith("/" + narrower) for one in others):
+        return [], f"what depends on `{path}`: another file carries the same name"
+    return [_bounded(path), _bounded(narrower)], None
+
+
+def dependents(run: Runner, path: str, revision: str, tracked: Sequence[str],
+               uncounted: Sequence[re.Pattern[str]]) -> tuple[Optional[int], Optional[str]]:
+    patterns, unread = _names(path, tracked)
+    if unread is not None:
+        return None, unread
+    words = ["grep", "-l", "-z", "-I", "-E"]
+    for pattern in patterns:
+        words += ["-e", pattern]
+    ran = run([*words, revision, "--", ":/"])
+    if ran is None or ran[0] not in (0, 1):
+        return None, f"what depends on `{path}`: the search failed or ran out of time"
+    found = {one.removeprefix(f"{revision}:") for one in ran[1].split("\0") if one} - {path}
+    return sum(not any(glob.fullmatch(one) for glob in uncounted) for one in found), None
+
+
+FILE_WORD = re.compile(r"[\w@.-]+(?:/[\w@.-]+)*")
+PLAN_FILES = re.compile(r"\bFiles?:(.*?)(?=\bCheck:|$)", re.M)
+
+
+def _once(words: Iterable[str]) -> list[str]:
+    out: list[str] = []
+    for word in words:
+        if word not in out:
+            out.append(word)
+    return out
+
+
+def named_files(text: str, tracked: Sequence[str],
+                planned: bool) -> tuple[list[str], list[str]]:
+    held = set(tracked)
+    files: list[str] = []
+    unread: list[str] = []
+    words: list[str] = FILE_WORD.findall(text)
+    for word in _once(words):
+        name = word.rstrip(".").removeprefix("./")
+        if not os.path.splitext(name)[1] and name not in held:
+            continue
+        ending = [name] if name in held else [one for one in tracked if one.endswith("/" + name)]
+        if len(ending) == 1:
+            files.append(ending[0])
+        elif ending:
+            unread.append(f"which file `{name}` means: {len(ending)} tracked files carry it")
+        elif planned and "/" in name:
+            files.append(name)
+    return _once(files), unread
+
+
+def _changed(run: Runner, base: str, head: str) -> Optional[tuple[list[str], list[str]]]:
+    words = _listed(run, ["diff", "--name-status", "-z", "-M", f"{base}...{head}"])
+    if words is None:
+        return None
+    present: list[str] = []
+    gone: list[str] = []
+    rest = iter(words)
+    for status in rest:
+        first = next(rest, "")
+        if status[:1] in ("R", "C"):
+            if status[:1] == "R":
+                gone.append(first)
+            first = next(rest, "")
+        (gone if status[:1] == "D" else present).append(first)
+    return present, gone
+
+
+def signals_of(run: Runner, config: reader.Config, present: Sequence[str], gone: Sequence[str],
+               head: str, base: Optional[str], unread: Sequence[str]) -> Signals:
+    import merge_policy  # noqa: PLC0415
+
+    def globs(key: str) -> list[re.Pattern[str]]:
+        return [merge_policy.glob(one) for one in reader.as_texts(config.get(key))]
+
+    files = [*present, *gone]
+    out: Signals = {"files": files, "guarded": [], "irreversible": [], "dependents": {},
+                    "unread": list(unread)}
+    out["guarded"] = [path for path in files
+                      if any(one.fullmatch(path) for one in globs(reader.RADIUS_GUARDED))]
+    out["irreversible"] = [path for path in files if any(
+        one.fullmatch(path) for one in globs(reader.RADIUS_IRREVERSIBLE))]
+    if not files:
+        out["unread"].append("the files the change touches: none was named")
+    uncounted = globs(reader.RADIUS_UNCOUNTED)
+    for revision, paths in ((head, present), (base, gone)):
+        if not paths or revision is None:
+            continue
+        tracked = _tracked(run, revision)
+        if tracked is None:
+            out["unread"].append("what depends on the touched files: git did not list the tree")
+            continue
+        for path in paths:
+            if any(glob.fullmatch(path) for glob in uncounted):
+                out["dependents"][path] = 0
+                continue
+            count, missing = dependents(run, path, revision, tracked, uncounted)
+            if count is None:
+                out["unread"].append(missing or path)
+            else:
+                out["dependents"][path] = count
+    return out
+
+
+def read_at(run: Runner, config: reader.Config, point: str, text: str, base: str,
+            head: str) -> Signals:
+    if point == "diff":
+        changed = _changed(run, base, head)
+        fork = _listed(run, ["merge-base", base, head])
+        if changed is None or fork is None:
+            return signals_of(run, config, [], [], head, None,
+                              [f"the paths between `{base}` and `{head}`: git did not answer"])
+        return signals_of(run, config, *changed, head, fork[0].strip(), [])
+    tracked = _tracked(run, head)
+    if tracked is None:
+        return signals_of(run, config, [], [], head, None,
+                          ["the files the text names: git did not list the tree"])
+    if point == "plan":
+        stated: list[str] = PLAN_FILES.findall(text)
+        text = "\n".join(stated) or text
+    files, unread = named_files(text, tracked, point == "plan")
+    return signals_of(run, config, files, [], head, None, unread)
+
+
+def _whole_number(value: reader.Value, otherwise: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else otherwise
+
+
+def thresholds_of(config: reader.Config) -> Thresholds:
+    return Thresholds(_whole_number(config.get(reader.RADIUS_SMALL), 0),
+                      _whole_number(config.get(reader.RADIUS_LARGE), 1))
+
+
+def kept_readings(directory: str) -> list[Reading]:
+    try:
+        with open(os.path.join(directory, RADIUS_FILE), encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as error:
+        raise ValueError(f"the readings kept for the item could not be read: {error}") from error
+    out: list[Reading] = []
+    for one in reader.as_blocks(reader.as_block(reader.as_value(loaded)).get("readings")):
+        radius, at = reader.as_text(one.get("radius")), reader.as_text(one.get("at"))
+        if radius not in RADII or at not in POINTS:
+            raise ValueError(f"the readings kept for the item hold {radius!r} at {at!r}, which "
+                             f"is no reading ({CITATION}).")
+        out.append({"at": at, "radius": radius, "because": reader.as_texts(one.get("because")),
+                    "files": reader.as_texts(one.get("files")),
+                    "unread": reader.as_texts(one.get("unread")),
+                    "head": reader.as_text(one.get("head"))})
+    return out
+
+
+def keep_reading(directory: str, reading: Reading) -> list[Reading]:
+    readings = [*kept_readings(directory), reading]
+    os.makedirs(directory, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=directory)
+    with os.fdopen(handle, "w", encoding="utf-8") as out:
+        json.dump({"readings": readings}, out, indent=2, ensure_ascii=False)
+    os.replace(temporary, os.path.join(directory, RADIUS_FILE))
+    return readings
+
+
+def _radius_rank(reading: Reading) -> int:
+    return RADII.index(reading["radius"])
+
+
+def standing(readings: Sequence[Reading]) -> Reading:
+    return max(readings, key=_radius_rank)
+
+
+class Shown(TypedDict):
+    radius: str
+    critics: int
+    raised: bool
+    standing: Reading
+    latest: Reading
+    line: str
+
+
+def shown(config: reader.Config, readings: Sequence[Reading]) -> Shown:
+    held, latest = standing(readings), readings[-1]
+    raised = len(readings) > 1 and (
+        _radius_rank(held) > _radius_rank(standing(readings[:-1])))
+    critic = configured(config, "agent", "critic")
+    count = critic_count(_whole_number(config.get(reader.CRITICS_KEY), 1), held["radius"],
+                         critic.get("fixed", False))
+    said = [f"Radius: {held['radius']}, read at the {held['at']} from {len(held['files'])} "
+            f"file(s): {'; '.join(held['because'])}."]
+    first = readings[0]
+    if first["radius"] != held["radius"]:
+        said.append(f"It was read {first['radius']} at the {first['at']}.")
+    missing = _once(line for one in (held, latest) for line in one["unread"])
+    if missing:
+        said.append(f"Not read: {'; '.join(missing)}.")
+    estimates = [one for one in readings if one["at"] == "item"]
+    planner = configured(config, "agent", "planner")
+    for level, radius in ((planner, standing(estimates)["radius"] if estimates else None),
+                          (critic, held["radius"])):
+        asked, note = (level, None) if radius is None else moved(level, radius)
+        said.append(f"The {level['name']} is asked for at {asked['model']}, {asked['effort']} "
+                    f"effort{', as configured' if note is None else ''}."
+                    + (f" {note}" if note is not None else ""))
+    said.append(f"Critics on the diff: {count}.")
+    return {"radius": held["radius"], "critics": count, "raised": raised, "standing": held,
+            "latest": latest, "line": " ".join(said)}
 
 
 def front_matter_levels(plugin_root: str) -> list[str]:
@@ -1363,8 +1721,259 @@ def _holds_raise(raiser: Raiser) -> bool:
             and above["arguments"] == {} and above["question"] is not None)
 
 
+RadiusReader = Callable[[Signals, Thresholds], tuple[str, list[str]]]
+Mover = Callable[[Level, str], tuple[Level, Optional[str]]]
+Counter = Callable[[int, str, bool], int]
+AT = Thresholds(5, 20)
+
+
+def _signals(count: int = 0, unread: Sequence[str] = (), guarded: Sequence[str] = (),
+             irreversible: Sequence[str] = (), files: Sequence[str] = ("a.py",)) -> Signals:
+    return {"files": list(files), "guarded": list(guarded), "irreversible": list(irreversible),
+            "dependents": {files[0]: count} if files else {}, "unread": list(unread)}
+
+
+def _holds_radius(reads: RadiusReader) -> bool:
+    many = tuple(f"src/{number}.py" for number in range(400))
+    return (
+        [reads(_signals(count), AT)[0] for count in (0, 5, 6, 19, 20)]
+        == ["small", "small", "medium", "medium", "large"]
+        and reads(_signals(guarded=["a.py"]), AT)[0] == "large"
+        and reads(_signals(irreversible=["a.py"]), AT)[0] == "large"
+        and reads(_signals(unread=["what depends on `a.go`"]), AT)[0] == "medium"
+        and reads(_signals(20, unread=["what depends on `a.go`"]), AT)[0] == "large"
+        and reads(_signals(files=()), AT)[0] == "medium"
+        and reads(_signals(files=many), AT)[0] == "small"
+        and "guarded" in reads(_signals(guarded=["a.py"]), AT)[1][0]
+        and "20 files name `a.py`" in reads(_signals(20), AT)[1])
+
+
+def _holds_moves(moves: Mover, counts: Counter) -> bool:
+    planner = _level("opus", "high", "agent", "planner")
+    critic = _level("opus", "medium", "agent", "critic")
+    fixed = critic.copy()
+    fixed["fixed"] = True
+
+    def efforts(level: Level) -> list[str]:
+        return [moves(level, radius)[0]["effort"] for radius in RADII]
+
+    others = [_level("sonnet", "medium", "agent", name)
+              for name in AGENT_DEFAULTS if name not in reader.RADIUS_AGENTS]
+    ends = [(_level("opus", "max", "agent", "planner"), "large"),
+            (_level("opus", "low", "agent", "planner"), "small"),
+            (_level("opus", INHERIT, "agent", "critic"), "large"), (fixed, "large")]
+    return (
+        efforts(planner) == ["medium", "high", "xhigh"]
+        and efforts(critic) == ["medium", "medium", "high"]
+        and all(moves(level, radius)[0]["model"] == level["model"]
+                for level in (planner, critic) for radius in RADII)
+        and all(moves(level, radius) == (level, None) for level in others for radius in RADII)
+        and all(got["effort"] == level["effort"] and note is not None and "stays" in note
+                for level, radius in ends for got, note in [moves(level, radius)])
+        and [counts(1, radius, False) for radius in RADII] == [1, 1, 2]
+        and [counts(3, radius, False) for radius in RADII] == [3, 3, 3]
+        and counts(1, "large", True) == 1)
+
+
+def _reading(at: str, radius: str, unread: Sequence[str] = ()) -> Reading:
+    return {"at": at, "radius": radius, "because": [f"planted {radius}"], "files": ["a.py"],
+            "unread": list(unread), "head": "h"}
+
+
+def _with_radius(stated: Sequence[reader.Block] = ()) -> reader.Config:
+    return _example({"stated": list(stated),
+                     "radius": {"mode": "read", "guarded": ["auth/**"],
+                                "irreversible": ["migrations/*.sql"],
+                                "uncounted": ["docs/**"],
+                                "dependents": {"small": 1, "large": 3}}})
+
+
+def _holds_shown(shows: Callable[[reader.Config, Sequence[Reading]], Shown]) -> bool:
+    config = _with_radius()
+    raised = shows(config, [_reading("item", "small"), _reading("diff", "large", ["one signal"])])
+    again = shows(config, [_reading("item", "small"), _reading("diff", "large"),
+                           _reading("diff", "small")])
+    small = shows(config, [_reading("item", "small")])
+    fixed = shows(_with_radius([{"agent": "critic", "effort": "medium", "fixed": True}]),
+                  [_reading("diff", "large")])
+    return (
+        raised["critics"] == 2 and raised["raised"]
+        and all(word in raised["line"] for word in (
+            "Radius: large", "read small at the item", "Not read: one signal",
+            "from `high` to `medium`", "from `medium` to `high`", "Critics on the diff: 2"))
+        and again["radius"] == "large" and again["critics"] == 2 and not again["raised"]
+        and small["critics"] == 1 and "Not read" not in small["line"]
+        and fixed["critics"] == 1 and "fixed: true" in fixed["line"])
+
+
+def _planted_repository(where: str) -> None:
+    files = {
+        "src/core.py": "x = 1\n", "src/uses.py": "from src import core\n",
+        "src/calls.py": "import src.core\n", "tools/run.sh": "python3 src/core.py\n",
+        "docs/index.md": "src/core.py and src/leaf.py\n", "src/leaf.py": "y = 1\n",
+        "src/score.py": "scored = 'core'\n", "web/button.ts": "export {}\n",
+        "web/page.tsx": "import { b } from './button'\n", "auth/login.py": "z = 1\n",
+        "a/same.py": "", "b/same.py": "", "main.go": "package main\n", "moved.py": "w = 1\n" * 9}
+    for name, text in files.items():
+        path = Path(where, name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    run = git_runner(where)
+    for words in (["init", "-q"], ["config", "user.name", "suite"],
+                  ["config", "user.email", "suite"], ["config", "commit.gpgsign", "false"],
+                  ["add", "."], ["commit", "-q", "-m", "one"], ["branch", "base"],
+                  ["mv", "moved.py", "auth/moved.py"], ["rm", "-q", "src/core.py"]):
+        run(words)
+    Path(where, "src/leaf.py").write_text("y = 2\n", encoding="utf-8")
+    run(["commit", "-q", "-a", "-m", "two"])
+
+
+def _signal_cases(suite: _Suite) -> None:
+    config = _with_radius()
+    with tempfile.TemporaryDirectory() as where:
+        _planted_repository(where)
+        run = git_runner(where)
+
+        def at(point: str, text: str = "", head: str = "base") -> Signals:
+            return read_at(run, config, point, text, "base", head)
+
+        core = at("item", "Change `src/core.py`, see https://example.com/a.b/c.")
+        suite.ok("a module's dependents are its importers and what names its path, an uncounted "
+                 "file and a longer name left out",
+                 core["dependents"] == {"src/core.py": 3} and core["unread"] == [], repr(core))
+        button = at("item", "button.ts")
+        suite.ok("a script's importer is counted, its extension left out",
+                 button["dependents"] == {"web/button.ts": 1}, repr(button))
+        for label, text in (("a file name two files carry", "same.py"),
+                            ("a file of a kind nothing here reads", "main.go"),
+                            ("a text naming no file", "Make it faster.")):
+            got = at("item", text)
+            suite.ok(f"{label} is a named unread signal, and never small",
+                     bool(got["unread"]) and radius_of(got, AT)[0] == "medium", repr(got))
+        same = at("plan", "Read main.go. Files: a/same.py, src/new.py. Check: src/core.py runs.")
+        suite.ok("a plan's files are the ones after `Files:`, one it will add included",
+                 same["files"] == ["a/same.py", "src/new.py"], repr(same))
+        diff = at("diff", head="HEAD")
+        suite.ok("a diff reads both paths of a rename, and a deleted file's dependents at the base",
+                 set(diff["files"]) == {"moved.py", "auth/moved.py", "src/core.py", "src/leaf.py"}
+                 and diff["guarded"] == ["auth/moved.py"]
+                 and diff["dependents"]["src/core.py"] == 3
+                 and diff["dependents"]["src/leaf.py"] == 0, repr(diff))
+        suite.ok("a file under `uncounted` has no dependents read",
+                 at("item", "docs/index.md")["dependents"] == {"docs/index.md": 0})
+
+        def fails(verb: str, code: Optional[int]) -> Runner:
+            def failing(words: Sequence[str]) -> Optional[tuple[int, str]]:
+                if words[0] != verb:
+                    return run(words)
+                return None if code is None else (code, "")
+            return failing
+
+        for verb, code, point in (("grep", None, "item"), ("grep", 2, "item"),
+                                  ("ls-tree", 128, "item"), ("diff", 128, "diff"),
+                                  ("diff", None, "diff")):
+            got = read_at(fails(verb, code), config, point, "src/leaf.py", "base", "HEAD")
+            suite.ok(f"a git {verb} that {'times out' if code is None else 'fails'} is a named "
+                     "unread signal, and never small",
+                     bool(got["unread"]) and radius_of(got, AT)[0] != "small", repr(got))
+
+        kept = os.path.join(where, "kept")
+        keep_reading(kept, _reading("item", "small"))
+        readings = keep_reading(kept, _reading("diff", "large"))
+        suite.ok("a reading is kept beside the ones before it",
+                 kept_readings(kept) == readings and len(readings) == 2, repr(readings))
+        Path(kept, RADIUS_FILE).write_text('{"readings": [{"radius": "tiny"}]}', encoding="utf-8")
+        try:
+            kept_readings(kept)
+            suite.ok("a kept reading that is none is refused", False)
+        except ValueError:
+            suite.ok("a kept reading that is none is refused", True)
+
+
+def _radius_cases(suite: _Suite) -> None:
+    def unread_is_small(signals: Signals, at: Thresholds) -> tuple[str, list[str]]:
+        cleared = signals.copy()
+        cleared["unread"] = []
+        cleared["files"] = signals["files"] or ["a.py"]
+        return radius_of(cleared, at)
+
+    def by_size(signals: Signals, at: Thresholds) -> tuple[str, list[str]]:
+        return ("large", ["size"]) if len(signals["files"]) > 50 else radius_of(signals, at)
+
+    suite.ok("an unread signal read as small is caught", not _holds_radius(unread_is_small))
+    suite.ok("the size of a change read as a signal is caught", not _holds_radius(by_size))
+    suite.ok("each radius is read as § 57's table states", _holds_radius(radius_of))
+
+    def one_critic(critics: int, _radius: str, _fixed: bool) -> int:
+        return critics
+
+    def lowers_critic(level: Level, radius: str) -> tuple[Level, Optional[str]]:
+        changed, note = moved(level, radius)
+        if radius == "small" and level["name"] == "critic":
+            changed = changed.copy()
+            changed["effort"] = "low"
+        return changed, note
+
+    def moves_model(level: Level, radius: str) -> tuple[Level, Optional[str]]:
+        changed, note = moved(level, radius)
+        if radius == "large":
+            changed = changed.copy()
+            changed["model"] = FAMILY_ORDER[0]
+        return changed, note
+
+    def moves_fixed(level: Level, radius: str) -> tuple[Level, Optional[str]]:
+        loose = level.copy()
+        loose.pop("fixed", None)
+        return moved(loose, radius)
+
+    suite.ok("a large change read by one critic is caught", not _holds_moves(moved, one_critic))
+    for label, planted in (("a small change whose critic is lowered", lowers_critic),
+                           ("a model a radius moved", moves_model),
+                           ("a fixed entry a radius moved", moves_fixed)):
+        suite.ok(f"{label} is caught", not _holds_moves(planted, critic_count))
+    suite.ok("each radius moves the planner, the critic and the number of critics as § 57's "
+             "table states, and nothing else", _holds_moves(moved, critic_count))
+
+    def latest_stands(config: reader.Config, readings: Sequence[Reading]) -> Shown:
+        return shown(config, readings[-1:])
+
+    suite.ok("a later, smaller reading that lowers the one standing is caught",
+             not _holds_shown(latest_stands))
+    suite.ok("the largest reading stands, and the line names both readings, the unread signals, "
+             "the levels and the critics", _holds_shown(shown))
+
+    def printed(argv: list[str], config: reader.Config) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = main_cli(argv, loader=lambda _root: config, environment={})
+        return code, out.getvalue()
+
+    silent = _example()
+    off = _example({"radius": {"mode": "none"}})
+    asked = [["dispatch", "--agent", name, "--model", LOWER] for name in AGENT_DEFAULTS]
+    suite.ok("with the setting off, every agent's dispatch is the same with a radius and without",
+             all(printed(argv, silent) == printed([*argv, "--radius", radius], config)
+                 for argv in asked for radius in RADII for config in (silent, off)))
+    on = _with_radius()
+    suite.ok("with it on, `--radius` moves the planner's dispatch and prints that it did",
+             '"effort": "xhigh"' in printed([*asked[1], "--radius", "large"], on)[1]
+             and "from `high` to `xhigh`" in printed([*asked[1], "--radius", "large"], on)[1]
+             and printed(asked[1], on) == printed(asked[1], silent))
+    above, question = printed(["dispatch", "--agent", "planner", "--model", SONNET,
+                               "--radius", "large"], on)
+    suite.ok("a model above the session's family is still asked about at a large radius",
+             above == ASKS and '"arguments": {}' in question, question)
+    suite.ok("`radius` exits 3 where the project reads none, reading nothing",
+             all(printed(["radius", action, "--item", "1"], config)[0] == RADIUS_OFF
+                 for action in ("read", "show") for config in (silent, off)))
+    _signal_cases(suite)
+
+
 def self_test() -> int:
     suite = _Suite()
+    print("The radius of a change, and what it moves:")
+    _radius_cases(suite)
+    print()
     print("Each case is shown a planted violation it must redden on, then the rule is held.\n")
     print("planted violations:")
 
@@ -2061,10 +2670,62 @@ class _Arguments(argparse.Namespace):
     transcript: Optional[str] = None
     answer: Optional[str] = None
     raise_effort: Optional[str] = None
+    radius: Optional[str] = None
     skills_root: str = "."
+    action: str = "show"
+    item: str = ""
+    at: Optional[str] = None
+    file: Optional[str] = None
+    base: Optional[str] = None
+    head: str = "HEAD"
+    root: str = "."
 
 
 Loader = Callable[[str], reader.Config]
+
+
+def radius_cli(args: _Arguments, config: reader.Config) -> int:
+    import holder  # noqa: PLC0415
+    import ledger  # noqa: PLC0415
+    import research  # noqa: PLC0415
+
+    if config.get(reader.RADIUS_MODE) != reader.RADIUS_READ:
+        print(json.dumps({"reads": False, "reason": f"`{reader.RADIUS_MODE}` is not "
+                          f"`{reader.RADIUS_READ}`, so no level moves (§ 57)."}, indent=2,
+                         ensure_ascii=False))
+        return RADIUS_OFF
+    try:
+        directory = research.item_dir(ledger.record_store(config, args.root), args.root, args.item)
+        if args.action == "show":
+            readings = kept_readings(directory)
+            if not readings:
+                print(json.dumps({"reads": True, "kept": 0}, indent=2))
+                return NONE_KEPT
+        else:
+            wanted = {"item": args.file, "plan": ".", "diff": args.base}.get(args.at or "")
+            if wanted is None:
+                raise ValueError("`radius read` names its point with --at: `item` with --file, "
+                                 "`plan`, or `diff` with --base.")
+            text = ""
+            if args.at != "diff":
+                source = args.file if args.at == "item" and args.file else os.path.join(
+                    directory, research.FILES["implementation"])
+                text = Path(source).read_text(encoding="utf-8")
+            holder.guard_write(args.root, args.item, "`levels.py radius read`")
+            run = git_runner(args.root)
+            head = _listed(run, ["rev-parse", args.head])
+            signals = read_at(run, config, args.at or "", text, args.base or "", args.head)
+            radius, because = radius_of(signals, thresholds_of(config))
+            readings = keep_reading(directory, {
+                "at": args.at or "", "radius": radius, "because": because,
+                "files": signals["files"], "unread": signals["unread"],
+                "head": head[0].strip() if head else NOT_READ})
+        print(json.dumps(shown(config, readings), indent=2, ensure_ascii=False))
+    except (OSError, ValueError, research.ResearchError, research.Unreadable, ledger.Unreadable,
+            holder.HolderError) as error:
+        print(str(error), file=sys.stderr)
+        return USAGE
+    return HOLDS
 
 
 def main_cli(argv: list[str], loader: Loader = reader.load,
@@ -2094,15 +2755,32 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
             one.add_argument("--raise-effort", default=None, choices=EFFORTS,
                              help="the effort the last round ran at: a deeper round's dispatch "
                                   "carries the effort one step above it (§ 47)")
+            one.add_argument("--radius", default=None, choices=RADII,
+                             help="how much the change can break, as `radius read` printed it")
         if name == "check":
             one.add_argument("--effort", default=None,
                              help=f"the session's effort; read from ${EFFORT_VARIABLE} otherwise")
             one.add_argument("--transcript", default=None,
                              help="the session's transcript, read where no other source answers")
         one.add_argument("--skills-root", default=".", help="the skills root (§ 1)")
+    reads = sub.add_parser("radius", help="how much an item's change can break")
+    reads.add_argument("action", choices=("read", "show"))
+    reads.add_argument("--item", required=True, help="the item, by its identifier")
+    reads.add_argument("--at", default=None, choices=POINTS, help="the point it is read at")
+    reads.add_argument("--file", default=None, help="the item's text, read at `item`")
+    reads.add_argument("--base", default=None, help="the ref the change merges into")
+    reads.add_argument("--head", default="HEAD", help="the change's head")
+    reads.add_argument("--root", default=".", help="the tree the change is in")
+    reads.add_argument("--skills-root", default=".", help="the skills root (§ 1)")
     args = parser.parse_args(argv, namespace=_Arguments())
     if args.self_test:
         return self_test()
+    if args.command == "radius":
+        try:
+            return radius_cli(args, loader(args.skills_root))
+        except reader.ConfigError as error:
+            print(str(error), file=sys.stderr)
+            return USAGE
     if args.command not in ("for", "check", "dispatch"):
         parser.print_help()
         return USAGE
@@ -2119,7 +2797,8 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         print(str(error), file=sys.stderr)
         return USAGE
     try:
-        level = configured(loader(args.skills_root), subject, name, args.part)
+        config = loader(args.skills_root)
+        level = configured(config, subject, name, args.part)
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return USAGE
@@ -2127,7 +2806,8 @@ def main_cli(argv: list[str], loader: Loader = reader.load,
         print(json.dumps(level, indent=2, ensure_ascii=False))
         return HOLDS
     if args.command == "dispatch":
-        made = dispatch(level, args.model, shell, go, args.raise_effort)
+        radius = args.radius if config.get(reader.RADIUS_MODE) == reader.RADIUS_READ else None
+        made = dispatch(level, args.model, shell, go, args.raise_effort, radius)
         print(json.dumps(made, indent=2, ensure_ascii=False))
         return ASKS if made["question"] is not None else HOLDS
     got = check(level, ran_at(args.model, args.effort, args.transcript, shell), shell, go)

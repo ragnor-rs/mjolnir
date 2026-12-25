@@ -970,3 +970,5 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    mode: none

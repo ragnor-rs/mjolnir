@@ -356,8 +356,11 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
         elif key == "critics":
             runs = _mapped(data, "review") and _mapped(data, "finish")
             if runs:
-                why = (f"the reviewing role, with {critics} critic(s) dispatched for it at each "
-                       "point it dispatches one (§ 45)")
+                why = (f"the reviewing role, with {critics} critic(s) reading the diff and one at "
+                       "every other point it dispatches one (§ 45)")
+                if resolved.get(reader.RADIUS_MODE) == reader.RADIUS_READ:
+                    why += ("; a large radius has two or more read the diff, and moves no level "
+                            "of a dispatch a workflow makes (§ 57)")
             elif not _mapped(data, "finish"):
                 why = ("the project maps no finishing role, so the route ends at the gate and no "
                        "change is opened for a review to read (§ The loop)")

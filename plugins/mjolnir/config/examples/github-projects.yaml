@@ -751,3 +751,7 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    mode: read
+    guarded: ["server/permissions/**"]
+    irreversible: []

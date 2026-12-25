@@ -149,6 +149,11 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 - **The depth is recorded, not merely reported** — written where the next leg reads, not only into
   the reply — because the finishing role is required to carry it into the merge ask.
 
+⛔ Read [`references/radius.md`](references/radius.md) when
+`levels.py radius show --item <the item> --root <work-root>` exits other than 3, before the critic
+is dispatched and after every push of a fix: how many critics read the diff, and at which effort, is
+there, and the review does not end short of it.
+
 **4b. The diff.** ⛔ Work from [`references/diff.md`](references/diff.md) when 4a did not
 come back `skip`, which is the standing case, and read it here where step 1 did not, or the window
 was compacted since.
@@ -419,6 +424,8 @@ role writes to: the change's body, a review comment, and this reply.
   read, with what stopped the reading** · the plan unrunnable here, with the reason · held, and
   why;
 - what was read in step 3, as counts, and which prior decisions were respected;
+- where the project reads a change's radius, the `line` the last reading printed, and what each
+  critic ran at;
 - the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
   with why;
 - where § 59's step ran: whether the practice note was read back or none was kept, the documents

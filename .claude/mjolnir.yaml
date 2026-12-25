@@ -2014,6 +2014,7 @@ documents:
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/skills/implement/references/rules-split.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/person-checks.md"
       may_name:
@@ -2158,6 +2159,7 @@ documents:
         - "plugins/mjolnir/skills/implement/references/levels.md"
         - "plugins/mjolnir/skills/implement/references/pipeline-leg.md"
         - "plugins/mjolnir/skills/implement/references/practices.md"
+        - "plugins/mjolnir/skills/implement/references/radius.md"
         - "plugins/mjolnir/skills/implement/references/rules-split.md"
         - "plugins/mjolnir/skills/implement/references/test-reading.md"
         - "plugins/mjolnir/skills/implement/references/test-routes.md"
@@ -2207,6 +2209,10 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/radius.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/pipeline-leg.md"
       may_name: ["plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"]
@@ -2316,6 +2322,7 @@ documents:
         - "plugins/mjolnir/skills/review/references/person-route.md"
         - "plugins/mjolnir/skills/review/references/pipeline-leg.md"
         - "plugins/mjolnir/skills/review/references/plan-not-run.md"
+        - "plugins/mjolnir/skills/review/references/radius.md"
         - "plugins/mjolnir/skills/review/references/red-run.md"
         - "plugins/mjolnir/skills/review/references/run-answers.md"
         - "plugins/mjolnir/skills/review/references/several-roots.md"
@@ -2333,6 +2340,7 @@ documents:
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/skills/review/references/radius.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/fix-and-push.md"
       may_name:
@@ -2341,6 +2349,7 @@ documents:
         - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/skills/review/references/radius.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/item-invocation.md"
       may_name: []
@@ -2356,6 +2365,11 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/radius.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/local-checks.md"
       may_name:

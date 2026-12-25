@@ -481,3 +481,5 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    absent_reason: "A project of one person, whose changes are all read the same way."
