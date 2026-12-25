@@ -1838,6 +1838,36 @@ What it does not hold:
 - **The order of two hand-backs on one stop with #808's save-owed check**, left by #808 to whichever
   of the two lands second.
 
+## The artifacts, against the scripts that write them
+
+[`docs/artifacts.md`](artifacts.md) lists what the roles write, who reads each and when, by the rule
+[schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)
+states. `tools/check_artifacts.py` holds it, as the `Artifacts table` run:
+
+- a script under the plugin that names a store's resolver, imports one under another name, calls
+  another carrier's path for an item, spells a path into a store, or names the toolkit's folder and
+  a store's folder apart, is named in one of the document's two tables;
+- a directory such a script names in a `SUBDIR` or `KIND` constant stands in the `Where` column, so
+  a second kind of file from a script already listed is seen too;
+- a row states its writer, its place and its time, and a reader or a decision opening on `Dropped`,
+  `Made smaller` or `Kept`;
+- a script the tables name exists, and a document with no table to read is red.
+
+Each has a planted violation beside a green plant, and the tree is held after the plants answer.
+
+### What this check deliberately does not hold
+
+- **A file written to a path the caller hands in.** The script reaches no store by name, so nothing
+  in it says that the path is one.
+- **A path another carrier hands out through a function the check does not list**, or one put
+  together from parts no string spells. The functions it knows are the ones written in it.
+- **A directory named in no such constant.** Its script is held to the table and its place is
+  not.
+- **A comment on the host or a section of a pull request.** Those rows are kept by hand.
+- **Whether a reader the table names does read.** The row is a claim, checked when it is reviewed.
+- **Which of a script's artifacts a row is about**, past its directory. A second file in a directory
+  already placed passes.
+
 ## Prose line width: held on the gate for files, and nowhere for bodies
 
 `tools/check_prose_width.py --self-test` runs in the `Prose width` workflow, with no credential
@@ -4237,12 +4267,16 @@ What it holds:
   that itself uses those words, which is what holds a reason worded elsewhere out of the lines. A
   planted line using two of the words is caught, and a title quoting one is not. The opening for
   a repository with nothing in flight is held to eight lines.
-- **The record, which is the one file written.** A record missing a reading's section is refused
+- **The record, which is all that is written.** A record missing a reading's section is refused
   with each missing one named, and so is the carrier's own form handed straight back, a section
   with no verdict being no reading. A whole record is written under the repository's git
   directory, a second session on the same branch writes its own and replaces nobody's, a
   record is not removed because newer ones were written and is removed once it is older than the
-  kept days, and the clone's status is the same before and after.
+  kept days, and the clone's status is the same before and after. With a session named, the
+  opening's whole answer is kept beside that session's record and compared key by key with what
+  `brief` returned; the short form printed is held to leave out four keys and no line, no unread
+  reading and no holder; a holder a role acts on is printed with its sentence; and a detail that
+  could not be written is printed whole, saying so.
 - **That two runs of the same invocation agree**, asserted on the serialised answer of each
   **reading** rather than on a field of it, which forbids a clock reading or a run's own identifier
   from reaching a report. The hook arm is not among them: it is in the writes-nothing sweep and in

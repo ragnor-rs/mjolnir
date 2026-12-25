@@ -66,11 +66,15 @@ Usage:
     load.py resume                     the `SessionStart` arm, payload on stdin
     load.py plan --root DIR            the plan the person stated for this session
     load.py brief [--here DIR] [--grouping-value VALUE [--grouping NAME]]
-                  [--open-question TEXT]... [--all-values]
+                  [--open-question TEXT]... [--all-values] [--session ID]
                                        what a person needs to choose the work: the
                                        items in flight and who holds each, the
                                        progress of the iteration being worked in,
-                                       and the next work that can be taken
+                                       and the next work that can be taken. With
+                                       `--session` the whole answer is kept beside that
+                                       session's record, and what the reply is made of is
+                                       printed: the detail is read from the file where a
+                                       person asks, and never copied through the window
     load.py claim-reading --repo-root DIR --branch NAME [--remote NAME] [--tree-dir DIR]
                                        one claim's reading, which `brief` takes in
                                        a process it can stop
@@ -1766,6 +1770,34 @@ class Brief(TypedDict):
     report: list[str]
 
 
+class _ShortFlight(TypedDict):
+    item: Optional[str]
+    branch: str
+    working_copy: Optional[str]
+    mine: bool
+    landed: bool
+    holder: str
+    unestablished: list[str]
+
+
+class ShortFlight(_ShortFlight, total=False):
+    said: str
+
+
+class ShortRoot(TypedDict):
+    root: str
+    items: list[ShortFlight]
+
+
+class Shortened(TypedDict):
+    holds_an_item: bool
+    in_flight: list[ShortRoot]
+    lines: list[str]
+    unread: list[str]
+    detail: str
+    report: list[str]
+
+
 class Rooted(Protocol):
     """One code root of a project, as the opening reads it."""
 
@@ -1822,6 +1854,7 @@ HOLDER_ENDED = "ended"
 PERSONS = "persons"
 LANDED = "landed"
 HOLDER_UNREAD = "unread"
+SAID_WHOLE = (STARTING, POSSIBLY_ABANDONED, HOLDER_ENDED, HOLDER_UNREAD)
 
 # The status role a closed item stands in (§ 4.2).
 TERMINAL = "terminal"
@@ -1888,6 +1921,7 @@ PROCEDURE_WORDS = ("leg", "route", "tree", "carrier", "reading")
 # branch's records are kept once a newer one is written (§ 24).
 RECORD_SUBDIR = "loads"
 RECORD_DAYS = 30
+DETAIL_SUFFIX = ".brief.json"
 
 # The verdicts a record's section opens with (§ 24).
 VERDICTS = ("taken", "unavailable", "unanswered")
@@ -3288,6 +3322,73 @@ def record_path(root: str | Path, session: str) -> str | None:
     return str(held.parent.parent / RECORD_SUBDIR / held.stem / f"{slug}.md")
 
 
+def _written(path: str, text: str) -> None:
+    import tempfile  # noqa: PLC0415 -- only a write needs a scratch file
+
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    handle_no, partial = tempfile.mkstemp(dir=folder, suffix=".partial")
+    try:
+        with os.fdopen(handle_no, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(partial, path)
+    except OSError:
+        Path(partial).unlink(missing_ok=True)
+        raise
+
+
+def detail_path(root: str | Path, session: str) -> str | None:
+    path = record_path(root, session)
+    return None if path is None else path[: -len(".md")] + DETAIL_SUFFIX
+
+
+def shortened(answer: Brief, path: str) -> Shortened:
+    flights: list[ShortRoot] = []
+    for flight in answer["in_flight"]:
+        items: list[ShortFlight] = []
+        for one in flight["items"]:
+            brief_one: ShortFlight = {
+                "item": one["item"], "branch": one["branch"],
+                "working_copy": one["working_copy"], "mine": one["mine"],
+                "landed": one["landed"], "holder": one["holder"],
+                "unestablished": one["unestablished"],
+            }
+            if one["holder"] in SAID_WHOLE:
+                brief_one["said"] = one["said"]
+            items.append(brief_one)
+        flights.append({"root": flight["root"], "items": items})
+    first, _recorded, *rest = answer["report"]
+    return {
+        "holds_an_item": answer["holds_an_item"],
+        "in_flight": flights,
+        "lines": answer["lines"],
+        "unread": answer["unread"],
+        "detail": path,
+        "report": [
+            first,
+            "The whole of what the opening read is kept at `detail`, for the thirty days the "
+            "record is: each value counted, the plan, the candidate offered and those passed "
+            "over, what was checked. The record names that path and copies none of it; it is "
+            "opened where the person asks (§ 24).",
+            *rest,
+        ],
+    }
+
+
+def keep_detail(root: str | Path, session: str, answer: Brief) -> Brief | Shortened:
+    path = detail_path(root, session)
+    why = "git places no repository and branch here, or the session names nothing"
+    if path is not None:
+        try:
+            _written(path, json.dumps(answer, indent=2, ensure_ascii=False) + "\n")
+            return shortened(answer, path)
+        except OSError as error:
+            why = f"the file could not be written ({error.strerror or type(error).__name__})"
+    whole = answer.copy()
+    whole["unread"] = [*answer["unread"], f"the opening's detail was not kept: {why}"]
+    return whole
+
+
 def record_form() -> str:
     """The form a load's record is held to: one section per reading, in the procedure's order."""
     return "\n\n".join(
@@ -3299,15 +3400,14 @@ def record_form() -> str:
 def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[str]]:
     """(where the record was written, what refused it).
 
-    ⛔ **The one file a load writes**, and it is to the repository's own git
-    directory and to no tree (§ 24). ⛔ **A reading with no verdict is refused
-    rather than recorded**: every reading is still taken, and a record with a
-    section missing, blank or left as the form printed it reads to the next
-    person as a reading that found nothing. A record of the same branch written
-    more than `RECORD_DAYS` days ago is removed, and no other is.
+    ⛔ **The role's half of what a load writes**, beside the detail `keep_detail` writes, and both
+    are to the repository's own git directory and to no tree (§ 24). ⛔ **A reading with no verdict
+    is refused rather than recorded**: every reading is still taken, and a record with a section
+    missing, blank or left as the form printed it reads to the next person as a reading that found
+    nothing. A record of the same branch written more than `RECORD_DAYS` days ago is removed, and
+    so is a detail that old, and no other file is.
     """
-    import tempfile  # noqa: PLC0415 -- only the record's write needs a scratch file
-    import time  # noqa: PLC0415 -- and only the removal of old ones reads a clock
+    import time  # noqa: PLC0415 -- only the removal of old ones reads a clock
 
     sections: dict[str, str] = {}
     current: str | None = None
@@ -3336,15 +3436,12 @@ def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[
     if path is None:
         return None, [f"git places no repository and branch at {str(root)!r}, or the session "
                       f"{session!r} names nothing, so the record has nowhere to go"]
-    folder = os.path.dirname(path)
-    os.makedirs(folder, exist_ok=True)
-    handle_no, partial = tempfile.mkstemp(dir=folder, suffix=".partial")
-    with os.fdopen(handle_no, "w", encoding="utf-8") as handle:
-        handle.write(text if text.endswith("\n") else text + "\n")
-    os.replace(partial, path)
+    _written(path, text if text.endswith("\n") else text + "\n")
     oldest = time.time() - RECORD_DAYS * 86400
-    for one in Path(folder).glob("*.md"):
-        if str(one) != path and _mtime(one) < oldest:
+    own = (path, detail_path(root, session))
+    folder = Path(path).parent
+    for one in [*folder.glob("*.md"), *folder.glob(f"*{DETAIL_SUFFIX}")]:
+        if str(one) not in own and _mtime(one) < oldest:
             one.unlink(missing_ok=True)
     return path, []
 
@@ -3951,6 +4048,8 @@ class _Checks(Protocol):
 
 def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     """What a person needs to choose the work, held over real repositories (#624)."""
+    import contextlib  # noqa: PLC0415 -- the arm that reads what `main` printed
+    import io  # noqa: PLC0415 -- and where it is caught
     import subprocess  # noqa: PLC0415 -- the fixture's own git
     import tempfile  # noqa: PLC0415 -- the arms that need a repository
     import time  # noqa: PLC0415 -- the one arm that outlasts its bound
@@ -4287,6 +4386,85 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               whole_brief["next"] is not None and whole_brief["next"]["item"] == "45"
               and any('#45 "the title of 45"' in line for line in whole_brief["lines"]),
               repr(whole_brief["next"]))
+        shown_before = run(clone, "status", "--porcelain")
+        short = keep_detail(clone, "s-short", whole_brief)
+        short_file = detail_path(clone, "s-short")
+        in_file: object = json.loads(Path(str(short_file)).read_text(encoding="utf-8"))
+        check("⛔ with a session named the whole opening is kept beside its record, every key of it",
+              short_file is not None and short.get("detail") == short_file
+              and in_file == whole_brief,
+              repr(short_file))
+        check("⛔ and what is printed leaves out only what the file holds: the lines and what went "
+              "unread are whole",
+              set(whole_brief) - set(short) == {"iteration", "plan", "next", "record"}
+              and short["lines"] == whole_brief["lines"]
+              and short["unread"] == whole_brief["unread"], repr(sorted(short)))
+        flights_whole = {one["branch"]: one for one in whole_brief["in_flight"][0]["items"]}
+        flights_short = {one["branch"]: one for one in short["in_flight"][0]["items"]}
+        check("every item in flight is still printed with its holder",
+              flights_short.keys() == flights_whole.keys()
+              and all(one["holder"] == flights_whole[branch]["holder"]
+                      for branch, one in flights_short.items()), repr(flights_short))
+        a_flight = whole_brief["in_flight"][0]["items"][0]
+        for held_as in SAID_WHOLE:
+            planted: Brief = whole_brief.copy()
+            unread_flight = a_flight.copy()
+            unread_flight["holder"] = held_as
+            unread_flight["said"] = "who holds it"
+            unread_flight["unestablished"] = ["the claim went unread"]
+            planted["in_flight"] = [{**whole_brief["in_flight"][0], "items": [unread_flight]}]
+            one_short = shortened(planted, "a-path")["in_flight"][0]["items"][0]
+            check(f"⛔ a holder reading `{held_as}` is printed with its sentence and what it "
+                  "could not establish",
+                  one_short["holder"] == held_as and one_short.get("said") == "who holds it"
+                  and one_short["unestablished"] == ["the claim went unread"], repr(one_short))
+        loads = Path(record_path(clone, "x") or "").parent
+        blocked = loads.parent / "blocked"
+        os.replace(loads, blocked)
+        loads.write_text("a file where the folder goes", encoding="utf-8")
+        unkept = keep_detail(clone, "s-blocked", whole_brief)
+        check("⛔ a detail that could not be kept is printed whole, saying so",
+              "detail" not in unkept and set(unkept) == set(whole_brief)
+              and any("was not kept" in one for one in unkept["unread"])
+              and not any("was not kept" in one for one in whole_brief["unread"]),
+              repr(unkept["unread"]))
+        loads.unlink()
+        os.replace(blocked, loads)
+        kept_at = str(detail_path(clone, "s-asked"))
+        asked_at: list[tuple[str, str]] = []
+
+        def told_where(root: str | Path, session: str) -> str | None:
+            asked_at.append((str(Path(root).resolve()), session))
+            return kept_at
+
+        def told_whole(*_given: object, **_named: object) -> Brief:
+            return whole_brief
+
+        module = sys.modules[__name__]
+        held = (brief, detail_path)
+        answers: list[tuple[int, object, list[tuple[str, str]]]] = []
+        try:
+            setattr(module, "brief", told_whole)
+            setattr(module, "detail_path", told_where)
+            for named in ([], ["--session", "s-asked"]):
+                caught = io.StringIO()
+                with contextlib.redirect_stdout(caught):
+                    status = main(["--skills-root", config.REPO_ROOT, "brief", *named])
+                printed: object = json.loads(caught.getvalue())
+                answers.append((status, printed, list(asked_at)))
+        finally:
+            setattr(module, "brief", held[0])
+            setattr(module, "detail_path", held[1])
+        check("⛔ `brief` with no session prints the whole answer and keeps nothing",
+              answers[0] == (0, whole_brief, []), repr(answers[0]))
+        check("⛔ `brief --session` prints the short form, the whole kept by the plan's own root",
+              answers[1] == (0, shortened(whole_brief, kept_at),
+                             [(str(Path(config.REPO_ROOT).resolve()), "s-asked")])
+              and Path(kept_at).is_file(), repr(answers[1]))
+        check("and one whose session names nothing is printed whole too",
+              "detail" not in keep_detail(clone, "..", whole_brief))
+        check("⛔ and no working copy shows the detail",
+              run(clone, "status", "--porcelain") == shown_before)
         boarded = brief(
             _AProject(clone, {
                 "branch_model.tree_dir": "trees",
@@ -4521,7 +4699,18 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         long_ago = time.time() - (RECORD_DAYS + 1) * 86400
         if written is not None:
             os.utime(written, (long_ago, long_ago))
+        details: dict[str, Path] = {}
+        for number, name in enumerate(("s1", "s2", "later-still")):
+            placed = detail_path(clone, name)
+            if placed is not None:
+                _written(placed, "{}\n")
+                details[name] = Path(placed)
+                if number != 1:
+                    os.utime(placed, (long_ago, long_ago))
         record(clone, whole, "later-still")
+        check("⛔ an old detail goes with it, a newer one stays, and so does the session's own",
+              {name: one.exists() for name, one in details.items()}
+              == {"s1": False, "s2": True, "later-still": True}, repr(details))
         check("one written longer ago than the kept days is, and the others stay",
               written is not None and not Path(written).exists()
               and other is not None and Path(other).exists(), repr((written, other)))
@@ -6649,6 +6838,7 @@ class _Arguments:
     grouping: str | None
     all_values: bool
     open_question: list[str]
+    detail_session: str | None
     file: str | None
     session: str | None
     form: bool
@@ -6708,6 +6898,10 @@ def main(argv: list[str] | None = None) -> int:
     opening.add_argument(
         "--open-question", action="append", default=no_question, metavar="TEXT",
         help="a question the last save left open, in its own words; once per question",
+    )
+    opening.add_argument(
+        "--session", dest="detail_session", default=None, metavar="ID",
+        help="keep the whole answer beside this session's record and print the short form",
     )
 
     claimed = sub.add_parser("claim-reading", help="one claim's reading, for `brief`")
@@ -6889,8 +7083,12 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return COULD_NOT_BE_READ
             named[asked_of[0]] = args.grouping_value
-        _print(brief(configuration, tracker=tracker, here=args.here, stated_values=named,
-                     every=args.all_values, questions=args.open_question))
+        opened = brief(configuration, tracker=tracker, here=args.here, stated_values=named,
+                       every=args.all_values, questions=args.open_question)
+        if args.detail_session is None:
+            _print(opened)
+            return 0
+        _print(keep_detail(plan_root, args.detail_session, opened))
         return 0
     taken = readings(configuration, tracker=tracker)
     _print({
