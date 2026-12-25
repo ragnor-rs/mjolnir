@@ -77,7 +77,9 @@ done:
 - **What `human_verification` is handed with is
   [§ 53](56-s53-the-running-change-a-persons.md#53-the-running-change-a-persons-verification-is-handed-with)'s**: where the project names
   a target for it, the procedure exercises the running change before the person is asked, and the
-  person's test follows the procedure's own.
+  person's test follows the procedure's own. Which question carries it, and what a merge made
+  without it records, are
+  [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does)'s.
 - **A `local` check is run, not handed over**, and its verdict is reported with the command that
   produced it and the tree that produced it ([§ 10](13-s10-branch-model.md#which-tree-a-verdict-belongs-to)). The command
   and the conditions under which its pass counts are

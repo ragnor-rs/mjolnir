@@ -33,7 +33,8 @@ for the running system, the session started it, but it ran only the reads before
 that also covered writes and refusals.
 
 ⛔ **The person's test comes after the procedure's own, never in place of it.** Where this facet
-names a target, the finishing role does all of the following before it puts `human_verification`:
+names a target, the finishing role does all of the following before it puts `human_verification`,
+on its own or carried by [the merge offer](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does):
 
 - stands the change up on that target;
 - runs every step it is about to hand over against the running copy;
@@ -47,7 +48,7 @@ observed.
 
 | key | what it states |
 |---|---|
-| `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is still put, with the question `decide` prints, by the next subsection |
+| `target` | `none`, the default, or the `name` of one of § 33's targets. Under `none` the check is still put, with the facts `decide` prints, by the next subsection |
 | `services` | each service the target stands up, by `name` and the `address` it answers on, so the ask says where the stack is running. Where `addresses` is stated, by `name` alone |
 | `steps` | steps every run includes, whatever the change, such as a health read. The change's own steps are the finishing role's to write, and they are added to these. A record carries each one as stated here: its kind, its command and what it should answer, not only its name. A command may write `{address:<service>}` for a service's address, which is the tree's own where `addresses` is stated |
 | `addresses` | `null`, the default, or a command printing, for the tree named in `MJOLNIR_TREE`, one line per service: its `name`, a tab, and the address it answers on for that tree. It runs at the main checkout, as § 10's commands told the tree do, and returns within 10 seconds. Stated, it is the one source of every address: a `services` entry carries `name` alone, and an `address` beside it is refused. Unstated, each entry's `address` is read as written |
@@ -118,8 +119,8 @@ such step carries either of two fields:
 
 A visual step changes nothing, so it counts with the reads. The ask pairs each page's address with
 its frame, in a group of its own after the steps, so the person opens the two side by side. Under
-`none` the question is the one `decide` prints, its lines kept as printed, and the role adds the
-same pairs as a group of their own before its ask.
+`none` the lines `decide` prints are kept as printed, and the role adds the same pairs as a group of
+their own: among the merge offer's facts, or before the ask of a check put alone.
 
 ### A value left to fill in, a value withheld, and a step run by another route
 
@@ -206,8 +207,8 @@ the main checkout. Asked to stand the change up, the session stood the tree's ow
   `resources_running` where the project states it and said to be unread otherwise, never assumed.
   It says no target is configured, that the procedure stands nothing up, and that `try_it.target`
   is what would make the change runnable here. `try_it.py decide --for finish --tree --change`
-  prints it; the role passes it on as printed and never rewords it, adding only a visual change's
-  design pairs, as a group before the ask.
+  prints it, whole as `question` for a check put alone and without its ask as `facts` for the merge
+  offer. Neither is reworded, and only a visual change's design pairs are added, as a group.
 - ⛔ **A person asking, at that check, for the change to be stood up is answered with the same
   statement and the key**, never with a launch.
 
@@ -276,10 +277,10 @@ the stop under `none` names the key and not `human_verification`.
 
 | subcommand | what it does |
 |---|---|
-| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. Under `none`, with `--for finish`, `--tree` and `--change`, it also prints `listing`, `running` and the `question` `human_verification` is put with |
+| `decide` | says whether a target is configured, and what it is. Every subcommand exits 3 where none is. Under `none`, with `--for finish`, `--tree` and `--change`, it also prints `listing`, `running`, the `question` `human_verification` is put with alone, and its `facts` for the merge offer |
 | `start` | stands the target up from a tree, refusing a live target and a tree not at the change's head, and names the services at that tree's addresses |
 | `form` | prints the run record's format |
-| `check --file` | holds a run record to this section, then prints the comment the change carries and the question the person is asked, both at the tree's addresses. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
+| `check --file` | holds a run record to this section, then prints the comment the change carries, the `question` the person is asked and its `facts` for the merge offer, all at the tree's addresses. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
 
 `decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
 changes the wording of an answer and nothing that it holds.

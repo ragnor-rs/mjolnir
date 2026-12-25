@@ -6,9 +6,11 @@ enters that role on the change. A section that only differs from the render is r
 `qa.py render --into` and written back to the change, and this step is run again.
 
 A reason naming a done check a person answers, or the try-it run, sends this role back to step 7
-and its reading for a check a person answers: the run is made and posted where it is missing, the
-check is put on its own and its answer recorded, and then this step is run again. A reason naming
-a head that moved on the host is the head read again, and this step run at it.
+and its reading for a check a person answers: the run is made and posted where it is missing, a
+check the offer does not carry is put on its own and its answer recorded, and then this step is run
+again. An unanswered `human_verification` is no reason here, since the offer carries it. One the
+person declined at this head is: the change goes back for the fix, never to the question again. A
+reason naming a head that moved on the host is the head read again, and this step run at it.
 
 A reason naming a gate that reads the body is answered by its own kind. A run not yet concluded,
 or no run at the head, is waited out with the `settle` command the reason prints, asked to wait

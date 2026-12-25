@@ -9,6 +9,38 @@
   plan it ran — and records both; § The loop states why. An ask a different section owns is not
   that — a spend the person pays for, a dispatch needing their go — and each is made where its own
   section puts it.
+- ⛔ **Where precondition 6 printed `offer: true`, the merge is asked as the merge offer**, which
+  carries `human_verification`, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  Write the groups the next points name into a facts file, without the merge asked, and compose it:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_offer.py" compose --change <owner>/<repo>#<number> \
+    --head <the change's head commit> --item <the item> --body <the body file> \
+    --facts <the facts file> --root <work-root> [--run <the run record step 7 checked>]
+  ```
+
+  - **Exit 0** ⇒ hand `question` to the question tool exactly as printed, alone in its call. A
+    reworded offer is refused by the question hook.
+  - **Exit 1** ⇒ no offer is put: what it printed names the reason and what answers it.
+  - **Exit 2** ⇒ something could not be read, which is a stop and never a pass.
+
+  The answer is recorded by its own command, which reads what the person picked and is told
+  neither a verdict nor words:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_offer.py" record --change <owner>/<repo>#<number> \
+    --head <the same head commit> --by '<who answered>'
+  ```
+
+  - **Exit 0** ⇒ it is written. The merge call follows in a later call where the pick approved it.
+  - **Exit 1** ⇒ the host did not take the record, and nothing is merged on it.
+  - **Exit 3** ⇒ no option was picked, a bare *yes* included. Act on what the person wrote, then
+    compose and put the offer again. Words saying the change does not work are recorded as
+    `declined` on `human_verification` by step 7's command, and the change goes back for the fix.
+
+  ⛔ This role never records `waived` itself and never picks for the person. A pick of
+  `Merge without checking` is reported as the check not made and waived by them.
 - **The ask is laid out in lines, grouped**, by
   [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
   the change first, then the runs, the reviewing leg's record (its depth, quoted rather than
@@ -65,9 +97,9 @@
   the item that is the person's is asked for after it, as that file states.
 - **Every other later is reported as an outcome**, not as a stop: the change stays open, the item
   stays where it is, step 10 does not run, and what is left is named the way step 7 names it.
-- **The answer is written where the next pass can read it**, not only into the reply, so a *later*
-  answered in one window is not re-asked from scratch in the next. The form and the one command that
-  writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
+- **The plain ask's answer is written where the next pass can read it**, not only into the reply,
+  so a *later* answered in one window is not re-asked from scratch in the next. The form and the one
+  command that writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
   the reviewing role's step 9 names; this role writes `merge_now` under the same keying, with
   `--head` naming the whole head commit it read before asking and `--verdict` from § 7's list. The
   verdict is this role's reading of the words and the words go in as given, so an answer the list

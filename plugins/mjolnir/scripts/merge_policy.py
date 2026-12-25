@@ -1106,6 +1106,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a `done:` check the host does not answer falls back",
                    human.get("admits") is False and "reviewed" in why(human, "done"),
                    why(human, "done"))
+        unmade = decided(config=_a_config(done=[
+            {"check": "human_verification", "answered_by": "human"}, {"check": MERGED}]))
+        check_that("⛔ `human_verification` before the merge falls back, and nothing the policy "
+                   "answers waives it (issue 873)",
+                   unmade.get("admits") is False and "human_verification" in why(unmade, "done")
+                   and "waived" not in json.dumps(unmade), json.dumps(unmade))
         local = decided(config=_a_config(host__checks=[]))
         check_that("a gate whose verdict is local falls back",
                    local.get("admits") is False and "local" in why(local, "done"),

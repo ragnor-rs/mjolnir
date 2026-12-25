@@ -2688,6 +2688,11 @@ can silently disable.
 - **Whether a place a guard took was actually given back.** Nothing in a workflow observes a
   session, and a machine whose session died mid-call has a lease no event will ever reach. The
   `ttl` bounds that to a window.
+- **Whether an `approved` for `human_verification` was a check somebody made.** The merge offer
+  records what the person picked, off the harness's record of it, and the guard passes `waived` only
+  against that pick. A session can still write `approved` through the plain recorder, which refuses
+  it only where the last question on the change was the offer and the pick was another, by
+  [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **Whether the answer in a record is true.** The guard reads that the merge ask was put and
   answered, and who the record says answered it. *Later* is an answer, *unanswered* is an answer,
   and a pass that writes one without having asked has satisfied this check.

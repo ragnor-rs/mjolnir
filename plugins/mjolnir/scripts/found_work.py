@@ -40,6 +40,7 @@ import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TypeVar
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -1115,7 +1116,13 @@ class Answer:
     text: str
 
 
-def _answer_kind(record: Mapping[str, object], asking: Asking, text: str) -> str:
+# What a question a carrier composed is about, whichever carrier composed it.
+_About = TypeVar("_About")
+
+
+def _answer_kind(record: Mapping[str, object], asking: _About, text: str,
+                 read: Callable[[Mapping[str, object]], _About | None],
+                 labels: Mapping[str, str]) -> str:
     """How a question's result record reads, empty where the question never reached the person."""
     decided = _block(record.get("permissionDecision"))
     decision, source = decided.get("decision"), decided.get("source")
@@ -1125,7 +1132,7 @@ def _answer_kind(record: Mapping[str, object], asking: Asking, text: str) -> str
         return DISMISSED
     result = _block(record.get("toolUseResult"))
     if (decision != "accept" or source != "user_temporary"
-            or read_its_question({"questions": result.get("questions")}) != asking):
+            or read({"questions": result.get("questions")}) != asking):
         return UNMARKED
     noted = _block(_block(result.get("annotations")).get(text))
     if result.get("afkTimeoutMs") is not None or noted.get("unanswered"):
@@ -1133,33 +1140,43 @@ def _answer_kind(record: Mapping[str, object], asking: Asking, text: str) -> str
     value = _text(_block(result.get("answers")).get(text))
     if result.get("response") or noted:
         return OWN_WORDS
-    return {FILE_IT: YES, LEAVE_IT: NO, "": UNMARKED}.get(value, OWN_WORDS)
+    return UNMARKED if not value else labels.get(value, OWN_WORDS)
 
 
 def answers(records: Iterable[Mapping[str, object]]) -> list[Answer]:
-    """Every answer to a question of the check, in order.
+    """Every answer to a question of the check, in order."""
+    return [Answer(asking, kind, at, text) for asking, kind, at, text in
+            results(records, read_its_question, {FILE_IT: YES, LEAVE_IT: NO})]
+
+
+def results(records: Iterable[Mapping[str, object]],
+            read: Callable[[Mapping[str, object]], _About | None],
+            labels: Mapping[str, str]) -> list[tuple[_About, str, int, str]]:
+    """Every answer to a question `read` recognises, in order: what the question is about, the kind
+    of the answer, where its record stands, and the question's text. `labels` gives the kind each
+    option's label is; the merge offer (`merge_offer.py`) reads its own question through this too.
 
     ⛔ A result counts only under the call it answers, an `AskUserQuestion` of the session itself: a
     person's leave for another tool carries the same mark.
     """
-    put: dict[str, tuple[Asking, str]] = {}
-    found: list[Answer] = []
+    put: dict[str, tuple[_About, str]] = {}
+    found: list[tuple[_About, str, int, str]] = []
     for at, record in enumerate(records):
         if record.get("isSidechain") or record.get("type") not in ("assistant", "user"):
             continue
         for part in map(_block, _items(_block(record.get("message")).get("content"))):
             if record.get("type") == "assistant":
                 asked_with = _block(part.get("input"))
-                asking = (read_its_question(asked_with) if part.get("type") == "tool_use"
+                asking = (read(asked_with) if part.get("type") == "tool_use"
                           and part.get("name") == QUESTION_TOOL else None)
-                if asking and _text(part.get("id")):
+                if asking is not None and _text(part.get("id")):
                     text = _text(_block(_items(asked_with.get("questions"))[0]).get("question"))
                     put[_text(part.get("id"))] = (asking, text)
             elif part.get("type") == "tool_result" and _text(part.get("tool_use_id")) in put:
                 asking, text = put[_text(part.get("tool_use_id"))]
-                kind = _answer_kind(record, asking, text)
+                kind = _answer_kind(record, asking, text, read, labels)
                 if kind:
-                    found.append(Answer(asking, kind, at, text))
+                    found.append((asking, kind, at, text))
     return found
 
 

@@ -267,7 +267,9 @@ act before the irreversible one:
   the change stays open, the item stays where it is, and the reply says which. A project's merge
   setting, [below](#the-merge-ask-is-the-default), is the one thing that may put a recorded policy
   in this ask's place. The ask names the change by its address on the host, by
-  [the rule below](#the-ask-names-the-change-by-its-address-on-the-host).
+  [the rule below](#the-ask-names-the-change-by-its-address-on-the-host). Where the project has the
+  person check the change before it merges, this one ask carries that check too, by
+  [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 
 **A stop is not an ask.** A readiness gate that refused, a predicate nothing could answer, a claim
 another session holds — each of those halts the route and reports, and none of them is a question

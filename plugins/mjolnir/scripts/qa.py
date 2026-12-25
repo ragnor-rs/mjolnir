@@ -1239,7 +1239,7 @@ def _trimmed(lines: list[str]) -> list[str]:
 
 
 def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str,
-        clean: bool, held: list[str] | None = None) -> reader.Block:
+        clean: bool, held: list[str] | None = None, offer: bool = False) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1253,7 +1253,8 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing: it is shown in the section, and the person
     reads it there. `held` is every reason the change's done checks hold the ask,
-    read on the host by `done_held` (§ 7), each withdrawing it.
+    read on the host by `done_held` (§ 7), each withdrawing it. `offer` is its other answer:
+    `human_verification` has no passing answer and the ask is put as the merge offer, which carries it.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1303,6 +1304,9 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
         "criteria": [{"id": entry.get("id"), "reading": entry.get("reading")}
                      for entry in reader.as_blocks(answer.get("criteria"))] if answer else [],
         "put": not withdrawn,
+        "offer": offer,
+        "put_as": ("the merge offer `merge_offer.py compose` prints, which carries "
+                   "`human_verification`" if offer else "the merge ask") if not withdrawn else None,
         "withdrawn": withdrawn,
         "disclosed": [*disclosed(reader.as_block(answer.get("critic")))] if answer else [],
     }
@@ -1389,8 +1393,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def done_held(resolved: Reading, change: str, head: str,
-              host: Callable[[list[str], int], tuple[int, str]] | None = None) -> list[str]:
-    """Every reason the change's done checks withdraw the ask, read on the host (§ 7).
+              host: Callable[[list[str], int], tuple[int, str]] | None = None,
+              ) -> tuple[list[str], bool]:
+    """Every reason the change's done checks withdraw the ask, read on the host (§ 7), and whether
+    the ask is put as the merge offer.
 
     ⛔ The merge guard's own reading (`enforce.done_held`), never a second one: the
     person-answered checks before `merged`, and a configured try-it target's run, at
@@ -1398,12 +1404,24 @@ def done_held(resolved: Reading, change: str, head: str,
     """
     import enforce  # noqa: E402 -- imported here, since only `ask` reads the guard
 
-    held, unread = enforce.done_held(resolved, change, head, host=host)
+    held, unread, offer = enforce.done_held(resolved, change, head, host=host)
     if unread:
         raise Unreadable(f"the change's done checks could not be read on the host: {unread}. "
                          f"The ask is neither put nor withdrawn until the host answers "
                          f"({CITATION}).")
-    return held
+    return held, offer
+
+
+def asked(resolved: reader.Config, item: str, root: str, body: str, change: str, head: str,
+          host: Callable[[list[str], int], tuple[int, str]] | None = None) -> reader.Block:
+    """`ask` over the item's own ledger and bundle, the tree, and the change on the host.
+
+    ⛔ The one reading `qa.py ask` and the merge offer (`merge_offer.py`) are put on.
+    """
+    evidence = current(resolved, root, item)
+    clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
+    held, offer = done_held(resolved, change, head, host)
+    return ask(evidence, body, head, ledger.head(root), clean, held, offer)
 
 
 def main(argv: list[str], *,
@@ -1430,8 +1448,8 @@ def main(argv: list[str], *,
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
         if chosen in ("render", "ask"):
-            rendered_from = current(resolved, root, item)
             if chosen == "render":
+                rendered_from = current(resolved, root, item)
                 rendered = section(rendered_from)
                 target = _arg(args, "into")
                 if target is None:
@@ -1443,11 +1461,8 @@ def main(argv: list[str], *,
                 _print({"item": item, "into": target, "section": SECTION,
                         "summary": rendered.splitlines()[0]})
                 return 0
-            clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
-            change_head = _arg(args, "head") or ""
-            held = done_held(resolved, _arg(args, "change") or "", change_head, host)
-            verdict = ask(rendered_from, _body(_arg(args, "body") or ""), change_head,
-                          ledger.head(root), clean, held)
+            verdict = asked(resolved, item, root, _body(_arg(args, "body") or ""),
+                            _arg(args, "change") or "", _arg(args, "head") or "", host)
             _print(verdict)
             return 0 if verdict["put"] else 1
         cap = passes_cap(resolved)
@@ -2102,25 +2117,35 @@ def self_test() -> int:
                                      {"check": "merged", "answered_by": "procedure", "stop": "x"}]
         answered = enforce.record_body(checked, "it works", "a-person", "x", head,
                                        enforce.APPROVED)
-        withheld = done_held(project_done, a_change, head, on_host(head))
-        check_that("⛔ an unanswered `human_verification` withdraws the ask, naming the check and "
-                   "the command that records it",
-                   len(withheld) == 1 and f"`{checked}`" in withheld[0]
-                   and f"--question {checked}" in withheld[0] and " record " in withheld[0],
+        withheld, as_offer = done_held(project_done, a_change, head, on_host(head))
+        check_that("an unanswered `human_verification` withdraws nothing: the ask is put as the "
+                   "merge offer (issue 873)", withheld == [] and as_offer, f"{withheld}")
+        verdict = ask(None, into(draft, section(None)), head, head, True, withheld, as_offer)
+        check_that("and `ask` says so, naming the command that composes it",
+                   verdict["put"] is True and verdict["offer"] is True
+                   and "merge_offer.py compose" in str(verdict["put_as"]), str(verdict))
+        verdict = ask(None, into(draft, section(None)), head, head, True)
+        check_that("where no check waits it is the plain ask", verdict["offer"] is False
+                   and verdict["put_as"] == "the merge ask", str(verdict))
+        failed = enforce.record_body(checked, "it fails", "a-person", "x", head, "declined")
+        withheld, as_offer = done_held(project_done, a_change, head, on_host(head, [failed]))
+        check_that("⛔ one a person declined at this head withdraws the ask, naming the check",
+                   len(withheld) == 1 and f"`{checked}`" in withheld[0] and not as_offer,
                    f"{withheld}")
         verdict = ask(None, into(draft, section(None)), head, head, True, withheld)
         check_that("and the reason stands among the ask's withdrawals",
                    verdict["put"] is False and withheld[0] in reader.as_texts(verdict["withdrawn"]),
                    str(verdict))
         project_done.data["try_it"] = {"target": "a-local-stack"}
-        withheld = done_held(project_done, a_change, head, on_host(head, [answered]))
+        withheld, _ = done_held(project_done, a_change, head, on_host(head, [answered]))
         check_that("⛔ with a target set, the answer alone withdraws it for the missing run, "
                    "naming `try_it.py start`",
                    len(withheld) == 1 and "no try-it run" in withheld[0]
                    and "try_it.py start" in withheld[0], f"{withheld}")
         run = try_it.RUN_MARKER.format(head=head) + "\n### Try-it run"
         check_that("the run at the head and the answer: nothing withdraws it",
-                   done_held(project_done, a_change, head, on_host(head, [run, answered])) == [])
+                   done_held(project_done, a_change, head, on_host(head, [run, answered]))
+                   == ([], False))
         unread_ok, unread_detail = False, "held"
         try:
             done_held(project_done, a_change, head, on_host(head, code=1))

@@ -230,6 +230,7 @@ ARM_ANCHORS = {
     "prompt": "a-merge-put-to-the-person-at-the-prompt-and-the-record-it-leaves",
     "history": "which-way-a-branchs-history-moves-held-at-the-call",
     "filing": "an-item-created-by-hand-outside-the-filing-role-held-at-the-call",
+    "offer": "a-done-check-a-person-answers-holds-the-merge-before-the-ask-does",
     "bare": "a-merge-made-outside-the-finishing-roles-command-held-at-the-call",
     # § 10's rule the sentence probe `unclaimed_acts` holds the shipped skills to.
     "exclusive_acts": "what-a-role-may-do-to-what-an-exclusive-resource-covers",
@@ -445,6 +446,9 @@ QUESTION_VOCABULARY = "recorded_answer.question"
 
 # The one verdict that allows a merge, held to the surface's list the same way.
 APPROVED = "approved"
+# The person merged without making the check: `human_verification`'s alone, and the offer's to write.
+WAIVED = "waived"
+DECLINED = "declined"
 VERDICT_VOCABULARY = "recorded_answer.verdict"
 
 # § 13's done list as the guard reads it (issue 712). ⛔ The check names are the
@@ -2144,13 +2148,21 @@ def _cell(text: str) -> str:
 def record_body(question: str, given: str, by: str, at: str, head: str = "",
                 verdict: str = "") -> str:
     """The comment a recorded answer is, in the form the surface states."""
-    cells = [question, verdict, _cell(given), _cell(by), _cell(at), head]
+    return record_rows([(question, verdict)], given, by, at, head)
+
+
+def record_rows(answered: Sequence[tuple[str, str]], given: str, by: str, at: str,
+                head: str = "", note: str = "") -> str:
+    """The comment one answer is, a row to each question it settled, `note` said above them."""
+    rows = [[question, verdict, _cell(given), _cell(by), _cell(at), head]
+            for question, verdict in answered]
     return "\n".join([
         RECORD_MARKER,
         "",
+        *([_cell(note), ""] if note else []),
         "| " + " | ".join(RECORD_COLUMNS) + " |",
         "|" + "---|" * len(RECORD_COLUMNS),
-        "| " + " | ".join(cells) + " |",
+        *("| " + " | ".join(cells) + " |" for cells in rows),
         "",
         f"Read by a guard rather than by a reader ({RECORD_CITATION}).",
     ])
@@ -2754,7 +2766,7 @@ def _deny(reason: str) -> Block:
 
 def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, cwd: str = ".",
                 git: GitRun | None = None, mode: str = "",
-                asked: dict[str, str] | None = None) -> Block:
+                asked: dict[str, str] | None = None, transcript: str = "") -> Block:
     """Refuse a merge unless the merge ask's last record approves this commit.
 
     ⛔ Refused rather than waved through where the record could not be read at
@@ -2769,7 +2781,7 @@ def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, c
     target = merge_target(command, _slug(config))
     if target is None:
         return local_merge_guard(config, command, cwd, host=host, git=git, mode=mode,
-                                 asked=asked)
+                                 asked=asked, transcript=transcript)
     slug, number, named = target
     if person_merges(config):
         return _person_refusal(
@@ -2812,12 +2824,13 @@ def merge_guard(config: Reading, command: str, *, host: HostRun | None = None, c
             f"refused rather than read as a pass ({RECORD_CITATION}). Name the change's own "
             "number on the command, or re-run once the host answers."
         )
-    return held_to_record(config, slug, number, host=host, mode=mode, asked=asked)
+    return held_to_record(config, slug, number, host=host, mode=mode, asked=asked,
+                          transcript=transcript)
 
 
 def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun | None = None,
                       git: GitRun | None = None, mode: str = "",
-                      asked: dict[str, str] | None = None) -> Block:
+                      asked: dict[str, str] | None = None, transcript: str = "") -> Block:
     """Hold a local merge into a held branch to the record of the change it lands.
 
     ⛔ The change is the open one whose head branch is the ref merged, and the
@@ -2874,7 +2887,8 @@ def local_merge_guard(config: Reading, command: str, cwd: str, *, host: HostRun 
     code, local = (git if git is not None else _run_git)(
         merging["dir"], ["rev-parse", "--verify", "-q", f"{ref}^{{commit}}"])
     return held_to_record(config, slug, numbers[0], host=host, mode=mode, asked=asked,
-                          landing=local if code == 0 and local else "no commit")
+                          landing=local if code == 0 and local else "no commit",
+                          transcript=transcript)
 
 
 def person_merges(config: Reading) -> bool:
@@ -3589,11 +3603,12 @@ def _person_refusal(what: str) -> Block:
 
 def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | None = None,
                    landing: str | None = None, mode: str = "",
-                   asked: dict[str, str] | None = None) -> Block:
+                   asked: dict[str, str] | None = None, transcript: str = "") -> Block:
     """The refusal for {slug}#{number} unless its last merge record approves its head.
 
     `landing` is the commit a local merge would land, where one is merging; it
     has to be the change's head on the host before any record is read against it.
+    `transcript` is the merging session's, which alone proves a waived check.
     """
     comments, unread = host_comments(slug, number, run=host)
     if unread:
@@ -3621,7 +3636,8 @@ def held_to_record(config: Reading, slug: str, number: str, *, host: HostRun | N
         )
     # ⛔ Before the merge ask is read, and refused rather than prompted: an approval
     # of the merge is no answer to a check the merge waits on (issue 712).
-    held, unread = done_unpassed(config, slug, number, base, head, comments, host=host)
+    held, unread = done_unpassed(config, slug, number, base, head, comments, host=host,
+                                 transcript=transcript)
     if unread:
         return _deny(
             f"This command merges {slug}#{number}, and which checks a person answers before "
@@ -3733,15 +3749,56 @@ def person_checks(config: Reading) -> tuple[list[str], str | None]:
     return held, None
 
 
+def _offer_remedy(slug: str, number: str, head: str) -> str:
+    """The two commands that put the merge offer and write its answer (§ 7)."""
+    script = Path(__file__).resolve().parent / "merge_offer.py"
+    return (
+        f"Put the merge offer to a person about {head}, exactly as the first command prints it, "
+        "then record their pick with the second:\n"
+        f"  python3 {script} compose --change {slug}#{number} --head {head} \\\n"
+        "    --item <the item> --body <the change's body> --facts <the ask's facts> "
+        "--root <the item's tree>\n"
+        f"  python3 {script} record --change {slug}#{number} --head {head} "
+        "--by '<who answered>'"
+    )
+
+
+def _waiver_refused(slug: str, number: str, head: str, comments: list[str], answer: dict[str, str],
+                    check: str, transcript: str) -> str:
+    """Why a recorded waiver does not pass this head; empty where it does (§ 7).
+
+    ⛔ Held more narrowly than an approval, whatever `approval_covers` states: `human_verification`
+    alone, exactly this commit, one comment with the merge's approval by the same person, and the
+    pick in the merging session's own transcript.
+    """
+    if check != TRY_IT_CHECK:
+        return f"`{WAIVED}` is a verdict of `{TRY_IT_CHECK}` alone"
+    if answer["at commit"] != head:
+        return f"it was waived at {answer['at commit'] or 'no commit'}, and a waiver is one commit's"
+    written = next(body for body in reversed(comments)
+                   if any(row["question"] == check for row in answers_in(body)))
+    merging = recorded_answer([written], MERGE_QUESTION)
+    if (merging is None or merging["verdict"] != APPROVED or merging["at commit"] != head
+            or merging["answered by"] != answer["answered by"]
+            or answer["answered by"] == POLICY_BY):
+        return ("the comment waiving it carries no approval of the merge by the same person at this "
+                "commit")
+    import merge_offer  # noqa: PLC0415 -- read on a waiver alone
+
+    return merge_offer.waiver_unproved(transcript, f"{slug}#{number}", head)
+
+
 def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
                    comments: list[str], check: str, *, host: HostRun | None = None,
-                   acting: str = MERGES) -> str:
+                   acting: str = MERGES, transcript: str = "") -> str:
     """Why a person-answered done check does not pass at this head; empty where it does.
 
     `acting` opens the refusal: the merge guard's command, or the merge ask `qa.py ask` holds.
+    `transcript` is the merging session's, which a waiver is held to.
     """
     answer = recorded_answer(comments, check)
-    remedy = (
+    offered = check == TRY_IT_CHECK and not person_merges(config)
+    remedy = _offer_remedy(slug, number, head) if offered else (
         f"Put `{check}` to a person about {head}, on its own and before the merge ask, then "
         f"record their answer:\n"
         f"  python3 {Path(__file__).resolve()} record \\\n"
@@ -3767,6 +3824,11 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
                     f"{why}. ⛔ Refused rather than allowed ({DONE_CITATION})."
                 )
         found = f"was answered at {given}: {why}"
+    elif answer and answer["verdict"] == WAIVED:
+        why = _waiver_refused(slug, number, head, comments, answer, check, transcript)
+        if not why:
+            return ""
+        found = f"is recorded last as `{WAIVED}`, by {answer['answered by']}, and {why}"
     elif answer:
         found = (f"is recorded last as `{answer['verdict'] or 'no verdict'}`: "
                  f"{answer['answer']!r}, by {answer['answered by']}")
@@ -3776,20 +3838,23 @@ def check_unpassed(config: Reading, slug: str, number: str, base: str, head: str
         f"{acting} {slug}#{number} at {head}, and the done check `{check}`, which a "
         f"person answers before the merge, {found} ({DONE_CITATION}). ⛔ Refused whatever the "
         f"merge ask's record says, and never put to the person as the merge: only a recorded "
-        f"`{APPROVED}` at this head passes it. {remedy}"
+        f"`{APPROVED}` at this head passes it"
+        + (f", or the person's own `{WAIVED}` through the merge offer" if offered else "")
+        + f". {remedy}"
     )
 
 
 def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
                  comments: list[str], *, host: HostRun | None = None,
-                 acting: str = MERGES) -> str:
+                 acting: str = MERGES, offered: bool = False) -> str:
     """Why a configured target's run does not hold at this head; empty where it does.
 
     ⛔ Read off the marker `try_it.py` writes as the run comment's first line, so a note
     written by hand is no run. Under `approval_covers: content` a run at an earlier head of
     the same change passes, as an answer given there does. ⛔ And the run comes first: an
     answer to `human_verification` recorded before the run was written is no answer about
-    it (§ 53's order), so it is put again once the run is on the change.
+    it (§ 53's order), so it is put again once the run is on the change. `offered` is where the
+    merge offer is about to put it again, so an earlier answer withdraws nothing.
     """
     name = try_it.target(config)
     if name is None:
@@ -3801,7 +3866,8 @@ def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
     remedy = (
         f"Stand the target up from the item's tree at {head}, run every step against it, hold "
         "the run record to § 53, post the `comment` it prints onto the change as printed -- its "
-        f"first line is the marker this reads -- then put `{TRY_IT_CHECK}`:\n"
+        f"first line is the marker this reads -- then put `{TRY_IT_CHECK}`, which the merge offer "
+        "carries:\n"
         f"  python3 {script} start --tree <the item's tree> --head {head}\n"
         f"  python3 {script} check --file <the run record> --tree <the item's tree>"
     )
@@ -3832,29 +3898,26 @@ def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
         )
     answered = next((at for at in range(len(comments) - 1, -1, -1)
                      if recorded_answer([comments[at]], TRY_IT_CHECK)), None)
-    if answered is not None and answered < passing:
+    if answered is not None and answered < passing and not offered:
         return (
             f"{acting} {slug}#{number} at {head}, and the answer recorded for `{TRY_IT_CHECK}` "
             f"was written before the try-it run it is handed with ({TRY_IT_CITATION}). ⛔ The "
             "check is put once the run is on the change, so an answer given before it is about "
-            f"nothing the person could repeat. Put `{TRY_IT_CHECK}` to a person again with the "
-            "run's question, then record their answer:\n"
-            f"  python3 {Path(__file__).resolve()} record \\\n"
-            f"    --change {slug}#{number} --question {TRY_IT_CHECK} --head {head} \\\n"
-            f"    --verdict '<the verdict>' --given '<the answer as it came back>' "
-            "--by '<who answered>'"
+            f"nothing the person could repeat. {_offer_remedy(slug, number, head)}"
         )
     return ""
 
 
 def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
                   comments: list[str], *, host: HostRun | None = None,
-                  acting: str = MERGES) -> tuple[list[str], str | None]:
+                  acting: str = MERGES, transcript: str = "",
+                  offered: bool = False) -> tuple[list[str], str | None]:
     """Every reason the done checks a person answers hold this head, or why they are unread.
 
     ⛔ The one reading the merge guard and the merge ask share (issue 801): the try-it run
     first, where a target is set and `human_verification` is a person check before `merged`,
     then every person-answered check that does not pass -- all of them, never the first.
+    `offered` leaves out `human_verification`'s own answer, which the merge offer is about to ask.
     """
     pending, unread = person_checks(config)
     if unread:
@@ -3862,12 +3925,14 @@ def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
     held: list[str] = []
     if TRY_IT_CHECK in pending:
         refused = try_it_unrun(config, slug, number, base, head, comments, host=host,
-                               acting=acting)
+                               acting=acting, offered=offered)
         if refused:
             held.append(refused)
     for check in pending:
+        if offered and check == TRY_IT_CHECK:
+            continue
         refused = check_unpassed(config, slug, number, base, head, comments, check, host=host,
-                                 acting=acting)
+                                 acting=acting, transcript=transcript)
         if refused:
             held.append(refused)
     return held, None
@@ -4091,23 +4156,40 @@ def gate_unread(config: Reading, slug: str, number: str, head: str, *,
 ASKS = "This merge ask would merge"
 
 
+def offer_owed(config: Reading, slug: str, number: str, base: str, head: str,
+               comments: list[str], *, host: HostRun | None = None) -> bool:
+    """Whether the merge ask is put as the offer, which carries `human_verification` (§ 7).
+
+    ⛔ Not under `person_on_host`, where the session asks for no merge, and not over a `declined`
+    at this head: a person said the change does not work, and only a new head is offered again.
+    """
+    pending, unread = person_checks(config)
+    if unread or TRY_IT_CHECK not in pending or person_merges(config):
+        return False
+    answer = recorded_answer(comments, TRY_IT_CHECK)
+    if answer and answer["verdict"] == DECLINED and answer["at commit"] == head:
+        return False
+    return bool(check_unpassed(config, slug, number, base, head, comments, TRY_IT_CHECK, host=host))
+
+
 def done_held(config: Reading, change: str, head: str, *,
-              host: HostRun | None = None) -> tuple[list[str], str | None]:
-    """Every reason the merge ask on `change` at `head` is withdrawn, or why none could be read.
+              host: HostRun | None = None) -> tuple[list[str], str | None, bool]:
+    """Every reason the merge ask on `change` at `head` is withdrawn, or why none could be read,
+    and whether the ask is then put as the merge offer.
 
     ⛔ The host is read, so an unread host answers the reason and never an empty list: the
     ask's carrier (`qa.py ask --change`) exits 2 on it, never 0.
     """
     matched = CHANGE_ADDRESS.match(change)
     if not matched:
-        return [], f"`{change}` is not a change's address, `<owner>/<repo>#<number>`"
+        return [], f"`{change}` is not a change's address, `<owner>/<repo>#<number>`", False
     slug, number = matched.group("slug"), matched.group("number")
     comments, unread = host_comments(slug, number, run=host)
     if unread:
-        return [], unread
+        return [], unread, False
     actual, base, unread = change_head(slug, number, run=host)
     if unread:
-        return [], unread
+        return [], unread, False
     held: list[str] = []
     if actual != head:
         held.append(
@@ -4115,17 +4197,18 @@ def done_held(config: Reading, change: str, head: str, *,
             f"prepared at {head}: push, or prepare the ask again at the head that would merge "
             f"({DONE_CITATION})."
         )
+    offered = offer_owed(config, slug, number, base, actual, comments, host=host)
     found, unread = done_unpassed(config, slug, number, base, actual, comments, host=host,
-                                  acting=ASKS)
+                                  acting=ASKS, offered=offered)
     if unread:
-        return [], unread
+        return [], unread, False
     gated, unread = gate_unread(config, slug, number, actual, host=host, acting=ASKS)
     if unread:
-        return [], unread
+        return [], unread, False
     split, unread = split_unheld(config, slug, base, actual)
     if unread:
-        return [], unread
-    return [*held, *found, *gated, *split], None
+        return [], unread, False
+    return [*held, *found, *gated, *split], None, offered
 
 
 def split_unheld(config: Reading, slug: str, base: str, head: str) -> tuple[list[str], str | None]:
@@ -4159,8 +4242,17 @@ NEGATING_WORDS = re.compile(r"\b(?:never|not|no|nor|without)\b(?:\W+\w+){0,2}\W*
                             re.IGNORECASE)
 
 
+# What a sentence says of the one question § 7 admits: its options tell the two apart.
+TOLD_APART = re.compile(r"\boptions tell a check that was made from one that was not\b",
+                        re.IGNORECASE)
+
+
 def bundled_asks(text: str) -> list[str]:
-    """Every sentence in `text` that puts the merge ask and a person's done check in one."""
+    """Every sentence in `text` that puts the merge ask and a person's done check in one.
+
+    ⛔ One is admitted, by § 7: `human_verification` alone, in a sentence saying that the options
+    tell a check that was made from one that was not.
+    """
     checks = [name for name in questions(vocabulary=DONE_VOCABULARY) if name in questions()]
     found: list[str] = []
     paragraphs: list[str] = re.split(r"\n\s*\n", text)
@@ -4168,6 +4260,9 @@ def bundled_asks(text: str) -> list[str]:
         sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
         for sentence in sentences:
             joined = JOINING_WORDS.search(sentence)
+            if TOLD_APART.search(sentence) and not any(
+                    name in sentence for name in checks if name != TRY_IT_CHECK):
+                continue
             if (joined and MERGE_ASK_WORDS.search(sentence)
                     and any(name in sentence for name in checks)
                     and not NEGATING_WORDS.search(sentence[:joined.start()])):
@@ -5596,7 +5691,8 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
     if not refused:
         refused = merge_guard(loaded, command, host=host, asked=asked,
                               mode=str(payload.get(live.PERMISSION_MODE) or ""),
-                              cwd=str(payload.get("cwd") or "."), git=git)
+                              cwd=str(payload.get("cwd") or "."), git=git,
+                              transcript=str(payload.get("transcript_path") or ""))
     # ⛔ The direction history moves is held over an approval and over a prompt
     # alike: an approved merge that writes a merge commit onto a held branch is
     # still one, and a person asked at the prompt would be approving it (§ 2).
@@ -6269,7 +6365,15 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
             f"reads leaves the act refused however it was answered ({RECORD_CITATION}).",
             2,
         )
-    allowed = verdicts()
+    if verdict == WAIVED:
+        return (
+            f"Refused: `{WAIVED}` is written by the merge offer's own recorder alone, off the "
+            f"option the person picked, and never by this command ({DONE_CITATION}). ⛔ Nothing was "
+            "written: put the offer `merge_offer.py compose` prints, then run `merge_offer.py "
+            "record`.",
+            2,
+        )
+    allowed = [one for one in verdicts() if one != WAIVED]
     # ⛔ A done check's answer is held to a commit by the guard, so it carries a
     # verdict and a head as the merge ask's does (issue 712).
     judged = question == MERGE_QUESTION or question in questions(vocabulary=DONE_VOCABULARY)
@@ -6323,6 +6427,39 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
         held_back = _plan_held(runner, slug, number)
         if held_back is not None:
             return held_back
+    return _post_record(
+        slug, number, body,
+        f"`{question}` answered {given!r} by {by} at {at}"
+        + (f", verdict `{verdict}`" if verdict else ""), runner)
+
+
+def write_offer(address: str, checked: str, merged: str, given: str, by: str, at: str, head: str,
+                note: str = "", run: HostRun | None = None) -> tuple[str, int]:
+    """Write the merge offer's answer: the check's row and the merge's, in one comment (§ 7).
+
+    ⛔ One write, so neither record stands without the other. `merge_offer.record` is the one caller,
+    and it hands over the option the person picked, never a verdict a session chose.
+    """
+    found = CHANGE_ADDRESS.match(address.strip())
+    known = verdicts()
+    if not found or not COMMIT.match(head) or not by.strip() or by.strip() == POLICY_BY:
+        return ("Refused: the offer's answer is recorded on a change keyed `<owner>/<repository>"
+                f"#<number>`, at the whole commit it named, by the person who answered "
+                f"({DONE_CITATION}). Nothing was written.", 2)
+    if checked not in known or merged not in known or merged == WAIVED:
+        return (f"⛔ Not established: {checked!r} and {merged!r} are not both verdicts the surface "
+                f"lists for these two questions ({' | '.join(known)}). Nothing was recorded.", 1)
+    body = record_rows([(TRY_IT_CHECK, checked), (MERGE_QUESTION, merged)], given, by, at, head,
+                       note)
+    return _post_record(
+        found.group("slug"), found.group("number"), body,
+        f"{given!r} by {by} at {at}: `{TRY_IT_CHECK}` is `{checked}` and `{MERGE_QUESTION}` is "
+        f"`{merged}`, both at {head}", run if run is not None else _run_host)
+
+
+def _post_record(slug: str, number: str, body: str, said: str,
+                 runner: HostRun) -> tuple[str, int]:
+    """Post one record comment, and say what became of it."""
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as out:
         out.write(body + "\n")
         path = out.name
@@ -6370,9 +6507,7 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
             1,
         )
     return (
-        f"Recorded on {slug}#{number}: `{question}` answered {given!r} by {by} at {at}"
-        + (f", verdict `{verdict}`" if verdict else "") + ".\n"
-        f"{printed.strip()}",
+        f"Recorded on {slug}#{number}: {said}.\n{printed.strip()}",
         0,
     )
 
@@ -6793,6 +6928,24 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
                 "Either the subsection was reworded or the rule it holds is gone."
             )
     return problems
+
+
+OFFER_RULE = ("put in one question only where its options tell a check that was made from one that "
+              "was not")
+
+
+def offer_rule_stated(text: str) -> str:
+    """Why § 7 does not state, once and in its own subsection, when the merge and a check a person
+    answers may share a question; empty where it does."""
+    whole = " ".join(text.replace("*", "").split()).count(OFFER_RULE)
+    lines = text.splitlines()
+    starts = [at for at, line in enumerate(lines) if line.startswith("#")]
+    unit = next(("\n".join(lines[at:end]) for at, end in zip(starts, starts[1:] + [len(lines)])
+                 if _anchor(lines[at].lstrip("#").strip()) == ARM_ANCHORS["offer"]), "")
+    inside = " ".join(unit.replace("*", "").split()).count(OFFER_RULE)
+    if whole == inside == 1:
+        return ""
+    return f"stated {whole} time(s) on the surface, {inside} of them under #{ARM_ANCHORS['offer']}"
 
 
 def check_the_shared_exception_is_stated(text: str) -> list[str]:
@@ -9500,7 +9653,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   status == 2 and not stopped, said[:140])
             if question == MERGE_QUESTION and given != " ":
                 check(f"{label}: the refusal says how to record one",
-                      "--verdict" in said and all(word in said for word in verdicts()),
+                      "--verdict" in said and all(word in said for word in verdicts() if word != WAIVED),
                       said[:200])
         check("and the refusal names the list it is not in",
               MERGE_QUESTION in refused_said, refused_said[:140])
@@ -10030,9 +10183,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                 host=_a_host(comments=comments, head=head, diffs=diffs))
 
         answered = done_merge(person_held, recorded)
-        check("an approved merge ask with the person's check unrecorded: refused, naming it",
+        check("an approved merge ask with the person's check unrecorded: refused, naming it and "
+              "the offer that answers it",
               denied(answered) and f"`{a_check}`" in reason(answered)
-              and f"--question {a_check}" in reason(answered), reason(answered)[:200])
+              and "merge_offer.py compose" in reason(answered)
+              and "merge_offer.py record" in reason(answered), reason(answered)[:200])
         answered = done_merge(done_listing((a_check, "human"), prompt=True), recorded)
         check("under `prompt` the same merge is refused, never put to the person",
               denied(answered) and f"`{a_check}`" in reason(answered), repr(answered)[:200])
@@ -10086,8 +10241,97 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                             ("merged", "procedure"))
         answered = done_merge(both, recorded)
         check("⛔ two person checks unrecorded: one refusal names both, never the first alone",
-              denied(answered) and f"--question {a_check}" in reason(answered)
+              denied(answered) and "merge_offer.py compose" in reason(answered)
               and "--question checklist_ticked" in reason(answered), reason(answered)[:300])
+
+        out.append("")
+        out.append("A check the person waived passes on their own pick alone (issue 873):")
+        import found_work  # noqa: PLC0415 -- the harness's record shapes, for the transcripts
+        import merge_offer  # noqa: PLC0415 -- the offer whose answer these records are
+
+        an_offer = merge_offer.its_question("an-owner/a-repository#7", A_HEAD, "Some facts.")
+        transcripts = Path(tempfile.mkdtemp())
+
+        def transcript(value: str, put: Mapping[str, object] = an_offer) -> str:
+            name = f"{len(list(transcripts.iterdir()))}.jsonl"
+            return str(found_work.write_transcript(transcripts / name,
+                                                   merge_offer.picked(put, value)))
+
+        def both_rows(checked: str = WAIVED, merged: str = APPROVED, head: str = A_HEAD,
+                      by: str = "a-person") -> str:
+            return record_rows([(a_check, checked), (MERGE_QUESTION, merged)], "as picked", by,
+                               "x", head)
+
+        waived_pick = transcript(merge_offer.UNCHECKED)
+
+        def waived_merge(comments: list[str], at: str = waived_pick, *, local: bool = False,
+                         project: _Loaded = person_held, head: str = A_HEAD) -> Block:
+            call = _call(_land_local("a-work-branch") if local else _land_call(), mode="default")
+            call["transcript_path"] = at
+            return guard_answer(call, config=project, now=1000.0, store=fresh("waived"),
+                                host=_a_host(comments=comments, head=head, diffs=moved),
+                                git=_a_git(commits={"a-work-branch": head}))
+
+        content_covers = done_listing((a_check, "human"), covers=COVERS_CONTENT)
+        checklist_waived = record_rows(
+            [("checklist_ticked", WAIVED), (MERGE_QUESTION, APPROVED)], "x", "a-person", "x", A_HEAD)
+        for local in (False, True):
+            route = "locally" if local else "on the host"
+            check(f"{route}: waived and approved in one comment, with the pick: allowed",
+                  waived_merge([both_rows()], local=local) == {},
+                  repr(waived_merge([both_rows()], local=local))[:300])
+            check(f"{route}: checked and approved in one comment: allowed, whatever the transcript",
+                  waived_merge([both_rows(APPROVED)], "", local=local) == {})
+            for label, answered in (
+                ("another option was picked",
+                 waived_merge([both_rows()], transcript(merge_offer.CHECKED_IT), local=local)),
+                ("the merging session holds no transcript",
+                 waived_merge([both_rows()], "", local=local)),
+                ("the waiver stands in a comment of its own",
+                 waived_merge([*recorded, record_body(a_check, "x", "a-person", "x", A_HEAD,
+                                                      WAIVED)], local=local)),
+                ("the policy is named as who waived it",
+                 waived_merge([both_rows(by=POLICY_BY)], local=local)),
+                ("it was waived at an earlier commit",
+                 waived_merge([both_rows(head=A_LATER_HEAD)], local=local)),
+                ("it was waived at an earlier commit of the same change, content covered",
+                 waived_merge([both_rows(head=A_LATER_HEAD)], local=local,
+                              project=content_covers)),
+                ("another check is what was waived",
+                 waived_merge([checklist_waived], local=local,
+                              project=done_listing(("checklist_ticked", "human")))),
+                ("the merge half is missing",
+                 waived_merge([record_body(a_check, "x", "a-person", "x", A_HEAD, APPROVED)],
+                              local=local)),
+                ("the check half is missing", waived_merge(recorded, local=local)),
+                ("a later answer put the merge off",
+                 waived_merge([both_rows(), both_rows("later", "later")], local=local)),
+                ("nobody answered", waived_merge([both_rows("unanswered", "unanswered")],
+                                                 local=local)),
+            ):
+                check(f"⛔ {route}: {label}: refused", denied(answered), repr(answered)[:200])
+
+        def by_hand(question: str, verdict: str, **more: bool) -> tuple[str, int, int]:
+            posts: list[list[str]] = []
+
+            def taking(args: list[str], _timeout: int) -> tuple[int, str]:
+                posts.append(args)
+                return 0, ""
+
+            said, code = write_record("an-owner/a-repository#7", question, "x", "a-person", "x",
+                                      A_HEAD, taking, verdict=verdict, **more)
+            return said, code, len(posts)
+
+        for question in (a_check, MERGE_QUESTION, "checklist_ticked"):
+            said, code, posts_made = by_hand(question, WAIVED)
+            check(f"⛔ the plain recorder refuses `{WAIVED}` for `{question}`, naming the offer's",
+                  code == 2 and not posts_made and "merge_offer.py record" in said, said[:200])
+        check("⛔ and refuses it for the merge policy's carrier too",
+              by_hand(MERGE_QUESTION, WAIVED, policy=True)[1:] == (2, 0))
+        said, code = write_offer("an-owner/a-repository#7", WAIVED, APPROVED, "x", "a-person", "x",
+                                 A_HEAD, run=lambda _args, _timeout: (1, "no"))
+        check("one write carries both rows, so a failed one leaves neither",
+              code == 1 and "Nothing was" in said, said[:200])
 
         out.append("")
         out.append("A configured try-it target's run holds the merge with the check (issue 801):")
@@ -10107,9 +10351,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         answered = done_merge(with_target, recorded)
         check("⛔ neither the run nor the check: one refusal names both, the run first",
               denied(answered) and "no try-it run" in reason(answered)
-              and f"--question {a_check}" in reason(answered)
+              and "merge_offer.py compose" in reason(answered)
               and reason(answered).index("no try-it run")
-              < reason(answered).index(f"--question {a_check}"), reason(answered)[:300])
+              < reason(answered).index("merge_offer.py compose"), reason(answered)[:300])
         answered = done_merge(with_target, [a_run(A_LATER_HEAD), done_verified(), *recorded])
         check("a run at an earlier head: refused, naming the head it ran at",
               denied(answered) and f"last try-it run written on it is at {A_LATER_HEAD}"
@@ -10122,7 +10366,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         answered = done_merge(with_target, [done_verified(), a_run(), *recorded])
         check("⛔ the check answered before the run was written: refused, the check put again",
               denied(answered) and "written before the try-it run" in reason(answered)
-              and f"--question {a_check}" in reason(answered), reason(answered)[:300])
+              and "merge_offer.py compose" in reason(answered), reason(answered)[:300])
         check("and the check answered again after the run: allowed",
               done_merge(with_target, [done_verified(), a_run(), done_verified(),
                                        *recorded]) == {})
@@ -10158,29 +10402,49 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("")
         out.append("The merge ask reads the same checks off the change (`done_held`, issue 801):")
         ask_change = "an-owner/a-repository#7"
-        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
-                                         host=_a_host(comments=[a_run(), done_verified()]))
-        check("the run and the check at the head: nothing withdraws the ask",
-              ask_held == [] and ask_unread is None, f"{ask_held} {ask_unread}")
-        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
-                                         host=_a_host(comments=[]))
-        check("⛔ neither recorded: two reasons, the run first, each worded as the ask",
-              ask_unread is None and len(ask_held) == 2 and "no try-it run" in ask_held[0]
-              and f"--question {a_check}" in ask_held[1]
-              and all(one.startswith(ASKS) for one in ask_held), f"{ask_held}")
-        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
+        ask_held, ask_unread, ask_offer = done_held(
+            with_target, ask_change, A_HEAD, host=_a_host(comments=[a_run(), done_verified()]))
+        check("the run and the check at the head: nothing withdraws the ask, and it is no offer",
+              ask_held == [] and ask_unread is None and not ask_offer, f"{ask_held} {ask_unread}")
+        ask_held, ask_unread, ask_offer = done_held(with_target, ask_change, A_HEAD,
+                                                    host=_a_host(comments=[]))
+        check("⛔ neither recorded: the missing run withdraws it, and the check is the offer's",
+              ask_unread is None and len(ask_held) == 1 and "no try-it run" in ask_held[0]
+              and ask_held[0].startswith(ASKS) and ask_offer, f"{ask_held} {ask_offer}")
+        earlier_answer = record_body(a_check, "not yet", "a-person", "x", A_LATER_HEAD, "later")
+        for label, project, comments, withdrawn, as_offer in (
+            ("the run alone: the ask is put as the offer", with_target, [a_run()], 0, True),
+            ("an answer put off before this run: the offer is put again", with_target,
+             [earlier_answer, a_run()], 0, True),
+            ("⛔ a check declined at this head withdraws it", with_target,
+             [a_run(), done_verified("declined")], 1, False),
+            ("a check declined at an earlier head is offered again", with_target,
+             [a_run(), done_verified("declined", A_LATER_HEAD)], 0, True),
+            ("⛔ another person check unanswered withdraws it", both, [], 1, True),
+        ):
+            ask_held, ask_unread, ask_offer = done_held(project, ask_change, A_HEAD,
+                                                        host=_a_host(comments=comments))
+            check(label, ask_unread is None and len(ask_held) == withdrawn
+                  and ask_offer is as_offer, f"{ask_held} {ask_offer}")
+        hosted = done_listing((a_check, "human"), ("merged", "procedure"))
+        hosted.data["merge"] = {"mode": MERGE_MODE_PERSON}
+        ask_held, _, ask_offer = done_held(hosted, ask_change, A_HEAD, host=_a_host(comments=[]))
+        check("under `person_on_host` the check is put alone, by its own record, and never offered",
+              len(ask_held) == 1 and f"--question {a_check}" in ask_held[0] and not ask_offer,
+              f"{ask_held} {ask_offer}")
+        ask_held, ask_unread, _ = done_held(with_target, ask_change, A_HEAD,
                                          host=_a_host(comments=[a_run(), done_verified()],
                                                       head=A_LATER_HEAD))
         check("⛔ a head moved since the ask was prepared withdraws it, naming both heads",
               ask_unread is None
               and any(A_LATER_HEAD in one and A_HEAD in one for one in ask_held), f"{ask_held}")
-        ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD, host=_a_host(code=1))
+        ask_held, ask_unread, _ = done_held(with_target, ask_change, A_HEAD, host=_a_host(code=1))
         check("⛔ a host that does not answer is unread, never an empty list",
               ask_held == [] and bool(ask_unread), f"{ask_held} {ask_unread}")
-        ask_held, ask_unread = done_held(with_target, "not-an-address", A_HEAD, host=_a_host())
+        ask_held, ask_unread, _ = done_held(with_target, "not-an-address", A_HEAD, host=_a_host())
         check("an address that is not a change's is unread, naming the form",
               ask_held == [] and "<owner>/<repo>#<number>" in str(ask_unread), f"{ask_unread}")
-        ask_held, ask_unread = done_held(_a_config([]), ask_change, A_HEAD, host=_a_host())
+        ask_held, ask_unread, _ = done_held(_a_config([]), ask_change, A_HEAD, host=_a_host())
         check("a project with no person check withdraws nothing",
               ask_held == [] and ask_unread is None, f"{ask_held} {ask_unread}")
 
@@ -10314,7 +10578,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               not any(args[:2] == ["run", "list"] for args in asked_gate), f"{asked_gate}")
         for shape, withdrawn in (("queued", True), ("green", False), ("red", True),
                                  ("stale", True)):
-            gate_ask, gate_unread_reason = done_held(
+            gate_ask, gate_unread_reason, _ = done_held(
                 gated, ask_change, A_HEAD,
                 host=_a_host(comments=[], gate=shapes[shape], edited=edit_at))
             check(f"the merge ask reads the same gate ({shape}): "
@@ -10396,6 +10660,16 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             check(f"so does {prose[:40]!r}", bool(bundled_asks(prose)))
         for prose in (
+            "Offer `merge_now` beside `human_verification` in one question, so one answer covers "
+            "both.",
+            "Put the merge ask and `checklist_ticked` in one question whose options tell a check "
+            "that was made from one that was not.",
+        ):
+            check(f"⛔ and so does the offer's shape without its options, or for another check: "
+                  f"{prose[:40]!r}", bool(bundled_asks(prose)))
+        for prose in (
+            "The merge ask and `human_verification` go in one question, whose options tell a check "
+            "that was made from one that was not.",
             "The merge ask is put only once every such check is recorded as passing, and "
             "never in the same question group as `human_verification`.",
             "Put `human_verification` on its own, then the merge ask.",
@@ -12680,6 +12954,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           APPROVED in verdicts(surface), f"the surface states {verdicts(surface)}")
     check("and the verdicts that refuse one are the surface's too",
           {"declined", "later", "unanswered"} <= set(verdicts(surface)))
+    check("and the one the person's waiver is recorded under",
+          WAIVED in verdicts(surface), f"the surface states {verdicts(surface)}")
+    check("⛔ which reddens once the surface stops listing it",
+          WAIVED not in verdicts(surface.replace(f" | {WAIVED}", "", 1)))
+    offer_rule = offer_rule_stated(surface)
+    check("the surface states the one question a check and the merge may share, once and in the "
+          "subsection this guard cites", offer_rule == "", offer_rule)
+    for label, planted in (
+        ("reworded out of it", surface.replace("only where its options tell a check", "where")),
+        ("stated a second time", surface + "\n\nThe merge and such a check are put in one "
+         "question only where its options tell a check that was\nmade from one that was not.\n"),
+    ):
+        check(f"⛔ and that reddens with the rule {label}", bool(offer_rule_stated(planted)))
     check("and reddens when the surface stops stating it",
           APPROVED not in verdicts(
               surface.replace(f"verdict: {APPROVED} |", "verdict: something_else |")))
@@ -12829,6 +13116,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     if open_change.self_test() != 0:
         failures.append("open_change.py's own self-test")
     print()
+    # ⛔ And the offer whose answer is two of the records this guard reads.
+    import merge_offer  # noqa: PLC0415 -- loaded for its suite, and on a waiver
+
+    print("The merge offer and its recorder (merge_offer.py):")
+    if merge_offer.self_test() != 0:
+        failures.append("merge_offer.py's own self-test")
+    print()
     if failures:
         print(f"FAILED: {len(failures)} — " + "; ".join(failures))
         return 1
@@ -12946,6 +13240,13 @@ def main(argv: list[str]) -> int:
         return hook(sys.stdin, release_answer)
     if args.arm == "record":
         stamp = args.at or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        if args.question == TRY_IT_CHECK and args.verdict == APPROVED:
+            import merge_offer  # noqa: PLC0415 -- read for this one answer alone
+
+            refused = merge_offer.approval_contradicted(merge_offer.session_records(), args.change)
+            if refused:
+                print(f"Refused: {refused} ⛔ Nothing was written.")
+                return 2
         report, status = write_record(args.change, args.question, args.given, args.by, stamp,
                                       args.head, verdict=args.verdict)
         print(report)

@@ -50,7 +50,9 @@ not open or is a draft, a host the carrier does not read. Each falls back to the
 
 A `done:` check a person answers, or a gate whose verdict is local, is not answered by the host, so a
 project carrying either is asked about every merge: the policy stands in for the person only where
-everything it reads is a record somebody other than this route wrote.
+everything it reads is a record somebody other than this route wrote. The policy never writes a
+waiver of such a check, which is
+[a person's act alone](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 
 ### The critic is not the implementing session
 

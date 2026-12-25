@@ -9,7 +9,8 @@ states the rule for both. ⛔ No merge call is made on either.
 
 **Under `merge.mode: person_on_host`**, step 8's six establishments are made exactly as they are
 under `ask`. The policy is not run, the merge question is not asked, and nothing is recorded. The
-guard refuses every merge here, and its refusal is the setting working. ⛔ No guard stands at a
+guard refuses every merge here, and its refusal is the setting working. No merge offer is composed:
+`human_verification` is put alone in step 7, and nothing waives it here. ⛔ No guard stands at a
 merge made on the host, so where the change edits a rules file `rules_files.py check`, as
 [`open-the-change.md`](open-the-change.md) runs it, is run again before the change is named as
 waiting, and its exit 1 or 2 is a stop.
