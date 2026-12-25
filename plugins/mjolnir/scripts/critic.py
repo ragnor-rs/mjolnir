@@ -477,11 +477,7 @@ def tally(document: reader.Block, root: str) -> reader.Block:
             "unreproduced": unreproduced, "stale": stale}
 
 
-# --- what the kept readings found, as numbers -------------------------------
-
-
 def moment(text: str) -> datetime.datetime:
-    """A time carrying its zone; ⛔ one without it is refused, never read as this machine's."""
     try:
         at = datetime.datetime.fromisoformat(text)
     except ValueError as error:
@@ -492,14 +488,6 @@ def moment(text: str) -> datetime.datetime:
 
 
 def _counts(documents: list[reader.Block]) -> reader.Block:
-    """One tree's diff readings, oldest first, counted.
-
-    `reproduced_first` is the reproduced findings of the first reading at each head, so a head two
-    critics read is comparable with a head one read. ⛔ A finding whose probe never ran is
-    `not_run`, never one that failed to reproduce. So is one that did not reproduce at a head other
-    than the one the critic read, counted under `ran_elsewhere`: a probe run again after the fix
-    replaces the run that showed the defect. `reproduced` is then a lower bound, by that many.
-    """
     first: dict[str, reader.Block] = {}
     for document in documents:
         first.setdefault(reader.as_text(document.get("head")), document)
@@ -518,18 +506,11 @@ def _counts(documents: list[reader.Block]) -> reader.Block:
 
 
 def _when_read(reading: tuple[str, str, reader.Block]) -> tuple[str, str]:
-    """A reading's place among its tree's: when it was handed back, then its agent."""
     at, agent, _document = reading
     return at, agent
 
 
 def figures(directory: str, since: datetime.datetime, until: datetime.datetime) -> reader.Block:
-    """The diff readings kept from `since` up to `until`, counted by the tree each was read in.
-
-    A tree is one item's, so `heads` is how many states of a change were read until its review
-    ended. The runs are read as they were taken, whatever head the tree stands at now, which is
-    what `tally` refuses to do for a verdict. ⛔ No finding's text is printed.
-    """
     import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
 
     held: dict[str, list[tuple[str, str, reader.Block]]] = {}
@@ -690,7 +671,6 @@ def _write(path: str, value: reader.Value) -> None:
 
 
 def _figure_cases(where: str) -> int:
-    """The counts over kept reports, against values worked out by hand."""
     import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
 
     failures = 0
@@ -702,7 +682,6 @@ def _figure_cases(where: str) -> int:
 
     def keep(agent: str, tree: str, minute: int, head: str, *statuses: int | None,
              use: str = "diff", day: str = "10", ran_at: str = "") -> str:
-        """One report whose findings each expect a non-zero exit; None is a probe never run."""
         found: list[reader.Value] = []
         for index, status in enumerate(statuses, start=1):
             finding: reader.Block = {"id": f"f{index}", "claim": "zq-claim", "where": "a.txt",
@@ -726,10 +705,6 @@ def _figure_cases(where: str) -> int:
     print("what the kept readings found")
     directory = os.path.join(where, "kept", handback.SUBDIR, "repo")
     since, until = moment("2026-01-10T00:00:00Z"), moment("2026-01-11T00:00:00Z")
-    # Tree one: two critics at head a, reproducing 2 of 3 (one never run) and 1 of 1, then one at
-    # head b finding nothing. Tree two: one reading, 0 of 1 reproduced. Tree three: one reading at
-    # head d whose two probes were run again at head e, one still showing the defect. The names
-    # sort against the times, so a reading ordered by its agent takes the wrong one as the first.
     keep("agent-1", "1-one", 5, "a", 1)
     keep("agent-9", "1-one", 1, "a", 1, 1, None)
     keep("agent-5", "1-one", 9, "b")

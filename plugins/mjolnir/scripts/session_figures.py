@@ -97,7 +97,6 @@ TORN = "a line of it does not parse"
 NO_ID = "a request in it carries no identifier"
 NO_TIME = "a request in it carries no time"
 NO_COUNT = "a request in it carries a usage that is no token count"
-# Why a subagent's transcript that reads is in no figure. It is no reason of a session's own.
 NO_SESSION = "the transcript of its session was not read"
 REASONS = (UNOPENED, NOT_TEXT, TORN, NO_ID, NO_TIME, NO_COUNT)
 
@@ -150,8 +149,6 @@ MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAM
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 OTHER = "other"
 UNREAD = "unread"
-# The agents the harness itself ships, by the type it writes; the toolkit's own are read off its
-# definitions. ⛔ Any other type is a name somebody chose, and is counted under `other`.
 HARNESS_AGENTS = frozenset(("claude", "claude-code-guide", "Explore", "fork", "general-purpose",
                             "Plan", "statusline-setup", "workflow-subagent"))
 PLUGIN = "mjolnir:"
@@ -213,7 +210,6 @@ class Transcript:
     alone: list[str] = field(default_factory=list)
     role_runs: list[str] = field(default_factory=list)
     versions: set[str] = field(default_factory=set)
-    # The type of the subagent whose transcript it is, and None for a session's own.
     agent: str | None = None
 
 
@@ -407,8 +403,6 @@ def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str])
 
 
 def agent_type(path: Path) -> str:
-    """The type of the subagent whose transcript is at `path`, from the file the harness wrote
-    beside it: a name this toolkit or the harness ships, `other`, or `unread`."""
     try:
         loaded: object = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
@@ -422,11 +416,6 @@ def agent_type(path: Path) -> str:
 
 def read_one(path: Path, until: datetime, agent: str | None = None) -> Transcript:
     """One transcript up to the first record stamped at or after `until`.
-
-    `agent` names the subagent the transcript is of. Every record of such a file is marked as a
-    side chain, which in a session's own transcript marks what is not the session's request, so
-    the mark is passed over there and read here. ⛔ Without it the file would read as holding no
-    request and nothing would say so. Only its requests are read.
 
     ⛔ The reading stops there and before any later line is parsed, so what a live session appends
     after `until` changes no figure. After a line that makes the transcript unread, only its
@@ -589,15 +578,12 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             each = read_one(path, until, agent_type(path))
             each.session = one.session
             if one.unread and each.requests:
-                # ⛔ Whether the session began in the range is unread with it.
                 each.unread = NO_SESSION
             if each.unread:
                 chosen.subagents_unread.append(each)
             elif each.requests:
                 agents.append(each)
     for each in sorted(agents, key=_opening):
-        # A fork's transcript opens on its session's requests, and a copy's agents are the
-        # original's: a request counted anywhere before is not the subagent's to count again.
         each.requests = [request for request in each.requests if request.id not in counted]
         counted.update(request.id for request in each.requests)
         if each.requests:
@@ -667,8 +653,6 @@ def _hand_reads(read: Sequence[Transcript]) -> reader.Block:
 
 
 def _by_agent(chosen: Selection) -> reader.Block:
-    """What the subagents spent, by type and model; `transcripts` counts one that ran on two
-    models in each row and once in the total."""
     table: dict[tuple[str, str], list[tuple[Transcript, Request]]] = {}
     for one in chosen.subagents:
         for request in one.requests:
@@ -1250,8 +1234,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
 def _spawn(session: Path, stem: str, agent: str | None, *records: reader.Block | str,
            under: str = "") -> Path:
-    """One subagent's transcript as the harness keeps it: beside its session, every record marked
-    as a side chain, its type in a file of its own."""
     directory = session.with_suffix("") / "subagents" / under
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / f"agent-{stem}.jsonl"
@@ -1266,7 +1248,6 @@ def _spawn(session: Path, stem: str, agent: str | None, *records: reader.Block |
 
 
 def _subagent_cases() -> int:
-    """What the subagents of a range spent, against values worked out by hand."""
     failures = 0
 
     def check(label: str, held: bool, why: str = "") -> None:
@@ -1285,8 +1266,6 @@ def _subagent_cases() -> int:
     store = _Store(Path(tempfile.mkdtemp()))
     session = store.write(_named(1), *_session_a())
     alone = _printed(_ran(store.command())[1])
-    # The critic: 50 and 70 on opus at medium. The planner: p1 written as two records, 30, then
-    # 40 on sonnet, both at high. The workflow's own agent: 5, with no effort on its record.
     _spawn(session, "c", "mjolnir:critic", at("medium", _asked("q1", 50, 1)),
            at("medium", _asked("q2", 70, 2)))
     _spawn(session, "p", "mjolnir:planner", at("high", _asked("p1", 30, 3)),
