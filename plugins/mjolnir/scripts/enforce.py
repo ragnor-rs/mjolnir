@@ -1283,7 +1283,10 @@ def _launches(held: Held, entry: Block, session: str, command: str,
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
     beside = any(alike(lease) and not lease.get("background") for _path, lease in held)
-    which = next((number for number, (path, _lease) in enumerate(waiting)
+    # ⚠️ One already read as unidentified takes no process any more: its own may still be
+    # among those seen, so it is expected, and it is no launch a later one stands behind.
+    which = next((number for number, path in enumerate(
+        path for path, lease in waiting if not lease.get("unidentified"))
                   if mine and path == mine[0][0]), 0)
     return mine, 1 if beside else max(1, len(waiting)), which
 
@@ -1740,7 +1743,9 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         return None, True, standing, cap
 
     store.mkdir(parents=True, exist_ok=True)
-    ticket = _read_lease(_ticket_path(entry, store, session)) if queued else None
+    # ⛔ Out of the live line alone: a turn that has lapsed is not one to go back to.
+    ticket = next((one for path, one in _tickets(entry, store, now)
+                   if path == _ticket_path(entry, store, session)), None) if queued else None
     arrived = (handed[1] if handed is not None else ticket or {}).get("arrived")
     try:
         path = _write_lease(entry, store, key, session, command, background, now, call, agent,
@@ -6785,7 +6790,9 @@ def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within:
                     _ticket_path(entry, where, session).unlink(missing_ok=True)
                 return (f"{name}: this tree already holds a place after "
                         f"{int(moment - started)}s, so the call is made in it."), 0
-            waiting = _handed_to(entry, leases, session) if queued else None
+            # Under `subject: tree` a place is handed to a tree, which the check above reads:
+            # one handed to another tree of this session is not this one's.
+            waiting = _handed_to(entry, leases, session) if queued and key is None else None
             if waiting is not None:
                 # ⛔ Out of line for the same reason: another wait of this session ended
                 # holding its place, and a session is handed one at a time.
@@ -8189,8 +8196,8 @@ class _Counted:
         release_answer({**payload, **({"tool_use_id": use} if use else {})},
                        config=self.config, now=self.clock.at, store=self.store)
 
-    def waits(self, session: str = "one") -> int:
-        return wait_for(self.config, 1, session=session, cwd=self.root, store=self.store,
+    def waits(self, session: str = "one", where: str = "") -> int:
+        return wait_for(self.config, 1, session=session, cwd=where or self.root, store=self.store,
                         probe=self._probe, clock=self.clock.now, rest=self.clock.rest)[1]
 
     def entry(self) -> Block:
@@ -8356,6 +8363,25 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said("a call another resource refuses gives back the place a wait held, and is in line "
              "where it stood", not one.call("a") and not one.places() and one.line() == ["one"],
              repr([one.places(), one.line()]))
+        one = held(ttl=600, beside=[full], **lined)
+        at = _place(one.entry(), one.store) or one.store
+        for use in ("h", "i"):
+            take(one.entry(), at, use, "holder", "a-command", False, 0, one.clock.at)
+        one.waits()
+        one.waits("two")
+        one.clock.at += 20
+        one.waits("two")
+        one.clock.at += 15
+        release(at, "holder", "session", "", one.clock.at)
+        take(full, one.store, "a-key", "holder", "a-command", False, 0, one.clock.at)
+        said("and one whose turn had lapsed is given none back",
+             not one.call("a") and not one.places() and one.line() == ["two"],
+             repr([one.places(), one.line()]))
+        one = held(subject="tree", **lined)
+        trees = [str(fresh(f"identical-{run}-{tree}")) for tree in ("tree-a", "tree-b")]
+        waits = [one.waits(where=tree) for tree in trees]
+        said("waits of one session from two trees are each handed a place",
+             waits == [0, 0] and len(one.places()) == 2, repr([waits, one.places()]))
 
         # The second attempt after a call refused before it ran
         attempts: tuple[tuple[str, bool, str, bool], ...] = (
@@ -8427,6 +8453,18 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
             said(f"two identical launches record a process each, with {words} at the first "
                  "reading", len(set(named)) == 2 and len(one.places()) == 1 and not missed,
                  repr([missed, named]))
+        one = held(background_end="process")
+        one.call("a", background=True)
+        missed = record_process([one.entry()], one.store, "one", root, command, one.clock.at,
+                                line, 10, same, call="a")
+        one.clock.at += 1
+        one.call("b", background=True)
+        missed += record_process([one.entry()], one.store, "one", root, command, one.clock.at,
+                                 {**line, 11: (9, "t", command)}, 10, same, call="b")
+        said("a launch whose process was never seen keeps no later one from its own",
+             len(missed) == 1 and [lease.get("call") for _path, lease in one.places()
+                                   if lease.get("processes")] == ["b"],
+             repr([missed, one.places()]))
         one = held(background_end="process")
         one.call("a")
         one.call("b", background=True)

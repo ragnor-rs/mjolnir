@@ -2744,8 +2744,9 @@ can silently disable.
   process no other has. Where more match than there are launches, or a foreground run of the same
   command is beside them, none is guessed at and the place counts to its `ttl`, reported.
 - **A call refused before it ran whose answer the transcript does not show.** Its place counts until
-  the turn ends, so the same command tried again within the turn may be refused over it. A call of a
-  subagent is one: the transcript a hook is handed is the session's own, and holds no answer to it.
+  the turn ends, or the subagent that made it does, and a backgrounded one to its `ttl`, so the same
+  command tried again before then may be refused over it. Every call of a subagent is one: the
+  transcript a hook is handed is the session's own, and holds no answer to it.
 - **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
   clones of one project, or two projects, each admit their own full number until every one of them
   states the same `shared_as`. A name one of them spells differently counts apart in silence:

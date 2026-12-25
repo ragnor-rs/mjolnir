@@ -864,12 +864,13 @@ names, and keeps it as long as it reads the resource within `wait_holds_for` sec
 outlives the wait itself, so a wait run again after its call's own time limit waits from where it
 stood rather than from the back. A place coming free goes to the first in line. The wait ends
 holding it, and the session's next claiming call takes that place rather than a second; with no such
-call within `wait_holds_for`, it is given back. A session is handed one place at a time, so another
-wait of it ends saying that the place is held, and of several calls it then starts together one
-takes that place and the rest are judged by the cap. A call that another resource refuses gives the
-place back, and its session is in line where it stood. Everyone in line ahead of a call counts
-against the cap, so a call that never waited is refused while a waiter is owed the place. A refused
-call that never waits takes no place in line.
+call within `wait_holds_for`, it is given back. A session is handed one place at a time, or under
+`subject: tree` one for each of its trees, so another wait of it ends saying that the place is held,
+and of several calls it then starts together one takes that place and the rest are judged by the
+cap. A call that another resource refuses gives the place back, and its session is in line where it
+stood, unless its turn had lapsed. Everyone in line ahead of a call counts against the cap, so a
+call that never waited is refused while a waiter is owed the place. A refused call that never waits
+takes no place in line.
 
 Under `room` the first in line alone is asked about, and a call with anyone ahead of it is refused
 even where the cap has places, the room being owed to the first. A place a wait hands over keeps the
