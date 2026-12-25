@@ -10734,14 +10734,12 @@ TYPE_CHECK_CHECKER = "checker"
 TYPE_CHECK_DONE = "type_check"
 TYPE_CHECK_BASELINE = f"{TYPE_CHECK_KEY}.baseline"
 
-# § 60's facet: the figures a change is held to, and the `done:` check reading them.
 PERFORMANCE_KEY = "performance"
 PERFORMANCE_TARGETS = f"{PERFORMANCE_KEY}.targets"
 PERFORMANCE_DONE = "performance"
 PERFORMANCE_REPORT = "report"
 PERFORMANCE_BLOCK = "block"
 PERFORMANCE_MINUTES = 10
-# The stated absence: the facet is written, and holds a change to no figure.
 PERFORMANCE_NONE = "none"
 
 # The directory the installer copies the toolkit's own gate scripts into, in an
@@ -11166,10 +11164,6 @@ def _validate_type_check(data: Block) -> None:
 
 
 def _validate_performance(data: Block, facts: Facts) -> None:
-    """§ 60's targets, each held to its shape, and the facet and its `done:` check together.
-
-    What turns on which repository a target is in is `_performance_root_facet`'s.
-    """
     facet = _get(data, PERFORMANCE_KEY)
     if facet is not None:
         if not isinstance(facet, dict):
@@ -11214,7 +11208,6 @@ def _validate_performance(data: Block, facts: Facts) -> None:
 
 
 def _validate_performance_target(data: Block, facts: Facts, where: str, entry: Value) -> None:
-    """One § 60 target: its keys, its limits, and what it is measured against."""
     if not isinstance(entry, dict):
         raise ConfigError(where, "must be a mapping stating one target (§ 60).")
     prefix = f"{PERFORMANCE_TARGETS}."
@@ -11308,10 +11301,6 @@ def _validate_performance_target(data: Block, facts: Facts, where: str, entry: V
 
 
 def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
-    """§ 60's `code_root`, and the host runs a target is held to, read in that root alone.
-
-    Project-level for `_deploy_root_facet`'s reason: no view sees how many roots there are.
-    """
     named = ", ".join(repr(key) for key in roots)
     for index, entry in enumerate(as_blocks(_get(data, PERFORMANCE_TARGETS))):
         where = f"{PERFORMANCE_TARGETS}[{index}]"
@@ -18540,7 +18529,6 @@ def _resolve(
     # reference it resolves is against the one root an entry names rather than
     # against the union the facet before it reads § 17's list through.
     _deploy_root_facet(data, roots)
-    # § 60's reference into those roots, for the same reason.
     _performance_root_facet(data, roots)
     # § 4.8, beside it and for the mirror of its reason: the rules turn on which
     # of the facet's two forms is written, whose keys sit one level deeper than
@@ -28505,7 +28493,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
              else entry
              for entry in as_list(data.get("done"))
          ])),
-        # § 60. Each plant breaks one thing about a target `_performance_suite` proves loads.
         ("performance targets that are an empty list", PERFORMANCE_TARGETS,
          _with_performance(targets=[])),
         ("a performance facet that is no block", PERFORMANCE_KEY,
@@ -33679,7 +33666,6 @@ def _calling(data: Block, command: str) -> Block:
 
 
 def _a_performance_target(**overrides: Value | _Absent) -> Block:
-    """A § 60 target that loads, to break one key of at a time."""
     target: dict[str, Value | _Absent] = {
         "name": "start-up time", "command": "make measure", "figure": "startup_ms", "max": 200,
     }
@@ -33692,8 +33678,6 @@ def _with_performance(
     answered_by: str = "procedure", deploy: Block | None = None, mirrored: bool = False,
     **overrides: Value | _Absent,
 ) -> Mutation:
-    """A § 60 facet and its `done:` check, written into an example with one thing changed."""
-
     def mutate(data: Block) -> Block:
         if not isinstance(targets, _Absent):
             listed = [_a_performance_target(**overrides)] if targets is None else targets
@@ -33715,7 +33699,6 @@ def _with_performance(
 
 
 def _performance_suite(check: Callable[[str, bool, str], None]) -> None:
-    """§ 60 from the green side: each form a target may take loads."""
     print("\n§ 60, the figures a project holds a change to:")
     workflow = next(as_text(one.get("workflow")) for one in as_blocks(
         _get(_a_valid_example(), "host.checks")))

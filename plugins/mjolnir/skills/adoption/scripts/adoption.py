@@ -741,7 +741,6 @@ def window_threshold(loaded: config.Config) -> str:
 
 
 def performance_targets(loaded: config.Config) -> str:
-    """How many figures a target's configuration holds a change to (§ 60), never a verdict."""
     stated = config.as_blocks(config.as_block(loaded.get(config.PERFORMANCE_KEY)).get("targets"))
     if not stated:
         return (f"none stated (`{config.PERFORMANCE_TARGETS}`), so no change is held to a figure "
@@ -1680,7 +1679,6 @@ def self_test() -> int:
         check("and it is not reported for a missing always-loaded ceiling, which it states",
               ALWAYS_LOADED_CEILING not in text)
 
-        # § 60: how many targets are stated, or that none is, and neither moves the verdict.
         check("a project stating no performance target is told so, and stays READY",
               f"performance               none stated (`{config.PERFORMANCE_TARGETS}`)" in text)
         targeted = os.path.join(stage, "a-performance-target")

@@ -115,7 +115,7 @@ keys behind it.
 - **The performance question is under `report`**, with any measuring script this tree already has, by
   [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
   Put it once. ⛔ The limit is the person's number, never this role's suggestion. Targets go in the
-  answers as `performance.targets`, and a no writes nothing.
+  answers as `performance.targets`, and a no leaves the proposed `targets: none`.
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger

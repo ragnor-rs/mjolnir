@@ -129,9 +129,9 @@ offered to the person whatever its own `done` list still states, and so is every
 ### What setup and the adoption check say about it
 
 Setup looks for a measuring command the project already has and proposes it with no limit. The
-person gives the number or declines, and a declined question writes nothing. A limit is never
-copied from another project. The adoption check says how many targets are stated, or that none is,
-and holds no adoption on it.
+person gives the number or declines, and a declined question is written as `targets: none`. A limit
+is never copied from another project. The adoption check says how many targets are stated, or that
+none is, and holds no adoption on it.
 
 ### The performance carrier, and what it holds
 

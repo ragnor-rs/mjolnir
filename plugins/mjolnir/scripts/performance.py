@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """Measure the figures a project holds a change to, and say whether one holds the merge.
 
-The rule is `plugins/mjolnir/config/schema.md § 60`, which states it. It is not
-restated here. The command and the limit are the project's: this module runs the
-one, holds its figure to the other, and knows neither.
-
 Usage:
     performance.py decide  --root DIR --base REF
                             which targets the change concerns, which spend, and what
@@ -50,8 +46,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import config as reader  # noqa: E402 -- the one reader of the surface
-import figures  # noqa: E402 -- § 33's figure line and its bounds, never a second
+import config as reader  # noqa: E402
+import figures  # noqa: E402
 
 CITATION = "§ 60"
 SUBDIR = "performance"
@@ -74,18 +70,14 @@ MISSED_BEFORE = "missed before the change too"
 UNREAD = "unread"
 NOT_TAKEN = "not yet taken"
 
-# What the host's client puts before a line of a job's log: the job, the step and a
-# time. The byte-order mark opens a step's first line.
 LOG_PREFIX = re.compile(r"^[^\t]*\t[^\t]*\t\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 
 
 class PerformanceError(Exception):
-    """A reading this module could not take, so nothing is said about any target."""
+    pass
 
 
 class Unread(Exception):
-    """One run that gave no figure: why, for the change, and the detail, for the session."""
-
     def __init__(self, why: str, detail: str = "") -> None:
         super().__init__(why)
         self.why = why
@@ -95,7 +87,6 @@ class Unread(Exception):
 HostRead = Callable[[str, list[str], "str | None"], reader.Block]
 
 
-# --- the change ---------------------------------------------------------------
 
 
 def _git(root: str, *args: str) -> str:
@@ -110,8 +101,6 @@ def _git(root: str, *args: str) -> str:
 
 @dataclass(frozen=True)
 class Change:
-    """The change a target is read against: its head, where it started and what it touches."""
-
     root: str
     head: str
     base: str
@@ -119,11 +108,7 @@ class Change:
 
 
 def one_tree(skills_root: str, change: Change) -> None:
-    """Refuse a configuration read from another checkout of the change's own repository.
-
-    Its targets would be that checkout's, and what the change loosens would go unnamed.
-    """
-    import ledger  # noqa: PLC0415 -- the guard imports this module on every shell call
+    import ledger  # noqa: PLC0415
 
     try:
         same = ledger.repository_key(skills_root) == ledger.repository_key(change.root)
@@ -141,22 +126,18 @@ def one_tree(skills_root: str, change: Change) -> None:
 
 
 def change_at(root: str, base: str) -> Change:
-    """The change checked out at `root`, against the ref it merges into."""
     head = _git(root, "rev-parse", "HEAD").strip()
     start = _git(root, "merge-base", base, "HEAD").strip()
-    # ⛔ Without rename detection, so a file moved out of a target's paths is still named.
     listed = _git(root, "diff", "--name-only", "--no-renames", "--relative", "-z", start, head)
     return Change(os.path.abspath(root), head, start,
                   tuple(one for one in listed.split("\0") if one))
 
 
 def targets(data: reader.Block) -> list[reader.Block]:
-    """The targets a configuration states, in its order."""
     return reader.as_blocks(reader.as_block(data.get(reader.PERFORMANCE_KEY)).get("targets"))
 
 
 def holds_the_merge(done: reader.Value) -> bool:
-    """Whether a `done:` list carries the check before `merged`."""
     for entry in reader.as_blocks(done):
         if entry.get("check") == MERGED:
             return False
@@ -166,12 +147,7 @@ def holds_the_merge(done: reader.Value) -> bool:
 
 
 def _base_data(resolved: reader.Config, change: Change) -> reader.Block:
-    """The configuration at the commit the change started from, empty where there was none.
-
-    A configuration in another repository than the change is one the change cannot
-    alter, so it answers for both sides.
-    """
-    import ledger  # noqa: PLC0415 -- the guard imports this module on every shell call
+    import ledger  # noqa: PLC0415
 
     where = os.path.abspath(resolved.skills_root)
     try:
@@ -191,7 +167,6 @@ def _base_data(resolved: reader.Config, change: Change) -> reader.Block:
             f"{error}; what the change loosens is unread ({CITATION}).") from None
 
 
-# --- what a change loosens ------------------------------------------------------
 
 
 def _limit(target: reader.Block, key: str) -> float | None:
@@ -200,12 +175,10 @@ def _limit(target: reader.Block, key: str) -> float | None:
 
 
 def _shown(value: float) -> str:
-    """A number whole, never rounded: a limit and a figure are read against each other."""
     return str(int(value)) if value == int(value) else repr(value)
 
 
 def loosened(before: reader.Block, after: reader.Block) -> list[str]:
-    """Every way the configuration `after` holds a change to less than `before` did."""
     lines: list[str] = []
     now = {reader.as_text(one.get("name")): one for one in targets(after)}
     for old in targets(before):
@@ -246,13 +219,11 @@ def _blocks(target: reader.Block) -> bool:
     return target.get("on_miss") == reader.PERFORMANCE_BLOCK
 
 
-# --- which targets the change concerns -------------------------------------------
 
 
 def unconcerned(resolved: reader.Config, target: reader.Block, change: Change) -> str:
-    """Why a target is not this change's business; empty where it is."""
-    import ledger  # noqa: PLC0415 -- as above
-    import merge_policy  # noqa: PLC0415 -- the one glob matcher
+    import ledger  # noqa: PLC0415
+    import merge_policy  # noqa: PLC0415
 
     named = target.get("code_root")
     if isinstance(named, str):
@@ -267,8 +238,7 @@ def unconcerned(resolved: reader.Config, target: reader.Block, change: Change) -
 
 
 def spends(resolved: reader.Config, target: reader.Block) -> list[str]:
-    """What the project states a target's command costs, empty where it spends nothing."""
-    import spend  # noqa: PLC0415 -- as above
+    import spend  # noqa: PLC0415
 
     if target.get("workflow") is not None:
         return []
@@ -277,21 +247,14 @@ def spends(resolved: reader.Config, target: reader.Block) -> list[str]:
     return [reader.as_text(one["entry"].get("reason")) for one in found]
 
 
-# --- one run ---------------------------------------------------------------------
 
 
 def _end(group: int) -> None:
-    """End what a command started and left; a group already gone, or only a zombie, is ended."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(group, signal.SIGKILL)
 
 
 def run_command(command: str, cwd: str, seconds: float) -> str:
-    """What the command printed on standard output, or `Unread` with why there is no figure.
-
-    ⛔ A session of its own, ended whole: a time limit that stopped the shell alone
-    would leave what it started running under the next measurement.
-    """
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         try:
             process = subprocess.Popen(command, shell=True, cwd=cwd, stdin=subprocess.DEVNULL,
@@ -318,7 +281,6 @@ def run_command(command: str, cwd: str, seconds: float) -> str:
 
 
 def figure_in(printed: str, name: str) -> float:
-    """The named figure off a command's output, in § 33's form."""
     try:
         found = figures.parse(printed)
     except figures.Unreadable as error:
@@ -330,11 +292,10 @@ def figure_in(printed: str, name: str) -> float:
 
 
 def figure_in_log(text: str, name: str) -> float:
-    """The named figure off a host log: the one line that is exactly the figure's."""
     found: list[str] = []
     for line in text.splitlines():
         match = reader.FIGURE_LINE.fullmatch(LOG_PREFIX.sub("", line).strip())
-        if match is not None and match.group(1) == name:
+        if match is not None and str(match.group(1)) == name:
             found.append(match.group(0))
     if len(found) != 1:
         raise Unread(f"the run's log prints `{name}` {len(found)} times, and once is a figure")
@@ -347,8 +308,7 @@ def _seconds(target: reader.Block) -> float:
 
 
 def _refuse_live(resolved: reader.Config, target: reader.Block, command: str) -> None:
-    """Refuse a run that would reach a live environment, before anything is sent."""
-    import qa  # noqa: PLC0415 -- as above
+    import qa  # noqa: PLC0415
 
     against = target.get("against")
     if against is not None:
@@ -369,15 +329,12 @@ def _dirt(root: str) -> str:
 
 @dataclass
 class Copies:
-    """The running copies one pass starts, each once, and what it could not stop."""
-
     resolved: reader.Config
     started: dict[str, list[reader.Block]]
     left: list[str]
 
     def services(self, tree: str, commit: str) -> list[reader.Block]:
-        """The addresses the copy of `commit` answers on, started from `tree` where it is not up."""
-        import try_it  # noqa: PLC0415 -- as above
+        import try_it  # noqa: PLC0415
 
         if tree not in self.started:
             try:
@@ -392,7 +349,7 @@ class Copies:
 
 
 def _placed(command: str, services: list[reader.Block]) -> str:
-    import try_it  # noqa: PLC0415 -- as above
+    import try_it  # noqa: PLC0415
 
     placed = try_it.placed(command, services)
     if reader.TRY_IT_ADDRESS_PLACEHOLDER.search(placed):
@@ -401,8 +358,7 @@ def _placed(command: str, services: list[reader.Block]) -> str:
 
 
 def _served(resolved: reader.Config, name: str, head: str) -> None:
-    """Hold an environment measured where it runs to serving exactly the change's head."""
-    import verify  # noqa: PLC0415 -- as above
+    import verify  # noqa: PLC0415
 
     try:
         served = verify.served_commit(resolved, name)
@@ -417,7 +373,6 @@ def _served(resolved: reader.Config, name: str, head: str) -> None:
 
 def head_run(resolved: reader.Config, target: reader.Block, change: Change,
              copies: Copies) -> float:
-    """The target's figure at the change's head, or `Unread`."""
     command, against = reader.as_text(target.get("command")), target.get("against")
     _refuse_live(resolved, target, command)
     dirt = _dirt(change.root)
@@ -431,18 +386,12 @@ def head_run(resolved: reader.Config, target: reader.Block, change: Change,
         _served(resolved, against, change.head)
     printed = run_command(command, change.root, _seconds(target))
     if isinstance(against, str) and deployed:
-        # ⛔ Read again: another commit put there during the run is what was measured.
         _served(resolved, against, change.head)
     return figure_in(printed, reader.as_text(target.get("figure")))
 
 
 @contextlib.contextmanager
 def _base_tree(change: Change, copies: Copies) -> Iterator[str]:
-    """A throwaway checkout of the starting commit, removed however the run ends.
-
-    ⛔ One a copy could not be stopped in is kept and named: removing it would leave
-    the copy running with nothing to say which tree it was started from.
-    """
     where = os.path.realpath(tempfile.mkdtemp(prefix="mjolnir-performance-"))
     tree = os.path.join(where, "base")
     try:
@@ -462,7 +411,6 @@ def _base_tree(change: Change, copies: Copies) -> Iterator[str]:
 
 def base_run(resolved: reader.Config, target: reader.Block, change: Change,
              copies: Copies) -> float:
-    """The target's figure at the commit the change started from, or `Unread`."""
     command, against = reader.as_text(target.get("command")), target.get("against")
     _refuse_live(resolved, target, command)
     if isinstance(against, str) and against != resolved.get(reader.TRY_IT_TARGET):
@@ -485,9 +433,8 @@ def base_run(resolved: reader.Config, target: reader.Block, change: Change,
 @contextlib.contextmanager
 def _base_copy(resolved: reader.Config, change: Change, copies: Copies,
                tree: str) -> Iterator[list[reader.Block]]:
-    """The starting commit's own running copy, started only where it cannot meet the head's."""
-    import claim  # noqa: PLC0415 -- as above
-    import try_it  # noqa: PLC0415 -- as above
+    import claim  # noqa: PLC0415
+    import try_it  # noqa: PLC0415
 
     teardown = resolved.get("branch_model.teardown")
     if resolved.get(reader.TRY_IT_ADDRESSES) is None or not isinstance(teardown, str):
@@ -509,13 +456,12 @@ def _base_copy(resolved: reader.Config, change: Change, copies: Copies,
             copies.left.append(f"the copy started from {tree} could not be stopped: {why}")
 
 
+def _made_at(run: reader.Block) -> tuple[str, str]:
+    return reader.as_text(run.get("created_at")), reader.as_text(run.get("run")).zfill(24)
+
+
 def host_run(target: reader.Block, commit: str, host: HostRead, *,
              settled: bool = False) -> reader.Block | None:
-    """The host's run at `commit` as a record entry, or None where it has not concluded.
-
-    ⛔ A run not listed is one not concluded: the host lists it some time after the push. Only
-    `settled` reads its absence as an answer, where nothing is left to wait for.
-    """
     workflow = reader.as_text(target.get("workflow"))
     root = target.get("code_root")
     named = root if isinstance(root, str) else None
@@ -525,8 +471,7 @@ def host_run(target: reader.Block, commit: str, host: HostRead, *,
         if not settled:
             return None
         return {"unread": f"the host made no run of `{workflow}` at this commit"}
-    newest = max(listed, key=lambda one: (reader.as_text(one.get("created_at")),
-                                          reader.as_text(one.get("run")).zfill(24)))
+    newest = max(listed, key=_made_at)
     run = reader.as_text(newest.get("run"))
     entry: reader.Block = {"run": run, "attempt": newest.get("attempt")}
     ended = host("conclusion", [run], named)
@@ -545,9 +490,8 @@ def host_run(target: reader.Block, commit: str, host: HostRead, *,
 
 
 def _through_the_port(skills_root: str) -> HostRead:
-    """§ 29's run operations, a call that did not go through raised rather than read as none."""
     def read(operation: str, arguments: list[str], root: str | None) -> reader.Block:
-        import port  # noqa: PLC0415 -- only a host-measured target needs the host
+        import port  # noqa: PLC0415
 
         outcome = port.load(skills_root, RUNS_PORT, root=root).invoke(operation, *arguments)
         if not outcome.performed:
@@ -557,24 +501,21 @@ def _through_the_port(skills_root: str) -> HostRead:
     return read
 
 
-# --- the record --------------------------------------------------------------------
 
 
 def statement(target: reader.Block) -> str:
-    """A digest of the target as stated, so a run is no answer to one stated otherwise."""
     return hashlib.sha256(json.dumps(target, sort_keys=True, ensure_ascii=False,
                                      default=str).encode("utf-8")).hexdigest()
 
 
 def record_path(resolved: reader.Config, change: Change) -> str:
-    import ledger  # noqa: PLC0415 -- as above
+    import ledger  # noqa: PLC0415
 
     return os.path.join(ledger.record_store(resolved, change.root), SUBDIR,
                         ledger.repository_key(change.root), f"{change.head}.json")
 
 
 def recorded(path: str) -> list[reader.Block]:
-    """Every run kept for one head, oldest first."""
     try:
         with open(path, encoding="utf-8") as handle:
             loaded: object = json.load(handle)
@@ -587,8 +528,7 @@ def recorded(path: str) -> list[reader.Block]:
 
 
 def keep(path: str, run: reader.Block) -> None:
-    """Append one run. ⛔ Never replaced: a miss stays beside whatever is taken after it."""
-    import ledger  # noqa: PLC0415 -- as above
+    import ledger  # noqa: PLC0415
 
     with ledger._locked(path):
         runs: list[reader.Value] = [*recorded(path), run]
@@ -600,14 +540,12 @@ def keep(path: str, run: reader.Block) -> None:
 
 def _of(runs: list[reader.Block], target: reader.Block, side: str,
         commit: str) -> list[reader.Block]:
-    """The runs that answer for one target as it is stated now, at one commit."""
     stated = statement(target)
     return [one for one in runs if one.get("target") == target.get("name")
             and one.get("statement") == stated and one.get("side") == side
             and one.get("commit") == commit]
 
 
-# --- the verdict ----------------------------------------------------------------------
 
 
 def _figures(runs: list[reader.Block]) -> list[float]:
@@ -615,7 +553,6 @@ def _figures(runs: list[reader.Block]) -> list[float]:
 
 
 def _crossed(value: float, target: reader.Block) -> str:
-    """Which limit a figure is past, empty where it meets both."""
     if not figures.outside(value, target):
         return ""
     low = _limit(target, "min")
@@ -623,11 +560,6 @@ def _crossed(value: float, target: reader.Block) -> str:
 
 
 def _state(target: reader.Block, heads: list[reader.Block], bases: list[reader.Block]) -> str:
-    """§ 60's reading of one concerned target.
-
-    ⛔ Any miss at the head stands, whatever was taken after it. It was there before the
-    change only where every figure read at the base is past the same limit.
-    """
     if not heads:
         return NOT_TAKEN
     missed = {_crossed(one, target) for one in _figures(heads)} - {""}
@@ -654,7 +586,6 @@ def _taken(run: reader.Block) -> str:
 
 
 def judge(target: reader.Block, runs: list[reader.Block], change: Change) -> reader.Block:
-    """One concerned target's state, whether it holds the merge, and its line for the ask."""
     heads = _of(runs, target, HEAD_SIDE, change.head)
     bases = _of(runs, target, BASE_SIDE, change.base)
     state = _state(target, heads, bases)
@@ -669,7 +600,6 @@ def judge(target: reader.Block, runs: list[reader.Block], change: Change) -> rea
 
 
 def verdict(resolved: reader.Config, change: Change) -> reader.Block:
-    """Every target's reading at this head, and the lines the merge ask carries."""
     runs = recorded(record_path(resolved, change))
     judged: list[reader.Value] = []
     aside: list[reader.Value] = []
@@ -687,7 +617,6 @@ def verdict(resolved: reader.Config, change: Change) -> reader.Block:
 
 
 def comment(answer: reader.Block) -> str:
-    """The comment the guard reads, its marker first."""
     head = reader.as_text(answer.get("head"))
     out = [MARKER.format(head=head, state=answer["state"]),
            f"### Performance at {head[:12]}", ""]
@@ -702,10 +631,6 @@ def comment(answer: reader.Block) -> str:
 
 
 def marked(comments: list[str]) -> tuple[str, str] | None:
-    """The head and state the newest measuring comment names, or None where there is none.
-
-    ⛔ Only a comment whose first line is the marker counts, as § 53's run marker does.
-    """
     for body in reversed(comments):
         found = MARKER_LINE.match(body.lstrip().split("\n", 1)[0].strip())
         if found:
@@ -713,7 +638,6 @@ def marked(comments: list[str]) -> tuple[str, str] | None:
     return None
 
 
-# --- the commands ------------------------------------------------------------------------
 
 
 def states_any(resolved: reader.Config, change: Change) -> bool:
@@ -721,7 +645,6 @@ def states_any(resolved: reader.Config, change: Change) -> bool:
 
 
 def decide(resolved: reader.Config, change: Change) -> reader.Block:
-    """What a measuring pass would do, with nothing run."""
     concerned: list[reader.Value] = []
     aside: list[reader.Value] = []
     for target in targets(resolved.data):
@@ -741,7 +664,6 @@ def decide(resolved: reader.Config, change: Change) -> reader.Block:
 
 
 def _here() -> str:
-    # ⛔ The kind of machine and never its name: this line goes on the change.
     return f"this machine, {platform.system()} {platform.machine()}"
 
 
@@ -752,7 +674,6 @@ def _now() -> str:
 def measure(resolved: reader.Config, change: Change, host: HostRead, *,
             only: str | None = None, agreed: str | None = None, refused: str | None = None,
             side: str = HEAD_SIDE) -> reader.Block:
-    """Run what § 60 has run at this head, keep each run, and answer the verdict."""
     stated = {reader.as_text(one.get("name")): one for one in targets(resolved.data)}
     wanted = agreed or refused or only
     if wanted is not None:
@@ -836,7 +757,6 @@ def measure(resolved: reader.Config, change: Change, host: HostRead, *,
 
 
 def policy_reading(resolved: reader.Config, root: str, base: str, host: HostRead) -> str:
-    """Why § 49 may not admit a change past this check; empty where the host answers it whole."""
     change = change_at(root, base)
     one_tree(resolved.skills_root, change)
     if loosened(_base_data(resolved, change), resolved.data):
@@ -861,8 +781,6 @@ def policy_reading(resolved: reader.Config, root: str, base: str, host: HostRead
 
 
 class _Arguments:
-    """What `main`'s parser hands back, an attribute per argument."""
-
     operation: str | None
     root: str
     base: str | None
@@ -879,9 +797,8 @@ def _print(answer: reader.Value) -> None:
 
 
 def main(argv: list[str]) -> int:
-    # ⛔ No abbreviation: § 19's guard reads `--spends` off the call as it is written.
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0],
-                                     allow_abbrev=False)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("operation", nargs="?", choices=("decide", "measure", "read", "comment"))
     parser.add_argument("--root", default=".", help="the tree the change is in")
     parser.add_argument("--base", help="the ref the change merges into")
@@ -903,7 +820,7 @@ def main(argv: list[str]) -> int:
         parser.error("--side base goes with --spends; every other base run is made on a miss")
     if len([one for one in (args.spends, args.refused, args.target) if one is not None]) > 1:
         parser.error("--spends, --refused and --target each name their own target: give one")
-    import ledger  # noqa: PLC0415 -- as above
+    import ledger  # noqa: PLC0415
 
     try:
         resolved = reader.load(args.skills_root)
@@ -934,8 +851,7 @@ def main(argv: list[str]) -> int:
 
 
 def self_test() -> int:
-    """The suite, kept beside this module and imported only when it is asked for."""
-    from _performance_suite import self_test as suite  # noqa: PLC0415 -- imported where run
+    from _performance_suite import self_test as suite  # noqa: PLC0415
 
     return suite()
 

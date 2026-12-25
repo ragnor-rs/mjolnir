@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""What the performance carrier decides, held beside it.
-
-⛔ Every reading is driven over a repository this suite cuts and a command that runs in it: the
-figure is a file's content, so the head and the commit it started from print different numbers for
-the reason a real product does. The configuration is a shipped example with § 60's facet written
-in, and the host is a fake answering by what was asked for.
-
-⚠️ The failures this exists for are quiet: a figure of another commit, an unread one or a second
-run read as *met*. Each arm asserts the verdict and what the comment says, never that a call ended.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -44,12 +33,9 @@ def _no_host(operation: str, arguments: list[str], root: str | None) -> reader.B
 
 
 class _Repository:
-    """One repository with a base commit and a change on top, and the reading of it."""
-
     def __init__(self, where: str, facts: reader.Facts) -> None:
         self.root = os.path.realpath(where)
         self.facts = facts
-        # Outside the tree, so a command that leaves its mark there leaves the tree clean.
         self.log = self.root + "-" + RAN
         self.git("init", "-q", "-b", "a-base")
         self.git("config", "user.email", "t@t")
@@ -74,7 +60,7 @@ class _Repository:
         return self.git("rev-parse", "HEAD")
 
     def configure(self, data: reader.Block) -> None:
-        import yaml  # noqa: PLC0415 -- a fixture's dependency, not the carrier's
+        import yaml  # noqa: PLC0415
 
         self.write(reader.CONFIG_PATH, yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
 
@@ -85,7 +71,6 @@ class _Repository:
         return performance.change_at(self.root, "a-base")
 
     def marks(self) -> int:
-        """How many times a marking command ran."""
         try:
             with open(self.log, encoding="utf-8") as handle:
                 return len(handle.readlines())
@@ -104,7 +89,6 @@ def _target(**keys: reader.Value) -> reader.Block:
 
 
 def _stating(*stated: reader.Block, **blocks: reader.Value) -> reader.Block:
-    """A shipped example with § 60's facet and its check written in."""
     data = reader._a_valid_example()
     data["done"] = [{"check": reader.PERFORMANCE_DONE, "answered_by": "procedure",
                      "stop": "a figure misses its limit"},
@@ -121,8 +105,6 @@ def _state(answer: reader.Block, name: str = "start-up time") -> str:
 
 
 class _Host:
-    """A fake of § 29's run operations: one listing, one conclusion and one log."""
-
     def __init__(self, printed: str = f"{FIGURE} 150", *, conclusion: str | None = "success",
                  runs: int = 1, attempt: int = 1, part: bool = False,
                  workflow: str = WORKFLOW) -> None:
@@ -141,7 +123,6 @@ class _Host:
     def __call__(self, operation: str, arguments: list[str], root: str | None) -> reader.Block:
         self.asked.append((operation, arguments))
         if operation == "runs_for_ref":
-            # The head is asked for first; the starting commit is read only on a miss there.
             self.head = self.head or arguments[0]
             self.at = arguments[0]
             return {"runs": self.runs}
@@ -153,7 +134,7 @@ class _Host:
         return {"text": self.text, "lines": lines, "of": lines + (1 if self.part else 0)}
 
 
-def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+def self_test() -> int:  # noqa: PLR0915
     failures: list[str] = []
 
     def check(name: str, ok: bool, detail: object = "") -> None:
@@ -169,7 +150,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def planted(data: reader.Block | None = None, *, base: str = "150", head: str = "150",
                     before: reader.Block | None = None) -> _Repository:
-            """A change that moves `size.txt` from `base` to `head`, over a stated configuration."""
             where = os.path.join(scratch, f"repository-{len(made)}")
             made.append(where)
             os.makedirs(where)
@@ -415,7 +395,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         print("\n§ 60, a target measured on the running copy:")
 
         def on_a_copy(one: _Repository, *, addresses: bool = True) -> reader.Block:
-            """The copy answers where its own tree is, so a figure says which copy gave it."""
             services: list[reader.Value] = [
                 {"name": "web"} if addresses else {"name": "web", "address": one.root}]
             over: reader.Block = {"services": services}
@@ -595,16 +574,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("another figure", {"figure": "other_ms"}, "`figure`"),
         ]
         for label, change, words in changes:
-            after = _target(**{**strict, **change})
+            changed: reader.Block = {**strict, **change}
+            after = _target(**changed)
             found = loosening(strict, after)
             check(f"{label} is named", len(found) == 1 and words in found[0], found)
         check("paths stated where every change was concerned are named",
               "every change" in " ".join(loosening(_target(), _target(paths=["src/**"]))))
         check("paths dropped, so that every change is concerned, are not",
               loosening(strict, _target(**{**strict, "paths": None})) == [])
+        stricter: reader.Block = {**strict, "max": 100, "min": 20,
+                                  "paths": ["src/**", "lib/**", "app/**"]}
         check("a target made stricter is not named", loosening(
-            strict, _target(**{**strict, "max": 100, "min": 20,
-                               "paths": ["src/**", "lib/**", "app/**"]})) == [])
+            strict, _target(**stricter)) == [])
         check("a target removed is named",
               "no longer a target" in " ".join(performance.loosened(
                   _stating(strict), _stating(_target(name="another")))))

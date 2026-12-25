@@ -920,12 +920,6 @@ MEASURER = "performance.py"
 
 
 def _agreed_to(segment: list[str]) -> list[str]:
-    """Every target a `performance.py measure --spends <name>` call names, none for any other.
-
-    ⛔ Read off the words as written, so a name standing behind an expansion comes back as the
-    expansion and matches no target; the caller answers that as a spending call. A flag given
-    twice names both, since which of them the call runs is its own parser's to say.
-    """
     at = next((place for place, word in enumerate(segment)
                if os.path.basename(word) == MEASURER), None)
     if at is None or "measure" not in segment[at + 1:]:
@@ -941,11 +935,6 @@ def _agreed_to(segment: list[str]) -> list[str]:
 
 
 def measuring(config: Reads, command: str) -> list[str]:
-    """What each measuring call in `command` spends, by § 60's `--spends`; empty where nothing.
-
-    The command the call runs is the target's own and stands nowhere in the call, so it is read
-    from the configuration by the name the call carries.
-    """
     stated = config.get("performance.targets")
     by_name: dict[str, str] = {}
     for one in stated if isinstance(stated, list) else []:

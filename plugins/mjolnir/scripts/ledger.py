@@ -2628,6 +2628,7 @@ def self_test() -> int:
         import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
         import merge_policy  # noqa: PLC0415
         import milestone  # noqa: PLC0415
+        import performance  # noqa: PLC0415
         import practices  # noqa: PLC0415
         import qa  # noqa: PLC0415
         import release_runs  # noqa: PLC0415
@@ -2635,7 +2636,8 @@ def self_test() -> int:
         import ties  # noqa: PLC0415
 
         subdirs = {SUBDIR, handback.SUBDIR, merge_policy.SUBDIR, milestone.SUBDIR,
-                   practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR}
+                   performance.SUBDIR, practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR,
+                   research.SUBDIR, ties.SUBDIR}
         check_that("⛔ every carrier's record kind is one the store adopts",
                    subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")
 

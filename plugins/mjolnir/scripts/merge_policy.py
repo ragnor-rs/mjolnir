@@ -307,14 +307,11 @@ def _expected(resolved: Reads) -> list[str]:
 
 def done_reading(resolved: Reads, change: reader.Block,
                  performance_why: Callable[[], str] | None = None) -> Reading:
-    """Whether every `done:` check before `merged` is the gate, and the gate is green on the host.
+    """Whether the host answers every `done:` check before `merged`, and the gate is green there.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
     what the gate has read passing at the head, so a `done` with no `gate_green`
-    does not make the gate's verdict unnecessary. `performance_why` is § 60's reading of
-    the figures the host measured and of what the change loosens; where nothing takes it,
-    that check is unanswered. ⛔ It is asked whatever the change's own `done` states, since
-    taking the check out of the list is the largest loosening there is.
+    does not make the gate's verdict unnecessary.
     """
     checks = reader.as_blocks(resolved.get("done"))
     before: list[str] = []
@@ -754,9 +751,8 @@ def _item_state(resolved: reader.Config, root: str, item: str
 
 
 def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
-    """§ 60's reading for the policy, a reading not taken answered as why and never as clear."""
-    import ledger  # noqa: PLC0415 -- the record's own refusals
-    import performance  # noqa: PLC0415 -- it reads this module's globs, so neither loads the other
+    import ledger  # noqa: PLC0415
+    import performance  # noqa: PLC0415
 
     try:
         return performance.policy_reading(resolved, root, f"origin/{base}",
@@ -1018,7 +1014,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    bool(glob("**/a.md").fullmatch("a.md")) and not glob("*.md").fullmatch(
                        "docs/a.md") and bool(glob("docs/**").fullmatch("docs/x/y.md")))
 
-        # § 60: the figures admit nothing the host did not measure.
         with_figures = _a_config(done=[{"check": GATE_GREEN},
                                        {"check": reader.PERFORMANCE_DONE}, {"check": MERGED}])
         unasked = decided(config=with_figures)

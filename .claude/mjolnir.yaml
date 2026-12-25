@@ -3610,8 +3610,6 @@ practices:
   lookup: web
 
 performance:
-  # § 60's absent case: what this repository ships is read by a model and run by hooks, and no
-  # command here prints a figure a change is held to. The sizes it does hold are § 38's.
   targets: none
 
 qa_batch:

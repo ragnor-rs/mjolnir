@@ -2212,7 +2212,6 @@ ANSWERED_BY: dict[str, Answer] = {
         "batch? Unstated, no total closes one (§ 58).",
     ),
 
-    # --- § 60. The performance a project holds a change to -------------------
     "performance.targets.name": ask(
         "Is there a figure a change must not push past a limit, such as a response time, memory, "
         "a start-up time or a size? For each: what you call it, the command that prints it as "
@@ -4662,8 +4661,6 @@ NOT_CARRIED: dict[str, str] = {
         "a limit is one project's own product, never another's (§ 60)",
 }
 
-# The words that mark a script of this tree as one that measures. ⛔ A finding to show the
-# person, never a target: what it prints and what limit it is held to are theirs to say.
 MEASURING_WORDS = frozenset({"bench", "benchmark", "benchmarks", "perf", "performance"})
 PERFORMANCE_STOP = "A performance target is missed, unread, or not yet measured for this commit."
 
@@ -5357,7 +5354,6 @@ def _with_type_check_done(done: Value) -> list[Value]:
 
 
 def measuring_scripts(root: str) -> list[str]:
-    """Each script this tree names after measuring, with the file that states it (§ 60)."""
     found: list[str] = []
 
     def measures(name: str) -> bool:
@@ -5383,7 +5379,6 @@ def measuring_scripts(root: str) -> list[str]:
 
 
 def _listed(root: str) -> list[str]:
-    """The names in a directory as they are spelled, empty where it cannot be read."""
     try:
         return os.listdir(root)
     except OSError:
@@ -5391,7 +5386,6 @@ def _listed(root: str) -> list[str]:
 
 
 def _with_performance_done(done: Value, targets: bool) -> list[Value]:
-    """`done` carrying § 60's check before `merged` where targets are stated, and nowhere else."""
     entries = list(config.as_list(done))
     named = [entry for entry in entries
              if isinstance(entry, dict) and entry.get("check") == config.PERFORMANCE_DONE]
@@ -5623,9 +5617,6 @@ def propose(
                     "Python, so no checker is proposed to answer it (§ 54)."
                 )
 
-    # § 60. No target is ever proposed: the limit is the person's. What is shown is the
-    # question and any script of this tree that measures, and the `done:` check follows the
-    # targets, so an answered one is read and a sibling's check is not left with none behind it.
     held_to = isinstance(_at(proposal, config.PERFORMANCE_TARGETS), list)
     if isinstance(proposal.get("done"), list):
         with_check = _with_performance_done(proposal.get("done"), held_to)
@@ -5634,6 +5625,10 @@ def propose(
             if held_to:
                 report.append("The `done:` list carries the `performance` check that reads the "
                               "stated targets (§ 60).")
+    if _at(proposal, config.PERFORMANCE_TARGETS) is None:
+        proposal[config.PERFORMANCE_KEY] = {"targets": config.PERFORMANCE_NONE}
+        sources[config.PERFORMANCE_KEY] = (
+            FROM_DEFAULT, "nothing states a target, and the stated absence holds a change to none")
     if not held_to and not stated:
         scripts = measuring_scripts(skills_root)
         report.append(
@@ -5791,9 +5786,7 @@ def propose(
         )
         if needed or source not in (FROM_SIBLING, FROM_DEFAULT, FROM_FILE):
             kept_standing.append(one)
-    # § 60's question is in the report and never owed: declining it writes nothing, so a
-    # decision that stayed open until something was written would never close.
-    if _at(proposal, config.PERFORMANCE_KEY) is None:
+    if not held_to:
         kept_standing = [one for one in kept_standing
                          if not one["key"].startswith(f"{config.PERFORMANCE_KEY}.")]
     standing = kept_standing
@@ -8237,7 +8230,8 @@ def self_test() -> int:
     check("a tree whose configuration calls no Python is proposed no type check",
           config.TYPE_CHECK_KEY not in proposed_bare["proposal"],
           f"proposed {proposed_bare['proposal'].get(config.TYPE_CHECK_KEY)!r}")
-    # § 60. No limit is proposed, a script that measures is shown, and the check follows a target.
+    states_none: Block = {"targets": config.PERFORMANCE_NONE}
+
     def carries_performance(outcome: Block) -> bool:
         return any(isinstance(one, dict) and one.get("check") == config.PERFORMANCE_DONE
                    for one in config.as_list(outcome.get("done")))
@@ -8249,7 +8243,7 @@ def self_test() -> int:
     unmeasured = propose(measuring_tree, search_root=empty_dir)
     said_of_it = " ".join(line for line in unmeasured["report"] if "performance target" in line)
     check("⛔ a script that measures is shown with the question, and no target is proposed",
-          config.PERFORMANCE_KEY not in unmeasured["proposal"]
+          unmeasured["proposal"].get(config.PERFORMANCE_KEY) == states_none
           and not carries_performance(unmeasured["proposal"])
           and "`bench:start`" in said_of_it and "`perf-check`" in said_of_it
           and "`build`" not in said_of_it and "`perform`" not in said_of_it
@@ -8263,15 +8257,17 @@ def self_test() -> int:
                           search_root=search_dir, sibling=alike_name)
     listed = [config.as_block(one).get("check")
               for one in config.as_list(held_to_one["proposal"].get("done"))]
+    placed = [config.as_block(one).get("check") for one in _with_performance_done(
+        [{"check": "gate_green"}, {"check": "merged"}], True)]
     check("a stated target brings the done check that reads it, before the merge",
-          config.PERFORMANCE_DONE in listed
-          and listed.index(config.PERFORMANCE_DONE) < listed.index("merged"), f"done {listed!r}")
+          config.PERFORMANCE_DONE in listed and placed == ["gate_green", "performance", "merged"],
+          f"done {listed!r}, placed {placed!r}")
     check("⛔ a sibling's targets and the check reading them are never carried over",
           _with_performance_done(held_to_one["proposal"].get("done"), False)
           == [one for one in config.as_list(held_to_one["proposal"].get("done"))
               if config.as_block(one).get("check") != config.PERFORMANCE_DONE]
           and config.PERFORMANCE_KEY in NOT_CARRIED
-          and config.PERFORMANCE_KEY not in proposed_first["proposal"]
+          and proposed_first["proposal"].get(config.PERFORMANCE_KEY) == states_none
           and not carries_performance(proposed_first["proposal"]),
           f"proposed {proposed_first['proposal'].get(config.PERFORMANCE_KEY)!r}")
     calling: Block = {

@@ -98,7 +98,7 @@ import land  # noqa: E402 -- the finishing role's merge command, and its one gra
 import open_change  # noqa: E402 -- the finishing role's open command, and its own suite
 import rules_files  # noqa: E402 -- § 38's one reading of a rules file and of its split
 import try_it  # noqa: E402 -- § 53's run marker and target, never a second reading of either
-import performance  # noqa: E402 -- § 60's comment marker, never a second reading of it
+import performance  # noqa: E402
 
 # --- the shapes a guard reads and the readers it is handed -----------------
 #
@@ -3851,11 +3851,6 @@ def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
 
 def performance_unclear(config: Reading, slug: str, number: str, base: str, head: str,
                         comments: list[str], *, acting: str = MERGES) -> str:
-    """Why § 60's measuring comment does not clear this head; empty where it does.
-
-    ⛔ This head and no other, whatever `approval_covers` says: the same change on another
-    base is another product, so its figures are not these.
-    """
     found = performance.marked(comments)
     if found == (head, performance.CLEAR):
         return ""
