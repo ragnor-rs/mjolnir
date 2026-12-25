@@ -4624,7 +4624,8 @@ runs them as the harness does. It holds:
 
 ### What this check deliberately does not hold
 
-- **Whether a refusal was right.** The log says which rule refused, and never whether it should have.
+- **Whether a refusal was right.** The log says which rule refused, and never whether it should
+  have.
 - **A call that ends while its imports load.** The wrapper runs after them, so a script that cannot
   load its configuration reader leaves nothing.
 - **A call with no session**, a person's own shell among them, and a call in another clone or on

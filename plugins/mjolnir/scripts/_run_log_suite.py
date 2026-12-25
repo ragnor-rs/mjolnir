@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""What `run_log.py` claims, held beside it: each property is first shown a planted violation.
-
-The hooks and scripts are the suite's own, planted beside a copy of `run_log.py` and run as the
-harness runs them. The repositories are planted by hand in git's own layout, so no git is called.
-"""
 
 from __future__ import annotations
 
@@ -40,7 +35,6 @@ NOTED = {"SubagentStart": None, "SubagentStop": None, "UserPromptExpansion": Non
          "UserPromptSubmit": None, "Stop": None, "StopFailure": None,
          "PreToolUse": "AskUserQuestion", "PostToolUse": "AskUserQuestion|Skill"}
 
-# One planted script and one planted hook, each doing what its first word or its payload says.
 WORKER = '''\
 import sys, time
 
@@ -92,9 +86,20 @@ if __name__ == "__main__":
 '''
 
 
-class World:
-    """A planted plugin and a planted repository with one linked tree an item."""
+def _json(value: Mapping[str, object]) -> str:
+    return json.dumps(value)
 
+
+def _loaded(text: str) -> object:
+    value: object = json.loads(text)
+    return value
+
+
+def _caches(_where: str, names: list[str]) -> set[str]:
+    return {name for name in names if name == "__pycache__"}
+
+
+class World:
     def __init__(self, base: Path, name: str) -> None:
         self.base = base / name
         self.scripts = self.base / "plugin" / "scripts"
@@ -103,10 +108,10 @@ class World:
         shutil.copy(HERE / "run_log.py", self.scripts / "run_log.py")
         (self.scripts / "worker.py").write_text(WORKER, encoding="utf-8")
         (self.scripts / "guard.py").write_text(GUARD, encoding="utf-8")
-        hooks = {event: [{"hooks": [{"type": "command", "command": "python3",
+        hooks: dict[str, object] = {event: [{"hooks": [{"type": "command", "command": "python3",
                                      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/guard.py", "guard"]}]}]
                  for event in ("PreToolUse", "SubagentStop", "Stop")}
-        self._file(self.base / "plugin" / "hooks" / "hooks.json", json.dumps({"hooks": hooks}))
+        self._file(self.base / "plugin" / "hooks" / "hooks.json", _json({"hooks": hooks}))
         self._file(self.base / "plugin" / "config" / "schema.md",
                    f"- 10. Branch model\n  - {HEADING}\n- 23. Session bookkeeping\n")
         self._file(self.base / "plugin" / "agents" / "critic.md", "")
@@ -131,7 +136,7 @@ class World:
 
     def claims(self, session: str, *items: str) -> None:
         self._file(self.root / ".git" / "mjolnir" / "sessions" / f"{session}.json",
-                   json.dumps({"session": session, "claims": [
+                   _json({"session": session, "claims": [
                        {"item": item, "tree": str(self.tree(item))} for item in items]}))
 
     def _environment(self, session: str) -> dict[str, str]:
@@ -147,7 +152,7 @@ class World:
                               capture_output=True, text=True, check=False, timeout=60)
 
     def _given(self, session: str, cwd: Path, event: str, more: Mapping[str, object]) -> str:
-        return json.dumps({"session_id": session, "cwd": str(cwd), "hook_event_name": event,
+        return _json({"session_id": session, "cwd": str(cwd), "hook_event_name": event,
                            **more})
 
     def hook(self, session: str, cwd: Path, event: str, **more: object
@@ -165,7 +170,6 @@ class World:
         return done.stdout + done.stderr + ("" if done.returncode == 0 else "failed")
 
     def killed(self, session: str, cwd: Path, *, hook: bool) -> None:
-        """Start a call that hangs, wait until it is up, and kill it."""
         words = ["guard.py", "guard"] if hook else ["worker.py", "hang"]
         with subprocess.Popen([sys.executable, str(self.scripts / words[0]), *words[1:]], cwd=cwd,
                               env=self._environment("" if hook else session), text=True,
@@ -184,9 +188,8 @@ class World:
 
     def lines(self, session: str) -> list[dict[str, object]]:
         path = self.month() / f"{session}.jsonl"
-        loaded: list[object] = [json.loads(one)
-                                for one in path.read_text(encoding="utf-8").splitlines()]
-        return [run_log._block(one) for one in loaded]
+        return [run_log._block(_loaded(one))
+                for one in path.read_text(encoding="utf-8").splitlines()]
 
     def show(self, item: str) -> str:
         return "\n".join(_run_timeline.timeline(str(self.root), item)[0])
@@ -197,7 +200,6 @@ def _bytes_under(where: Path) -> bytes:
 
 
 def _section(shown: str, heading: str) -> list[str]:
-    """The lines of one part of the timeline, from its heading to the next blank line."""
     lines = shown.splitlines()
     at = next((number for number, one in enumerate(lines) if one.startswith(heading)), None)
     if at is None:
@@ -207,8 +209,6 @@ def _section(shown: str, heading: str) -> list[str]:
 
 
 def _wrapped(source: str) -> bool:
-    """Whether a script's `__main__` block ends in exactly one `sys.exit(run_log.run(__file__, …))`,
-    and gives no answer another way."""
     for node in ast.parse(source).body:
         if isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'":
             said = [ast.unparse(one) for one in node.body]
@@ -222,7 +222,6 @@ def _has_entry(source: str) -> bool:
 
 
 def uncovered(plugin: Path) -> list[str]:
-    """Each shipped script, hook event or agent that leaves no record."""
     found: list[str] = []
     hooks = run_log.registered(plugin / "hooks" / "hooks.json")
     shipped = [*sorted((plugin / "scripts").glob("*.py")),
@@ -250,7 +249,7 @@ def uncovered(plugin: Path) -> list[str]:
                   if not run_log._list(run_log._block(one).get("args"))]
     for path in sorted((plugin / "agents").glob("*.md")):
         stated = re.search(r"(?m)^name: *(\S+) *$", path.read_text(encoding="utf-8"))
-        if stated is None or stated.group(1) != path.stem:
+        if stated is None or run_log._group(stated, 1) != path.stem:
             found.append(path.name)
     return found
 
@@ -270,8 +269,6 @@ def _answer(done: subprocess.CompletedProcess[str]) -> tuple[str, str, int]:
 
 
 class Suite:
-    """The groups, each run beside the others over plants of its own; `said` is what one prints."""
-
     def __init__(self, base: Path) -> None:
         self.base = base
         self.failures = 0
@@ -454,7 +451,7 @@ class Suite:
         stops = world.runs.parent / "stops"
         stops.mkdir()
         at = datetime.now(timezone.utc)
-        (stops / f"{at:%Y-%m}.jsonl").write_text(json.dumps(
+        (stops / f"{at:%Y-%m}.jsonl").write_text(_json(
             {"event": "handed", "id": "x-1", "at": at.isoformat(), "session": "s1", "turn": "t",
              "transcript": "", "arms": {"goal": ["open_goal"]}}) + "\n", encoding="utf-8")
         self.check("a hand-back only the `Stop` log holds is shown from there",
@@ -480,14 +477,14 @@ class Suite:
             world = World(self.base, f"written-{name}")
             month = world.runs / "2026-12"
             (month / "open").mkdir(parents=True)
-            (month / "s1.jsonl").write_text("".join(json.dumps(
+            (month / "s1.jsonl").write_text("".join(_json(
                 {"n": number, "at": f"2026-12-01T10:{at}:00.000+00:00", "ms": 10, "kind": kind,
                  "name": called, "session": "s1", "item": item, "result": result, "status": 0,
                  "reason": "", "agent": "", "call": "", "event": ""}) + "\n"
                 for number, (at, kind, called, item, result) in enumerate(lines, 1)),
                 encoding="utf-8")
             (month / "s1.counts.json").write_text(
-                json.dumps({"lines": len(lines), "hooks": {}}), encoding="utf-8")
+                _json({"lines": len(lines), "hooks": {}}), encoding="utf-8")
             return world.show("7")
 
         said = shown("turns", ("00", "turn", "turn", "7", "started"),
@@ -531,7 +528,9 @@ class Suite:
             answers[shape] = [(out, self._bare(err), code) for out, err, code in took]
             if shape == "closed":
                 world.runs.chmod(0o700)
-        for shape in shapes[:-1]:
+        for shape in shapes:
+            if shape == "missing":
+                continue
             self.check(f"⛔ a log that is {shape} gives the output, error and exit of no log at all",
                        answers[shape] == answers["missing"], (answers[shape], answers["missing"]))
         world = World(self.base, "streams")
@@ -552,10 +551,11 @@ class Suite:
             began = time.monotonic()
             held = _answer(world.script("s1", tree, "refuse"))
             world.hook("s1", tree, "PreToolUse")
-            took = time.monotonic() - began
+            lasted = time.monotonic() - began
         self.check("⛔ a held lock changes no answer",
-                   held == plain and took < 2 * (free + run_log.LOCK_SECONDS) + 1, (took, free))
-        waited = []
+                   held == plain and lasted < 2 * (free + run_log.LOCK_SECONDS) + 1,
+                   (lasted, free))
+        waited: list[float] = []
         with _lock(world.month() / "s1.jsonl"):
             for _one in range(3):
                 began = time.monotonic()
@@ -570,7 +570,6 @@ class Suite:
 
     @staticmethod
     def _without(world: World, session: str, closed: bool) -> tuple[bytes, int]:
-        """One script's output and exit, with its error stream closed or its output unread."""
         reads, writes = os.pipe()
         if not closed:
             os.close(reads)
@@ -588,7 +587,6 @@ class Suite:
 
     @staticmethod
     def _bare(err: str) -> str:
-        """An error stream without the frames of a traceback, which name this suite's own paths."""
         return "\n".join(one for one in err.splitlines() if not one.startswith("  "))
 
     def damage(self) -> None:
@@ -634,9 +632,9 @@ class Suite:
         self.check("a session that claimed the issue and left no record is named",
                    "session s2 claimed the issue" in world.show("7"), world.show("7"))
         world, path = planted("silent")
-        lines = world.lines("s1")
-        lines[0]["at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
-        path.write_text("".join(json.dumps(one) + "\n" for one in lines), encoding="utf-8")
+        records = world.lines("s1")
+        records[0]["at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        path.write_text("".join(_json(one) + "\n" for one in records), encoding="utf-8")
         self.check("a stretch nothing covers is named and not read as idle",
                    "nothing but passing hooks" in world.show("7"), world.show("7"))
         world._file(self.base / "damage-file" / "repository" / ".git" / "HEAD", "")
@@ -673,7 +671,7 @@ class Suite:
         copied = self.base / "shipped"
         for part in ("scripts", "hooks", "agents", "skills"):
             shutil.copytree(PLUGIN / part, copied / part,
-                            ignore=shutil.ignore_patterns("__pycache__"))
+                            ignore=_caches)
         carrier = copied / "hooks" / "hooks.json"
         text = carrier.read_text(encoding="utf-8")
         (copied / "scripts" / "planted.py").write_text(

@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""One issue's timeline, read from the run log. `run_log.py show` prints what `timeline` answers.
-
-It stands apart from `run_log.py` because every hook loads that module and none loads this one.
-What the log holds and who writes it is stated there and in `schema.md § 11`.
-"""
 
 from __future__ import annotations
 
@@ -36,15 +31,12 @@ from run_log import (  # noqa: E402
 
 LONGEST = 5
 SILENCE = timedelta(minutes=10)
-# Past this a started call whose process number is in use is another process's number.
 RUNNING_FOR = timedelta(days=1)
 TROUBLE = ("refused", "failed", "handed-back")
 
 
 @dataclass
 class _Session:
-    """What the store holds of one session, over every month, and what it lost."""
-
     leaf: str
     records: list[Record] = field(default_factory=list)
     counts: dict[str, list[int]] = field(default_factory=dict)
@@ -53,8 +45,6 @@ class _Session:
 
 @dataclass
 class _Step:
-    """One line of the timeline."""
-
     at: datetime
     until: datetime
     kind: str
@@ -62,7 +52,6 @@ class _Step:
     said: str
     trouble: bool = False
     ranked: bool = False
-    # A hook's answer on `Stop`, which the `Stop` log says more of.
     stop: bool = False
 
 
@@ -86,7 +75,6 @@ def _alive(pid: int) -> bool:
 
 
 def _read_file(path: Path, session: _Session) -> None:
-    """One session's month: its records, its counts, and each thing missing from either."""
     beside = path.with_name(f"{path.stem}.counts.json")
     month = path.parent.name
     counts: Record = {}
@@ -112,8 +100,10 @@ def _read_file(path: Path, session: _Session) -> None:
         return
     torn, seen = 0, set[int]()
     for line in lines:
+        if not line.strip():
+            continue
         try:
-            parsed: object = json.loads(line) if line.strip() else None
+            parsed: object = json.loads(line)
         except ValueError:
             torn += 1
             continue
@@ -121,7 +111,7 @@ def _read_file(path: Path, session: _Session) -> None:
         if record and _moment(record.get("at")) is not None:
             session.records.append(record)
             seen.add(_number(record.get("n")))
-        elif line.strip():
+        else:
             torn += 1
     if torn:
         session.lost.append(f"{torn} damaged line(s) for {month}")
@@ -131,7 +121,6 @@ def _read_file(path: Path, session: _Session) -> None:
 
 
 def _read_store(runs: Path) -> dict[str, _Session]:
-    """Every session the store holds. Raises OSError where the store cannot be read."""
     found: dict[str, _Session] = {}
     if not os.path.lexists(runs):
         return found
@@ -145,7 +134,7 @@ def _read_store(runs: Path) -> dict[str, _Session]:
             try:
                 loaded: object = json.loads(mark.read_text(encoding="utf-8"))
             except FileNotFoundError:
-                continue  # the call ended while this read ran
+                continue
             except (OSError, ValueError):
                 session.lost.append(f"a started call for {month.name} does not read")
                 continue
@@ -168,7 +157,6 @@ def _when(record: Record) -> datetime:
 
 
 def _of_issue(session: _Session, item: str) -> list[Record]:
-    """The session's records of `item`, with those from its last `start` before the claim."""
     first = next((at for at, one in enumerate(session.records) if one.get("item") == item), None)
     if first is None:
         return []
@@ -185,7 +173,6 @@ def _of_issue(session: _Session, item: str) -> list[Record]:
 
 
 def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_Step], list[_Step]]:
-    """`(the steps, the waits)` one session's records come to."""
     steps: list[_Step] = []
     waits: list[_Step] = []
     begun: dict[str, _Step] = {}
@@ -205,7 +192,7 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
                 begun[key] = step
                 (steps if kind == "agent" else waits).append(step)
             elif key in begun or key in done:
-                step = begun.pop(key, None) or done[key]
+                step = begun.pop(key) if key in begun else done[key]
                 done[key] = step
                 step.until, step.trouble, step.ranked = at, False, kind == "agent"
                 step.said = f"{_length(at - step.at)}, ended" + before
@@ -220,7 +207,6 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
                                    f"{_length(at - idle)}, for the person or a background agent"))
             if result == "failed":
                 steps.append(_Step(at, at, kind, name, "failed" + before, True))
-            # A second end with no prompt between says the first was handed back, not waited on.
             idle = None if result == "started" else at
         elif kind == "skill":
             if skill is not None:
@@ -233,7 +219,6 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
             steps.append(_call(one, at, kind, name, before))
     if skill is not None:
         skill.said = f"{_length(last - skill.at)}, end inferred" + skill.said
-    # A question a guard refused was never put, and the guard's own step says so.
     refused = {_text(one.get("call")) for one in records
                if one.get("kind") == "hook" and one.get("result") == "refused"}
     unput = [step for key, step in begun.items() if key and key in refused]
@@ -241,7 +226,6 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
 
 
 def _call(one: Record, at: datetime, kind: str, name: str, before: str) -> _Step:
-    """The step one hook's or script's record is."""
     result, reason = _text(one.get("result")), _text(one.get("reason"))
     if result == "started" and not one.get("finished"):
         live = _alive(_number(one.get("pid"))) and _now() - at < RUNNING_FOR
@@ -259,8 +243,6 @@ def _call(one: Record, at: datetime, kind: str, name: str, before: str) -> _Step
 
 def _handed_back(stops: Path, leaf: str, steps: Sequence[_Step], since: datetime,
                  until: datetime) -> tuple[list[_Step], int]:
-    """What the `Stop` log adds: why, on each stop a step here says was handed back, and a step for
-    each hand-back none here says. And how many of its lines did not parse."""
     import stop_log  # noqa: PLC0415 -- read here alone, never on a call's path
 
     found: list[_Step] = []
@@ -283,8 +265,6 @@ def _handed_back(stops: Path, leaf: str, steps: Sequence[_Step], since: datetime
 
 
 def _silences(steps: Iterable[_Step], others: Sequence[Record]) -> list[str]:
-    """Each stretch over ten minutes that no call, agent or wait covers. `others` are the session's
-    records of no issue or of another, which such a stretch may hold."""
     found: list[str] = []
     end: datetime | None = None
     for step in sorted((one for one in steps if one.kind != "skill"), key=_starts):
@@ -313,7 +293,6 @@ def _line(step: _Step, leaf: str) -> str:
 
 
 def _claimants(sessions: Path, item: str) -> set[str]:
-    """Each session whose claims file names the issue."""
     found: set[str] = set()
     for path in sessions.glob("*.json"):
         try:
@@ -326,7 +305,6 @@ def _claimants(sessions: Path, item: str) -> set[str]:
 
 
 def timeline(root: str, item: str) -> tuple[list[str], int]:
-    """What `show` prints for one issue, and its exit."""
     places = _places(root, "any")
     if places is None:
         return ["this directory is in no repository, so no log is kept for it"], 1

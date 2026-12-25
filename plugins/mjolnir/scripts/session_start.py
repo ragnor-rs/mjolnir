@@ -1392,7 +1392,6 @@ def self_test() -> int:
 
 
 def _entry() -> int:
-    """The answer this call gives, by the flag it carries."""
     if sys.argv[1:] == ["--self-test"]:
         return self_test()
     print(__doc__)

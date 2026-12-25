@@ -766,7 +766,6 @@ def _refuses_without_sentinel() -> bool:
 
 
 def _entry() -> int:
-    """The answer this call gives, by the flag it carries."""
     if "--self-test" in sys.argv[1:]:
         return self_test()
     # ⛔ Dispatched here and not inside `main`, which is the half the install step

@@ -1,19 +1,5 @@
 #!/usr/bin/env python3
-"""Keep a record of every skill, hook, script and agent call, and print one issue's timeline.
-
-The rule is `plugins/mjolnir/config/schema.md § 11 -> The store, and when an in-tree store is safe`.
-Every shipped script ends in `run`, which records the call and hands its answer on unchanged; `note`
-is the hook arm for what is no script: agents, skills, questions put to the person, and turns.
-
-⛔ **No text of anybody's is ever in it.** Names, results and reasons come out of the shipped tree
-or out of the lists below, and anything else is written as `unnamed`. No prompt, command, output,
-path or error message is kept.
-
-⛔ **It changes no call's answer.** Whatever goes wrong with the log is swallowed here, and the
-wait for its lock ends after `LOCK_SECONDS`.
-
-The store is a directory a month under the clone's common git directory, a file per session in it,
-kept six months. A call with no session, or in a project stating no configuration, keeps nothing.
+"""Print one issue's timeline from the log of every skill, hook, script and agent call.
 
 Usage:
     run_log.py show --item N [--root DIR]    the issue's timeline over every session that held it
@@ -48,10 +34,8 @@ CARRIER_CLASS = "utility"
 SUITE = "MJOLNIR_SUITE"
 KIND = "runs"
 KEEP_MONTHS = 6
-# The longest a call may wait for the log. `save_owed.py` budgets 9.5 s of a 10 s timeout.
 LOCK_SECONDS = 0.1
 LOCK_STEP = 0.005
-# How much of an answer is held in memory to read its result from. None of it is written.
 HELD_CHARS = 200_000
 
 UNNAMED = "unnamed"
@@ -59,7 +43,6 @@ PLUGIN = "mjolnir:"
 FIELDS = ("n", "at", "ms", "kind", "name", "session", "item", "result", "status", "reason",
           "agent", "call", "event")
 STOPS = ("Stop", "SubagentStop")
-# The one flag whose value is a name of the shipped tree: a port's operation.
 FOLLOWED = ("--invoke",)
 
 MONTH = re.compile(r"^\d{4}-\d{2}$")
@@ -95,6 +78,11 @@ def _number(value: object) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
+def _group(found: re.Match[str], number: int) -> str:
+    caught: str | None = found.group(number)
+    return caught or ""
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -111,11 +99,7 @@ def _moment(value: object) -> datetime | None:
     return at if at.tzinfo is not None else None
 
 
-# --- the fixed lists every name comes out of -------------------------------------
-
-
 def registered(carrier: Path) -> list[tuple[str, str, tuple[str, ...]]]:
-    """`(event, script, arguments)` for each hook `carrier` registers."""
     loaded: object = json.loads(carrier.read_text(encoding="utf-8"))
     found: list[tuple[str, str, tuple[str, ...]]] = []
     for event, groups in _block(_block(loaded).get("hooks")).items():
@@ -140,7 +124,6 @@ def _skill_name(stated: str) -> str:
 
 
 def _script_name(path: str, argv: Sequence[str]) -> str:
-    """The script's file name, and its subcommand where the script's own source states the word."""
     name = os.path.basename(path)
     first = argv[0].split("=", 1)[0] if argv else ""
     words = [first, argv[1]] if first in FOLLOWED and len(argv) > 1 else [first]
@@ -157,38 +140,31 @@ def _script_name(path: str, argv: Sequence[str]) -> str:
 
 
 def _headings() -> tuple[list[str], set[str]]:
-    """The surface's own headings, longest first, and its section numbers."""
     names: list[str] = []
     numbers: set[str] = set()
     for line in SURFACE.read_text(encoding="utf-8").splitlines():
         found = re.match(r"^\s*- (?:(\d+)(?:\.\d+)?\.? )?(.+)$", line)
         if found:
-            names.append(found.group(2).strip())
-            if found.group(1):
-                numbers.add(found.group(1))
+            names.append(_group(found, 2).strip())
+            if _group(found, 1):
+                numbers.add(_group(found, 1))
     return sorted(names, key=len, reverse=True), numbers
 
 
 def _reason(said: str) -> str:
-    """The rule a refusal cites, as the surface's heading or its section. Never its words."""
     names, numbers = _headings()
-    flat = re.sub(r"\s+", " ", said)
-    for after in re.split(r"(?:→|->) ", flat)[1:]:
+    flat = re.sub(r"\s+", " ", said).replace("-> ", "→ ")
+    for after in flat.split("→ ")[1:]:
         for name in names:
             if after.startswith(name):
                 return name
     for found in SECTION.finditer(flat):
-        if found.group(1) in numbers:
-            return f"§ {found.group(1)}"
+        if _group(found, 1) in numbers:
+            return f"§ {_group(found, 1)}"
     return UNNAMED
 
 
-# --- where a record goes ---------------------------------------------------------
-
-
 def _configured(cwd: str, project: str | None, a_hook: bool) -> bool:
-    """Whether a project states a configuration for `cwd`: a hook looks no higher than the project
-    directory the harness names, and a script no higher than its repository."""
     here = Path(os.path.realpath(cwd))
     top = Path(os.path.realpath(project)) if project else here
     if a_hook and top != here and top not in here.parents:
@@ -202,11 +178,6 @@ def _configured(cwd: str, project: str | None, a_hook: bool) -> bool:
 
 
 def _places(cwd: str, session: str) -> tuple[Path, Path] | None:
-    """The clone's run store and the file of what `session` claimed, or None in no repository.
-
-    ⚠️ The same reading as `holder.sessions_path`, which the suite holds it to. It is made here
-    because loading that module costs each hook of each tool call more than its record does.
-    """
     here = Path(os.path.realpath(cwd))
     top = next((one for one in (here, *here.parents) if (one / ".git").exists()), None)
     if top is None:
@@ -225,12 +196,6 @@ def _places(cwd: str, session: str) -> tuple[Path, Path] | None:
 
 
 def _issue(cwd: str, claims: Path, month: Path, starting: bool = False) -> str:
-    """The issue this session works on from `cwd`, or empty: never one picked between several.
-
-    A claim that landed stays in the session's file with its tree gone, and what follows is still
-    that issue's until the session starts another. `starting` says it does so now, and is kept
-    beside the session's file until the next claim is taken.
-    """
     try:
         loaded: object = json.loads(claims.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -264,7 +229,6 @@ def _replace(path: Path, value: Mapping[str, object]) -> None:
 
 
 def _month_of(runs: Path) -> Path:
-    """This month's directory. Opening a new one drops what is older than six."""
     month = runs / f"{_now():%Y-%m}"
     fresh = not month.is_dir()
     if fresh or not (month / "open").is_dir():
@@ -280,7 +244,6 @@ def _month_of(runs: Path) -> Path:
 
 
 def _counts(path: Path, lines: int) -> Record:
-    """What is counted beside a session's file. One that does not read is begun again and says so."""
     try:
         loaded: object = json.loads(path.read_text(encoding="utf-8"))
         held = _block(loaded)
@@ -295,7 +258,6 @@ def _counts(path: Path, lines: int) -> Record:
 
 
 def _append(month: Path, leaf: str, record: Record, counted: bool) -> bool:
-    """Write one record, or raise its hook's count. False where the lock was not taken in time."""
     import fcntl  # noqa: PLC0415 -- a platform without it keeps no log
 
     path = month / f"{leaf}.jsonl"
@@ -325,7 +287,8 @@ def _append(month: Path, leaf: str, record: Record, counted: bool) -> bool:
             counts["hooks"] = hooks
         else:
             number = _number(counts.get("lines")) + 1
-            line = json.dumps({**record, "n": number}, sort_keys=True) + "\n"
+            numbered: Record = {**record, "n": number}
+            line = json.dumps(numbered, sort_keys=True) + "\n"
             if size and os.pread(handle, 1, size - 1) != b"\n":
                 line = "\n" + line
             os.write(handle, line.encode("utf-8"))
@@ -336,12 +299,7 @@ def _append(month: Path, leaf: str, record: Record, counted: bool) -> bool:
         os.close(handle)
 
 
-# --- one call, recorded ----------------------------------------------------------
-
-
 class _Open:
-    """A call that has started, and the file that says so until its record is written."""
-
     def __init__(self, record: Record, month: Path, claims: Path, cwd: str, a_hook: bool) -> None:
         self.record, self.month, self.claims = record, month, claims
         self.cwd, self.a_hook, self.leaf = cwd, a_hook, claims.stem
@@ -349,11 +307,6 @@ class _Open:
 
 
 def _listen(stream: TextIO | None, held: list[str]) -> None:
-    """Hold what is written to `stream`, to read the result from.
-
-    ⛔ The stream stays the one the call was given: only its `write` is stood in front of, so its
-    buffer, its descriptor and how the interpreter flushes it at the end are untouched.
-    """
     if stream is None:
         return
     through, size = stream.write, 0
@@ -376,9 +329,9 @@ def _unheard(stream: TextIO | None) -> None:
         pass
 
 
-def _payload() -> Record:
-    """The hook's payload, with the stream put back so that the hook reads it whole."""
-    given = sys.stdin
+def _payload(given: TextIO) -> Record:
+    if given.isatty():
+        return {}
     data = given.buffer.read()
     sys.stdin = io.TextIOWrapper(io.BytesIO(data), encoding=given.encoding, errors=given.errors)
     try:
@@ -401,12 +354,11 @@ def _entry(kind: str, name: str, payload: Mapping[str, object], at: datetime) ->
 
 
 def _begin(path: str, argv: Sequence[str], spent: float) -> _Open | None:
-    """Open the record of one call, or None where none is kept."""
     script = os.path.basename(path)
     hooks = registered(CARRIER) if CARRIER.is_file() else []
-    a_hook = (any(one[1:] == (script, tuple(argv)) for one in hooks)
-              and not sys.stdin.isatty())
-    payload = _payload() if a_hook else {}
+    given: tuple[str, ...] = tuple(argv)
+    named = any(called == script and words == given for _event, called, words in hooks)
+    payload = _payload(sys.stdin) if named else {}
     session = _text(payload.get("session_id"))
     a_hook = bool(session)
     session = session or os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
@@ -428,7 +380,7 @@ def _begin(path: str, argv: Sequence[str], spent: float) -> _Open | None:
     try:
         _replace(book.mark, {**record, "pid": os.getpid()})
     except OSError:
-        pass  # the record is still written when the call ends
+        pass
     return book
 
 
@@ -441,9 +393,8 @@ def _strings(value: object) -> list[str]:
 
 
 def _hook_result(event: str, status: int, said: str) -> tuple[str, str]:
-    """`(result, what to read the reason from)` for a hook that ran to its end."""
     try:
-        loaded: object = json.loads(said) if said.strip() else {}
+        loaded: object = json.loads(said.strip() or "{}")
     except ValueError:
         loaded = {}
     answer = _block(loaded)
@@ -472,8 +423,6 @@ def _end(book: _Open, status: int, raised: bool, out: str, err: str, took: float
         result, said = _hook_result(event, status, out)
     else:
         said = out
-        # An exit of 1 is a refusal in some scripts and an ordinary answer in others, so it is one
-        # only where the script says so.
         refused = status == 1 and REFUSED.search(f"{out}\n{err}") is not None
         result = ("passed" if status == 0 else "refused" if refused
                   else "failed" if status == 2 or status < 0 else "answered")
@@ -492,7 +441,6 @@ def _end(book: _Open, status: int, raised: bool, out: str, err: str, took: float
 
 
 def run(path: str, call: Callable[[], Answer]) -> Answer:
-    """What `call` answers, with the call recorded. ⛔ Nothing the log does reaches the answer."""
     began, spent = time.monotonic(), time.process_time()
     argv = sys.argv[1:]
     if "--self-test" in argv:
@@ -533,11 +481,7 @@ def run(path: str, call: Callable[[], Answer]) -> Answer:
                 pass
 
 
-# --- the hook arm ----------------------------------------------------------------
-
-
 def _noted(payload: Mapping[str, object]) -> Record | None:
-    """The record one harness event is, or None where it is none the log keeps."""
     event = _text(payload.get("hook_event_name"))
     tool = _text(payload.get("tool_name"))
     kind, name, result = "", "", ""
@@ -563,7 +507,6 @@ def _noted(payload: Mapping[str, object]) -> Record | None:
 
 
 def note(source: TextIO) -> None:
-    """Record one harness event. ⛔ Prints nothing and raises nothing."""
     if os.environ.get(SUITE):
         return
     try:
@@ -605,7 +548,9 @@ def main(argv: list[str]) -> int:
         item: str = ""
         root: str = "."
 
-    parser = argparse.ArgumentParser(prog="run_log.py")
+    parser = argparse.ArgumentParser(
+        prog="run_log.py", description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     show = commands.add_parser("show")
     show.add_argument("--item", required=True)
