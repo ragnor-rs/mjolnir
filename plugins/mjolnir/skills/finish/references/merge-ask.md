@@ -35,6 +35,8 @@
 
   - **Exit 0** ⇒ it is written. The merge call follows in a later call where the pick approved it.
   - **Exit 1** ⇒ the host did not take the record, and nothing is merged on it.
+  - **Exit 2** ⇒ this session's transcript could not be read, so what was picked is unknown. Nothing
+    is recorded and the offer is not put again: a stop, and the reply says so.
   - **Exit 3** ⇒ no option was picked, a bare *yes* included. Act on what the person wrote, then
     compose and put the offer again. Words saying the change does not work are recorded as
     `declined` on `human_verification` by step 7's command, and the change goes back for the fix.
@@ -70,6 +72,9 @@
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
+  ⛔ Not beside the merge offer, which is put alone and says nothing of the move: there it is asked
+  on its own once the merge is read back, and the answer is written as a comment on the item whose
+  address is the `--approval`, never the offer's record.
   `port.py --after-merge <item> --path <each path the item's changes touched>` reads its terminal
   status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).

@@ -188,9 +188,9 @@ def decide(
             )}
         answer: reader.Block = {"configured": False, "reason": (
             "`try_it.target` is `none`, so no target is configured: the finishing role composes "
-            "no launch and stops or starts nothing to stand the change up, and puts "
-            "`human_verification` with the question this answer carries, passed on as printed "
-            "(§ 53)."
+            "no launch and stops or starts nothing to stand the change up. The merge offer "
+            "carries the `facts` of this answer; its `question` is for `human_verification` put "
+            "alone, passed on as printed (§ 53)."
         )}
         if not tree or not change:
             answer["reason"] = reader.as_text(answer["reason"]) + (

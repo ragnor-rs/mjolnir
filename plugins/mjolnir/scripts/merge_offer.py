@@ -29,7 +29,8 @@ Usage:
     merge_offer.py --self-test
 
 Exit status: 0 composed or recorded, 1 refused or the host did not take the record, 2 something could
-not be read, 3 no pick stands, so nothing was recorded and the offer is put again.
+not be read, the session's transcript included, 3 no pick stands, so nothing was recorded and the
+offer is put again.
 """
 
 from __future__ import annotations
@@ -175,8 +176,7 @@ def compose(resolved: reader.Config, change: str, head: str, item: str, root: st
                          "no such check stands before the merge, or the merge is a person's on the "
                          f"host. Put the plain merge ask, or the check alone ({CITATION}).")
     told = facts.strip()
-    number = change.rpartition("#")[2]
-    if not re.search(rf"https?://\S+/{number}\b", told):
+    if not re.search(_address(change), told):
         raise OfferError(f"the facts carry no address of {change} on the host; the ask names the "
                          "change by its full address (schema § The loop → The ask names the change "
                          "by its address on the host).")
@@ -211,9 +211,15 @@ class Put:
     kind: str
 
 
+def _address(change: str) -> str:
+    """The pattern of the change's full address on the host, its own repository and number."""
+    slug, _, number = change.rpartition("#")
+    return rf"(?i:https?://[^\s/]+/{re.escape(slug)}/pull/{number}(?!\d))"
+
+
 def _named_by(change: str) -> re.Pattern[str]:
     slug, _, number = change.rpartition("#")
-    return re.compile(rf"(?i)(?<![\w./-]){re.escape(slug)}(?:#|/pull/){number}(?!\d)")
+    return re.compile(rf"{_address(change)}|(?i:(?<![\w./-]){re.escape(slug)}#{number}(?!\d))")
 
 
 def last_put(records: Iterable[Mapping[str, object]], change: str) -> Put | None:
@@ -296,7 +302,9 @@ def record(change: str, head: str, by: str, records: Iterable[Mapping[str, objec
     import found_work  # noqa: PLC0415
 
     if records is None:
-        return f"⛔ This session's transcript could not be read. {AGAIN}", 3
+        return ("⛔ Not established: this session's transcript could not be read, so whether the "
+                "person picked an option is unknown. Nothing was recorded, and putting the offer "
+                f"again would not be read either ({CITATION}).", 2)
     kind = offer_answer(records, change, head)
     written = {
         CHECKED: (enforce.APPROVED, enforce.APPROVED, CHECKED_IT, by, ""),
@@ -326,8 +334,10 @@ def record(change: str, head: str, by: str, records: Iterable[Mapping[str, objec
 # ⛔ Closed constants and one act, never a reading of how a question is worded: what tells a question
 # about the check is one of its two closing questions, or its name in the header or in the line that
 # asks. A line reporting the check as answered names it and asks nothing, so a plain merge ask passes.
-_MERGE_ACT = re.compile(r"(?i)\bmerge\b")
-_NOT_MERGING = re.compile(r"(?i)\b(?:not|don'?t|don’t|never|no)\s+(?:\w+\s+)?merge\b")
+# What offers the merge is the act in a label, in the line that asks, or opening a description.
+_MERGE_ACT = re.compile(r"(?i)\bmerges?\b")
+_NOT_MERGING = re.compile(r"(?i)\b(?:not|don'?t|don’t|never|no|before)\s+(?:\w+\s+){0,2}?merges?\b")
+_OPENS_MERGING = re.compile(r"(?i)\s*(?:approves and )?merges?\b")
 
 
 def _puts_the_check(question: Mapping[str, object]) -> bool:
@@ -337,7 +347,16 @@ def _puts_the_check(question: Mapping[str, object]) -> bool:
     if try_it.RUN_ASK in text or try_it.UNSTARTED_ASK in text:
         return True
     return CHECK in _text(question.get("header")) or any(
-        CHECK in line and line.rstrip().endswith("?") for line in text.splitlines())
+        CHECK in line for line in _asking(question))
+
+
+def _asking(question: Mapping[str, object]) -> list[str]:
+    return [line for line in _text(question.get("question")).splitlines()
+            if line.rstrip().endswith("?")]
+
+
+def _merges(said: str) -> bool:
+    return bool(_MERGE_ACT.search(_NOT_MERGING.sub("", said)))
 
 
 def question_refusal(tool_input: Mapping[str, object]) -> str | None:
@@ -345,13 +364,16 @@ def question_refusal(tool_input: Mapping[str, object]) -> str | None:
     if read_offer(tool_input) is not None:
         return None
     listed = [_block(one) for one in _items(tool_input.get("questions"))]
-    if any(THE_ASK in _text(one.get("question")) or one.get("header") == HEADER for one in listed):
+    options = [_block(option) for one in listed for option in _items(one.get("options"))]
+    labels = [_text(option.get("label")) for option in options]
+    if (any(THE_ASK in _text(one.get("question")) for one in listed)
+            or CHECKED_IT in labels or UNCHECKED in labels):
         return ("This is the merge offer reworded, or put beside another question. Put `question` "
                 f"exactly as `merge_offer.py compose` printed it, alone in its call ({CITATION}).")
-    labels = [_text(_block(option).get("label")) for one in listed
-              for option in _items(one.get("options"))]
-    merging = [label for label in labels
-               if _MERGE_ACT.search(label) and not _NOT_MERGING.search(label)]
+    merging = [*(label for label in labels if _merges(label)),
+               *(line.strip() for one in listed for line in _asking(one) if _merges(line)),
+               *(said for said in (_text(option.get("description")) for option in options)
+                 if _OPENS_MERGING.match(said))]
     if not merging or not any(_puts_the_check(one) for one in listed):
         return None
     return (f"This question offers the merge ({', '.join(merging)}) beside `{CHECK}`, and no option "
@@ -518,11 +540,13 @@ def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
         ("an offer on another change", picked(elsewhere, CHECKED_IT)),
         ("a pick a typed answer followed", [*picked(offer, UNCHECKED), *picked(offer, "wait")]),
         ("a transcript with no offer", []),
-        ("a transcript that cannot be read", None),
     ):
         status, sent, said = recorded(records)
         check(f"{label}: nothing is recorded, and the offer is put again",
               status == 3 and not sent and "put the offer again" in said, f"{status} {said}")
+    status, sent, said = recorded(None)
+    check("⛔ a transcript that cannot be read is unread, never an offer to put again",
+          status == 2 and not sent and "could not be read" in said, f"{status} {said}")
     status, _, said = recorded(picked(offer, CHECKED_IT), code=1)
     check("a host that takes no record exits 1, saying neither stands",
           status == 1 and "Nothing was recorded" in said, said)
@@ -556,12 +580,18 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         ):
             check(f"⛔ {label}: the waiver is not proved", bool(said), said)
     alone = found_work.question("It works", "It does not", text=f"{_CHANGE}: {try_it.RUN_ASK}")
+    by_address = found_work.question("It works", "It does not", text=f"{_ADDRESS}: does it work?")
+    other = found_work.question("It works", "It does not", text=f"{_ADDRESS}1: does it work?")
     for label, records, refused in (
         ("the offer waived", picked(offer, UNCHECKED), True),
         ("the offer put off", picked(offer, LATER), True),
         ("the offer answered yes in words", picked(offer, "yes"), True),
         ("the offer picked as checked", picked(offer, CHECKED_IT), False),
         ("the check put alone since", [*picked(offer, LATER), *picked(alone, "It works")], False),
+        ("the check put alone since, by the change's full address",
+         [*picked(offer, LATER), *picked(by_address, "It works")], False),
+        ("the check put alone since on another change",
+         [*picked(offer, LATER), *picked(other, "It works")], True),
         ("no question on the change", [], False),
     ):
         said = approval_contradicted(records, _CHANGE)
@@ -579,6 +609,9 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
     beside: dict[str, object] = {
         "questions": [*_items(put(try_it.RUN_ASK, "It works", "It does not")["questions"]),
                       *second]}
+    described = put(try_it.RUN_ASK, "Yes", "Later")
+    _block(_items(_block(_items(described["questions"])[0])["options"])[0])["description"] = (
+        "Merges the change")
     crowded: dict[str, object] = {"questions": [*_items(offer["questions"]), *second]}
     for label, planted in (
         ("⛔ the check's closing question beside a merge option",
@@ -586,6 +619,9 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         ("the same under no target", put(try_it.UNSTARTED_ASK, "Merge now", "Later")),
         ("the check named in the line that asks",
          put("Is `human_verification` passed, and does it merge?", "Merge now", "Later")),
+        ("a bare yes to a line asking for both",
+         put("Is `human_verification` passed, and does this merge now?", "Yes", "Later")),
+        ("the merge in an option's description alone", described),
         ("the check and the merge as two questions of one group", beside),
         ("the offer beside another question", crowded),
         ("the offer reworded", _block(json.loads(json.dumps(offer).replace(LATER, "Not yet")))),
@@ -601,6 +637,10 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         ("a plain merge ask reporting the check as answered",
          put("Done checks:\n- `human_verification`: approved by a person\n\nMerge it now?",
              "Merge now", "Later")),
+        ("the check alone, asked as standing before the merge",
+         put("Does `human_verification` pass before the merge?", "It works", "It does not")),
+        ("a plain merge ask headed as the offer is",
+         put("All runs are green. Merge it now?", "Merge now", "Later", header=HEADER)),
         ("an unrelated question", put("Which colour?", "Red", "Blue", header="Colour")),
     ):
         said = question_refusal(planted)
@@ -668,6 +708,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             ("⛔ another person check still unanswered",
              composed(with_done(CHECK, "checklist_ticked")), "checklist_ticked"),
             ("facts naming no address", composed(with_done(CHECK), "Merge it."), "no address"),
+            ("facts whose one address is another page's",
+             composed(with_done(CHECK), "See https://a-host/another/page/7 for it."), "no address"),
             ("facts naming work by number alone",
              composed(with_done(CHECK), f"Merge {_ADDRESS}, for #5."), "number alone"),
             ("a host that does not answer", composed(with_done(CHECK), code=1), "Unreadable"),

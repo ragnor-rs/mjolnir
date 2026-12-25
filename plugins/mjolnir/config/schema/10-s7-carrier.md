@@ -620,8 +620,10 @@ to repeat it, and three options:
   policy states it, the plain recorder refuses it for every question, and it is not
   `waive_review`, which stays a key this surface never declares.
 - **The offer is used where the session asks for the merge and the check has no passing answer at
-  the head.** An answered check leaves the plain merge ask. Under `merge.mode: person_on_host` the
-  session asks for no merge, so the check is put on its own and cannot be waived there.
+  the head.** An answered check leaves the plain merge ask. A check declined at the head sends the
+  change back for the fix, and the offer is put at the head that carries it. Under
+  `merge.mode: person_on_host` the session asks for no merge, so the check is put on its own and
+  cannot be waived there.
 
 Two things hold the wording. The enforcement suite reddens on a sentence of a shipped skill that
 puts a check and the merge in one question without saying that its options tell the two apart, and
