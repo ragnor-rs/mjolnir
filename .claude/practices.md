@@ -346,6 +346,15 @@ issue 894: the listing asked again judges a removal, and one still printed keeps
 
 Looked up at: https://developer.hashicorp.com/terraform/plugin/framework/resources/delete
 
+## A rule picked from a list says what it applies to in specific terms, all a picker reads first
+
+Applies to: entries, rules and skills a model picks from a list
+
+a line read before the rest of the entry, as the Applies to line of a practice is, names its subject
+and the terms it is asked about by; a general phrase gets the entry skipped or read for everything
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
+
 ## A CI concurrency group names the workflow and the pull request, falling back to the run id
 
 issue 848: so it never cancels another workflow's or another pull request's run; the group

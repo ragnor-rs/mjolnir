@@ -2265,9 +2265,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "reads the design against them. Unstated, it reads none (§ 59).",
     ),
     "practices.record": ask(
-        "Which file in the repository should your design corrections, and the practices "
-        "a lookup established, be written into, so the next item reads them? Unstated, "
-        "the project keeps no record and a correction is only reported (§ 59).",
+        "Which file in the repository should your preferences on how things are built, "
+        "your design corrections and the practices a lookup established be written into, "
+        "so the next item reads them? Unstated, the project keeps no record, and a "
+        "preference or a correction is only reported (§ 59).",
     ),
     "practices.lookup": ask(
         "Where your documents state no practice for what an item touches, should the "
