@@ -32,9 +32,12 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Research plan and its binding | `records/research` | `research.py`, for the planner | `research.py` | design stage | |
 | Research | `records/research` | `research.py`, for the planner | the implement role; a fresh planner after an answered question; `built.py` | design stage | |
 | Implementation plan | `records/research` | `research.py`, for the planner, and for the implement role when a step changes | the implement role; `approach.py`; the review role and its critic | design stage | |
+| Item's criteria | `records/research` | `research.py condition`, for the implement role | the planner; `research.py`, which holds the test plan to them | design stage, before the planner is sent | |
+| Test plan | `records/research` | `research.py`, for the planner | the implement role; the review role and its critic; `research.py`; `ledger.py` and `ties.py` | design stage, last | |
+| Record of the planned scenarios | `records/research` | `research.py scenarios`, for the implement role | `research.py read`; the review role | before the first edit of anything but a scenario | |
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
 | Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
-| Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the implementation plan is |
+| Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the test plan is |
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
 | Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
 | Record that a critic ran | `records/critics` | `merge_policy.py` | `merge_policy.py` | when a critic ends | |
@@ -47,7 +50,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went | each skill, hook, script and agent call | |
 | Records of a deploy and of a live data step | the run record store | `deploy_run.py`; `live_data.py` | the same script on its next call | a deploy | |
 | Pull request: summary | the pull request | the finish role | the person at the merge ask; the review role and its critic | opening the change | |
-| Pull request: test plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
+| Pull request: the change's own plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
 | Pull request: open items | the pull request | the finish role | `enforce.py`; the `Nothing deferred` run | opening the change | |
 | Pull request: evidence | the pull request | `qa.py render` | `qa.py ask`; `qa_batch.py` | review | |
 | Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles | `enforce.py`, as the merge guard | review, merge ask | |
@@ -76,4 +79,5 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
+| `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
 | `configure.py` | names the store in the questions setup puts |

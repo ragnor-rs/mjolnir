@@ -24,7 +24,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" decide --point implement
 - ⛔ Read [`built-finding.md`](built-finding.md) when it exits 0.
 
 **2. The research, with the practices read as part of it.** Whether workers do it or this window
-does is the project's setting, and the three documents are kept either way:
+does is the project's setting, and the item's documents are kept either way:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement [--estimate <the item's estimate>] [--web]
@@ -64,13 +64,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" correction --item <the item>
 
 It prints which corrections wait on the person, under `ask`, and which may be written, under
 `write`. With nothing wrong, run nothing and report an empty `corrections`. With `ask` empty, write
-step 3's plan against the corrected text, leave it with `research.py draft` and name that path
-under `findings`. With anything under `ask`, leave no draft.
+step 3's two plans against the corrected text, leave each with `research.py draft` and name both
+paths under `findings`. With anything under `ask`, leave no draft.
 
-**3. The implementation plan, written from the research and the note.** The change, one step to a
-line opening on its number, each step naming `Files:` the files it writes and `Check:` the check
-that shows it done. Where the practices step ran, a line `Practices:` cites the note,
-and a step that departs from a practice in it says why — the reviewing role reads the change
+**3. The implementation plan, written from the research and the note, and then the test plan.** The
+change, one step to a line opening on its number, each step naming `Files:` the files it writes and
+`Check:` the check that shows it done. Where the practices step ran, a line `Practices:` cites the
+note, and a step that departs from a practice in it says why — the reviewing role reads the change
 against both. The plan cites the research and does not repeat it. Keep it:
 
 ```bash
@@ -81,8 +81,30 @@ It is refused while a correction is open, before the research, before the note w
 runs, where it cites no note, and where a step names no file or no check. A refusal is fixed and the
 plan kept again; it is never worked around by editing first.
 
+Then the test plan, kept last, by [§ 47 → The test
+plan](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit):
+what will show each criterion works. It is written from the criteria the session kept, which
+`research.py read` names under `condition`, and from the research and the implementation plan, ⛔
+never from code. Each criterion's entry names a scenario, a unit test, a check the repository
+already runs, a person's reading, or a reason nothing can show it. The scenario is the default for
+behaviour that can be observed, and a unit test is for critical logic only, where the project has an
+end-to-end suite. Read the repository's own checks first: a criterion one of them already answers is
+a check. `research.py form` prints the document's form under `tests`:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind tests --file <the test plan> --root <work-root>
+```
+
+It is refused while a correction is open, before the implementation plan and before the condition,
+and wherever a criterion's
+entry falls short, naming the criterion. Where it prints disagreements under `ledger`, the
+report carries them, since the session classifies those criteria again. Where the brief asks for the
+test plan alone, the kept research and implementation plan are read and nothing else of these
+steps is run.
+
 A question the person must answer before this plan can be written is answered before the first
 edit and before the plan is kept
 ([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)).
 The planner keeps the plan and the research, returns the question and its options, and keeps no
-implementation plan; the plan is written by a fresh planner whose brief carries the answer.
+implementation plan and no test plan; both are written by a fresh planner whose brief carries the
+answer.

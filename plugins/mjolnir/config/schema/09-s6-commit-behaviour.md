@@ -208,7 +208,8 @@ reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with))
   [`open_change.py`](10-s7-carrier.md#a-change-opened-outside-the-finishing-roles-command-held-at-the-call),
   which a create made by hand is refused for. A milestone, a label, an assignee, a reviewer, a
   project or a draft state is set by no step, so none is set on the change.
-- **The body is a summary and a test plan, and the plan is driven rather than published.**
+- **The body is a summary and the change's own plan, and that plan is driven rather than
+  published.**
 - **What the title opens with is
   [§ 2 → What a pull request title opens with](05-s2-code-host.md#what-a-pull-request-title-opens-with)** — one
   statement read by this role and by the gate that refuses a title. It is a third fact and not
@@ -232,6 +233,7 @@ reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with))
 - **The body is held to [*Nothing is deferred*](03-the-loop.md#nothing-is-deferred)**, which is where the
   open-items statement and what reads it back are ruled.
 
-**The reconciled shape of the summary and the test plan lives in the finishing role's skill**, at
+**The reconciled shape of the summary and the change's own plan lives in the finishing role's
+skill**, at
 [`skills/finish/`](../../skills/finish/). The rules above are what is shared; nothing in an old copy
 that contradicted them survived.
