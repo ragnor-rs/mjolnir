@@ -1844,7 +1844,9 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/exempt.md"
-      may_name: ["plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
+        - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       may_name: ["plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"]

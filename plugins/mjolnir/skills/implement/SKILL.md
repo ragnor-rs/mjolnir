@@ -197,7 +197,9 @@ Put it through the ingestion step, then:
   ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
   Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
-  open, so the plan kept afterwards is one written with the answer;
+  open, so the plan kept afterwards is one written with the answer. ⛔ A question on a recorded
+  practice that contradicts the specification or a check is put by
+  [`references/correction.md`](references/correction.md) instead, read whole first;
 - **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
   name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;

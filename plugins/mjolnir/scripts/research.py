@@ -1732,6 +1732,21 @@ def self_test() -> int:
     for command in planner_admitted:
         reason = refusal(command, here, agent=PLANNER)
         check_that(f"a planner may run: {command[-60:]!r}", reason is None, str(reason))
+    # The two reads of the record as the planner's reference spells them, its placeholders filled.
+    reference = os.path.join(HERE, "..", "skills", "implement", "references", "practices.md")
+    with open(reference, encoding="utf-8") as handle:
+        spelled = handle.read().replace("\\\n", " ")
+    carrier = '"${CLAUDE_PLUGIN_ROOT}/scripts/practices.py"'
+    record_reads = [line for line in spelled.splitlines()
+                    if line.startswith((f"python3 {carrier} list", f"python3 {carrier} show"))]
+    check_that("the planner's reference spells both reads of the record", len(record_reads) == 2,
+               f"{record_reads}")
+    for line in record_reads:
+        filled = re.sub(r"\[[^\]]*\]…?", "", line).replace(carrier, practices_script) \
+            .replace("<work-root>", "/tree")
+        reason = refusal(filled, here, agent=PLANNER)
+        check_that(f"⛔ a planner may run it as spelled: {filled[-50:]!r}", reason is None,
+                   str(reason))
     check_that("⛔ a worker is still refused a document write a planner may make",
                refusal(planner_admitted[0], here) is not None)
     # The lookup's outward check is the planner's (§ 59, measured refused on #822's design

@@ -14,9 +14,11 @@ List the entries, pick the ones that bear on the item by their rule and `applies
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" list --root <work-root>
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" show --rule "<a rule as listed>" \
-  [--rule "<another>"]… --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" show --rule '<a rule as listed>' \
+  [--rule '<another>']… --root <work-root>
 ```
+
+The planner's shell takes single quotes only, and an apostrophe in a rule is written `'\''`.
 
 The note names them in `entries`, or says in `no_entries` why none bears on the item. A topic one of
 them covers is `stated`, with its `entry`, and is never looked up.
@@ -25,7 +27,8 @@ them covers is `stated`, with its `entry`, and is never looked up.
 its subject.** One that contradicts either goes into the note's `conflicts` with both texts, and the
 note is kept with it open. Return it under `questions`, both texts in the question, with an option
 for each side and none recommended. The implementation plan is refused while it is open, so return
-without one. Where the brief carries the person's answer, keep the note again with it in `answer`.
+without one. Where the brief carries the person's answer, keep the note again with it in `answer`,
+the conflict still under the rule it had where the answer replaced the entry.
 
 Where a file read states the practice, that is the answer. Where none does and `lookup` came back
 true, write the question as

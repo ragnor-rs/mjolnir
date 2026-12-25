@@ -155,8 +155,8 @@ copy the item was read against, where one was, and with the checks on its subjec
 lists as `checks`. The question recommends neither side, and no role picks one: both are the
 project's own statements. The note names the entry, what it contradicts, where, and the contradicted
 text, and carries the person's `answer` once there is one. The implementation plan is refused until
-then. An answer that changes the entry replaces it, and one that changes the specification or the
-check is work under the item.
+then. An answer that changes the entry replaces it, the note keeping the conflict under the rule the
+entry had, and one that changes the specification or the check is work under the item.
 
 ### What a looked-up practice leaves behind
 
@@ -207,8 +207,11 @@ kept.
   preference supersedes one, it **replaces** that entry in place, so the record never holds both.
 - **It is written with an item in hand** into that item's tree, and lands with its change. With no
   item in hand it goes to the filing role, which reads whether such a change is exempt
-  ([§ 30](33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)) and files it as an item where
-  it is not.
+  ([§ 30](33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)). Where it is not, it is
+  filed as an item carrying the rule, the day and the person's words. Where it is, the session
+  writes the entry and the bookkeeping role commits it. The setup role is the one exception: what
+  the person answers its question with is written beside the configuration it writes, and lands with
+  it.
 - **Where the project keeps no record**, the reply gives the wording and names `practices.record` as
   the key that would keep it. ⛔ No file is invented.
 - **The question on scope is one closed question for all such answers**, put after the design

@@ -93,7 +93,7 @@ TOPIC_FORM = {
     "unstated": "why no practice was established",
 }
 CONFLICT_FORM = {
-    "entry": "the entry's rule",
+    "entry": "the entry's rule; once answered, the rule it had when it was put to the person",
     "against": "specification | check",
     "where": "where the contradicted text is; for a check, its file in the tree",
     "says": "the contradicted text",
@@ -231,7 +231,8 @@ def _entries(text: str) -> tuple[list[Entry], str]:
         if marked and not (marked.group(1).startswith("`") and "`" in marked.group(2)):
             fence = marked.group(1)
             continue
-        level = re.match(r"\s*(#{1,2})\s+\S", line)
+        # Four spaces in is a code block's text or a list's, as it is for a fence.
+        level = re.match(r" {0,3}(#{1,2})[ \t]+\S", line)
         if level:
             headings.append((index, len(level.group(1))))
     found: list[Entry] = []
@@ -472,9 +473,13 @@ def _check_entries(note: reader.Block, root: str,
         odd = set(conflict) - set(CONFLICT_FORM)
         if odd:
             raise PracticeError(f"{where} carries {sorted(odd)}, which the form does not ({CITATION}).")
-        rule = known_rule(conflict.get("entry"), f"{where}: the entry") if known \
-            else _words(conflict.get("entry"), f"{where}: the entry")
-        if isinstance(listed, str) and rule not in picked:
+        rule = _words(conflict.get("entry"), f"{where}: the entry")
+        # The person's answer may have replaced the entry, and the note keeps the rule it named.
+        replaced = _same_rule(rule) not in known and bool(
+            reader.as_text(conflict.get("answer") or "").strip())
+        if known and not replaced:
+            rule = known_rule(rule, f"{where}: the entry")
+        if isinstance(listed, str) and not replaced and rule not in picked:
             raise PracticeError(
                 f"{where}: `{rule}` is not among the `entries` the note read, so what it says "
                 f"was not compared ({CITATION})."
@@ -718,8 +723,8 @@ def _one_line(value: str, what: str) -> str:
 
 
 def _same_rule(line: str) -> str:
-    """A heading reduced to what makes two of them one rule: no marker, case or closing period."""
-    return " ".join(line.strip().lstrip("#").split()).rstrip(".").lower()
+    """A rule reduced to what makes two of them one: no case and no closing period."""
+    return " ".join(line.split()).rstrip(".").lower()
 
 
 def _wrapped(text: str, width: int | None) -> str:
@@ -845,7 +850,7 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
     entries, _ = _entries(existing)
     old = _to_replace(entries, path, replaces, kind) if replaces is not None else None
     for present in entries:
-        if present is not old and _same_rule(present.rule) == _same_rule(heading):
+        if present is not old and _same_rule(present.rule) == _same_rule(sentence):
             raise PracticeError(
                 f"`{path}` already carries this rule, at line {present.start + 1}; a rule is not "
                 f"written twice. `--replaces` overwrites an entry in place ({CITATION})."
@@ -862,15 +867,17 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
         text = existing.rstrip("\r\n") + newline * 2 + written
     else:
         text = f"{RECORD_TITLE}\n\n{entry}"
-    # Read back before it is written: a case opening on a code fence, or on a heading of its
-    # own, would hide the entries after it.
+    # Read back before it is written: a line of the case opening on a code fence or a heading,
+    # wrapped there or not, would hide the entries after it or cut this one short.
     kept_rules = [_same_rule(present.rule) for present in entries if present is not old]
-    after = [_same_rule(present.rule) for present in _entries(text)[0]]
-    if sorted(after) != sorted([*kept_rules, _same_rule(heading)]):
+    after = _entries(text)[0]
+    whole = [present for present in after if present.text.replace("\r\n", "\n") == entry]
+    if len(whole) != 1 or sorted(_same_rule(present.rule) for present in after) != sorted(
+            [*kept_rules, _same_rule(sentence)]):
         raise PracticeError(
-            f"written this way the record would not read back as one entry more, so nothing was "
-            f"written: a code fence or a heading in the case, or a fence `{path}` never closes "
-            f"({CITATION})."
+            f"written this way the record would not read back with this entry whole, so nothing "
+            f"was written: a line of the case opens on a code fence or a heading, or `{path}` "
+            f"never closes a fence. Word the case so that none does ({CITATION})."
         )
     full = os.path.join(root, path)
     try:
@@ -1234,6 +1241,35 @@ def _self_test_entries(root: str, check_that: _Check) -> None:
                lambda: record(root, now(), "Client and server speak REST", "``` x", None, None,
                               applies_to="API", stated_on="2026-01-02", said="yes",
                               replaces="Client and server speak GraphQL"))
+    is_refused("⛔ a case opening a heading, which would cut the entry short",
+               "would not read back",
+               lambda: record(root, now(), "Comments name their code", "# noqa names it", None,
+                              None, applies_to="lint", stated_on="2026-01-02", said="yes"))
+    narrow = {**now(), "width": 40}
+    is_refused("a case the project's width would break in front of a `#`", "would not read back",
+               lambda: record(root, narrow, "Name the version",
+                              "The language is named with a mark, as C # 5 is.", None, None,
+                              applies_to="docs", stated_on="2026-01-02", said="yes"))
+
+    print("\nWhat opens an entry:")
+    whole_record = stored()
+    put("#pragma once guards every header")
+    check_that("a rule that opens on a `#` of its own is kept, listed and shown under it",
+               "\n## #pragma once guards every header\n" in stored()
+               and len(reader.as_blocks(show(root, now(), ["#pragma once guards every header"])[
+                   "entries"])) == 1, stored())
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write("# T\n\n## Old rule\n\n- step\n\n    ```sh\n    # install first\n"
+                     "    ## and then\n    ```\n\nGiven on: change 1\n")
+    check_that("a heading mark four spaces in is the entry's own text",
+               [(entry["rule"], entry["kind"]) for entry in
+                reader.as_blocks(listing(root, now())["entries"])] == [("Old rule", CORRECTION)],
+               f"{listing(root, now())}")
+    put("New rule", replaces="Old rule")
+    check_that("⛔ and a replacement leaves none of it behind", "install first" not in stored()
+               and "Given on" not in stored(), stored())
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write(whole_record)
 
     print("\nA replacement:")
     before = stored()
@@ -1284,6 +1320,10 @@ def _self_test_entries(root: str, check_that: _Check) -> None:
                and open_conflicts(note(conflicts=[conflict])) == [conflict], f"{unanswered}")
     check_that("an answered one is not",
                open_conflicts(note(conflicts=[{**conflict, "answer": "keep the recipe"}])) == [])
+    gone: reader.Block = {**conflict, "entry": "Client and server speak GraphQL"}
+    check_that("⛔ an answered one is kept under the rule it had, its entry since replaced",
+               check(note(conflicts=[{**gone, "answer": "gRPC"}]), root,
+                     now())["open_conflicts"] == 0)
     check_that("a note kept before conflicts were named has none open",
                open_conflicts({"item": "1"}) == [])
     with open(os.path.join(root, "lint.toml"), "w", encoding="utf-8") as handle:
@@ -1312,6 +1352,8 @@ def _self_test_entries(root: str, check_that: _Check) -> None:
          note(conflicts=[{**at_check, "where": "gone.toml"}])),
         ("a conflict on an entry the note did not read", "not among the `entries`",
          note(conflicts=[{**conflict, "entry": "By hand"}])),
+        ("⛔ an unanswered conflict on an entry the record does not carry", "rule of no entry",
+         note(conflicts=[gone])),
         ("a conflict answered with nothing", "is not stated",
          note(conflicts=[{**conflict, "answer": ""}])),
     ]
@@ -1401,7 +1443,16 @@ def self_test() -> int:
                            ".github/workflows/lint.yml", "web/.stylelintrc.json"], f"{quiet}")
             named = decide(_resolved("practices:\n  sources: [\"docs/*.md\"]\n"), repository)
             check_that("a project naming its sources lists no enforcement beside them",
-                       named["enforcement"] == [], f"{named}")
+                       named["enforcement"] == [] and named["checks"] == [], f"{named}")
+            with open(os.path.join(repository, "rules.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Rules\n\n## A rule\n\nits case\n")
+            compared = decide(_resolved(
+                "practices:\n  sources: [\"docs/*.md\"]\n  record: rules.md\n"), repository)
+            check_that("⛔ a listed record comes with the repository's checks to compare an entry "
+                       "with, whether or not a source is named",
+                       compared["listed"] == "rules.md" and compared["enforcement"] == []
+                       and compared["checks"] == [".github/workflows/lint.yml",
+                                                  "web/.stylelintrc.json"], f"{compared}")
         dead = _resolved("practices:\n  sources: [\"design/*.md\"]\n")
         try:
             decide(dead, root)
