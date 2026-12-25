@@ -12,12 +12,52 @@
   plan it ran — and records both; § The loop states why. An ask a different section owns is not
   that — a spend the person pays for, a dispatch needing their go — and each is made where its own
   section puts it.
+- ⛔ **Where precondition 6 printed `offer: true`, the merge is asked as the merge offer**, which
+  carries `human_verification`, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  Write the groups the next points name into a facts file, without the merge asked, and compose it:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_offer.py" compose --change <owner>/<repo>#<number> \
+    --head <the change's head commit> --item <the item> --body <the body file> \
+    --facts <the facts file> --root <work-root> [--run <the run record step 7 checked>]
+  ```
+
+  - **Exit 0** ⇒ hand `question` to the question tool exactly as printed, alone in its call. A
+    reworded offer is refused by the question hook. ⛔ Where it printed `before`, the run was too
+    long for the question: write `before` whole in the message ahead of that call, and post it
+    nowhere, since it may carry a withheld value.
+  - **Exit 1** ⇒ no offer is put: what it printed names the reason and what answers it. Facts too
+    long for the question are shortened by the count it gives, and composed again.
+  - **Exit 2** ⇒ something could not be read, which is a stop and never a pass.
+
+  The answer is recorded by its own command, which reads what the person picked and is told
+  neither a verdict nor words:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_offer.py" record --change <owner>/<repo>#<number> \
+    --head <the same head commit> --by '<who answered>'
+  ```
+
+  - **Exit 0** ⇒ it is written. The merge call follows in a later call where the pick approved it.
+  - **Exit 1** ⇒ the host did not take the record, and nothing is merged on it.
+  - **Exit 2** ⇒ this session's transcript could not be read, so what was picked is unknown. Nothing
+    is recorded and the offer is not put again: a stop, and the reply says so.
+  - **Exit 3** ⇒ no option was picked, a bare *yes* included. Act on what the person wrote, then
+    compose and put the offer again. Words saying the change does not work are recorded as
+    `declined` on `human_verification` by step 7's command, and the change goes back for the fix.
+
+  ⛔ This role never records `waived` itself and never picks for the person. A pick of
+  `Merge without checking` is reported as the check not made and waived by them.
 - **The ask is laid out in lines, grouped**, by
   [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes):
   the change first, then the runs, the reviewing leg's record (its depth, quoted rather than
   summarised), the evidence with each held criterion, the design decisions and what the merge does
   after it, each group labelled once with its facts listed under it and a blank line between
   groups, then the merge asked, alone.
+- ⛔ **The ask fits the question tool**, which refuses a question over about 2,000 characters and
+  shows the person nothing. A plain ask too long for it puts the merge, the address, the item, the
+  runs and each design decision in one line, and the rest in the message before it.
 - **The ask carries the change's address in its own text**, by
   [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host),
   which states where the address is read from and what an unread one does.
@@ -45,6 +85,9 @@
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**
+  ⛔ Not beside the merge offer, which is put alone and says nothing of the move: there it is asked
+  on its own once the merge is read back, and the answer is written as a comment on the item whose
+  address is the `--approval`, never the offer's record.
   `port.py --after-merge <item> --path <each path the item's changes touched>` reads its terminal
   status on its own type's workflow
   ([`§ 4.2`](../../../config/schema/07-s4-work-item-facets.md#a-status-workflow-that-differs-by-item-type)).
@@ -72,9 +115,9 @@
   the item that is the person's is asked for after it, as that file states.
 - **Every other later is reported as an outcome**, not as a stop: the change stays open, the item
   stays where it is, step 10 does not run, and what is left is named the way step 7 names it.
-- **The answer is written where the next pass can read it**, not only into the reply, so a *later*
-  answered in one window is not re-asked from scratch in the next. The form and the one command that
-  writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
+- **The plain ask's answer is written where the next pass can read it**, not only into the reply,
+  so a *later* answered in one window is not re-asked from scratch in the next. The form and the one
+  command that writes it are [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s, which
   the reviewing role's step 9 names; this role writes `merge_now` under the same keying, with
   `--head` naming the whole head commit it read before asking and `--verdict` from § 7's list. The
   verdict is this role's reading of the words and the words go in as given, so an answer the list

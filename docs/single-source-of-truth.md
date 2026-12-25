@@ -2735,6 +2735,11 @@ can silently disable.
 - **Whether a place a guard took was actually given back.** Nothing in a workflow observes a
   session, and a machine whose session died mid-call has a lease no event will ever reach. The
   `ttl` bounds that to a window.
+- **Whether an `approved` for `human_verification` was a check somebody made.** The merge offer
+  records what the person picked, off the harness's record of it, and the guard passes `waived` only
+  against that pick. A session can still write `approved` through the plain recorder, which refuses
+  it only where the last question on the change was the offer and the pick was another, by
+  [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
 - **A question that can end the work, put without its mark.** The suite reddens on shipped text that
   joins such a question to one depending on it, and the question hook refuses a call that puts a
   marked one beside another

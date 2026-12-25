@@ -52,7 +52,13 @@ and not restated: it fixes the mark a header ends with, and a call putting a que
 beside any other is refused, naming it. ⚠️ An unmarked question is admitted, whatever its options
 offer: a false match on wording would refuse a live question.
 
-⛔ **One question passes all four unread: the one the filing check writes itself**, over words the
+**A fifth reading, on the question alone: no question offers the merge beside a check a person
+answers.** The rule is `schema.md § 7 -> A done check a person answers holds the merge before the ask
+does`, and the reading is `merge_offer.question_refusal`'s. The one question that carries both is the
+merge offer that module composes, and it passes all five unread, its facts held to the first reading
+when it was composed.
+
+⛔ **One more question passes all five unread: the one the filing check writes itself**, over words the
 person typed (`found_work.is_its_question`). Its options offer to file by design, and it quotes a
 title and a message as they stand, a bare number in them included. It is told by equality with what
 the check composes, so a role's own menu shaped like it is read as any other.
@@ -503,12 +509,21 @@ def _is_the_checks_own(payload: Mapping[str, object]) -> bool:
         return False
 
 
+def _offer_reading(tool_input: Mapping[str, object]) -> tuple[bool, Optional[str]]:
+    try:
+        import merge_offer  # noqa: PLC0415 -- the path is set at the top
+        return (merge_offer.read_offer(tool_input) is not None,
+                merge_offer.question_refusal(tool_input))
+    except Exception:  # noqa: BLE001 -- a hook that raises would stop every question
+        return False, None
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
     declared design question carries no option rejecting every proposal, where a question declared
-    able to end the work shares its call, or where an option offers to file work found under the
-    session's item.
+    able to end the work shares its call, where an option offers to file work found under the
+    session's item, or where one offers the merge beside a check a person answers.
 
     ⛔ Silent in a project that states no configuration (§ 7), and on any other tool. ⚠️ A
     payload it cannot read lets the question through: the question is not a safety boundary,
@@ -523,6 +538,9 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     if _is_the_checks_own(payload):
         return {}
     tool_input = _block(payload.get("tool_input"))
+    composed, bundled = _offer_reading(tool_input)
+    if composed:
+        return {}
     found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
     unrejected = missing_rejection(tool_input)
     reasons: list[str] = []
@@ -546,6 +564,8 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     filing = _filing_refusal(payload)
     if filing:
         reasons.append(filing)
+    if bundled:
+        reasons.append(bundled)
     if not reasons:
         return {}
     return _deny(" ".join(reasons) + " Then ask the question again.")
@@ -698,6 +718,35 @@ def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
         if state == "held":
             subprocess.run(["git", "-C", str(checkout), "worktree", "remove", "--force", str(tree)],
                            check=True, capture_output=True)
+
+
+def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
+    import merge_offer  # noqa: PLC0415 -- the path is set at the top
+    import try_it  # noqa: PLC0415
+
+    def put(tool_input: Mapping[str, object]) -> dict[str, object]:
+        return answer({"tool_name": QUESTION_TOOL, "cwd": "/nowhere", "tool_input": {**tool_input}},
+                      key=key, configured=True)
+
+    print("\nThe merge beside a check a person answers:")
+    planted = _block(_payload("Merge now", "Later", question=try_it.RUN_ASK)["tool_input"])
+    said = put(planted)
+    check("refused, naming the offer", _refused(said) and "merge_offer.py" in _reason(said),
+          json.dumps(said))
+    offer = merge_offer.its_question("an-owner/a-repository#7", "a" * 40,
+                                     "Observed: take 4 answered 201.")
+    said = put(offer)
+    check("the composed offer: admitted, a run's own numbers in it included", said == {},
+          json.dumps(said))
+    said = put(merge_offer.reworded(offer, merge_offer.LATER, "Not yet"))
+    check("and refused once reworded", _refused(said) and "reworded" in _reason(said),
+          json.dumps(said))
+    for label, tool_input in (
+        ("the check put alone", _payload("It works", "It does not", question=try_it.RUN_ASK)),
+        ("a plain merge ask", _payload("Merge now", "Later", question="Merge it?")),
+    ):
+        said = put(_block(tool_input["tool_input"]))
+        check(f"{label}: admitted", said == {}, json.dumps(said))
 
 
 def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> None:
@@ -989,6 +1038,7 @@ def self_test() -> int:
           answer(put(claim, scope), key=key, configured=False) == {})
 
     _hold_filing(check, key)
+    _hold_offer(check, key)
     _hold_its_question(check, key)
 
     print("\nThe naming a carrier prints:")

@@ -3798,3 +3798,26 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    mode: read
+    guarded:
+      - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+      - "plugins/mjolnir/scripts/enforce.py"
+      - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/merge_policy.py"
+      - "plugins/mjolnir/scripts/performance.py"
+      - "plugins/mjolnir/scripts/spend.py"
+    irreversible:
+      - "plugins/mjolnir/scripts/deploy_run.py"
+      - "plugins/mjolnir/scripts/prune.py"
+      - "plugins/mjolnir/scripts/release_branch.py"
+    uncounted:
+      - ".claude/practices.md"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "docs/**"
+      - "plugins/mjolnir/config/examples/**"
+      - "plugins/mjolnir/config/schema.md"
+    dependents:
+      small: 10
+      large: 120

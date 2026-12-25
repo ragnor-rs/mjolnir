@@ -186,9 +186,10 @@ as they hold the merge, by
 [§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does): the ask
 names the change by its address, the change's comments and head are read on the host through the
 guard's own reading, and every check that does not pass withdraws the ask with the command that
-answers it. A head on the host that is not the one the ask was prepared at withdraws it too. So
-does the newest run of a gate that reads the change's body, where it has not concluded green or
-started before the body's last edit, by
+answers it. An unanswered `human_verification` is the exception that section states: it withdraws
+nothing, and the ask is put as the merge offer. A head on the host that is not the one the ask was
+prepared at withdraws it too. So does the newest run of a gate that reads the change's body, where
+it has not concluded green or started before the body's last edit, by
 [§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks):
 an earlier green run at the same head answers about a body that is gone.
 
@@ -207,7 +208,8 @@ answer at the cap. `read` reports every criterion's evidence
 at the tree's state now and exits zero only where the bundle holds. `render` prints the body's
 section, or writes it into a body file in place of the one there, before the open-items section
 where there is none. `ask` reads a body, the change's head and its address, `--change`, and exits
-zero only where the merge ask may be put, printing under `disclosed` each finding the pass kept.
+zero only where the merge ask may be put, printing under `disclosed` each finding the pass kept and
+under `offer` whether it is put as the merge offer.
 The address is required, and a host that does not answer for the change exits 2: an unread done
 check is no pass. `path` says where the bundle is kept and `form` prints the format. Whether a
 reading exercises the behaviour its criterion names, whether a criterion is about behaviour and so

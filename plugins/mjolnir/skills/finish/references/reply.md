@@ -29,6 +29,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   could take named with what stopped it, and the fact that this pass wrote that record itself where
   the project maps no reviewing role; an ask nothing answered is reported as unanswered and the
   change as still open;
+- ⛔ where the person merged without checking, that the check was not made and who waived it, in
+  those words, and nowhere that a person verified or checked the change;
 - that this was the only verification question put to a person, said plainly, together with any
   ask another section owned that this pass also made, named with its section;
 - the method the merge was performed with and that it was read rather than inferred, with what the
