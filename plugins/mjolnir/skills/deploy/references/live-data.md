@@ -88,7 +88,7 @@ listed step it refuses a go that does not name that step.
 shorter spelling, which the names check reads as the build tool of the same name and refuses the
 whole command.
 
-**Put as an option set, as step 5's question is**, alone and with the header `Data: go?` by
+**Put as an option set, as step 5's question is**, alone and with the header "Data: go?" by
 [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
 The approving option's label states every value
 the plan lists as what the go must name, as values rather than as the plan's descriptions of them,

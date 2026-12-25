@@ -4190,9 +4190,11 @@ def bundled_skill_lines() -> list[str]:
 # sentence joining such a question to one that has a subject only if the work goes on.
 # ⚠️ A reading of prose, held by the self-test over the shipped text and never at run time.
 ENDING_WORDS = re.compile(
-    r"\bgo\?|\b(?:releas|keep|abandon|tak)\w* (?:over )?(?:\w+ ){0,2}claim\b|"
+    r"\bgo\?|\b(?:releas|keep|abandon)\w* (?:\w+ ){0,2}claim\b|\btak\w* (?:\w+ ){0,2}over\b|"
     r"\bclaim (?:question|ask)\b|\btake-?over\b|\bbuilt (?:check|finding|step|question)\b|"
-    r"\bgo on (?:the|an) (?:approach|plan)\b|\bapproach (?:ask|go|question)\b|\bexempt\w*|"
+    r"\b(?:the|a|its) go (?:of|on|for)\b|\bapproach (?:ask|go|question)\b|\bexempt\w*|"
+    r"\bgate'?s? (?:\w+ )?outcomes?\b|\boutcomes of the gate\b|\bburn-down\b|"
+    r"\bcontract (?:ask|question|to the person)\b|"
     r"\b(?:fit|duplicate) (?:ask|gate|question|check)\b|\bend(?:s|ing)? the work\b",
     re.IGNORECASE)
 DEPENDENT_WORDS = re.compile(
@@ -4200,7 +4202,9 @@ DEPENDENT_WORDS = re.compile(
     r"\b(?:other|remaining) (?:questions?|ones)\b|\brest of the questions\b", re.IGNORECASE)
 ENDING_JOIN = re.compile(
     r"\b(?:same|one|single) (?:question|ask|prompt|call|confirmation)\b|question group|"
-    r"\btogether (?:with|in)\b|\balongside\b|\bbundl\w*|\bat once\b", re.IGNORECASE)
+    r"\btogether (?:with|in)\b|\balongside\b|\bbundl\w*", re.IGNORECASE)
+# ⛔ Only a sentence about asking is read, so an instruction to act is never one.
+ASKING_WORDS = re.compile(r"\b(?:ask|put|question|confirm|prompt)\w*", re.IGNORECASE)
 APART_WORDS = re.compile(r"\b(?:alone|on its own|of its own|by itself)\b", re.IGNORECASE)
 # A bullet whose question is named only as `the question` takes its subject from the file's title.
 UNNAMED_SUBJECT = re.compile(r"\bthe question\b", re.IGNORECASE)
@@ -4210,8 +4214,13 @@ def bundled_endings(text: str) -> list[str]:
     """Every sentence in `text` that joins a question that can end the work to one depending on it.
 
     A joining phrase is cleared by a negation just before it, or by the ending question having
-    been put apart earlier in the sentence.
+    been put apart earlier in the sentence, unless that is itself negated.
     """
+    def cleared(before: str) -> bool:
+        return bool(NEGATING_WORDS.search(before)) or any(
+            not NEGATING_WORDS.search(before[:apart.start()])
+            for apart in APART_WORDS.finditer(before))
+
     titled = re.search(r"^# (.+)$", text, re.MULTILINE)
     title = titled.group(1) if titled else ""
     found: list[str] = []
@@ -4220,10 +4229,10 @@ def bundled_endings(text: str) -> list[str]:
         sentences: list[str] = re.split(r"(?<=[.!?])\s+", " ".join(paragraph.split()))
         for sentence in sentences:
             subject = f"{sentence} {title}" if UNNAMED_SUBJECT.search(sentence) else sentence
-            if not (ENDING_WORDS.search(subject) and DEPENDENT_WORDS.search(sentence)):
+            if not (ENDING_WORDS.search(subject) and DEPENDENT_WORDS.search(sentence)
+                    and ASKING_WORDS.search(sentence)):
                 continue
-            if any(not NEGATING_WORDS.search(sentence[:joined.start()])
-                   and not APART_WORDS.search(sentence[:joined.start()])
+            if any(not cleared(sentence[:joined.start()])
                    for joined in ENDING_JOIN.finditer(sentence)):
                 found.append(sentence)
     return found
@@ -10501,6 +10510,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "The built finding goes in the same question as the design questions.",
             "Ask the go on the approach alongside how the work is split, and the other questions.",
             "Put the `Claim: go?` question and the design question in a single prompt.",
+            "Ask for the go of the deploy in the same call as the remaining questions.",
+            "Put the gate's three outcomes in one call with the design questions.",
+            "Put the contract to the person together with the remaining questions.",
+            "Offer to file the burn-down in the same question as the scope.",
+            "The claim question is not put alone: it goes in the same call as the design questions.",
         )
         for prose in joining:
             check(f"the planted {prose[:44]!r} reddens", bool(bundled_endings(prose)))
@@ -10509,7 +10523,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             "The exemption is asked first, never in the same call as the split.",
             "The built finding is not put in one question with the design questions.",
             "The remaining questions may share one call where none depends on another.",
-            "Take the claim, then read the scope of the item.",
+            "Release the claim and read its scope in one call.",
+            "Take the claim and read the scope of the item at once.",
         ):
             check(f"the conforming {prose[:44]!r} stays green", not bundled_endings(prose),
                   repr(bundled_endings(prose)))

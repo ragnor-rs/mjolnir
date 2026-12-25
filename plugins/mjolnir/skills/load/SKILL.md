@@ -354,9 +354,9 @@ ran and what it surfaced.
    answer — a possibly abandoned claim, a branch and an item that disagree, a missing working
    file to replay before the work can go on — it is asked here instead, with the options
    ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)), and whether to release
-   a claim is asked alone, before the others, by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
-   ⛔ Asking is not
-   entering: nothing is started on the strength of the ask.
+   a claim is asked alone, before the others, its header ending in "go?" where the question tool
+   puts it, by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+   ⛔ Asking is not entering: nothing is started on the strength of the ask.
 4. **`Notes`, only where there is a line for it**, each changing what the person does next: a
    dirty or unpushed tree, an item disagreeing with its branch, a missing file the next step needs
    and whether it replays, a stale memory entry, an untaken reading whose answer would be one of

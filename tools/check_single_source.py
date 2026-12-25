@@ -1577,10 +1577,15 @@ def check_every_ending_question_cites_the_rule(tree: Tree) -> list[str]:
     """Every text that puts a question able to end the work cites the rule putting it alone.
 
     ⛔ Here because a claim ask shared a call with a question about the work it could end (issue
-    876). ⚠️ Lexical: it reads the citation and not the question as put, whose header carries the
-    mark the question hook reads.
+    876), and each names the mark, since the question hook admits a question put without it. ⚠️
+    Lexical, and once per file: a second such ask in a file already citing the rule is not seen.
     """
-    return [
+    unmarked = [
+        f"{path}: puts a question that can end the work and does not name its mark, `go?`, "
+        f"without which the question hook admits it beside another."
+        for path in ENDING_CITERS if "go?" not in tree.text.get(path, "")
+    ]
+    return unmarked + [
         f"{path}: puts a question that can end the work and does not cite {DESIGN_QUESTION_PART}"
         f"#{ENDING_ANCHOR}, the one statement that it is put alone and first."
         for path in ENDING_CITERS
@@ -2656,6 +2661,13 @@ def _plant_a_reference_dropping_the_ending_rule(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_an_ending_ask_naming_no_mark(tree: Tree) -> Tree:
+    """An ask that cites the rule and leaves out the mark the question hook reads."""
+    path = ENDING_CITERS[3]
+    tree.text[path] = tree.text[path].replace("go?", "a mark")
+    return tree
+
+
 def _plant_an_index_entry_carrying_a_size(tree: Tree) -> Tree:
     """The case the check is for: a part's entry in the index naming the part's size."""
     name = os.path.basename(tree.parts[0])
@@ -2800,6 +2812,8 @@ VIOLATIONS = [
      _plant_a_skill_dropping_the_ending_rule),
     ("every question that can end the work cites the rule", "a reference dropping the citation",
      _plant_a_reference_dropping_the_ending_rule),
+    ("every question that can end the work cites the rule", "an ask naming no mark",
+     _plant_an_ending_ask_naming_no_mark),
 ]
 
 

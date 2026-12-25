@@ -789,12 +789,12 @@ the ending one alone, in the same order.
 makes it: releasing or keeping a claim, a take-over, the finding of
 [§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s
 built check, [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s
-go on the approach, the filing role's duplicate, fit, built, contract and exemption asks, an offer
-to file a type baseline's burn-down, the gate's three outcomes, the go of a deploy, of its live
-data step or of a release, a question an agent or a leg hands back to the session, and any other
-stop whose options include not doing the work. ⛔ The rejection a design question carries is not such
-an option: it starts a further round and ends nothing, except on § 43's ask, whose decline does end
-the pass.
+go on the approach, the filing role's duplicate, fit, built, contract and exemption asks, setup's
+offers to write or apply what it prepared, an offer to file a type baseline's burn-down, the gate's
+three outcomes, the go of a deploy, of its live data step or of a release, a question an agent or a
+leg hands back to the session, and any other stop whose options include not doing the work. ⛔ The
+rejection a design question carries is not such an option: it starts a further round and ends
+nothing, except on § 43's ask, whose decline does end the pass.
 
 The merge ask and the checks a person answers before it are outside this rule, since no answer to
 them ends the work: what may share a question there is

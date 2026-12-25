@@ -190,7 +190,7 @@ where this role reads the answer. An approval obtained for another version is no
 
 **Show, in the question:** the version, every file that was written, what the batch says the release
 carries, and that a published version cannot be reused. It is put alone, with the header
-`Publish: go?`, by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+"Publish: go?", by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
 
 The publishing command is the project's and is not composed here. Where the project states one, it
 is run; where it does not, the reply reports that the version is bumped and **nothing was

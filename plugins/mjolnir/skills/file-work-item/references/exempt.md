@@ -20,7 +20,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --exempt-for <the paths the un
   it belongs to the bookkeeping role's commit third instead.
 - **`through_the_loop`** ⇒ the unit stays in the split and is filed, which is every unit's answer
   under a project that states no class.
-- **`ask`** ⇒ the question is put first and alone, with the header `Exempt: go?` and the class and
+- **`ask`** ⇒ the question is put first and alone, with the header "Exempt: go?" and the class and
   its kinds named, by [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
   Answered exempt, the unit leaves the split as under `exempt`; answered through the loop, it
   stays. The split is then put for confirmation in the same pass. Not resolved by filing anyway,

@@ -9,7 +9,7 @@
 
   A refusal is fixed and handed over again, never worked around. What comes back says what this
   role does: **proceed** to the claim with the finding in the reply, or **stop** before the claim
-  with the finding put to the person, alone and with the header `Built: go?`, by
+  with the finding put to the person, alone and with the header "Built: go?", by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
   ⛔ **Nothing is closed, reopened or rewritten here.** An item
   whose work is built is the person's to close.

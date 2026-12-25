@@ -39,7 +39,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
 5. **The asks**: for every item the link handed back, its outcome is acted on here — `merge_ask`
    ⇒ the finishing role's second pass for that item, with `orchestrate.py records` read into it
    as step 7 states for one item; `ask` ⇒ the harness's question tool, one that can end
-   an item's work first and alone, by
+   an item's work first and alone, its header ending in "go?", by
    [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest);
    `stopped` ⇒ reported. ⛔
    The next link starts only once every ask of this one is put.

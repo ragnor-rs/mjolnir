@@ -186,7 +186,7 @@ What the written configuration depends on outside its own file, read off that fi
 
 | what comes back | what this role does with it |
 |---|---|
-| `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change |
+| `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change, alone and with the header "Setup: go?" by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest) |
 | `red` | each facet check that is red on this tree, with its `cause` and its proposed `remedy`. Shown with the plan, and the remedy is proposed and not made: whether the document or its row is wrong is a reading of the document |
 | `left` | what this step cannot do itself, each with `because`: a label set that could not be read, a label the tracker holds under another case, a private file already tracked. Said with the reason, never as a list of things the person has to do |
 | `report` | said as it came back |
@@ -224,10 +224,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --skills-root <skills
   --root <code-root>
 ```
 
-Exit 0 with a `proposed` list is shown whole and put as one question, write it or not. On the
-person's yes it is written as `type_check.baseline` through step 4's write, key by key. Exit 1 is a
-reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
-`reason` is said and no baseline is proposed.
+Exit 0 with a `proposed` list is shown whole and put as one question, write it or not, alone and
+with the header "Setup: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+On the person's yes it is written as `type_check.baseline` through step 4's write, key by key.
+Exit 1 is a reading that could not be taken, and exit 3 a configuration stating no checker. Either
+way its `reason` is said and no baseline is proposed.
 
 **The always-loaded ceiling arrives with step 2's proposal**, measured from the tree, since step
 4's write refuses a configuration stating none —
@@ -239,7 +241,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" measure-always-loaded --ski
 ```
 
 Its `held`, `parts`, each `parents` file reported and not held, and any `above_target` line are
-shown with the `proposed` block, put as one question, and written on a yes through step 4's write.
+shown with the `proposed` block, put as one question, alone and with the header "Setup: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+and written on a yes through step 4's write.
 
 **What a session here starts with and never called** is read once the configuration is written, by
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration):
@@ -274,8 +278,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <s
 ```
 
 Its `items` are shown, one per group with its files, and put as one question: file them or not,
-alone and with the header `Filing: go?` by
-[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest). ⛔
+alone and with the header "Filing: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+⛔
 Nothing is filed without the person's yes — and where this session holds an item or has landed one,
 without their own request, typed or picked on the port's question, by
 [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item). On it, each item is filed through the filing role,

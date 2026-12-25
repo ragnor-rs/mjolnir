@@ -17,7 +17,7 @@ deploy: step 3 resolves it and this question is put again.
 harness's structured question, where it has one, with the evidence above in the question itself and
 two options: one approving, whose label states the values this go is for — the target's name, the
 ref, and every choice's value — and one declining. It is put alone, with the header
-`Deploy: go?`, by [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+"Deploy: go?", by [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
 ⛔ **The option the person picks is their
 answer**, in their words as much as a sentence they typed would be: the label is a statement of the
 values they were shown, and picking it is the act of approving them. A free-text answer the harness

@@ -27,7 +27,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" contract-read --value <the 
   ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), and run its
   probes as § 45 states; a reproduced
   finding is fixed in the criteria and written again. Then put them to the person as **one question,
-  approve or decline**, alone and with the header `Filing: go?` by
+  approve or decline**, alone and with the header "Filing: go?" by
   [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
   and record the answer as it came back: `milestone.py contract-agree --value
   <the value> --answer approved|declined --given "<their words>" --by "<who gave it>"`. ⛔ A run

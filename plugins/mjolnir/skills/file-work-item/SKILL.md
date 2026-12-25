@@ -230,7 +230,7 @@ Candidates that are **smaller pieces already covering the request** mean this re
 file only the genuinely missing piece, never an item overarching the ones that exist.
 
 **2d. Then gate the write.** ⛔ **Any candidate above Low stops this role and puts the question to
-whoever asked**, alone and with the header `Filing: go?`, by
+whoever asked**, alone and with the header "Filing: go?", by
 [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
 each presented with its identifier, title, state, tier, a one-line reason, and the
 relationship from § 3. **Updating the existing item is the recommended answer and goes first** on a
