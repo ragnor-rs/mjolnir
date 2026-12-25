@@ -172,12 +172,10 @@ def sections_of(body: str) -> dict[str, list[str]]:
 ENTRY = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(?P<text>.+?)\s*$")
 
 
-def criteria_under(body: str, heading: str) -> list[str] | None:
-    lines = sections_of(body).get(_fold(heading))
-    if lines is None:
-        return None
+def _listed_and_beside(lines: list[str]) -> tuple[list[str], list[str]]:
     entries: list[str] = []
     paragraphs: list[str] = []
+    into = paragraphs
     fenced: str | None = None
     apart = True
     for line in lines:
@@ -195,15 +193,27 @@ def criteria_under(body: str, heading: str) -> list[str] | None:
         entry = ENTRY.match(line)
         if entry:
             entries.append(str(entry["text"]))
-        elif entries and (not apart or line[:1] in (" ", "\t")):
-            entries[-1] += " " + line.strip()
-        elif not entries:
-            if apart:
-                paragraphs.append(line.strip())
-            else:
-                paragraphs[-1] += " " + line.strip()
+            into = entries
+        elif into and (not apart or (into is entries and line[:1] in (" ", "\t"))):
+            into[-1] += " " + line.strip()
+        else:
+            paragraphs.append(line.strip())
+            into = paragraphs
         apart = False
+    return entries, paragraphs
+
+
+def criteria_under(body: str, heading: str) -> list[str] | None:
+    lines = sections_of(body).get(_fold(heading))
+    if lines is None:
+        return None
+    entries, paragraphs = _listed_and_beside(lines)
     return entries or paragraphs
+
+
+def beside_the_list(body: str, heading: str) -> list[str]:
+    entries, paragraphs = _listed_and_beside(sections_of(body).get(_fold(heading)) or [])
+    return [one for one in paragraphs if not one.rstrip("*_ ").endswith(":")] if entries else []
 
 
 def _content(lines: list[str]) -> list[str]:
@@ -712,6 +722,9 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
     check("⛔ every entry, bulleted or numbered, with its continuation and nothing fenced or beside",
           criteria_under(listed, "accept") == ["one goes on", "two lazily", "three", "four"],
           str(criteria_under(listed, "accept")))
+    check("⛔ a paragraph beside the entries is given apart, and a line introducing them is not",
+          beside_the_list("Accept:\n" + listed.replace("## Accept\n", "## Accept\n\nAll hold:\n"), "accept")
+          == ["A note after them."] and beside_the_list("# A\n\nFirst.\n", "A") == [])
     check("each paragraph where there is no entry",
           criteria_under("# A\n\nFirst\nline.\n\n<!-- x -->\n\nSecond.\n", "A")
           == ["First line.", "Second."])

@@ -471,10 +471,10 @@ itself, so one nobody answered is named by the script.
   blocker is read on its own criteria.
 - **Criteria that could not be listed are unread, with the reason**: the item could not be read, or
   states none. The relation is written and its answer says the coverage is unread, never that the
-  blocker covers it.
+  blocker covers it. A paragraph beside a list of criteria is shown as not read as one.
 - ⛔ **An exclusion the person did not state is asked about before the create.** A body that puts
-  something out of scope is held to words of the request, to words the person typed, or to their
-  pick.
+  something out of scope is held to words of the request that leave something out, to such words the
+  person typed, or to their pick. A pick to cover it stands until they type otherwise.
 - **Where the request says one part mirrors another**, the original's parts are listed with where
   each one is, and each is found in the mirror or answered as a criterion is.
 - ⛔ **A gap in an item already being built changes that item only on the person's answer**, and the
@@ -497,8 +497,10 @@ before the claim. This runs on every start, whatever
 done through nothing of the kind is reported as nothing.
 
 The port holds both writes to the reading, for every caller. ⚠️ What no script holds: that quoted
-words truly deliver a criterion, that a role named every item the new one unblocks, and that an
-exclusion worded in another way, or in another language, is recognised as one.
+words truly deliver a criterion, that words leaving something out speak of this thing and not of
+another, that the request handed over is what the person sent, that a role named every item the new
+one unblocks, and that an exclusion worded in another way, or in another language, is recognised as
+one.
 
 Procedure rather than configuration, as [the section
 above](#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it) is.

@@ -126,13 +126,14 @@ def _hold_the_rows(check: Check) -> None:
     owed = covers.owed(tracker, REQUEST, TITLE, SHORT, [EXPORTS], [], {})
     check("⛔ the planted request lists every criterion of the item it unblocks",
           json.dumps(owed).count('"criterion"') == 3 and THIRD in json.dumps(owed), json.dumps(owed))
+    key = "-".join(("ABC", "12"))
+    unnamed = covers.owed(tracker, f"{REQUEST} See #8 and {key}.", TITLE, SHORT, [], [], {})
+    check("⛔ an item the request names and no flag does is listed, however it is written",
+          unnamed["named_and_not_related"] == [EXPORTS, IMPORTS, key], json.dumps(unnamed))
     missing = _document(*_delivers(FIRST, SECOND))
     ruled = _judged(missing, body=SHORT)
     check("⛔ a criterion with no row is refused, named word for word",
           ruled.code == covers.REFUSED and THIRD in str(ruled.refused), str(ruled.report()))
-    check("and it is the comparison with the listed criteria that refuses it", _judged(
-        missing, body=SHORT, tracker=_tracker({EXPORTS: (ITEMS[EXPORTS][0], _accepting(FIRST, SECOND))}),
-    ).code == covers.HOLDS, "")
     gap = _document(*_delivers(FIRST, SECOND), _row(THIRD, covers.GAP))
     ruled = _judged(gap, body=SHORT)
     text = str(_asked(_question(ruled)).get("question"))
@@ -156,6 +157,8 @@ def _hold_the_rows(check: Check) -> None:
         ("no citation", _row(THIRD, covers.EXISTS), "`cite`"),
         ("words nobody typed", _row(THIRD, covers.LEFT_OUT, said="leave the archive out"),
          "nor in anything the person typed"),
+        ("the request's words, which leave nothing out",
+         _row(THIRD, covers.LEFT_OUT, said="so item 7 can be done"), "nothing about leaving it out"),
         ("its own work, with no reason", _row(THIRD, covers.OWN_WORK), "no `why`"),
         ("another item whose text does not hold the words",
          _row(THIRD, covers.OTHER_ITEM, item=IMPORTS, words=WORDS[THIRD]), "stand nowhere"),
@@ -180,18 +183,30 @@ def _hold_the_rows(check: Check) -> None:
     held: tuple[tuple[str, dict[str, object], str], ...] = (
         ("a file that is there", _row(THIRD, covers.EXISTS, cite={"path": "covers.py:1"}), "covers.py"),
         ("left out in the request's words",
-         _row(THIRD, covers.LEFT_OUT, said="so item 7 can be done"), "so item 7"),
+         _row(THIRD, covers.LEFT_OUT, said="skip the archive menu"), "skip the archive"),
         ("the blocked item's own work", _row(THIRD, covers.OWN_WORK, why="item 7 builds the menu"),
          "builds the menu"),
         ("covered by another item",
          _row(THIRD, covers.OTHER_ITEM, item=OTHER, words=WORDS[THIRD]), ITEMS[OTHER][0]),
     )
     for label, row, shown in held:
-        ruled = _judged(_document(*_delivers(FIRST, SECOND), row), body=SHORT)
+        ruled = _judged(_document(*_delivers(FIRST, SECOND), row), body=SHORT,
+                        request=f"{REQUEST} Skip the archive menu.")
         last = ruled.rows[-1] if ruled.rows else {}
         check(f"holds and asks nothing: {label}", ruled.code == covers.HOLDS and not ruled.open
               and last.get("answer") == row["answer"] and shown in str(last.get("by")),
               str(ruled.report()))
+
+    noted = _tracker({**ITEMS, EXPORTS: (ITEMS[EXPORTS][0], _accepting(FIRST, SECOND, THIRD).replace(
+        "check\n\n", "check\n\nAll of these hold:\n\nThe export runs every night.\n\n"))})
+    ruled = _judged(_document(*_delivers(FIRST, SECOND, THIRD)), tracker=noted)
+    check("⛔ a paragraph beside the list is shown as not read, and never dropped",
+          ruled.code == covers.HOLDS and "every night" in str(ruled.report()["table"])
+          and "All of these" not in str(ruled.report()), str(ruled.report()))
+    ruled = _judged(_document(*_delivers(FIRST, SECOND, THIRD),
+                              _row("The export runs every night.", covers.GAP)), tracker=noted)
+    check("and is answered as a criterion where a row reads it", ruled.code == covers.OPEN,
+          str(ruled.report()))
 
     print("\nanother item's reading, and one that cannot be read:")
     both = [(EXPORTS, covers.DRAFT), (IMPORTS, covers.DRAFT)]
@@ -235,6 +250,29 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
                        ("The archive section is excluded.", "The archive section is excluded.")):
         check(f"read as an exclusion: {body.splitlines()[0]!r}", covers.exclusions(body) == [said],
               str(covers.exclusions(body)))
+    lists: tuple[tuple[str, str, list[str]], ...] = (
+        ("a paragraph under a bold label", "**Out of scope**\n\nThe archive.\n\n**Then**\n\nThe list.\n",
+         ["The archive."]),
+        ("a paragraph under a label ending in a colon", "Out of scope:\n\nThe archive.\n\nThe list.\n",
+         ["The archive."]),
+        ("a paragraph beside the bullets under a heading",
+         "## Out of scope\n\nThe archive.\n\n- the menu\n\n## Then\n\nThe list.\n",
+         ["The archive.", "the menu"]),
+        ("an entry whose words stand inside another", "## Out of scope\n\n- the archive menu\n- the archive\n",
+         ["the archive menu", "the archive"]),
+        ("wrapped entries, indented or not", "Out of scope:\n\n- the archive,\n  with filters\n- the menu,\n"
+         "with icons\n- the footer\n", ["the archive, with filters", "the menu, with icons", "the footer"]),
+        ("the entries under one entry, and none after it", "- Out of scope:\n  - the archive\n- The list.\n",
+         ["the archive"]),
+        ("a sentence before a line that introduces what is built",
+         "The archive is out of scope. What is built:\n\n- The list.\n", ["The archive is out of scope."]),
+        ("a section that says none", "## Out of scope\n\nNone.\n", []),
+    )
+    for label, body, wanted in lists:
+        check(f"⛔ read whole: {label}", covers.exclusions(body) == wanted
+              and not any(covers.stands(one, covers._delivering(body)) for one in wanted)
+              and ("The list." in covers._delivering(body)) == ("The list." in body),
+              str(covers._divided(body)))
     for body in ("```\nOut of scope: x\n```\n", "The preview is left out where no change exists.",
                  "The archive section is included."):
         check(f"and not: {body.splitlines()[-1]!r}", covers.exclusions(body) == [],
@@ -258,6 +296,22 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
     ):
         ruled = _judged(document, body=body, records=records)
         check(label, ruled.code == code, str(ruled.report()))
+    line: dict[str, object] = {"line": LEFT}
+    excused = {**document, "exclusions": [{**line, "not_exclusion": "it is a note"}]}
+    check("an exclusion that is none is held with why", _judged(
+        excused, body=body).code == covers.HOLDS, "")
+    check("⛔ and not once the person picked to cover it", _judged(
+        excused, body=body, records=_picked(question, covers.COVER)).code == covers.OPEN, "")
+    own = "leave the archive for later"
+    quoted = {**document, "exclusions": [{**line, "said": own}]}
+    check("⛔ words typed as the answer to the question are the person's, and can be quoted", _judged(
+        quoted, body=body, records=_picked(question, own)).code == covers.HOLDS, "")
+    check("⛔ words typed before a pick to cover it do not undo the pick", _judged(
+        quoted, body=body, records=[found_work.prompt(own), *_picked(question, covers.COVER)]
+    ).code == covers.REFUSED, "")
+    check("and words typed after it do", _judged(
+        quoted, body=body, records=[*_picked(question, covers.COVER), found_work.prompt(own)]
+    ).code == covers.HOLDS, "")
     other = _judged(document, body=FULL + "\nOut of scope: the menu itself.\n",
                     records=_picked(question, covers.LEAVE))
     check("⛔ a pick made on one line does not close another", other.code == covers.OPEN, "")
@@ -316,6 +370,15 @@ def _hold_the_picks(check: Check) -> None:
              covers.HOLDS)):
             ruled = _judged(gap, records=_picked(question, value))
             check(label, ruled.code == code and not (ruled.open and ruled.open[0].get("question")),
+                  str(ruled.report()))
+        for label, value, other in (
+            ("⛔ nor can the item's own work be answered in its place", covers.COVER,
+             _row(THIRD, covers.OWN_WORK, why="x")),
+            ("⛔ nor a file that is there", covers.OTHER,
+             _row(THIRD, covers.EXISTS, cite={"path": "covers.py"}))):
+            ruled = _judged(_document(*_delivers(FIRST, SECOND), other, blocker=NOTES),
+                            records=_picked(question, value))
+            check(label, ruled.code == covers.REFUSED and value in str(ruled.refused),
                   str(ruled.report()))
         wide = _tracker({**ITEMS, NOTES: (ITEMS[NOTES][0], FULL)})
         check("and once the tracker's text delivers it, it holds", _judged(_document(
@@ -424,15 +487,30 @@ class _Host:
         path.write_text(json.dumps(held), encoding="utf-8")
         return str(path)
 
+    def claims(self, *branches: str) -> None:
+        def git(*words: str) -> None:
+            subprocess.run(["git", "-C", str(self.project), "-c", "user.name=a", "-c",
+                            "user.email=", *words], check=True, capture_output=True)
+
+        remote = str(self.at / "remote")
+        subprocess.run(["git", "init", "-q", "--bare", remote], check=True, capture_output=True)
+        git("remote", "add", "origin", remote)
+        git("commit", "-q", "--allow-empty", "-m", "base")
+        git("push", "-q", "origin", "HEAD:refs/heads/main")
+        for branch in branches:
+            git("push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+
     def port(self, operation: str, *arguments: str, reading: str = "",
              more: Iterable[str] = ()) -> tuple[int, str, bool]:
+        return self.run("port.py", "--no-check-paths", "--invoke", operation,
+                        *(part for one in arguments for part in ("--argument", one)),
+                        *(["--covers", reading] if reading else []), *more)
+
+    def run(self, script: str, *words: str) -> tuple[int, str, bool]:
         reached = self.at / "reached"
         reached.unlink(missing_ok=True)
         done = subprocess.run(
-            [sys.executable, str(self.scripts / "port.py"), "--skills-root", str(self.project),
-             "--no-check-paths", "--invoke", operation,
-             *(part for one in arguments for part in ("--argument", one)),
-             *(["--covers", reading] if reading else []), *more],
+            [sys.executable, str(self.scripts / script), "--skills-root", str(self.project), *words],
             capture_output=True, text=True, timeout=60, check=False, cwd=str(self.project),
             env={**os.environ, holder.SESSION_ENV: "session-a", "CLAUDE_CONFIG_DIR": str(self.home),
                  "PATH": os.pathsep.join([str(self.at / "bin"), os.environ.get("PATH", "")])})
@@ -460,18 +538,51 @@ def _hold_the_port(check: Check, scratch: Path) -> None:
         path = host.reading(document) if document is not None else ""
         return host.port("link_dependency", blocked, blocker, reading=path)
 
-    def unguarded() -> Ran:
-        plugin = scratch / "plugin"
+    def altered(name: str, script: str, old: str, new: str) -> Path:
+        plugin = scratch / name
         shutil.copytree(HERE, plugin / "scripts")
         for beside in ("config", "agents"):
             shutil.copytree(HERE.parent / beside, plugin / beside)
-        copy = plugin / "scripts" / "port.py"
+        copy = plugin / "scripts" / script
         text = copy.read_text(encoding="utf-8")
-        planted = text.replace("if invoked == LINK_DEPENDENCY and covers_reading is None:", "if False:")
-        if planted == text:
-            raise AssertionError("the port's refusal of a relation with no reading is not where it was")
-        copy.write_text(planted, encoding="utf-8")
-        return link("copy", None, scripts=copy.parent)
+        if text.count(old) != 1:
+            raise AssertionError(f"what the copy of {script} takes out is not where it was")
+        copy.write_text(text.replace(old, new), encoding="utf-8")
+        return copy.parent
+
+    def unguarded() -> Ran:
+        return link("copy", None, scripts=altered(
+            "plugin", "port.py", "if invoked == LINK_DEPENDENCY and covers_reading is None:", "if False:"))
+
+    def uncompared() -> Ran:
+        host = _Host(scratch / "copy2", altered(
+            "plugin2", "covers.py", """self.ruled.refused.append(f'{blocked.shown}: no row answers""",
+            """str(f'{blocked.shown}: no row answers"""))
+        return host.port("create_item", TITLE, SHORT, more=grouped, reading=host.reading(
+            _document(*_delivers(FIRST, SECOND)), SHORT))
+
+    def gapped(name: str, *branches: str, remote: bool = True) -> Ran:
+        host = _Host(scratch / name)
+        if remote:
+            host.claims(*branches)
+        else:
+            subprocess.run(["git", "-C", str(host.project), "remote", "add", "origin",
+                            str(host.at / "absent")], check=True, capture_output=True)
+        path = host.reading(_document(*_delivers(FIRST, SECOND), _row(THIRD, covers.GAP), blocker=NOTES))
+        ran, asked = (host.port("link_dependency", EXPORTS, NOTES, reading=path),
+                      host.run("covers.py", "check", "--file", path))
+        return ran[0], ran[1] + asked[1], ran[2] or asked[2]
+
+    def command(name: str, *words: str, document: Mapping[str, object] | None = None,
+                body: str = SHORT) -> Ran:
+        host = _Host(scratch / name)
+        path = host.reading(document or {}, body)
+        given = {"READING": path, "REQUEST": str(host.at / "request"), "BODY": str(host.at / "body")}
+        return host.run("covers.py", *(given.get(one, one) for one in words))
+
+    def exits(code: int, *named: str) -> Callable[[Ran], bool]:
+        return lambda ran: (ran[0] == code and not ran[2] and "Traceback" not in ran[1]
+                            and all(one in ran[1] for one in named))
 
     def refused(*named: str) -> Callable[[Ran], bool]:
         return lambda ran: (ran[0] == 2 and "Refused: " in ran[1] and not ran[2]
@@ -511,6 +622,40 @@ def _hold_the_port(check: Check, scratch: Path) -> None:
         ("an unread item is related, and said to be unread with its reason",
          lambda: link("l7", _document(blocked=BARE), blocked=BARE),
          written('"coverage": "unread"', "states no criteria")),
+        ("with the comparison removed from a copy of the script the missed criterion goes through",
+         uncompared, went_on),
+        ("⛔ a gap over work under way writes no relation, and its question names the branch",
+         lambda: gapped("g1", "feature/9-admin"), refused("under way, on `feature/9-admin`")),
+        ("⛔ nor over work nobody holds, and says nothing of it",
+         lambda: gapped("g2"), lambda ran: refused(THIRD)(ran) and "under way" not in ran[1]),
+        ("⛔ nor where the claim cannot be read, and says so",
+         lambda: gapped("g3", remote=False), refused("under way could not be read")),
+        ("`owed` over nothing to answer exits 3",
+         lambda: command("w1", "owed", "--request", "REQUEST", "--title", TITLE, "--body-file", "BODY"),
+         exits(3, '"owed": false')),
+        ("`owed` over a blocked item and a named heading exits 0", lambda: command(
+            "w2", "owed", "--request", "REQUEST", "--title", TITLE, "--blocks", EXPORTS,
+            "--blocked-by", OTHER, "--blocks", HEADLESS, "--heading", f"{HEADLESS}=Outcome"),
+         exits(0, THIRD, '"criterion": "Done."', f'"blocker": "{OTHER}"')),
+        ("⛔ and a heading with no text exits 2", lambda: command(
+            "w3", "owed", "--request", "REQUEST", "--title", TITLE, "--heading", "7"), exits(2)),
+        ("`check` exits 0 on a reading that holds", lambda: command(
+            "w4", "check", "--file", "READING", "--blocks", EXPORTS, document=full, body=FULL),
+         exits(0, '"holds": true')),
+        ("⛔ 1 on an item it was named and the reading lacks", lambda: command(
+            "w5", "check", "--file", "READING", "--blocks", IMPORTS, document=full, body=FULL),
+         exits(1, FOURTH)),
+        ("⛔ 5 on a gap", lambda: command("w6", "check", "--file", "READING", document=gap),
+         exits(5, THIRD, '"question"')),
+        ("⛔ and 2 on a reading that is not there", lambda: command("w7", "check", "--file", "absent"),
+         exits(2)),
+        ("`relies` exits 3 over nothing", lambda: command(
+            "w8", "relies", "--file", "READING", document={"item": EXPORTS, "on": []}), exits(3)),
+        ("⛔ and 5 over a missing screen", lambda: command(
+            "w9", "relies", "--file", "READING", document={"item": EXPORTS, "on": [
+                {"thing": "the archive", "criterion": THIRD, "missing": "the menu"}]}),
+         exits(5, covers.GO_HEADER)),
+        ("`form` exits 0", lambda: command("w10", "form"), exits(0, "not_exclusion")),
         ("⛔ the reading is refused beside any other operation",
          lambda: _Host(scratch / "o1").port("read_item", EXPORTS, reading="x"), refused("--covers")),
     )

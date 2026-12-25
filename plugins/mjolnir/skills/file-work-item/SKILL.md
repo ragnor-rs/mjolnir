@@ -406,8 +406,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/covers.py" owed --request <the request, a
   --title <the title> --body-file <the body> [--blocks <an item>]… [--blocked-by <an item>]…
 ```
 
-- **It exits 3** ⇒ nothing is owed, no question is put, and the reply mentions none. Where
-  `named_and_not_related` lists an item this one does unblock, the flag was left out: run it again.
+⛔ Whatever it exits, where `named_and_not_related` lists an item this one unblocks or waits on, its
+flag was left out: run it again with that flag.
+
+- **It exits 3** ⇒ nothing is owed, no question is put, and the reply mentions none.
 - ⛔ Read [`references/covers.md`](references/covers.md) when it exits anything else, before
   section 5.
 

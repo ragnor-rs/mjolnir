@@ -13,10 +13,13 @@ row takes one answer.
 - An item `owed` lists as `unread` keeps no rows. Where the reason is that no heading of it is known,
   and one of those it carries does state its criteria, run `owed` again with
   `--heading <the item>=<that heading>`.
+- A text `owed` lists under `beside` stands next to an item's list and is not read as a criterion.
+  Where it states a condition, give it a row of its own.
 - For a mirror, list the original's parts from its code, each with its path, before looking at the
   mirror.
 
-**Hold it**, naming the same items:
+**Hold it**, naming the same items, and none left standing under `named_and_not_related` that this
+one unblocks or waits on:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/covers.py" check --file <the reading> \
@@ -32,7 +35,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/covers.py" check --file <the reading> \
 
 **On exit 5**, put the question of each open entry through the question tool exactly as printed, one
 to a call, then run `check` again: it reads the answer from the session's own record. An entry
-carrying `answered` says what is left to do on an answer already given.
+carrying `answered` says what is left to do on an answer already given. ⛔ A pick stands until the
+person types otherwise: no other answer closes what they chose to cover.
 
 - **Covered in the item being filed** ⇒ the body is written again with it, held again by section 4,
   and the row answers with the new words.

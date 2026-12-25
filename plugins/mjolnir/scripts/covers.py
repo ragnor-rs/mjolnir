@@ -136,7 +136,8 @@ _MIRRORING = re.compile(
     r"\b(?:mirror(?:s|ed|ing)?|parity with|(?:same|identical|equivalent) (?:as|to) the|"
     r"just like the|(?:copy|clone|counterpart) of the|works? like the)\b", re.IGNORECASE)
 _SENTENCE = re.compile(r"[^.!?]+(?:[.!?](?!\s|$)[^.!?]*)*[.!?]*")
-_NAMED_ITEM = re.compile(r"(?<![\w/&#])#(\d+)\b|\b([A-Z][A-Z0-9]+-\d+)\b")
+_NAMED_ITEM = re.compile(r"(?<![\w/&#])#(\d+)\b|\b([A-Z][A-Z0-9]+-\d+)\b|"
+                         r"\b(?i:items?|issues?|tickets?|cards?|tasks?) (\d+)\b")
 _ACCEPTING = re.compile(r"\b(?:accept\w*|criteri\w+|definition of done)\b", re.IGNORECASE)
 
 
@@ -154,56 +155,120 @@ def _prose(body: str) -> list[str]:
     return lines
 
 
-def _statements(body: str) -> list[str]:
-    said: list[str] = []
+@dataclass
+class _Part:
+    text: str
+    kind: str
+    depth: int
+
+
+_TITLED, _ENTRY, _TEXT = "heading", "entry", "text"
+
+
+def _parts(body: str) -> list[_Part]:
+    found: list[_Part] = []
     apart = True
     for line in _prose(body):
-        entry = item_sections.ENTRY.match(line)
-        if item_sections.NOISE.match(line) or item_sections.HEADING.match(line):
-            apart = True
-            continue
-        text = str(entry["text"]) if entry else line.strip()
-        if apart or entry:
-            said.append(text)
-        else:
-            said[-1] += " " + text
-        apart = False
-    return said
+        heading, entry = item_sections.HEADING.match(line), item_sections.ENTRY.match(line)
+        indent = len(line) - len(line.lstrip())
+        if heading:
+            found.append(_Part(str(heading.group(2)).strip(), _TITLED, len(str(heading.group(1)))))
+        elif entry:
+            found.append(_Part(str(entry["text"]), _ENTRY, indent))
+        elif not item_sections.NOISE.match(line):
+            if apart or not found:
+                found.append(_Part(line.strip(), _TEXT, indent))
+            else:
+                found[-1].text += " " + line.strip()
+        apart = bool(heading) or bool(item_sections.NOISE.match(line))
+    return [one for part in found for one in _introducing(part)]
+
+
+def _split(text: str) -> list[str]:
+    return [one.group(0).strip() for one in _SENTENCE.finditer(text) if one.group(0).strip()]
+
+
+def _introducing(part: _Part) -> list[_Part]:
+    said = _split(part.text)
+    if part.kind != _TEXT or len(said) < 2 or not said[-1].rstrip("*_ ").endswith(":"):
+        return [part]
+    return [_Part(" ".join(said[:-1]), _TEXT, part.depth), _Part(said[-1], _TEXT, part.depth)]
 
 
 def _sentences(text: str) -> list[str]:
-    return [found.group(0).strip() for one in _statements(text)
-            for found in _SENTENCE.finditer(one) if found.group(0).strip()]
+    return [one for part in _parts(text) if part.kind != _TITLED for one in _split(part.text)]
 
 
-def _introduced(body: str) -> list[str]:
-    entries: list[str] = []
-    listing = False
-    for line in _prose(body):
-        entry = item_sections.ENTRY.match(line)
-        bare = line.strip().strip("*_ ")
-        if not entry and bare.endswith(":") or _EXCLUDING_HEADING.match(bare):
-            listing = bool(_EXCLUDING_HEADING.match(bare) or _EXCLUDING.search(bare))
-        elif entry and listing:
-            entries.append(str(entry["text"]))
-        elif item_sections.HEADING.match(line) or line.strip() and line[:1] not in (" ", "\t"):
-            listing = False
-    return entries
+_NOTHING_THERE = re.compile(r"^\W*(?:none|nothing|n/?a)?\W*$", re.IGNORECASE)
+_BOLD = re.compile(r"^(\*\*|__)(?!\s)[^*_]+\1$")
+
+
+class _Leaving:
+    def __init__(self) -> None:
+        self.under = 0
+        self.titled = self.listing = self.awaiting = False
+        self.above = -1
+
+    def _closed(self) -> None:
+        self.titled = self.listing = self.awaiting = False
+        self.above = -1
+
+    def opens(self, part: _Part) -> bool:
+        bare = part.text.strip("*_ ")
+        titled = bool(_EXCLUDING_HEADING.match(bare)) and bare[-1:] not in (".", "!", "?")
+        if part.kind == _TITLED:
+            if not self.under or part.depth <= self.under:
+                self.under = part.depth if titled else 0
+            self._closed()
+            return True
+        colon = bare.endswith(":")
+        if colon and (titled or _EXCLUDING.search(bare)) or titled and part.kind == _ENTRY:
+            self._closed()
+            self.awaiting = True
+            self.above = part.depth if part.kind == _ENTRY else -1
+            return True
+        if titled:
+            self._closed()
+            self.titled = True
+            return True
+        if self.titled and _BOLD.match(part.text):
+            self._closed()
+        if colon and part.kind == _TEXT:
+            within = bool(self.under or self.titled or self.awaiting)
+            if not within:
+                self._closed()
+            return within
+        return False
+
+    def holds(self, part: _Part) -> bool:
+        if self.under or self.titled:
+            return True
+        if part.kind == _ENTRY and (self.awaiting or self.listing) and part.depth > self.above:
+            self.listing, self.awaiting = True, False
+            return True
+        held = self.awaiting and part.kind == _TEXT
+        self._closed()
+        return held
+
+
+def _divided(body: str) -> tuple[list[str], list[str]]:
+    left: dict[str, str] = {}
+    kept: list[str] = []
+    leaving = _Leaving()
+    for part in _parts(body):
+        if leaving.opens(part):
+            continue
+        whole = leaving.holds(part)
+        for one in [part.text] if whole else _split(part.text):
+            if not whole and not _EXCLUDING.search(one):
+                kept.append(one)
+            elif not _NOTHING_THERE.match(one):
+                left.setdefault(folded(one), one)
+    return list(left.values()), kept
 
 
 def exclusions(body: str) -> list[str]:
-    found: dict[str, str] = {}
-    under = [entry for heading in item_sections.sections_of(body)
-             if _EXCLUDING_HEADING.match(heading)
-             for entry in item_sections.criteria_under(body, heading) or []]
-    for entry in [*under, *_introduced(body)]:
-        if not any(folded(entry) in one for one in found):
-            found[folded(entry)] = entry
-    for sentence in _sentences(body):
-        if (_EXCLUDING.search(sentence) and not _EXCLUDING_HEADING.match(sentence)
-                and not any(folded(sentence) in one for one in found)):
-            found[folded(sentence)] = sentence
-    return list(found.values())
+    return _divided(body)[0]
 
 
 def mirrored(request: str) -> list[str]:
@@ -211,9 +276,13 @@ def mirrored(request: str) -> list[str]:
 
 
 def _delivering(body: str) -> str:
-    left = [folded(one) for one in exclusions(body)]
-    return " ".join(one for one in _sentences(body)
-                    if not any(folded(one) in excluded for excluded in left))
+    return " ".join(_divided(body)[1])
+
+
+_LEAVING_OUT = re.compile(
+    r"\b(?:not|no|never|without|skip\w*|except|excluding|exclude\w*|leav\w+|left|later|omit\w*|"
+    r"drop\w*|ignor\w+|separate\w*|out of scope|only|just|instead|\w+n['’]t|dont|wont)\b",
+    re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -224,6 +293,7 @@ class Item:
     criteria: list[str]
     unread: str = ""
     readable: bool = True
+    beside: list[str] = field(default_factory=list)
 
     @property
     def shown(self) -> str:
@@ -255,12 +325,15 @@ def _heading_of(configuration: config.Config, body: str, named: str) -> tuple[li
 def _listed(configuration: config.Config, name: str, title: str, body: str, heading: str) -> Item:
     headings, why = _heading_of(configuration, body, heading)
     criteria: dict[str, str] = {}
+    beside: dict[str, str] = {}
     for one in headings:
         for entry in item_sections.criteria_under(body, one) or []:
             criteria.setdefault(folded(entry), entry)
+        for text in item_sections.beside_the_list(body, one):
+            beside.setdefault(folded(text), text)
     if headings and not criteria:
         why = f"it states no criteria under {', '.join(repr(one) for one in headings)}"
-    return Item(name, title, body, list(criteria.values()), why)
+    return Item(name, title, body, list(criteria.values()), why, beside=list(beside.values()))
 
 
 class Tracker:
@@ -317,6 +390,7 @@ class Tracker:
 COVER, LEAVE, OTHER = "Cover it", "Leave it out", "Another item covers it"
 GO_LEAVE, GO_TAKE = "Leave the item", "Take it as it stands"
 PICKS = {one: one for one in (COVER, LEAVE, OTHER, GO_LEAVE, GO_TAKE)}
+CLOSES = {COVER: (DELIVERS, LEFT_OUT), OTHER: (OTHER_ITEM, DELIVERS, LEFT_OUT)}
 HEADER, GO_HEADER = "Covers", "Missing: go?"
 _REFERENCE = re.compile(r"\nReading: (?P<key>[0-9a-f]{12})-(?P<seal>[0-9a-f]{12})\n\n[^\n]+\Z")
 
@@ -352,12 +426,21 @@ def read_question(tool_input: Mapping[str, object]) -> str | None:
     return str(found["key"]) if seal == _sealed(one, blank) else None
 
 
+def _own_words(record: Mapping[str, object], asked: str) -> list[str]:
+    result = _block(record.get("toolUseResult"))
+    noted = _block(_block(result.get("annotations")).get(asked))
+    return [one for one in (_text(_block(result.get("answers")).get(asked)),
+                            _text(result.get("response")), _text(noted.get("notes")))
+            if one and one not in PICKS]
+
+
 @dataclass
 class Ruled:
     refused: list[str] = field(default_factory=list)
     rows: list[dict[str, object]] = field(default_factory=list)
     unread: list[dict[str, object]] = field(default_factory=list)
     open: list[dict[str, object]] = field(default_factory=list)
+    beside: list[dict[str, object]] = field(default_factory=list)
 
     @property
     def code(self) -> int:
@@ -366,7 +449,7 @@ class Ruled:
     def report(self) -> dict[str, object]:
         said: dict[str, object] = {"holds": self.code == HOLDS, "refused": self.refused,
                                    "open": self.open, "unread": self.unread, "rows": self.rows,
-                                   "table": table(self.rows, self.unread)}
+                                   "table": table(self.rows, self.unread, self.beside)}
         if self.open:
             said["alone"] = ALONE
             said["next"] = ("Put each `question` exactly as printed, one to a call, then run this "
@@ -379,12 +462,15 @@ def _cell(value: object) -> str:
     return " ".join(str(value).split()).replace("|", "\\|")
 
 
-def table(rows: Iterable[Mapping[str, object]], unread: Iterable[Mapping[str, object]]) -> str:
+def table(rows: Iterable[Mapping[str, object]], unread: Iterable[Mapping[str, object]],
+          beside: Iterable[Mapping[str, object]]) -> str:
     lines = ["| for | what is needed | answer | shown by |", "|---|---|---|---|"]
     lines += [f"| {_cell(one['for'])} | {_cell(one['needs'])} | {_cell(one['answer'])} | "
               f"{_cell(one['by'])} |" for one in rows]
     lines += [f"| {_cell(one['for'])} | its criteria | unread, so not known to be covered | "
               f"{_cell(one['why'])} |" for one in unread]
+    lines += [f"| {_cell(one['for'])} | {_cell(one['needs'])} | not read as a criterion | "
+              "it stands beside the item's list |" for one in beside]
     return "\n".join(lines) if len(lines) > 2 else ""
 
 
@@ -398,10 +484,13 @@ class Reading:
         self.request = self._file(base, "request")
         self.body = self._file(base, DRAFT)
         self.records = records or []
-        self.prompts = found_work.typed_prompts(self.records)
-        self.picks: dict[str, str] = {
-            key: kind for key, kind, _, _ in
-            found_work.results(self.records, read_question, PICKS)}
+        self.typed = [(one.at, one.text) for one in found_work.typed_prompts(self.records)]
+        self.picks: dict[str, str] = {}
+        self.picked_at: dict[str, int] = {}
+        for key, kind, at, asked in found_work.results(self.records, read_question, PICKS):
+            self.picks[key], self.picked_at[key] = kind, at
+            if kind == found_work.OWN_WORDS:
+                self.typed += [(at, one) for one in _own_words(self.records[at], asked)]
         self.pairs = [_block(one) for one in _items(document.get("pairs"))]
         self.ruled = Ruled()
 
@@ -422,9 +511,19 @@ class Reading:
                           "file with text in it")
         return _listed(self.tracker.configuration, DRAFT, self.title, self.body, heading)
 
-    def said(self, words: str) -> bool:
-        return stands(words, self.request) or (
-            len(folded(words)) >= LEAST and found_work.stands_in(words, self.prompts))
+    def unsaid(self, words: str, key: str) -> str:
+        pick = self.picks.get(key, "")
+        since = self.picked_at[key] if pick in CLOSES else -1
+        held = [text for at, text in self.typed if at > since]
+        if not any(stands(words, one) for one in (held if pick in CLOSES else [self.request, *held])):
+            return (f'the person picked "{pick}", and its `said` is nothing they typed since'
+                    if pick in CLOSES else
+                    "its `said` stands neither in the request nor in anything the person typed")
+        return "" if _LEAVING_OUT.search(words) else "its `said` says nothing about leaving it out"
+
+    def _key(self, whose: str, needs: str, blocker: Item) -> str:
+        named = blocker.title if blocker.name == DRAFT else blocker.name
+        return _digest(whose, folded(named), folded(needs))
 
     def _cited(self, value: object) -> str:
         cite = _block(value)
@@ -436,8 +535,13 @@ class Reading:
         except built.FindingError as error:
             raise Refusal(str(error)) from error
 
-    def _shown_by(self, row: Mapping[str, object], blocked: Item | None, blocker: Item) -> str:
+    def _shown_by(self, row: Mapping[str, object], blocked: Item | None, blocker: Item,
+                  key: str) -> str:
         answer, words, why = _text(row.get("answer")), _text(row.get("words")), _text(row.get("why"))
+        closing = CLOSES.get(self.picks.get(key, ""), tuple(ANSWERS))
+        if answer in ANSWERS and answer not in closing:
+            raise Refusal(f'the person picked "{self.picks[key]}", which `{answer}` does not close: '
+                          f"it takes {' or '.join(f'`{one}`' for one in closing)}")
         if answer == DELIVERS:
             if not blocker.readable:
                 raise Refusal(f"it is answered `{DELIVERS}`, and {blocker.shown} could not be read: "
@@ -450,9 +554,9 @@ class Reading:
             return self._cited(row.get("cite"))
         if answer == LEFT_OUT:
             said = _text(row.get("said"))
-            if not self.said(said):
-                raise Refusal(f"it is answered `{LEFT_OUT}`, and its `said` stands neither in the "
-                              f"request nor in anything the person typed. Answer `{GAP}`, and the "
+            wrong = self.unsaid(said, key)
+            if wrong:
+                raise Refusal(f"it is answered `{LEFT_OUT}`, and {wrong}. Answer `{GAP}`, and the "
                               "question to put is printed")
             return f'the person: "{_cut(said)}"'
         if answer == OWN_WORK:
@@ -476,8 +580,7 @@ class Reading:
 
     def _ask(self, whose: str, needs: str, blocker: Item, opening: str, *,
              elsewhere: bool = True) -> None:
-        named = blocker.title if blocker.name == DRAFT else blocker.name
-        key = _digest(whose, folded(named), folded(needs))
+        key = self._key(whose, needs, blocker)
         picked = self.picks.get(key, "")
         if picked == LEAVE:
             self.ruled.rows.append({"for": whose, "needs": needs, "answer": LEFT_OUT,
@@ -497,7 +600,8 @@ class Reading:
                                  "that item and its words.")
             return
         if picked == found_work.OWN_WORDS:
-            entry["answered"] = "The person answered in words of their own: act on those first."
+            entry["answered"] = ("The person answered in words of their own: act on those first. Where "
+                                 "they leave this out, quote them as `said`.")
         entry["question"] = self._question(key, needs, blocker, opening, elsewhere)
 
     def _question(self, key: str, needs: str, blocker: Item, opening: str,
@@ -533,17 +637,21 @@ class Reading:
             raise Refusal(f"{blocked.shown} is called unread, and it states: "
                           + "; ".join(f'"{one}"' for one in blocked.criteria))
         answered: dict[str, dict[str, object]] = {}
+        stated = {folded(one) for one in [*blocked.criteria, *blocked.beside]}
         for row in rows:
             key = folded(_text(row.get("criterion")))
-            if key not in {folded(one) for one in blocked.criteria}:
+            if key not in stated:
                 self.ruled.refused.append(f"{blocked.shown} states no such criterion: "
                                           f'"{_text(row.get("criterion"))}"')
             elif key in answered:
                 self.ruled.refused.append(f"{blocked.shown}: two rows answer one criterion: "
                                           f'"{_text(row.get("criterion"))}"')
             answered[key] = row
-        for criterion in blocked.criteria:
+        for criterion in [*blocked.criteria, *blocked.beside]:
             row = answered.get(folded(criterion), {})
+            if not row and criterion in blocked.beside:
+                self.ruled.beside.append({"for": blocked.shown, "needs": criterion})
+                continue
             if not row:
                 self.ruled.refused.append(f'{blocked.shown}: no row answers "{criterion}"')
                 continue
@@ -557,7 +665,7 @@ class Reading:
             self._ask(whose, needs, blocker, opening)
             return
         try:
-            by = self._shown_by(row, blocked, blocker)
+            by = self._shown_by(row, blocked, blocker, self._key(whose, needs, blocker))
         except Refusal as error:
             self.ruled.refused.append(f'{whose}: "{needs}": {error}')
             return
@@ -576,16 +684,17 @@ class Reading:
         for line in found:
             entry = entries.get(folded(line), {})
             said, why = _text(entry.get("said")), _text(entry.get("not_exclusion"))
-            whose = "an exclusion in the body"
-            if said and not self.said(said):
-                self.ruled.refused.append(f'{whose}: "{line}": its `said` stands neither in the '
-                                          "request nor in anything the person typed")
-            elif said or why:
+            whose, draft = "an exclusion in the body", Item(DRAFT, self.title, body, [])
+            key = self._key(whose, line, draft)
+            wrong = self.unsaid(said, key) if said else ""
+            if wrong:
+                self.ruled.refused.append(f'{whose}: "{line}": {wrong}')
+            elif said or (why and self.picks.get(key) != COVER):
                 self.ruled.rows.append({
                     "for": whose, "needs": line, "answer": LEFT_OUT if said else "not an exclusion",
                     "by": f'the person: "{_cut(said)}"' if said else _cut(why)})
             else:
-                self._ask(whose, line, Item(DRAFT, self.title, body, []),
+                self._ask(whose, line, draft,
                           "The item leaves something out, and the request does not say so.",
                           elsewhere=False)
 
@@ -753,7 +862,7 @@ def link_verdict(path: str, blocked: str, blocker: str, answering: port.Port,
         return _why(ruled), {}
     if ruled.unread:
         return "", {"coverage": "unread", "coverage_why": ruled.unread[0]["why"]}
-    return "", {"coverage": "read", "coverage_table": table(ruled.rows, [])}
+    return "", {"coverage": "read", "coverage_table": table(ruled.rows, [], ruled.beside)}
 
 
 def owed(tracker: Tracker, request: str, title: str, body: str, blocks: Sequence[str],
@@ -772,9 +881,11 @@ def owed(tracker: Tracker, request: str, title: str, body: str, blocks: Sequence
             pair["unread"] = item.unread
         else:
             pair["rows"] = [{"criterion": one, "answer": ""} for one in item.criteria]
+            if item.beside:
+                pair["beside"] = item.beside
         pairs.append(pair)
     passed = {one for pair in sides for one in pair}
-    named = {str(found.group(1) or found.group(2)) for found in
+    named = {str(found.group(1) or found.group(2) or found.group(3)) for found in
              _NAMED_ITEM.finditer(f"{request}\n{body}")}
     left, mirrors = exclusions(body), mirrored(request)
     return {"owed": bool(pairs or left or mirrors), "pairs": pairs,
@@ -857,7 +968,9 @@ def form() -> dict[str, object]:
             "pairs": [{"blocked": f"an item, or `{DRAFT}`", "blocker": f"an item, or `{DRAFT}`",
                        "heading": "the blocked item's heading its criteria stand under, where no "
                                   "heading of it is known",
-                       "rows": [{"criterion": "as the item words it", "answer": "one of `answers`"}]}],
+                       "rows": [{"criterion": "as the item words it, or a text `owed` lists under "
+                                     "`beside` that states a condition",
+                        "answer": "one of `answers`"}]}],
             "exclusions": [{"line": "as `owed` printed it", "said": "the person's words, or",
                             "not_exclusion": "why it leaves nothing out; neither ⇒ it is asked"}],
             "mirrors": [{"sentence": "as `owed` printed it", "original": "what is mirrored",
@@ -891,7 +1004,8 @@ class _Arguments(argparse.Namespace):
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     commands = parser.add_subparsers(dest="what")
