@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the practices an item's design is read against, and the record a correction goes into.
+"""Hold the practices an item's design is read against, and the record they are kept in.
 
 The rule is `plugins/mjolnir/config/schema.md § 59`, which states it and the
 argument behind it. Neither is restated here.
@@ -8,7 +8,8 @@ argument behind it. Neither is restated here.
 covers a topic, what to ask and what a finding means for a design are readings
 only the role can take. What is here is the part a carrier can hold: whether the
 step runs, which files the sources resolve to, whether a note answers each topic
-once and points at something real, and the one append a correction is.
+once and points at something real, and the one entry a preference, a correction
+or a looked-up practice is.
 
 Usage:
     practices.py decide                 whether the step runs, the files to read and
@@ -19,11 +20,19 @@ Usage:
     practices.py check --file F         read a note and refuse a shape § 59 refuses
     practices.py keep --item N --file F hold a note the same way, then keep it in the store
     practices.py read --item N          the kept note, or that there is none (exit 3)
-    practices.py record --rule R --case C (--given-on G | --source A)
-                                        append one rule to the project's record in the tree:
-                                        a correction and what it was given on, or a practice
-                                        a lookup established and the address it was read at
-                                        (exit 3 where the project keeps none)
+    practices.py list                   every entry of the project's record, by its rule and
+                                        what it applies to, for a role to pick from (exit 3
+                                        where the project keeps none, or none is written yet)
+    practices.py show --rule R [--rule R]
+                                        the picked entries, whole
+    practices.py record --rule R --applies-to T --case C
+                        (--stated DATE --said W | --given-on G | --source A) [--replaces R]
+                                        write one rule into the project's record in the tree:
+                                        a preference the person stated, the day and their
+                                        words for it, a correction and what it was given on,
+                                        or a practice a lookup established and the address it
+                                        was read at (exit 3 where the project keeps none).
+                                        `--replaces` overwrites the entry it names in place
     practices.py --self-test            plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced, 1 a note, a source or a rule was refused,
@@ -34,6 +43,7 @@ is kept, or the project keeps no record.
 from __future__ import annotations
 
 import argparse
+import datetime
 import fnmatch
 import glob
 import json
@@ -43,6 +53,8 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+from collections.abc import Callable
+from typing import NamedTuple, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -61,19 +73,45 @@ RECORD_TITLE = "# Practices this project's changes are held to"
 # only the spelling a role writes and this module reads.
 FORM = {
     "item": "the item's identifier",
-    "read": "every project document read, repository-relative; `[]` where the project names none",
+    "read": "every project document read whole, repository-relative; `[]` where the project names "
+    "none. A record `decide` lists is not one: `entries` names what was read of it",
+    "entries": "only where `decide` answers `listed`: the rule of every entry read whole, `[]` "
+    "where none bears on the item",
+    "no_entries": "only where `entries` is empty: why no entry bears on the item",
+    "conflicts": "only where there is one: every recorded entry that contradicts the "
+    "specification or a check the repository runs, a list",
     "topics": "a list, one entry per thing the item touches that a practice could govern",
     "no_topics": "only where `topics` is empty: why the item touches nothing a practice governs",
     "design": "how the practices read shape this item's design, in a sentence or two",
 }
 TOPIC_FORM = {
     "topic": "the technology and the problem, in a few words",
-    "stated": "{practice, path}: the practice as the project's document states it, and that file",
+    "stated": "{practice, path}: the practice as the project's document states it, and that file; "
+    "at a record `decide` lists, `entry` as well, the entry's rule",
     "looked_up": "{question, finding, source}: the general question sent, what was found, and "
     "the address it was read at",
     "unstated": "why no practice was established",
 }
+CONFLICT_FORM = {
+    "entry": "the entry's rule; once answered, the rule it had when it was put to the person",
+    "against": "specification | check",
+    "where": "where the contradicted text is; for a check, its file in the tree",
+    "says": "the contradicted text",
+    "answer": "what the person answered; absent while they have not, and the implementation plan "
+    "waits for it",
+}
+AGAINST = ("specification", "check")
 REQUIRED = ("item", "read", "topics", "design")
+STATED, CORRECTION, LOOKED_UP, UNMARKED = "stated", "correction", "looked_up", "unmarked"
+CLOSINGS = {
+    STATED: "Stated by the person on:",
+    CORRECTION: "Given on:",
+    LOOKED_UP: "Looked up at:",
+}
+APPLIES = "Applies to:"
+APPLIES_AT_MOST = 80
+DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 ITEM_SHAPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 ADDRESS = re.compile(r"^https?://\S+$")
 # What a question may not carry that a pattern can recognise: an item's number
@@ -161,6 +199,71 @@ def enforcement(root: str) -> list[str]:
     return sorted(found)
 
 
+class Entry(NamedTuple):
+    rule: str
+    applies_to: str | None
+    kind: str
+    start: int
+    end: int
+    text: str
+
+
+def _entries(text: str) -> tuple[list[Entry], str]:
+    lines = text.splitlines(keepends=True)
+    headings: list[tuple[int, int]] = []
+    fence = ""
+    for index, line in enumerate(lines):
+        marked = FENCE.match(line.rstrip("\r\n"))
+        if marked is not None:
+            marker: str = marked.group(1)
+            rest: str = marked.group(2)
+            if fence:
+                if marker.startswith(fence) and not rest.strip():
+                    fence = ""
+                continue
+            if not (marker.startswith("`") and "`" in rest):
+                fence = marker
+                continue
+        elif fence:
+            continue
+        level = re.match(r" {0,3}(#{1,2})[ \t]+\S", line)
+        if level:
+            headings.append((index, len(level.group(1))))
+    found: list[Entry] = []
+    covered: set[int] = set()
+    title_seen = False
+    for place, (start, level_of) in enumerate(headings):
+        if level_of == 1:
+            if not title_seen and not found:
+                covered.add(start)
+            title_seen = True
+            continue
+        end = headings[place + 1][0] if place + 1 < len(headings) else len(lines)
+        covered.update(range(start, end))
+        whole = "".join(lines[start:end])
+        parts: list[str] = re.split(r"\n[ \t\r]*\n", "".join(lines[start + 1:end]))
+        paragraphs = [" ".join(part.split()) for part in parts if part.strip()]
+        applies = paragraphs[0][len(APPLIES):].strip() \
+            if paragraphs and paragraphs[0].startswith(APPLIES) else ""
+        kind = next((name for name, opening in CLOSINGS.items()
+                     if paragraphs and paragraphs[-1].startswith(opening)), UNMARKED)
+        found.append(Entry(" ".join(lines[start].strip().lstrip("#").split()), applies or None,
+                           kind, start, end, whole.rstrip() + "\n"))
+    outside = "".join(line for index, line in enumerate(lines) if index not in covered)
+    return found, outside.strip()
+
+
+def _record_text(root: str, path: str) -> str:
+    full = os.path.join(root, path)
+    if not os.path.isfile(full):
+        return ""
+    try:
+        with open(full, encoding="utf-8", newline="") as handle:
+            return handle.read()
+    except (OSError, ValueError) as error:
+        raise Unreadable(f"{full} could not be read: {error}") from error
+
+
 def decide(resolved: reader.Config, root: str) -> reader.Block:
     """Whether the step runs, the files to read, and whether a lookup may run."""
     lookup = reader.as_text(resolved.get(reader.PRACTICES_LOOKUP) or WEB)
@@ -177,7 +280,9 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
             "sources": [],
             "record": None,
             "files": [],
+            "listed": None,
             "enforcement": [],
+            "checks": [],
             "lookup": False,
             "reason": "`practices` names no source and no record and states `lookup: never`, "
             "and the repository tracks no lint or CI configuration, "
@@ -199,15 +304,21 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
         resolved_sources.append({"glob": pattern, "files": [*matched]})
         files += [name for name in matched if name not in files]
     record_exists = record is not None and os.path.isfile(os.path.join(root, record))
+    listed: str | None = None
     if record is not None and record_exists and record not in files:
-        files.append(record)
+        if _entries(_record_text(root, record))[0]:
+            listed = record
+        else:
+            files.append(record)
     return {
         "runs": True,
         "sources": [*resolved_sources],
         "record": record,
         "record_exists": record_exists,
         "files": [*files],
+        "listed": listed,
         "enforcement": [*enforced],
+        "checks": [*(enforced or enforcement(root))] if listed is not None else [],
         "lookup": lookup == WEB,
         "slug": _text_at(resolved, "host.repo"),
         "tracker_key": _text_at(resolved, "tracker.project_key"),
@@ -217,6 +328,14 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
             "before the first edit"
             if files
             else "the project names no document that states a practice"
+            if listed is None
+            else "no project document is read whole"
+        )
+        + (
+            f"; `{listed}` is listed by `practices.py list`, and only the entries that bear on "
+            "the item are read, with `practices.py show`"
+            if listed is not None
+            else ""
         )
         + (
             "; what they do not cover for this item is looked up, as a general question"
@@ -287,6 +406,94 @@ def questions(lines: list[str], decided: reader.Block) -> reader.Block:
     }
 
 
+def _check_entries(note: reader.Block, root: str,
+                   decided: reader.Block) -> tuple[list[str], list[reader.Value]]:
+    listed = decided.get("listed")
+    record_path = decided.get("record")
+    known: dict[str, str] = {}
+    if isinstance(record_path, str):
+        known = {_same_rule(entry.rule): entry.rule
+                 for entry in _entries(_record_text(root, record_path))[0]}
+
+    def known_rule(value: reader.Value, where: str) -> str:
+        rule = _words(value, where)
+        if _same_rule(rule) not in known:
+            raise PracticeError(
+                f"{where}, `{rule}`, is the rule of no entry in the record; "
+                f"`practices.py list` prints them ({CITATION})."
+            )
+        return known[_same_rule(rule)]
+
+    picked: list[str] = []
+    if isinstance(listed, str):
+        given = note.get("entries")
+        if not isinstance(given, list):
+            raise PracticeError(
+                f"the note does not say which entries of `{listed}` it read: `entries` lists "
+                f"them, and is `[]` with `no_entries` where none bears on the item ({CITATION})."
+            )
+        picked = [known_rule(value, f"entry {index + 1}") for index, value in enumerate(given)]
+        if len(set(picked)) != len(picked):
+            raise PracticeError(f"`entries` names an entry twice ({CITATION}).")
+        if not picked:
+            _words(note.get("no_entries"),
+                   "a note that read no entry, and why none bears on the item (`no_entries`),")
+        elif "no_entries" in note:
+            raise PracticeError(
+                f"the note names entries and also says why none bears on the item ({CITATION})."
+            )
+    else:
+        stray = [field for field in ("entries", "no_entries") if field in note]
+        if stray:
+            raise PracticeError(
+                f"the note carries {stray}, and this project has no record that is read by the "
+                f"entry: `decide` answers no `listed` ({CITATION})."
+            )
+
+    conflicts = note.get("conflicts", [])
+    if not isinstance(conflicts, list):
+        raise PracticeError(f"`conflicts` is not a list ({CITATION}).")
+    held: list[reader.Value] = []
+    for index, conflict in enumerate(conflicts):
+        where = f"conflict {index + 1}"
+        if not isinstance(conflict, dict):
+            raise PracticeError(f"{where} is not a mapping ({CITATION}).")
+        odd = set(conflict) - set(CONFLICT_FORM)
+        if odd:
+            raise PracticeError(f"{where} carries {sorted(odd)}, which the form does not ({CITATION}).")
+        rule = _words(conflict.get("entry"), f"{where}: the entry")
+        replaced = _same_rule(rule) not in known and bool(
+            reader.as_text(conflict.get("answer") or "").strip())
+        if known and not replaced:
+            rule = known_rule(rule, f"{where}: the entry")
+        if isinstance(listed, str) and not replaced and rule not in picked:
+            raise PracticeError(
+                f"{where}: `{rule}` is not among the `entries` the note read, so what it says "
+                f"was not compared ({CITATION})."
+            )
+        if conflict.get("against") not in AGAINST:
+            raise PracticeError(f"{where}: `against` is one of {' | '.join(AGAINST)} ({CITATION}).")
+        place = _words(conflict.get("where"), f"{where}: where the contradicted text is")
+        if conflict["against"] == "check" and not os.path.isfile(
+                os.path.join(root, _inside(root, place, f"{where}: the check"))):
+            raise PracticeError(f"{where}: the check `{place}` does not exist in the tree ({CITATION}).")
+        _words(conflict.get("says"), f"{where}: the contradicted text (`says`)")
+        if "answer" in conflict:
+            _words(conflict["answer"], f"{where}: the person's answer")
+        held.append({**conflict, "entry": rule})
+    return picked, held
+
+
+def open_conflicts(note: reader.Value) -> list[reader.Block]:
+    if not isinstance(note, dict):
+        return []
+    conflicts = note.get("conflicts")
+    if not isinstance(conflicts, list):
+        return []
+    return [conflict for conflict in conflicts if isinstance(conflict, dict)
+            and not reader.as_text(conflict.get("answer") or "").strip()]
+
+
 def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
     """Refuse a shape § 59 refuses; otherwise what the note established.
 
@@ -329,6 +536,13 @@ def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
                 f"read entry {index + 1}, `{path}`, does not exist in the tree ({CITATION})."
             )
         paths.add(normal)
+    listed = decided.get("listed")
+    if isinstance(listed, str) and listed in paths:
+        raise PracticeError(
+            f"`read` carries `{listed}`, which is listed and read by the entry: `entries` names "
+            f"the ones that bear on the item ({CITATION})."
+        )
+    picked, conflicts = _check_entries(note, root, decided)
     if named and not paths & named:
         raise PracticeError(
             "the note read none of the documents this project states its practices in, so the "
@@ -379,12 +593,26 @@ def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
         if not isinstance(body, dict):
             raise PracticeError(f"{where}: `{answer}` is not a mapping ({CITATION}).")
         if answer == "stated":
-            if set(body) != {"practice", "path"}:
+            if set(body) - {"entry"} != {"practice", "path"}:
                 raise PracticeError(
-                    f"{where}: `stated` carries {sorted(body)}; it is `practice` and `path` ({CITATION})."
+                    f"{where}: `stated` carries {sorted(body)}; it is `practice` and `path`, and "
+                    f"`entry` at a listed record ({CITATION})."
                 )
             _words(body["practice"], f"{where}: the practice")
             path = _inside(root, _words(body["path"], f"{where}: the path"), f"{where}: the path")
+            if isinstance(listed, str) and path == listed:
+                rule = _words(body.get("entry"), f"{where}: the entry of `{listed}` it is stated in")
+                if _same_rule(rule) not in {_same_rule(name) for name in picked}:
+                    raise PracticeError(
+                        f"{where}: `{rule}` is not among the `entries` the note read ({CITATION})."
+                    )
+                established.append({"topic": topic, "answer": answer, "path": path, "entry": rule})
+                continue
+            if "entry" in body:
+                raise PracticeError(
+                    f"{where}: `entry` names an entry of a listed record, and `{path}` is not "
+                    f"one ({CITATION})."
+                )
             if path not in citable:
                 raise PracticeError(
                     f"{where}: `{path}` is none of the documents this project states its "
@@ -422,6 +650,9 @@ def check(note: reader.Value, root: str, decided: reader.Block) -> reader.Block:
         "holds": True,
         "item": item,
         "read": [*sorted(paths)],
+        "entries": [*picked],
+        "conflicts": [*conflicts],
+        "open_conflicts": len(open_conflicts(note)),
         "topics": [*established],
         "design": design,
         "stated": sum(1 for e in reader.as_blocks(established) if e["answer"] == "stated"),
@@ -483,8 +714,8 @@ def _one_line(value: str, what: str) -> str:
 
 
 def _same_rule(line: str) -> str:
-    """A heading reduced to what makes two of them one rule: no marker, case or closing period."""
-    return " ".join(line.strip().lstrip("#").split()).rstrip(".").lower()
+    """A rule reduced to what makes two of them one: no case and no closing period."""
+    return " ".join(line.split()).rstrip(".").lower()
 
 
 def _wrapped(text: str, width: int | None) -> str:
@@ -492,32 +723,35 @@ def _wrapped(text: str, width: int | None) -> str:
                          break_on_hyphens=False) if width else text
 
 
-def record(root: str, decided: reader.Block, rule: str, case: str,
-           given_on: str | None = None, source: str | None = None) -> reader.Block:
-    """Append one rule to the project's record, in the form § 59 states.
-
-    One of `given_on` and `source` is stated, never both: a correction names what
-    it was given on, and a practice a lookup established names the address it was
-    read at.
-    """
-    if (given_on is None) == (source is None):
+def _closing(given_on: str | None, source: str | None, stated_on: str | None,
+             said: str | None) -> tuple[str, str]:
+    if sum(origin is not None for origin in (given_on, source, stated_on)) != 1:
         raise PracticeError(
-            "a rule names what the correction was given on, or the address a looked-up "
-            f"practice was read at, and exactly one of them ({CITATION})."
+            "a rule names the day the person stated it, what the correction was given on, or the "
+            f"address a looked-up practice was read at, and exactly one of them ({CITATION})."
         )
-    path = decided.get("record")
-    if not isinstance(path, str):
-        return {
-            "recorded": False,
-            "record": None,
-            "reason": "`practices.record` is unwritten, so the project keeps no record and the "
-            f"rule is written nowhere: the reply names it instead ({CITATION}).",
-        }
-    sentence = _one_line(rule, "the rule").rstrip(".").strip()
-    if not re.search(r"\w", sentence):
-        raise PracticeError(f"the rule states nothing ({CITATION}).")
-    heading = "## " + sentence
-    body = _one_line(case, "the case the rule governs")
+    if stated_on is None and said is not None:
+        raise PracticeError(
+            f"`--said` carries the person's words for a preference they stated, and goes with "
+            f"`--stated` ({CITATION})."
+        )
+    if stated_on is not None:
+        day = stated_on.strip()
+        try:
+            if not DAY.fullmatch(day):
+                raise ValueError(day)
+            datetime.date.fromisoformat(day)
+        except ValueError as error:
+            raise PracticeError(
+                f"`{stated_on}` is not the day the person stated it, as YYYY-MM-DD ({CITATION})."
+            ) from error
+        if said is None or not said.strip():
+            raise PracticeError(
+                "a stated preference is written on the person's own words that make it hold for "
+                "every item: their request, or their yes to the question on its scope. "
+                f"`--said` carries them, and an answer about one item is not one ({CITATION})."
+            )
+        return STATED, f"{CLOSINGS[STATED]} {day}"
     if source is not None:
         address = _one_line(source, "the address the practice was read at")
         if not ADDRESS.match(address):
@@ -525,48 +759,172 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
                 f"the source `{address}` is not an address, so the practice names nowhere it "
                 f"was read ({CITATION})."
             )
-        closing = f"Looked up at: {address}"
-    else:
-        closing = "Given on: " + _one_line(given_on or "", "what the correction was given on")
-    full = os.path.join(root, path)
-    existing = ""
-    if os.path.isfile(full):
-        try:
-            with open(full, encoding="utf-8") as handle:
-                existing = handle.read()
-        except (OSError, ValueError) as error:
-            raise Unreadable(f"{full} could not be read: {error}") from error
-    for number, line in enumerate(existing.splitlines(), 1):
-        if line.lstrip().startswith("## ") and _same_rule(line) == _same_rule(heading):
-            raise PracticeError(
-                f"`{path}` already carries this rule, at line {number}; a rule is not written "
-                f"twice ({CITATION})."
-            )
+        return LOOKED_UP, f"{CLOSINGS[LOOKED_UP]} {address}"
+    return CORRECTION, f"{CLOSINGS[CORRECTION]} " + _one_line(
+        given_on or "", "what the correction was given on")
+
+
+def _subject(applies_to: str | None) -> str:
+    if applies_to is None:
+        raise PracticeError(
+            "the entry does not say what it applies to. `--applies-to` names it in a few words: "
+            f"a role picks from those words before it reads an entry ({CITATION})."
+        )
+    subject = _one_line(applies_to, "what the entry applies to")
+    if not re.search(r"\w", subject):
+        raise PracticeError(f"what the entry applies to states nothing ({CITATION}).")
+    if len(subject) > APPLIES_AT_MOST:
+        raise PracticeError(
+            f"what the entry applies to is {len(subject)} characters, and is at most "
+            f"{APPLIES_AT_MOST}: it is read in a list of every entry ({CITATION})."
+        )
+    return subject
+
+
+def _to_replace(entries: list[Entry], path: str, replaces: str, kind: str) -> Entry:
+    matched = [entry for entry in entries if _same_rule(entry.rule) == _same_rule(replaces)]
+    if len(matched) != 1:
+        raise PracticeError(
+            f"`{path}` carries {len(matched)} entries under the rule `{replaces}`, and one is "
+            f"replaced; `practices.py list` prints them ({CITATION})."
+        )
+    if kind == LOOKED_UP and matched[0].kind != LOOKED_UP:
+        raise PracticeError(
+            f"`{matched[0].rule}` is not a looked-up practice, so what a lookup found does not "
+            f"replace it: the project's own statement is the practice ({CITATION})."
+        )
+    return matched[0]
+
+
+def record(root: str, decided: reader.Block, rule: str, case: str,
+           given_on: str | None = None, source: str | None = None, *,
+           applies_to: str | None = None, stated_on: str | None = None,
+           said: str | None = None, replaces: str | None = None) -> reader.Block:
+    """Write one rule into the project's record, in the form § 59 states.
+
+    Exactly one of `given_on`, `source` and `stated_on` is stated: a correction names what it
+    was given on, a practice a lookup established the address it was read at, and a preference
+    the person stated the day they did. ⚠️ `said` is printed back and not compared with the
+    session: no carrier can tell whose words it was handed.
+    """
+    kind, closing = _closing(given_on, source, stated_on, said)
+    subject = _subject(applies_to)
+    sentence = _one_line(rule, "the rule").rstrip(".").strip()
+    if not re.search(r"\w", sentence):
+        raise PracticeError(f"the rule states nothing ({CITATION}).")
+    heading = "## " + sentence
+    body = _one_line(case, "the case the rule governs")
     width = decided.get("width")
     wrap_at = width if isinstance(width, int) else None
+    entry = "\n\n".join((heading, _wrapped(f"{APPLIES} {subject}", wrap_at),
+                         _wrapped(body, wrap_at), _wrapped(closing, wrap_at))) + "\n"
+    path = decided.get("record")
+    if not isinstance(path, str):
+        return {
+            "recorded": False,
+            "record": None,
+            "entry": entry,
+            "reason": "`practices.record` is unwritten, so the project keeps no record and the "
+            "rule is written nowhere. That key names the file it would go into: the reply gives "
+            f"the wording and the key instead ({CITATION}).",
+        }
     if wrap_at is not None and len(heading) > wrap_at:
         raise PracticeError(
             f"the rule is {len(heading) - 3} characters, and a heading cannot be broken: at "
             f"this project's width of {wrap_at} a rule is at most {wrap_at - 3}. State it "
             f"shorter, and put the rest in the case ({CITATION})."
         )
-    entry = f"{heading}\n\n{_wrapped(body, wrap_at)}\n\n{_wrapped(closing, wrap_at)}\n"
-    if not existing.strip():
-        text = f"{RECORD_TITLE}\n\n{entry}"
+    existing = _record_text(root, path)
+    entries, _ = _entries(existing)
+    old = _to_replace(entries, path, replaces, kind) if replaces is not None else None
+    for present in entries:
+        if present is not old and _same_rule(present.rule) == _same_rule(sentence):
+            raise PracticeError(
+                f"`{path}` already carries this rule, at line {present.start + 1}; a rule is not "
+                f"written twice. `--replaces` overwrites an entry in place ({CITATION})."
+            )
+    newline = "\r\n" if "\r\n" in existing else "\n"
+    written = entry.replace("\n", newline)
+    if old is not None:
+        lines = existing.splitlines(keepends=True)
+        last = old.end
+        while last > old.start and not lines[last - 1].strip():
+            last -= 1
+        text = "".join(lines[:old.start]) + written + "".join(lines[last:])
+    elif existing.strip():
+        text = existing.rstrip("\r\n") + newline * 2 + written
     else:
-        text = existing.rstrip("\n") + "\n\n" + entry
+        text = f"{RECORD_TITLE}\n\n{entry}"
+    kept_rules = [_same_rule(present.rule) for present in entries if present is not old]
+    after = _entries(text)[0]
+    whole = [present for present in after if present.text.replace("\r\n", "\n") == entry]
+    if len(whole) != 1 or sorted(_same_rule(present.rule) for present in after) != sorted(
+            [*kept_rules, _same_rule(sentence)]):
+        raise PracticeError(
+            f"written this way the record would not read back with this entry whole, so nothing "
+            f"was written: a line of the case opens on a code fence or a heading, or `{path}` "
+            f"never closes a fence. Word the case so that none does ({CITATION})."
+        )
+    full = os.path.join(root, path)
     try:
         os.makedirs(os.path.dirname(full) or root, exist_ok=True)
-        with open(full, "w", encoding="utf-8") as out:
+        with open(full, "w", encoding="utf-8", newline="") as out:
             out.write(text)
     except OSError as error:
         raise Unreadable(f"{full} could not be written: {error}") from error
-    return {
+    answer: reader.Block = {
         "recorded": True,
         "record": path,
         "heading": heading,
-        "reason": f"the rule is appended to `{path}` in this tree, and is committed with the "
+        "entry": entry,
+        "reason": f"the rule is written into `{path}` in this tree, and is committed with the "
         f"change it came from ({CITATION}).",
+    }
+    if old is not None:
+        answer["replaced"] = old.rule
+    if said is not None:
+        answer["said"] = _one_line(said, "the person's words")
+    return answer
+
+
+def listing(root: str, decided: reader.Block) -> reader.Block:
+    path = decided.get("record")
+    if not isinstance(path, str):
+        return {"listed": False, "record": None, "entries": [],
+                "reason": "`practices.record` is unwritten, so the project keeps no record "
+                f"({CITATION})."}
+    entries, outside = _entries(_record_text(root, path))
+    if not entries:
+        return {"listed": False, "record": path, "entries": [], "outside": outside,
+                "reason": f"`{path}` holds no entry ({CITATION})."}
+    return {
+        "listed": True,
+        "record": path,
+        "entries": [{"rule": entry.rule, "applies_to": entry.applies_to, "kind": entry.kind,
+                     "line": entry.start + 1} for entry in entries],
+        "outside": outside,
+        "next": "read the entries that bear on the item whole, with `practices.py show`; one with "
+        f"no `applies_to` is weighed by its rule ({CITATION}).",
+    }
+
+
+def show(root: str, decided: reader.Block, rules: list[str]) -> reader.Block:
+    path = decided.get("record")
+    if not isinstance(path, str):
+        raise PracticeError(f"the project keeps no record, so no entry is shown ({CITATION}).")
+    entries, _ = _entries(_record_text(root, path))
+    missing = [rule for rule in rules
+               if _same_rule(rule) not in {_same_rule(entry.rule) for entry in entries}]
+    if missing:
+        raise PracticeError(
+            f"`{path}` carries no entry under {missing}; `practices.py list` prints the rules as "
+            f"they are written ({CITATION})."
+        )
+    wanted = {_same_rule(rule) for rule in rules}
+    return {
+        "record": path,
+        "entries": [{"rule": entry.rule, "kind": entry.kind, "text": entry.text}
+                    for entry in entries if _same_rule(entry.rule) in wanted],
     }
 
 
@@ -579,6 +937,7 @@ def form() -> reader.Block:
         "fields": {**FORM},
         "required": [*REQUIRED],
         "topic": {**TOPIC_FORM},
+        "conflict": {**CONFLICT_FORM},
         "answers": "each topic carries `topic` and exactly one of " + " | ".join(ANSWERS),
     }
 
@@ -586,6 +945,11 @@ def form() -> reader.Block:
 def _arg(args: argparse.Namespace, name: str) -> str | None:
     given: object = getattr(args, name, None)
     return given if isinstance(given, str) else None
+
+
+def _each(args: argparse.Namespace, name: str) -> list[str]:
+    given: object = getattr(args, name, None)
+    return [str(value) for value in given] if isinstance(given, list) else []
 
 
 def store_path(resolved: reader.Config, root: str, item: str) -> str:
@@ -627,10 +991,18 @@ def main(argv: list[str]) -> int:
     read_parser.add_argument("--root", help=root_help)
     record_parser = sub.add_parser("record")
     record_parser.add_argument("--rule", required=True)
+    record_parser.add_argument("--applies-to")
     record_parser.add_argument("--case", required=True)
+    record_parser.add_argument("--stated", metavar="YYYY-MM-DD")
+    record_parser.add_argument("--said")
     record_parser.add_argument("--given-on")
     record_parser.add_argument("--source")
+    record_parser.add_argument("--replaces")
     record_parser.add_argument("--root", help=root_help)
+    sub.add_parser("list").add_argument("--root", help=root_help)
+    show_parser = sub.add_parser("show")
+    show_parser.add_argument("--rule", action="append", required=True)
+    show_parser.add_argument("--root", help=root_help)
     args = parser.parse_args(argv)
 
     self_testing: object = args.self_test
@@ -640,7 +1012,7 @@ def main(argv: list[str]) -> int:
     if command == "form":
         print(json.dumps(form(), indent=2, ensure_ascii=False))
         return 0
-    if command not in ("decide", "check", "keep", "read", "record", "questions"):
+    if command not in ("decide", "check", "keep", "read", "record", "questions", "list", "show"):
         parser.print_usage(sys.stderr)
         return 2
     try:
@@ -661,9 +1033,19 @@ def main(argv: list[str]) -> int:
             return 0 if decided["runs"] else 3
         if command == "record":
             answer = record(root, decided, _arg(args, "rule") or "", _arg(args, "case") or "",
-                            _arg(args, "given_on"), _arg(args, "source"))
+                            _arg(args, "given_on"), _arg(args, "source"),
+                            applies_to=_arg(args, "applies_to"), stated_on=_arg(args, "stated"),
+                            said=_arg(args, "said"), replaces=_arg(args, "replaces"))
             print(json.dumps(answer, indent=2, ensure_ascii=False))
             return 0 if answer["recorded"] else 3
+        if command == "list":
+            answer = listing(root, decided)
+            print(json.dumps(answer, indent=2, ensure_ascii=False))
+            return 0 if answer["listed"] else 3
+        if command == "show":
+            print(json.dumps(show(root, decided, _each(args, "rule")), indent=2,
+                             ensure_ascii=False))
+            return 0
         if command == "read":
             if not decided["runs"]:
                 print(json.dumps(decided, indent=2, ensure_ascii=False))
@@ -682,7 +1064,7 @@ def main(argv: list[str]) -> int:
                 print(json.dumps(none, indent=2, ensure_ascii=False))
                 return 3
             held: reader.Block = {"kept": True, "item": item, "note": note,
-                                  "files": decided["files"]}
+                                  "files": decided["files"], "listed": decided["listed"]}
             print(json.dumps(held, indent=2, ensure_ascii=False))
             return 0
         if command == "questions":
@@ -742,6 +1124,236 @@ def _resolved(block: str | None) -> reader.Config:
     if block is not None:
         text += "\n" + block
     return reader.load_text(text, os.path.dirname(example), check_paths=False)
+
+
+write_entry = record
+
+
+class _Check(Protocol):
+    def __call__(self, name: str, ok: bool, detail: str = "") -> None: ...
+
+
+def _self_test_entries(root: str, check_that: _Check) -> None:
+    config = _resolved("practices:\n  sources: []\n  record: rules.md\n  lookup: web\n")
+    full = os.path.join(root, "rules.md")
+
+    def now() -> reader.Block:
+        return decide(config, root)
+
+    def stored() -> str:
+        with open(full, encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def put(rule: str, **over: str | None) -> reader.Block:
+        given: dict[str, str | None] = {
+            "applies_to": "API between client and server", "stated_on": "2026-01-02",
+            "said": "prefer GraphQL everywhere", "given_on": None, "source": None,
+            "replaces": None, **over}
+        return record(root, now(), rule, "a new endpoint is a field of the one schema",
+                      given["given_on"], given["source"], applies_to=given["applies_to"],
+                      stated_on=given["stated_on"], said=given["said"],
+                      replaces=given["replaces"])
+
+    def is_refused(name: str, fragment: str, act: Callable[[], object]) -> None:
+        before = stored() if os.path.exists(full) else None
+        try:
+            act()
+            check_that(f"{name} is refused", False, "held")
+        except PracticeError as error:
+            after = stored() if os.path.exists(full) else None
+            check_that(f"{name} is refused, and the record is as it was",
+                       fragment in str(error) and before == after, str(error))
+
+    print("\nA preference the person states up front:")
+    check_that("a record not written yet lists nothing", listing(root, now())["listed"] is False)
+    kept_answer = put("Client and server speak GraphQL")
+    check_that("⛔ a preference stated before any change exists is kept, with its subject and day",
+               stored() == f"{RECORD_TITLE}\n\n## Client and server speak GraphQL\n\n"
+               "Applies to: API between client and server\n\n"
+               "a new endpoint is a field of the one schema\n\n"
+               "Stated by the person on: 2026-01-02\n", stored())
+    check_that("the person's words are printed back and not written in the entry",
+               kept_answer.get("said") == "prefer GraphQL everywhere"
+               and "everywhere" not in stored(), f"{kept_answer}")
+    check_that("the next item is handed it in a list, as stated",
+               listing(root, now())["entries"] == [
+                   {"rule": "Client and server speak GraphQL",
+                    "applies_to": "API between client and server", "kind": STATED, "line": 3}],
+               f"{listing(root, now())}")
+
+    with open(full, "a", encoding="utf-8") as handle:
+        handle.write("\n## An old correction.\n\nwritten before entries named a subject\n\n"
+                     "Given on: change 3\n\n## An old lookup\n\n```\n## not an entry\n```\n\n"
+                     "Looked up at: https://example.org/a\n\n## By hand\n\nno closing line\n")
+    entries = reader.as_blocks(listing(root, now())["entries"])
+    check_that("⛔ entries written before a subject was asked for are listed with none, and a "
+               "heading inside a code fence is no entry",
+               [(entry["rule"], entry["applies_to"], entry["kind"]) for entry in entries[1:]] == [
+                   ("An old correction.", None, CORRECTION), ("An old lookup", None, LOOKED_UP),
+                   ("By hand", None, UNMARKED)], f"{entries}")
+    shown = reader.as_blocks(show(root, now(), ["an old lookup"])["entries"])
+    check_that("an entry is shown whole, by its rule in any case",
+               len(shown) == 1 and "## not an entry" in reader.as_text(shown[0]["text"])
+               and reader.as_text(shown[0]["text"]).endswith("https://example.org/a\n"), f"{shown}")
+    is_refused("showing a rule near to one the record carries", "carries no entry",
+               lambda: show(root, now(), ["Client and server speak"]))
+
+    print("\nWhat is no entry, planted:")
+    unwritten: list[tuple[str, str, dict[str, str | None]]] = [
+        ("an entry naming no subject", "what it applies to", {"applies_to": None}),
+        ("a subject too long for a list", "at most 80", {"applies_to": "x" * 81}),
+        ("a subject that is only punctuation", "states nothing", {"applies_to": "--"}),
+        ("a day that is no day", "YYYY-MM-DD", {"stated_on": "2026-02-30"}),
+        ("a day in another form", "YYYY-MM-DD", {"stated_on": "20260102"}),
+        ("⛔ a stated preference with none of the person's words", "own words", {"said": None}),
+        ("a stated preference with blank words", "own words", {"said": " "}),
+        ("a stated preference that is also a correction", "exactly one", {"given_on": "x"}),
+        ("a correction carrying `--said`", "goes with", {"given_on": "x", "stated_on": None}),
+        ("a replacement matching no entry", "carries 0 entries", {"replaces": "Nothing"}),
+        ("a replacement under another entry's rule", "already carries",
+         {"replaces": "By hand"}),
+    ]
+    for name, fragment, over in unwritten:
+        written = "Client and server speak GraphQL" if over.get("replaces") == "By hand" \
+            else "Another rule"
+        is_refused(name, fragment, lambda: put(written, **over))
+    for old in ("Client and server speak GraphQL", "An old correction", "By hand"):
+        is_refused(f"a lookup replacing `{old}`", "is not a looked-up practice",
+                   lambda: put("Found", stated_on=None, said=None,
+                               source="https://example.org/b", replaces=old))
+    is_refused("a case opening a code fence, which would hide the entries after it",
+               "would not read back",
+               lambda: record(root, now(), "Client and server speak REST", "``` x", None, None,
+                              applies_to="API", stated_on="2026-01-02", said="yes",
+                              replaces="Client and server speak GraphQL"))
+    is_refused("⛔ a case opening a heading, which would cut the entry short",
+               "would not read back",
+               lambda: record(root, now(), "Comments name their code", "# noqa names it", None,
+                              None, applies_to="lint", stated_on="2026-01-02", said="yes"))
+    narrow = {**now(), "width": 40}
+    is_refused("a case the project's width would break in front of a `#`", "would not read back",
+               lambda: record(root, narrow, "Name the version",
+                              "The language is named with a mark, as C # 5 is.", None, None,
+                              applies_to="docs", stated_on="2026-01-02", said="yes"))
+
+    print("\nWhat opens an entry:")
+    whole_record = stored()
+    put("#pragma once guards every header")
+    check_that("a rule that opens on a `#` of its own is kept, listed and shown under it",
+               "\n## #pragma once guards every header\n" in stored()
+               and len(reader.as_blocks(show(root, now(), ["#pragma once guards every header"])[
+                   "entries"])) == 1, stored())
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write("# T\n\n## Old rule\n\n- step\n\n    ```sh\n    # install first\n"
+                     "    ## and then\n    ```\n\nGiven on: change 1\n")
+    check_that("a heading mark four spaces in is the entry's own text",
+               [(entry["rule"], entry["kind"]) for entry in
+                reader.as_blocks(listing(root, now())["entries"])] == [("Old rule", CORRECTION)],
+               f"{listing(root, now())}")
+    put("New rule", replaces="Old rule")
+    check_that("⛔ and a replacement leaves none of it behind", "install first" not in stored()
+               and "Given on" not in stored(), stored())
+    with open(full, "w", encoding="utf-8") as handle:
+        handle.write(whole_record)
+
+    print("\nA replacement:")
+    before = stored()
+    replaced = put("Client and server speak gRPC", replaces="client and server speak GraphQL.")
+    after = stored()
+    check_that("⛔ replacing a preference leaves one entry and every other byte as it was",
+               replaced.get("replaced") == "Client and server speak GraphQL"
+               and "GraphQL" not in after and after.count("Client and server speak") == 1
+               and after == before.replace("speak GraphQL", "speak gRPC"), after)
+    again = put("Client and server speak gRPC", applies_to="public API",
+                replaces="Client and server speak gRPC")
+    check_that("an entry is replaced under its own rule", again["recorded"] is True
+               and "Applies to: public API\n" in stored(), stored())
+    windows = stored().replace("\n", "\r\n")
+    with open(full, "w", encoding="utf-8", newline="") as handle:
+        handle.write(windows)
+    put("Windows endings are kept", replaces="By hand")
+    check_that("a record with CRLF endings keeps them",
+               "\n" not in stored().replace("\r\n", ""), repr(stored()[-200:]))
+    with open(full, "w", encoding="utf-8", newline="") as handle:
+        handle.write(after)
+
+    print("\nThe note, against a listed record:")
+    rule = "Client and server speak gRPC"
+
+    def note(**over: reader.Value) -> reader.Block:
+        base: reader.Block = {
+            "item": "12", "read": [], "entries": [rule],
+            "topics": [{"topic": "API shape", "stated": {
+                "practice": "gRPC", "path": "rules.md", "entry": rule}}],
+            "design": "one service definition"}
+        base.update(over)
+        return {key: value for key, value in base.items() if value is not None}
+
+    conflict: reader.Block = {"entry": rule, "against": "specification", "where": "docs/spec.md",
+                              "says": "the public API is REST"}
+    held = check(note(), root, now())
+    check_that("⛔ a note cites the preference as stated, with no lookup for it",
+               held["stated"] == 1 and held["looked_up"] == 0 and held["entries"] == [rule],
+               f"{held}")
+    none_bears = check(note(entries=[], no_entries="it changes prose", topics=[],
+                            no_topics="it changes prose"), root, now())
+    check_that("⛔ a note no entry bears on reads none of them and says so",
+               none_bears["entries"] == [] and none_bears["read"] == [], f"{none_bears}")
+    unanswered = check(note(conflicts=[conflict]), root, now())
+    check_that("a contradiction the person has not answered is open",
+               unanswered["open_conflicts"] == 1
+               and open_conflicts(note(conflicts=[conflict])) == [conflict], f"{unanswered}")
+    check_that("an answered one is not",
+               open_conflicts(note(conflicts=[{**conflict, "answer": "keep the recipe"}])) == [])
+    gone: reader.Block = {**conflict, "entry": "Client and server speak GraphQL"}
+    check_that("⛔ an answered one is kept under the rule it had, its entry since replaced",
+               check(note(conflicts=[{**gone, "answer": "gRPC"}]), root,
+                     now())["open_conflicts"] == 0)
+    check_that("a note kept before conflicts were named has none open",
+               open_conflicts({"item": "1"}) == [])
+    with open(os.path.join(root, "lint.toml"), "w", encoding="utf-8") as handle:
+        handle.write("ban = 'grpc'\n")
+    at_check: reader.Block = {**conflict, "against": "check", "where": "lint.toml"}
+    check_that("a contradiction with a check names its file",
+               check(note(conflicts=[at_check]), root, now())["open_conflicts"] == 1)
+    topic: reader.Block = {"topic": "t"}
+    refused_notes: list[tuple[str, str, reader.Block]] = [
+        ("a note naming no `entries`", "which entries", note(entries=None)),
+        ("no entry and no reason", "is not stated", note(entries=[], topics=[], no_topics="x")),
+        ("entries beside a reason for none", "also says why none", note(no_entries="x")),
+        ("an entry the record does not carry", "rule of no entry", note(entries=["Nothing"])),
+        ("an entry named twice", "twice", note(entries=[rule, rule])),
+        ("the listed record read whole", "read by the entry", note(read=["rules.md"])),
+        ("a practice at the record with no entry", "is not stated",
+         note(topics=[{**topic, "stated": {"practice": "p", "path": "rules.md"}}])),
+        ("a practice at an entry the note did not read", "not among the `entries`",
+         note(topics=[{**topic, "stated": {"practice": "p", "path": "rules.md",
+                                           "entry": "By hand"}}])),
+        ("a conflict naming no contradicted text", "is not stated",
+         note(conflicts=[{**conflict, "says": " "}])),
+        ("a conflict with neither text", "`against` is one of",
+         note(conflicts=[{**conflict, "against": "taste"}])),
+        ("a conflict at a check that is not there", "does not exist",
+         note(conflicts=[{**at_check, "where": "gone.toml"}])),
+        ("a conflict on an entry the note did not read", "not among the `entries`",
+         note(conflicts=[{**conflict, "entry": "By hand"}])),
+        ("⛔ an unanswered conflict on an entry the record does not carry", "rule of no entry",
+         note(conflicts=[gone])),
+        ("a conflict answered with nothing", "is not stated",
+         note(conflicts=[{**conflict, "answer": ""}])),
+    ]
+    for name, fragment, planted in refused_notes:
+        is_refused(name, fragment, lambda: check(planted, root, now()))
+
+    print("\nWhat the toolkit ships:")
+    plugin = os.path.dirname(HERE)
+    shipped: list[str] = []
+    for directory, _, names in os.walk(plugin):
+        for name in names:
+            with open(os.path.join(directory, name), encoding="utf-8", errors="replace") as opened:
+                if opened.readline().strip() == RECORD_TITLE:
+                    shipped.append(os.path.join(directory, name))
+    check_that("⛔ the plugin ships no record of practices", not shipped, f"{shipped}")
 
 
 def self_test() -> int:
@@ -816,7 +1428,16 @@ def self_test() -> int:
                            ".github/workflows/lint.yml", "web/.stylelintrc.json"], f"{quiet}")
             named = decide(_resolved("practices:\n  sources: [\"docs/*.md\"]\n"), repository)
             check_that("a project naming its sources lists no enforcement beside them",
-                       named["enforcement"] == [], f"{named}")
+                       named["enforcement"] == [] and named["checks"] == [], f"{named}")
+            with open(os.path.join(repository, "rules.md"), "w", encoding="utf-8") as handle:
+                handle.write("# Rules\n\n## A rule\n\nits case\n")
+            compared = decide(_resolved(
+                "practices:\n  sources: [\"docs/*.md\"]\n  record: rules.md\n"), repository)
+            check_that("⛔ a listed record comes with the repository's checks to compare an entry "
+                       "with, whether or not a source is named",
+                       compared["listed"] == "rules.md" and compared["enforcement"] == []
+                       and compared["checks"] == [".github/workflows/lint.yml",
+                                                  "web/.stylelintrc.json"], f"{compared}")
         dead = _resolved("practices:\n  sources: [\"design/*.md\"]\n")
         try:
             decide(dead, root)
@@ -989,9 +1610,18 @@ def self_test() -> int:
             check_that("an item that is no identifier names no directory", True)
 
         print("\nThe record:")
+        def record(root: str, decided: reader.Block, rule: str, case: str,
+                   given_on: str | None = None, source: str | None = None,
+                   applies_to: str | None = "messages", stated_on: str | None = None,
+                   said: str | None = None, replaces: str | None = None) -> reader.Block:
+            return write_entry(root, decided, rule, case, given_on, source,
+                               applies_to=applies_to, stated_on=stated_on, said=said,
+                               replaces=replaces)
+
         nowhere = record(root, web, "A rule", "a case", "change 1")
         check_that("a project keeping no record writes the rule nowhere and says so",
                    nowhere["recorded"] is False
+                   and "practices.record" in reader.as_text(nowhere["reason"])
                    and not os.path.exists(os.path.join(root, "docs", "corrections.md")),
                    f"{nowhere}")
         first = record(root, with_record, "A message is a function of its language.",
@@ -1086,8 +1716,16 @@ def self_test() -> int:
             check_that("an empty rule is refused", True)
         now = decide(_resolved(
             "practices:\n  sources: []\n  record: docs/corrections.md\n  lookup: never\n"), root)
-        check_that("a record that exists is read as a source",
-                   now["files"] == ["docs/corrections.md"], f"{now}")
+        check_that("a record holding entries is listed, and is no file read whole",
+                   now["listed"] == "docs/corrections.md" and now["files"] == [], f"{now}")
+        whole = decide(_resolved("practices:\n  sources: [\"docs/corr*.md\"]\n"
+                                 "  record: docs/corrections.md\n  lookup: never\n"), root)
+        check_that("a record a source matches is read whole, and is not listed",
+                   whole["files"] == ["docs/corrections.md"] and whole["listed"] is None,
+                   f"{whole}")
+
+    with tempfile.TemporaryDirectory() as root:
+        _self_test_entries(root, check_that)
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
@@ -1095,4 +1733,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

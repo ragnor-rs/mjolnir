@@ -43,6 +43,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Test runs of a release | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
 | Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
 | Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge` | each hand-back | |
+| Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went | each skill, hook, script and agent call | |
 | Records of a deploy and of a live data step | the run record store | `deploy_run.py`; `live_data.py` | the same script on its next call | a deploy | |
 | Pull request: summary | the pull request | the finish role | the person at the merge ask; the review role and its critic | opening the change | |
 | Pull request: test plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
@@ -60,7 +61,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Person's go for a move of the item | a comment on the item | the finish and accept roles | `port.py`, as the move's `--approval` | a move that is the person's | |
 | Answer to an item that needs no change | a comment on the item | the finish role | the critic; the person | closing such an item | |
 | Memory entry | the project's memory store | `save.py`, or the harness's own store | the load role; the harness at a session's start | a save | |
-| Practices record | the file the project names | `practices.py`, for the implement and review roles | `practices.py`; the planner; the review role | a looked-up practice, or a person's correction | |
+| Practices record | the file the project names | `practices.py`, for the implement and review roles | `practices.py`; the planner; the review role | a looked-up practice, or a person's correction or stated preference | |
 | Ordering baseline | the directory the project names | `close_out.py` | `close_out.py` on its next pass | close-out | |
 | Day log | where the project sends it | `day_log.py`, for the day-report role | the person who asked; `hours_breakdown.py`; `billing.py` | the end of a day | |
 | Session summary, billing report, hours breakdown | the reply, or where the project sends it | the role of that name | the person who asked | when asked | |
@@ -72,4 +73,5 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `config.py` | resolves where the stores are |
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `configure.py` | names the store in the questions setup puts |

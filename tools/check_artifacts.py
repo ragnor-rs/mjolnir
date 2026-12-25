@@ -45,7 +45,8 @@ REACHES = frozenset({
     "plan_path", "path_for", "common_dir", "_common_dir", "common_directory",
     "store_path", "item_dir",
 })
-OWN_RESOLVER = frozenset({"--git-common-dir", "mjolnir"})
+TOOLKIT_FOLDER = "mjolnir"
+STORE_FOLDERS = frozenset({"records", "artifacts", "plans", "loads"})
 STORE_PATH = re.compile(r"^mjolnir/(?:records|artifacts|plans|loads)(?:/|$)")
 SCRIPT_NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*\.py)(?: [^`]*)?`")
 CODE = re.compile(r"`([^`]+)`")
@@ -101,7 +102,7 @@ def read_table(text: str) -> Table:
 def reaches_a_store(tree: ast.Module) -> bool:
     spelled = {node.value for node in ast.walk(tree)
                if isinstance(node, ast.Constant) and isinstance(node.value, str)}
-    if spelled >= OWN_RESOLVER:
+    if TOOLKIT_FOLDER in spelled and spelled & STORE_FOLDERS:
         return True
     for node in ast.walk(tree):
         if isinstance(node, ast.alias) and node.name in REACHES:
@@ -126,7 +127,7 @@ def store_directories(tree: ast.Module) -> list[str]:
         value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
         if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
             continue
-        if any(isinstance(one, ast.Name) and (one.id == "SUBDIR" or one.id.endswith("_SUBDIR"))
+        if any(isinstance(one, ast.Name) and (one.id in ("SUBDIR", "KIND") or one.id.endswith("_SUBDIR"))
                for one in targets):
             found.append(value.value)
     return found
@@ -232,7 +233,7 @@ def self_test() -> int:
         ("a path spelled out", 'WHERE = "mjolnir/records/quiet"\n'),
         ("a resolver under another name", "from ledger import record_store as kept\nkept()\n"),
         ("another carrier's path", "import practices\npractices.store_path()\n"),
-        ("its own question to git", 'ASKED = "--git-common-dir"\nINTO = ("mjolnir", "records")\n'),
+        ("a path put together from its folders", 'INTO = ("mjolnir", "records")\n'),
     ):
         plant(f"⛔ a script writing through {how} and missing from the table is red", good,
               {f"{at}quiet.py": source}, "quiet.py: reaches a store")
@@ -241,6 +242,9 @@ def self_test() -> int:
           "quiet.py: reaches a store")
     plant("⛔ a store directory no row names is red, though its script is named", good,
           {f"{at}finder.py": 'NEW_SUBDIR = "extra"\n\n\ndef common_directory():\n    return 1\n'},
+          "keeps files under `extra`")
+    plant("⛔ and so is one named in a `KIND` constant", good,
+          {f"{at}finder.py": 'KIND = "extra"\n\n\ndef common_directory():\n    return 1\n'},
           "keeps files under `extra`")
     plant("a script that only asks which repository a tree is of needs no row", good,
           {f"{at}same.py": 'ASKED = "--git-common-dir"\n'}, None)

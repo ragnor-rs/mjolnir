@@ -7,8 +7,9 @@ register, `§ 8 -> Where the item stands, said before anything else` of the line
 a reply opens with, `§ 8 -> What a reply says below the opening, and where the
 rest goes` of the parts that follow them, `§ 11 -> A citation of this surface is read through its
 reader` of how a citation is followed, `§ 11 -> Reads that do not depend on each other go in one
-request` of how calls are issued, and `§ 10 -> What a session standing in a tree can run` of
-the shell a pinned session runs commands in. A rule enforced by being known has
+request` of how calls are issued, `§ 59 -> A preference the person states up front, and where it
+goes` of where a preference a person states is kept, and `§ 10 -> What a session standing in a
+tree can run` of the shell a pinned session runs commands in. A rule enforced by being known has
 to actually be known, so this is what makes it so: a hook that reads each
 subsection's own table out of the surface and hands it to the session as
 context, on the event that opens a session and again on the one that puts a
@@ -83,7 +84,7 @@ project that configures nothing having adopted no procedure to be held to.
 Usage:
     load_the_rules.py              read a hook payload on stdin, answer on stdout with every
                                    rule its event carries
-    load_the_rules.py --scope <always|tree>
+    load_the_rules.py --scope <always|stated|tree>
                                    the same, with that scope's rules alone; the invitation to
                                    an unconfigured project is the `always` call's
     load_the_rules.py --self-test  assert each table is read out of the surface, that
@@ -165,11 +166,14 @@ def _surface_text() -> str:
 # rule over and which coda it arrives under:
 #
 #   ALWAYS  live from the moment the session opens; one coda, `live`
+#   STATED  live like ALWAYS, in a registration of its own, since one call carrying both
+#           would pass what the harness delivers whole
 #   TREE    live only while the session stands in its own tree; `live` names the
 #           tree it is standing in, `pending` says what would make it live
 ALWAYS = "always"
+STATED = "stated"
 TREE = "tree"
-SCOPES = (ALWAYS, TREE)
+SCOPES = (ALWAYS, STATED, TREE)
 SCOPE_FLAG = "--scope"
 
 # The longest context of one hook the harness puts into the window whole. Measured on
@@ -278,6 +282,21 @@ RULES: list[dict[str, str]] = [
         "live": (
             "It holds for every read of the session, whichever role is running and where none "
             "is. A role's own file names the calls its steps issue together."
+        ),
+    },
+    {
+        "anchor": "a-preference-the-person-states-up-front-and-where-it-goes",
+        "citation": "schema § 59 → A preference the person states up front, and where it goes",
+        "scope": STATED,
+        "lead": (
+            "Where a preference the person states on how things are built is kept, whichever "
+            "role is running and where none is ({citation}). It is procedure, and it holds "
+            "because you have read it."
+        ),
+        "live": (
+            "Before writing one, read that subsection: `{surface_command}` with the citation "
+            "`schema/65-s59-the-practices-a-projects-software-is.md"
+            "#a-preference-the-person-states-up-front-and-where-it-goes`."
         ),
     },
     {
@@ -1395,4 +1414,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

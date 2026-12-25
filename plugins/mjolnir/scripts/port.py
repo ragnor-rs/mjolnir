@@ -7517,5 +7517,6 @@ if __name__ == "__main__":
     # classes are one there -- which is why the dispatch is the fix rather than a
     # wider `except`.
     import port as _itself
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
 
-    sys.exit(_itself.main(sys.argv[1:]))
+    sys.exit(run_log.run(__file__, lambda: _itself.main(sys.argv[1:])))

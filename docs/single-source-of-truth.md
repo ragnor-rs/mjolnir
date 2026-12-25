@@ -1356,9 +1356,9 @@ covers the budget **plus** what one tree is allowed to cost.
 
 ## The rules loaded rather than checked
 
-`plugins/mjolnir/scripts/load_the_rules.py`, on two `SessionStart` hooks, one for the rules live
-everywhere and one for the tree rule, and on a `PostToolUse` hook matched on the tool that enters a
-tree. It reads a table out of the
+`plugins/mjolnir/scripts/load_the_rules.py`, on three `SessionStart` hooks, one for the rules on how
+a session replies and reads, one for where a stated preference is kept and one for the tree rule,
+and on a `PostToolUse` hook matched on the tool that enters a tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -1370,6 +1370,8 @@ how a citation of the surface is read,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
 how independent reads are issued,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request),
+where a preference the person states is kept,
+[schema § 59](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
@@ -1403,7 +1405,7 @@ register table and none of the rules after it, while the self-test, asserting wh
 prints, was green. So the opening event registers the script once per scope, and the run asserts
 that each registered call is under the limit with a long tree path in it, that each prints its own
 scope's rules from the command line on, that the scopes together carry each rule once, and that a
-carrier missing either registration is red. The limit asserts delivery and is no size budget: a
+carrier missing any registration is red. The limit asserts delivery and is no size budget: a
 scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
@@ -1840,10 +1842,10 @@ What it does not hold:
 states. `tools/check_artifacts.py` holds it, as the `Artifacts table` run:
 
 - a script under the plugin that names a store's resolver, imports one under another name, calls
-  another carrier's path for an item, spells a path into a store, or asks git for the shared
-  directory and names the toolkit's folder, is named in one of the document's two tables;
-- a directory such a script names in a `SUBDIR` constant stands in the `Where` column, so a second
-  kind of file from a script already listed is seen too;
+  another carrier's path for an item, spells a path into a store, or names the toolkit's folder and
+  a store's folder apart, is named in one of the document's two tables;
+- a directory such a script names in a `SUBDIR` or `KIND` constant stands in the `Where` column, so
+  a second kind of file from a script already listed is seen too;
 - a row states its writer, its place and its time, and a reader or a decision opening on `Dropped`,
   `Made smaller` or `Kept`;
 - a script the tables name exists, and a document with no table to read is red.
@@ -1856,7 +1858,7 @@ Each has a planted violation beside a green plant, and the tree is held after th
   in it says that the path is one.
 - **A path another carrier hands out through a function the check does not list**, or one put
   together from parts no string spells. The functions it knows are the ones written in it.
-- **A directory named in no `SUBDIR` constant.** Its script is held to the table and its place is
+- **A directory named in no such constant.** Its script is held to the table and its place is
   not.
 - **A comment on the host or a section of a pull request.** Those rows are kept by hand.
 - **Whether a reader the table names does read.** The row is a claim, checked when it is reviewed.
@@ -4634,6 +4636,39 @@ reported as one red where the truth is one red and a dozen unrun.
 - **Whether a person actually judged anything.** The record carries a standing and says whose the
   move is. The status itself is `orderer`'s, and no run here can establish that somebody looked —
   the same limit the merge guard's own record carries one role over.
+
+## What a run did, read from its log
+
+`plugins/mjolnir/scripts/run_log.py --self-test`, mirrored by the `Run log` run that
+[`.claude/mjolnir.yaml`](../.claude/mjolnir.yaml) states and
+[`.github/workflows/run-log.yml`](../.github/workflows/run-log.yml) defines. The rule it serves is
+in
+[`schema.md § 11 → The store, and when an in-tree store is safe`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
+The suite is `_run_log_suite.py` beside it. It plants hooks, scripts and repositories of its own and
+runs them as the harness does. It holds:
+
+- a failure, a refusal, a slow step and a killed call to being found in the timeline;
+- two sessions on one item to one timeline, and two items at once to two;
+- a marker planted in a prompt, a command, its output, a path and an error to being in no byte of
+  the store and no printed line;
+- a call's output, error stream and exit to what they are with no log, where the log is unwritable
+  or damaged, and to the same answer within the stated wait where it is locked;
+- each record or file lost to being named;
+- every shipped script, each harness event the log is taken from and every shipped agent to leaving
+  a record. A script that does not end in `run_log.run` reddens it, and so does an agent whose
+  stated name is not its file's.
+
+### What this check deliberately does not hold
+
+- **Whether a refusal was right.** The log says which rule refused, and never whether it should
+  have.
+- **A call that ends while its imports load.** The wrapper runs after them, so a script that cannot
+  load its configuration reader leaves nothing.
+- **A call with no session**, a person's own shell among them, and a call in another clone or on
+  another machine.
+- **A permission prompt's wait.** It is inside no call the log sees, so it reads as a silence.
+- **Where a skill ends.** The harness states no such event, so the timeline infers it and says so.
+- **What the harness really sends.** The payloads are planted in the form its hook reference gives.
 
 ## What a project's sessions spent, read as numbers
 
