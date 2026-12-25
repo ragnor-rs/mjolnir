@@ -1478,4 +1478,6 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

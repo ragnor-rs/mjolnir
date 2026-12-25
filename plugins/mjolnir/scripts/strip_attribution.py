@@ -765,14 +765,21 @@ def _refuses_without_sentinel() -> bool:
         __file__ = original
 
 
-if __name__ == "__main__":
+def _entry() -> int:
+    """The answer this call gives, by the flag it carries."""
     if "--self-test" in sys.argv[1:]:
-        sys.exit(self_test())
+        return self_test()
     # ⛔ Dispatched here and not inside `main`, which is the half the install step
     # vendors: a flag for the render in that parser would ship an adopting
     # repository a hook that can be asked to print itself, and the one thing the
     # hook is given is a message file.
     if "--render" in sys.argv[1:]:
         print(render(), end="")
-        sys.exit(0)
-    sys.exit(main())
+        return 0
+    return main()
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, _entry))
