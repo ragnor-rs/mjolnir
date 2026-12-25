@@ -118,9 +118,10 @@ ATTEMPTS_PATH = "orchestration.attempts"
 LEG_WORK: dict[str, str] = {
     "implement": (
         "Carry the implementing leg: the item's own acceptance condition worked into the tree, "
-        "its design stage (the research, the practice note and the implementation plan, kept on "
-        "every item) and the test each criterion is read by where the role runs it, to that "
-        "role's hand-over. On a return, start from what the goal reading below names "
+        "its design stage (the research, the practice note, the implementation plan and the test "
+        "plan, kept on every item), the scenarios the test plan names, written and recorded "
+        "before any other edit, and the test each criterion is read by where the role runs it, "
+        "to that role's hand-over. On a return, start from what the goal reading below names "
         "open."),
     "gate": (
         "Carry the first finishing pass only: the commit, the push, the change opened (or the "
@@ -131,8 +132,9 @@ LEG_WORK: dict[str, str] = {
         "answers it records about itself, written on the change. Its delegated critic is "
         "dispatched for it, so ask for it below. Stop before the second finishing pass."),
     "tests": (
-        "Carry the implementing leg up to its tests and not past them: its design stage, and "
-        "every criterion of the item's ledger classified, and left with a confirmed test, "
+        "Carry the implementing leg up to its tests and not past them: its design stage, the "
+        "scenarios its test plan names, written and recorded, and every criterion of the item's "
+        "ledger classified, and left with a confirmed test, "
         "with the check the repository already runs, or stood uncovered with its reason "
         "(schema § 44). Write no implementation: {count} "
         "attempts are cut from this tree after you hand over, each carrying the implementation, "
@@ -779,13 +781,13 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
         row("qa_bundle", "not_due", "no ledger, so 8b takes no readings",
             "the reviewing role's 8b")
 
-    # ⛔ Due on every item, workers or none: § 47 keeps the three documents either way.
+    # ⛔ Due on every item, workers or none: § 47 keeps the four documents either way.
     code, said = run([os.path.join(HERE, "research.py"), "--skills-root",
                       resolved.skills_root, "read", "--item", item, "--root", root], root)
     # Exit 1 is a document missing; anything else is a reader that could not answer.
     row("research", "present" if code == 0 else ("absent" if code == 1 else "unread"),
-        "the plan, the research and the implementation plan, over this tree" if code == 0
-        else said.strip()[-300:], "the implementing leg on a return or a resumed window, "
+        "the plan, the research, the implementation plan and the test plan, over this tree"
+        if code == 0 else said.strip()[-300:], "the implementing leg on a return or a resumed window, "
         "the approach ask, the reviewing role")
 
     due = [r for r in rows if reader.as_block(r).get("state") != "not_due"]

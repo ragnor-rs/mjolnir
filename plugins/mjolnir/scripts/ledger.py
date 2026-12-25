@@ -1631,6 +1631,8 @@ def main(argv: list[str]) -> int:
     item, root = _arg(args, "item") or "", os.path.abspath(_arg(args, "root") or ".")
     timeout: object = getattr(args, "timeout", None)
     limit = timeout if isinstance(timeout, float) else None
+    import test_plan  # noqa: PLC0415 -- it imports this module where it reads the store
+
     try:
         resolved = reader.load(_arg(args, "skills_root") or ".")
         path = path_for(resolved, root, item)
@@ -1648,8 +1650,20 @@ def main(argv: list[str]) -> int:
         if chosen == "path":
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
+        # The item's test plan, where one is kept: the ledger is opened and classified from it, so
+        # the two never state a criterion two ways (§ 47 → The test plan).
+        planned = test_plan.kept(resolved, root, item) \
+            if chosen in ("init", "classify", "uncover", "read") else None
         if chosen == "init":
-            _print({"path": path, **init(path, item, _args(args, "criterion"))})
+            texts = _args(args, "criterion")
+            if planned is not None:
+                stated_as: list[reader.Value] = [{"id": f"c{index}", "text": text}
+                                                 for index, text in enumerate(texts, 1)]
+                apart = test_plan.differs(planned, {"criteria": stated_as})
+                if apart:
+                    raise LedgerError(f"the test plan states other criteria: {'; '.join(apart)} "
+                                      f"({CITATION}; § 47).")
+            _print({"path": path, **init(path, item, texts)})
             return 0
         if chosen == "brief":
             interface = _arg(args, "interface") or ""
@@ -1664,10 +1678,15 @@ def main(argv: list[str]) -> int:
             _print(hand_out(path, item, ident, stated, root, _args(args, "path"), previous))
             return 0
         if chosen == "classify":
+            test_plan.hold_entry(planned, ident, {
+                "id": ident, "state": STATED, "form": _arg(args, "form"),
+                "check": {"command": _arg(args, "command"), "source": _arg(args, "source")},
+                "reason": _arg(args, "reason")})
             _print(classify(path, item, ident, _arg(args, "form") or "", _arg(args, "command"),
                             _arg(args, "source"), _arg(args, "reason")))
             return 0
         if chosen == "uncover":
+            test_plan.hold_entry(planned, ident, {"id": ident, "state": UNCOVERED})
             _print(uncover(path, item, ident, _arg(args, "reason") or ""))
             return 0
         if chosen == "iterate":
@@ -1695,16 +1714,21 @@ def main(argv: list[str]) -> int:
             graded = grade(load(path, item), root, config, limit)
             _print(graded)
             return 0 if graded["held"] == graded["of"] else 1
-        answer = read(load(path, item), binding(root, config))
+        held = load(path, item)
+        answer = read(held, binding(root, config))
+        if planned is not None:
+            disagrees = test_plan.ledger_disagreements(planned, held)
+            answer["disagrees"] = [*disagrees]
+            answer["holds"] = answer["holds"] is True and not disagrees
         _print(answer)
         return 0 if answer["holds"] else 1
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (Unreadable, critic.Unreadable, imported.Unreadable) as error:
+    except (Unreadable, critic.Unreadable, imported.Unreadable, test_plan.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (LedgerError, imported.LedgerError) as error:
+    except (LedgerError, imported.LedgerError, test_plan.PlanError) as error:
         _print({"holds": False, "refused": str(error)})
         return 1
 
@@ -2414,6 +2438,74 @@ def self_test() -> int:
                    _quiet_main([*common, "read", *at]) == 2)
         check_that("`read` with no ledger kept exits 2",
                    _quiet_main([*common, "read", "--item", "10", "--root", root]) == 2)
+
+        print("\nThe ledger beside the item's test plan (§ 47):")
+        import test_plan  # noqa: PLC0415 -- it imports this module where it reads the store
+
+        planned_for: reader.Block = {"format": 1, "item": "20", "criteria": [
+            {"id": "c1", "text": "one", "units": [{"checks": "the parse"}]},
+            {"id": "c2", "text": "two", "checks": [{"command": "make lint", "source": "ci.yml"}]},
+            {"id": "c3", "text": "three", "readings": [{"who": "The owner", "at": "the page"}]},
+            {"id": "c4", "text": "four", "reason": "nothing can show it"}]}
+        plan_file = os.path.join(record_store(resolved, root), test_plan.SUBDIR,
+                                 repository_key(root), "20", test_plan.TESTS)
+        os.makedirs(os.path.dirname(plan_file), exist_ok=True)
+
+        def keep_plan(document: reader.Block) -> None:
+            with open(plan_file, "w", encoding="utf-8") as handle:
+                json.dump(document, handle)
+
+        keep_plan(planned_for)
+        beside = ["--item", "20", "--root", root]
+
+        def opened(*texts: str) -> int:
+            return _quiet_main([*common, "init", *beside,
+                                *(part for text in texts for part in ("--criterion", text))])
+
+        def classed(ident: str, form: str, *more: str) -> int:
+            return _quiet_main([*common, "classify", *beside, "--criterion", ident, "--form", form,
+                                *more])
+
+        def stood(ident: str) -> int:
+            return _quiet_main([*common, "uncover", *beside, "--criterion", ident, "--reason",
+                                "no form fits"])
+
+        def apart() -> list[str]:
+            return test_plan.ledger_disagreements(planned_for,
+                                                  load(path_for(resolved, root, "20"), "20"))
+
+        check_that("⛔ `init` over criteria the test plan states otherwise is refused",
+                   opened("one", "two", "another", "four") == 1
+                   and opened("one", "two", "three") == 1)
+        check_that("and over the plan's own criteria it opens the ledger",
+                   opened("one", "two", "three", "four") == 0)
+        check_that("⛔ a form other than the test plan's is refused",
+                   classed("c1", "check", "--command", "make lint", "--source", "ci.yml") == 1)
+        check_that("⛔ a check the test plan does not name is refused",
+                   classed("c2", "check", "--command", "make other", "--source", "ci.yml") == 1)
+        check_that("⛔ a reading naming another person than the test plan is refused",
+                   classed("c3", "reading", "--reason", "a tester reads the page") == 1)
+        check_that("⛔ `uncover` of a criterion the test plan shows by a test is refused",
+                   stood("c1") == 1)
+        check_that("each criterion classified as the test plan reads it is taken",
+                   classed("c1", "test") == 0 and classed("c4", "test") == 0 and stood("c4") == 0
+                   and classed("c2", "check", "--command", "make lint", "--source", "ci.yml") == 0
+                   and classed("c3", "reading", "--reason", "The owner reads the page") == 0
+                   and apart() == [], repr(apart()))
+        reader.as_blocks(planned_for.get("criteria"))[1].update(
+            {"checks": [{"command": "make types", "source": "ci.yml"}]})
+        keep_plan(planned_for)
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            exited = main([*common, "read", *beside])
+        said: object = json.loads(printed.getvalue())
+        disagrees = reader.as_texts(reader.as_block(reader.as_value(said)).get("disagrees"))
+        check_that("⛔ a test plan changed after classification is named by `read`, which exits 1",
+                   exited == 1 and len(disagrees) == 1 and "make lint" in disagrees[0],
+                   repr(disagrees))
+        os.remove(plan_file)
+        check_that("with no test plan kept, a form is compared with nothing",
+                   classed("c1", "check", "--command", "make lint", "--source", "ci.yml") == 0)
 
         print("\nWhere the ledger is kept:")
         records = os.path.join(common_dir(root), RECORDS)

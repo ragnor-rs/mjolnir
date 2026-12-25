@@ -11,7 +11,7 @@ compressed findings instead, at a cost in tokens that only a large item repays
 
 This is no facet and no further leg of [§ The loop](03-the-loop.md#the-loop): no `carriers` entry answers for it.
 The implementing role reads it, in its own step 3, on **every item**: whether workers do it or the
-role does it in its own window, the same three documents are kept, and the work starts from them.
+role does it in its own window, the same four documents are kept, and the work starts from them.
 The starting role does none of it. Its reads before the claim are admission — whether the item can
 be taken, contradicts the specification, or is already built — and research done before a claim is
 done twice by two sessions racing for one item, and lost by the one whose claim is refused. The
@@ -27,7 +27,7 @@ Whether workers run is a project's setting, `orchestration.research`:
 
 | value | what happens |
 |---|---|
-| `none`, the default | the research runs in the implementing role's own window, and its three documents are kept as they are where workers run |
+| `none`, the default | the research runs in the implementing role's own window, and its four documents are kept as they are where workers run |
 | `auto` | workers run where the item's estimate ([§ 4.3](07-s4-work-item-facets.md#43-estimate)) stands in the upper half of the project's ladder, with one code reader per rung above the half and no more than three. An item with no estimate that is a number, and a project carrying no ladder, run no worker |
 | `always` | workers run for every item: the code readers `auto` would run, and one where the item carries no estimate |
 
@@ -143,7 +143,7 @@ before acting on any of it.
 
 ### The plan, then the research, then the implementation plan
 
-Three documents are kept per item, in § 11's record store, resolved through
+Four documents are kept per item, in § 11's record store, resolved through
 `ledger.record_store`, under `research/` and the repository name § 44's ledger uses. Each one is
 outside every work tree and inside the clone, so neither the teardown that removes a tree nor a
 reboot removes it.
@@ -153,9 +153,11 @@ reboot removes it.
 | the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom. In the role's own window it is `mode: none` with no worker, and binds the documents to the tree the research reads | it does not hold to the format, runs a slice twice, runs more code readers than the cap, names no worker where workers run, or names one where none does |
 | the research | after every worker has answered: what each found, and what each could not establish. In the role's own window, what the role read and what it could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
 | the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none |
+| the test plan | last, from the item's criteria and never from code: what shows each criterion works, by [the subsection below](#the-test-plan-and-the-scenarios-written-before-the-first-edit) | no implementation plan or no condition is kept, or a criterion is answered in none of the ways that subsection states |
 
-Keeping a new plan starts a new pass and removes the research and implementation plan of the
-last one, since they answered another plan. It never removes the rejected-set record
+Keeping a new plan starts a new pass and removes the research, the implementation plan and the test
+plan of the last one, since they answered another plan. It never removes the item's kept condition
+or the record of its scenarios, nor the rejected-set record
 [below](#a-deeper-round-after-every-proposal-is-rejected), which the new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
@@ -169,21 +171,21 @@ design stage, in this order:
 |---|---|---|---|
 | 1 | [§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s built check | where `built_check.points` names `implement` | the planner |
 | 2 | the research: the code, the tracker, the specification copy, and [§ 59](65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s practices with its lookup, the note kept | every item | the planner, dispatching the workers where `decide` runs them |
-| 3 | the implementation plan, kept | every item | the planner |
+| 3 | the implementation plan, then the test plan, each kept | every item | the planner |
 | 4 | [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s go, on the kept plan | where `approach_ask.asked` is `before_first_edit` | the session |
 
 The plan every later leg is built and reviewed against is composed at the planner's level
 ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#the-keys-a-level-is-stated-with)), not at
-whatever level the session is on: the implementing role dispatches `mjolnir:planner` for steps 1
-to 3 on every item, as a fresh agent whose brief carries the condition, what each `decide`
-answered, whether the person asked for a web reader, and every answer the person already gave. A
-dispatched agent holds no question tool, so ⛔ **the session keeps every question**: the planner
-returns each one with its options, keeping the plan and the research but no implementation plan;
+whatever level the session is on: the implementing role dispatches `mjolnir:planner` for steps 1 to
+3 on every item, as a fresh agent whose brief carries the condition, what each `decide` answered,
+whether the person asked for a web reader, and every answer the person already gave. A dispatched
+agent holds no question tool, so ⛔ **the session keeps every question**: the planner returns each
+one with its options, keeping the plan and the research but no implementation plan and no test plan;
 the session puts it to the person and dispatches a fresh planner whose brief carries the answer,
-which writes the implementation plan. The session also keeps the go of step 4, the project's
-practice record, and every write to the tracker or the host, and it makes no edit before it has
-read the implementation plan the planner kept. Where the harness does not make the dispatch, the
-session runs the three steps in its own window and its reply names what refused it.
+which writes both. The session also keeps the go of step 4, the project's practice record, and every
+write to the tracker or the host, and it makes no edit before it has read the implementation plan
+and the test plan the planner kept. Where the harness does not make the dispatch, the session runs
+the three steps in its own window and its reply names what refused it.
 
 Each step is held where a carrier can hold it. A built check at `implement` is refused once the
 research is kept; the implementation plan is refused before the practice note and where it cites
@@ -193,6 +195,73 @@ plan is built on its answer. The approach go is the one ask after it, since its 
 plan.
 
 The order adds no question: each step asks only what its own section already asks.
+
+### The test plan, and the scenarios written before the first edit
+
+**The item's test plan says, for each acceptance criterion, what will show it works.** It is written
+from the criteria before any code is, so what gets tested is not decided by the session while it
+writes the implementation. ⛔ The first edit waits for it as it waits for the implementation plan,
+whether or not the item keeps a ledger: `research.py read` does not hold without it. *The test plan*
+on this surface is this document. The list a pull request's body carries is *the change's own plan*
+([§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)), which reports what was run and
+plans nothing.
+
+**The session keeps the condition first.** `research.py condition` keeps the item's criteria, one
+each and worded as the item words them, before the planner is dispatched, so a criterion the plan
+leaves out can be named. The planner may not write it. An item stating no acceptance condition is
+kept as `outcome`, with its outcome as the one criterion, and the reply says the plan was made
+against it.
+
+Each criterion has an entry, and the entry names one or more of these:
+
+| line | what it says |
+|---|---|
+| a scenario, the default for behaviour that can be observed | what a user does, what should happen, and the file it is written in |
+| a unit test | what it checks, in words, and why the logic is [critical](03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable) |
+| a check the repository already runs | its command, and where the repository runs it |
+| a person's reading | who looks, and at what |
+| a reason | why nothing can show it |
+
+⛔ **A plan is refused, naming the criterion**, where a criterion has no line, a reason or any other
+field is blank, or its text is not the item's. Where the project has an end-to-end suite, a
+criterion planned with no scenario also says why, and a unit test says what makes its logic
+critical. A suite exists where
+[§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded)'s register is carried or
+a
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
+tier is `end_to_end`.
+
+⛔ **The scenarios are written and recorded before the implementation's first edit.** After the go of
+step 4 where there is one, the implementing role writes every planned scenario and runs `research.py
+scenarios`, which records each file by content. The record is refused while the tree holds any other
+change, committed or not, naming those files. The suite's own files, the register and what the plan
+lists under `support` as the suite's fixtures and helpers are not such a change. Nothing overrides
+the refusal: where the code came first the scenarios stay unrecorded, and the reply and the review
+say so. `read` says whether they are recorded, and whether one changed since. They are not run at
+this point, and unit tests are written in any order. ⚠️ The order rests on the person's decision of
+2026-12-24 and on no measurement: the published work found no effect from the order alone ([the
+reading](../../../../docs/test-first-for-a-model-writer.md#the-result-stated-as-three-answers)).
+What it gives is a scenario that exists before there is code to fit it to.
+
+**A project with no end-to-end suite is asked for no scenario, no reason beside a unit test and no
+order.** Its plan says so once, under `no_suite`, with the reason its configuration already states,
+and its criteria are planned as unit tests, checks, readings or reasons.
+
+**Where a ledger is due, it is opened from this plan.** The contract critic
+([§ 45](48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)) reads the criteria first, and
+`condition` is refused without its findings or with one that counts. The form each criterion is
+classified in
+([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in)) and the tests
+it is tied to
+([§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#what-a-criterion-names-and-what-refuses-it))
+are then the plan's: `ledger.py` and `ties.py` refuse a write that disagrees, naming the criterion,
+and `ledger.py read` does not hold until the two agree. To change one, the plan is changed first and
+kept again.
+
+An item designed before it had a test plan keeps its documents: `read` names what is missing, the
+session keeps the condition, and a planner writes the test plan alone. An item [routed to the
+person](10-s7-carrier.md#an-item-routed-to-the-person) goes through no design stage, so no test plan
+is owed for it, none is kept, and the reply says so.
 
 ### A deeper round, after every proposal is rejected
 
@@ -245,29 +314,32 @@ on 2026-12-19 that rejecting the whole set forces a deeper search and new option
 ### The implementing leg starts from the documents
 
 The workers' transcripts never enter the implementing role's window: what reaches it is the
-research and the implementation plan. The work starts from those two documents as `research.py
-read` names them, workers or none, and a pass resumed in a new window, after a compaction or on a
-return starts from the same two rather than running the design stage again. The tree moving forward
-from the commit the plan was kept at is the work itself, and `read` reports it without refusing the
-documents; a head that does not descend from that commit — the branch cut again — reads them
-`stale`, and the stage runs again. A step the work shows is wrong is changed in the kept
-implementation plan, and under attempts ([§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the plan
+research, the implementation plan and the test plan. The work starts from those three documents as
+`research.py read` names them, workers or none, and a pass resumed in a new window, after a
+compaction or on a return starts from the same three rather than running the design stage again. The
+tree moving forward from the commit the plan was kept at is the work itself, and `read` reports it
+without refusing the documents; a head that does not descend from that commit — the branch cut again
+— reads them `stale`, and the stage runs again. A step the work shows is wrong is changed in the
+kept implementation plan, and under attempts
+([§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the plan
 is the claim tree's and is not kept again from an attempt's tree. The reviewing role reads the
-change against the implementation plan and § 59's note. Running the implementing leg itself in a
-separate process is not this section's.
+change against the implementation plan, the test plan and § 59's note. Running the implementing leg
+itself in a separate process is not this section's.
 
 ### What the research carrier holds, and what it never decides
 
 `research.py` holds the setting's reading, the guard, the tool lists, the brief's shape, and the
 documents' order and binding, workers or none. `decide` says whether workers run and which, and
-exits 3 where none does, the documents then written in the role's own window. `guard` is the
-hook. `agent` holds the shipped definitions. `form` prints the brief, findings and document
-formats. `draft` keeps a planner's text under the item's directory and prints its path. `write`
-keeps one document, holds an implementation plan's steps to their form, and holds it to § 59's
-note where that step runs. `read` reports which are kept and what moved since the plan, and exits
-zero only where all three are and the tree's head descends from the commit the plan was kept at:
-documents over a head that does not are reported stale, and the research is run again. `reject`,
-`outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper round, and
-`decide --deeper` lists that round's workers.
-What a worker found, and whether the implementation plan answers the item, are the implementing
-role's reading. The carrier holds neither.
+exits 3 where none does, the documents then written in the role's own window. `guard` is the hook.
+`agent` holds the shipped definitions. `form` prints the brief, findings and document formats.
+`draft` keeps a planner's text under the item's directory and prints its path. `write` keeps one
+document, holds an implementation plan's steps to their form and to § 59's note where that step
+runs, and holds a test plan to the kept condition. `condition` keeps the item's criteria, and
+`scenarios` records the planned scenarios. `read` reports what is kept, what is missing and what
+moved since the plan, and exits zero only where the condition and all four documents are kept, the
+test plan states the condition's criteria, and the tree's head descends from the commit the plan was
+kept at: documents over a head that does not are reported stale, and the research is run again.
+`reject`, `outcome`, `answer` and `rejected` keep and read the rejected-set record of a deeper
+round, and `decide --deeper` lists that round's workers. What a worker found, whether the
+implementation plan answers the item, and whether a planned test would show its criterion, are the
+implementing role's reading. The carrier holds none of them.

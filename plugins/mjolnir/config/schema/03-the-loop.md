@@ -897,6 +897,13 @@ wiring is bloat: it slows the suite, it is rewritten every time the wiring moves
 reader to distrust a red. What a project's cases cover is the **intended extent** rather than a
 menu with gaps to fill in, so a decision nobody made is not a case somebody owes.
 
+**Where the project has an end-to-end suite, a unit test is for critical logic only.** Critical
+logic is a decision the paragraph above already admits, where getting it wrong loses or exposes
+data, moves money, changes who may do what, or cannot be undone. Everything else that can be
+observed is shown by a scenario, and [the item's test
+plan](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)
+says which. A project with no such suite has no such limit.
+
 **Fakes over mocks, and the seam a fake stands at is named rather than assumed.** A mock asserts
 the call its author expected, so it reddens when the call moves and stays green when the behaviour
 does; a fake answers as the thing it replaces and fails on the second. A default nothing can be
@@ -936,6 +943,11 @@ writer, while isolating what the test was conditioned on moves a great deal
 This and *proved to bite* above are two rules — that one plants a violation against a test that
 already exists and confirms the red, this one says where the test's content came from, and either
 can hold with the other broken.
+
+That paragraph speaks of unit tests. The one exception is an end-to-end scenario, which is [written
+and recorded before the implementation's first
+edit](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit),
+by the person's decision rather than by anything the reading above supports.
 
 What this does not reach: a red whose cause is a stub or an absent import rather than an absent
 behaviour is the rule above's, and where a project states a floor it is also

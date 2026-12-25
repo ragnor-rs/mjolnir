@@ -161,12 +161,30 @@ read first:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" read --item <the item> --root <work-root>
 ```
 
-⛔ Read [`references/kept-design.md`](references/kept-design.md) when `read` exits 0 or names the
-documents `stale`.
+⛔ Read [`references/kept-design.md`](references/kept-design.md) when `read` exits 0, names the
+documents `stale`, or names an implementation plan that is kept.
 
-**Steps 1 to 3 — the built check, the research with its practices, and the implementation plan
-— run in `mjolnir:planner`, dispatched on every item**, so the plan every later leg is built and
-reviewed against is composed at the planner's level and not at whatever level this session is on
+**The condition is kept next, before the planner is dispatched**, so a criterion the test plan
+leaves out can be named ([§ 47 → The test
+plan](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)).
+Each bullet of the condition is one `--criterion`, in the item's order and worded as the item words
+it. An item stating no acceptance condition is kept as `outcome`, its outcome the one criterion, and
+the reply says the test plan was made against it:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" condition --item <the item> \
+  --condition acceptance|outcome --criterion "<a bullet>" [--criterion "<the next>"]… \
+  [--contract <the contract critic's findings>] --root <work-root>
+```
+
+⛔ Where `contract.scope` reads `item` or `grouping` and no ledger is kept, read
+[`references/ledger.md`](references/ledger.md) first: the contract critic reads the criteria before
+they are kept, and `condition` is refused without its findings.
+
+**Steps 1 to 3 — the built check, the research with its practices, and the implementation plan with
+the test plan — run in `mjolnir:planner`, dispatched on every item**, so the plan every later leg is
+built and reviewed against is composed at the planner's level and not at whatever level this session
+is on
 ([§ 47](../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order),
 [§ 57](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
 What the planner runs is [`references/design-steps.md`](references/design-steps.md), and this
@@ -178,14 +196,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent planner --mod
 ```
 
 The planner is a fresh agent and sees none of the conversation, so ⛔ **its brief carries**: the
-item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion
-step surfaced, the specification report's first line, `<work-root>` as the tree it works from,
-the absolute plugin root, the scripts directory `research.py decide` printed — the loaded
-plugin's `${CLAUDE_PLUGIN_ROOT}/scripts`, never the item tree's copy
-([§ 47](../../config/schema/50-s47-an-items-research-and-the-read-only.md#what-a-brief-carries)) —
-and the skills root, whether the person asked for a web
-reader on the invocation or chose a design question's rejection option, and every answer the
-person has already given about the item's content.
+item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion step
+surfaced, the specification report's first line, `<work-root>` as the tree it works from, the
+absolute plugin root, the scripts directory `research.py decide` printed — the loaded plugin's
+`${CLAUDE_PLUGIN_ROOT}/scripts`, never the item tree's copy
+([§ 47](../../config/schema/50-s47-an-items-research-and-the-read-only.md#what-a-brief-carries)) — and
+the skills root, that the condition is kept and the test plan answers it, whether the person asked
+for a web reader on the invocation or chose a design question's rejection option, every answer the
+person has already given about the item's content, and the arguments `levels.py dispatch` prints for
+`researcher` and for `web-reader`, which the planner dispatches and whose level it cannot read.
 
 What comes back is the `kept:` report the hand-back hook wrote
 ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
@@ -196,8 +215,8 @@ Put it through the ingestion step, then:
   all
   ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
   Then dispatch a fresh planner whose brief carries the answer,
-  and read its report the same way. The planner keeps no implementation plan while a question is
-  open, so the plan kept afterwards is one written with the answer;
+  and read its report the same way. The planner keeps neither the implementation plan nor the test
+  plan while a question is open, so what is kept afterwards is written with the answer;
 - **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
   name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;
@@ -205,10 +224,10 @@ Put it through the ingestion step, then:
   it was read at, by [`references/practices.md`](references/practices.md);
 - **`unestablished`** ⇒ named in the reply.
 
-Then `research.py read --item <the item> --root <work-root>` exits 0, and ⛔ **this session reads
-the kept implementation plan whole before its first edit.** A `read` that does not hold after the
-planner returned, or a report naming none of the documents, is a stop naming what is missing,
-never a plan this session writes in its place.
+Then `research.py read --item <the item> --root <work-root>` exits 0, and ⛔ **this session reads the
+kept implementation plan and test plan whole before its first edit.** A `read` that does not hold
+after the planner returned, or a report naming none of the documents, is a stop naming what is
+missing, never a plan this session writes in its place.
 
 **Where the harness does not make the dispatch** — no agent tool here, or a level it refuses — this
 session reads [`references/design-steps.md`](references/design-steps.md) and runs the three steps
@@ -227,6 +246,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
 - **It exits 3** ⇒ the project asks nothing, and the reply mentions no ask.
 - ⛔ Read [`references/approach.md`](references/approach.md) when it exits 0: the ask, the
   record bound to the plan it answered, and the read that alone lets this role write.
+
+⛔ Read [`references/scenarios.md`](references/scenarios.md) when `research.py read` reports the
+scenarios `unrecorded`: the planned end-to-end scenarios are written and recorded there, before any
+other edit.
 
 ⛔ Read [`references/correction.md`](references/correction.md) on a return, and wherever the person
 corrects the design in the session.
@@ -270,15 +293,17 @@ instead.
 which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred) makes this
 item's. How a given project's software is written is the project's to state and no part of this
 procedure: what it states, and what was looked up where it states nothing, is step 3's note. The
-work starts from the kept research and implementation plan, which `research.py read` names,
-workers or none, and never from a worker's transcript. A step the work shows is wrong is changed
-in the kept implementation plan, which is kept again, so the plan the reviewing role reads is the
-one the change follows. Where the project asks for the go on the approach, a changed plan is put
-to the person again by step 4 before the edit it changes, since an approval is bound to the plan
-it answered. ⛔ In an
-attempt's tree ([§ 50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the kept
-plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt departs
-from is named in what the attempt returns.
+work starts from the kept research, implementation plan and test plan, which `research.py read`
+names, workers or none, and never from a worker's transcript. A step the work shows is wrong is
+changed in the kept implementation plan, which is kept again, so the plan the reviewing role reads
+is the one the change follows. ⛔ The tests are the ones the test plan names. One it gets wrong is
+changed in the test plan, kept again the same way, and named in the reply, never dropped from the
+change alone. Where the project asks for the go on the approach, a changed plan is put to the person
+again by step 4 before the edit it changes, since an approval is bound to the plan it answered. ⛔ In
+an attempt's tree
+([§ 50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them))
+the kept plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt
+departs from is named in what the attempt returns.
 
 **The item's ledger.** Whether one is kept is the carrier's answer:
 
@@ -370,11 +395,15 @@ The reply carries:
   step 4 and [`references/test-routes.md`](references/test-routes.md);
 - where a stub, an absent import or a re-aimed test was noticed, and what was run both ways;
 - that no reading of a test was asked of anybody, which step 5 declines;
-- the three documents kept for the item, the planner's dispatch and the level it carried — or
+- the four documents kept for the item, the planner's dispatch and the level it carried — or
   what refused it and that this window ran the three steps — and whether the research was done
   in the planner's window or by workers; where workers ran, what `decide` answered, each worker
   dispatched and its slice and what each could not establish; where none ran because a
   definition was refused, the refusal;
+- the test plan: that it was made against the item's outcome, where the item states no acceptance
+  condition; that the project has no end-to-end suite, said once with the reason it states; whether
+  the scenarios were recorded before the first edit, or written after the code; and each planned
+  test changed since;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
   recorded from a correction, or that the project keeps no record and the rule it would have held;

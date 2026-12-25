@@ -477,9 +477,10 @@ def _load(path: str) -> reader.Block | None:
             loaded: object = json.load(handle)
     except (OSError, ValueError) as error:
         raise Unreadable(f"{path} could not be read: {error}") from error
-    if not isinstance(loaded, dict):
+    value = reader.as_value(loaded)
+    if not isinstance(value, dict):
         raise Unreadable(f"{path} holds no JSON object")
-    return reader.as_block(reader.as_value(loaded))
+    return value
 
 
 def kept(resolved: reader.Config, root: str, item: str) -> reader.Block | None:

@@ -1,8 +1,9 @@
 # Implement: a test written or changed in this pass, step 4
 
-This role imposes no sequence between a test and the code it tests, and reads a sequence as evidence
-of nothing — least of all of what a test was derived from. A pass that wrote the test first reports
-the sequence nowhere, and a pass that wrote it second owes no account of having done so.
+This role imposes no sequence between a unit test and the code it tests, and reads a sequence as
+evidence of nothing — least of all of what a test was derived from. A pass that wrote the test first
+reports the sequence nowhere, and a pass that wrote it second owes no account of having done so. A
+planned end-to-end scenario is the one exception, by [`scenarios.md`](scenarios.md).
 
 **Two routes that
 [`§ What earns a test`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable)

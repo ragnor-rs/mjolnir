@@ -2,7 +2,7 @@
 
 Contents: the critic dispatched beside this role's own read, and the two axes a finding is
 reported on; a reproduction as the score; what travels in the delegation; how the critic's
-findings are counted; the six classes the diff is read for beyond the code's own correctness;
+findings are counted; the classes the diff is read for beyond the code's own correctness;
 a test the diff adds or changes; the containment of a delegated reader; and the head a reader is
 handed.
 
@@ -36,12 +36,12 @@ delegated reviewing carrier starts fresh and inherits nothing from this role's c
 axes, reproduction-is-the-score, the containment and the head-from-the-host are handed over in the
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
 brief carries all of them, together with the use (`diff`), the item's condition, the kept
-implementation plan where `research.py read` names one, the practice note and the files
-`practices.py read` listed where § 59's step ran, and the format that
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
-and the hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its
-digest and counts, and that path is the findings file every command below takes. The role writes
-no copy of its own.
+implementation plan and the kept test plan where `research.py read` names them, the practice note
+and the files `practices.py read` listed where § 59's step ran, and the format that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format, and the
+hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its digest and
+counts, and that path is the findings file every command below takes. The role writes no copy of its
+own.
 
 **What the critic returns is counted by
 [`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)'s rule, and this
@@ -60,7 +60,7 @@ dropped silently. This role may still reproduce such a finding itself, and then 
 finding, carried by this role's probe. A finding read stale is reproduced again at the head before
 anything is said about it.
 
-**Six classes the diff is read for beyond the code's own correctness:**
+**The classes the diff is read for beyond the code's own correctness:**
 
 - **A document the change contradicts and does not update.** Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
@@ -101,6 +101,15 @@ anything is said about it.
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
   change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
   as the design of another tree.
+- **A change that departs from its test plan.** The plan
+  [`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)
+  keeps for the item is read back by the same command, under `tests`, and the change's tests are
+  read against its lines. Each of these is a finding: a planned test the change does not carry; a
+  test that checks something other than its line says; where the project has an end-to-end suite, an
+  added unit test for which the plan gives no reason its logic is critical; and scenarios the read
+  reports `unrecorded` or `changed`, naming the files. A line the plan was kept again to change is
+  read as it stands now. A test plan never kept, on an item designed before it had one or one the
+  person wrote by hand, is said in the reply and grounds no finding.
 - **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard
   holds that no unit of text is lost
   ([`§ 38`](../../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back));
@@ -121,7 +130,8 @@ anything is said about it.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited
-and never carried here. It is not a class of its own: a test that earns nothing, or one whose red
+and never carried here. Whether it is a planned test is the class above. How it is written is not a
+class of its own: a test that earns nothing, or one whose red
 nobody confirmed, is a finding about this change like any of the code's own.
 
 ⛔ **A delegated reviewer reads and returns findings, and is given no way to write at all.** The

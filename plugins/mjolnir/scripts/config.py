@@ -5242,7 +5242,7 @@ class Config:
             out.append(
                 "No body section is required beyond § 6's (`body_sections: []`), "
                 "so no body gate is installed and a body is held to the summary, "
-                "the test plan and the closing reference alone (§ 20)."
+                "the change's own plan and the closing reference alone (§ 20)."
             )
         # § 21, and the stated absence of a list rather than of a carrier, for the
         # reason § 19's is: the guard is installed in every project the install

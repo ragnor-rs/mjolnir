@@ -32,10 +32,10 @@ how it ends are that section's; what is here is who runs which command.
    ```
 
    A refusal is handed back to whoever ran the round, never put to the person as it stands.
-4. **The session** puts the question again: the new options as a design question with its
-   rejection option, or the dead end's question asking for the direction it is missing. The option
-   the person chooses is kept with `research.py answer --item <the item> --option "<the option>"`,
-   and the implementation plan is written from this round's research, as step 3 of
+4. **The session** puts the question again: the new options as a design question with its rejection
+   option, or the dead end's question asking for the direction it is missing. The option the person
+   chooses is kept with `research.py answer --item <the item> --option "<the option>"`, and the
+   implementation plan and the test plan are written from this round's research, as step 3 of
    [`design-steps.md`](design-steps.md) states.
 
 The reply names each round: what was rejected, the workers it ran and the effort, and how it ended.
