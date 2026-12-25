@@ -1,5 +1,8 @@
 # Finish: the merge asked of the person, step 8
 
+- ⛔ **It is put through the harness's question tool, with its options**, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#the-ask-is-put-through-the-question-tool-with-its-options),
+  and never as a question the reply ends on.
 - **After them and not before.** Several of them can turn the merge into a mistake — a dependent
   change the deletion would close, a base that is not the change's own, an item nobody meant to
   close. None of them is irreversible, so a failure among them withdraws the question instead of
@@ -35,6 +38,10 @@
 - **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
   file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
   reviewing role's `plan_run_by` record is not read again by that record.
+- ⛔ **Where [`performance.md`](performance.md) was read, the ask carries the lines of its comment**,
+  each in plain words: every target missed or unread with its figure and its limit, the figure
+  before the change where one was taken, each target not measured, and each line saying what the
+  change loosens. A target that was not measured is never said to be met.
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**

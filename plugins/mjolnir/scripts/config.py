@@ -4835,6 +4835,15 @@ class Config:
                    if declined is not None else
                    f" State it, or decline it with `{WINDOW_DECLINED}`.")
             )
+        if self.get(RADIUS_MODE) is None:
+            reason = self.get(declined_by(RADIUS_MODE))
+            out.append(
+                f"No mode is stated for a change's radius (`{RADIUS_MODE}`), so every change is "
+                "planned and reviewed at the same level (§ 57)."
+                + (f" Declined (`{declined_by(RADIUS_MODE)}`): {' '.join(str(reason).split())}"
+                   if reason is not None else
+                   f" State it, or decline it with `{declined_by(RADIUS_MODE)}`.")
+            )
         if (self.get("context.artifacts.carrier") == "file"
                 and self.get("context.artifacts.max_age_minutes") is None):
             out.append(
@@ -6059,7 +6068,7 @@ CONTEXTUAL = {
 }
 
 
-# § 13 binds five of its six checks to an answerer and leaves `checklist_ticked`
+# § 13 binds every check but one to an answerer and leaves `checklist_ticked`
 # to the project. Spelled out here for the same reason the sentinels above are,
 # and held to the surface by the same loop: which member of a set a rule turns on
 # is the part an alternation cannot state. A check the surface adds without a
@@ -6068,6 +6077,7 @@ BOUND_ANSWERERS = {
     "gate_green": "procedure",
     "local": "procedure",
     "type_check": "procedure",
+    "performance": "procedure",
     "human_verification": "human",
     "merged": "procedure",
 }
@@ -10733,6 +10743,14 @@ TYPE_CHECK_CHECKER = "checker"
 TYPE_CHECK_DONE = "type_check"
 TYPE_CHECK_BASELINE = f"{TYPE_CHECK_KEY}.baseline"
 
+PERFORMANCE_KEY = "performance"
+PERFORMANCE_TARGETS = f"{PERFORMANCE_KEY}.targets"
+PERFORMANCE_DONE = "performance"
+PERFORMANCE_REPORT = "report"
+PERFORMANCE_BLOCK = "block"
+PERFORMANCE_MINUTES = 10
+PERFORMANCE_NONE = "none"
+
 # The directory the installer copies the toolkit's own gate scripts into, in an
 # adopting project (§ What the toolkit installs). Stated here, where the reader
 # needs it, and read by the installer rather than written there a second time.
@@ -11154,6 +11172,185 @@ def _validate_type_check(data: Block) -> None:
         )
 
 
+def _validate_performance(data: Block, facts: Facts) -> None:
+    facet = _get(data, PERFORMANCE_KEY)
+    if facet is not None:
+        if not isinstance(facet, dict):
+            raise ConfigError(PERFORMANCE_KEY, f"is {facet!r}; it is a block (§ 60).")
+        targets = facet.get("targets")
+        if targets != PERFORMANCE_NONE and (not isinstance(targets, list) or not targets):
+            raise ConfigError(
+                PERFORMANCE_TARGETS,
+                f"is {targets!r}; it is a non-empty list of targets, or `{PERFORMANCE_NONE}` for "
+                "a project holding a change to no figure, which may leave the facet out (§ 60).",
+            )
+        seen: dict[str, int] = {}
+        for index, entry in enumerate(as_list(targets)):
+            where = f"{PERFORMANCE_TARGETS}[{index}]"
+            _validate_performance_target(data, facts, where, entry)
+            name = as_text(as_block(entry).get("name"))
+            if name in seen:
+                raise ConfigError(
+                    f"{where}.name",
+                    f"is {name!r}, which {PERFORMANCE_TARGETS}[{seen[name]}] already names (§ 60).",
+                )
+            seen[name] = index
+    if _get(data, "done") is None:
+        return
+    reads = any(
+        entry.get("check") == PERFORMANCE_DONE for entry in as_blocks(_get(data, "done"))
+    )
+    stated = facet is not None and facet.get("targets") != PERFORMANCE_NONE
+    if stated and not reads:
+        raise ConfigError(
+            "done",
+            f"carries no `{PERFORMANCE_DONE}` check while `{PERFORMANCE_TARGETS}` states "
+            f"targets, so nothing would read them. Add `check: {PERFORMANCE_DONE}` with "
+            "`answered_by: procedure` and a `stop` to `done` (§ 60).",
+        )
+    if reads and not stated:
+        raise ConfigError(
+            "done",
+            f"carries a `{PERFORMANCE_DONE}` check while `{PERFORMANCE_TARGETS}` states no "
+            "target, so the check would be answered by nothing (§ 60).",
+        )
+
+
+def _validate_performance_target(data: Block, facts: Facts, where: str, entry: Value) -> None:
+    if not isinstance(entry, dict):
+        raise ConfigError(where, "must be a mapping stating one target (§ 60).")
+    prefix = f"{PERFORMANCE_TARGETS}."
+    keys = {path[len(prefix):] for path in facts["declared"] if path.startswith(prefix)}
+    for key in entry:
+        if key not in keys:
+            raise ConfigError(
+                f"{where}.{key}",
+                "is a key § 60 does not declare on a target. The keys it declares are: "
+                f"{', '.join(sorted(keys))}.",
+            )
+    for key in ("name", "command", "figure"):
+        value = entry.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(f"{where}.{key}", "required, and a non-empty string (§ 60).")
+    for key in ("workflow", "against", "code_root"):
+        value = entry.get(key)
+        if key in entry and (not isinstance(value, str) or not value.strip()):
+            raise ConfigError(
+                f"{where}.{key}", "must be a non-empty string; omit it otherwise (§ 60)."
+            )
+    if not FIGURE_NAME.fullmatch(as_text(entry["figure"])):
+        raise ConfigError(
+            f"{where}.figure",
+            f"is {entry['figure']!r}; a figure's name is one word of letters, digits, `_`, "
+            "`.` and `-`, the form the command prints it in (§ 33).",
+        )
+    limits = [key for key in ("min", "max") if key in entry]
+    if not limits:
+        raise ConfigError(where, "states neither `min` nor `max`, so nothing can miss it (§ 60).")
+    for key in limits:
+        value = entry[key]
+        if (isinstance(value, bool) or not isinstance(value, (int, float))
+                or value != value or value in (float("inf"), float("-inf"))):
+            raise ConfigError(f"{where}.{key}", f"is {value!r}; a limit is a number (§ 60).")
+    low, high = entry.get("min"), entry.get("max")
+    if isinstance(low, (int, float)) and isinstance(high, (int, float)) and low > high:
+        raise ConfigError(
+            where, f"has `min` {low!r} above `max` {high!r}, so no value meets it (§ 60)."
+        )
+    if "paths" in entry:
+        paths = entry["paths"]
+        if (not isinstance(paths, list) or not paths
+                or any(not isinstance(one, str) or not one.strip() for one in paths)):
+            raise ConfigError(
+                f"{where}.paths",
+                f"is {paths!r}; it is a non-empty list of globs. Omit it where every change "
+                "is the target's business (§ 60).",
+            )
+    misses = vocabulary(facts, f"{PERFORMANCE_TARGETS}.on_miss", "what a missed target does")
+    if "on_miss" in entry and entry["on_miss"] not in misses:
+        raise ConfigError(
+            f"{where}.on_miss",
+            f"is {entry['on_miss']!r}; the surface states {' | '.join(misses)}.",
+        )
+    if "timeout_minutes" in entry:
+        minutes = entry["timeout_minutes"]
+        if isinstance(minutes, bool) or not isinstance(minutes, (int, float)) or not minutes > 0:
+            raise ConfigError(
+                f"{where}.timeout_minutes", f"is {minutes!r}; it is a number above zero (§ 60)."
+            )
+    if "against" not in entry:
+        return
+    if "workflow" in entry:
+        raise ConfigError(
+            f"{where}.against",
+            "is stated beside `workflow`: a host run measures what it stands up itself (§ 60).",
+        )
+    against = as_text(entry["against"])
+    stated = as_blocks(_absent_as(_get(data, "deploy"), []))
+    found = next((one for one in stated if one.get("name") == against), None)
+    if found is None:
+        raise ConfigError(
+            f"{where}.against",
+            f"names {against!r}, which no `deploy` entry carries. It names "
+            f"{', '.join(repr(one.get('name')) for one in stated) or 'none'} (§ 33).",
+        )
+    if found.get("not_live") is not True:
+        raise ConfigError(
+            f"{where}.against",
+            f"names {against!r}, which does not state `not_live: true`. A live environment is "
+            "never measured (§ 60).",
+        )
+    if against != _get(data, TRY_IT_TARGET) and not as_text(
+            as_block(_get(data, "verify.identity")).get(against)).strip():
+        raise ConfigError(
+            f"{where}.against",
+            f"names {against!r}, which is not `{TRY_IT_TARGET}` and carries no "
+            "`verify.identity` command, so nothing says which commit it serves (§ 60).",
+        )
+
+
+def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
+    named = ", ".join(repr(key) for key in roots)
+    for index, entry in enumerate(as_blocks(_get(data, PERFORMANCE_TARGETS))):
+        where = f"{PERFORMANCE_TARGETS}[{index}]"
+        stated = entry.get("code_root")
+        if len(roots) < 2:
+            if stated is not None:
+                raise ConfigError(
+                    f"{where}.code_root",
+                    f"is stated while `roots.code` carries one root ({named}), so nothing "
+                    "reads it (§ 60).",
+                )
+            key = next(iter(roots))
+        elif not isinstance(stated, str) or stated not in roots:
+            raise ConfigError(
+                f"{where}.code_root",
+                f"is {stated!r}; where `roots.code` carries several roots a target names the "
+                f"one its command runs in: {named} (§ 60).",
+            )
+        else:
+            key = stated
+        host = as_block(roots[key].get("host"))
+        workflow = entry.get("workflow")
+        if workflow is not None:
+            own = [as_text(one.get("workflow")) for one in as_blocks(host.get("checks"))]
+            if workflow not in own:
+                raise ConfigError(
+                    f"{where}.workflow",
+                    f"is {workflow!r}, which no `host.checks` entry of its root names (§ 2). "
+                    f"That root states {', '.join(repr(one) for one in own) or 'none'}.",
+                )
+            continue
+        command = _normalised_command(as_text(entry.get("command")))
+        for record in mirrored_runs({**data, "host": host}):
+            if record.get("normalised") == command:
+                raise ConfigError(
+                    f"{where}.workflow",
+                    f"is not stated, and the host run {record.get('workflow')!r} mirrors this "
+                    "command, so a local run of it is refused (§ 18). Name that workflow (§ 60).",
+                )
+
+
 def _validate_type_check_baseline(data: Block, carrier: Value) -> None:
     """§ 54's baseline: the files the checkers fail on today, read only under a checker.
 
@@ -11271,6 +11468,16 @@ LEVEL_HALVES = ("model", "effort")
 # of what admits one.
 LEVEL_PART = "part"
 LEVEL_PARTS: dict[str, tuple[str, ...]] = {"implement": ("edits",)}
+LEVEL_FIXED = "fixed"
+RADIUS_AGENTS = ("critic", "planner")
+RADIUS_KEY = f"{LEVELS_KEY}.radius"
+RADIUS_MODE = f"{RADIUS_KEY}.mode"
+RADIUS_READ = "read"
+RADIUS_GUARDED = f"{RADIUS_KEY}.guarded"
+RADIUS_IRREVERSIBLE = f"{RADIUS_KEY}.irreversible"
+RADIUS_UNCOUNTED = f"{RADIUS_KEY}.uncounted"
+RADIUS_SMALL = f"{RADIUS_KEY}.dependents.small"
+RADIUS_LARGE = f"{RADIUS_KEY}.dependents.large"
 LEVEL_INHERIT = "inherit"
 LEVEL_STRONGEST = "strongest"
 AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
@@ -11386,6 +11593,48 @@ def shipped_agents() -> list[str]:
     return sorted(name[:-3] for name in names if name.endswith(".md"))
 
 
+def _validate_radius(data: Block) -> None:
+    declined = declined_by(RADIUS_MODE)
+    if _has(data, declined):
+        reason = _get(data, declined)
+        if _get(data, RADIUS_MODE) is not None:
+            raise ConfigError(
+                declined,
+                f"is stated beside `{RADIUS_MODE}`; § 57 states it in the mode's place. Delete "
+                "whichever of the two is not meant.",
+            )
+        if not isinstance(reason, str) or not reason.strip():
+            raise ConfigError(
+                declined,
+                f"is {reason!r}; it is the sentence saying why no change's radius is read (§ 57).",
+            )
+    for path in (RADIUS_GUARDED, RADIUS_IRREVERSIBLE, RADIUS_UNCOUNTED):
+        globs = _get(data, path)
+        if globs is None:
+            continue
+        if not isinstance(globs, list) or not all(
+            isinstance(glob, str) and glob.strip() for glob in globs
+        ):
+            raise ConfigError(
+                path,
+                f"is {globs!r}; it is a list of globs over whole paths from the repository's "
+                "top, and `[]` where there is none (§ 57).",
+            )
+    counts: dict[str, int] = {}
+    for path in (RADIUS_SMALL, RADIUS_LARGE):
+        count = _get(data, path)
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ConfigError(
+                path, f"is {count!r}; it is a number of files, a whole one of zero or more (§ 57).")
+        counts[path] = count
+    if counts[RADIUS_SMALL] >= counts[RADIUS_LARGE]:
+        raise ConfigError(
+            RADIUS_SMALL,
+            f"is {counts[RADIUS_SMALL]}, and `{RADIUS_LARGE}` is {counts[RADIUS_LARGE]}. The "
+            "first is below the second, or one file would read both small and large (§ 57).",
+        )
+
+
 def _validate_levels(data: Block, facts: Facts) -> None:
     """§ 57's entries, each one a level a role or a shipped agent is stated at.
 
@@ -11411,6 +11660,7 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"is written with no value. State one, `{LEVEL_INHERIT}` included, or take "
                 "the key out to keep the default (§ 57).",
             )
+    _validate_radius(data)
     entries = _get(data, LEVELS_STATED)
     if entries is None:
         return
@@ -11472,6 +11722,18 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"{where}.effort",
                 f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
             )
+        if entry.get(LEVEL_FIXED) is not None:
+            if not isinstance(entry[LEVEL_FIXED], bool):
+                raise ConfigError(
+                    f"{where}.{LEVEL_FIXED}",
+                    f"is {entry[LEVEL_FIXED]!r}; it is `true` or `false` (§ 57).",
+                )
+            if subject != "agent" or name not in RADIUS_AGENTS:
+                raise ConfigError(
+                    f"{where}.{LEVEL_FIXED}",
+                    f"is stated for the {subject} {name!r}, and a radius moves only "
+                    f"{' and '.join(RADIUS_AGENTS)} (§ 57).",
+                )
         stated_part = entry.get(LEVEL_PART)
         part: str | None = None
         if stated_part is not None:
@@ -11590,9 +11852,8 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
     ):
         raise ConfigError(
             CRITICS_KEY,
-            f"is {critics!r}; it is how many critics run at each point a role "
-            "dispatches one, a whole number of one or more (§ 46, § 45). None at "
-            "all would take away the reviewing role's delegated read.",
+            f"is {critics!r}; it is how many critics read a diff, a whole number of one or "
+            "more (§ 46, § 45). None at all would take away the reviewing role's delegated read.",
         )
     budget = _get(data, GOAL_BUDGET_PATH)
     if _has(data, GOAL_BUDGET_PATH) and (
@@ -17793,6 +18054,8 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 f"about this tree and is permitted beside the absence.",
             )
 
+    _validate_performance(data, facts)
+
     # § 54, and ⛔ **last**: whether the facet must be stated turns on every
     # command the configuration carries, so each of those is held to its own
     # shape first, and a project with a malformed entry hears about that entry
@@ -18350,6 +18613,7 @@ def _resolve(
     # reference it resolves is against the one root an entry names rather than
     # against the union the facet before it reads § 17's list through.
     _deploy_root_facet(data, roots)
+    _performance_root_facet(data, roots)
     # § 4.8, beside it and for the mirror of its reason: the rules turn on which
     # of the facet's two forms is written, whose keys sit one level deeper than
     # any absolute path in `validate` reaches.
@@ -18532,6 +18796,8 @@ MARKED_REQUIRED_WHEN = [
     # § 46's two, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
+    (RADIUS_GUARDED, RADIUS_MODE, RADIUS_READ),
+    (RADIUS_IRREVERSIBLE, RADIUS_MODE, RADIUS_READ),
     # § 58's one: landings are counted from a start only where a batch is asked about.
     ("qa_batch.since", "qa_batch.asked", "on_close"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
@@ -18788,7 +19054,6 @@ MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_
 # change to this list too -- and a mark dropped without a reader is one that
 # reddens here rather than leaving a stated value silently doing nothing.
 MARKED_UNREAD = [
-    "critics",
     "goal.on_spent",
 ]
 
@@ -24587,6 +24852,7 @@ def self_test() -> int:
     _untracked_in_tree_suite(check)
     _open_questions_suite(check)
     _type_check_suite(check)
+    _performance_suite(check)
 
     print("\n§ 33's choices, resolved for one run:")
 
@@ -27698,6 +27964,32 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a role stated at two levels", f"{LEVELS_STATED}[1]",
          at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
                                     {"role": "file", "effort": "low"}]})),
+        ("a radius mode outside the alternation", RADIUS_MODE,
+         at(RADIUS_KEY, _a_radius_of(mode="auto"))),
+        ("a radius read with no guarded list", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded=_ABSENT))),
+        ("a radius read with no list of what cannot be taken back", RADIUS_IRREVERSIBLE,
+         at(RADIUS_KEY, _a_radius_of(irreversible=_ABSENT))),
+        ("a guarded glob that is not text", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded=[7]))),
+        ("a guarded glob written alone", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded="src/**"))),
+        ("an uncounted glob written blank", RADIUS_UNCOUNTED,
+         at(RADIUS_KEY, _a_radius_of(uncounted=[" "]))),
+        ("a threshold that is no whole number", RADIUS_LARGE,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": 1, "large": "many"}))),
+        ("a threshold written as a boolean", RADIUS_SMALL,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": True, "large": 9}))),
+        ("a small threshold at the large one", RADIUS_SMALL,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": 9, "large": 9}))),
+        ("a radius mode stated and declined", declined_by(RADIUS_MODE),
+         at(RADIUS_KEY, _a_radius_of(absent_reason="nobody asked for it"))),
+        ("a radius declined with a blank reason", declined_by(RADIUS_MODE),
+         at(RADIUS_KEY, {"absent_reason": " "})),
+        ("a fixed level that is no boolean", f"{LEVELS_STATED}[0].{LEVEL_FIXED}",
+         at(LEVELS_KEY, {"stated": [{"agent": "critic", "effort": "high", "fixed": "yes"}]})),
+        ("a fixed level on an agent no radius moves", f"{LEVELS_STATED}[0].{LEVEL_FIXED}",
+         at(LEVELS_KEY, {"stated": [{"agent": "researcher", "effort": "high", "fixed": True}]})),
         ("a part implement does not have", f"{LEVELS_STATED}[0].{LEVEL_PART}",
          at(LEVELS_KEY, {"stated": [{"role": "implement", "part": "design",
                                      "model": "sonnet"}]})),
@@ -28311,6 +28603,59 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
              else entry
              for entry in as_list(data.get("done"))
          ])),
+        ("performance targets that are an empty list", PERFORMANCE_TARGETS,
+         _with_performance(targets=[])),
+        ("a performance facet that is no block", PERFORMANCE_KEY,
+         at(PERFORMANCE_KEY, "fast")),
+        ("a performance target with no limit", f"{PERFORMANCE_TARGETS}[0]",
+         _with_performance(max=_ABSENT)),
+        ("a performance target whose min is above its max", f"{PERFORMANCE_TARGETS}[0]",
+         _with_performance(min=300)),
+        ("a performance limit written as a word", f"{PERFORMANCE_TARGETS}[0].max",
+         _with_performance(max="200ms")),
+        ("a performance limit written as a boolean", f"{PERFORMANCE_TARGETS}[0].max",
+         _with_performance(max=True)),
+        ("a performance limit that is no number", f"{PERFORMANCE_TARGETS}[0].max",
+         _with_performance(max=float("nan"))),
+        ("a performance target with no command", f"{PERFORMANCE_TARGETS}[0].command",
+         _with_performance(command=_ABSENT)),
+        ("a performance target with no name", f"{PERFORMANCE_TARGETS}[0].name",
+         _with_performance(name=" ")),
+        ("a performance figure of two words", f"{PERFORMANCE_TARGETS}[0].figure",
+         _with_performance(figure="start up")),
+        ("a performance target carrying an undeclared key", f"{PERFORMANCE_TARGETS}[0].unit",
+         _with_performance(unit="ms")),
+        ("a performance target concerning no path", f"{PERFORMANCE_TARGETS}[0].paths",
+         _with_performance(paths=[])),
+        ("a missed target doing what the surface does not state",
+         f"{PERFORMANCE_TARGETS}[0].on_miss", _with_performance(on_miss="warn")),
+        ("a performance target given no time", f"{PERFORMANCE_TARGETS}[0].timeout_minutes",
+         _with_performance(timeout_minutes=0)),
+        ("two performance targets of one name", f"{PERFORMANCE_TARGETS}[1].name",
+         _with_performance(targets=[_a_performance_target(), _a_performance_target()])),
+        ("a performance target against an environment nobody states",
+         f"{PERFORMANCE_TARGETS}[0].against", _with_performance(against="elsewhere")),
+        ("a performance target against a live environment", f"{PERFORMANCE_TARGETS}[0].against",
+         _with_performance(deploy=_a_deploy_target(not_live=False), against="a-target")),
+        ("a performance target against one whose commit nothing reads",
+         f"{PERFORMANCE_TARGETS}[0].against",
+         _with_performance(deploy=_a_deploy_target(), against="a-target")),
+        ("a performance target measured by a workflow and against an environment",
+         f"{PERFORMANCE_TARGETS}[0].against",
+         _with_performance(against="a-target", workflow="Checks")),
+        ("a performance target measured by a workflow the host does not state",
+         f"{PERFORMANCE_TARGETS}[0].workflow", _with_performance(workflow="No such run")),
+        ("a performance command a host run mirrors, with no workflow named",
+         f"{PERFORMANCE_TARGETS}[0].workflow", _with_performance(mirrored=True)),
+        ("a performance target naming a root where there is one",
+         f"{PERFORMANCE_TARGETS}[0].code_root", _with_performance(code_root="app")),
+        ("performance targets no done check reads", "done", _with_performance(reads=False)),
+        ("a done performance check with no target behind it", "done",
+         _with_performance(targets=_ABSENT)),
+        ("a done performance check beside a stated absence of targets", "done",
+         _with_performance(targets=PERFORMANCE_NONE)),
+        ("a done performance check handed to a person", "done[0].answered_by",
+         _with_performance(answered_by="human")),
         # § 58. Each plant states one thing the batch QA facet refuses.
         ("a batch QA asked for while nothing closes a batch", QA_BATCH_ASKED,
          at(QA_BATCH_KEY, {"asked": "on_close", "since": "v1"})),
@@ -31592,6 +31937,13 @@ def _rules_files_suite(check: _Check) -> None:
           f"kept {[(key, sorted(view.defaulted)) for key, view in project.views.items()]!r}")
 
 
+def _a_radius_of(**overrides: Value | _Absent) -> Block:
+    radius: dict[str, Value | _Absent] = {
+        "mode": RADIUS_READ, "guarded": ["src/auth/**"], "irreversible": []}
+    radius.update(overrides)
+    return _stated(radius)
+
+
 def _unread_suite(check: _Check) -> None:
     """§ 46: the settings a verified loop reads, and the `# unread` mark.
 
@@ -31630,10 +31982,11 @@ def _unread_suite(check: _Check) -> None:
     planted["critics"] = 2
     held = loaded(planted)
     check("a stated non-default resolves to the default",
-          held.get("goal.on_spent") == "stop" and held.get("critics") == 1,
-          f"read {held.get('goal.on_spent')!r} and {held.get('critics')!r}")
+          held.get("goal.on_spent") == "stop", f"read {held.get('goal.on_spent')!r}")
+    check("and a stated number of critics is read, the key carrying no mark",
+          held.get("critics") == 2, f"read {held.get('critics')!r}")
     check("and the value it stated is kept for the report",
-          held.unread == {"critics": 2, "goal.on_spent": "ask"},
+          held.unread == {"goal.on_spent": "ask"},
           f"kept {held.unread!r}")
     check("and the report reaches `unavailable`, naming the value and § 46 by its number",
           any("`goal.on_spent` is stated as 'ask'" in line and line.endswith("(§ 46).")
@@ -31641,13 +31994,10 @@ def _unread_suite(check: _Check) -> None:
 
     blank = copy.deepcopy(stated)
     _must_block(blank["goal"])["on_spent"] = None
-    blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("goal.on_spent") == "stop" and silent_blank.get("critics") == 1
-          and silent_blank.unread == {},
-          f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
-          f"unread {silent_blank.unread!r}")
+          silent_blank.get("goal.on_spent") == "stop" and silent_blank.unread == {},
+          f"read {silent_blank.get('goal.on_spent')!r}, unread {silent_blank.unread!r}")
 
     # § 49's setting is read, and its tiers are an optional limit on what it admits.
     a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
@@ -31677,13 +32027,13 @@ def _unread_suite(check: _Check) -> None:
         several = copy.deepcopy(_must_block(collection))
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
         several["critics"] = 2
-        wanted = {"critics": 2, "goal.on_spent": "ask"}
+        wanted: dict[str, Value] = {"goal.on_spent": "ask"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
         check("and so does every root's own view, each resolved to the default",
               len(project.views) > 1 and all(
-                  view.unread == wanted and view.get("critics") == 1
+                  view.unread == wanted and view.get("critics") == 2
                   and view.get("goal.on_spent") == "stop"
                   for view in project.views.values()),
               f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
@@ -31833,6 +32183,16 @@ def _suggested_suite(check: _Check) -> None:
     print("\nA key the surface suggests a value for (§ The file itself):")
     with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
         document = _must_block(_load_yaml(handle.read(), "none.yaml"))
+
+    unread_radius = copy.deepcopy(document)
+    _must_block(unread_radius[LEVELS_KEY]).pop("radius", None)
+    open_radius = load_text(_dump_yaml(unread_radius, sort_keys=False), EXAMPLES)
+    check("a configuration stating no radius mode loads with nothing applied, and is told how to "
+          "decide it",
+          open_radius.get(RADIUS_MODE) is None
+          and any(RADIUS_MODE in line and declined_by(RADIUS_MODE) in line
+                  for line in open_radius.unavailable()),
+          f"said {open_radius.unavailable()!r}")
 
     def under(window: Block | None) -> Config:
         planted = copy.deepcopy(document)
@@ -33441,6 +33801,70 @@ def _calling(data: Block, command: str) -> Block:
     """An example whose one local check runs `command`."""
     data["checks_local"] = [{"command": command, "proves": "a planted verdict"}]
     return data
+
+
+def _a_performance_target(**overrides: Value | _Absent) -> Block:
+    target: dict[str, Value | _Absent] = {
+        "name": "start-up time", "command": "make measure", "figure": "startup_ms", "max": 200,
+    }
+    target.update(overrides)
+    return _stated(target)
+
+
+def _with_performance(
+    *, targets: list[Block] | str | _Absent | None = None, reads: bool = True,
+    answered_by: str = "procedure", deploy: Block | None = None, mirrored: bool = False,
+    **overrides: Value | _Absent,
+) -> Mutation:
+    def mutate(data: Block) -> Block:
+        if not isinstance(targets, _Absent):
+            listed = [_a_performance_target(**overrides)] if targets is None else targets
+            data[PERFORMANCE_KEY] = {
+                "targets": listed if isinstance(listed, str) else [*listed]}
+        if deploy is not None:
+            data["deploy"] = [*as_list(data.get("deploy")), deploy]
+        if mirrored:
+            host = as_block(data["host"])
+            host["checks"] = [*as_list(host.get("checks")), {
+                "workflow": "A planted measurement", "mirrors": "make  measure",
+                "triggers": ["pull_request -> *"]}]
+        if reads:
+            data["done"] = [{"check": PERFORMANCE_DONE, "answered_by": answered_by,
+                             "stop": "a figure misses its limit"}, *as_list(data.get("done"))]
+        return data
+
+    return mutate
+
+
+def _performance_suite(check: Callable[[str, bool, str], None]) -> None:
+    print("\n§ 60, the figures a project holds a change to:")
+    workflow = next(as_text(one.get("workflow")) for one in as_blocks(
+        _get(_a_valid_example(), "host.checks")))
+    for label, mutate in (
+        ("a target with one limit loads", _with_performance()),
+        ("a stated absence of targets loads", _with_performance(targets=PERFORMANCE_NONE,
+                                                                reads=False)),
+        ("a target with both limits, equal, loads", _with_performance(min=200)),
+        ("a target with every plain key loads", _with_performance(
+            min=0.5, paths=["src/**"], on_miss=PERFORMANCE_BLOCK, timeout_minutes=2.5)),
+        ("a target a host run measures loads", _with_performance(workflow=workflow)),
+        ("a mirrored command naming its workflow loads",
+         _with_performance(mirrored=True, workflow="A planted measurement")),
+        ("two targets of different names load", _with_performance(
+            targets=[_a_performance_target(), _a_performance_target(name="memory")])),
+    ):
+        said = _refused(mutate(_a_valid_example()))
+        check(label, said is None, f"refused {said!r}")
+    with open_surface(SURFACE) as handle:
+        facts = surface_facts(handle.read())
+    unstated = _a_valid_example()
+    unstated.pop(PERFORMANCE_KEY, None)
+    unstated["done"] = [one for one in as_blocks(unstated.get("done"))
+                        if one.get("check") != PERFORMANCE_DONE]
+    heard = _resolve(unstated, EXAMPLES, facts, False)
+    check("a project stating no target hears nothing about it",
+          heard.get(PERFORMANCE_KEY) is None
+          and not any(PERFORMANCE_KEY in line for line in heard.unavailable()), "it was named")
 
 
 def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:

@@ -462,6 +462,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [60-s57-the-model-and-the-reasoning-effort-a.md](schema/60-s57-the-model-and-the-reasoning-effort-a.md)
   - The keys a level is stated with
   - A model is named by its family, and what `strongest` reads
+  - A level follows what the change can break
   - What applies a level, place by place
   - What a role does with its level
   - What the levels carrier holds
@@ -502,3 +503,10 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Every ruling in those stores is classified, and the subject is the whole store
   - What each store owes, and why the two are mechanically different
   - The invocation changes, and the two surfaces move in opposite directions
+- 60. The performance a project holds a change to
+  [67-s60-the-performance-a-project-holds-a-change-to.md](schema/67-s60-the-performance-a-project-holds-a-change-to.md)
+  - The keys of a target, and what is refused when they are read
+  - How a target is measured, and what each reading does to the merge
+  - A change that loosens a target says so in the merge ask
+  - What setup and the adoption check say about it
+  - The performance carrier, and what it holds

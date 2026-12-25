@@ -4525,8 +4525,8 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
 - **One critic per point unless a project says otherwise**, at
   [`schema.md § 45 → How many critics run`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run).
   Every new setting defaults to the old behaviour, and the old behaviour is one delegated read.
-  The section names the key without declaring it, as § The loop does for the merge setting, so that
-  a configuration stating a count is reported rather than silently obeyed or silently dropped.
+  The section names the key without declaring it, as § The loop does for the merge setting, and
+  § 46 declares it.
 - **The carrier holds the shape and the count, and never the judgement**, at
   [`schema.md § 45 → What the critic's carrier holds`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#what-the-critics-carrier-holds-and-what-it-never-decides).
   Whether a finding is right is a reading. What a script can hold is that the tool list reads
@@ -4618,13 +4618,16 @@ is
   [`§ 44`](../plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s
   iteration count, which a new window does not reset. Zero is refused, since it would forbid the
   returns rather than bound them.
+- **`critics` is read by the reviewing role, for the diff alone.** Its default is still one. A
+  configuration that stated a larger number while the key was marked unread gets that many critics
+  on each diff from the version that removed the mark.
 - **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
   reader takes a bare `off` as the boolean false, which would then be refused as a value outside the
   alternation it was written from.
 
 ### What this does not establish
 
-No role reads `contract`, `critics`, `goal.on_spent`, `orchestration.item` or
+No role reads `contract`, `goal.on_spent`, `orchestration.item` or
 `orchestration.milestone`. `orchestration.research` is read by the
 implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to),
 and `merge.mode` is read by the finishing role through
@@ -5440,6 +5443,38 @@ rejected the open change in one line. The rule they gave reached no later item. 
   Three of the first six opened the record's file whole before listing it, which is why the
   planner's own definition says the record is never opened as a file.
 
+## The performance a change is held to, which no check read
+
+**Every check on the surface answers whether a change works, and none answered how well.** A change
+that made a product several times slower passed the gate, the review and the criteria, since a
+project had nowhere to state the figure. The facet is
+[`schema.md § 60`](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#60-the-performance-a-project-holds-a-change-to).
+
+- **The project states the command and the limit**, at
+  [`schema.md § 60 → The keys`](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#the-keys-of-a-target-and-what-is-refused-when-they-are-read).
+  A limit the toolkit proposed would be a number about nobody's product, so setup asks for one and
+  suggests none.
+- **A miss is reported unless the project asks for a hold.** A figure taken on a busy machine moves
+  by itself, and a hold on by default would stop changes that made nothing slower. A performance
+  budget is commonly given two levels for that reason,
+  [a warning and a harmful one](https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Performance_budgets).
+- **The starting commit is measured in the same pass, on the same machine**, at
+  [`schema.md § 60 → How a target is measured`](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge).
+  A stored figure from another machine or another day says nothing about the change, which is
+  [the practice for a noisy environment](https://bencher.dev/docs/how-to/track-benchmarks/). It is
+  taken only on a miss, since a met target needs no second figure.
+- **A miss is not measured away.** Running again until the figure passes picks the luckiest run,
+  which [a benchmark's statistics warn against](https://pkg.go.dev/golang.org/x/perf/cmd/benchstat).
+  A project whose figure is noisy takes its repeats inside its own command, which prints the one
+  figure to judge.
+- **Moving the limit is the other way to meet a target**, and the configuration is a file the change
+  may edit, so the ask names it at
+  [`schema.md § 60 → A change that loosens a target`](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask).
+  Refusing such a change was declined: a limit set too low is corrected in the same way.
+- **What was measured** is the carrier's own suite and the shape of one real log line of the host,
+  at [`schema.md § 60 → The performance carrier`](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#the-performance-carrier-and-what-it-holds).
+  No adopting project states a target yet.
+
 ## The level a role runs at, and what the harness lets a plugin set
 
 **No role stated the model or the reasoning effort it ran at, so an item's body or a specification
@@ -5584,6 +5619,22 @@ measured the same day on Claude Code 2.1.326 where the row says so.
   established: four of the 75 checks need an open pull request and read red at every base, so a
   red in those was invisible; the reviewer was one headless reader rather than the reviewing
   role's dispatched critic; and three items are too few to separate the models on any one count.
+- **A change's radius moves the planner, the critic and the number of critics, and is off until a
+  project turns it on** (#913), at
+  [`schema.md § 57 → A level follows what the change can break`](../plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).
+  - The touched areas and what names a file are read, and the lines changed are not:
+    [GitLab's review guidelines](https://docs.gitlab.com/development/code_review/) choose reviewers
+    by the areas and the risk of a change.
+  - A signal that could not be read takes at least the medium reading, as
+    [test impact analysis in Azure Pipelines](https://learn.microsoft.com/en-us/azure/devops/pipelines/test/test-impact-analysis?view=azure-devops)
+    runs every test where it cannot reason about a file.
+  - The planner alone moves down. It spent 80% of what subagents sent over 2026-12-21 to 2026-12-24
+    in this repository, and the critic 12%. A critic lowered on a small change would save little and
+    take from the one read the change gets.
+  - Dependents are counted by name in the tracked files, so a file reached another way, through a
+    registry or a generated import, reads smaller than it is. `guarded` is what covers it.
+  - Whether it costs less with no more rework is not measured yet. The before figures are on the
+    item.
 - **Not measured:** a dispatch's effort as the agent ran it; several effort levels against each
   other on Opus 5.6 or Sonnet 5.6 for any of the six defaults, which the effort page asks each user
   to test; a body drafted at `opus` and `high` against one drafted on the top family; the question

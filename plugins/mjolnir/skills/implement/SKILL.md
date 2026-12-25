@@ -195,6 +195,11 @@ arguments, as every shipped agent's does:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent planner --model "<this session's model>"
 ```
 
+⛔ Before that dispatch, run
+`levels.py radius show --item <the item> --root <work-root>`, and read
+[`references/radius.md`](references/radius.md) when it exits other than 3: the project then reads
+how much the change can break, and the planner's effort follows it.
+
 The planner is a fresh agent and sees none of the conversation, so ⛔ **its brief carries**: the
 item's identifier and title, the condition as step 3 read it, every bullet, what the ingestion step
 surfaced, the specification report's first line, `<work-root>` as the tree it works from, the
@@ -416,7 +421,8 @@ The reply carries:
 - where a stub, an absent import or a re-aimed test was noticed, and what was run both ways;
 - that no reading of a test was asked of anybody, which step 5 declines;
 - the four documents kept for the item, the planner's dispatch and the level it carried — or
-  what refused it and that this window ran the three steps — and whether the research was done
+  what refused it and that this window ran the three steps — with the change's radius where the
+  project reads one, and whether the research was done
   in the planner's window or by workers; where workers ran, what `decide` answered, each worker
   dispatched and its slice and what each could not establish; where none ran because a
   definition was refused, the refusal;
