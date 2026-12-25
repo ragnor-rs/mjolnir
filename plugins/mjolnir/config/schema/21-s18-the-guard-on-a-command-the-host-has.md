@@ -180,7 +180,7 @@ failure is put to the person with the options and what each costs. They are coun
 2's fix cycles](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is).
 
 A pass outlasts what one call may take, so it is started in the background and the role goes on when
-it ends. `report` prints the lines the reply and the change's test plan carry. What refuses a push
+it ends. `report` prints the lines the reply and the change's own plan carry. What refuses a push
 whose checks have no answer is
 [§ 7's](10-s7-carrier.md#a-push-whose-checks-have-not-passed-here-held-at-the-call).
 

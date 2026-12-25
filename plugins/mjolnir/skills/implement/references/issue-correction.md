@@ -47,9 +47,12 @@ Both are cited here and not restated. In order:
      through the ingestion step and read it, then run the command again with `--read <the digest>`.
      Where the edit left an old text standing more than once, record the correction again with a
      longer quote, which takes the open one's place.
-4. **Then the plan.** Where every correction was a fact, keep the draft the planner named with
-   `research.py write --kind implementation`. Where one was asked about, dispatch a fresh planner
-   whose brief carries the answers and the condition as the item now states it.
+4. **Then the plans.** Where every correction was a fact, keep the two drafts the planner named with
+   `research.py write`, the implementation plan with `--kind implementation` and then the test plan
+   with `--kind tests`. Where one was asked about, keep the condition again with `research.py
+   condition`, each criterion as the item now words it and the contract critic's findings with it
+   where the first keeping needed them, then dispatch a fresh planner whose brief carries the
+   answers and that condition.
 
 The reply names each correction, the old text and the new one, who answered where one was asked,
 and whether it was written onto the item, added as a dated section or left as a comment.

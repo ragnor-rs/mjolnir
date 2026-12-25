@@ -5250,7 +5250,7 @@ class Config:
             out.append(
                 "No body section is required beyond § 6's (`body_sections: []`), "
                 "so no body gate is installed and a body is held to the summary, "
-                "the test plan and the closing reference alone (§ 20)."
+                "the change's own plan and the closing reference alone (§ 20)."
             )
         # § 21, and the stated absence of a list rather than of a carrier, for the
         # reason § 19's is: the guard is installed in every project the install
@@ -13495,7 +13495,7 @@ def _not_locally(node: Block, where: str) -> str | None:
         raise ConfigError(
             f"{where}.{NOT_LOCALLY}",
             f"is {reason!r}; § 2 states it as the sentence saying why this command is not "
-            "run on a session's machine before a push. The reply and the change's test plan "
+            "run on a session's machine before a push. The reply and the change's own plan "
             "name the check with it, so a blank one leaves a check out with no reason said.",
         )
     return reason.strip()

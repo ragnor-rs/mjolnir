@@ -13,7 +13,7 @@ Usage:
     local_checks.py read [--root R] [--skills-root S]
                         whether the kept results let R's commit be pushed
     local_checks.py report [--root R] [--skills-root S]
-                        the lines the reply and the change's test plan carry
+                        the lines the reply and the change's own plan carry
     local_checks.py excuse --check WORKFLOW [--root R] [--skills-root S]
                         whether a check that fails here fails for the machine and not the change
     local_checks.py --self-test
