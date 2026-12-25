@@ -706,6 +706,28 @@ issue 863: five headless runs for each case and arm, both arms measured the same
 
 Looked up at: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
 
+## A run's cost is read from the totals that count its subagents, never from the top loop's usage
+
+issue 919: a trial's tokens and price are the totals over the session and its agents; a resumed
+session's totals are cumulative, so a shared prefix is subtracted
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/cost-tracking
+
+## A replay of a landed change runs in a one-commit repository with no network, the fix unreachable
+
+issue 919: each trial clone holds the base commit's tree alone, a local remote, and the plugin of
+that same base commit
+
+Looked up at: https://cursor.com/blog/reward-hacking-coding-benchmarks
+
+## A judge comparing two variants is not told which one it reads
+
+issue 919: the critic reads each end state under a random name, matched to its arm once every count
+is written
+
+Looked up at:
+https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills
+
 ## A compaction brings back only a skill's first 5,000 tokens, so long text stays out of its body
 
 issue 863: finish and review keep their long references as files read with step 1's command, and
