@@ -203,6 +203,39 @@ reading with no suite, and names both in the reply
 
 Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
 
+## What a push carries is read from the commit being pushed, never from the working tree
+
+Applies to: a guard or a runner that reads what a push carries
+
+the push arm of the guard, and the key a local check result is kept under
+
+Looked up at: https://git-scm.com/docs/githooks
+
+## A Python virtual environment is built at its final path and never moved into place
+
+Applies to: building a virtual environment
+
+tools/local_python.py
+
+Looked up at: https://docs.python.org/3/library/venv.html
+
+## A cached tool environment is built under a lock kept outside it and marked as installed last
+
+Applies to: building a cached tool environment
+
+tools/local_python.py: the marker is read again once the lock is held, so two builders install once
+
+Looked up at: https://raw.githubusercontent.com/pre-commit/pre-commit/main/pre_commit/repository.py
+
+## A check that failed beside others is run again alone once the others have ended
+
+Applies to: running checks side by side
+
+the local pass that runs checks side by side: a pass on the second run is reported as one, never as
+a first pass
+
+Looked up at: https://playwright.dev/docs/test-retries
+
 ## A recorded test result counts only for the commit it was taken at, and a later push voids it
 
 issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host

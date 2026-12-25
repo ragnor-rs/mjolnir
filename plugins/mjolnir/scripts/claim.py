@@ -807,14 +807,15 @@ def base_branch(
 
 
 def change_in(
-    root: str | Path, remote: str, timeout: float | None = None
+    root: str | Path, remote: str, timeout: float | None = None, *, onto: str | None = None,
+    onto_base: str | None = None,
 ) -> tuple[str, str, list[str], str | None]:
     try:
         named = git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False, timeout=timeout)
-        branch = named.stdout.strip() if named.returncode == 0 else ""
+        branch = onto or (named.stdout.strip() if named.returncode == 0 else "")
         if not branch or branch == "HEAD":
             return "", "", [], "the branch this tree is on could not be read"
-        base, _recorded = base_branch(root, remote, branch, timeout=timeout)
+        base = onto_base or base_branch(root, remote, branch, timeout=timeout)[0]
         listed: set[str] = set()
         reads: tuple[tuple[str, ...], ...] = (
             ("diff", "--name-only", "--no-renames", "-z", f"{remote}/{base}...HEAD"),
@@ -7009,6 +7010,12 @@ def _self_test() -> int:
                  read_whole == ("feature/9-x", "main", ["committed", "deleted", "edited", "moved",
                                                    "moved-to", "staged", "untracked"], None),
                  repr(read_whole))
+        git(one, "checkout", "--quiet", "--detach")
+        named_onto = change_in(one, "origin", onto="feature/9-x")
+        suite.ok("a tree on no branch reads the same change under the branch it is told",
+                 change_in(one, "origin")[3] is not None and named_onto == read_whole,
+                 repr(named_onto))
+        git(one, "checkout", "--quiet", "feature/9-x")
         git(one, "update-ref", "-d", "refs/remotes/origin/main")
         never_fetched = change_in(one, "origin")
         suite.ok("a base that was never fetched answers why not, and never an empty change",

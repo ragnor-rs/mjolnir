@@ -279,6 +279,19 @@ each to be independent:
      single-runner account it is also a place in the line. The ruling stands — the alternative is
      still a configuration `checks` cannot state.
 
+   Three keys beside `checks` say how the same commands run on a session's own machine before a
+   push ([`schema.md § 18 → The checks a push starts, run here before it`](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)):
+
+   - **`run_checks_locally` is on where nothing is stated.** Off by default, the cost it exists
+     against would stay in every project that never read about it: a person emailed for each
+     failure a session could have seen first.
+   - **`local_environment` is a command and never a list of versions.** The versions are already in
+     the host's workflow definitions, and a second list here would drift from them with nothing
+     comparing the two.
+   - **`not_locally` sits on the entry it is about and carries a sentence.** A list of excluded
+     names elsewhere would outlive a renamed workflow, and a bare flag would leave the reply with
+     nothing to say about why.
+
    The surface does not carry the default itself. A per-kind table of runner labels here would be a
    second statement of the host's own naming, wrong silently the next time the host changed one —
    the same argument that keeps the event vocabulary off this surface. A project that writes no

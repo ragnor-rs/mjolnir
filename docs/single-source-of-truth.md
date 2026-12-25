@@ -2575,10 +2575,9 @@ the same way, on a call that is at once a guarded command and a `claimed_by` mat
 
 The arm cannot see a command a script runs. It sits on the event that precedes a shell call, so it
 matches a mirrored command written *as* that call and nothing else: a script that walks
-`host.checks` and runs each `mirrors` through a subprocess reaches the host without passing this
-guard. Where that is how the mirrored set is run, the duplication is avoided by running the set
-*before* the push
-([schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)).
+`host.checks` and runs each `mirrors` through a subprocess passes this guard unread. The one this
+toolkit ships is `local_checks.py`, which holds itself to the same record: it repeats no check
+already green on exactly this content, and runs nothing where the setting is off ([schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)).
 
 Nor can it order a sibling guard in another script — the spend guard below, or the guard #37 asks
 for: a place taken here can be left behind by one of those denying the call. The same session's next
@@ -2796,6 +2795,46 @@ can silently disable.
 - **A shared count between live sessions of two adopting projects.** The suite plants two real
   repositories, separate processes with different `TMPDIR` and `HOME`, and every exit event, and
   nothing here has run it between two projects at work.
+
+## The checks a push starts, run on the session's machine first
+
+`plugins/mjolnir/scripts/local_checks.py --self-test` runs in the `Local checks` workflow, with no
+credential and no network. The rule is
+[schema § 18 → The checks a push starts, run here before it](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it).
+
+**It states no check of its own.** Which checks a push starts is `host.checks`, read through
+`host_checks.py`; which of them spend money, need an exclusive resource or are an end-to-end tier is
+read through the readers those rules already have. What it adds is the run, and the record of it.
+
+**A result is keyed on what produced it**: the commit, a digest of what the tree holds uncommitted,
+and a digest of the configuration, the same three a criterion's reading is bound to. A record is
+written whole and then replaced, under a lock, and says *started* before a command is launched, so
+a killed pass is read as unfinished and never as passed.
+
+**One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
+record says and derives nothing itself, and the suite of that guard asserts that nothing on the
+merge path names the module: a green pass here is no part of what admits a merge.
+
+The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
+started by a marker file it would have written, and checks sharing one place to be apart by the
+times they wrote.
+
+`tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
+own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
+packages out of the workflows' own install lines, so a version stays stated where the host reads
+it, and keeps one built environment per set of them. It asserts, over planted repositories, that
+two builders install once, that a half-built environment is built again, and that a changed pin
+gives another one.
+
+### What these checks deliberately do not hold
+
+- **That a check passing here passes on the host.** Another operating system, a base that moved, or
+  a tool of another version than the workflow installs, wherever a project's `local_environment`
+  does not prepare it, each end in a red the pass could not show.
+- **A push the guard cannot read**: one a script makes, `--all`, `--mirror`, or one made outside the
+  session.
+- **That a pin was installed.** The suite plants the installer; that the real one gives the versions
+  the workflows state is read when a pass runs.
 
 ## The host's own runs, read by one consumer
 
@@ -3199,7 +3238,10 @@ holding
 [schema § 31](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)'s
 local runs. Which command a suite runs is `Config.local_tests`, held by `config.py --self-test`: the
 guard admits by it, the carrier runs it and the adoption check reports it. The guard's half, both
-sides of the exception, is held by `enforce.py --self-test`.
+sides of the exception, is held by `enforce.py --self-test`, with every combination of
+`host.run_checks_locally`, `full_suite_locally` and an affected command: nothing asks for a run the
+guard refuses. How a command is launched, and what it is not told of the session, is
+`local_checks.py`'s for both carriers.
 
 ### What this check deliberately does not hold
 

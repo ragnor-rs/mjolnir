@@ -2256,6 +2256,11 @@ REDDENS = [
 ]
 
 STAY_GREEN = [
+    ("nothing is parked", "the checks a push started, reported as run here and not",
+     "Checks passed on this machine at 0123456789ab: 80. The code host's own runs still decide the "
+     "merge.\n\n- Not run on this machine, and answered by the code host's run: Reads the change: it "
+     "reads the open pull request.\n- Not run here yet: Documents.\n- Still waiting for a place, and "
+     "not failed: Browser: held by another tree\n"),
     ("no leftover is handed over", "a leftover said to be removed",
      "#7 landed. The stack's volume and its four images were removed with the tree.\n"),
     ("no leftover is handed over", "a leftover kept by the project's stated choice",

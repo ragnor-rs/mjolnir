@@ -134,8 +134,10 @@ configuration states it, because it is the one switch that would turn this arm o
 
 **A `command` some `host.checks` entry already mirrors is refused, naming both the entry and
 the workflow.** § 2 makes `checks` the single statement of which verdicts the host owns, the guards
-that refuse a local run of a command the host has already run read it there, and a local check
-colliding with one asks a shared machine for an answer it already has.
+that refuse a local run of a command the host has already run read it there, and so does the pass
+that runs a push's checks on the session's machine before it
+([§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)). A local check colliding with an entry would
+state one check in two places, free to disagree about what it runs and when.
 
 The complement is what this facet is for: a command **no** entry mirrors is the one that must run
 locally, because nothing else will ever answer it — the acceptance suite mirrored by

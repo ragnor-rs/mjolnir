@@ -156,6 +156,14 @@ The write is not atomic against a crash, as the carrier states in its own report
 interrupted between two files. The reply names what was written, and an interrupted run is
 reported as that, not as a release that did not happen.
 
+A commit of this role's that is pushed has the checks its push starts run on it first, by
+[`§ 18 → The checks a push starts, run here before it`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it),
+started in the background, with what its `report` prints in the reply:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <the tree being pushed> --skills-root <the skills root>
+```
+
 ## 6. The changelog, written or refused
 
 ⛔ **Where the project states that CI owns the changelog, this role writes none — and says so.**

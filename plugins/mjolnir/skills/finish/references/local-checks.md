@@ -1,5 +1,11 @@
 # Finish: a command run locally, steps 6 and 7
 
+The checks a push starts are run before it by one command, which
+[`open-the-change.md`](open-the-change.md) places between the commit and the push. What it runs and
+what it leaves out, with the reason, is
+[`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)'s. What follows is
+for any other command.
+
 Which runs should exist, which local command each one mirrors, and which paths each covers are
 `host.checks`'s to state ([`§ 2`](../../../config/schema/05-s2-code-host.md#2-code-host)) — never derived from what
 the host happens to report; a run's name does not say which command it duplicates. The facet is

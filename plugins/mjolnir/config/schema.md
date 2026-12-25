@@ -95,6 +95,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - An item created by hand, outside the filing role, held at the call
   - A change opened outside the finishing role's command, held at the call
   - A merge made outside the finishing role's command, held at the call
+  - A push whose checks have not passed here, held at the call
   - A done check a person answers holds the merge before the ask does
   - The newest run of a body-reading gate holds the merge beside the done checks
   - A rules file's split that lost text holds the merge
@@ -170,6 +171,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A local check the host already runs is a misconfiguration
 - 18. The guard on a command the host has already run
   [21-s18-the-guard-on-a-command-the-host-has.md](schema/21-s18-the-guard-on-a-command-the-host-has.md)
+  - The checks a push starts, run here before it
   - What may be guarded, and the two ways a refusal stands down
   - How often an answer that holds the call to nothing is said
 - 19. A command that spends, and the supervision it is refused without

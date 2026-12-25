@@ -967,6 +967,17 @@ def self_test() -> int:
     else:
         print("  green on               a change that carries nothing open")
 
+    reported = _plant_body(
+        "## Open items\n\nNone.\n\n## Test plan\n\n- Checks passed on this machine at 0123456789ab: "
+        "80. The code host's own runs still decide the merge.\n- Not run on this machine, and "
+        "answered by the code host's run: Reads the change: it reads the open pull request.\n")
+    refused = [p for found in run(reported(WHOLE.copy())).values() for p in found]
+    if refused:
+        print(f"  RED ON A REPORTED PASS {refused[0]}")
+        failures += 1
+    else:
+        print("  green on               a check named as not run here, with its reason")
+
     for name, label, plant in VIOLATIONS:
         if by_name[name](plant(WHOLE.copy())):
             print(f"  red on                 {name}: {label}")

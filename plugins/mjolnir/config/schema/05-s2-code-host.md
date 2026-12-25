@@ -13,6 +13,10 @@ host:
       triggers: "<event>(<types>) -> <ref>"  # what starts it; a list when there is more than one
       paths: ["…"]                 # the paths it watches, or the other sense below; omitted where
                                    # the workflow runs on every change
+      not_locally: "<why>"         # why this command is not run on a session's machine; omitted
+                                   # where it is
+  run_checks_locally: true     # whether the checks a push starts run here first; default: true
+  local_environment: "<command>"   # prepares what the local checks run with; omitted where nothing
 ```
 
 Independent of the tracker. A project may keep its cards in one system and its code in another.
@@ -55,6 +59,22 @@ per-command map resolves it to whichever entry comes **first in the file**, docu
 sorted order, so a second entry's name is never reported. That one is
 [§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s question from the other
 end.
+
+**`run_checks_locally` says whether the checks a push starts are run on the session's machine
+before it**, by [§ 18's order](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it). It is `true` where nothing is stated. `false` is for a project
+whose checks are too slow or too heavy for the machines its sessions run on: its checks are then
+answered by the host alone. A value that is neither is refused.
+
+**`local_environment` is the command that prepares what those checks run with**: a language
+version, a checker, a package. It is run once before a pass, at the code root, and prints one
+directory, which is put first on `PATH` for every check. The versions it installs are stated where
+the host's own workflows read them, and this key repeats none. Omitted, the checks run with what
+the machine has. A blank command is refused.
+
+**`not_locally` is the reason one command cannot be run on a session's machine**, written beside the
+`mirrors` it is about, on the entry or on the job member. The reason is shown wherever the check is
+named as not run, so a blank one is refused. On an entry whose commands are its `jobs` each member
+states its own.
 
 **The comparison is the name as written, and case is not folded** — unlike
 [§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry)'s heading, whose own collision rule folds
@@ -149,6 +169,7 @@ host:
           command_root: "<name>"   # § 1's root this job's command runs in
           parts: ["<local command>"]  # this job's command's own parts, as above
           paths: ["…"]         # this job's own filter, in either sense; omitted where it carries none
+          not_locally: "<why>" # why this job's command is not run on a session's machine
 ```
 
 **The form is for a project whose workflows are not the toolkit's to reshape.** One project in the
@@ -419,7 +440,9 @@ A role says which it has, and **an environment failure consumes no fix cycle**.
 
 **A cap of three fix cycles on the pass, then stop and ask**, with the options and what each
 costs. **The cap counts the pass and not a particular red answer**: scoped to one answer, a loop
-that turns each red into a different red is unbounded.
+that turns each red into a different red is unbounded. The cycles count what the host's runs
+showed. A check that failed on the session's own machine consumes none, and has
+[a bound of its own](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it).
 
 **Never sleep, and never wait in a loop of the role's own.** The wait for a run is [§
 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `settle` or `conclusion` asked to wait, which

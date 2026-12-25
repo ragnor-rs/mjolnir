@@ -31,7 +31,6 @@ import subprocess
 import sys
 import tempfile
 import time
-from types import FrameType
 from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,6 +41,7 @@ import claim  # noqa: E402 -- § 10's one derivation of the change a tree is pus
 import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
 import ledger  # noqa: E402 -- § 44's binding and store, never a second
+import local_checks  # noqa: E402 -- § 18's pass, whose launch rules this one shares
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import qa  # noqa: E402 -- § 16's counts and what a passing run is
 import ties  # noqa: E402 -- § 19's one matcher, as the ties carrier reads it
@@ -61,6 +61,7 @@ COUNT_UNREAD = "count unread"
 NO_WAY = "no way to run locally"
 NOT_ESTABLISHED = "not established"
 NOT_COVERED = "not covered"
+BEFORE_PUSH = "run before the push"
 
 RANKED = (FAILING, EXECUTED_NOTHING, NOT_ESTABLISHED, NO_WAY, COUNT_UNREAD, PASSING,
           AFFECTS_NO_TEST)
@@ -93,18 +94,10 @@ def path_for(resolved: reader.Config, root: str, branch: str) -> str:
                         ledger.repository_key(root), f"{name}.json")
 
 
-def _tail(output: str) -> str:
-    return "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:])
-
-
 def _launch(command: str, at: str, told: dict[str, str],
             timeout: float | None) -> tuple[int, str]:
-    before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
-    try:
+    with local_checks.ended_by_a_signal():
         return _launch_held(command, at, told, timeout)
-    finally:
-        for number, handler in before.items():
-            signal.signal(number, handler)
 
 
 def _launch_held(command: str, at: str, told: dict[str, str],
@@ -113,7 +106,8 @@ def _launch_held(command: str, at: str, told: dict[str, str],
         try:
             started = subprocess.Popen(
                 command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=printed,
-                stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, **told})
+                stderr=subprocess.STDOUT, start_new_session=True,
+                env={**local_checks.environment(), **told})
         except OSError as error:
             return UNFINISHED, f"it could not be started: {error}"
         try:
@@ -147,10 +141,6 @@ def says_none(output: str, count: int | None) -> bool:
     lines = [line.strip() for line in output.splitlines()]
     counted = any(executed.EXECUTED_LINE.match(line) for line in lines)
     return AFFECTS_NO_TEST in lines and (count == 0 or not counted)
-
-
-def _ended(signum: int, _frame: FrameType | None) -> None:
-    raise SystemExit(128 + signum)
 
 
 def _unrun(resolved: reader.Config, one: reader.Block, suite: reader.Block,
@@ -188,6 +178,8 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
                          "says": suite.get("says"), "key": suite.get("key"), "runs": []}
     if basis == reader.LOCAL_NOT_COVERED:
         return {**out, "reading": NOT_COVERED}
+    if basis == reader.LOCAL_BEFORE_PUSH:
+        return {**out, "reading": BEFORE_PUSH}
     if basis == reader.LOCAL_NO_WAY:
         return {**out, "reading": NO_WAY}
     runs: list[reader.Value] = []
@@ -207,7 +199,8 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
             count, skipped = qa.counts(output)
             said_none = says_none(output, count)
             kept.update({"ran": True, "status": status, "executed": count,
-                         "skipped": [*skipped], "said_none": said_none, "output": _tail(output),
+                         "skipped": [*skipped], "said_none": said_none,
+                         "output": local_checks.tail(output),
                          "reading": reading_of(status, count, skipped, said_none, basis)})
         runs.append(kept)
     return {**out, "runs": runs, "reading": _together(runs)}
@@ -234,7 +227,7 @@ def _said(suite: reader.Block) -> str:
 def status_of(record: reader.Block) -> int:
     readings = [reader.as_text(suite.get("reading"))
                 for suite in reader.as_blocks(record.get("suites"))
-                if suite.get("reading") != NOT_COVERED]
+                if suite.get("reading") not in (NOT_COVERED, BEFORE_PUSH)]
     if any(reading in FAILS for reading in readings):
         return 1
     if not readings or any(reading in UNANSWERED for reading in readings):
@@ -309,6 +302,7 @@ def _held_to_itself(record: reader.Block, path: str) -> None:
                 raise Unreadable(f"the record at {path} reads a run as {one.get('reading')!r}, "
                                  f"and its own status and count give {given!r} ({CITATION}).")
         together = {reader.LOCAL_NOT_COVERED: NOT_COVERED,
+                    reader.LOCAL_BEFORE_PUSH: BEFORE_PUSH,
                     reader.LOCAL_NO_WAY: NO_WAY}.get(basis, _together([*runs]))
         if suite.get("reading") != together:
             raise Unreadable(f"the record at {path} reads a suite as {suite.get('reading')!r}, "

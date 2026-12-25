@@ -231,6 +231,8 @@ ARM_ANCHORS = {
     "shared": "a-resource-several-projects-share-and-the-one-count-they-hold-it-to",
     "already_run": "18-the-guard-on-a-command-the-host-has-already-run",
     "guardable": "what-may-be-guarded-and-the-two-ways-a-refusal-stands-down",
+    "local_pass": "the-checks-a-push-starts-run-here-before-it",
+    "unchecked_push": "a-push-whose-checks-have-not-passed-here-held-at-the-call",
     "held_nothing_cadence": "how-often-an-answer-that-holds-the-call-to-nothing-is-said",
     "behind": ("a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-"
                "reported-at"),
@@ -252,6 +254,9 @@ SHARED_CITATION = ("schema § 7 → A resource several projects share, and the o
 ALREADY_RUN_CITATION = "schema § 18 → The guard on a command the host has already run"
 GUARDED_CITATION = ("schema § 18 → What may be guarded, and the two ways a refusal stands "
                     "down")
+LOCAL_PASS_CITATION = "schema § 18 → The checks a push starts, run here before it"
+UNCHECKED_PUSH_CITATION = ("schema § 7 → A push whose checks have not passed here, held at the "
+                           "call")
 LOCAL_TESTS_CITATION = "schema § 31 → The tests a session runs on its own machine"
 LOCAL_TESTS_CARRIER = "local_tests.py"
 HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
@@ -272,6 +277,7 @@ BEHIND_CITATION = ("schema § 7 → A branch that has fallen behind its base, an
 REPORT_PREFIX = "The host's own runs"
 
 ALREADY_RUN = "already run"
+ALREADY_GREEN_HERE = "already green here"
 NOTHING_HAS_RUN = "nothing has run"
 NOTHING_CAN_RUN = "nothing can run"
 UNESTABLISHED = "unestablished"
@@ -287,14 +293,6 @@ THE_HOSTS_TO_RUN = "the host's to run"
 # reported as *nothing has run* where that reading lets the call through.
 NO_RUN_YET = "no run yet"
 
-# The event types the next push of a change produces on the host: `opened` for the
-# change's first head and `synchronize` for every head after it. Which one it is
-# is not read here, so a trigger answering the two differently is unestablished
-# rather than reached (§ 18).
-NEXT_EVENT_TYPES: tuple[str, ...] = ("opened", "synchronize")
-# The two events a push of the tree's branch produces: a push to that branch, and
-# — where the branch is not its own base — a change against the base.
-CHANGE_EVENT, PUSH_EVENT = "pull_request", "push"
 # The remote a tree's base is read from, as `behind_of` reads it.
 REMOTE = "origin"
 
@@ -2776,7 +2774,7 @@ def local_merges(command: str, cwd: str, protected: Value,
     for segment in position.segments(command):
         for token, args in position.command_chain(segment):
             if token == "cd" and args and not args[0].startswith("-"):
-                directory = os.path.join(directory, args[0])
+                directory = os.path.join(directory, os.path.expanduser(args[0]))
                 break
             # ⛔ The finishing role's local landing is the merge it makes, read
             # as that merge so it is held where the same `git merge` would be.
@@ -2793,7 +2791,7 @@ def local_merges(command: str, cwd: str, protected: Value,
             while index < len(args) and args[index].startswith("-"):
                 flag = args[index]
                 if flag == "-C" and index + 1 < len(args):
-                    here = os.path.join(here, args[index + 1])
+                    here = os.path.join(here, os.path.expanduser(args[index + 1]))
                     index += 2
                     continue
                 index += 2 if flag in GIT_VALUE_FLAGS else 1
@@ -3073,14 +3071,14 @@ def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
     for segment in position.segments(command):
         for token, args in position.command_chain(segment):
             if token == "cd" and args and not args[0].startswith("-"):
-                directory = os.path.join(directory, args[0])
+                directory = os.path.join(directory, os.path.expanduser(args[0]))
                 break
             if os.path.basename(token) != "git":
                 continue
             here, index = directory, 0
             while index < len(args) and args[index].startswith("-"):
                 if args[index] == "-C" and index + 1 < len(args):
-                    here = os.path.join(here, args[index + 1])
+                    here = os.path.join(here, os.path.expanduser(args[index + 1]))
                     index += 2
                     continue
                 index += 2 if args[index] in GIT_VALUE_FLAGS else 1
@@ -3100,7 +3098,9 @@ def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
             # ⚠️ `--tags` naming no branch pushes tags alone; naming one, it
             # updates that branch beside them, and the branch is read.
             alone = [current] if current and TAGS_ONLY not in rest else []
-            for spec in named[1:] or alone:
+            for place, spec in enumerate(named[1:] or alone):
+                if place and named[place] == "tag" or spec == "tag" and place + 2 < len(named):
+                    continue
                 plus = spec.startswith("+")
                 source, sep, target = spec.lstrip("+").partition(":")
                 if sep and not source:
@@ -3127,6 +3127,10 @@ def _held_name(directory: str, name: str, protected: Value, git: GitRun) -> bool
     globs = ([str(each) for each in protected] if isinstance(protected, list)
              else [protected] if isinstance(protected, str) and protected else [])
     return any(fnmatch.fnmatchcase(name, glob) for glob in globs)
+
+
+def held_name(directory: str, name: str, protected: Value) -> bool:
+    return _held_name(directory, name, protected, _run_git)
 
 
 def host_merge_method(command: str) -> str | None:
@@ -3301,14 +3305,14 @@ def shared_checkout_acts(command: str, cwd: str, git: GitRun | None = None) -> l
     for segment in position.segments(command):
         for token, args in position.command_chain(segment):
             if token == "cd" and args and not args[0].startswith("-"):
-                directory = os.path.join(directory, args[0])
+                directory = os.path.join(directory, os.path.expanduser(args[0]))
                 break
             if os.path.basename(token) != "git":
                 continue
             here, index = directory, 0
             while index < len(args) and args[index].startswith("-"):
                 if args[index] == "-C" and index + 1 < len(args):
-                    here = os.path.join(here, args[index + 1])
+                    here = os.path.join(here, os.path.expanduser(args[index + 1]))
                     index += 2
                     continue
                 index += 2 if args[index] in GIT_VALUE_FLAGS else 1
@@ -5391,6 +5395,9 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     noted["head"] = head
     if unread:
         return _held_nothing(unread)
+    here = _the_local_passes(config, records, command, launchers)
+    if dirty and here is not None:
+        return here
     if dirty:
         # § 2's first precondition, read for the opposite act: an edit the host
         # never received is an edit no run answered about yet. ⛔ Whether one will
@@ -5403,8 +5410,9 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
             change, declined,
         )
     runs, unread = runs_for_commit(slug, head, root, run=host)
+    green_here = here if here is not None and here.get("hookSpecificOutput") else None
     if unread:
-        return _held_nothing(unread)
+        return green_here or _held_nothing(unread)
     answered = [
         (record, *_record_answer(record, runs, slug, root, config, host=host, probe=probe))
         for record in records
@@ -5432,7 +5440,11 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     # is not a reason to run it here. A conflicted change is named in the refusal,
     # since `settle` reports it once the push is made. Measured by review: asked in
     # the other order, an uncomputed merge state let every such call through.
+    if green_here is not None:
+        return green_here
     unrun = [a[0] for a in answered if a[1] == NO_RUN_YET]
+    if unrun and here is not None:
+        return here
     if unrun:
         refused = _the_hosts_to_run(
             config, unrun, command, launchers,
@@ -5467,6 +5479,162 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
         "; ".join(why for _record, _answer, why in answered),
         answer=NOTHING_HAS_RUN if worst[1] == NO_RUN_YET else worst[1],
     )
+
+
+def _runs_checks_locally(config: Reading) -> bool:
+    return isinstance(config, Config) and config.run_checks_locally()
+
+
+def _runner_command(config: Configuration, *rest: str) -> str:
+    here = Path(__file__).resolve().parent / "local_checks.py"
+    return " ".join([f'python3 "{here}"', "--skills-root",
+                     f'"{Path(config.skills_root).resolve()}"', *rest])
+
+
+def _the_local_passes(config: Configuration, records: list[Block], command: str,
+                      launchers: list[Block]) -> Block | None:
+    if not _runs_checks_locally(config) or not isinstance(config, Config):
+        return None
+    import ledger  # noqa: PLC0415
+    import local_checks  # noqa: PLC0415
+
+    here = [record for record in records if local_checks.left_out(config, record) is None]
+    if not here:
+        return None
+    try:
+        root = ledger.top(config.code_root)
+        binding = ledger.binding(root, ledger.config_digest(config))
+        kept = as_block(local_checks.load_record(
+            local_checks.record_path(config, root, binding), binding).get("checks"))
+    except (ledger.Unreadable, local_checks.Unreadable, OSError) as error:
+        return _held_nothing(f"what this machine has already checked could not be read: {error}")
+    for record in here:
+        result = as_block(kept.get(local_checks.key_of(record)))
+        if result.get("state") == local_checks.PASSED:
+            return _deny(
+                f"{REPORT_PREFIX} — {ALREADY_GREEN_HERE}: "
+                f"`{_ran(record, command, launchers)}`{_where(record)} passed on this machine in "
+                f"{result.get('seconds')} s on exactly this content ({LOCAL_PASS_CITATION}). ⛔ It "
+                f"would show the same again. Go on: commit and push, or edit first.")
+    return {}
+
+
+MOVING_VERBS = {"commit", "merge", "cherry-pick", "revert", "rebase", "am", "pull", "reset",
+                "checkout", "switch"}
+
+
+def _moves_the_head(verb: str, rest: list[str]) -> bool:
+    if verb not in ("reset", "checkout"):
+        return verb in MOVING_VERBS
+    before_paths = rest[:rest.index("--")] if "--" in rest else rest
+    named = [word for word in before_paths if word == "-" or not word.startswith("-")]
+    return any(word != "HEAD" for word in named) and not (
+        verb == "checkout" and "--" in rest)
+
+
+def _moved_before_it_pushes(command: str) -> str | None:
+    written: str | None = None
+    for segment in position.segments(command):
+        for token, args in position.command_chain(segment):
+            if os.path.basename(token) != "git":
+                continue
+            index = 0
+            while index < len(args) and args[index].startswith("-"):
+                index += 2 if args[index] == "-C" or args[index] in GIT_VALUE_FLAGS else 1
+            verb = args[index] if index < len(args) else ""
+            if verb == PUSH and written is not None:
+                return written
+            if _moves_the_head(verb, args[index + 1:]):
+                written = verb
+            break
+    return None
+
+
+def _configuration_pushed(config: Config, directory: str, git: GitRun) -> Config | None:
+    read = ["rev-parse", "--show-toplevel"]
+    code, pushed = git(directory, read)
+    here, stood = git(config.code_root, read)
+    if code == 0 and here == 0 and os.path.realpath(pushed.strip()) == os.path.realpath(
+            stood.strip()):
+        return config
+    if not _states_a_configuration(directory):
+        return None
+    loaded, _stop = _read(directory)
+    if loaded is None:
+        return None
+    standing, _stop = _standing_in(loaded, directory)
+    return standing if isinstance(standing, Config) else None
+
+
+def local_pass_guard(config: Configuration, command: str, cwd: str, *,
+                     git: GitRun | None = None) -> Block:
+    if not isinstance(config, Config):
+        return {}
+    import ledger  # noqa: PLC0415
+    import local_checks  # noqa: PLC0415
+
+    runner = git if git is not None else _run_git
+    for push in pushes(command, cwd, git=runner):
+        directory, remote = push["dir"], push["remote"]
+        code, _top = runner(directory, ["rev-parse", "--show-toplevel"])
+        if code != 0 and _runs_checks_locally(config) and config.defined_runs():
+            return _deny(
+                f"This command pushes from `{directory}`, which could not be read as a git tree, "
+                f"so neither the commit it carries nor what its checks showed is known. ⛔ A push "
+                f"publishes, so it is refused unread ({UNCHECKED_PUSH_CITATION}). Write the "
+                f"directory out in full, with no variable in it.")
+        owner = _configuration_pushed(config, directory, runner)
+        if owner is None or not _runs_checks_locally(owner) or not owner.defined_runs():
+            continue
+        for source, branch, _plus in push["updates"]:
+            if _a_tag(directory, source, runner):
+                continue
+            verb = _moved_before_it_pushes(command)
+            if verb is not None:
+                return _deny(
+                    f"This command runs `git {verb}` and pushes `{branch}` in one call, so which "
+                    f"commit it would push is not settled yet and no check of it can be read "
+                    f"({UNCHECKED_PUSH_CITATION}). Make it two calls: `git {verb}` first, then "
+                    f"`{_runner_command(owner, 'run')}`, then the push.")
+            code, commit = runner(directory, ["rev-parse", "--verify", "-q",
+                                              f"{source or 'HEAD'}^{{commit}}"])
+            commit = commit.strip()
+            if code != 0 or not commit:
+                return _deny(
+                    f"This command pushes `{branch}`, and which commit it carries could not be "
+                    f"read. ⛔ A push publishes, so it is refused unread "
+                    f"({UNCHECKED_PUSH_CITATION}).")
+            code, _held = runner(directory, ["merge-base", "--is-ancestor", commit,
+                                             f"refs/remotes/{remote}/{branch}"])
+            if code == 0:
+                continue
+            try:
+                root = ledger.top(directory)
+                answer = local_checks.read_at(owner, root, commit, branch,
+                                              timeout=ALREADY_RUN_TIMEOUT)
+            except (ledger.Unreadable, local_checks.Unreadable, OSError) as error:
+                return _deny(
+                    f"This command pushes `{branch}`, and what its checks showed on this machine "
+                    f"could not be read: {error} ⛔ A push publishes, so it is refused unread "
+                    f"({UNCHECKED_PUSH_CITATION}).")
+            if not answer["changes"] or local_checks.status_of(answer) == 0:
+                continue
+            runs = ["run", "--root", f'"{root}"']
+            said = "\n".join(f"- {line}" for line in local_checks.report(answer)[1:])
+            code, stands_on = runner(directory, ["symbolic-ref", "--short", "-q", "HEAD"])
+            if code != 0 or stands_on.strip() != branch:
+                runs += ["--branch", branch]
+            code, checked_out = runner(directory, ["rev-parse", "HEAD"])
+            first = ("" if code == 0 and checked_out.strip() == commit
+                     else f"check {commit[:12]} out, ")
+            return _deny(
+                f"This command pushes {commit[:12]} to `{branch}`, and not every check that push "
+                f"starts has passed on this machine for that commit ({UNCHECKED_PUSH_CITATION}):\n"
+                f"{said}\nFix what failed and commit it, then {first}run "
+                f"`{_runner_command(owner, *runs)}` in the "
+                f"background and push once it ends with 0. A failure this machine causes and the "
+                f"change does not is answered by the same command's `excuse --check <workflow>`.")
+    return {}
 
 
 def _segments_of(text: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
@@ -5512,8 +5680,9 @@ def _locally(record: Block, local: Block) -> str:
             continue
         named = " or ".join(f"`{as_text(one.get('runs'))}`" for one in admitted)
         return (f" Of that suite a session runs {named} on its own machine, exactly as "
-                f"written ({LOCAL_TESTS_CITATION}); `test_tiers.full_suite_locally` admits "
-                "the whole of it.")
+                f"written ({LOCAL_TESTS_CITATION})"
+                + ("." if suite.get("before_push") else
+                   "; `test_tiers.full_suite_locally` admits the whole of it."))
     return ""
 
 
@@ -5588,26 +5757,16 @@ def _the_hosts_to_run(config: Configuration, records: list[Block], command: str,
             f"{state}, and whether a run mirroring this command reaches the change it is "
             f"pushed as could not be established: {unread}"
         )
-    # ⛔ Both events a push of the branch produces, and a record is reached where
-    # either reaches it: the push to the branch itself, and — where the branch is
-    # not its own base — the change against the base. Measured by review: read as
-    # the change alone, a workflow triggered on a push to any branch was read as
-    # reaching nothing.
-    events: list[tuple[str, str, tuple[str | None, ...]]] = [(PUSH_EVENT, branch, (None,))]
-    if branch != base:
-        events.append((CHANGE_EVENT, base, NEXT_EVENT_TYPES))
-    shown = " or ".join(f"`{event} -> {ref}`" for event, ref, _kinds in events)
+    shown = " or ".join(f"`{event} -> {ref}`"
+                        for event, ref, _kinds in host_checks.push_events(branch, base))
     reached: list[Block] = []
     elsewhere: list[dict[str, str]] = []
     for record in records:
-        answers = [host_checks.reaches(record, event, ref, kinds, paths)
-                   for event, ref, kinds in events]
-        if any(a["answer"] == host_checks.REACHED for a in answers):
+        answer = host_checks.pushed(record, branch, base, paths)
+        if answer["answer"] == host_checks.REACHED:
             reached.append(record)
-            continue
-        ranked = next(answer for answer in host_checks.ANSWERS
-                      if answer in {a["answer"] for a in answers})
-        elsewhere.append(next(a for a in answers if a["answer"] == ranked))
+        else:
+            elsewhere.append(answer)
     if reached:
         record = reached[0]
         return _deny(
@@ -6007,6 +6166,11 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
         refused = shared if held.get("permissionDecision") != "deny" else _deny(
             f"{held.get('permissionDecisionReason')} And separately: "
             f"{as_block(shared['hookSpecificOutput'])['permissionDecisionReason']}")
+    if as_block(refused.get("hookSpecificOutput")).get("permissionDecision") != "deny":
+        unchecked = local_pass_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
+        if unchecked:
+            asked.clear()
+            refused = unchecked
     # ⛔ Settled on every call, and not only where it asks: the note is what the
     # exit event records an approval from, so a note a declined prompt left
     # behind is replaced or removed by the next answer to the same call rather
@@ -7596,7 +7760,7 @@ def _two_code_roots_with_suites(where: Path) -> Config:
     for name in ("first", "second"):
         (where / name).mkdir(parents=True)
         roots[name] = {"path": str(where / name), "host": {
-            "repo": f"an-owner/{name}",
+            "repo": f"an-owner/{name}", "run_checks_locally": False,
             "checks": [{"workflow": f"Suite {name}", "mirrors": f"a-runner {name}",
                         "triggers": "pull_request -> *"}]}}
     with open(SURFACE.parent / "examples" / "github-issues.yaml", encoding="utf-8") as handle:
@@ -7618,7 +7782,8 @@ def _a_project(checks: Value, never_guard: list[str] | None = None,
                escape: str | None = None, operational_when: str | None = None,
                repo: str = "an-owner/a-repository", command_roots: Value = None,
                unguarded_when_set: list[str] | None = None, root: str = ".",
-               test_tiers: Value = None, resources_stated: Value = None) -> Config:
+               run_checks_locally: bool = False, test_tiers: Value = None,
+               resources_stated: Value = None) -> Config:
     """A loadable configuration carrying this facet and this guard's own keys.
 
     ⛔ Built from an example and loaded through the shared reader rather than
@@ -7636,6 +7801,7 @@ def _a_project(checks: Value, never_guard: list[str] | None = None,
     host = as_block(data["host"])
     host["repo"] = repo
     host["checks"] = checks
+    host["run_checks_locally"] = run_checks_locally
     # § 1's command roots, absent by default: the example states none, which is
     # the shape every other arm of this suite was written against and the one
     # that has to keep answering identically.
@@ -8778,6 +8944,224 @@ answer = enforce.guard_answer(
     config=enforce._a_config([enforce._a_shared()], root=where), now=1000.0)
 print("refused" if "hookSpecificOutput" in answer else "admitted")
 """
+
+
+def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
+                         reason: Callable[[Block], str]) -> None:
+    import config as reader  # noqa: PLC0415
+    import local_checks as pass_  # noqa: PLC0415
+
+    def denied(answer: Block) -> bool:
+        return as_block(answer.get("hookSpecificOutput")).get("permissionDecision") == "deny"
+
+    def no_host(_args: list[str], _root: str, _timeout: int) -> tuple[int, str]:
+        return 0, "[]"
+
+    def asked(root: str, command: str, runs: HostRunIn = no_host) -> Block:
+        return guard_answer(_call(command, cwd=root), now=1000.0, store=fresh("local-pass"),
+                            runs=runs, host=_a_host())
+
+    def ran(root: str, *names: str) -> None:
+        pass_.run(reader.load(root), root, list(names))
+
+    checks = [pass_.a_check("Sound", "grep -q sound app/core.txt"),
+              pass_.a_check("Reads the change", "true", not_locally="it reads the open change")]
+    root = pass_.a_project(str(fresh("local-pass-on")), checks)
+    push = "git push -u origin feature/1-a-change"
+    check("a push that only publishes a claim starts no check and passes",
+          not denied(asked(root, push)), reason(asked(root, push)))
+    pass_.commit_in(root, "app/core.txt", "broken\n")
+    check("a first push with no pass taken is refused, naming the check and the command to run",
+          denied(asked(root, push)) and "Sound" in reason(asked(root, push))
+          and "local_checks.py" in reason(asked(root, push)), reason(asked(root, push)))
+    check("a check not yet run on this content is let through by itself",
+          not denied(asked(root, "grep -q sound app/core.txt")))
+    ran(root)
+    check("a failed check refuses the first push, naming it and what it exited with",
+          denied(asked(root, push)) and "Failed here: Sound" in reason(asked(root, push))
+          and "exited 1" in reason(asked(root, push)), reason(asked(root, push)))
+    check("a commit and its push in one call are refused as two calls to make",
+          "Make it two calls" in reason(asked(root, "git commit -qam fix && git push")))
+    pass_.commit_in(root, "app/core.txt", "sound again\n")
+    for before_it in ("git checkout main", "git checkout -", "git switch main",
+                      "git reset HEAD~1", "git pull"):
+        check(f"and so is a push after `{before_it}`, whose commit is not the one read here",
+              "Make it two calls" in reason(asked(root, f"{before_it} && git push origin HEAD")))
+    check("a command that moves no commit asks for no second call",
+          all("Make it two calls" not in reason(asked(root, f"{still} && git push"))
+              for still in ("git reset -q", "git reset --hard HEAD", "git checkout -- app")))
+    check("a push from a directory that cannot be read is refused, and never let through unread",
+          all("could not be read as a git tree" in reason(asked(root, unread))
+              for unread in ("cd $TREE && git push", "git -C $TREE push origin HEAD")))
+    check("a fix not checked yet is refused, the old result being about another commit",
+          denied(asked(root, push)))
+    ran(root)
+    check("the first push passes once the fix has passed here",
+          not denied(asked(root, push)), reason(asked(root, push)))
+    check("a check already green on exactly this content is refused, naming that result",
+          ALREADY_GREEN_HERE in reason(asked(root, "grep -q sound app/core.txt")),
+          reason(asked(root, "grep -q sound app/core.txt")))
+    check("and so where the host cannot be read, the result here needing none",
+          ALREADY_GREEN_HERE in reason(asked(root, "grep -q sound app/core.txt",
+                                            lambda _args, _root, _timeout: (1, ""))))
+    published = str(Path(root).parent / "published.git")
+    check("a push that names the remote by its address is answered by the same pass",
+          not denied(asked(root, f"git push {published} feature/1-a-change")),
+          reason(asked(root, f"git push {published} feature/1-a-change")))
+    check("one the project leaves out of the pass keeps the refusal it has",
+          THE_HOSTS_TO_RUN in reason(asked(root, "true")), reason(asked(root, "true")))
+    _in(root, "push", "-q", "origin", "HEAD")
+    made: list[Value] = [_a_run(workflow="Sound")]
+    check("one the host has run on exactly this commit is refused, naming the run to read",
+          f"{ALREADY_RUN}:" in reason(asked(root, "grep -q sound app/core.txt",
+                                            _a_host_making(runs=made, jobs=None))),
+          reason(asked(root, "grep -q sound app/core.txt",
+                       _a_host_making(runs=made, jobs=None))))
+
+    pass_.write_in(root, "app/core.txt", "an edit\n")
+    check("an edit makes the green result out of date for the check itself",
+          not denied(asked(root, "grep -q sound app/core.txt")))
+    pass_.commit_in(root, "app/core.txt", "broken by a review fix\n")
+    ran(root)
+    check("a failed check refuses the push of a review fix",
+          "Failed here: Sound" in reason(asked(root, "git push")), reason(asked(root, "git push")))
+    pass_.commit_in(root, "app/core.txt", "sound after the review\n")
+    ran(root)
+    check("and passes once fixed", not denied(asked(root, "git push")),
+          reason(asked(root, "git push")))
+
+    _in(root, "push", "-q", "origin", "HEAD")
+    _in(root, "checkout", "-q", "main")
+    pass_.commit_in(root, "app/base.txt", "the base moved\n")
+    _in(root, "push", "-q", "origin", "main")
+    _in(root, "checkout", "-q", "feature/1-a-change")
+    _in(root, "merge", "-q", "--no-commit", "--no-ff", "main")
+    pass_.commit_in(root, "app/core.txt", "broken by the merge\n")
+    ran(root)
+    check("a failed check refuses the push of a base merge",
+          "Failed here: Sound" in reason(asked(root, "git push")), reason(asked(root, "git push")))
+    pass_.commit_in(root, "app/core.txt", "sound after the merge\n")
+    ran(root)
+    check("and passes once fixed after the merge", not denied(asked(root, "git push")),
+          reason(asked(root, "git push")))
+
+    _in(root, "checkout", "-q", "main")
+    pass_.commit_in(root, "app/core.txt", "broken on main\n")
+    check("a push to a held branch is read against its own copy on the remote",
+          "Sound" in reason(asked(root, "git push origin main")),
+          reason(asked(root, "git push origin main")))
+    check("a push made from another directory is held to the configuration of the tree it pushes",
+          denied(guard_answer(_call(f"git -C {root} push origin main",
+                                    cwd=pass_.a_project(str(fresh("elsewhere")), [])),
+                              now=1000.0, store=fresh("local-pass"), runs=no_host,
+                              host=_a_host())))
+    _in(root, "tag", "v1")
+    for tagged in ("git push origin v1", "git push origin tag v1"):
+        check(f"a tag starts no check: `{tagged}`", not denied(asked(root, tagged)),
+              reason(asked(root, tagged)))
+    check("and a branch pushed beside a tag is still read",
+          "Sound" in reason(asked(root, "git push origin tag v1 main")),
+          reason(asked(root, "git push origin tag v1 main")))
+
+    main_only = pass_.a_project(str(fresh("main-only")), [
+        pass_.a_check("Main only", "true", triggers=["push -> main"])])
+    pass_.commit_in(main_only, "app/more.txt", "more\n")
+    ran(main_only)
+    _in(main_only, "push", "-q", "origin", "HEAD")
+    onto_main = "git push origin HEAD:main"
+    check("a commit another branch of the remote holds is still read for the branch it updates",
+          "Main only" in reason(asked(main_only, onto_main)), reason(asked(main_only, onto_main)))
+    check("and pushed again to the branch that holds it, it starts nothing",
+          not denied(asked(main_only, "git push origin HEAD")),
+          reason(asked(main_only, "git push origin HEAD")))
+    check("a push onto another branch than the tree's names that branch in the command to run",
+          "--branch main" in reason(asked(main_only, onto_main)),
+          reason(asked(main_only, onto_main)))
+    pass_.run(reader.load(main_only), main_only, [], onto="main")
+    check("and passes once that command has run", not denied(asked(main_only, onto_main)),
+          reason(asked(main_only, onto_main)))
+
+    off = pass_.a_project(str(fresh("local-pass-off")), checks,
+                          host={"run_checks_locally": False})
+    pass_.commit_in(off, "app/core.txt", "broken\n")
+    check("with the setting off a push is held to no local pass",
+          not denied(asked(off, push)), reason(asked(off, push)))
+    check("and a mirrored check is refused as the host's to run",
+          THE_HOSTS_TO_RUN in reason(asked(off, "grep -q sound app/core.txt")))
+
+    for here in (True, False):
+        for whole in (True, False):
+            for reached in (None, "sh units.sh --affected"):
+                stated: Block = {"tier": "unit", "needs": [], "started": "automatic",
+                                 "selects": "every case", "workflow": "Units"}
+                if reached is not None:
+                    stated["affected"] = {"command": reached}
+                suite = pass_.a_project(
+                    str(fresh(f"both-{here}-{whole}-{reached is None}")),
+                    [pass_.a_check("Units", "sh units.sh")], host={"run_checks_locally": here},
+                    more={"test_tiers": {"carrier": "list", "full_suite_locally": whole,
+                                         "tiers": [stated]}},
+                    files={"units.sh": "true\n"})
+                pass_.commit_in(suite, "app/more.txt", "more\n")
+                wanted = denied(asked(suite, push))
+                runs = [as_text(one["runs"]) for one in as_blocks(as_blocks(
+                    reader.load(suite).local_tests()["suites"])[0]["runs"])]
+                refused = [one for one in runs if denied(asked(suite, one))]
+                allowed = not denied(asked(suite, "sh units.sh"))
+                combined = (f"run_checks_locally {here}, full_suite_locally {whole}, "
+                            f"{'an' if reached else 'no'} affected command")
+                check(f"{combined}: a push waits for the suite only where the setting is on, and "
+                      "the suite is let through wherever anything asks for it",
+                      wanted is here and allowed is (here or whole or reached is None),
+                      f"asked for {wanted}, let through {allowed}")
+                check(f"{combined}: what the local tests run is let through, the whole suite only "
+                      "where no pass before the push runs it",
+                      not refused and runs == ([reached] if reached and (here or not whole)
+                                               else [] if here else ["sh units.sh"]),
+                      f"runs {runs}, refused {refused}")
+
+    import rules_files  # noqa: PLC0415
+
+    gate = [pass_.a_check("Body", "true", triggers=[
+        "pull_request(opened, edited, synchronize) -> *"])]
+    merged = pass_.a_project(str(fresh("local-pass-merge")), gate, host={
+        "repo": "an-owner/a-repository"})
+    pass_.commit_in(merged, "app/more.txt", "more\n")
+    ran(merged)
+    kept_here = pass_.read_at(reader.load(merged), merged, _in(merged, "rev-parse", "HEAD"),
+                              "feature/1-a-change")
+    check("every check of the change to merge passed here", pass_.status_of(kept_here) == 0)
+    approved = [record_body(MERGE_QUESTION, "yes, merge it now", "a-person",
+                            "2026-01-01T00:00:00Z", A_HEAD, APPROVED)]
+
+    def merging(status: str | None, conclusion: str = "") -> Block:
+        listed: list[Value] = [] if status is None else [{
+            "databaseId": 5, "status": status, "conclusion": conclusion, "event": "pull_request",
+            "createdAt": "2026-01-01T00:05:00Z", "startedAt": "2026-01-01T00:05:00Z",
+            "url": "https://a-host/runs/5"}]
+        return guard_answer(_call(_land_call(), cwd=merged), config=reader.load(merged), now=1000.0,
+                            store=fresh("local-pass-merge-ask"),
+                            host=_a_host(comments=approved, gate=listed))
+
+    def no_split(_root: str | Path, _base: str, _head: str, _config: Config) -> list[str]:
+        return []
+
+    read_split = rules_files.landing_reason
+    setattr(rules_files, "landing_reason", no_split)
+    try:
+        by_run = {"red": merging("completed", "failure"), "missing": merging(None),
+                  "unfinished": merging("in_progress"), "green": merging("completed", "success")}
+    finally:
+        setattr(rules_files, "landing_reason", read_split)
+    for state in ("red", "missing", "unfinished"):
+        check(f"with every check green here, an approved merge is refused on a {state} host run",
+              denied(by_run[state]) and "Body" in reason(by_run[state]), reason(by_run[state]))
+    check("and goes ahead once the host's run is green", by_run["green"] == {},
+          repr(by_run["green"]))
+    scripts = Path(__file__).resolve().parent
+    reads_it = [name for name in ("land.py", "qa.py", "merge_policy.py", "host_checks.py", "port.py")
+                if "local_checks" in (scripts / name).read_text(encoding="utf-8")]
+    check("and nothing that decides a merge reads what passed here", not reads_it, repr(reads_it))
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -13528,6 +13912,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("a merge in a project stating no configuration is unguarded and silent",
               guard_answer(_call("gh pr merge 7", cwd=str(outside)), now=1000.0,
                            store=fresh("unconfigured-merge")) == {})
+
+        out.append("")
+        out.append(f"The checks a push starts, run here before it ({LOCAL_PASS_CITATION}):")
+        _hold_the_local_pass(check, fresh, reason)
 
         # ⛔ The same merge typed after a `cd` into the project, which a guard
         # reading the event's directory alone holds to nothing (§ 7): that

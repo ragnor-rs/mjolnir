@@ -287,8 +287,16 @@ or the person-judged tier. ⚠️ 3 is not 0, and the reviewing leg never reads 
 ### The tests a session runs on its own machine
 
 ⛔ **The unit tests a change affects run on the session's machine, and are green before the change
-is opened.** The host runs nothing until a change exists for it, so this is the only run that can
-answer earlier. The host's own checks are unchanged by it, and the merge still waits for them.
+is opened.** The host runs nothing until a change exists for it. The host's own checks are unchanged
+by it, and the merge still waits for them.
+
+**Where the checks a push starts run here first**
+([§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it),
+`host.run_checks_locally`, on where nothing is stated), that pass runs the whole of a suite its
+`workflow` mirrors, or names it as not run. The suite is then never run whole by this section too:
+its affected command runs and is the quick answer before that pass, and a suite stating none reads
+`run before the push` and runs nothing here. `full_suite_locally` decides nothing for such a suite.
+The table holds where that setting is off, and for a suite no workflow mirrors.
 
 | The suite states | `full_suite_locally` | What runs, and what [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s guard admits |
 |---|---|---|
@@ -332,6 +340,7 @@ The record carries each command, its exit status, the commit and the count it ex
 | `affects no test` | it exited 0 and printed that line, with no case executed: recorded in those words, and no failure |
 | `count unread` | it exited 0, and what it printed is no answer in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form: no count, two of them, or a skip with no reason. Neither a pass nor a failure |
 | `no way to run locally` | the last row of the first table |
+| `run before the push` | the checks before a push run it whole, or name it as not run: neither a pass nor a failure here |
 | `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, one whose command root is reached through an `invoke` form, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
 
 The finishing role runs it between the commit and the push, and opens no change over a suite that
