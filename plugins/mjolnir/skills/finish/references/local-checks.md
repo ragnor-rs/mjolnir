@@ -39,13 +39,12 @@ taken before the push, and the mirroring run is still read here.
 Step 7's `local` check:
 
 - **A `local` check is run here and never handed over**, with the command and the tree it ran in —
-  [`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to), the same rule step 5's test plan
-  is held to. Its command, what a pass of it proves, what defeats a cached pass, what it needs
-  before it can run and when its verdict is the one to read are
+  [`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to), the same
+  rule the change's own plan is held to in step 5. Its command, what a pass of it proves, what
+  defeats a cached pass, what it needs before it can run and when its verdict is the one to read are
   [`§ 17`](../../../config/schema/20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s,
   and this file states none of them. Three bite here: a pass produced without the stated
-  invalidation having run is not proof and the report names what did not run, an unmet
-  precondition blocks the verdict and is named, and a counting condition nothing could establish
-  means *run it here* rather than covered. A check the host already runs is a misconfiguration: the
-  reader refuses it, naming the entry and the workflow, so meeting one here is a stop with the
-  configuration named.
+  invalidation having run is not proof and the report names what did not run, an unmet precondition
+  blocks the verdict and is named, and a counting condition nothing could establish means *run it
+  here* rather than covered. A check the host already runs is a misconfiguration: the reader refuses
+  it, naming the entry and the workflow, so meeting one here is a stop with the configuration named.

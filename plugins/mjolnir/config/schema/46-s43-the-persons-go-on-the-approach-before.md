@@ -16,7 +16,7 @@ the test [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it
 This is a facet and no further leg of [§ The loop](03-the-loop.md#the-loop), for § 42's reason. No `carriers` key
 answers for it and no role enters it. It is a step inside the implementing role, whose own file says
 where it falls: last in [§ 47](50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order)'s design stage, after the
-implementation plan is kept, and before any edit.
+implementation plan and the test plan are kept, and before any edit.
 
 ⛔ **`never` is the default, and under it nothing is asked.** The loop is then exactly the loop the
 rest of this surface states, and no reply mentions an ask.

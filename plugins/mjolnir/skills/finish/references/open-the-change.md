@@ -2,8 +2,9 @@
 
 Contents: step 3, the commit, what the branch admits and the local tests; step 4, the push and the
 upstream hazard; step 5, the pull request — its title, its base, the criteria held past the merge,
-the closing reference, the summary, the driven test plan, the open items, the `Evidence` section,
-the outward check on the body, and `open_change.py`, the one command the change is opened through.
+the closing reference, the summary, the change's own plan as driven, the open items, the `Evidence`
+section, the outward check on the body, and `open_change.py`, the one command the change is opened
+through.
 
 ## 3. The commit
 
@@ -56,11 +57,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-roo
   over the new commit.
 - **It exits 2** ⇒ a stop, reported as it printed it.
 - **It exits 3** ⇒ nothing failed, and a suite was not answered. Go on, and say which suite and why
-  in the test plan and the reply. ⛔ Never written as passed.
+  in the change's own plan and the reply. ⛔ Never written as passed.
 
 Each line of `reply` goes in the reply as printed, with the sentence saying that no affected-tests
-command is stated where one says it. The test plan carries each command with its count and the
-commit.
+command is stated where one says it. The change's own plan carries each command with its count and
+the commit.
 
 ## 4. The push, and the upstream hazard
 
@@ -87,11 +88,11 @@ refuses: [`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-
 ## 5. The pull request
 
 The rules are [`§ 6 → The pull request title and
-body`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body) — the summary and the driven test
-plan, the closing reference and when it is withheld, what the title opens
-with, the language and register, the authorship rule, and the body being held to [*Nothing is
-deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred). What this file carries is the shape those
-rules leave open.
+body`](../../../config/schema/09-s6-commit-behaviour.md#the-pull-request-title-and-body) — the
+summary and the change's own plan as driven, the closing reference and when it is withheld, what the
+title opens with, the language and register, the authorship rule, and the body being held to
+[*Nothing is deferred*](../../../config/schema/03-the-loop.md#nothing-is-deferred). What this file
+carries is the shape those rules leave open.
 
 The body carries no generated-by marker and credits no tool, and this role is the only thing holding
 that. The rail under step 3 is a `commit-msg` hook, no git hook is given a pull request body, and
@@ -155,11 +156,11 @@ design decision the route settled or carried after the first edit, in the form
 [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
 gives.
 
-**The test plan is driven, not published.** Every line is something that was actually run, carrying
-its verdict and the tree it ran in, which is
-[`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule: a check run where another
-tree's build is bound answers about code this branch does not contain, in the direction that
-passes. A step that was not run is written as not run.
+**The change's own plan is driven, not published.** Every line is something that was actually run,
+carrying its verdict and the tree it ran in, which is
+[`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule: a check
+run where another tree's build is bound answers about code this branch does not contain, in the
+direction that passes. A step that was not run is written as not run.
 
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
@@ -187,7 +188,7 @@ are taken later by the reviewing role, which renders the section again.
 
 The body goes through the outward check before it is written, which is
 [`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
-refusal. A driven test plan quotes what was actually run, and a command that was actually run
+refusal. A driven plan quotes what was actually run, and a command that was actually run
 carried whatever the shell handed it.
 
 ```bash
