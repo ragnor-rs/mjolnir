@@ -46,7 +46,9 @@ What a figure is read over:
                 A subagent's requests are under the skill it entered itself, and before it enters
                 one under the skill in force at the call that started it, which the harness names
                 beside the transcript. One whose call is in no transcript that was read is under
-                `not_linked`. `window_tokens_with_agents` is the session's and its agents' together
+                `not_linked`. `runs` counts the skills a session entered, `runs_in_agents` those a
+                subagent entered itself, and `agent_runs` the subagents with a request under the
+                skill. `window_tokens_with_agents` is the session's and its agents' together
     a question  one of the questions an answered `AskUserQuestion` call put. ⚠️ A lower bound: a
                 question written in a reply is not seen
     a copy      a session whose first request another transcript already holds, as a branched
@@ -699,9 +701,12 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
         for request in each.requests:
             if request.skill == NO_SKILL:
                 request.skill = each.linked
-            in_force.update((use, request.skill) for use in request.calls)
+            for use in request.calls:
+                in_force.setdefault(use, request.skill)
         each.requests = [request for request in each.requests if request.id not in counted]
-        counted.update(request.id for request in each.requests)
+        new = {request.id for request in each.requests}
+        each.runs = [run for run in each.runs if run.entered in new]
+        counted.update(new)
         if each.requests:
             chosen.subagents.append(each)
     for each in chosen.subagents_unread:
@@ -800,6 +805,8 @@ def _by_skill(chosen: Selection, skills: Sequence[str]) -> reader.Block:
             "questions": asked,
             "questions_per_run": round(asked / len(runs), 2) if runs else None,
             "calls_not_answered": sum(each.not_answered for each in requests),
+            "runs_in_agents": sum(row_of(each.skill) == skill for one in chosen.subagents
+                                  for each in one.runs),
             "agent_runs": sum(bool(each) for each in held),
             "agent_requests": sum(len(each) for each in held),
             "agent_window_tokens": by_agents,
@@ -1188,63 +1195,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("⛔ run twice over one range, it prints the same bytes",
           _ran(store.command())[1] == out)
 
-    print("\nby the skill in force:")
-    skills = fresh()
-    skills.write(_named(1), *_skilled())
-    got = _printed(_ran(skills.command())[1])
-    rows = {name: reader.as_block(row) for name, row in reader.as_block(got["by_skill"]).items()}
-
-    def held(skill: str, *names: str) -> list[reader.Value]:
-        return [rows[skill][name] for name in names]
-
-    counted = ("runs", "sessions", "requests", "window_tokens")
-    check("⛔ the request that calls a skill counts under the one before it, and what precedes any "
-          "skill under `none`", held("start", *counted) == [1, 1, 3, 360]
-          and held(NO_SKILL, *counted) == [0, 1, 1, 100], repr(rows))
-    check("⛔ another plugin's skill, a refused call and a fallen window change nothing",
-          held("implement", *counted) == [1, 1, 4, 515], repr(rows["implement"]))
-    check("two skills entered in one request are two runs, and the last is in force",
-          held("review", *counted) == [1, 0, 0, 0] and held("save", *counted) == [1, 1, 1, 125],
-          repr(rows))
-    check("what came after a later prompt of the person's is said, and a typed skill is none",
-          held("implement", "window_tokens_after_a_later_prompt") == [355]
-          and held("start", "window_tokens_after_a_later_prompt") == [0]
-          and held("save", "window_tokens_after_a_later_prompt") == [0], repr(rows))
-    check("what a run adds is read from the window before it, and never over a fallen window",
-          reader.as_block(rows["start"]["window_added"])["median"] == 30
-          and reader.as_block(rows["save"]["window_added"])["median"] == 30
-          and reader.as_block(rows["implement"]["window_added"])["median"] is None
-          and held("implement", "runs_compacted") == [1], repr(rows))
-    check("⛔ two questions in one answered call are two; a refused call and one with no result put "
-          "none and are said",
-          held("start", "questions", "questions_per_run", "calls_not_answered") == [2, 2, 1]
-          and held("implement", "questions", "calls_not_answered") == [0, 1]
-          and got["questions"] == 2, repr(rows))
-    check("⛔ the rows sum to every request and every window token",
-          sum(int(str(row["requests"])) for row in rows.values()) == got["requests"]
-          and sum(int(str(row["window_tokens"])) for row in rows.values()) == 1100, repr(rows))
-    chosen = select([str(skills.root)], SINCE, UNTIL, str(skills.store))
-    check("⛔ planted: a counter giving the calling request to the new skill is not the figure",
-          _calls_belong_to_the_new_skill(chosen).get("implement") == 550)
-    skills.write(_named(2), *_skilled(), _asked("w10", 140, 30, _call(
-        "c6", "Skill", skill="mjolnir:save")), _answered("c6", "on", 31), _asked("w11", 150, 32))
-    copied = reader.as_block(reader.as_block(
-        _printed(_ran(skills.command())[1])["by_skill"])["save"])
-    check("⛔ a branched copy adds its fresh requests and runs alone",
-          [copied["runs"], copied["requests"], copied["window_tokens"]] == [2, 3, 415],
-          repr(copied))
-    shelf = Path(tempfile.mkdtemp())
-    for name in ("start", "zq-new"):
-        (shelf / name).mkdir()
-        (shelf / name / "SKILL.md").write_text("x", encoding="utf-8")
-    (shelf / "no-role").mkdir()
-    planted = _by_skill(chosen, shipped_skills(shelf))
-    check("⛔ a skill added to the plugin has a row with no run, and one not shipped is `other`",
-          list(planted) == ["start", "zq-new", OTHER, NO_SKILL, NOT_LINKED]
-          and reader.as_block(planted["zq-new"])["runs"] == 0
-          and reader.as_block(planted[OTHER])["requests"] == 5, repr(planted))
-    check("and the table lists every skill this plugin ships", list(rows) == [
-        *shipped_skills(), OTHER, NO_SKILL, NOT_LINKED] and "start" in rows, repr(list(rows)))
+    failures += _skill_cases()
     failures += _agent_skill_cases()
 
     print("\nrequests by the calls they make:")
@@ -1525,6 +1476,74 @@ def _spawn(session: Path, stem: str, agent: str | None, *records: reader.Block |
     return path
 
 
+def _skill_cases() -> int:
+    failures = 0
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + (f" -- {why}" if why and not held else ""))
+        failures += not held
+
+    print("\nby the skill in force:")
+    skills = _Store(Path(tempfile.mkdtemp()))
+    skills.write(_named(1), *_skilled())
+    got = _printed(_ran(skills.command())[1])
+    rows = {name: reader.as_block(row) for name, row in reader.as_block(got["by_skill"]).items()}
+
+    def held(skill: str, *names: str) -> list[reader.Value]:
+        return [rows[skill][name] for name in names]
+
+    counted = ("runs", "sessions", "requests", "window_tokens")
+    check("⛔ the request that calls a skill counts under the one before it, and what precedes any "
+          "skill under `none`", held("start", *counted) == [1, 1, 3, 360]
+          and held(NO_SKILL, *counted) == [0, 1, 1, 100], repr(rows))
+    check("⛔ another plugin's skill, a refused call and a fallen window change nothing",
+          held("implement", *counted) == [1, 1, 4, 515], repr(rows["implement"]))
+    check("two skills entered in one request are two runs, and the last is in force",
+          held("review", *counted) == [1, 0, 0, 0] and held("save", *counted) == [1, 1, 1, 125],
+          repr(rows))
+    check("what came after a later prompt of the person's is said, and a typed skill is none",
+          held("implement", "window_tokens_after_a_later_prompt") == [355]
+          and held("start", "window_tokens_after_a_later_prompt") == [0]
+          and held("save", "window_tokens_after_a_later_prompt") == [0], repr(rows))
+    check("what a run adds is read from the window before it, and never over a fallen window",
+          reader.as_block(rows["start"]["window_added"])["median"] == 30
+          and reader.as_block(rows["save"]["window_added"])["median"] == 30
+          and reader.as_block(rows["implement"]["window_added"])["median"] is None
+          and held("implement", "runs_compacted") == [1], repr(rows))
+    check("⛔ two questions in one answered call are two; a refused call and one with no result put "
+          "none and are said",
+          held("start", "questions", "questions_per_run", "calls_not_answered") == [2, 2, 1]
+          and held("implement", "questions", "calls_not_answered") == [0, 1]
+          and got["questions"] == 2, repr(rows))
+    check("⛔ the rows sum to every request and every window token",
+          sum(int(str(row["requests"])) for row in rows.values()) == got["requests"]
+          and sum(int(str(row["window_tokens"])) for row in rows.values()) == 1100, repr(rows))
+    chosen = select([str(skills.root)], SINCE, UNTIL, str(skills.store))
+    check("⛔ planted: a counter giving the calling request to the new skill is not the figure",
+          _calls_belong_to_the_new_skill(chosen).get("implement") == 550)
+    skills.write(_named(2), *_skilled(), _asked("w10", 140, 30, _call(
+        "c6", "Skill", skill="mjolnir:save")), _answered("c6", "on", 31), _asked("w11", 150, 32))
+    copied = reader.as_block(reader.as_block(
+        _printed(_ran(skills.command())[1])["by_skill"])["save"])
+    check("⛔ a branched copy adds its fresh requests and runs alone",
+          [copied["runs"], copied["requests"], copied["window_tokens"]] == [2, 3, 415],
+          repr(copied))
+    shelf = Path(tempfile.mkdtemp())
+    for name in ("start", "zq-new"):
+        (shelf / name).mkdir()
+        (shelf / name / "SKILL.md").write_text("x", encoding="utf-8")
+    (shelf / "no-role").mkdir()
+    planted = _by_skill(chosen, shipped_skills(shelf))
+    check("⛔ a skill added to the plugin has a row with no run, and one not shipped is `other`",
+          list(planted) == ["start", "zq-new", OTHER, NO_SKILL, NOT_LINKED]
+          and reader.as_block(planted["zq-new"])["runs"] == 0
+          and reader.as_block(planted[OTHER])["requests"] == 5, repr(planted))
+    check("and the table lists every skill this plugin ships", list(rows) == [
+        *shipped_skills(), OTHER, NO_SKILL, NOT_LINKED] and "start" in rows, repr(list(rows)))
+    return failures
+
+
 def _agent_skill_cases() -> int:
     store = _Store(Path(tempfile.mkdtemp()))
     session = store.write(
@@ -1535,8 +1554,9 @@ def _agent_skill_cases() -> int:
     def started(stem: str, use: str | None, *records: reader.Block | str) -> None:
         path = _spawn(session, stem, "general-purpose", *records)
         if use is not None:
-            path.with_suffix(".meta.json").write_text(json.dumps(
-                {"agentType": "general-purpose", "toolUseId": use, "description": MARK}), "utf-8")
+            beside: reader.Block = {
+                "agentType": "general-purpose", "toolUseId": use, "description": MARK}
+            path.with_suffix(".meta.json").write_text(json.dumps(beside), "utf-8")
 
     started("a", "g0", _said(MARK, 1), _asked("t1", 15, 1))
     started("b", "g1", _said(MARK, 3), _asked("t2", 20, 3, _call("g2", "Agent", prompt=MARK)),
@@ -1567,6 +1587,21 @@ def _agent_skill_cases() -> int:
           == reader.as_block(got["subagents"])["window_tokens"] == 137
           and sum(int(str(row["window_tokens_with_agents"])) for row in rows.values()) == 347)
     check("⛔ and nothing an agent was told or said is printed", "zq" not in (out + err).lower())
+    check("a skill an agent entered is a run in an agent, and none of the session's",
+          [rows["review"][name] for name in ("runs", "runs_in_agents")] == [0, 1]
+          and [rows["implement"][name] for name in ("runs", "runs_in_agents")] == [1, 0])
+    forked = _Store(Path(tempfile.mkdtemp()))
+    opening = _asked("s1", 100, 0, _call("g0", "Agent", prompt=MARK))
+    session = forked.write(
+        _named(1), opening, _said("<command-name>/mjolnir:implement</command-name>", 1),
+        _asked("s2", 110, 2, _call("g1", "Agent", prompt=MARK)))
+    started("a", "g1", opening, _asked("t1", 120, 3))
+    started("b", "g0", _asked("t2", 15, 4))
+    out = _ran(forked.command())[1]
+    rows = {name: reader.as_block(row) for name, row in
+            reader.as_block(_printed(out)["by_skill"]).items()}
+    check("⛔ a request a fork copied keeps the skill its session sent it under",
+          [rows[skill]["agent_window_tokens"] for skill in (NO_SKILL, "implement")] == [15, 120])
     return failures
 
 
@@ -1612,8 +1647,14 @@ def _subagent_cases() -> int:
                    "transcripts": 1, "requests": 1, "window_tokens": 40}]}, out)
     beside = _printed(_ran(store.command())[1])
     check("⛔ and no figure of the sessions themselves moves",
-          all(beside[key] == alone[key] for key in alone if key not in ("subagents", "summary")),
-          repr(beside))
+          all(beside[key] == alone[key] for key in alone
+              if key not in ("subagents", "summary", "by_skill")), repr(beside))
+    mine = ("runs", "requests", "window_tokens", "questions")
+    check("⛔ nor does a skill's own row, beside what its subagents were sent",
+          [[reader.as_block(row)[name] for name in mine]
+           for row in reader.as_block(beside["by_skill"]).values()]
+          == [[reader.as_block(row)[name] for name in mine]
+              for row in reader.as_block(alone["by_skill"]).values()], repr(beside))
     planted = read_one(session.with_suffix("") / "subagents" / "agent-c.jsonl", UNTIL)
     check("⛔ planted: the same file read as a session's holds no request and says nothing",
           not planted.requests and planted.unread is None)

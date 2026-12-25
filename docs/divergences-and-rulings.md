@@ -300,7 +300,7 @@ carrying the same header over one row.
 
 | # | Divergence | Decision | Now stated in |
 |---|---|---|---|
-| 99 | Three skills hand part of their work to an agent and fifteen run whole in the session, and no comparison of cost, quality or questions stood behind any of them (#919) | **Every skill stays where it runs, and this change moves none.** Shown the table below on 2026-12-25 and asked whether to record that all 18 stay, the person answered *Record as shown*. A rule fixed before the trials decided the three that were tried: none was cheaper as agents on two issues in three with no worse result. `review` is the nearest: it left fewer defects as an agent and cost 17 % more. A skill under ten runs is not judged | [configuration-surface.md → Which skills would work better as agents](configuration-surface.md#which-skills-would-work-better-as-agents-measured) |
+| 99 | Three skills hand a stated part of their work to an agent and the other fifteen have no such part, and no comparison of cost, quality or questions stood behind any of them (#919) | **Every skill stays where it runs, and this change moves none.** Shown the table below on 2026-12-25 and asked whether to record that all 18 stay, the person answered *Record as shown*. That question called `review` the nearest to moving, which was wrong. Told so and asked about `implement` alone, the person answered *It stays*. The rule, fixed before the trials, moves a skill where agents are cheaper pooled and on two issues in three with neither defects nor red checks higher, or where one of those counts is lower, the other no higher and the cost no higher. `implement` missed the second half by one red check. `review` left fewer defects as an agent and cost 18 % more. A skill under ten runs is not judged | [configuration-surface.md → Which skills would work better as agents](configuration-surface.md#which-skills-would-work-better-as-agents-measured) |
 
 Runs, tokens in millions and questions are of 2026-12-18 to 2026-12-25. Costs, defects and red
 checks are the session's against the agents', pooled over the issues tried. Where a skill ran as
@@ -310,22 +310,22 @@ fresh agent starts with the answer. The last column says what that means for eac
 | skill | runs | tokens, session + agents | questions a run | decision | reason | its questions, as an agent |
 |---|---|---|---|---|---|---|
 | `implement` | 74 | 641 + 341 | 0.34 | stays; its design already runs in an agent | tried on 5 issues: $16.90 / $16.23, defects 13 / 11, red checks 1 / 2; cheaper on 3 of 5 | returned, asked, started again |
-| `review` | 70 | 1,038 + 80 | 0.81 | stays; its critic already runs in an agent | tried on 5 issues: $19.10 / $22.44, defects 13 / 8, red checks 1 / 0 | returned, asked, started again |
+| `review` | 70 | 1,038 + 80 | 0.81 | stays; its critic already runs in an agent | tried on 5 issues: $19.09 / $22.44, defects 13 / 8, red checks 1 / 0 | returned, asked, started again |
 | `load` | 10 | 10 + 0 | 0.30 | stays | tried on 3 issues: $2.60 / $2.71, missing facts 4 / 8 | the session asks for the go |
 | `start` | 97 | 140 + 1 | 0.28 | stays | not tried: its result is the session holding the claim and standing in the tree | the session asks which item |
 | `finish` | 82 | 436 + 16 | 0.29 | stays | not tried: its writes go to the host, which a trial cannot reach | the session asks for the merge |
-| `save` | 72 | 271 + 8 | 0.15 | stays | not tried: it writes what only the session knows | none in an ordinary run |
+| `save` | 72 | 271 + 8 | 0.15 | stays | not tried: it writes what only the session knows | returned, asked, started again |
 | `file-work-item` | 33 | 185 + 39 | 1.03 | stays; its drafting already runs in an agent | not tried: over one question a run | each returned, started again each time |
 | `close-out` | 1 | 2 + 0 | 1.00 | stays | too few runs to judge: 1 | the session asks |
 | `accept` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks for the verdict |
-| `adoption` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
-| `billing-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `adoption` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `billing-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
 | `cut-release` | 0 | 0 | - | stays | too few runs to judge: 0, and 1 on 2026-12-25 | the session asks before a publish |
-| `day-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `day-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
 | `deploy` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks before a live deploy |
 | `gate-work-item` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks |
-| `hours-breakdown` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
-| `session-summary` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `hours-breakdown` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `session-summary` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
 | `setup` | 0 | 0 | - | stays | too few runs to judge: 0 | every round returned and started again |
 
 ### Where a ruling overrode a stated counter-argument
