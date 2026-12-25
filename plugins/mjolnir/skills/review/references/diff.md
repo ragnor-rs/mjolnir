@@ -141,9 +141,9 @@ anything is said about it.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited
-and never carried here. Whether it is a planned test is read under the test plan's class above. How it
-is written is not a class of its own: a test that earns nothing, or one whose red nobody confirmed,
-is a finding about this change like any of the code's own.
+and never carried here. Whether it is a planned test is read under the test plan's class above. How
+it is written is not a class of its own: a test that earns nothing, or one whose red nobody
+confirmed, is a finding about this change like any of the code's own.
 
 ⛔ **A delegated reviewer reads and returns findings, and is given no way to write at all.** The
 writing a review needs — a planted violation, a probe, the fix itself — is this role's own, in the
