@@ -4,7 +4,8 @@ name: Named work
 # carrier that reads it: that a question naming work by number alone is refused before it is put,
 # that one naming it by title, or saying the title is unread, passes, that numbers naming no work
 # pass, that a question declared a design question in its header and carrying no option rejecting
-# every proposal is refused while a closed or undeclared one passes, and that the plugin's carrier
+# every proposal is refused while a closed or undeclared one passes, that a question declared able
+# to end the work is refused beside another and passes alone, and that the plugin's carrier
 # registers the guard before the question tool -- each refusal first shown a planted question.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of

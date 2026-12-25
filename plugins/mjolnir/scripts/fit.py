@@ -48,8 +48,10 @@ AT_FILING = "at_filing"
 CORPUS_READ = "read"
 QUESTION_OPTIONS = ["file as asked", "file reshaped", "do not file"]
 # ⛔ The fit ask is a design question (§ The loop → A design question carries an option rejecting
-# every proposal): its kind is declared in the header and the rejection is listed last, once.
-QUESTION_HEADER = "Design · fit"
+# every proposal): its kind is declared in the header and the rejection is listed last, once. It
+# offers to file nothing, so the header ends with the ending question's mark (§ The loop → A
+# question that can end the work is put alone, and before the rest).
+QUESTION_HEADER = "Design: go?"
 REJECT_ALL = "none of these: look further before anything is filed"
 REJECT_ALL_DESCRIPTION = (
     "Take none of the three. Nothing is filed yet: the role reads further and asks again, which "
@@ -482,6 +484,8 @@ def self_test() -> int:
         check_that("the fit ask declares its kind: its header opens with Design, in 12 characters",
                    str(asked.get("header", "")).startswith("Design")
                    and len(str(asked.get("header", ""))) <= 12, f"{answer}")
+        check_that("and that it can end the work: its header ends with the mark `go?`",
+                   str(asked.get("header", "")).endswith(" go?"), f"{answer}")
         import named_work  # noqa: PLC0415 -- the hook the fit ask is put through
         put = {"header": asked.get("header"),
                "options": [{"label": one} for one in reader.as_list(asked.get("options"))]}

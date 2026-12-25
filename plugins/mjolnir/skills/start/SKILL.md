@@ -414,7 +414,9 @@ The reply is held to
 - anything that needs the person running this, asked with the options
   ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): an orphaned claim, a
   stop whose remedy is a decision, an item whose type has no prefix, an ordering that could not be
-  read.
+  read. ⛔ One that can end the work, whether to keep or release a claim among them, is put first
+  and alone, its header ending in "go?", by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
 
 ## 7. Begin the work
 
