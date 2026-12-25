@@ -42,7 +42,10 @@ host, the project's practice record, and every edit.
   `research.py read` names under `condition`, by `schema.md § 47`, *The test plan, and the scenarios written before the
   first edit*, in the form `research.py form` prints under `tests`. Write it from the criteria and
   never from code. A refusal names the criterion: fix its entry and keep the plan again. The
-  condition and the record of the scenarios are the session's, and the hook refuses you both.
+  condition and the record of the scenarios are the session's, and the hook refuses you both. The
+  plan first kept is what stands: where you keep it again, carry over every line that is still
+  right, and return what `write` prints under `waiting` in `findings`, since each of those lines
+  waits for the person's answer.
 - **Workers.** Where `research.py decide` ran workers, you dispatch them yourself, as the
   reference's worker arm says, and only `mjolnir:researcher` and `mjolnir:web-reader`: the hook
   refuses any other type. A web reader runs only for a `web` slice the brief says the person

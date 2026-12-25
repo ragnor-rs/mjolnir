@@ -233,6 +233,8 @@ def check(ask: reader.Value, resolved: reader.Config, kept: str | None) -> reade
 def names_the_route(by: str) -> str | None:
     """The word in `by` that names the route rather than a person, if any."""
     words: list[str] = re.findall(r"[a-z]+", by.lower())
+    if "session" in words and "person" not in words:
+        return "session"
     for word in words:
         for route in ROUTE_WORDS:
             if word == route or (len(route) > 4 and word.startswith(route)):
@@ -618,7 +620,7 @@ def self_test() -> int:
         return lambda: record(tracker, "7", APPROVED, "yes", who)
 
     for by in ("the implementing role", "Claude", "this agent", "an autonomous run",
-               "self-approved"):
+               "self-approved", "the session"):
         ok, said = refused(approving(by), "names the route")
         check_that(f"⛔ a record given by {by!r} is refused as the route approving itself",
                    ok and tracker.comments == [], said)
