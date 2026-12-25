@@ -399,9 +399,9 @@ landing that could not be read is not an unlanded one, and no step back is asked
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an
 atomic test-and-set too, but only against this machine. A refused start leaves no ref, no branch and
-no tree. A holder that could not be recorded
-([below](#the-session-holding-a-claim)) is such a failure. What could not be given back is named in
-the refusal.
+no tree. A holder, a base or a mark that could not be recorded is such a failure
+([below](#the-session-holding-a-claim)). What could not be given back is named in the refusal, with
+the command that clears it.
 
 **A refusal names who holds the claim and since when, and names whichever of the two it
 could not establish** — § 11's rule for a report. The ref itself carries neither, so both are read

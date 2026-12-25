@@ -2615,33 +2615,39 @@ def take(
     # no tree and no commits. That residue is a false claim rather than cosmetic: a pre-filter
     # matching the item's number against the ref tail reads it as *taken* forever, including
     # after the real claim lands and its tree is removed, so the item is skipped on behalf of a
-    # session that never held it. Hence the branch existing *before* is what decides whether it
-    # may be deleted after: deleting unconditionally would delete somebody else's.
-    existed = _local_branch(root, branch)
-    cut = git(root, "worktree", "add", str(tree), "-b", branch, base, check=False)
+    # session that never held it. Hence whether this call made the branch is what decides whether
+    # it may be deleted after: deleting unconditionally would delete somebody else's.
+    #
+    # ⛔ The branch is made by a command of its own, which git refuses where the name is taken, and
+    # never read first and made after: between the two another start can make it, and the tree it
+    # holds would then be given back as this call's.
+    cut = git(root, "branch", branch, base, check=False)
+    made_branch = cut.returncode == 0
+    if made_branch:
+        cut = git(root, "worktree", "add", str(tree), branch, check=False)
     if cut.returncode != 0:
         # ⛔ A cut can fail after the tree is made: git answers with a `post-checkout` hook's own
-        # exit status. That tree is this call's only where the branch is, so a branch that stood
-        # before the cut keeps whatever holds it.
+        # exit status.
         left = _give_back_cut(
-            root, remote, branch, None if existed else _checked_out_at(root, branch),
-            published=published, made_branch=not existed,
+            root, remote, branch, _checked_out_at(root, branch) if made_branch else None,
+            published=published, made_branch=made_branch,
         ) if _release_on_tree_failure else []
         raise ClaimError(
             f"refused: the ref was claimed but no tree could be cut: {cut.stderr.strip()}"
             + (f"\n{_not_whole(left)}" if left else "")
         )
-    # ⛔ The base is recorded where the grouping composed it, because nothing reading the claim
-    # later is handed the item: `status` and the sweep read the record and never derive it again.
-    if grouped:
-        record_base(root, branch, cut_from)
-    if rules_split:
-        record_split(root, branch)
-    if grouping_run:
-        record_run(root, branch, grouping_run)
-    # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
-    # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
     try:
+        # ⛔ The base is recorded where the grouping composed it, because nothing reading the claim
+        # later is handed the item: `status` and the sweep read the record and never derive it
+        # again.
+        if grouped:
+            record_base(root, branch, cut_from)
+        if rules_split:
+            record_split(root, branch)
+        if grouping_run:
+            record_run(root, branch, grouping_run)
+        # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
+        # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
         holding_line = _record_holder(tree, session)
     except ClaimError as unrecorded:
         # ⛔ Given back and never kept: the claim would read as held by nobody, and nothing adopts
@@ -2649,9 +2655,9 @@ def take(
         left = _give_back_cut(root, remote, branch, _checked_out_at(root, branch) or tree,
                               published=published, made_branch=True)
         raise ClaimError(
-            f"refused: the tree for `{branch}` was cut at {tree}, and this session could not be "
-            f"recorded as holding it: {unrecorded}.\n"
-            "A claim with no such record reads as held by nobody "
+            f"refused: the tree for `{branch}` was cut at {tree}, and the claim could not be "
+            f"recorded: {unrecorded}.\n"
+            "A claim with no holder record reads as held by nobody "
             "(schema.md § 10 → The session holding a claim).\n"
             + (_not_whole(left) if left else "What the start made is given back. Clear the cause "
                "and take the item again.")
@@ -2672,32 +2678,44 @@ def _give_back_cut(
     root: str | Path, remote: str, branch: str, tree: str | None, *,
     published: bool, made_branch: bool,
 ) -> list[str]:
-    """Give back what a failed start made: the ref, the tree and the branch. What still stands.
+    """Give back what a failed start made: the ref, the tree and the branch. What still stands,
+    each with the command that clears it.
 
     ⛔ Each half is attempted whatever became of the one before it, and read back rather than
-    assumed, so the refusal never says given back over something that is still there.
+    assumed, so the refusal never says given back over something that is still there, nor still
+    there over something that is gone.
     """
     left: list[str] = []
+    at = f"git -C {shlex.quote(str(root))}"
     if published:
         dropped = git(root, "push", remote, "--delete", branch, check=False)
         if dropped.returncode != 0:
-            left.append(f"the ref `{branch}` on {remote} ({dropped.stderr.strip()})")
+            clear = f"`{at} push {remote} --delete {branch}`"
+            try:
+                if remote_ref_sha(root, remote, branch) is not None:
+                    left.append(f"still there: the ref `{branch}` on {remote} "
+                                f"({dropped.stderr.strip()}); clear it with {clear}")
+            except ClaimError as unread:
+                left.append(f"unread: whether the ref `{branch}` is still on {remote} ({unread}); "
+                            f"where it is, clear it with {clear}")
     if tree is not None:
         removed = git(root, "worktree", "remove", "--force", tree, check=False)
         git(root, "worktree", "prune", check=False)
         if Path(tree).exists():
-            left.append(f"the tree {tree} ({removed.stderr.strip()})")
+            left.append(f"still there: the tree {tree} ({removed.stderr.strip()}); clear it with "
+                        f"`{at} worktree remove --force {shlex.quote(tree)}`")
     if made_branch and _local_branch(root, branch):
         deleted = git(root, "branch", "-D", branch, check=False)
         if _local_branch(root, branch):
-            left.append(f"the local branch `{branch}` ({deleted.stderr.strip()})")
+            left.append(f"still there: the local branch `{branch}` ({deleted.stderr.strip()}); "
+                        f"clear it with `{at} branch -D {branch}`")
     return left
 
 
 def _not_whole(left: list[str]) -> str:
-    """The line a refusal ends on where something the start made could not be given back."""
-    return (f"It was not given back whole. Still there: {'; '.join(left)}. Clear what is left "
-            "with `claim.py release` before the item is taken again.")
+    """What a refusal ends on where something the start made could not be given back."""
+    return "\n".join(["It was not given back whole. Clear what is left, then take the item again.",
+                      *(f"- {one}." for one in left)])
 
 
 def _record_holder(tree: str | Path, session: str | None) -> str:
@@ -2717,7 +2735,7 @@ def _record_holder(tree: str | Path, session: str | None) -> str:
         written = holder.record(tree, asker)
     except OSError as failed:
         raise ClaimError(
-            f"its record could not be written ({type(failed).__name__}: {failed})"
+            f"the holder record could not be written ({type(failed).__name__}: {failed})"
         ) from failed
     if written is None:
         raise ClaimError(
@@ -5744,9 +5762,37 @@ def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
     git(world.origin, "config", "receive.denyDeletes", "true")
     code, said = with_record(unwritable, "8")
     suite.ok("⛔ a ref the host keeps is named as still there, never said to be given back",
-             code == 1 and "Still there: the ref `feature/8-x` on origin" in said
+             code == 1 and "still there: the ref `feature/8-x` on origin" in said
              and "is given back" not in said and world.left("8") == ["ref"],
              f"{world.left('8')} {said}")
+    git(world.origin, "config", "receive.denyDeletes", "false")
+    told = re.search(r"clear it with `git -C (\S+) (push origin --delete \S+)`", said)
+    if told:
+        git(told.group(1), *told.group(2).split(), check=False)
+    suite.ok("⛔ and the command the refusal names clears it", world.left("8") == [], said)
+
+    def gone_first(*_args: object, **_named: object) -> Path | None:
+        git(world.origin, "update-ref", "-d", f"{REFS_PREFIX}feature/9-x")
+        raise PermissionError("the record's directory is read-only")
+
+    code, said = with_record(gone_first, "9")
+    suite.ok("⛔ a ref already gone when the delete ran is read back, and not said to be there",
+             code == 1 and "still there" not in said and "is given back" in said, said)
+
+    # The claim's other records are written before the holder's: one that fails leaves no holder
+    # either, so it gives the claim back too.
+    lock = Path(world.one) / ".git" / "config.lock"
+    try:
+        take(world.one, "feature/10-x", str(world.tree("10")), item="10", session=a,
+             grouping_run="v1", _after_publish=lambda: lock.write_text(""))
+        said = ""
+    except ClaimError as stopped:
+        said = str(stopped)
+    finally:
+        lock.unlink(missing_ok=True)
+    suite.ok("⛔ a record beside the branch that could not be written gives the claim back too",
+             "the claim could not be recorded" in said and world.left("10") == [],
+             f"{world.left('10')} {said}")
 
 
 def _hold_failed_cut(suite: Suite, tmp: str) -> None:
@@ -5760,6 +5806,35 @@ def _hold_failed_cut(suite: Suite, tmp: str) -> None:
     suite.ok("⛔ a cut failed by a checkout hook gives back the tree it had made, with the ref and "
              "the branch", code == 1 and "no tree could be cut" in said and world.left("7") == [],
              f"{world.left('7')} {said}")
+    hook.unlink()
+
+    # ⛔ With no remote no push arbitrates, so another start can take the branch and the tree at
+    # any moment before this one's cut. Planted at the last call before it.
+    git(world.one, "remote", "remove", "origin")
+    tree = world.tree("8")
+    real_git, won = git, []
+
+    def beaten(
+        root: str | Path, *args: str, check: bool = True, timeout: float | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        if not won and args[:2] == ("branch", "feature/8-x"):
+            won.append(True)
+            take(world.one, "feature/8-x", str(tree), session="session-x-937")
+            (tree / "work.txt").write_text("not committed\n")
+        return real_git(root, *args, check=check, timeout=timeout)
+
+    this_module = sys.modules[__name__]
+    setattr(this_module, "git", beaten)
+    try:
+        take(world.one, "feature/8-x", str(tree), session="session-y-937")
+        said = ""
+    except ClaimError as stopped:
+        said = str(stopped)
+    finally:
+        setattr(this_module, "git", real_git)
+    suite.ok("⛔ a start beaten to the branch leaves the winner's tree, its work and its branch",
+             won == [True] and "no tree could be cut" in said
+             and (tree / "work.txt").exists() and _local_branch(world.one, "feature/8-x"), said)
 
 
 def _hold_handed_over(suite: Suite, tmp: str) -> None:
