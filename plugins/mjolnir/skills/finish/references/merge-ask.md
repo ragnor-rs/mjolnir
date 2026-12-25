@@ -1,5 +1,8 @@
 # Finish: the merge asked of the person, step 8
 
+- ⛔ **It is put through the harness's question tool, with its options**, by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#the-ask-is-put-through-the-question-tool-with-its-options),
+  and never as a question the reply ends on.
 - **After them and not before.** Several of them can turn the merge into a mistake — a dependent
   change the deletion would close, a base that is not the change's own, an item nobody meant to
   close. None of them is irreversible, so a failure among them withdraws the question instead of

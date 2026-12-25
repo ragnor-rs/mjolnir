@@ -2325,6 +2325,40 @@ ANSWERED_BY: dict[str, Answer] = {
     "levels.stated.part": skip(
         "Asked with `levels.stated.role`: an entry for implement's edits names the part.",
     ),
+    "levels.stated.fixed": skip(
+        "Asked with `levels.stated.role`: an entry for the planner or the critic is marked "
+        "fixed where no change's radius should move it.",
+    ),
+    "levels.radius.mode": ask(
+        "Should the effort of planning and review follow how much a change can break? With "
+        "`read`, a change few files depend on is planned one effort step lower, and one that "
+        "touches a path you name, or a file many others name, is planned and reviewed one step "
+        "higher, with at least two reviewing agents on its diff. That costs less on small "
+        "changes and more on risky ones. With `none`, or a stated reason, every change is "
+        "planned and reviewed at the same level (§ 57).",
+    ),
+    "levels.radius.guarded": ask(
+        "Which paths does a mistake let something through on — a login, a permission, a "
+        "payment check, a merge guard — written as globs from the repository's top? A change "
+        "touching one is always read as large. `[]` where there is none (§ 57).",
+    ),
+    "levels.radius.irreversible": ask(
+        "Which paths do something that cannot be taken back once it runs — a release, a "
+        "migration, a write to live data — written as globs from the repository's top? A change "
+        "touching one is always read as large. `[]` where there is none (§ 57).",
+    ),
+    "levels.radius.uncounted": ask(
+        "Which files name others and are named by them with nothing running on it, such as a "
+        "changelog or an index of documents? They are no file's dependents, and what names them "
+        "is not read. Unstated, every tracked file is counted (§ 57).",
+    ),
+    "levels.radius.dependents.small": ask(
+        "At how many files naming it, at most, is a changed file still small? Unstated, 5 "
+        "(§ 57).",
+    ),
+    "levels.radius.dependents.large": ask(
+        "From how many files naming it is a changed file large? Unstated, 20 (§ 57).",
+    ),
 
     # --- § 46. The settings a verified loop reads --------------------------
     "contract.scope": ask(
@@ -2341,9 +2375,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "(§ 46, § 4.8).",
     ),
     "critics": ask(
-        "How many critics should run at each point a role dispatches one — the "
-        "reviewing role's delegated read of the diff among them? Unstated, one (§ 45). "
-        + UNREAD_NOTE,
+        "How many reviewing agents should read each change's diff, side by side? Unstated, "
+        "one. Each one more costs another whole reading (§ 45).",
     ),
     "qa_passes": ask(
         "How many QA critic passes may refuse on one commit before the reviewing role "

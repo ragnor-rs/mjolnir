@@ -675,3 +675,8 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    mode: read
+    guarded: ["src/auth/**", "src/billing/**"]
+    irreversible: ["migrations/**", ".github/workflows/release.yml"]
+    uncounted: ["CHANGELOG.md"]

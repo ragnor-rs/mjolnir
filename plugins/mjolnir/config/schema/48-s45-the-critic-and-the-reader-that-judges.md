@@ -132,11 +132,15 @@ contradicts, and what that does is
 
 ### How many critics run
 
-How many critics run at each point is a project's setting, `critics`, declared in
+How many critics read a diff is a project's setting, `critics`, declared in
 [§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps). A project stating
-none has one critic run at each point a role dispatches one, which for the diff use is the
-reviewing role's one delegated read. ⛔ **While § 46 marks the key `# unread`, a stated count
-resolves to one and the reader reports it**, so one critic runs.
+none has one, the reviewing role's one delegated read. Where a project reads a change's radius,
+[§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break) states when more
+run. Every other use dispatches one critic.
+
+Where several read one diff they are dispatched side by side, each at the same head and with the
+same brief, and none is told what another found. Each hands back its own report, and each report is
+reproduced and tallied on its own. A finding two of them raise is fixed once.
 
 ### What the critic's carrier holds, and what it never decides
 
