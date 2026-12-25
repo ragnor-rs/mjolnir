@@ -14,7 +14,8 @@ Both are cited here and not restated. In order:
    ```
 
    A correction the planner reported and the record lacks is recorded first, with
-   `research.py correction`, in the form `research.py form` prints.
+   `research.py correction`, in the form `research.py form` prints. Where its quote was refused and
+   you quote the item otherwise, the planner's quote goes under `reported`.
 2. **Put each one under `ask` to the person** through the harness's question tool, as a design
    question: the old text, the proposed text and the evidence, with the options to write the
    proposal, to leave the item as it is, and last the one that rejects the proposals. Record what
@@ -30,15 +31,22 @@ Both are cited here and not restated. In order:
 3. **Write them onto the item**:
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write-corrections --item <the item> --root <work-root>
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write-corrections --item <the item> --root <work-root> \
+     --outcome "<the item's outcome heading>" --acceptance "<its acceptance heading>"
    ```
 
+   ⛔ The two headings are read off the item, never off the record: they are what shows that the
+   planner named the right sections. Leave out one the item has no section for.
+
    - **Exit 0** ⇒ none is open.
-   - **Exit 1** ⇒ one still waits on the person, listed under `ask`, or the write was refused with
-     the reason printed.
+   - **Exit 1** ⇒ one is still open, under `ask` or `write`; or one was closed, under `gone`,
+     because the item no longer carries its old text; or the write was refused with the reason
+     printed. Read the item for each one under `gone`: where it is still wrong in other words,
+     record that as a new correction.
    - **Exit 3** ⇒ somebody edited the item since. Nothing was written. Put the printed `body`
      through the ingestion step and read it, then run the command again with `--read <the digest>`.
-     A correction whose old text is gone from it is recorded again against the new text.
+     Where the edit left an old text standing more than once, record the correction again with a
+     longer quote, which takes the open one's place.
 4. **Then the plan.** Where every correction was a fact, keep the draft the planner named with
    `research.py write --kind implementation`. Where one was asked about, dispatch a fresh planner
    whose brief carries the answers and the condition as the item now states it.

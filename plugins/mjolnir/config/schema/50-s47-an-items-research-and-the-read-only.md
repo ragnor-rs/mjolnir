@@ -214,22 +214,26 @@ is [§ The loop](03-the-loop.md#what-an-acceptance-condition-is-written-as)'s ru
   criterion included. So does one the planner marked as changing either. The headings are
   [§ 4.4](07-s4-work-item-facets.md#44-template)'s where the project maps them and the planner's
   report names them otherwise; where an item has no such section, every correction to it is asked
-  about.
+  about. ⛔ Where the project maps none, the session states both headings again at the write, as it
+  read them on the item, and a write under others is refused.
 - **A correction is refused** with no evidence, where its old text does not stand in the item
   exactly once, and where the result loses a heading, empties a section or states fewer criteria.
-  ⛔ An answer does not lift the last: this route rewrites a criterion and drops none.
+  ⛔ An answer does not lift the last: this route rewrites a criterion and drops none. Where no
+  acceptance section is located, the criteria counted are the list entries of the whole text.
 - ⛔ **The implementation plan is refused, and the kept documents do not hold, while a correction is
-  open** — neither written nor declined by the person — or while a planner's kept report names one
-  the record lacks.
+  open** — neither written nor declined by the person, its old text still in the item — or while a
+  planner's kept report names one the record lacks.
 - **How the plan then comes to be kept.** Where every correction is a fact, the planner leaves its
   implementation plan as a draft written against the corrected text, and the session writes the
   corrections and keeps the draft. Where one needs an answer there is no draft: the session asks,
   records, writes, and dispatches a fresh planner.
 - **The write is [§ 3](06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read)'s
   `write_body`.** A text that changed since the corrections were reported is printed and nothing is
-  written: the session reads it and runs the command again with the digest it printed. Under
-  `tracker.duplicate: append` the existing text stays as it was and the corrections go in one dated
-  section, their source in a comment. A tracker that writes no body takes them as one comment.
+  written: the session reads it and runs the command again with the digest it printed. A correction
+  whose old text is then gone from the item is closed and named, for the session to read whether the
+  item is still wrong. Under `tracker.duplicate: append` the existing text stays as it was and the
+  corrections go in one dated section, their source in a comment. A tracker that writes no body, or does not admit this one,
+  takes them as one comment. A credential in an old text is left out wherever that text is quoted.
 
 ### A deeper round, after every proposal is rejected
 

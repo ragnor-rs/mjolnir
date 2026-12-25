@@ -48,8 +48,11 @@ Usage:
     research.py [--skills-root S] answer-correction --item N --id C --as A --given WORDS --by WHO
                                          [--text T] [--root R]
                                                    keep the person's answer about one
-    research.py [--skills-root S] write-corrections --item N [--read DIGEST] [--root R]
-                                                   write onto the item every one that may be
+    research.py [--skills-root S] write-corrections --item N [--outcome H] [--acceptance H]
+                                         [--read DIGEST] [--root R]
+                                                   write onto the item every one that may be;
+                                                   the headings are the item's own, needed
+                                                   where the project maps none
     research.py --self-test                        plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `decide`: workers run; for
@@ -59,8 +62,8 @@ was refused, or `read` found a document missing or stale, 2 the configuration, t
 could not be read, 3 `decide`: no worker runs, and the research is done in the
 role's own window, its three documents kept all the same; `write-corrections`: the
 item's text changed since it was read, so nothing was written and the text is
-printed to be read. `write-corrections` exits 1 while a correction still waits on
-the person.
+printed to be read. `write-corrections` exits 1 while a correction is still open, and
+on the run that closed one because the item no longer carries its old text.
 """
 
 from __future__ import annotations
@@ -981,11 +984,14 @@ def _standing_corrections(directory: str, root: str, handbacks: str | None) -> l
     """Every correction holding the implementation plan back: open, or reported and not kept."""
     import corrections  # noqa: PLC0415
 
-    record = corrections.load(os.path.join(directory, FILES[CORRECTIONS]))
+    try:
+        record = corrections.load(os.path.join(directory, FILES[CORRECTIONS]))
+    except corrections.CorrectionError as error:
+        raise Unreadable(str(error)) from error
     held = corrections.standing(record)
     if not os.path.exists(os.path.join(directory, FILES["plan"])):
         return held
-    known = {entry.get("old") for entry in corrections.entries_of(record)}
+    known = corrections.quotes_of(record)
     try:
         reports = _reports_since(directory, root, handbacks)
     except Exception:  # noqa: BLE001 -- a store that does not resolve kept no report either
@@ -994,7 +1000,8 @@ def _standing_corrections(directory: str, root: str, handbacks: str | None) -> l
         for one in _items(report.get("corrections")):
             old = _block(one).get("old")
             if old not in known:
-                held.append(f"reported in {path} and not kept: {str(old)[:80]!r}")
+                held.append(f"reported in {path} and not kept: {str(old)[:80]!r} (recorded with "
+                            "another quote, it carries this one as `reported`)")
     return held
 
 
@@ -1524,6 +1531,9 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "write-corrections":
             each.add_argument("--read", dest="digest",
                               help="the digest of a changed text, once it was read")
+            for part in ("outcome", "acceptance"):
+                each.add_argument(f"--{part}", help=f"the heading of the item's {part} section, as "
+                                  "you read it; left out where the item has none")
     drafted = sub.add_parser("draft", help="keep a planner's draft in the store, and say where")
     drafted.add_argument("--item", required=True)
     drafted.add_argument("--name", required=True)
@@ -1554,13 +1564,14 @@ def _corrections(chosen: str, args: argparse.Namespace, resolved: reader.Config,
                                       _arg(args, "given") or "", _arg(args, "by") or "",
                                       _arg(args, "text")))
             return 0
-        came = corrections.write(path, tracker, resolved, item, _arg(args, "digest"))
+        came = corrections.write(path, tracker, resolved, item, _arg(args, "digest"),
+                                 stated={name: _arg(args, name) for name in corrections.CONDITION})
     except corrections.CorrectionError as error:
         raise ResearchError(str(error)) from error
     _print(came)
     if came.get("moved") is True:
         return 3
-    return 1 if came.get("ask") else 0
+    return 1 if any(came.get(name) for name in ("ask", "write", "gone")) else 0
 
 
 def main(argv: list[str]) -> int:
@@ -2485,7 +2496,8 @@ def self_test() -> int:
                        str(held))
             check_that("⛔ and a fact not written yet refuses the plan as well",
                        *refused(implementing(), "not written yet"))
-            corrections.write(path, corrections.FakeTracker(corrections.SAMPLE), bare, "7")
+            corrections.write(path, corrections.FakeTracker(corrections.SAMPLE), bare, "7",
+                              stated={"outcome": "Outcome", "acceptance": "Acceptance check"})
             implementing()()
         import handback
 
@@ -2496,6 +2508,14 @@ def self_test() -> int:
         _replace(reported_at[:-len(".json")] + handback.RECORD, json.dumps({"tree": root}))
         check_that("⛔ a correction a planner reported and nobody kept refuses the plan",
                    *refused(implementing(), "a line nobody kept"))
+        _replace(path, "not a record")
+        try:
+            read(directory, root, "7", handbacks)
+            answered = "it was read"
+        except Unreadable as error:
+            answered = str(error)
+        check_that("⛔ a record of corrections that cannot be read is named, never passed over",
+                   "could not be read" in answered, answered)
 
     planner_may = f"python3 {os.path.join(HERE, 'research.py')} "
     for operation, who, admitted_to in (
