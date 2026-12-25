@@ -220,6 +220,9 @@ def reply_lines(path: str, digest: str, document: Block, limit: int | None) -> s
         counts += f", firing: {firing}, use: {document.get('use')}"
     if isinstance(unestablished, list):
         counts += f", unestablished: {len(unestablished)}"
+    corrections = document.get("corrections")
+    if isinstance(corrections, list):
+        counts += f", corrections: {len(corrections)}"
     worker = document.get("worker")
     if isinstance(worker, str):
         counts += f", worker: {worker}"
@@ -484,6 +487,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     one_finding: dict[str, object] = {"what": "a fact", "where": "a.py:1"}
     worker_findings: dict[str, object] = {"worker": "w1", "findings": [one_finding],
                                           "unestablished": [], "outside": []}
+    planned: Block = {"worker": "planner", "findings": [], "unestablished": [], "outside": [],
+                      "corrections": [{"old": "a", "new": "b", "where": "c", "changes": "fact"}]}
+    check("the reply counts the corrections a planner reported, where its report has the list",
+          "corrections: 1" in reply_lines("p", "d", planned, None)
+          and "corrections" not in reply_lines("p", "d", {"worker": "w1", "findings": []}, None))
     stop: Block = {"hook_event_name": "SubagentStop", "agent_id": "ag5",
                    "agent_type": "mjolnir:researcher", "cwd": "/nowhere",
                    "stop_hook_active": False,
@@ -535,4 +543,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

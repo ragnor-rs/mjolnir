@@ -476,7 +476,7 @@ operations, which is why none of them could be assumed.
 
 Each row is keyed by the operation § 3 states. The rows are the operations the survey measured;
 § 3's list is longer, and `advance_on_merge`, `set_labels`, `assign`, `checklist_read` and
-`checklist_write` are argued below rather than in the table. Six operations added to § 3 after the
+`checklist_write` are argued below rather than in the table. The operations added to § 3 after the
 survey have a table of their own, [below](#the-operations-added-after-the-survey).
 
 `search_items` is the one operation on § 3's list the survey did not reach. Its shapes were
@@ -543,11 +543,12 @@ below and already has a home of its own.
 
 ### The operations added after the survey
 
-Eleven operations joined § 3's list after the survey, each because a role needed a reading or a
+These operations joined § 3's list after the survey, each because a role needed a reading or a
 write no project's copy took: `read_comments`, `read_vocabulary`, `read_closing_list`,
 `grouping_items`, `read_current_grouping`, `open_groupings`, `read_grouping_released`,
-`link_relation`, `read_relations`, `create_label` and `close_item`. No copy's measurement stands behind
-them, so the table records what each implementation in `plugins/mjolnir/scripts/adapters/` does.
+`link_relation`, `read_relations`, `create_label`, `close_item` and `write_body`. No copy's
+measurement stands behind them, so the table records what each implementation in
+`plugins/mjolnir/scripts/adapters/` does.
 An absence is that implementation's, declared in its module with the reason
 ([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability)),
 and § 3's stated fallback is what a role gets there.
@@ -565,8 +566,14 @@ and § 3's stated fallback is what a role gets there.
 | `read_relations` | **absent**, with `link_relation` | **absent**, with `link_relation` | the links that arrive with the item; a type the project maps no name for comes back under `unnamed`, and the dependency's type never appears | **absent**, with `link_relation` |
 | `create_label` | asked for by name first, the name quoted into the path, and created only on the host's `404`; a label already there is left with its colour | **absent**: a board spans repositories, so no one label set exists to add to | **absent**: a label is site-wide and exists once an item carries it | the board read again, and a label it lacks posted with no colour |
 | `close_item` | the issue read first and closed with the reason `completed` only where it is open | the issue behind the card, the same way: a column never closes it | **absent**: the transition into the `terminal` status is the close | **absent**: a card's list is its status, and archiving it hides it |
+| `write_body` | the issue read, its body compared with the one handed as read, edited in one call and read again | the issue behind the card, the same way | the stored document compared as text and written as a document, only where its text form reproduces it; **absent** for a description holding a table, a nested list or a mark inside a sentence | the description sent in the request's body rather than its address, and refused over 16384 characters before any call |
 
-What the table states is the code, and this document records no live run of any of the eleven.
+What the table states is the code, and this document records no live run of any of them. For
+`write_body`, whose rule is
+[`schema.md § 3 → A body is replaced only where it is still the one that was read`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read),
+that leaves unmeasured what each tracker does to a written body beyond line endings and
+trailing whitespace, which its read-back reports as a failure, and whether a live Jira adds
+attributes to a stored description, which would take the comment fallback.
 `link_relation` and `read_relations` in particular were exercised only against the Jira suite's fake
 host: the link-type names a real site uses, and which side of a link each item reads, are
 unmeasured. So is `read_current_grouping` against a live board: the sprint field's schema and its
@@ -1434,7 +1441,8 @@ A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
 grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
 call, the token share of lone consecutive reads and how often a session opened the toolkit's own
-text by hand, each beside its session and request counts.
+text by hand, each beside its session and request counts. What the sessions' subagents were sent is
+printed apart, by the agent's type and the model.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -4678,6 +4686,13 @@ fifteen times the tokens of a single chat. The rule is
   The lead writing its plan first is the research system's own practice: a context that is lost
   shows what was asked of whom. The research is refused where the tree moved since the plan,
   because nothing but a worker was meant to be running, and no worker writes.
+- **What the research finds wrong in the item is corrected on the item, and the plan waits for
+  it**, at
+  [`schema.md § 47 → A correction to the item's own text`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text).
+  The record is `corrections.json`, beside the item's other documents, and `research.py` carries its
+  four commands. It establishes that the text changed as recorded and that the person answered where
+  the condition changed. It does not establish that a correction is right, that the evidence it
+  names says so, or that the words recorded as an answer are the person's.
 - **The fresh context is the documents, not a new process**, at
   [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the
@@ -4771,7 +4786,7 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
-## The merge policy: a proven change merges unasked, inside a tier and under a record
+## The merge policy: a proven change merges unasked, under a record
 
 Before this, every merge waited on the person's ask, and the one setting the surface admitted in its
 place, `merge.mode: auto_when_proven`, resolved to the ask and was reported. The person's ruling of
@@ -4783,7 +4798,16 @@ counts a bot's review as a review, so the separation has to be held outside it (
 agents press merge*). The rule is
 [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 
-- **Tiers are deterministic rules over what the host lists**, at
+- **The end-to-end runs are the ones already kept per criterion**, at
+  [`schema.md § 49 → The end-to-end reading`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
+  The tie between a criterion and its scenarios already keeps each run with its commit, exit status
+  and executed count, so a second record would have been a second answer. Every criterion is held,
+  and not only those of a change touching a judged tree: nobody is asked, so a criterion no scenario
+  reaches has to say so. The record gained the place a run was made, which is printed and not
+  judged, since which places are acceptable is a separate decision.
+- **A reading that does not apply is said, not passed**, at the same section. A project with no
+  end-to-end suite, or no tier, would otherwise get a record that reads as if the check had run.
+- **Tiers are a limit a project may add, as deterministic rules over what the host lists**, at
   [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
   Paths, lines changed and lines deleted, read from the change's file list, and nothing judged. A
   renamed file's old path is held to the tier too, since a rename out of a guarded directory is a
@@ -4829,8 +4853,9 @@ agents press merge*). The rule is
 
 ### What this does not establish
 
-None of the five readings has been taken against a real change, and no `SubagentStop` record has
-been written by a live critic's dispatch: the carrier's suite plants a host and a store. Whether
+No reading has been taken against a real change, and no `SubagentStop` record has been written by a
+live critic's dispatch: the carrier's suite plants a host and a store. The end-to-end reading was
+taken over runs the suite made itself in a scratch repository, never a project's own. Whether
 the harness hands the dispatching role the same agent id it reports to the hook is the first live
 dispatch's to show. The diff critic's and the test critics' passes are not read; only the QA pass
 over the bundle is held to having been a critic's. A `done:` check a person answers, or a gate

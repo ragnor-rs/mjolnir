@@ -2364,17 +2364,20 @@ ANSWERED_BY: dict[str, Answer] = {
     ),
     "merge.mode": ask(
         "Who merges a change? Unstated (`ask`), the session merges once you say go. "
-        "`auto_when_proven` merges without asking a change whose criteria the gate and "
-        "the critics have read passing, where it falls inside a tier you state, and asks "
-        "for anything a tier does not hold (§ 49). `person_on_host` leaves every merge to "
+        "`auto_when_proven` merges without asking once the checks are green, the end-to-end "
+        "scenarios have passed where the project has them, and an independent critic has read "
+        "the evidence; anything short of that is asked about (§ 49). It needs a criteria ledger "
+        "per item (`contract.scope: item` or `grouping`), and a project keeping none is asked "
+        "about each merge. `person_on_host` leaves every merge to "
         "you on the code host: the session waits for your merge up to a stated bound, and "
         "once the host reports it merged the tree is released and the shared checkout "
         "fast-forwarded (§ The loop → A merge a person makes on the host).",
     ),
     "merge.tiers.name": ask(
-        "What is each tier of changes that may merge without the ask called? The name "
-        "is what the record of such a merge carries. ⛔ Asked only where merges are "
-        "admitted without the ask, and one tier at least is required there (§ 49).",
+        "Should only some changes be allowed to merge without the ask, by path and size? If "
+        "so, what is each such tier called? The name is what the record of such a merge "
+        "carries. ⛔ An optional limit, asked only where merges are admitted without the ask: "
+        "with no tier, any proven change is admitted (§ 49).",
     ),
     "merge.tiers.paths": ask(
         "Which globs must every path a change in that tier touches match, read from the "
@@ -4299,6 +4302,16 @@ def _rules_files_over(skills_root: str, proposal: Block) -> list[str]:
         for size in sizes if size.over(ceiling)]
 
 
+def _merge_policy_needs(proposal: Block) -> list[str]:
+    if _at(proposal, "merge.mode") != "auto_when_proven":
+        return []
+    if _at(proposal, "contract.scope") not in (None, "none"):
+        return []
+    return ["`merge.mode: auto_when_proven` reads its evidence from a criteria ledger, and this "
+            "proposal keeps none (`contract.scope: none`), so every merge would still be asked "
+            "about. `contract.scope: item` keeps one per item (§ 49)."]
+
+
 def measure_always_loaded(skills_root: str) -> Block:
     """The always-loaded total the project's tree holds, with the block setup proposes.
 
@@ -5548,6 +5561,7 @@ def propose(
                 "a rules file moves to a file read on demand (§ 38).")
 
     report.extend(_rules_files_over(skills_root, proposal))
+    report.extend(_merge_policy_needs(proposal))
 
     every = {
         one["key"]: one
@@ -6969,6 +6983,16 @@ def self_test() -> int:
           and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
           == proposed_block.get("rules"),
           f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
+    def ledger_lines(merge: Block, contract: Block) -> list[str]:
+        policy_answers: Block = {**documents_answered, "merge": merge, "contract": contract}
+        return [line for line in propose(ruled, policy_answers)["report"]
+                if "criteria ledger" in line]
+    check("a proposal merging unasked and keeping no criteria ledger says each merge is still asked",
+          len(ledger_lines({"mode": "auto_when_proven"}, {"scope": "none"})) == 1)
+    check("one keeping a ledger per item is told nothing",
+          ledger_lines({"mode": "auto_when_proven"}, {"scope": "item"}) == [])
+    check("and neither is one whose merges are asked",
+          ledger_lines({"mode": "ask"}, {"scope": "none"}) == [])
     # ⛔ § 38's ceiling on one rules file: said where a file is over it, never raised to fit.
     said_within = _rules_files_over(ruled, proposed_here["proposal"])
     grown = _a_tree({"CLAUDE.md": rules_body + section * 5})
@@ -7200,6 +7224,13 @@ def self_test() -> int:
         check(f"{name} re-written changes nothing it was not asked to",
               again["holds"] and after == text and not again["changed"],
               f"changed {again.get('changed')!r}")
+
+    print("\nA merge policy written with no path or size limit:")
+    unlimited = _an_example("github-issues.yaml")
+    unlimited["merge"] = {"mode": "auto_when_proven"}
+    unlimited_written = write(_a_tree({}), unlimited)
+    check("a configuration stating the policy and no tier is written and read back",
+          unlimited_written["holds"], f"{unlimited_written!r}"[:400])
 
     print("\nA configured project, edited key by key:")
     root = _a_tree({})
@@ -8739,4 +8770,6 @@ def _main(argv: list[str] | None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, main))

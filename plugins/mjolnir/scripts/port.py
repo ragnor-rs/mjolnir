@@ -197,6 +197,8 @@ LINK_FOR_CLOSE = "link_for_close"
 # default and the third names its own.
 WROTE_A_STATUS = "set_state"
 
+WRITE_BODY = "write_body"
+
 # The kind that addresses nothing, shared by every port: § 3's trackerless
 # configuration and § 26's project with no destination are the same statement one
 # port apart, and both get the adapter that implements nothing. Spelled out for
@@ -304,6 +306,41 @@ class AbsentForShape(Exception):
     `ConfigError` raised where it is read; this is a configuration the surface
     allows, on a tracker that cannot do this one thing with it.
     """
+
+
+class ChangedSince(Exception):
+    pass
+
+
+def folded_body(text: object) -> str:
+    lines = str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join(line.rstrip() for line in lines).rstrip("\n")
+
+
+def same_body(one: object, other: object) -> bool:
+    return folded_body(one) == folded_body(other)
+
+
+def hold_as_read(item: object, held: object, before: object) -> None:
+    if not same_body(held, before):
+        raise ChangedSince(
+            f"the body of item {item} is not the one handed as read, so somebody edited "
+            "it since. Nothing was written: read the item again, and decide over what it "
+            "says now."
+        )
+
+
+def hold_as_written(item: object, held: object, sent: object) -> None:
+    if not same_body(held, sent):
+        raise HostUnavailable(
+            f"the body of item {item} was written and read back different from the one "
+            "sent, so what the tracker holds has to be read before anything rests on it"
+        )
+
+
+def added_lines(before: object, after: object) -> str:
+    held = set(folded_body(before).split("\n"))
+    return "\n".join(line for line in folded_body(after).split("\n") if line not in held)
 
 
 # A table row's cells, split on its **unescaped** pipes -- the grammar
@@ -1469,6 +1506,13 @@ class Port:
                 performed=False,
                 detail=f"{fallback} The `{self.kind}` implementation has nothing "
                 f"to perform `{operation}` on in this configuration: {error}",
+            )
+        except ChangedSince as error:
+            return Outcome(
+                operation,
+                performed=False,
+                refused=True,
+                detail=f"Refused, and nothing was written: {error}",
             )
         except HostThrottled as error:
             # ⛔ Before its parent, and never reported as the host not answering:
@@ -6444,10 +6488,100 @@ def self_test() -> int:
             )
 
     _hold_filing(check)
+    _hold_body_write(check)
 
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
     return 1 if failures else 0
+
+
+def body_write_refusal(item: str, skills_root: str) -> str:
+    import claim
+
+    through = ("its text is corrected with `research.py correction` and "
+               "`research.py write-corrections` (§ 47)")
+    session = holder.identity()
+    if not session:
+        return ""
+    try:
+        wanted = claim.tracker_identifier(item, skills_root=skills_root)
+        held = [one.item for one in found_work.standing_for(session, os.getcwd(), skills_root)
+                if one.held]
+        for one in held:
+            if claim.tracker_identifier(one, skills_root=skills_root) == wanted:
+                return f"this session holds item {wanted}, so {through}."
+    except (claim.ClaimError, holder.HolderError, OSError) as error:
+        return (f"whether this session holds item {item} could not be read ({error}). Where it "
+                f"does, {through}.")
+    return ""
+
+
+def _hold_body_write(check: Callable[[str, object, str], None]) -> None:
+    import tempfile
+    from pathlib import Path
+
+    print("\n  an item's body replaced:")
+    body = {"held": "## Outcome\r\n\r\nA path is `old.py`.  \n\n"}
+    read = "## Outcome\n\nA path is `old.py`."
+
+    def write_body(number: str, new: str, before: str) -> dict[str, object]:
+        hold_as_read(number, body["held"], before)
+        body["held"] = new
+        hold_as_written(number, body["held"], new)
+        return {"number": number, "body": body["held"]}
+
+    def careless(number: str, new: str, before: str) -> dict[str, object]:
+        body["held"] = new
+        return {"number": number, "body": new, "before": before}
+
+    def through(performs: Callable[[str, str, str], object], before: str) -> Outcome:
+        return Port(_any_example(), adapter=Adapter({WRITE_BODY: performs})).invoke(
+            WRITE_BODY, "1", "a new body", before)
+
+    def changed_is_refused(outcome: Outcome) -> bool:
+        return outcome.refused and not outcome.failed and not outcome.performed
+
+    fallback = port_spec().operations()[WRITE_BODY]
+    moved = through(write_body, "another body")
+    check("⛔ a body changed since it was read is refused, and is neither a failure nor the fallback",
+          changed_is_refused(moved) and fallback not in moved.detail
+          and "read the item again" in moved.detail and "old.py" in body["held"], str(moved))
+    kept = body["held"]
+    planted = through(careless, "another body")
+    check("and an implementation writing with no comparison reddens that",
+          not changed_is_refused(planted) and body["held"] != kept, str(planted))
+    body["held"] = kept
+    check("line endings and trailing whitespace are no change, so the same body is written",
+          through(write_body, read).performed and body["held"] == "a new body", body["held"])
+    absent = Port(_any_example(), adapter=Adapter()).invoke(WRITE_BODY, "1", "new", read)
+    check("a tracker without the operation answers the comment fallback",
+          not absent.performed and not absent.refused and not absent.failed
+          and absent.detail == fallback and "comment" in fallback, str(absent))
+
+    with tempfile.TemporaryDirectory() as raw:
+        checkout, tree = holder.plant_repository(Path(raw))
+        holder.record(tree, "session-a")
+
+        def ask(item: str, session: str) -> tuple[int, str]:
+            done = subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "--skills-root", str(checkout),
+                 "--invoke", WRITE_BODY, "--argument", item, "--argument", "new",
+                 "--argument", "old"],
+                capture_output=True, text=True, cwd=str(checkout), timeout=60, check=False,
+                env={**os.environ, holder.SESSION_ENV: session,
+                     "CLAUDE_CONFIG_DIR": str(Path(raw) / "home")})
+            return done.returncode, done.stdout + done.stderr
+
+        def refused(answer: tuple[int, str]) -> bool:
+            return answer[0] == 2 and "write-corrections" in answer[1]
+
+        own = ask("7", "session-a")
+        check("⛔ the body of the item the session holds is not written by name", refused(own),
+              own[1][-300:])
+        for label, answer in (("another item", ask("8", "session-a")),
+                              ("a session holding no item", ask("7", "session-b"))):
+            check(f"{label} goes on to the configuration", not refused(answer)
+                  and "Traceback" not in answer[1], answer[1][-300:])
 
 
 def _hold_filing(check: Callable[[str, object, str], None]) -> None:
@@ -7043,6 +7177,11 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
+    if invoked == WRITE_BODY and arguments:
+        why = body_write_refusal(arguments[0], skills_root)
+        if why:
+            print(f"Refused: {why}", file=sys.stderr)
+            return 2
     # ⛔ The same refusal for the grouping close, and for the same reason one
     # direction over: § 4.8's `closed_by` guard sits inside `--mark-released`, so
     # naming the operation would close a grouping past the one writer check the
@@ -7517,5 +7656,6 @@ if __name__ == "__main__":
     # classes are one there -- which is why the dispatch is the fix rather than a
     # wider `except`.
     import port as _itself
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
 
-    sys.exit(_itself.main(sys.argv[1:]))
+    sys.exit(run_log.run(__file__, lambda: _itself.main(sys.argv[1:])))

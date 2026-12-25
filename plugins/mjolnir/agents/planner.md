@@ -51,6 +51,11 @@ host, the project's practice record, and every edit.
   implementation plan can be written is returned, with its options, and you keep the plan and the
   research but neither the implementation plan nor the test plan. The session asks it and dispatches
   a fresh planner whose brief carries the answer.
+- **The item's own text, found wrong, is recorded and reported.** Read
+  `research.py corrections --item <item>` first: a correction already there is not reported again.
+  Record each new one with `research.py correction --file <path>`, in the form `research.py form`
+  prints under `correction`, and return it under `corrections`. You never write it onto the item.
+  Then keep neither plan: the design steps say when you leave the two as drafts.
 - **Work from the tree the brief names**, every path absolute under it. A shell call refused as
   resolving outside a tree means the session entered a tree after it dispatched you: report that
   as the cause.
@@ -68,6 +73,7 @@ Return one JSON document and nothing after it:
 {"worker": "planner",
  "findings": [{"what": "the plan, research, practice note, implementation plan or test plan kept, or the built check's verdict", "where": "the path or the command and what it printed"}],
  "questions": [{"question": "what the person must decide", "options": ["each option, one line"], "why": "what in the plan depends on it"}],
+ "corrections": [{"old": "the item's own words, exactly as it carries them", "new": "what they should say", "where": "the file and line, or the command and output, that shows it", "changes": "fact, outcome or criterion"}],
  "record": [{"rule": "a looked-up practice the design follows", "applies_to": "its subject, in a few words", "case": "what it governs here", "source": "the address it was read at"}],
  "unestablished": [{"what": "what you could not establish", "why": "why"}],
  "outside": ["one line about something outside the design stage, unfollowed"]}

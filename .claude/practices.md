@@ -127,6 +127,20 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A condition that does not apply is reported as a state of its own, never as passed or missing
+
+issue 874: merge_policy.py answers applies false for the tier with none stated and the end-to-end
+reading with no suite, and names both in the reply
+
+Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
+
+## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
+
+Looked up at:
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)
@@ -161,6 +175,13 @@ issue 754: ls-remote exits 0 whenever it reached the remote, listing nothing for
 only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
+
+## An unset git configuration key is read only from exit 1 of git config --get; the rest is unread
+
+issue 937: claim.py brief says no upstream is configured only on exit 1, for a well-formed key in a
+tree it has already read; every other failure is reported as unread
+
+Looked up at: https://git-scm.com/docs/git-config
 
 ## A reviewer runs a change only in an environment the repository defines; with none it runs none
 
@@ -327,6 +348,48 @@ copied then deleted across one. Issue 846: ledger._adopt moving the records from
 the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
+
+## A log or trace library swallows its own failures and never throws into the program it instruments
+
+issue 918: run_log.run changes no hook's or script's answer or exit status, whatever happens to the
+log
+
+Looked up at:
+https://raw.githubusercontent.com/open-telemetry/opentelemetry-specification/main/specification/error-handling.md
+
+## A log is written from an allowlist of named fields, never by removing what is sensitive
+
+issue 918: every name, result and reason in the run log comes from the shipped tree, and anything
+else is `unnamed`; vendor guidance, not a standard
+
+Looked up at:
+https://docs.guidewire.com/security/secure-coding-guidance/logging-sensitive-information-PII/
+
+## The start of an operation is recorded apart from its end, so one that was killed still shows
+
+issue 918: a call's open file is written before it runs and removed with its record; that a missing
+end means killed is an inference from the source
+
+Looked up at: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+
+## A very frequent event is kept as a count, a sum and a maximum, not one record each
+
+issue 918: a hook that passes raises its count, total and longest time per session and issue
+
+Looked up at: https://opentelemetry.io/docs/specs/otel/metrics/data-model/
+
+## Log records are numbered in sequence, so a reader can say how many are missing
+
+issue 918: the count kept beside each session's file also shows a loss at the end, which a number
+alone cannot
+
+Looked up at: https://www.kernel.org/doc/Documentation/ABI/testing/dev-kmsg
+
+## A skill a person types is seen by a UserPromptExpansion hook, never by PreToolUse on Skill
+
+issue 918: run_log.py note records a skill entered on both paths
+
+Looked up at: https://code.claude.com/docs/en/hooks
 
 ## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
 
@@ -695,3 +758,29 @@ by kind of change
 
 Looked up at:
 https://raw.githubusercontent.com/kubernetes/kubernetes/master/CHANGELOG/CHANGELOG-1.33.md
+
+## A Trello card update may carry its values in a JSON request body instead of the query string
+
+Applies to: writes to a Trello card
+
+the card description is sent in the request body, since a long one would not travel safely in the
+URL
+
+Looked up at: https://developer.atlassian.com/cloud/trello/rest/api-group-cards/
+
+## A Trello card description holds up to 16384 characters
+
+Applies to: writes to a Trello card
+
+write_body refuses a longer body before any call
+
+Looked up at: https://developer.atlassian.com/cloud/trello/guides/rest-api/object-definitions/
+
+## Where no conditional write exists, read just before replacing a whole field and keep one writer
+
+Applies to: replacing a whole field over an API with no conditional write
+
+write_body compares the tracker's body with the one the session read immediately before writing, and
+only the session holding the item writes corrections
+
+Looked up at: https://developers.capacities.io/api/overview/concurrency

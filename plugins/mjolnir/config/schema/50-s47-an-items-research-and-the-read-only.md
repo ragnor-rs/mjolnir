@@ -83,7 +83,9 @@ refused every call it could not attribute would have to be turned off to work.
 
 The planner writes the item's documents, so the same hook admits for it, beside the researcher's
 reads, the commands whose writes land in § 11's record store or § 59's note and nowhere else:
-`research.py write` and `draft`, `practices.py keep` and `questions`, and `built.py check`.
+`research.py write`, `draft` and `correction`, `practices.py keep` and `questions`, and
+`built.py check`. It may read the record of corrections and may neither answer one nor write one
+onto the item, which are the session's.
 `practices.py record` is not one, since the project's record is in the tree. It also admits
 `boundary.py write`, the outward check § 59's lookup puts its questions through before a web reader
 is sent them, which reads the file, prints a verdict and writes nothing — ⛔ in that one form only:
@@ -152,13 +154,14 @@ reboot removes it.
 |---|---|---|
 | the plan | ⛔ before any worker is dispatched, so a window lost mid-research shows what was asked of whom. In the role's own window it is `mode: none` with no worker, and binds the documents to the tree the research reads | it does not hold to the format, runs a slice twice, runs more code readers than the cap, names no worker where workers run, or names one where none does |
 | the research | after every worker has answered: what each found, and what each could not establish. In the role's own window, what the role read and what it could not establish | no plan is kept, a worker the plan names has no findings in it, or the tree's head or content moved since the plan was kept |
-| the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none |
-| the test plan | last, from the item's criteria and never from code: what shows each criterion works, by [the subsection below](#the-test-plan-and-the-scenarios-written-before-the-first-edit) | no implementation plan or no condition is kept, or a criterion is answered in none of the ways that subsection states |
+| the implementation plan | from the research and § 59's note: the change, one step to a line opening on its number, each step naming `Files:` the files it writes and `Check:` the check that shows it done, and a line `Practices:` citing the note | no research is kept; a step names no file or no check, or no line is a step; or § 59's step runs and no note is kept for the item, or the plan cites none; or [a correction to the item's own text](#a-correction-to-the-items-own-text) is open |
+| the test plan | last, from the item's criteria and never from code: what shows each criterion works, by [the subsection below](#the-test-plan-and-the-scenarios-written-before-the-first-edit) | no implementation plan or no condition is kept, a criterion is answered in none of the ways that subsection states, or [a correction to the item's own text](#a-correction-to-the-items-own-text) is open |
 
 Keeping a new plan starts a new pass and removes the research, the implementation plan and the test
 plan of the last one, since they answered another plan. It never removes the item's kept condition
 or the record of its scenarios, nor the rejected-set record
-[below](#a-deeper-round-after-every-proposal-is-rejected), which the new pass is steered by. Where the project asks for the person's go
+[below](#a-deeper-round-after-every-proposal-is-rejected) or the record of corrections, which the
+new pass is steered by. Where the project asks for the person's go
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)), the implementation plan is
 the `plan` that ask carries.
 
@@ -210,7 +213,8 @@ plans nothing.
 
 **The session keeps the condition first.** `research.py condition` keeps the item's criteria, one
 each and worded as the item words them, before the planner is dispatched, so a criterion the plan
-leaves out can be named. The planner may not write it. An item stating no acceptance condition is
+leaves out can be named. It is kept again where a criterion is corrected on the item. The planner
+may not write it. An item stating no acceptance condition is
 kept as `outcome`, with its outcome as the one criterion, and the reply says the plan was made
 against it.
 
@@ -266,6 +270,47 @@ An item designed before it had a test plan keeps its documents: `read` names wha
 session keeps the condition, and a planner writes the test plan alone. An item [routed to the
 person](10-s7-carrier.md#an-item-routed-to-the-person) goes through no design stage, so no test plan
 is owed for it, none is kept, and the reply says so.
+
+### A correction to the item's own text
+
+What the research finds wrong in the item itself is kept in a record beside its design documents,
+and the item is corrected from that record. What is corrected, and what the person is asked first,
+is [§ The loop](03-the-loop.md#what-an-acceptance-condition-is-written-as)'s rule.
+
+| step | whose it is | command |
+|---|---|---|
+| each correction recorded: the old text, the new text, where the evidence was read, and whether it changes a fact, the outcome or a criterion | the planner, once the research is kept | `research.py correction` |
+| each one that needs an answer put to the person as a design question, showing the old text, the proposed text and the evidence, and the answer recorded in their words | the session | `research.py answer-correction` |
+| every correction that may be written, written onto the item | the session | `research.py write-corrections` |
+
+- **Whether a correction needs an answer is read off the text.** One that changes what the outcome
+  or the acceptance section says needs one, whatever the planner called it, a path inside a
+  criterion included. So does one the planner marked as changing either. The headings are
+  [§ 4.4](07-s4-work-item-facets.md#44-template)'s where the project maps them and the planner's
+  report names them otherwise; where an item has no such section, every correction to it is asked
+  about. ⛔ Where the project maps none, the session states both headings again at the write, as it
+  read them on the item, and a write under others is refused.
+- **A correction is refused** with no evidence, where its old text does not stand in the item
+  exactly once, and where the result loses a heading, empties a section or states fewer criteria.
+  ⛔ An answer does not lift the last: this route rewrites a criterion and drops none. Where no
+  acceptance section is located, the criteria counted are the list entries of the whole text.
+- ⛔ **Both plans are refused, and the kept documents do not hold, while a correction is
+  open** — neither written nor declined by the person, its old text still in the item — or while a
+  planner's kept report names one the record lacks.
+- **How the plans then come to be kept.** Where every correction is a fact, the planner leaves its
+  implementation plan and its test plan as drafts written against the corrected text, and the
+  session writes the corrections and keeps the drafts. Where one needs an answer there is no draft:
+  the session asks, records and writes, keeps the
+  [condition](#the-test-plan-and-the-scenarios-written-before-the-first-edit) again as the item now
+  words it, and dispatches a fresh planner.
+- **The write is [§ 3](06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read)'s
+  `write_body`.** A text that changed since the corrections were reported is printed and nothing is
+  written: the session reads it and runs the command again with the digest it printed. A correction
+  whose old text is then gone from the item is closed and named, for the session to read whether the
+  item is still wrong. Under `tracker.duplicate: append` the existing text stays as it was and the
+  corrections go in one dated section, their source in a comment. A tracker that writes no body, or
+  does not admit this one, takes them as one comment. A credential in an old text is left out
+  wherever that text is quoted.
 
 ### A deeper round, after every proposal is rejected
 

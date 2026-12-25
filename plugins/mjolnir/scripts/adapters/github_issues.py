@@ -251,8 +251,6 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         ) from None
 
 
-
-
 # The named seam, as the implementations after this one have. ⚠️ Added later than
 # they were, and the reason is the suite beside this module: the refusals above
 # are this function's own, and a suite that substitutes `_gh` replaces the thing
@@ -652,6 +650,17 @@ def close_item(number: int | str) -> Block:
     _gh(["issue", "close", str(item["number"]), "--repo", _repo(),
          "--reason", "completed"], parse=False)
     return read_item(_number(item))
+
+
+def write_body(number: int | str, body: str, before: str) -> Block:
+    item = read_item(number)
+    if port.same_body(item.get("body"), body):
+        return item
+    port.hold_as_read(item["number"], item.get("body"), before)
+    _gh(["issue", "edit", str(item["number"]), "--repo", _repo(), "--body", body], parse=False)
+    written = read_item(_number(item))
+    port.hold_as_written(item["number"], written.get("body"), body)
+    return written
 
 
 def comment(number: int | str, body: str) -> Block:
@@ -1385,6 +1394,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "item_number": item_number,
     "set_state": set_state,
     "close_item": close_item,
+    "write_body": write_body,
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,
