@@ -12,8 +12,11 @@ reviewing carrier runs beside it where the project has one. ⛔ Every dispatch o
 role makes, here and in any later step, carries the arguments
 `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
 first, and each `unapplied` and `report` line goes in the reply
-([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). Their findings are taken seriously, but
-a delegated pass that found nothing is not a verdict:
+([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). ⛔ How
+many critics read the diff is the project's `critics`, as `config.py --facets critics` prints it,
+unless `levels.py radius show --item <the item> --root <work-root>` exits other than 3: then
+[`radius.md`](radius.md) is read before the dispatch, and says how many and at which effort. Their
+findings are taken seriously, but a delegated pass that found nothing is not a verdict:
 
 - **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
   independent scorer reproduced a real defect and every one returned the same middling confidence,

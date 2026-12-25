@@ -4959,6 +4959,15 @@ class Config:
                    if declined is not None else
                    f" State it, or decline it with `{WINDOW_DECLINED}`.")
             )
+        if self.get(RADIUS_MODE) is None:
+            reason = self.get(declined_by(RADIUS_MODE))
+            out.append(
+                f"No mode is stated for a change's radius (`{RADIUS_MODE}`), so every change is "
+                "planned and reviewed at the same level (§ 57)."
+                + (f" Declined (`{declined_by(RADIUS_MODE)}`): {' '.join(str(reason).split())}"
+                   if reason is not None else
+                   f" State it, or decline it with `{declined_by(RADIUS_MODE)}`.")
+            )
         if (self.get("context.artifacts.carrier") == "file"
                 and self.get("context.artifacts.max_age_minutes") is None):
             out.append(
@@ -11680,6 +11689,16 @@ LEVEL_HALVES = ("model", "effort")
 # of what admits one.
 LEVEL_PART = "part"
 LEVEL_PARTS: dict[str, tuple[str, ...]] = {"implement": ("edits",)}
+LEVEL_FIXED = "fixed"
+RADIUS_AGENTS = ("critic", "planner")
+RADIUS_KEY = f"{LEVELS_KEY}.radius"
+RADIUS_MODE = f"{RADIUS_KEY}.mode"
+RADIUS_READ = "read"
+RADIUS_GUARDED = f"{RADIUS_KEY}.guarded"
+RADIUS_IRREVERSIBLE = f"{RADIUS_KEY}.irreversible"
+RADIUS_UNCOUNTED = f"{RADIUS_KEY}.uncounted"
+RADIUS_SMALL = f"{RADIUS_KEY}.dependents.small"
+RADIUS_LARGE = f"{RADIUS_KEY}.dependents.large"
 LEVEL_INHERIT = "inherit"
 LEVEL_STRONGEST = "strongest"
 AGENTS_DIRECTORY = os.path.join(PLUGIN_ROOT, "agents")
@@ -11795,6 +11814,48 @@ def shipped_agents() -> list[str]:
     return sorted(name[:-3] for name in names if name.endswith(".md"))
 
 
+def _validate_radius(data: Block) -> None:
+    declined = declined_by(RADIUS_MODE)
+    if _has(data, declined):
+        reason = _get(data, declined)
+        if _get(data, RADIUS_MODE) is not None:
+            raise ConfigError(
+                declined,
+                f"is stated beside `{RADIUS_MODE}`; § 57 states it in the mode's place. Delete "
+                "whichever of the two is not meant.",
+            )
+        if not isinstance(reason, str) or not reason.strip():
+            raise ConfigError(
+                declined,
+                f"is {reason!r}; it is the sentence saying why no change's radius is read (§ 57).",
+            )
+    for path in (RADIUS_GUARDED, RADIUS_IRREVERSIBLE, RADIUS_UNCOUNTED):
+        globs = _get(data, path)
+        if globs is None:
+            continue
+        if not isinstance(globs, list) or not all(
+            isinstance(glob, str) and glob.strip() for glob in globs
+        ):
+            raise ConfigError(
+                path,
+                f"is {globs!r}; it is a list of globs over whole paths from the repository's "
+                "top, and `[]` where there is none (§ 57).",
+            )
+    counts: dict[str, int] = {}
+    for path in (RADIUS_SMALL, RADIUS_LARGE):
+        count = _get(data, path)
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ConfigError(
+                path, f"is {count!r}; it is a number of files, a whole one of zero or more (§ 57).")
+        counts[path] = count
+    if counts[RADIUS_SMALL] >= counts[RADIUS_LARGE]:
+        raise ConfigError(
+            RADIUS_SMALL,
+            f"is {counts[RADIUS_SMALL]}, and `{RADIUS_LARGE}` is {counts[RADIUS_LARGE]}. The "
+            "first is below the second, or one file would read both small and large (§ 57).",
+        )
+
+
 def _validate_levels(data: Block, facts: Facts) -> None:
     """§ 57's entries, each one a level a role or a shipped agent is stated at.
 
@@ -11820,6 +11881,7 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"is written with no value. State one, `{LEVEL_INHERIT}` included, or take "
                 "the key out to keep the default (§ 57).",
             )
+    _validate_radius(data)
     entries = _get(data, LEVELS_STATED)
     if entries is None:
         return
@@ -11881,6 +11943,18 @@ def _validate_levels(data: Block, facts: Facts) -> None:
                 f"{where}.effort",
                 f"is {effort!r}; § 57 allows {' | '.join(efforts)}.",
             )
+        if entry.get(LEVEL_FIXED) is not None:
+            if not isinstance(entry[LEVEL_FIXED], bool):
+                raise ConfigError(
+                    f"{where}.{LEVEL_FIXED}",
+                    f"is {entry[LEVEL_FIXED]!r}; it is `true` or `false` (§ 57).",
+                )
+            if subject != "agent" or name not in RADIUS_AGENTS:
+                raise ConfigError(
+                    f"{where}.{LEVEL_FIXED}",
+                    f"is stated for the {subject} {name!r}, and a radius moves only "
+                    f"{' and '.join(RADIUS_AGENTS)} (§ 57).",
+                )
         stated_part = entry.get(LEVEL_PART)
         part: str | None = None
         if stated_part is not None:
@@ -11999,9 +12073,8 @@ def _validate_loop_settings(data: Block, facts: Facts) -> None:
     ):
         raise ConfigError(
             CRITICS_KEY,
-            f"is {critics!r}; it is how many critics run at each point a role "
-            "dispatches one, a whole number of one or more (§ 46, § 45). None at "
-            "all would take away the reviewing role's delegated read.",
+            f"is {critics!r}; it is how many critics read a diff, a whole number of one or "
+            "more (§ 46, § 45). None at all would take away the reviewing role's delegated read.",
         )
     budget = _get(data, GOAL_BUDGET_PATH)
     if _has(data, GOAL_BUDGET_PATH) and (
@@ -18944,6 +19017,8 @@ MARKED_REQUIRED_WHEN = [
     # § 46's two, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
+    (RADIUS_GUARDED, RADIUS_MODE, RADIUS_READ),
+    (RADIUS_IRREVERSIBLE, RADIUS_MODE, RADIUS_READ),
     # § 58's one: landings are counted from a start only where a batch is asked about.
     ("qa_batch.since", "qa_batch.asked", "on_close"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
@@ -19200,7 +19275,6 @@ MARKED_PRIVATE_BLOCKS = ["day_log", "carriers.day_log", "language.artifacts.day_
 # change to this list too -- and a mark dropped without a reader is one that
 # reddens here rather than leaving a stated value silently doing nothing.
 MARKED_UNREAD = [
-    "critics",
     "goal.on_spent",
 ]
 
@@ -28192,6 +28266,32 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a role stated at two levels", f"{LEVELS_STATED}[1]",
          at(LEVELS_KEY, {"stated": [{"role": "file", "effort": "high"},
                                     {"role": "file", "effort": "low"}]})),
+        ("a radius mode outside the alternation", RADIUS_MODE,
+         at(RADIUS_KEY, _a_radius_of(mode="auto"))),
+        ("a radius read with no guarded list", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded=_ABSENT))),
+        ("a radius read with no list of what cannot be taken back", RADIUS_IRREVERSIBLE,
+         at(RADIUS_KEY, _a_radius_of(irreversible=_ABSENT))),
+        ("a guarded glob that is not text", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded=[7]))),
+        ("a guarded glob written alone", RADIUS_GUARDED,
+         at(RADIUS_KEY, _a_radius_of(guarded="src/**"))),
+        ("an uncounted glob written blank", RADIUS_UNCOUNTED,
+         at(RADIUS_KEY, _a_radius_of(uncounted=[" "]))),
+        ("a threshold that is no whole number", RADIUS_LARGE,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": 1, "large": "many"}))),
+        ("a threshold written as a boolean", RADIUS_SMALL,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": True, "large": 9}))),
+        ("a small threshold at the large one", RADIUS_SMALL,
+         at(RADIUS_KEY, _a_radius_of(dependents={"small": 9, "large": 9}))),
+        ("a radius mode stated and declined", declined_by(RADIUS_MODE),
+         at(RADIUS_KEY, _a_radius_of(absent_reason="nobody asked for it"))),
+        ("a radius declined with a blank reason", declined_by(RADIUS_MODE),
+         at(RADIUS_KEY, {"absent_reason": " "})),
+        ("a fixed level that is no boolean", f"{LEVELS_STATED}[0].{LEVEL_FIXED}",
+         at(LEVELS_KEY, {"stated": [{"agent": "critic", "effort": "high", "fixed": "yes"}]})),
+        ("a fixed level on an agent no radius moves", f"{LEVELS_STATED}[0].{LEVEL_FIXED}",
+         at(LEVELS_KEY, {"stated": [{"agent": "researcher", "effort": "high", "fixed": True}]})),
         ("a part implement does not have", f"{LEVELS_STATED}[0].{LEVEL_PART}",
          at(LEVELS_KEY, {"stated": [{"role": "implement", "part": "design",
                                      "model": "sonnet"}]})),
@@ -32216,6 +32316,13 @@ def _rules_files_suite(check: _Check) -> None:
           f"kept {[(key, sorted(view.defaulted)) for key, view in project.views.items()]!r}")
 
 
+def _a_radius_of(**overrides: Value | _Absent) -> Block:
+    radius: dict[str, Value | _Absent] = {
+        "mode": RADIUS_READ, "guarded": ["src/auth/**"], "irreversible": []}
+    radius.update(overrides)
+    return _stated(radius)
+
+
 def _unread_suite(check: _Check) -> None:
     """§ 46: the settings a verified loop reads, and the `# unread` mark.
 
@@ -32254,10 +32361,11 @@ def _unread_suite(check: _Check) -> None:
     planted["critics"] = 2
     held = loaded(planted)
     check("a stated non-default resolves to the default",
-          held.get("goal.on_spent") == "stop" and held.get("critics") == 1,
-          f"read {held.get('goal.on_spent')!r} and {held.get('critics')!r}")
+          held.get("goal.on_spent") == "stop", f"read {held.get('goal.on_spent')!r}")
+    check("and a stated number of critics is read, the key carrying no mark",
+          held.get("critics") == 2, f"read {held.get('critics')!r}")
     check("and the value it stated is kept for the report",
-          held.unread == {"critics": 2, "goal.on_spent": "ask"},
+          held.unread == {"goal.on_spent": "ask"},
           f"kept {held.unread!r}")
     check("and the report reaches `unavailable`, naming the value and § 46 by its number",
           any("`goal.on_spent` is stated as 'ask'" in line and line.endswith("(§ 46).")
@@ -32265,13 +32373,10 @@ def _unread_suite(check: _Check) -> None:
 
     blank = copy.deepcopy(stated)
     _must_block(blank["goal"])["on_spent"] = None
-    blank["critics"] = None
     silent_blank = loaded(blank)
     check("a marked key written blank takes the default, with nothing reported as stated",
-          silent_blank.get("goal.on_spent") == "stop" and silent_blank.get("critics") == 1
-          and silent_blank.unread == {},
-          f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
-          f"unread {silent_blank.unread!r}")
+          silent_blank.get("goal.on_spent") == "stop" and silent_blank.unread == {},
+          f"read {silent_blank.get('goal.on_spent')!r}, unread {silent_blank.unread!r}")
 
     # § 49's setting is read, and its tiers are an optional limit on what it admits.
     a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
@@ -32301,13 +32406,13 @@ def _unread_suite(check: _Check) -> None:
         several = copy.deepcopy(_must_block(collection))
         several["goal"] = {**_must_block(several.get("goal") or {}), "on_spent": "ask"}
         several["critics"] = 2
-        wanted = {"critics": 2, "goal.on_spent": "ask"}
+        wanted: dict[str, Value] = {"goal.on_spent": "ask"}
         project = loaded(several)
         check("in the collection form the project's record holds every stated value",
               project.unread == wanted, f"kept {project.unread!r}")
         check("and so does every root's own view, each resolved to the default",
               len(project.views) > 1 and all(
-                  view.unread == wanted and view.get("critics") == 1
+                  view.unread == wanted and view.get("critics") == 2
                   and view.get("goal.on_spent") == "stop"
                   for view in project.views.values()),
               f"kept {[(k, v.unread) for k, v in project.views.items()]!r}")
@@ -32457,6 +32562,16 @@ def _suggested_suite(check: _Check) -> None:
     print("\nA key the surface suggests a value for (§ The file itself):")
     with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
         document = _must_block(_load_yaml(handle.read(), "none.yaml"))
+
+    unread_radius = copy.deepcopy(document)
+    _must_block(unread_radius[LEVELS_KEY]).pop("radius", None)
+    open_radius = load_text(_dump_yaml(unread_radius, sort_keys=False), EXAMPLES)
+    check("a configuration stating no radius mode loads with nothing applied, and is told how to "
+          "decide it",
+          open_radius.get(RADIUS_MODE) is None
+          and any(RADIUS_MODE in line and declined_by(RADIUS_MODE) in line
+                  for line in open_radius.unavailable()),
+          f"said {open_radius.unavailable()!r}")
 
     def under(window: Block | None) -> Config:
         planted = copy.deepcopy(document)

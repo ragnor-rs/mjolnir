@@ -463,6 +463,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [60-s57-the-model-and-the-reasoning-effort-a.md](schema/60-s57-the-model-and-the-reasoning-effort-a.md)
   - The keys a level is stated with
   - A model is named by its family, and what `strongest` reads
+  - A level follows what the change can break
   - What applies a level, place by place
   - What a role does with its level
   - What the levels carrier holds
