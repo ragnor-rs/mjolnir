@@ -111,6 +111,7 @@ docs/  design notes and measurements             tools/  this repository's own g
 What each script and gate covers, and what it leaves alone, is in
 [`docs/single-source-of-truth.md`](docs/single-source-of-truth.md). Design notes: [configuration](docs/configuration-surface.md),
 [builds](docs/build-surface.md), [rulings](docs/divergences-and-rulings.md), [test-first](docs/test-first-for-a-model-writer.md), [bootstrap](docs/building-itself.md).
+What each role writes, and who reads it: [artifacts](docs/artifacts.md).
 
 ## Guarantees
 

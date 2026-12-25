@@ -442,8 +442,13 @@ def note_path(store: str, repository: str, item: str) -> str:
     return os.path.join(store, SUBDIR, repository, item, NOTE_FILE)
 
 
-def keep(path: str, note: reader.Value) -> None:
-    """Write the note whole, replacing an earlier one for the same item."""
+def keep(path: str, note: reader.Value, design: str | None = None,
+         source: str | None = None) -> None:
+    """Write the note whole, replacing an earlier one for the same item.
+
+    `source` is the file the note was read from and `design` the item's § 47 directory: a draft
+    standing there is removed once the note is kept, so no second copy stays beside it.
+    """
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
@@ -453,6 +458,10 @@ def keep(path: str, note: reader.Value) -> None:
         os.replace(temporary, path)
     except OSError as error:
         raise Unreadable(f"{path} could not be written: {error}") from error
+    if design is not None:
+        import research  # noqa: PLC0415 -- whose drafts directory the note came through
+
+        research.drop_draft(design, source)
 
 
 def kept(path: str) -> reader.Value | None:
@@ -707,7 +716,12 @@ def main(argv: list[str]) -> int:
                     f"the note is about item {answer['item']!r} and was handed over for "
                     f"{item!r} ({CITATION})."
                 )
-            keep(store_path(resolved, root, item), note)
+            import ledger  # noqa: PLC0415 -- the one record store
+            import research  # noqa: PLC0415 -- whose directory for the item holds its drafts
+
+            keep(store_path(resolved, root, item), note,
+                 research.item_dir(ledger.record_store(resolved, root), root, item),
+                 _arg(args, "file"))
             answer["kept"] = True
     except PracticeError as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
@@ -963,6 +977,15 @@ def self_test() -> int:
         again = kept(path)
         check_that("a second note for the item replaces the first",
                    isinstance(again, dict) and again["design"] == "a second design", f"{again}")
+        import research  # noqa: PLC0415 -- the drafts a planner hands a note over from
+
+        design = os.path.join(store, "research", "12")
+        drafted = str(research.draft(design, "note.json", json.dumps(note()))["path"])
+        other = str(research.draft(design, "questions.txt", "a question")["path"])
+        keep(path, note(), design, drafted)
+        check_that("⛔ the draft a note was kept from is removed, and no other draft is",
+                   kept(path) == note() and not os.path.exists(drafted)
+                   and os.path.isfile(other))
         try:
             note_path(store, "repository-key", "../12")
             check_that("an item that is no identifier names no directory", False, "held")

@@ -740,7 +740,9 @@ FORM: dict[str, object] = {
     },
     "research": "Markdown: what the workers found, assembled by the role, naming every worker "
                 "id in the plan, with each worker's unestablished items kept; in the role's own "
-                "window, what the role read and what it could not establish",
+                "window, what the role read and what it could not establish. It states facts, "
+                "each with the file and line it was read at; it copies out no code a line can "
+                "cite, and argues no design, which is the implementation plan's",
     "rejection": "one JSON object: `question`, the design question as it was put; `options`, "
                  "each proposal it offered, as worded; `reason`, the person's reason, or null "
                  "where none was given",
@@ -754,7 +756,7 @@ FORM: dict[str, object] = {
                       "`Check:` the check that shows it done; where § 59's step runs, a line "
                       "`Practices: <the note>` citing the practice note, and a step that departs "
                       "from a practice in it saying why; the steps § 43's ask carries where the "
-                      "project asks for one",
+                      "project asks for one. It cites the research and does not repeat it",
 }
 
 PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "workers"}
@@ -972,7 +974,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
 def write(directory: str, root: str, item: str, kind: str, text: str,
           note: str | None = None, person: bool | None = False,
           handbacks: str | None = None,
-          removes: tuple[str, ...] = PASS_DOCUMENTS) -> dict[str, object]:
+          removes: tuple[str, ...] = PASS_DOCUMENTS,
+          source: str | None = None) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
@@ -983,6 +986,9 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
     None where the route went unread. ⛔ The plan is the implementing leg's first write, so a plan
     for the person's item is refused here -- the one place the leg cannot be entered past -- and
     so is one whose route went unread.
+
+    `source` is the file the text was read from. Where it is the item's own draft it is removed
+    once the document is kept, so no second copy stands beside it.
     """
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
@@ -1011,6 +1017,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
                 os.remove(os.path.join(directory, FILES[name]))
         _replace(os.path.join(directory, FILES["binding"]), json.dumps(binding(root)))
         _replace(os.path.join(directory, FILES["plan"]), text)
+        drop_draft(directory, source)
         return {"item": item, "kept": "plan", "path": os.path.join(directory, FILES["plan"])}
     if not os.path.exists(os.path.join(directory, FILES["plan"])):
         raise ResearchError(f"no plan is kept for item {item}: the plan is written before any "
@@ -1060,6 +1067,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
                                 f"read against ({CITATION}; schema.md § 59).")
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
+    drop_draft(directory, source, last=kind == "implementation")
     return {"item": item, "kept": kind, "path": path}
 
 
@@ -1077,6 +1085,29 @@ def step_reasons(text: str) -> list[str]:
             reasons.append(f"step {number} names {' and '.join(missing)} "
                            f"(`Files:` and `Check:`)")
     return reasons
+
+
+def drop_draft(directory: str, source: str | None, *, last: bool = False) -> None:
+    """Remove the draft a document was kept from, and the drafts directory once it is empty.
+
+    `last` is the implementation plan, the document the design stage ends on: every other draft
+    is spent by then -- the lookup's questions, a finding, an attempt that was refused -- so all
+    of them go with it.
+
+    ⛔ Only a file standing in the item's own `drafts/`: a document handed over from anywhere else
+    is its writer's. A document that was refused never reaches here, so its draft stays to be
+    fixed. A draft that cannot be removed takes nothing back, since the document is already kept.
+    """
+    if source is None:
+        return
+    drafts = os.path.realpath(os.path.join(directory, DRAFTS))
+    if os.path.dirname(os.path.realpath(source)) != drafts:
+        return
+    with contextlib.suppress(OSError):
+        for path in [os.path.join(drafts, name) for name in os.listdir(drafts)] if last \
+                else [source]:
+            os.remove(path)
+        os.rmdir(drafts)
 
 
 def draft(directory: str, name: str, text: str) -> dict[str, object]:
@@ -1531,7 +1562,7 @@ def main(argv: list[str]) -> int:
                                     timeout=claim.ROUTE_TIMEOUT_SECONDS).person
             _print(write(directory, root, item, _arg(args, "kind") or "",
                          _read_text(_arg(args, "file") or ""), _note(resolved, root, item),
-                         person=person))
+                         person=person, source=_arg(args, "file")))
             return 0
         held = read(directory, root, item)
         _print(held)
@@ -2173,6 +2204,26 @@ def self_test() -> int:
             check_that(f"⛔ a draft named {name!r} is refused", ok, detail)
         ok, detail = refused(lambda: draft(directory, "empty.md", "  \n"), "empty")
         check_that("an empty draft is refused", ok, detail)
+        short = str(draft(directory, "short.md", "1. edit a.txt")["path"])
+        ok, detail = refused(partial(write, directory, root, "7", "implementation",
+                                     _read_text(short), None, source=short), "names no file")
+        check_that("⛔ a refused document's draft stays, to be fixed",
+                   ok and os.path.isfile(short), detail)
+        early = str(draft(directory, "research.md", "what was read")["path"])
+        drop_draft(directory, early)
+        check_that("⛔ the draft of a document kept before the last goes, and no other draft does",
+                   not os.path.exists(early) and os.path.isfile(short))
+        elsewhere = os.path.join(where, "mine.md")
+        _replace(elsewhere, whole)
+        write(directory, root, "7", "implementation", whole, None, source=elsewhere)
+        check_that("⛔ a document handed over from outside the drafts is not removed",
+                   os.path.isfile(elsewhere))
+        check_that("and it takes no draft with it", os.path.isfile(short))
+        final = str(draft(directory, "implementation.md", whole)["path"])
+        write(directory, root, "7", "implementation", whole, None, source=final)
+        check_that("⛔ the implementation plan ends the design stage, so every draft goes with it",
+                   not os.path.exists(os.path.join(directory, DRAFTS))
+                   and _read_text(os.path.join(directory, FILES["implementation"])) == whole)
         # --- a deeper round, and the rejected-set record ---
         quiet: reader.Block = {"orchestration": {"research": "none"}}
         deeper = decide(quiet, [], "implement", None, False, deeper=True)

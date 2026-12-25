@@ -377,6 +377,13 @@ The log of what the `Stop` hooks handed back is kept beside those records, under
 to it, it is found with no configuration resolved, and it is kept six months. It holds no word of a
 reply, and one that cannot be written changes no hook's answer.
 
+⛔ **An artifact is written where a role, a script, a hook or a check reads it, where a merge, a
+review or a resumed session is held to it, or where a person asked for it.** One read only in part
+is cut to that part, and one nobody reads is dropped, or kept with its reason stated. What this
+toolkit's roles write, with who writes and reads each and when, is
+[one table](../../../../docs/artifacts.md#the-artifacts); a new artifact takes its row there in the
+change that adds it.
+
 A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
 is read and written in the save store, the stated `dir` or the default above, in-tree or not, and

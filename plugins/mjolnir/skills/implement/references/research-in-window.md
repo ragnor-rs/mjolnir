@@ -9,4 +9,6 @@
    practices as `practices.py decide` answered. Send practice questions to `mjolnir:web-reader`
    where a subagent can be dispatched, under the brief § 59 states, and search in this window
    otherwise; what comes back goes through the ingestion step before it is read.
-3. Keep the research, what was read and what could not be established, with `--kind research`.
+3. Keep the research, what was read and what could not be established, with `--kind research`. It
+   states facts, each with the file and line it was read at. It copies out no code a line can
+   cite, and argues no design: the design is the implementation plan's.

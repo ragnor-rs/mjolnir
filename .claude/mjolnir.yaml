@@ -406,6 +406,10 @@ host:
     - workflow: "Stop log"
       mirrors: "python3 plugins/mjolnir/scripts/stop_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    # What the roles write, held to the scripts that write it.
+    - workflow: "Artifacts table"
+      mirrors: "python3 tools/check_artifacts.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules loaded"
       mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1185,6 +1189,7 @@ documents:
     - document: "README.md"
       may_name:
         - "CHANGELOG.md"
+        - "docs/artifacts.md"
         - "docs/build-surface.md"
         - "docs/building-itself.md"
         - "docs/configuration-surface.md"
@@ -1214,6 +1219,12 @@ documents:
     - document: "CHANGELOG.md"
       may_name: []
       derived_from: []
+    - document: "docs/artifacts.md"
+      may_name:
+        - "docs/single-source-of-truth.md"
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/build-surface.md"
       may_name:
         - "docs/configuration-surface.md"
@@ -1370,6 +1381,7 @@ documents:
     - document: "docs/single-source-of-truth.md"
       may_name:
         - "README.md"
+        - "docs/artifacts.md"
         - "docs/configuration-surface.md"
         - "docs/divergences-and-rulings.md"
         - "docs/working-on-the-toolkit.md"
@@ -2773,6 +2785,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/14-s11-session-context.md"
       may_name:
+        - "docs/artifacts.md"
         - "docs/configuration-surface.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"

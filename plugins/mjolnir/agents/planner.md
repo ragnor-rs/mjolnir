@@ -28,7 +28,9 @@ host, the project's practice record, and every edit.
   so first `research.py draft --item <item> --name <a file name> --text='<the whole document>'`,
   which prints the draft's path, then the carrier that keeps it, reading that path:
   `research.py write --kind plan|research|implementation --file <path>`, `practices.py keep --file
-  <path>`, `practices.py questions --file <path>`, or `built.py check --file <path>`. Join the text
+  <path>`, `practices.py questions --file <path>`, or `built.py check --file <path>`. `write` and
+  `keep` remove the draft once the document is kept; a refused one stays, and is drafted again
+  under the same name. Join the text
   to `--text` with `=`, so a document opening on a
   dash is not read as a flag. Quote the text with single quotes only: inside them any character
   is literal, a newline included. Write an apostrophe as `'\''`. A double quote, or a backslash

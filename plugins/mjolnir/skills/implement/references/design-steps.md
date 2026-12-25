@@ -59,7 +59,7 @@ The research kept either way, the practice note is kept next, before the impleme
 line opening on its number, each step naming `Files:` the files it writes and `Check:` the check
 that shows it done. Where the practices step ran, a line `Practices:` cites the note,
 and a step that departs from a practice in it says why — the reviewing role reads the change
-against both. Keep it:
+against both. The plan cites the research and does not repeat it. Keep it:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind implementation --file <the plan> --root <work-root>

@@ -31,8 +31,8 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
   exception is the claim reading, which is [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s and fetches for
   every role that takes it: it brings the commit a claim points at into the repository and
   refreshes the remote-tracking ref of a base a claim recorded. A load says that it did, and
-  takes its own position reading first. The one file it writes is the record of its own
-  readings, which no tree shows and no commit carries.
+  takes its own position reading first. All it writes is the record of its own readings, which
+  no tree shows and no commit carries.
 - ⛔ Every reading is taken, and one that could not be taken is named as that
   ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). There are three verdicts: taken, absent
   because the mechanism it reads is not there, and **unanswered** because nothing asked. The third
@@ -165,11 +165,16 @@ a value reads *nothing open*.
 ⛔ **Every other reading is still taken, and is written to a record.** So is what the opening read
 and does not say: what was checked to say nothing is in progress, every reason a reading went
 unread, each open value counted and not shown and how the shown one was chosen, and each candidate
-passed over with why. The record is kept in the repository's own git directory beside the plans, so
-no tree shows it, no commit carries it and it needs no artifact store. There is one per session on
-a branch, so one session's record never replaces another's. A record is kept thirty days from when
-it was written, and is removed by a later load on the same branch after that. It carries a section
-per reading, each opening with its verdict. One with a section missing, empty or carrying no
+passed over with why. ⛔ **The record is two files of one session, and neither repeats the other**:
+the detail of the opening, which the carrier writes whole as it takes it, and the role's own file,
+with a section per reading, each opening with its verdict and saying in a line or two what was
+found. The role names the detail's path and copies nothing out of it, since text a carrier already
+holds costs the window twice when a role writes it again. The record is kept in the repository's
+own git directory beside the plans, so no tree shows it, no commit carries it and it needs no
+artifact store. There is one per session on a branch, so one session's record never replaces
+another's. A record is kept thirty days from when it was written, and is removed by a later load on
+the same branch after that. ⛔ A detail that could not be written is printed whole instead, and the
+role writes it into the record. One with a section missing, empty or carrying no
 verdict is refused: a record with a reading left out reads to the next person as a reading that
 found nothing.
 
