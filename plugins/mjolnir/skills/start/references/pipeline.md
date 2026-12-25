@@ -12,7 +12,10 @@
   `orchestrate.py leg --stage <the leg> --item <the item> --root <the tree>` prints, and read the
   goal with `orchestrate.py goal --root <the tree>` after every pass. Either way, dispatch each
   reader a leg asks for and enter the leg again with what came back. Put a question a leg returns
-  through the harness's question tool, and treat a stop it returns as a stop.
+  through the harness's question tool, one that can end the work first and alone,
+  its header ending in "go?", by
+  [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+  and treat a stop it returns as a stop.
 - ⛔ Each comment in code the person asked for goes to the legs, which cannot see this session:
   `--comment-asked "<their words>"`, once per ask, on `script` and on every `leg`.
 - **The level each leg runs at** is
