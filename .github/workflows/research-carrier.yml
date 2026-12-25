@@ -6,9 +6,7 @@ name: Research carrier
 # the guard cannot read is denied while anybody else's is answered with nothing, each shipped
 # worker definition's tool list holds, a definition holding a shell is refused where no hook routes
 # the shell to the guard, the setting decides who runs and how many, and the research documents
-# are kept in order and refused over a tree that changed while the workers ran. It holds the item's
-# test plan too: a criterion left out or answered in none of the plan's ways is refused by name, and
-# the planned scenarios are recorded only while the tree holds no other change.
+# are kept in order and refused over a tree that changed while the workers ran.
 #
 # ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
 # that the harness fires the plugin's hook on a worker's shell call and names the worker's agent

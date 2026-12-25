@@ -1,16 +1,3 @@
-"""The form of an item's test plan, and what is held to it.
-
-The rule is `plugins/mjolnir/config/schema.md § 47`, *The test plan, and the
-scenarios written before the first edit*, which states it and the argument
-behind it. Neither is restated here.
-
-This module has no command line. `research.py` keeps the documents and reads
-them back, and `ledger.py` and `ties.py` ask it whether what they are about to
-write says what the plan says. ⛔ It never judges whether a planned test is a
-good one, or whether a test does what its line says: the first is the
-planner's, and the second is the reviewing role's reading.
-"""
-
 from __future__ import annotations
 
 import fnmatch
@@ -23,7 +10,6 @@ import config as reader
 
 CITATION = "§ 47 → The test plan"
 FORMAT = 1
-# The directory `research.py` keeps an item's documents under, in § 11's record store.
 SUBDIR = "research"
 TESTS = "tests.json"
 
@@ -31,7 +17,6 @@ ACCEPTANCE = "acceptance"
 OUTCOME = "outcome"
 CONDITIONS: tuple[str, ...] = (ACCEPTANCE, OUTCOME)
 END_TO_END = "end_to_end"
-# The reason a plan carries where the project has no suite and its configuration says nothing on it.
 UNSTATED = "the configuration names no end-to-end suite"
 
 NONE_PLANNED = "none"
@@ -42,7 +27,6 @@ STALE = "stale"
 
 PLAN_KEYS = {"format", "item", "criteria", "no_suite", "support"}
 CONDITION_KEYS = {"format", "item", "condition", "criteria"}
-# Each kind of line a criterion can carry, with the fields every entry of it states.
 LINES: dict[str, tuple[str, ...]] = {
     "scenarios": ("does", "expects", "path"),
     "units": ("checks",),
@@ -75,20 +59,18 @@ FORM: reader.Block = {
 
 
 class PlanError(Exception):
-    """A test plan, a condition or a scenario record the rule refuses, named so it can be fixed."""
+    pass
 
 
 class Unreadable(Exception):
-    """A kept document, the configuration or the tree could not be read."""
+    pass
 
 
 def _said(value: reader.Value) -> str:
-    """`value` as text with something in it, or an empty string."""
     return value.strip() if isinstance(value, str) else ""
 
 
 def _same(one: str, other: str) -> bool:
-    """Whether two texts are the same once whitespace is normalised."""
     return " ".join(one.split()) == " ".join(other.split())
 
 
@@ -98,20 +80,10 @@ def _refuse(reasons: list[str]) -> None:
 
 
 def _named(entry: reader.Block) -> str:
-    """A criterion as a refusal names it: its id and its text."""
     return f"criterion {reader.as_text(entry.get('id'))} ({reader.as_text(entry.get('text'))!r})"
 
 
-# --- the project's end-to-end suite ------------------------------------------
-
-
 def suite_of(resolved: reader.Config) -> reader.Block:
-    """Whether the project has an end-to-end suite, where its files are, or why it has none.
-
-    Read from the configuration alone: § 15's register, or a § 31 tier whose value is
-    `end_to_end`. A tier stating no `named.cases` beside no register says a suite exists and not
-    where, so a scenario's path is then held to the repository only.
-    """
     facet = reader.as_block(resolved.get("e2e_register"))
     roots: list[reader.Value] = []
     globs: list[reader.Value] = []
@@ -136,7 +108,6 @@ def suite_of(resolved: reader.Config) -> reader.Block:
 
 
 def _in_suite(path: str, suite: reader.Block) -> bool:
-    """Whether `path` is one of the suite's files; True where the suite's place is unstated."""
     roots, globs = reader.as_texts(suite.get("roots")), reader.as_texts(suite.get("globs"))
     if not roots and not globs:
         return True
@@ -146,7 +117,6 @@ def _in_suite(path: str, suite: reader.Block) -> bool:
 
 
 def _path_reason(path: str) -> str | None:
-    """Why `path` names no one file or directory of the repository, or None where it does."""
     if os.path.isabs(path):
         return "is absolute"
     if any(character in path for character in "*?["):
@@ -159,11 +129,7 @@ def _path_reason(path: str) -> str | None:
     return None
 
 
-# --- the condition the plan is held to ----------------------------------------
-
-
 def condition_of(item: str, condition: str, texts: list[str]) -> reader.Block:
-    """The item's criteria as the plan is held to them, numbered as § 44's ledger numbers them."""
     if condition not in CONDITIONS:
         raise PlanError(f"the condition is {condition!r}, which is none of "
                         f"{', '.join(CONDITIONS)} ({CITATION}).")
@@ -181,7 +147,6 @@ def condition_of(item: str, condition: str, texts: list[str]) -> reader.Block:
 
 
 def validate_condition(value: reader.Value, item: str) -> reader.Block:
-    """A kept condition, held to the shape `condition_of` gives it."""
     held = reader.as_block(value)
     if set(held) != CONDITION_KEYS or held.get("format") != FORMAT:
         raise PlanError(f"the kept condition does not hold to its format ({CITATION}).")
@@ -196,7 +161,6 @@ def validate_condition(value: reader.Value, item: str) -> reader.Block:
 
 
 def differs(one: reader.Block, other: reader.Block) -> list[str]:
-    """Each criterion two documents do not state alike, by id and text; empty where they agree."""
     left = {reader.as_text(entry.get("id")): entry
             for entry in reader.as_blocks(one.get("criteria"))}
     right = {reader.as_text(entry.get("id")): entry
@@ -207,11 +171,7 @@ def differs(one: reader.Block, other: reader.Block) -> list[str]:
     return [*found, *(_named(entry) for ident, entry in right.items() if ident not in left)]
 
 
-# --- the plan ------------------------------------------------------------------
-
-
 def _line_reasons(entry: reader.Block, suite: reader.Block) -> list[str]:
-    """Every way one criterion's lines fall short of the form; empty where they hold."""
     name = _named(entry)
     has_suite = suite.get("stated") is True
     reasons: list[str] = []
@@ -286,7 +246,6 @@ def _support_reasons(plan: reader.Block) -> list[str]:
 
 
 def validate(value: reader.Value, condition: reader.Block, suite: reader.Block) -> reader.Block:
-    """The test plan, held to the condition and the form whole; every refusal named at once."""
     plan = reader.as_block(value)
     if not plan:
         raise PlanError(f"a test plan is one JSON object ({CITATION}).")
@@ -334,13 +293,9 @@ def validate(value: reader.Value, condition: reader.Block, suite: reader.Block) 
 
 
 def planned_paths(plan: reader.Block) -> list[str]:
-    """Every file a planned scenario is written in, once each."""
     return sorted({os.path.normpath(_said(line.get("path")))
                    for entry in reader.as_blocks(plan.get("criteria"))
                    for line in reader.as_blocks(entry.get("scenarios"))})
-
-
-# --- the scenarios, recorded before the implementation's first edit ------------
 
 
 def _git(root: str, *args: str) -> str:
@@ -359,11 +314,6 @@ def _names(listed: str) -> set[str]:
 
 
 def _base_of(root: str, branch: str) -> str:
-    """The commit the branch left its base at.
-
-    ⚠️ `check_e2e_register.merge_base` is not asked: it refuses a base that is the head, which is
-    the ordinary state of a branch just cut and says here that nothing is committed yet.
-    """
     for ref in (f"origin/{branch}", branch):
         try:
             _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
@@ -375,7 +325,6 @@ def _base_of(root: str, branch: str) -> str:
 
 
 def _exempt(path: str, plan: reader.Block, suite: reader.Block) -> bool:
-    """Whether a changed file is the scenarios' own: planned, the suite's, or named as support."""
     if path in planned_paths(plan):
         return True
     if (reader.as_texts(suite.get("roots")) or reader.as_texts(suite.get("globs"))) \
@@ -391,7 +340,6 @@ def _exempt(path: str, plan: reader.Block, suite: reader.Block) -> bool:
 
 
 def other_changes(root: str, branch: str, plan: reader.Block, suite: reader.Block) -> list[str]:
-    """Every file the tree changes that is not the scenarios' own, committed or not."""
     top = _git(root, "rev-parse", "--show-toplevel").strip()
     base = _base_of(top, branch)
     changed = _names(_git(top, "diff", "--name-only", "--no-renames", "-z", base, "HEAD"))
@@ -402,8 +350,7 @@ def other_changes(root: str, branch: str, plan: reader.Block, suite: reader.Bloc
 
 
 def _digests(root: str, paths: Iterable[str]) -> dict[str, str]:
-    """Each path as it was given, with its digest: the ledger names a link by what it points at."""
-    import ledger  # noqa: PLC0415 -- the one digest of a test file, and it imports this module
+    import ledger
 
     try:
         return {path: reader.as_text(entry.get("digest")) for path in paths
@@ -416,7 +363,6 @@ def _digests(root: str, paths: Iterable[str]) -> dict[str, str]:
 
 def record_of(root: str, item: str, branch: str, plan: reader.Block,
               suite: reader.Block) -> reader.Block:
-    """The planned scenarios by content, refused while the tree holds any other change."""
     paths = planned_paths(plan)
     if not paths:
         raise PlanError(f"the test plan names no scenario, so there is none to record "
@@ -442,7 +388,6 @@ def _descends(root: str, commit: str) -> bool:
 
 
 def scenario_state(root: str, plan: reader.Block, record: reader.Block | None) -> reader.Block:
-    """Where the planned scenarios stand against their record, naming the files that moved."""
     paths = planned_paths(plan)
     if not paths:
         return {"state": NONE_PLANNED, "files": []}
@@ -466,11 +411,7 @@ def scenario_state(root: str, plan: reader.Block, record: reader.Block | None) -
     return {"state": CHANGED if moved else RECORDED, "files": moved}
 
 
-# --- what the ledger and its ties may say beside the plan -----------------------
-
-
 def _load(path: str) -> reader.Block | None:
-    """One kept document, or None where it is not kept."""
     if not os.path.exists(path):
         return None
     try:
@@ -485,8 +426,7 @@ def _load(path: str) -> reader.Block | None:
 
 
 def kept(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
-    """The item's kept test plan, or None where none is, which compares nothing."""
-    import ledger  # noqa: PLC0415 -- § 11's record store, and it imports this module
+    import ledger
 
     try:
         directory = os.path.join(ledger.record_store(resolved, root), SUBDIR,
@@ -497,7 +437,6 @@ def kept(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
 
 
 def form_of(planned: reader.Block) -> str:
-    """The form § 44 reads a planned criterion in: `test`, `check` or `reading`."""
     if "scenarios" in planned or "units" in planned:
         return "test"
     if "checks" in planned:
@@ -506,7 +445,6 @@ def form_of(planned: reader.Block) -> str:
 
 
 def _entry_reasons(planned: reader.Block, entry: reader.Block) -> list[str]:
-    """How one ledger criterion says something other than its plan; empty where it does not."""
     name, form, wanted = _named(planned), entry.get("form"), form_of(planned)
     tested = any(key in planned for key in ("scenarios", "units", "checks"))
     if form is None and entry.get("state") != "uncovered":
@@ -540,7 +478,6 @@ def _entry_reasons(planned: reader.Block, entry: reader.Block) -> list[str]:
 
 
 def ledger_disagreements(plan: reader.Block, held: reader.Block) -> list[str]:
-    """Every criterion the ledger states otherwise than the test plan; empty where they agree."""
     apart = [f"{name} is not stated alike in the ledger and the test plan"
              for name in differs(plan, held)]
     planned = {reader.as_text(entry.get("id")): entry
@@ -553,7 +490,6 @@ def ledger_disagreements(plan: reader.Block, held: reader.Block) -> list[str]:
 
 
 def hold_entry(plan: reader.Block | None, ident: str, proposed: reader.Block) -> None:
-    """Refuse a ledger write that would leave criterion `ident` saying other than its plan."""
     if plan is None:
         return
     for entry in reader.as_blocks(plan.get("criteria")):
@@ -563,12 +499,7 @@ def hold_entry(plan: reader.Block | None, ident: str, proposed: reader.Block) ->
 
 def tie_disagreements(plan: reader.Block, resolved: reader.Config, root: str,
                       tied: dict[str, list[str]], only: str | None = None) -> list[str]:
-    """Every criterion whose ties leave the plan; `only` narrows the reading to one criterion.
-
-    `tied` is each criterion's tests by id. A tie its suites do not hold is `ties.py`'s own
-    refusal and is passed over here.
-    """
-    import ties  # noqa: PLC0415 -- the one reading of which suite holds a test
+    import ties
 
     suites = ties.suites(resolved)
     end_to_end = any(suite.get("tier") == END_TO_END for suite in suites)

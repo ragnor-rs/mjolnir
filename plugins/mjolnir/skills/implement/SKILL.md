@@ -329,13 +329,22 @@ A project stating `none`, the default, opens no ledger here, and the reply menti
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)).
 A stale line is replaced, not annotated beside its replacement, and what this pass did goes in the
-reply. That binds a comment and a document as much as the item's body.
+reply. That binds a comment and a document as much as the item's body. ⛔ A comment in code, a
+docstring included, is written only as
+[`§ A comment in code`](../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it)
+admits it.
 
 **Where the pass runs long, the books are the bookkeeping role's** at [`skills/save/`](../save/),
 and entering it is not reaching the next leg. The hand-over below is on the condition answered,
 never on a boundary the window happened to hit.
 
 ## 7. The hand-over, or the stop
+
+⛔ Before the condition is read back, read the added lines of this pass's own diff, new files
+included, against
+[`§ A comment in code`](../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it):
+remove each comment nobody asked for and no tool reads, correct or remove one the change made
+false, and name in the reply what was removed, without judging its wording.
 
 Read the condition back against the tree, one bullet at a time, and name the command that answers
 each. A bullet nothing was run against is unanswered, by

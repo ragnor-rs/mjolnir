@@ -37,11 +37,13 @@ axes, reproduction-is-the-score, the containment and the head-from-the-host are 
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
 brief carries all of them, together with the use (`diff`), the item's condition, the kept
 implementation plan and the kept test plan where `research.py read` names them, the practice note
-and the files `practices.py read` listed where § 59's step ran, and the format that
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format, and the
-hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its digest and
-counts, and that path is the findings file every command below takes. The role writes no copy of its
-own.
+and the files `practices.py read` listed where § 59's step ran, the rule on comments in code as
+`surface.py` prints it for the class below, each comment the person, the item or a stated practice
+asks for, and the format that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
+and the hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its
+digest and counts, and that path is the findings file every command below takes. The role writes
+no copy of its own.
 
 **What the critic returns is counted by
 [`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-finding-counts-only-where-it-was-reproduced)'s rule, and this
@@ -107,9 +109,9 @@ anything is said about it.
   read against its lines. Each of these is a finding: a planned test the change does not carry; a
   test that checks something other than its line says; where the project has an end-to-end suite, an
   added unit test for which the plan gives no reason its logic is critical; and scenarios the read
-  reports `unrecorded`, `stale` or `changed`, naming the files. A line the plan was kept again to change is
-  read as it stands now. A test plan never kept, on an item designed before it had one or one the
-  person wrote by hand, is said in the reply and grounds no finding.
+  reports `unrecorded`, `stale` or `changed`, naming the files. A line the plan was kept again to change
+  is read as it stands now. A test plan never kept, on an item designed before it had one or one
+  the person wrote by hand, is said in the reply and grounds no finding.
 - **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard
   holds that no unit of text is lost
   ([`§ 38`](../../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back));
@@ -128,11 +130,20 @@ anything is said about it.
 
   A record that is not `kept` means no round ran, and grounds no finding.
 
+- **A comment nobody asked for**, by
+  [`§ A comment in code`](../../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
+  Only lines the change adds are read. The finding names the file and the line and says the comment
+  is unrequested, with no word about how it is written. Before it is raised, the item, the stated
+  practices and the markers of the tools the project uses are read for what admits it. Its probe
+  finds the added line in the diff against the base, so it stops counting once the comment is gone.
+  The fix is to remove the comment, in this change. Where a comment was asked for and is missing,
+  that is the finding instead; where nobody asked, a missing comment is none.
+
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited
-and never carried here. Whether it is a planned test is the class above. How it is written is not a
-class of its own: a test that earns nothing, or one whose red
-nobody confirmed, is a finding about this change like any of the code's own.
+and never carried here. Whether it is a planned test is read under the test plan's class above. How it
+is written is not a class of its own: a test that earns nothing, or one whose red nobody confirmed,
+is a finding about this change like any of the code's own.
 
 ⛔ **A delegated reviewer reads and returns findings, and is given no way to write at all.** The
 writing a review needs — a planted violation, a probe, the fix itself — is this role's own, in the

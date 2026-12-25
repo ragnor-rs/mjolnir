@@ -157,8 +157,7 @@ DRAFT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MAX_CODE = 3
 KINDS = ("plan", "research", "implementation", "tests")
 # What a new plan removes: the documents of the pass it replaces. ⛔ The rejected-set record is
-# never one of them, since the round it steers is the one that keeps a new plan. Neither is the
-# condition, which is the item's, nor the scenario record, which is about files in the tree.
+# never one of them, since the round it steers is the one that keeps a new plan.
 PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation", "tests")
 REJECTED = "rejected"
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -1083,7 +1082,6 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
 
 
 def _hold_tests(directory: str, item: str, text: str, suite: reader.Block | None) -> None:
-    """Refuse a test plan before the implementation plan or the condition, or apart from either."""
     import config as reader
     import test_plan
 
@@ -1110,7 +1108,6 @@ def _hold_tests(directory: str, item: str, text: str, suite: reader.Block | None
 
 
 def _document(directory: str, name: str) -> reader.Block | None:
-    """One kept JSON document of the item, or None where it is not kept."""
     import config as reader
 
     path = os.path.join(directory, FILES[name])
@@ -1129,12 +1126,6 @@ def _document(directory: str, name: str) -> reader.Block | None:
 def keep_condition(directory: str, root: str, item: str, condition: str, texts: list[str],
                    scope: str, held: reader.Block | None,
                    contract: str | None) -> dict[str, object]:
-    """Keep the item's criteria, which the test plan is held to and § 44's ledger is opened on.
-
-    `held` is the item's ledger where one is kept, whose criteria these must then equal. `scope`
-    is § 46's `contract.scope`: where it is not `none` and no ledger is kept, the contract
-    critic's findings are handed over in `contract`, and one that counts refuses the criteria.
-    """
     import test_plan
 
     try:
@@ -1155,7 +1146,6 @@ def keep_condition(directory: str, root: str, item: str, condition: str, texts: 
 
 
 def _hold_contract(root: str, contract: str | None) -> None:
-    """Refuse criteria the contract critic was not run over, or that it showed cannot be read."""
     import config as reader
     import critic
     import ledger
@@ -1193,7 +1183,6 @@ def _hold_contract(root: str, contract: str | None) -> None:
 
 def record_scenarios(directory: str, root: str, item: str, branch: str,
                      suite: reader.Block) -> dict[str, object]:
-    """Record the planned scenarios by content, before the implementation's first edit."""
     import test_plan
 
     plan = _document(directory, "tests")
@@ -1572,7 +1561,6 @@ def _texts(args: argparse.Namespace, name: str) -> list[str]:
 
 
 def _ledger_of(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
-    """The item's § 44 ledger, or None where none is kept."""
     import ledger
 
     try:
@@ -1652,7 +1640,7 @@ def main(argv: list[str]) -> int:
         return self_test()
     chosen = _arg(args, "operation")
     if chosen == "form":
-        import test_plan  # noqa: PLC0415 -- the one statement of the test plan's form
+        import test_plan
 
         _print({**FORM, "condition": "written by `research.py condition` and by nothing else: the "
                                      "item's criteria, numbered c1, c2, ...",
@@ -1729,7 +1717,7 @@ def main(argv: list[str]) -> int:
                                   _ledger_of(resolved, root, item), _arg(args, "contract")))
             return 0
         if chosen == "scenarios":
-            import check_e2e_register  # noqa: PLC0415 -- the one reading of the base branch
+            import check_e2e_register
 
             try:
                 branch = check_e2e_register.integration(root)
@@ -2539,7 +2527,7 @@ def self_test() -> int:
         check_that("a session-scope option citing a worker's report is admitted",
                    kept_session.get("ends") == "options", str(kept_session))
 
-    from _test_plan_suite import cases  # noqa: PLC0415 -- the test plan's own cases
+    from _test_plan_suite import cases
 
     cases(check_that)
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
@@ -2547,7 +2535,6 @@ def self_test() -> int:
 
 
 def _with_tests(directory: str, root: str) -> None:
-    """Keep the condition and a one-line test plan for item 7, as a project with no suite does."""
     keep_condition(directory, root, "7", "acceptance", ["a.txt is edited"], "none", None, None)
     planned: dict[str, object] = {
         "format": 1, "item": "7", "no_suite": "planted", "criteria": [

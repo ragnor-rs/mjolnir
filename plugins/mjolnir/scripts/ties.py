@@ -58,7 +58,7 @@ import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import qa  # noqa: E402 -- § 16's counts and what a passing run is, as § 48 reads them
 import spend  # noqa: E402 -- the one matcher of what § 19 says spends
-import test_plan  # noqa: E402 -- what the item's test plan says a criterion is shown by
+import test_plan
 
 CITATION = "§ 55"
 FORMAT = 1
@@ -653,7 +653,6 @@ def _print(answer: reader.Value) -> None:
 
 
 def _apart(disagreements: list[str]) -> None:
-    """Refuse ties the item's test plan does not state (§ 47 → The test plan)."""
     if disagreements:
         raise TieError(f"{'; '.join(disagreements)} ({CITATION}; § 47).")
 
@@ -779,7 +778,6 @@ Nothing yet.
 
 
 def _quiet_main(argv: list[str]) -> int:
-    """`main` with what it prints kept off the suite's own output."""
     with open(os.devnull, "w", encoding="utf-8") as sink:
         with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
             return main(argv)
@@ -958,7 +956,6 @@ def self_test() -> int:
         check_that("a change touching no judged tree requires nothing",
                    check(load(path, item), item_ledger, resolved, root, []) == [])
 
-        # The ties beside the item's test plan (§ 47).
         unit, flow = "tests/test_core.py::test_value", "e2e/test_flow.py::test_sign_in"
         whole = "e2e/test_whole.py::test_all"
         with_plan: list[reader.Value] = [
@@ -985,7 +982,6 @@ def self_test() -> int:
                                                {"c1": [flow], "c2": [unit]}) == [])
         cli = ["--skills-root", project]
         at = ["--item", item, "--root", root]
-        # Given a reason, so § 15's own rule has nothing to refuse and only the plan can.
         wrong = [*cli, "tie", *at, "--criterion", "c1", "--test", unit, "--reason", "planted"]
         based = [*at, "--base", "main"]
         check_that("with no test plan kept, a tie is compared with nothing",

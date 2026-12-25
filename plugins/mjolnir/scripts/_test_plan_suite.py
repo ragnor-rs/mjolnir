@@ -1,10 +1,3 @@
-"""The planted cases of an item's test plan, run by `research.py --self-test`.
-
-Every refusal `test_plan.py` and the test plan's arms of `research.py` state is planted here once,
-beside a case the same rule accepts. The repositories are ones this suite builds: one configuration
-has an end-to-end suite and one has none.
-"""
-
 from __future__ import annotations
 
 import json
@@ -29,7 +22,6 @@ class Check(Protocol):
 
 
 def _refused(call: Callable[[], object], *fragments: str) -> tuple[bool, str]:
-    """Whether `call` is refused with every fragment in the refusal, and what it said."""
     try:
         answer = call()
     except (test_plan.PlanError, research.ResearchError) as error:
@@ -67,7 +59,6 @@ def _plan(*entries: reader.Block, **more: reader.Value) -> reader.Block:
 
 
 def _good() -> reader.Block:
-    """A plan a project with a suite accepts: a scenario, and a unit test for critical logic."""
     return _plan(_first(scenarios=[_scenario()]),
                  _second(units=[{"checks": "a half is rounded down", "critical": "it moves money"}],
                          no_scenario="no page shows the amount before it is rounded"))
@@ -205,7 +196,7 @@ def _the_condition(check_that: Check, scratch: str, root: str) -> None:
     def tallied(document: reader.Block, _root: str) -> reader.Block:
         return document
 
-    from unittest import mock  # noqa: PLC0415 -- the critic's own suite holds its file format
+    from unittest import mock
 
     with mock.patch.object(critic, "load", loaded), mock.patch.object(critic, "tally", tallied):
         for name, findings, fragment in (("findings of another use", other, "`contract` use"),

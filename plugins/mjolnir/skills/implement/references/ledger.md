@@ -61,8 +61,11 @@ above has run, reports one kept, this role runs, per criterion classified `test`
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" brief --item <the item> --criterion <id> \
      --interface <a file stating how the behaviour is called> --path <each file to create> \
-     --root <work-root>
+     [--comment-asked "<what is asked for, once per ask>"] --root <work-root>
    ```
+
+   The brief carries the rule on comments in code. Pass each comment the person, the item or a
+   stated practice asks for, since the writer can read none of them.
 
    A path this criterion's earlier brief handed out, or its registered test holds, is given back:
    `brief` removes it and names it under `replaced`, so the writer, which can only create a file,
