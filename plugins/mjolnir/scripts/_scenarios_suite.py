@@ -471,6 +471,32 @@ def self_test() -> int:  # noqa: PLR0915
         answer = ran(one, by_hand, host, scenarios.Asked(go=f"yes, {WORKFLOW} on {BRANCH}"))
         check("and with the go it is started once and its run is read",
               answer["exit"] == 0 and host.did("dispatch") == 1, answer)
+        one = planted()
+        one.push()
+        costs = one.suite(workflow=WORKFLOW, starts_copy=None, named=None,
+                          needs=["deploy", "money"])
+        by_hand_paid = one.resolved(costs, remote=True, triggers=["workflow_dispatch -> *"])
+        answer = ran(one, by_hand_paid, _Host(listed=False))
+        check("a paid one started by hand is one question, which names the cost",
+              answer["exit"] == 5 and "costs money" in why(answer) and "--go" in why(answer)
+              and "--spends" not in why(answer), answer)
+        denied = one.resolved(costs, remote=True, triggers=["workflow_dispatch -> *"],
+                              guard={"deny": [], "approval": "denied"})
+        host = _Host(listed=False)
+        answer = ran(one, denied, host, scenarios.Asked(go=f"yes, {WORKFLOW} on {BRANCH}"))
+        check("⛔ and where the project denies spending no go starts it",
+              answer["exit"] == 6 and not host.did("dispatch"), answer)
+        one = planted()
+        pushed_paid = one.resolved(costs, remote=True)
+        answer = ran(one, pushed_paid, _Host(listed=False))
+        check("⛔ a paid one a push starts is asked about before the push",
+              answer["exit"] == 5 and "costs money" in why(answer), answer)
+        answer = ran(one, pushed_paid, _Host(listed=False),
+                     scenarios.Asked(spends=WORKFLOW, scenarios=(FLOW,)))
+        check("and with the go it waits for the push", answer["exit"] == 4, answer)
+        one.push()
+        answer = ran(one, pushed_paid, _Host())
+        check("after which its run is read and nobody is asked again", answer["exit"] == 0, answer)
         one.commit("another")
         one.push()
         host = _Host()

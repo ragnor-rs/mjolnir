@@ -296,8 +296,9 @@ def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], command
         "owed, so nothing was started. ")
     raise Halt(ASK, (
         f"{given}Running the end-to-end suite `{name}` costs money: {why}. It would run "
-        f"{', '.join(scenarios)}. On a yes, run again with "
-        f"`--spends {shlex.quote(name)} {flags}`; on a no, with `--refused {shlex.quote(name)}`."))
+        f"{', '.join(scenarios)}. Run again with `--spends {shlex.quote(name)} {flags}`: that call "
+        "is what asks the person, so put no other question. Where they refuse it, run again with "
+        f"`--refused {shlex.quote(name)}`."))
 
 
 def _refused_before(this: Pass, suite: reader.Block) -> bool:
@@ -527,17 +528,25 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
         started, why = _started_by(this, workflow, branch)
         if why:
             raise Halt(STOP, why)
-        _ask_the_cost(this, suite, scenarios, "")
+        by_hand = started == BY_HAND_WORDS
         if not pushed:
+            if not by_hand:
+                _ask_the_cost(this, suite, scenarios, "")
             raise Halt(PUSH, f"`{workflow}` runs at exactly this commit, so push the branch and run "
                        "this again before the change is opened" + (
                            "; it is then started by hand, which is asked about"
-                           if started == BY_HAND_WORDS else ""))
-        if started == BY_HAND_WORDS:
+                           if by_hand else ""))
+        if by_hand:
+            cost = _cost(this, suite, "")
+            if cost is not None and this.resolved.get("spend_guard.approval") == "denied":
+                raise Halt(STOP, f"starting `{workflow}` costs money: {cost}. The project states "
+                           "`spend_guard.approval: denied`, so no answer in a session starts it")
             if this.asked.go is None:
+                priced = "" if cost is None else f" It costs money: {cost}."
                 raise Halt(ASK, f"Start the workflow `{workflow}` by hand against `{branch}` at "
-                           f"{head}? It would run {', '.join(scenarios)}. On a yes, run again with "
-                           "`--go` and the answer, which names the workflow and the branch.")
+                           f"{head}? It would run {', '.join(scenarios)}.{priced} On a yes, run "
+                           "again with `--go` and the answer, which names the workflow and the "
+                           f"branch; on a no, with `--refused {shlex.quote(workflow)}`.")
             try:
                 this.host("dispatch", [workflow, branch, this.asked.go], None)
             except performance.PerformanceError as error:

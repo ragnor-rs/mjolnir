@@ -83,7 +83,7 @@ import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
     from config import (  # noqa: E402
         Config, ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value,
-        parse_trigger,
+        parse_trigger, STARTS_COPY,
     )
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
@@ -259,6 +259,7 @@ UNCHECKED_PUSH_CITATION = ("schema § 7 → A push whose checks have not passed 
                            "call")
 LOCAL_TESTS_CITATION = "schema § 31 → The tests a session runs on its own machine"
 LOCAL_TESTS_CARRIER = "local_tests.py"
+SCENARIOS_CARRIER = "scenarios.py"
 HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
                                  "nothing is said")
 PROMPT_CITATION = ("schema § 7 → A merge put to the person at the prompt, and the record it "
@@ -5861,21 +5862,22 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
     if not isinstance(loaded, Config):
         return []
     launchers = position.launchers_of(loaded)
-    runs = False
+    running: set[str] = set()
     at = cwd
     for segment in position.segments(command, launchers):
         for called, arguments in position.command_chain(segment, launchers):
             words = [called, *arguments]
             if os.path.basename(called).startswith("python"):
                 words = words[1:]
-            if words and os.path.basename(words[0]) == LOCAL_TESTS_CARRIER and "run" in words[1:]:
-                runs = True
+            carrier = os.path.basename(words[0]) if words else ""
+            if carrier in (LOCAL_TESTS_CARRIER, SCENARIOS_CARRIER) and "run" in words[1:]:
+                running.add(carrier)
                 for place, word in enumerate(words):
                     if word.startswith("--root="):
                         at = os.path.join(cwd, word.partition("=")[2])
                     elif word == "--root" and place + 1 < len(words):
                         at = os.path.join(cwd, words[place + 1])
-    if not runs:
+    if not running:
         return []
     try:
         addressed = [loaded.standing_in(at)]
@@ -5885,10 +5887,26 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
         addressed = list(loaded.views.values())
     launched: list[str] = []
     for view in addressed:
-        for suite in as_blocks(view.local_tests().get("suites")):
-            launched.extend(run for one in as_blocks(suite.get("runs"))
-                            if (run := as_text(one.get("runs"))) not in launched)
+        starts: list[str] = []
+        if LOCAL_TESTS_CARRIER in running:
+            starts.extend(as_text(one.get("runs"))
+                          for suite in as_blocks(view.local_tests().get("suites"))
+                          for one in as_blocks(suite.get("runs")))
+        if SCENARIOS_CARRIER in running:
+            starts.extend(_scenarios_start(view))
+        launched.extend(one for one in dict.fromkeys(starts) if one and one not in launched)
     return launched
+
+
+def _scenarios_start(view: Config) -> list[str]:
+    suites = as_blocks(view.end_to_end().get("suites"))
+    starts = [as_text(as_block(one.get("named")).get("command")) or as_text(one.get("command"))
+              for one in suites]
+    copy = try_it.target(view)
+    if copy is not None and any(one.get(STARTS_COPY) is not True for one in suites):
+        starts.extend(as_text(one.get("command")) for one in as_blocks(view.get("deploy"))
+                      if one.get("name") == copy)
+    return starts
 
 
 def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
@@ -13555,6 +13573,31 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             launches = _launched_locally(two_roots, call, stands)
             check(f"{label}: its suites are what is launched", launches == started_there, repr(launches))
+        scenarios_call = f"python3 a-root/{SCENARIOS_CARRIER} --skills-root . run --item 7"
+
+        def driven(starts_copy: bool) -> Config:
+            import config as reader  # noqa: PLC0415
+
+            data = reader._with_try_it(target_over={"command": "a-copy-starter"})(
+                as_block(as_value(json.loads(json.dumps(with_affected.data)))))
+            as_list(as_block(data["test_tiers"])["tiers"]).append({
+                "tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
+                "selects": "a criterion the cases are chosen by", STARTS_COPY: starts_copy,
+                "named": {"cases": "e2e/*.py", "command": "a-scenario-runner"}})
+            return reader.load_text(json.dumps(data), ".", check_paths=False)
+
+        check("the scenarios' run launches the suite's command and what starts the copy",
+              _launched_locally(driven(False), scenarios_call, ".")
+              == ["a-scenario-runner", "a-copy-starter"],
+              repr(_launched_locally(driven(False), scenarios_call, ".")))
+        check("and the suite's command alone where it starts its own copy",
+              _launched_locally(driven(True), scenarios_call, ".") == ["a-scenario-runner"])
+        check("its plan and its record read launch nothing",
+              not _launched_locally(driven(False), scenarios_call.replace(" run ", " plan "), ".")
+              and not _launched_locally(driven(False), scenarios_call.replace(" run ", " read "),
+                                        "."))
+        check("and a project with no end-to-end suite launches nothing by it",
+              _launched_locally(with_affected, scenarios_call, ".") == [])
         claimed_store = fresh("local-tests-places")
         held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
         taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False,
