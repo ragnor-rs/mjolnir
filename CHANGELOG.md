@@ -84,7 +84,7 @@ part of the loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 - The merge waits for every check a person answers, and for the newest run of a check that reads the
   pull request's body.
 - Where `try_it.target` names a stack, a person is asked to try a change only after the role has run
-  it there. The commands they are handed work as written, and a page with a design is beside its frame.
+  it there. Its commands work as written, and a page with a design is beside its frame.
 - A project can leave the merge to a person on the host, and an open session notices it.
 - An item that needed no change is closed with its reason. A criterion only a deploy can answer is
   held past the merge.
