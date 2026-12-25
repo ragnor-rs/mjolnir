@@ -1085,7 +1085,7 @@ SCRIPT_READS: dict[str, tuple[str, ...] | None] = {
     "load.py": ("where", "session", "replay", "plan", "brief", "record", "claim-reading"),
     "save.py": ("form", "entry", "check", "recall", "memory"),
     "claim.py": ("status", "name", "in-flight", "route"),
-    "practices.py": ("decide", "form", "read"),
+    "practices.py": ("decide", "form", "read", "list", "show"),
     "holder.py": ("whoami", "status", "adopt", "hand-over"),
     "surface.py": None,
 }
@@ -1807,6 +1807,7 @@ def _hold_reading(check: Checker) -> None:
             f"git -C {tree} worktree list", f"while read -r l; do echo $l; done < {file}",
             f"for t in {tree}; do git -C \"$t\" status; {own}/load.py where --repo-root $t; done",
             f"ls {tree} | xargs -n 1 echo", f"{own}/load.py record --form; ls {tree}",
+            f"{own}/practices.py list --root {tree}", f"{own}/practices.py show --rule x --root {tree}",
         ]
         goes = [
             f"cd {tree}", f"cd {tree} && ls", f"cd {main} && cd ../trees/7-x", f"echo x > {file}",
@@ -1818,6 +1819,7 @@ def _hold_reading(check: Checker) -> None:
             f"unheard-of {file}", f"sort -o {file} {file}", f"sort --outp={file} {file}",
             f"cat {file} && rm {out}/copy", f"python3 {tree}/tool.py", f"python3 -c pass {tree}",
             f"{own}/practices.py keep --item 7 --file {file}", f"{own}/load.py --self-test {tree}",
+            f"{own}/practices.py record --rule x --root {tree}",
             f"T=1 cat {file}", f"tee {file}", f"/tmp/cat {file}", f"cd {tree}; ls",
             f"(cd {tree}; ls)", f"echo x>{tree}/new", f"grep '<<' {file}\nrm {file}",
             f"cat {file} # it's here\nrm {file} # it's gone", f"cat {file} | xargs -l rm",

@@ -229,7 +229,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
   record bound to the plan it answered, and the read that alone lets this role write.
 
 ⛔ Read [`references/correction.md`](references/correction.md) on a return, and wherever the person
-corrects the design in the session.
+corrects the design in the session, says how things are to be built, or answers a question about
+this item in words that would hold for any other.
 
 ## 4. The discipline, read and not carried
 
@@ -377,7 +378,8 @@ The reply carries:
   definition was refused, the refusal;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
-  recorded from a correction, or that the project keeps no record and the rule it would have held;
+  recorded from a correction or a stated preference, with its wording, or that the project keeps no
+  record and the rule it would have held;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
 - what each reference this pass read adds to the reply;

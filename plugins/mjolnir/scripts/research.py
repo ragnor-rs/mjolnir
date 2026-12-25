@@ -193,7 +193,7 @@ PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
     "boundary.py": ("read", "env", "write"),
     "research.py": ("decide", "form", "path", "read", "write", "draft"),
-    "practices.py": ("decide", "form", "check", "read", "keep", "questions"),
+    "practices.py": ("decide", "form", "check", "read", "keep", "questions", "list", "show"),
 }
 
 # The one surface a planner's outward check names: § 59's lookup sends its questions to a web
@@ -1058,9 +1058,27 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the implementation plan cites no practice note: a line "
                                 f"`Practices: <the note>` says which practices its design was "
                                 f"read against ({CITATION}; schema.md § 59).")
+        waiting = _unanswered(note)
+        if waiting:
+            raise ResearchError(f"the implementation plan waits for the person: "
+                                f"{'; '.join(waiting)}. Return each as a question with both "
+                                f"texts, and keep the note again with the `answer` "
+                                f"({CITATION}; schema.md § 59).")
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
     return {"item": item, "kept": kind, "path": path}
+
+
+def _unanswered(note: str) -> list[str]:
+    """Each recorded practice the note finds contradicted and the person has not settled (§ 59)."""
+    import practices
+
+    try:
+        open_ones = practices.open_conflicts(practices.kept(note))
+    except practices.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    return [f"the practice `{one.get('entry')}` contradicts the {one.get('against')} at "
+            f"{one.get('where')}, which says `{one.get('says')}`" for one in open_ones]
 
 
 def step_reasons(text: str) -> list[str]:
@@ -1701,6 +1719,8 @@ def self_test() -> int:
         f"python3 {research_script} draft --item 7 --name l.md --text='- a list $(x)'",
         f"python3 {practices_script} keep --item 7 --file /store/drafts/note.json",
         f"python3 {practices_script} questions --file /store/drafts/q.txt",
+        f"python3 {practices_script} list --root /tree",
+        f"python3 {practices_script} show --rule 'Speak GraphQL' --root /tree",
         f"python3 {os.path.join(HERE, 'boundary.py')} write --file /store/drafts/q.txt "
         "--surface 'a web search' --no-project",
         f"python3 {os.path.join(HERE, 'boundary.py')} write --no-project "
@@ -2130,6 +2150,18 @@ def self_test() -> int:
         ok, detail = refused(lambda: write(directory, root, "7", "implementation",
                                            ONE_STEP, note), "cites no practice note")
         check_that("an implementation plan that cites no practice note is refused", ok, detail)
+        for against, where_it_is in (("specification", "docs/spec.md"), ("check", "lint.toml")):
+            contradicted = {"entry": "Speak GraphQL", "against": against, "where": where_it_is,
+                            "says": "only REST"}
+            with open(note, "w", encoding="utf-8") as handle:
+                json.dump({"conflicts": [contradicted]}, handle)
+            ok, detail = refused(lambda: write(directory, root, "7", "implementation", cites,
+                                               note), "waits for the person")
+            check_that(f"⛔ a practice that contradicts a {against} stops the plan, both texts "
+                       "named", ok and "Speak GraphQL" in detail and "only REST" in detail,
+                       detail)
+        with open(note, "w", encoding="utf-8") as handle:
+            json.dump({"conflicts": [{**contradicted, "answer": "the practice holds"}]}, handle)
         write(directory, root, "7", "implementation", cites, note)
         check_that("all three documents kept in the role's own window read as holding",
                    read(directory, root, "7").get("holds") is True)

@@ -6,6 +6,27 @@ Where it lists `enforcement` — the project names no source — those of the fi
 the item touches are read too, and named in the note's `read`: a rule the repository's lint or CI
 already enforces is a stated practice, and a criterion it answers is a check rather than a test
 somebody writes again.
+
+**Where it answers `listed`, the project's record is read by the entry and never whole**, by
+[`§ 59 → Which entries of the record are read`](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#which-entries-of-the-record-are-read).
+List the entries, pick the ones that bear on the item by their rule and `applies_to` — one with no
+`applies_to` is weighed by its rule — and read those whole:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" list --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" show --rule "<a rule as listed>" \
+  [--rule "<another>"]… --root <work-root>
+```
+
+The note names them in `entries`, or says in `no_entries` why none bears on the item. A topic one of
+them covers is `stated`, with its `entry`, and is never looked up.
+
+⛔ **Compare each entry read with the specification copy the research read and with the `checks` on
+its subject.** One that contradicts either goes into the note's `conflicts` with both texts, and the
+note is kept with it open. Return it under `questions`, both texts in the question, with an option
+for each side and none recommended. The implementation plan is refused while it is open, so return
+without one. Where the brief carries the person's answer, keep the note again with it in `answer`.
+
 Where a file read states the practice, that is the answer. Where none does and `lookup` came back
 true, write the question as
 [§ 59 → What a lookup sends](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-lookup-sends-and-what-it-may-not)
@@ -35,8 +56,10 @@ planner returns each such practice under `record` and the implementing session w
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the practice, as one sentence>" \
-  --case "<what it governs here>" --source "<the address>" --root <work-root>
+  --applies-to "<its subject, in a few words>" --case "<what it governs here>" \
+  --source "<the address>" --root <work-root>
 ```
 
-The reply carries, where the practices step ran, the files read, each topic with its answer —
+The reply carries, where the practices step ran, the files read, the entries of the record read or
+why none was, each entry in conflict with the person's answer, each topic with its answer —
 stated and where, looked up with its source, or unstated with why — and that the note is kept.
