@@ -127,7 +127,8 @@ def store_directories(tree: ast.Module) -> list[str]:
         value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
         if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
             continue
-        if any(isinstance(one, ast.Name) and (one.id in ("SUBDIR", "KIND") or one.id.endswith("_SUBDIR"))
+        if any(isinstance(one, ast.Name)
+               and (one.id in ("SUBDIR", "KIND") or one.id.endswith("_SUBDIR"))
                for one in targets):
             found.append(value.value)
     return found
