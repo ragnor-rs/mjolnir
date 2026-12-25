@@ -1356,9 +1356,9 @@ covers the budget **plus** what one tree is allowed to cost.
 
 ## The rules loaded rather than checked
 
-`plugins/mjolnir/scripts/load_the_rules.py`, on two `SessionStart` hooks, one for the rules live
-everywhere and one for the tree rule, and on a `PostToolUse` hook matched on the tool that enters a
-tree. It reads a table out of the
+`plugins/mjolnir/scripts/load_the_rules.py`, on three `SessionStart` hooks, one for the rules on how
+a session replies and reads, one for where a stated preference is kept and one for the tree rule,
+and on a `PostToolUse` hook matched on the tool that enters a tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
@@ -1370,6 +1370,8 @@ how a citation of the surface is read,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader),
 how independent reads are issued,
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request),
+where a preference the person states is kept,
+[schema § 59](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes),
 and what a shell command may be once the session is standing in its own tree,
 [schema § 10](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-session-standing-in-a-tree-can-run). No
 copy of any table lives in the script, and neither do their column names: a row edited on the
@@ -1403,7 +1405,7 @@ register table and none of the rules after it, while the self-test, asserting wh
 prints, was green. So the opening event registers the script once per scope, and the run asserts
 that each registered call is under the limit with a long tree path in it, that each prints its own
 scope's rules from the command line on, that the scopes together carry each rule once, and that a
-carrier missing either registration is red. The limit asserts delivery and is no size budget: a
+carrier missing any registration is red. The limit asserts delivery and is no size budget: a
 scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
