@@ -25938,7 +25938,7 @@ def self_test() -> int:
     def local_of(mutation: Mutation) -> Block:
         return _resolve(mutation(_a_valid_example()), EXAMPLES, facts, False).local_tests()
 
-    def written(suite: Block, key: str) -> list[str]:
+    def commands_of(suite: Block, key: str) -> list[str]:
         return [as_text(one["runs"]) for one in as_blocks(suite[key])]
 
     reaching: dict[str, Value] = {"command": "a-planted-runner --affected"}
@@ -25968,7 +25968,7 @@ def self_test() -> int:
         local_reading = local_of(mutation)
         suite = as_blocks(local_reading["suites"])[0]
         check(f"what a session runs locally: {label}",
-              (suite["basis"], written(suite, "runs"), written(suite, "admits"))
+              (suite["basis"], commands_of(suite, "runs"), commands_of(suite, "admits"))
               == (basis, runs, admits), f"read {suite!r}")
         if basis == LOCAL_WHOLE_UNSTATED:
             check("and the reply is told that no affected-tests command is stated",

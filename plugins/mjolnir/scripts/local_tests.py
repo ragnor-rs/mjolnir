@@ -635,9 +635,9 @@ def self_test() -> int:
         write(os.path.join("below", "affected.sh"), "echo executed 7\n")
         write("affected.sh", "echo executed 2\n")
         below = _a_stated(os.path.join(scratch, "below"), os.path.join(root, "below"), _tiers())
-        ran = reader.as_blocks(only(run(below, root)).get("runs"))[0]
+        in_place = reader.as_blocks(only(run(below, root)).get("runs"))[0]
         check_that("a code root below the repository's top runs its suite in that directory",
-                   ran.get("executed") == 7, repr(ran))
+                   in_place.get("executed") == 7, repr(in_place))
         os.remove(os.path.join(root, "below", "affected.sh"))
         os.rmdir(os.path.join(root, "below"))
 

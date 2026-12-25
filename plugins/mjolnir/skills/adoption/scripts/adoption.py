@@ -755,7 +755,8 @@ def local_tests_lines(loaded: config.Config) -> list[str]:
         out.extend(config.as_text(suite.get("says"))
                    for suite in config.as_blocks(local.get("suites"))
                    if suite.get("tier") == "unit")
-    return list(dict.fromkeys(out)) or ["nothing is stated"]
+    return [said for place, said in enumerate(out) if said not in out[:place]] or [
+        "nothing is stated"]
 
 
 def session_start_lines(project_dir: str) -> None:
@@ -1736,7 +1737,7 @@ def self_test() -> int:
             code, text = run([answering, "--carriers", carriers_file, "--no-host"])
             check(f"a unit suite {how}, and the project stays READY",
                   code == 0 and wanted in text and unwanted not in text
-                  and "VERDICT                   READY" in text, text[-1500:])
+                  and "VERDICT                   READY" in text)
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

@@ -6683,16 +6683,16 @@ def _self_test() -> int:
         (Path(one) / "edited").write_text("edited\n")
         (Path(one) / "deleted").unlink()
         (Path(one) / "untracked").write_text("untracked\n")
-        found = change_in(one, "origin")
+        read_whole = change_in(one, "origin")
         suite.ok("a committed, a staged, an edited, an untracked, a deleted and a renamed path are "
                  "all in the change, the renamed one under both names",
-                 found == ("feature/9-x", "main", ["committed", "deleted", "edited", "moved",
+                 read_whole == ("feature/9-x", "main", ["committed", "deleted", "edited", "moved",
                                                    "moved-to", "staged", "untracked"], None),
-                 repr(found))
+                 repr(read_whole))
         git(one, "update-ref", "-d", "refs/remotes/origin/main")
-        unread = change_in(one, "origin")
+        never_fetched = change_in(one, "origin")
         suite.ok("a base that was never fetched answers why not, and never an empty change",
-                 unread[2] == [] and unread[3] is not None, repr(unread))
+                 never_fetched[2] == [] and never_fetched[3] is not None, repr(never_fetched))
 
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)

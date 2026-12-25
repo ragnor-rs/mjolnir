@@ -7859,7 +7859,8 @@ def self_test() -> int:
     check("a tier under a project's own name is refused before any write",
           a_refusal is not None and "'test'" in a_refusal["because"] and reopened_decision is not None,
           f"refused {outcome['refused']!r}; said {outcome['report']!r}")
-    a_unit_suite: Block = {**one_suite, "tier": "unit", "workflow": None}
+    a_unit_suite: Block = {"tier": "unit", "needs": [], "started": "automatic",
+                           "selects": "a criterion the cases are chosen by"}
     a_refusal, _reopened, outcome = refused_at(
         {"test_tiers": {"carrier": "list", "full_suite_locally": False, "tiers": [
             {**a_unit_suite, "affected": {"command": "a-planted-runner"}}]}}, "test_tiers.tiers")

@@ -5441,10 +5441,12 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
         # Which root is addressed has no answer here, a variable in the path being one way:
         # every root's suites claim, since a place taken for nothing is given back.
         addressed = list(loaded.views.values())
-    return list(dict.fromkeys(
-        as_text(one.get("runs")) for view in addressed
-        for suite in as_blocks(view.local_tests().get("suites"))
-        for one in as_blocks(suite.get("runs"))))
+    launched: list[str] = []
+    for view in addressed:
+        for suite in as_blocks(view.local_tests().get("suites")):
+            launched.extend(run for one in as_blocks(suite.get("runs"))
+                            if (run := as_text(one.get("runs"))) not in launched)
+    return launched
 
 
 def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
@@ -12147,7 +12149,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ):
             check(f"{label} launches nothing", _launched_locally(with_affected, call, ".") == [])
         two_roots = _two_code_roots_with_suites(fresh("local-tests-roots"))
-        for label, call, stands, wanted in (
+        for label, call, stands, started_there in (
             ("the root the carrier is told, wherever the session stands",
              f"{carrier_call} --root {two_roots.views['second'].code_root}",
              two_roots.views["first"].code_root, ["a-runner second"]),
@@ -12157,13 +12159,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              "/", ["a-runner first", "a-runner second"]),
         ):
             launches = _launched_locally(two_roots, call, stands)
-            check(f"{label}: its suites are what is launched", launches == wanted, repr(launches))
+            check(f"{label}: its suites are what is launched", launches == started_there, repr(launches))
         claimed_store = fresh("local-tests-places")
         held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
-        first = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False, now=1000.0,
+        taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False, now=1000.0,
                                store=claimed_store, launched=[reaching])
         check("a resource the affected command claims is taken by the carrier's call",
-              first == {} and len(live_leases(claimed_store, 1000.0)) == 1, repr(first)[:200])
+              taken_place == {} and len(live_leases(claimed_store, 1000.0)) == 1, repr(taken_place)[:200])
         check("and refused at its cap to another session's",
               denied(capacity_guard(held_by_suite, carrier_call, "another-session", ".", False,
                                     now=1000.0, store=claimed_store, launched=[reaching])))
