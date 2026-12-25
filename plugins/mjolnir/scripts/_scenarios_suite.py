@@ -733,12 +733,12 @@ def self_test() -> int:  # noqa: PLR0915
         status, said = called("read", "--scenario", OTHER)
         check("⛔ and of one with no result, on none", status == 1
               and said.splitlines()[-1] == "executed 0", said)
-        for short in ("--spend", "--refuse"):
+        for flag in ("--spend", "--refuse"):
             try:
-                stopped_at = called("run", short, "a-suite")[0]
+                stopped_at = called("run", flag, "a-suite")[0]
             except SystemExit as stopped:
                 stopped_at = int(str(stopped.code))
-            check(f"⛔ `{short}`, which the spend guard does not read, is refused", stopped_at == 2)
+            check(f"⛔ `{flag}`, which the spend guard does not read, is refused", stopped_at == 2)
         printed: object = json.loads(called("path")[1])
         with open(reader.as_text(reader.as_block(reader.as_value(printed))["path"]), "w", encoding="utf-8") as handle:
             handle.write("not a record")
