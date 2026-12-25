@@ -76,8 +76,8 @@ of that launch:
   the spend guard never sees, so nothing would ask. ⚠️ So such a suite has no run here, and every
   test it holds reads `not run`.
 - Each run is kept with § 44's binding (head, tree and configuration) read before and after it,
-  the command, its exit status, the tail of its output and the count it printed. A run over a tree
-  that changed while it ran is not kept.
+  the command, its exit status, the tail of its output, the count it printed and where it was made.
+  A run over a tree that changed while it ran is not kept.
 - ⛔ **A run passes only where it exited zero, executed one case or more, and every skip says what
   it wanted** — § 48's rule for a reading, and § 16's count is the only evidence a run ran. A run
   that executed nothing reads failing, never passing.

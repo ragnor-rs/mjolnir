@@ -11510,6 +11510,7 @@ QA_PASSES_KEY = "qa_passes"
 
 
 MERGE_TIERS_KEY = "merge.tiers"
+MERGE_KEYS = {"mode", "tiers", "absent_reason", "revisit_when"}
 MERGE_TIER_BOUNDS = ("max_changed_lines", "max_deleted_lines")
 
 
@@ -11522,12 +11523,22 @@ def _validate_merge_tiers(data: Block) -> None:
     """
     if _get(data, "merge.mode") != "auto_when_proven":
         return
+    unknown = sorted(str(key) for key in set(as_block(data.get("merge"))) - MERGE_KEYS)
+    if unknown:
+        raise ConfigError(
+            f"merge.{unknown[0]}",
+            "is no key of `merge`. Under `merge.mode: auto_when_proven` it is refused rather than "
+            f"reported, since it may be a limit written under another name than `{MERGE_TIERS_KEY}` "
+            "(§ 49).",
+        )
+    if not _has(data, MERGE_TIERS_KEY):
+        return
     tiers = _get(data, MERGE_TIERS_KEY)
     if not isinstance(tiers, list) or not tiers:
         raise ConfigError(
             MERGE_TIERS_KEY,
-            "required when `merge.mode` is `auto_when_proven`: a policy admits only a change "
-            "one of its tiers holds, so a policy with none admits nothing it could name (§ 49).",
+            f"is {tiers!r}; written, it is a list of one tier or more. Leave the key out where "
+            "no path or size limit is wanted (§ 49).",
         )
     seen: set[str] = set()
     for index, entry in enumerate(tiers):
@@ -18518,10 +18529,9 @@ PER_ROOT_BLOCKS = ["branch_model", "code_root_runs_nothing", "command_roots", "h
 RELATIVELY_DECLARED = ("work_item.type_branch_prefix.bug", "bugfix")
 
 MARKED_REQUIRED_WHEN = [
-    # § 46's three, each naming what the non-default arm of its key reads.
+    # § 46's two, each naming what the non-default arm of its key reads.
     ("contract.grouping", "contract.scope", "grouping"),
     ("goal.metric", "goal.source", "metric"),
-    ("merge.tiers", "merge.mode", "auto_when_proven"),
     # § 58's one: landings are counted from a start only where a batch is asked about.
     ("qa_batch.since", "qa_batch.asked", "on_close"),
     # § 37's two, each meaningless where the project bills nobody. ⚠️ `rates` is
@@ -31639,7 +31649,7 @@ def _unread_suite(check: _Check) -> None:
           f"read {silent_blank.get('goal.on_spent')!r}, {silent_blank.get('critics')!r}, "
           f"unread {silent_blank.unread!r}")
 
-    # § 49's setting is read, and its tiers are what it reads.
+    # § 49's setting is read, and its tiers are an optional limit on what it admits.
     a_tier: Block = {"name": "docs", "paths": ["docs/**"], "max_changed_lines": 40,
                      "max_deleted_lines": 10}
     policy = copy.deepcopy(stated)
@@ -31649,6 +31659,12 @@ def _unread_suite(check: _Check) -> None:
           admitted.get("merge.mode") == "auto_when_proven" and admitted.unread == {}
           and admitted.get("merge.tiers") == [a_tier],
           f"read {admitted.get('merge.mode')!r}, unread {admitted.unread!r}")
+    policy["merge"] = {"mode": "auto_when_proven"}
+    unlimited = loaded(policy)
+    check("and it loads with no `merge.tiers`, which states no path or size limit",
+          unlimited.get("merge.mode") == "auto_when_proven" and unlimited.unread == {}
+          and unlimited.get("merge.tiers") is None,
+          f"read {unlimited.get('merge.mode')!r}, tiers {unlimited.get('merge.tiers')!r}")
 
     # ⛔ The collection form, whose views share every block with the project's
     # dict and with each other: a key resolved in place at the first root left
@@ -31709,8 +31725,15 @@ def _unread_suite(check: _Check) -> None:
     refusals: tuple[tuple[str, Callable[[Block], None], str], ...] = (
         ("a value outside the key's alternation, which no mark resolves away",
          lambda d: _must_block(d["merge"]).__setitem__("mode", "auto"), "merge.mode"),
-        ("a merge policy stating no tier, which would admit nothing it could name",
-         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven"}), "merge.tiers"),
+        ("a list of tiers written empty, which could mean no limit or an unwritten one",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": []}),
+         "merge.tiers"),
+        ("a list of tiers written blank, for the same reason",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": None}),
+         "merge.tiers"),
+        ("a list of tiers under a misspelt key, which would read as no limit",
+         lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tier": [a_tier]}),
+         "merge.tier"),
         ("a tier with no glob, which holds no path",
          lambda d: d.__setitem__("merge", {"mode": "auto_when_proven", "tiers": [
              {"name": "a", "paths": [], "max_changed_lines": 1, "max_deleted_lines": 0}]}),

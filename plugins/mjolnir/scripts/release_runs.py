@@ -55,7 +55,7 @@ FORMAT = 1
 SUBDIR = "releases"
 NOT_STATED = 3
 PASSING, FAILING = qa.PASSING, qa.FAILING
-CLEAN = hashlib.sha256(b"").hexdigest()
+CLEAN = ledger.CLEAN_WORKTREE
 
 
 class ReleaseRunError(Exception):

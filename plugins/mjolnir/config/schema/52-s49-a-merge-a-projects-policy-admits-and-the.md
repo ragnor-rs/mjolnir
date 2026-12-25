@@ -9,32 +9,38 @@ asks, exactly as § The loop states, and the carrier below exits before it reads
 ```yaml
 merge:
   mode: auto_when_proven
-  tiers:
+  tiers:                                  # optional
     - name: "<the name a record carries>"
       paths: ["<a glob every path the change touches matches>"]
       max_changed_lines: <lines added plus lines deleted, across the change>
       max_deleted_lines: <lines deleted, across the change>
 ```
 
-A tier is a deterministic rule over the change as the host lists it. A path is read from the
-repository's top; `*` and `?` stay within one directory and `**` crosses any number of them. A
-renamed file's old path is held to the tier as well as its new one, and a removed file's lines count
-as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not zero**:
-a binary or a mode change has a size no line bound reads, and a rename is no exception, since the
-host lists a rename whose content changed the same way. A change carrying one is asked about.
-⛔ **The reader refuses at load** a policy stating no tier, a tier with no name or a name stated
-twice, one with no glob, and a bound that is not a whole number of zero or more.
+Path and size tiers narrow what the setting admits where a project states them, and are not
+required: a project leaving `tiers` out has a change admitted on its proof alone, whatever it
+touches. A tier is a deterministic rule over the change as the host lists it. A path is read from
+the repository's top; `*` and `?` stay within one directory and `**` crosses any number of them. A
+renamed file's old path is held to the tier as well as its new one, and a removed file's lines
+count as deleted. ⛔ **A file the host lists with no line added and none deleted is unmeasured, not
+zero**: a binary or a mode change has a size no line bound reads, and a rename is no exception,
+since the host lists a rename whose content changed the same way. A change carrying one is asked
+about. ⛔ **The reader refuses at load** a `tiers` key written empty, a tier with no name or a name
+stated twice, one with no glob, and a bound that is not a whole number of zero or more. Under this
+setting it refuses any other key in the block too, since a limit written under a misspelt name would
+otherwise read as no limit.
 
 ### What the policy reads
 
-Five readings, each taken about the change at its head on the host. ⛔ **Every one is taken whatever
-another answers**, so a change the policy does not admit is asked about with every reason named:
+Each reading below is taken about the change at its head on the host. ⛔ **Every one is taken
+whatever another answers**, so a change the policy does not admit is asked about with every reason
+named:
 
 | reading | admits where | read from |
 |---|---|---|
-| `tier` | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
+| `tier`, read only where tiers are stated | one tier, the first in the order stated, holds every path the change touches and both of its bounds | the host's list of the change's files, read whole: a list shorter than the host's own count is unread |
 | `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no finding its QA pass carries to the merge ask or keeps answered by a decision given after the first edit, and the tree stands at the change's head on the host | the change's closing references, and `qa.py`'s reading |
 | `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
+| `end_to_end`, read only where the project has an end-to-end suite | each criterion of the item has its scenarios passed at the change's head on the host, or a written reason for having none, by [the subsection below](#the-end-to-end-reading-and-when-a-reading-does-not-apply) | the runs [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) keeps for the item |
 | `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
@@ -48,9 +54,37 @@ pass.
 not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is
 § The loop's rule for anything the setting does not admit — never a refusal and never a merge.
 
-A `done:` check a person answers, or a gate whose verdict is local, is not answered by the host, so a
-project carrying either is asked about every merge: the policy stands in for the person only where
-everything it reads is a record somebody other than this route wrote.
+A `done:` check a person answers, or a gate whose verdict is local, is not answered by the host,
+so a project carrying either is asked about every merge, whatever `merge.mode` states: the policy
+stands in for the person only where everything it reads is a record somebody other than this route
+wrote.
+
+### The end-to-end reading, and when a reading does not apply
+
+A project has an end-to-end suite where it carries the register of [§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded) or an `end_to_end` entry
+among the tiers of [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all). There, every criterion in the item's ledger is held, whichever tree the
+change touches:
+
+- **Each scenario it is tied to passed**, in the latest run
+  [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) keeps for it, at the exact
+  commit the host reports as the change's head. A run at another commit, a failed one, a missing one
+  and a tie that does not hold do not admit. Nor does a run that does not say where it was made, one
+  taken over a tree holding uncommitted work, or one that skipped a case: a run keeps one state for
+  every scenario in it and does not say which was skipped.
+- **Or it is tied to no scenario and carries a written reason for that.** ⛔ A reason written beside
+  a scenario excuses nothing about the scenario: it still has to pass. A test of another tier is no
+  scenario, and its verdict is the gate's.
+
+The run is taken as it was recorded, and its place is said and not judged.
+
+⛔ **A reading that does not apply is an answer of its own**, neither an admission nor a fall-back:
+`tier` where no tier is stated, and `end_to_end` where the project has no such suite. The carrier
+lists each under `not_applied` with why, and the finishing role's reply names it, so nobody reads a
+merge as having passed a check nothing ran.
+
+`bundle`, `critic` and `end_to_end` are read per criterion, so they need the criteria ledger of
+[§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from). A project keeping none, `contract.scope: none`, is asked about each merge with that named
+as the reason, and the other readings are still taken.
 
 ### The critic is not the implementing session
 
@@ -86,11 +120,13 @@ critic's and the test critics' passes are not read here.
 
 ### The record the policy writes
 
-Where every reading admits, the carrier writes
+Where every reading that applies admits, the carrier writes
 [§ 7](10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads)'s `merge_now` record through § 7's own writer:
 verdict `approved`, at the head the readings were taken at, `answered by` the policy's name —
-`policy merge.mode auto_when_proven`, never a person — and the answer naming the tier, the bundle's
-digest and the critic's agent. The finishing role then merges without asking, and the guard holds
+`policy merge.mode auto_when_proven`, never a person — and the answer naming the tier or that none
+was read, the bundle's digest, the critic's agent, and each end-to-end run it relied on with its
+commit and its place, or that the project has no such suite. A criterion standing on a written
+reason is named by its id. The finishing role then merges without asking, and the guard holds
 the record as § 7 states. Where any reading does not admit, nothing is written and the finishing
 role asks, quoting the reasons the carrier printed.
 
@@ -99,11 +135,11 @@ states for every approval: a push landing between the guard's read and the host'
 
 ### What the policy's carrier holds, and what it never decides
 
-`plugins/mjolnir/scripts/merge_policy.py` is the one carrier. `decide` takes the five readings and
-says whether they admit the change, and writes nothing. `admit` takes them again and writes the
-record where they admit. `critic-ran` is the `SubagentStop` hook, which never stops a subagent:
-whatever it cannot read, it records nothing. An ending that names its report kept by § 45's
-hand-back is read off the kept file, and only while that file answers its recorded digest. `form`
-prints the format. Whether a tier is a wise one is the project's, stated by stating it. Whether the
-readings in the bundle exercise their criteria is the QA critic's. The carrier holds the readings,
-the fall-back and the record.
+`plugins/mjolnir/scripts/merge_policy.py` is the one carrier. `decide` takes every reading that
+applies and says whether they admit the change, and writes nothing. `admit` takes them again and
+writes the record where they admit. `critic-ran` is the `SubagentStop` hook, which never stops a
+subagent: whatever it cannot read, it records nothing. An ending that names its report kept by
+§ 45's hand-back is read off the kept file, and only while that file answers its recorded digest.
+`form` prints the format. Whether a tier is a wise one is the project's, stated by stating it.
+Whether the readings in the bundle exercise their criteria is the QA critic's. The carrier holds
+the readings, the fall-back and the record.
