@@ -38,6 +38,7 @@ import argparse
 import contextlib
 import datetime
 import hashlib
+import io
 import json
 import os
 import re
@@ -495,7 +496,9 @@ def _counts(documents: list[reader.Block]) -> reader.Block:
 
     `reproduced_first` is the reproduced findings of the first reading at each head, so a head two
     critics read is comparable with a head one read. ⛔ A finding whose probe never ran is
-    `not_run`, never one that failed to reproduce.
+    `not_run`, never one that failed to reproduce. So is one that did not reproduce at a head other
+    than the one the critic read, counted under `ran_elsewhere`: a probe run again after the fix
+    replaces the run that showed the defect. `reproduced` is then a lower bound, by that many.
     """
     first: dict[str, reader.Block] = {}
     for document in documents:
@@ -505,6 +508,10 @@ def _counts(documents: list[reader.Block]) -> reader.Block:
         "readings": len(documents), "heads": len(first), "findings": len(findings),
         "reproduced": sum(reproduced(one) for one in findings),
         "not_run": sum("reproduction" not in one for one in findings),
+        "ran_elsewhere": sum(
+            not reproduced(one) and isinstance(run := one.get("reproduction"), dict)
+            and reader.as_block(run).get("head") != document.get("head")
+            for document in documents for one in _findings(document)),
         "reproduced_first": sum(reproduced(one) for document in first.values()
                                 for one in _findings(document)),
     }
@@ -615,6 +622,9 @@ def main(argv: list[str]) -> int:
 
             since = moment(_arg(args, "since") or "")
             until = moment(_arg(args, "until") or _now())
+            if since >= until:
+                raise CriticError(f"`--since` is not before `--until`, so the range holds no "
+                                  f"reading ({CITATION}).")
             store, repository = handback.store_of(os.path.abspath(_arg(args, "root") or "."))
             counts = figures(os.path.dirname(handback.kept_path(store, repository, "any")),
                              since, until)
@@ -685,7 +695,7 @@ def _figure_cases(where: str) -> int:
         failures += not ok
 
     def keep(agent: str, tree: str, minute: int, head: str, *statuses: int | None,
-             use: str = "diff", day: str = "10") -> str:
+             use: str = "diff", day: str = "10", ran_at: str = "") -> str:
         """One report whose findings each expect a non-zero exit; None is a probe never run."""
         found: list[reader.Value] = []
         for index, status in enumerate(statuses, start=1):
@@ -694,8 +704,8 @@ def _figure_cases(where: str) -> int:
                                      "probe": {"command": "false", "expect_exit": NONZERO}}
             if status is not None:
                 finding["reproduction"] = {
-                    "command": "false", "expect_exit": NONZERO, "head": head * 40,
-                    "worktree": "w", "status": status, "output": "", "taken": "t"}
+                    "command": "false", "expect_exit": NONZERO,
+                    "head": (ran_at or head) * 40, "worktree": "w", "status": status, "output": "", "taken": "t"}
             found.append(finding)
         document: reader.Block = {"format": FORMAT, "use": use, "head": head * 40,
                                   "findings": found}
@@ -711,10 +721,13 @@ def _figure_cases(where: str) -> int:
     directory = os.path.join(where, "kept", handback.SUBDIR, "repo")
     since, until = moment("2026-01-10T00:00:00Z"), moment("2026-01-11T00:00:00Z")
     # Tree one: two critics at head a, reproducing 2 of 3 (one never run) and 1 of 1, then one at
-    # head b finding nothing. Tree two: one reading, 0 of 1 reproduced.
-    keep("second", "1-one", 5, "a", 1)
-    keep("first", "1-one", 1, "a", 1, 1, None)
-    keep("third", "1-one", 9, "b")
+    # head b finding nothing. Tree two: one reading, 0 of 1 reproduced. Tree three: one reading at
+    # head d whose two probes were run again at head e, one still showing the defect. The names
+    # sort against the times, so a reading ordered by its agent takes the wrong one as the first.
+    keep("agent-1", "1-one", 5, "a", 1)
+    keep("agent-9", "1-one", 1, "a", 1, 1, None)
+    keep("agent-5", "1-one", 9, "b")
+    keep("agent-3", "3-three", 6, "d", 0, 1, ran_at="e")
     keep("fourth", "2-two", 2, "c", 0)
     keep("a-qa-pass", "2-two", 3, "c", 1, use="qa")
     keep("begun-at-until", "2-two", 0, "d", 1, day="11")
@@ -722,12 +735,15 @@ def _figure_cases(where: str) -> int:
     check_that("⛔ readings, heads, and findings reproduced or never run, by tree",
                got["by_tree"] == {
                    "1-one": {"readings": 3, "heads": 2, "findings": 4, "reproduced": 3,
-                             "not_run": 1, "reproduced_first": 2},
+                             "not_run": 1, "ran_elsewhere": 0, "reproduced_first": 2},
                    "2-two": {"readings": 1, "heads": 1, "findings": 1, "reproduced": 0,
-                             "not_run": 0, "reproduced_first": 0}}, str(got))
+                             "not_run": 0, "ran_elsewhere": 0, "reproduced_first": 0},
+                   "3-three": {"readings": 1, "heads": 1, "findings": 2, "reproduced": 1,
+                               "not_run": 0, "ran_elsewhere": 1, "reproduced_first": 1}},
+               str(got))
     check_that("and their totals, over the range alone",
                (got["trees"], got["readings"], got["heads"], got["reproduced"],
-                got["reproduced_first"], got["unread"]) == (2, 4, 3, 3, 2, []), str(got))
+                got["reproduced_first"], got["unread"]) == (3, 5, 4, 4, 3, []), str(got))
     check_that("⛔ no finding's text is printed", "zq" not in json.dumps(got))
     edited_path = keep("edited", "2-two", 4, "c", 1)
     held = reader.as_block(reader.as_value(json.loads(Path(edited_path).read_text("utf-8"))))
@@ -735,7 +751,7 @@ def _figure_cases(where: str) -> int:
     _write(edited_path, held)
     after = figures(directory, since, until)
     check_that("⛔ a report edited after its hand-back is listed unread, and in no count",
-               after["unread"] == ["edited"] and after["readings"] == 4, str(after))
+               after["unread"] == ["edited"] and after["readings"] == 5, str(after))
     check_that("a store that keeps no report counts none",
                figures(os.path.join(where, "nowhere"), since, until)["readings"] == 0)
     refused = False
@@ -744,6 +760,36 @@ def _figure_cases(where: str) -> int:
     except CriticError:
         refused = True
     check_that("⛔ a time with no zone is refused", refused)
+    asked: list[str | None] = []
+    real = handback.store_of
+
+    def store_of(cwd: str | None) -> tuple[str, str]:
+        asked.append(cwd)
+        return os.path.join(where, "kept"), "repo"
+
+    def ran(*more: str) -> tuple[int, reader.Block]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["figures", "--root", where, *more])
+        loaded: object = json.loads(out.getvalue())
+        return code, reader.as_block(reader.as_value(loaded))
+
+    try:
+        setattr(handback, "store_of", store_of)
+        listed, printed = ran("--since", "2026-01-10T00:00:00Z")
+        backwards, answer = ran("--since", "2026-01-11T00:00:00Z", "--until",
+                                "2026-01-10T00:00:00Z")
+        os.remove(edited_path)
+        clean, _printed = ran("--since", "2026-01-10T00:00:00Z", "--until", "2026-01-11T00:00:00Z")
+    finally:
+        setattr(handback, "store_of", real)
+    check_that("⛔ the command reads the store of `--root` up to now, and exits 2 over an unread one",
+               listed == 2 and printed["readings"] == 6 and printed["unread"] == ["edited"]
+               and set(asked) == {os.path.abspath(where)}, f"{listed} {printed} {asked}")
+    check_that("and 0 where every report in range was read", clean == 0, str(clean))
+    check_that("⛔ a range that ends before it opens is refused, never read as no finding",
+               backwards == 1 and "refused" in answer and "readings" not in answer,
+               f"{backwards} {answer}")
     return failures
 
 

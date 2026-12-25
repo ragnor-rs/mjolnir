@@ -6,10 +6,10 @@ command and one definition give the figure an item is filed on and the figure re
 
 ⛔ **It prints numbers and nothing a transcript says.** A transcript holds prompts, replies,
 commands, paths and tool results. What leaves here is counts, sizes, times the caller stated,
-session identifiers, harness versions, and the tool and model names the harness and its vendor
-publish; any other name is counted under `other`. A transcript that could not be read is named by
-its identifier with one of the fixed reasons in `REASONS`, and an exception prints its type's name
-alone.
+session identifiers, harness versions, effort levels, and the names of the tools, models and agents
+the harness, its vendor and this toolkit publish; any other name is counted under `other`. A
+transcript that could not be read is named by its identifier with one of the fixed reasons in
+`REASONS`, and an exception prints its type's name alone.
 
 ⛔ **It counts requests, never records.** The harness writes one request as several assistant
 records, each repeating the same usage, so requests are grouped by the message's id.
@@ -97,6 +97,8 @@ TORN = "a line of it does not parse"
 NO_ID = "a request in it carries no identifier"
 NO_TIME = "a request in it carries no time"
 NO_COUNT = "a request in it carries a usage that is no token count"
+# Why a subagent's transcript that reads is in no figure. It is no reason of a session's own.
+NO_SESSION = "the transcript of its session was not read"
 REASONS = (UNOPENED, NOT_TEXT, TORN, NO_ID, NO_TIME, NO_COUNT)
 
 SESSION_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -582,10 +584,13 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
         else:
             chosen.sessions.append(one)
     agents: list[Transcript] = []
-    for one in (*chosen.sessions, *chosen.copies):
+    for one in (*chosen.sessions, *chosen.copies, *chosen.unread):
         for path in sorted((one.path.with_suffix("") / "subagents").rglob("agent-*.jsonl")):
             each = read_one(path, until, agent_type(path))
             each.session = one.session
+            if one.unread and each.requests:
+                # ⛔ Whether the session began in the range is unread with it.
+                each.unread = NO_SESSION
             if each.unread:
                 chosen.subagents_unread.append(each)
             elif each.requests:
@@ -684,6 +689,7 @@ def _by_agent(chosen: Selection) -> reader.Block:
     requests = [each for one in chosen.subagents for each in one.requests]
     return {"transcripts": len(chosen.subagents), "requests": len(requests),
             "window_tokens": sum(each.window for each in requests),
+            "requests_whose_records_disagree": sum(each.disagrees for each in requests),
             "by_agent_and_model": rows, "unread": unread}
 
 
@@ -1290,6 +1296,7 @@ def _subagent_cases() -> int:
     check("⛔ by agent and model, a request of two records counted once and a workflow's agent read",
           code == READ_ALL and got == {
               "transcripts": 3, "requests": 5, "window_tokens": 205, "unread": [],
+              "requests_whose_records_disagree": 0,
               "by_agent_and_model": [
                   {"agent": "general-purpose", "model": opus, "requests_by_effort": {"unread": 1},
                    "transcripts": 1, "requests": 1, "window_tokens": 15},
@@ -1322,6 +1329,25 @@ def _subagent_cases() -> int:
     check("⛔ a torn one exits 4, listed under its session, and in no figure",
           code == SOME_UNREAD and got["window_tokens"] == 428
           and got["unread"] == [{"session": _named(1), "agent": "mjolnir:critic", "why": TORN}],
+          f"{code} {out}")
+
+    store = _Store(Path(tempfile.mkdtemp()))
+    session = store.write(_named(1), *_session_a())
+    copy = store.write(_named(2), *_session_a(), _asked("n1", 220, 30))
+    shared = _asked("s1", 60, 5)
+    _spawn(session, "s", "mjolnir:critic", shared, _asked("d1", 100, 6), _asked("d1", 130, 6))
+    _spawn(copy, "s", "mjolnir:critic", shared, _asked("s2", 17, 40))
+    code, got, out = spent(store)
+    check("⛔ a request two subagents' files hold is counted once, and one whose records disagree "
+          "is counted at its last window and said",
+          got["requests"] == 3 and got["window_tokens"] == 207
+          and got["requests_whose_records_disagree"] == 1, out)
+    torn = store.write(_named(3), *_session_b(), "{ torn")
+    _spawn(torn, "x", "mjolnir:critic", _asked("x1", 500, 13))
+    code, got, out = spent(store)
+    check("⛔ a subagent whose session was not read is listed, never left out in silence",
+          code == SOME_UNREAD and got["window_tokens"] == 207 and got["unread"] == [
+              {"session": _named(3), "agent": "mjolnir:critic", "why": NO_SESSION}],
           f"{code} {out}")
     return failures
 
