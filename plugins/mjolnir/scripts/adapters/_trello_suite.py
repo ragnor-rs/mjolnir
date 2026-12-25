@@ -1683,9 +1683,7 @@ def self_test() -> int:
             reported == "tracker.policy.forbid_on_item" and not guarded.writes(),
             f"reported {reported!r} after {guarded.calls}",
         )
-    # --- `write_body`: the description, where it is still the one read ------
     def describing(held: str, stores: str | None = None) -> _Host:
-        """A host whose one card says `held`, and which keeps what an update sends."""
         card = _card(1, "a first card")
         card["desc"] = held
 
@@ -1696,7 +1694,6 @@ def self_test() -> int:
         return host({"cards": [card], "update": update})
 
     def replacing(on: _Host, before: str, new: str = "a new body") -> str:
-        """What the write came to: the body answered, or the class of what it raised."""
         answer = with_host(on, lambda: write_body(1, new, before))
         said = got(answer, "<raised>")
         return str(got(answer, "body")) if said is None else str(said).split(":", 1)[0]
@@ -1802,7 +1799,6 @@ def self_test() -> int:
             os.environ.pop(variable, None)
         else:
             os.environ[variable] = was_value
-
 
 
     if failures:

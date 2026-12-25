@@ -1091,9 +1091,7 @@ def self_test() -> int:
                 f"called {host.calls}",
             )
 
-    # `write_body`: the body of the issue behind the card, where it is still the one read.
     def replacing(held: str, before: str, stores: str | None = None) -> tuple[str, list[list[str]]]:
-        """What the write came to, and the edits it made over a host holding `held`."""
         body = {"held": held}
 
         def shown(args: list[str]) -> Value:

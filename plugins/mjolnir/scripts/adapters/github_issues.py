@@ -251,8 +251,6 @@ def _subprocess_gh(args: list[str], parse: bool) -> Value:
         ) from None
 
 
-
-
 # The named seam, as the implementations after this one have. ⚠️ Added later than
 # they were, and the reason is the suite beside this module: the refusals above
 # are this function's own, and a suite that substitutes `_gh` replaces the thing
@@ -655,12 +653,6 @@ def close_item(number: int | str) -> Block:
 
 
 def write_body(number: int | str, body: str, before: str) -> Block:
-    """The item's body replaced, where it is still the one the caller read (§ 3).
-
-    ⛔ Read first, which is the pull-request guard here too: the client edits a pull
-    request's body through the same number. A body already equal to the new one
-    is written nowhere.
-    """
     item = read_item(number)
     if port.same_body(item.get("body"), body):
         return item

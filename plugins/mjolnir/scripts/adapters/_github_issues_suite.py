@@ -764,10 +764,7 @@ def self_test() -> int:
             f"sent {writing.sent!r}",
         )
 
-    # `write_body`: written where the body is still the one read, and nowhere else.
     class _Editing(_Host):
-        """This host, holding the body an edit sends it, or `stores` in its place."""
-
         stores: str | None = None
 
         def __call__(self, args: list[str], parse: bool = True) -> Value:
@@ -785,7 +782,6 @@ def self_test() -> int:
         return _Editing(issues={BLOCKED: {**_issue(BLOCKED), "body": body}})
 
     def came_to(host: _Host, before: str, number: int | str = BLOCKED) -> str:
-        """What the write came to: the body answered, or the class of what it raised."""
         answer = with_host(host, lambda: under_test.write_body(number, "a new body", before))
         said = answer.get("<raised>")
         return str(answer.get("body")) if said is None else str(said).split(":", 1)[0]

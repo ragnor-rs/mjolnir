@@ -166,8 +166,6 @@ KINDS = ("plan", "research", "implementation")
 # never one of them, since the round it steers is the one that keeps a new plan.
 PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation")
 REJECTED = "rejected"
-# The item's own text found wrong, kept across passes: a new plan never clears it, since the
-# fresh planner an answer sends for has to find it there.
 CORRECTIONS = "corrections"
 KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS)
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -952,10 +950,6 @@ def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, ob
 
 def _reports_since(directory: str, root: str,
                    handbacks: str | None) -> list[tuple[str, dict[str, object]]]:
-    """Each report the hand-back hook kept since the plan, from the tree the plan names.
-
-    ⛔ Raises where the store does not resolve: whether a report was kept is then not known.
-    """
     import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
 
     if handbacks is None:
@@ -981,8 +975,7 @@ def _reports_since(directory: str, root: str,
 
 
 def _standing_corrections(directory: str, root: str, handbacks: str | None) -> list[str]:
-    """Every correction holding the implementation plan back: open, or reported and not kept."""
-    import corrections  # noqa: PLC0415
+    import corrections
 
     try:
         record = corrections.load(os.path.join(directory, FILES[CORRECTIONS]))
@@ -994,7 +987,7 @@ def _standing_corrections(directory: str, root: str, handbacks: str | None) -> l
     known = corrections.quotes_of(record)
     try:
         reports = _reports_since(directory, root, handbacks)
-    except Exception:  # noqa: BLE001 -- a store that does not resolve kept no report either
+    except Exception:
         return held
     for path, report in reports:
         for one in _items(report.get("corrections")):
@@ -1189,7 +1182,6 @@ def read(directory: str, root: str, item: str,
         stale = "head" in moved and not _descends(root, str(then.get("head")))
     answer["moved"] = moved
     answer["stale"] = stale
-    # ⛔ An open correction holds the documents back too: what they plan from is known wrong.
     answer["corrections"] = _standing_corrections(directory, root, handbacks)
     answer["holds"] = all(kept.values()) and not stale and not answer["corrections"]
     return answer
@@ -1544,9 +1536,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _corrections(chosen: str, args: argparse.Namespace, resolved: reader.Config, item: str,
                  path: str) -> int:
-    """The four commands over the record of corrections, each refusal in this carrier's own form."""
-    import corrections  # noqa: PLC0415
-    import port  # noqa: PLC0415 -- only these commands address the tracker
+    import corrections
+    import port
 
     try:
         if chosen == "corrections":
@@ -1584,7 +1575,7 @@ def main(argv: list[str]) -> int:
         return self_test()
     chosen = _arg(args, "operation")
     if chosen == "form":
-        import corrections  # noqa: PLC0415
+        import corrections
 
         _print({**FORM, "correction": corrections.FORM})
         return 0
@@ -2440,7 +2431,6 @@ def self_test() -> int:
         check_that("a session-scope option citing a worker's report is admitted",
                    kept_session.get("ends") == "options", str(kept_session))
 
-    # --- the item's own text, corrected ---
     import corrections
     import item_sections
 

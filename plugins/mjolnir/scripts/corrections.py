@@ -1,23 +1,3 @@
-#!/usr/bin/env python3
-"""A correction to an item's own text: held to its form, recorded, and written once it may be.
-
-The rule is `plugins/mjolnir/config/schema.md § The loop → What an acceptance
-condition is written as`, and § 47 → A correction to the item's own text states
-the record and the order. Neither is restated here.
-
-⛔ **A library, with no command of its own.** `research.py` carries the commands,
-since the record lives beside the item's research documents and holds back its
-implementation plan.
-
-⛔ **What needs the person is read off the text, never off the reporter's word
-alone.** A correction is asked about where the outcome or the acceptance section
-reads differently once it is applied, whatever it was marked as; so is one marked
-as changing either, wherever it stands. An item whose sections could not be
-located has every correction asked about. ⛔ Where the project maps no heading, the
-section names are the reporter's, so a write states them again, as the session
-that holds the item read them.
-"""
-
 from __future__ import annotations
 
 import datetime
@@ -38,7 +18,6 @@ FACT = "fact"
 CHANGES: tuple[str, ...] = (FACT, "outcome", "criterion")
 CONDITION: tuple[str, ...] = ("outcome", "acceptance")
 OPEN, WRITTEN, COMMENTED, DECLINED = "open", "written", "commented", "declined"
-# An entry the item no longer carries the old text of, and one a later entry took the place of.
 GONE, REPLACED = "gone", "replaced"
 PROPOSED, OWN = "proposed", "own"
 ANSWERS: tuple[str, ...] = (PROPOSED, OWN, DECLINED)
@@ -63,12 +42,10 @@ FORM: dict[str, object] = {
 
 
 class CorrectionError(Exception):
-    """A correction the record cannot take, or cannot write, named."""
+    pass
 
 
 class Answered(Protocol):
-    """What the port answers one operation with, as far as this module reads it."""
-
     performed: bool
     failed: bool
     refused: bool
@@ -77,8 +54,6 @@ class Answered(Protocol):
 
 
 class Tracker(Protocol):
-    """The port, or a stand-in for it."""
-
     def invoke(self, operation: str, *args: object) -> Answered: ...
 
 
@@ -101,23 +76,17 @@ def _text(value: object) -> str:
 
 
 def normal(body: str) -> str:
-    """The body with one kind of line ending, which is what an old text is looked for in."""
     return body.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def digest_of(body: str) -> str:
-    """What says a body is the one that was read, the differences of storing it aside."""
-    import port  # noqa: PLC0415
+    import port
 
     return hashlib.sha256(port.folded_body(body).encode("utf-8")).hexdigest()
 
 
-# --- what a body carries ----------------------------------------------------
-
-
 def _headings(body: str) -> list[tuple[int, str]]:
-    """Every heading outside a fence, in order, as its level and its folded text."""
-    import item_sections  # noqa: PLC0415 -- the one reader of an item's sections
+    import item_sections
 
     found: list[tuple[int, str]] = []
     fenced: str | None = None
@@ -134,7 +103,7 @@ def _headings(body: str) -> list[tuple[int, str]]:
 
 
 def _section(body: str, heading: str | None) -> list[str]:
-    import item_sections  # noqa: PLC0415
+    import item_sections
 
     if heading is None:
         return []
@@ -142,18 +111,13 @@ def _section(body: str, heading: str | None) -> list[str]:
 
 
 def _empty_sections(body: str) -> int:
-    import item_sections  # noqa: PLC0415
+    import item_sections
 
     return sum(1 for lines in item_sections.sections_of(body).values()
                if not any(line.strip() for line in lines))
 
 
 def criteria_of(body: str, heading: str | None) -> int:
-    """How many criteria the acceptance section states: its list entries, else its paragraphs.
-
-    ⛔ With no section located the whole text is counted, so a criterion stated elsewhere is
-    not dropped unseen.
-    """
     lines = body.splitlines() if heading is None else _section(body, heading)
     listed = sum(1 for line in lines if ENTRY.match(line))
     if listed:
@@ -163,12 +127,7 @@ def criteria_of(body: str, heading: str | None) -> int:
 
 def headings_for(configuration: reader.Config, document: dict[str, object],
                  body: str) -> dict[str, str | None]:
-    """The heading of each section the condition is read from, None where the item has none.
-
-    ⛔ The project's own mapping where it states one, and the document's word otherwise, held to
-    the body: a heading the body does not carry would leave its section unguarded.
-    """
-    import item_sections  # noqa: PLC0415
+    import item_sections
 
     mapped = item_sections.semantic_headings(configuration)
     given = _block(document.get("condition"))
@@ -201,12 +160,7 @@ def headings_for(configuration: reader.Config, document: dict[str, object],
 
 def _hold_headings(configuration: reader.Config, headings: dict[str, str | None],
                    stated: dict[str, str | None]) -> None:
-    """Refuse a write whose caller read the item's condition under other headings.
-
-    ⛔ The record's headings are the reporter's word where the project maps none, and a wrong one
-    leaves the real section unguarded. The refusal does not print them: the caller reads the item.
-    """
-    import item_sections  # noqa: PLC0415
+    import item_sections
 
     mapped = item_sections.semantic_headings(configuration)
     for name, heading in headings.items():
@@ -220,7 +174,6 @@ def _hold_headings(configuration: reader.Config, headings: dict[str, str | None]
 
 
 def applied(body: str, old: str, new: str) -> str:
-    """The body with one text replaced, refused where it is not there exactly once."""
     held, wanted = normal(body), normal(old)
     times = held.count(wanted) if wanted.strip() else 0
     if times != 1:
@@ -231,7 +184,6 @@ def applied(body: str, old: str, new: str) -> str:
 
 
 def hold_result(before: str, after: str, headings: dict[str, str | None]) -> None:
-    """Refuse a result that lost something the correction did not state (§ 3's rewrite)."""
     lost = len(_headings(before)) - len(_headings(after))
     carried = Counter(text for _level, text in _headings(after))
     renamed = [name for name, heading in headings.items()
@@ -249,18 +201,13 @@ def hold_result(before: str, after: str, headings: dict[str, str | None]) -> Non
 
 
 def asks(before: str, after: str, headings: dict[str, str | None], changes: str) -> bool:
-    """Whether the person answers before this correction is written."""
     if changes != FACT or any(heading is None for heading in headings.values()):
         return True
     return any(_section(before, heading) != _section(after, heading)
                for heading in headings.values())
 
 
-# --- the record -------------------------------------------------------------
-
-
 def load(path: str) -> dict[str, object] | None:
-    """The record kept for the item, or None where nothing was ever reported."""
     try:
         with open(path, encoding="utf-8") as handle:
             loaded: object = json.loads(handle.read())
@@ -294,18 +241,15 @@ def open_entries(record: dict[str, object] | None) -> list[dict[str, object]]:
 
 
 def quotes_of(record: dict[str, object] | None) -> set[str]:
-    """Every old text the record answers for, as kept and as a report quoted it."""
     return {_text(quote) for one in entries_of(record)
             for quote in (one.get("old"), *_items(one.get("reported")))}
 
 
 def waits(entry: dict[str, object]) -> bool:
-    """Whether an open entry waits on the person rather than on the session."""
     return entry.get("asks") is not False and not _block(entry.get("answer"))
 
 
 def standing(record: dict[str, object] | None) -> list[str]:
-    """Each open correction with whose move it is, for a refusal or a report."""
     return [f"{one.get('id')} ({'the person has not answered' if waits(one) else 'not written yet'}"
             f"): {_text(one.get('old'))[:80]!r}" for one in open_entries(record)]
 
@@ -317,7 +261,6 @@ def _record_headings(record: dict[str, object]) -> dict[str, str | None]:
 
 def add(path: str, configuration: reader.Config, item: str, body: str,
         document: object) -> dict[str, object]:
-    """Keep what the research found wrong, each entry open until it is written or declined."""
     given = _block(document)
     unknown = sorted(set(given) - set(FORM))
     reported = _items(given.get("corrections"))
@@ -358,8 +301,6 @@ def add(path: str, configuration: reader.Config, item: str, body: str,
         alone = applied(body, fields["old"], fields["new"])
         hold_result(normal(body), alone, headings)
         after = applied(after, fields["old"], fields["new"])
-        # ⛔ A longer quote of the same text takes the earlier entry's place, and its need for
-        # an answer with it.
         replaced = [kept for kept in entries if kept.get("state") == OPEN
                     and any(kept.get("id") == before.get("id") for before in earlier)
                     and normal(_text(kept.get("old"))) in normal(fields["old"])]
@@ -377,7 +318,6 @@ def add(path: str, configuration: reader.Config, item: str, body: str,
 
 
 def report(record: dict[str, object] | None) -> dict[str, object]:
-    """Every correction kept, and which of them wait on the person."""
     entries = entries_of(record)
     return {"corrections": entries, "condition": (record or {}).get("condition"),
             "ask": [one.get("id") for one in open_entries(record) if waits(one)],
@@ -386,8 +326,7 @@ def report(record: dict[str, object] | None) -> dict[str, object]:
 
 def answer(path: str, body: str | None, ident: str, chosen: str, given: str, by: str,
            text: str | None = None, now: str | None = None) -> dict[str, object]:
-    """Keep what the person answered about one correction. `body` is read for their own text only."""
-    import approach  # noqa: PLC0415 -- the one reading of a name that is the route's
+    import approach
 
     record = load(path) or {}
     entries = entries_of(record)
@@ -420,15 +359,10 @@ def answer(path: str, body: str | None, ident: str, chosen: str, given: str, by:
 
 
 def _new_text(entry: dict[str, object]) -> str:
-    """What is written: the person's own text where they gave one, else the proposed text."""
     return _text(_block(entry.get("answer")).get("text")) or _text(entry.get("new"))
 
 
-# --- the write --------------------------------------------------------------
-
-
 def body_of(tracker: Tracker, item: str) -> str:
-    """The item's body as the tracker holds it now."""
     outcome = tracker.invoke("read_item", item)
     result = _block(outcome.result)
     if not outcome.performed or "body" not in result:
@@ -438,8 +372,7 @@ def body_of(tracker: Tracker, item: str) -> str:
 
 
 def _quoted(text: str) -> str:
-    """The old text as a quote. ⛔ A credential it carries is left out, never written again."""
-    import boundary  # noqa: PLC0415
+    import boundary
 
     lines = ["…" if boundary.credentials(line) else line
              for line in normal(text).strip().splitlines()]
@@ -449,13 +382,11 @@ def _quoted(text: str) -> str:
 
 
 def _material(entries: list[dict[str, object]]) -> str:
-    """What the dated section carries. ⛔ The item's words and no others: its language is its own."""
     return "\n\n".join(f"{_quoted(_text(one.get('old')))}\n\n{normal(_new_text(one)).strip()}"
                        for one in entries)
 
 
 def _comment(entries: list[dict[str, object]]) -> str:
-    """The note on the item: each old text, its new text, and where the evidence was read."""
     parts = [MARKER, "**The text of this item is corrected**, by what the research before the work "
                      f"found (schema {CITATION}). Read each quoted text as the text under it."]
     for one in entries:
@@ -468,17 +399,13 @@ def _comment(entries: list[dict[str, object]]) -> str:
 
 
 def _refusal() -> type[Exception]:
-    """What a tracker raises for a text its policy or its own limit does not admit."""
-    import config  # noqa: PLC0415
+    import config
 
     return config.ConfigError
 
 
 def _noted(tracker: Tracker, item: str, text: str) -> tuple[bool, str]:
-    """Whether the item carries the note, posting it where it does not. ⛔ Never posted twice."""
     def folded(value: object) -> str:
-        # A tracker holding a rich document answers a note with its spacing and its list
-        # markers its own way.
         return " ".join(LIST_MARKER.sub(r"\1", normal(_text(value))).split())
 
     def carries(read: Answered) -> bool:
@@ -505,17 +432,9 @@ def _noted(tracker: Tracker, item: str, text: str) -> tuple[bool, str]:
 def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
           read: str | None = None, today: str | None = None,
           stated: dict[str, str | None] | None = None) -> dict[str, object]:
-    """Write every correction that may be written, and say what still waits on the person.
-
-    `read` is the digest of a body that changed since the corrections were reported, given back
-    by a caller that has now read it. The answer's `moved` is True where the body is not one the
-    caller read, and then nothing was written and the body is in the answer. `stated` is the
-    heading of each section of the condition as the caller read the item. The answer's `gone`
-    names each entry closed because the item no longer carries its old text.
-    """
-    import boundary  # noqa: PLC0415
-    import item_sections  # noqa: PLC0415
-    import port  # noqa: PLC0415
+    import boundary
+    import item_sections
+    import port
 
     record = load(path) or {}
     entries = entries_of(record)
@@ -536,7 +455,6 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
     closed: dict[str, object] = {"gone": [one.get("id") for one in gone]} if gone else {}
     after, writing = normal(held), []
     for one in ready:
-        # One standing in the item and no longer in `after` lies inside another of this write.
         if one.get("state") == GONE or normal(_text(one.get("old"))) not in after:
             continue
         step = applied(after, _text(one.get("old")), _new_text(one))
@@ -559,8 +477,6 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
         if problems:
             raise CorrectionError(f"the dated section does not hold: {'; '.join(problems)} (§ 3).")
     note = _comment(writing)
-    # ⛔ What the write brings in, never what the item already carries: taking a credential out
-    # is a correction too.
     if boundary.credentials(note) or len(boundary.credentials(after)) > len(
             boundary.credentials(held)):
         raise CorrectionError("the corrected text carries what reads as a credential, so nothing was "
@@ -575,8 +491,6 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
     if outcome is not None and outcome.refused:
         return _moved(item, body_of(tracker, item), record)
     if outcome is not None and (outcome.performed or outcome.failed):
-        # ⛔ A write that answered was read back by the port. A failed one may have landed all the
-        # same, so it is read here before anything is said about it.
         now = _text(_block(outcome.result).get("body")) if outcome.performed \
             else body_of(tracker, item)
         landed = outcome.performed or port.same_body(now, after)
@@ -601,7 +515,6 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
     for one in writing:
         one["state"] = state
     for one in entries:
-        # The write just made is this session's own, so it is no edit to read again.
         if one.get("state") == OPEN and one.get("digest") in (stands, read):
             one["digest"] = digest_of(now)
     _keep(path, record, entries)
@@ -609,12 +522,7 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
             **report(load(path))}
 
 
-# --- the suite, run by `research.py --self-test` -----------------------------
-
-
 class _Said:
-    """One answer of the stand-in tracker below, in the port's shape."""
-
     def __init__(self, performed: bool, result: object = None, *, failed: bool = False,
                  refused: bool = False, detail: str = "as asked") -> None:
         self.performed, self.failed, self.refused = performed, failed, refused
@@ -622,15 +530,13 @@ class _Said:
 
 
 class FakeTracker:
-    """One item with its comments, and what a write of its body comes to."""
-
     def __init__(self, body: str, *, writes: str = "yes", comments: str = "as sent") -> None:
         self.body, self.writes, self.answers = body, writes, comments
         self.comments: list[object] = []
         self.calls: list[str] = []
 
     def invoke(self, operation: str, *args: object) -> _Said:
-        import port  # noqa: PLC0415
+        import port
 
         self.calls.append(operation)
         if operation == "read_item":
@@ -678,7 +584,6 @@ The reader is `lib/old.py`, and it drops the last row.
 
 def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
           bare: reader.Config, appending: reader.Config) -> None:
-    """Each property of the record, over a project mapping its headings and one mapping none."""
     condition = {"outcome": "Outcome", "acceptance": "Acceptance check"}
     path_fix = ("`lib/old.py`", "`lib/new.py`")
     fewer = "- An export of 3 rows carries 3.\n- The reader is named in `lib/old_test.py`."
@@ -735,7 +640,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
 
         def put(path: str, tracker: Tracker, configuration: reader.Config,
                 **more: str) -> dict[str, object]:
-            """A write by a session that read the item under the headings the sample has."""
             return write(path, tracker, configuration, "7", read=more.get("read"),
                          today=more.get("today"), stated=dict(condition))
 
@@ -752,7 +656,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
               *refused(adding({**reported(*path_fix), "condition": {
                   "outcome": "The gap", "acceptance": "The gap"}}), "two sections"))
 
-        # --- what is asked, and what is written without asking
         path, tracker = kept(reported(*path_fix)), FakeTracker(SAMPLE)
         came = put(path, tracker, bare)
         check("a path corrected outside the condition is written with no question",
@@ -815,7 +718,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
         check("a declined correction is closed and written nowhere",
               said["ask"] == [] and standing(load(path)) == [], str(said))
 
-        # --- a body somebody edited, and a write that did not answer
         edited = SAMPLE.replace("keeps every row", "keeps each row")
         path, tracker = kept(reported(*path_fix)), FakeTracker(edited)
         came = put(path, tracker, bare)
@@ -854,7 +756,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
               refused(lambda: put(path, tracker, bare), "credential")[0]
               and tracker.body == SAMPLE and not tracker.comments, "")
 
-        # --- a tracker that writes no body, and a body that is kept as it stood
         path, tracker = kept(reported(*path_fix)), FakeTracker(SAMPLE, writes="absent")
         came = put(path, tracker, bare)
         note = _text(_block(tracker.comments[0]).get("body")) if tracker.comments else ""
@@ -869,7 +770,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
               and added.count("2026-01-02") == 1 and all(part in added for part in path_fix), added)
         check("and its source is noted on the item", len(tracker.comments) == 1, str(came))
 
-        # --- a record that has to find its way forward
         wrong = {**reported("carries 3.", "carries 1."),
                  "condition": {"outcome": "Outcome", "acceptance": "The gap"}}
         path, tracker = kept(wrong), FakeTracker(SAMPLE)
@@ -906,7 +806,6 @@ def suite(check: Callable[[str, bool, str], None], mapped: reader.Config,
                   came["wrote"] == ["c1"] and holding.body.count(token) == (label == "append")
                   and token not in str(holding.comments), holding.body)
 
-        # --- a note, and a tracker that holds or refuses it its own way
         unread = FakeTracker(SAMPLE, writes="absent", comments="failed")
         check("⛔ comments that could not be read are not posted to",
               refused(lambda: put(kept(reported(*path_fix)), unread, bare), "stays open")[0]

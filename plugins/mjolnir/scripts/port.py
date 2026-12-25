@@ -197,8 +197,6 @@ LINK_FOR_CLOSE = "link_for_close"
 # default and the third names its own.
 WROTE_A_STATUS = "set_state"
 
-# § 3's replacement of an item's body, which a session reaches for the item it holds
-# through `research.py write-corrections` and never by name (§ 47).
 WRITE_BODY = "write_body"
 
 # The kind that addresses nothing, shared by every port: § 3's trackerless
@@ -311,20 +309,10 @@ class AbsentForShape(Exception):
 
 
 class ChangedSince(Exception):
-    """The body on the tracker is not the one the caller read, so nothing was written.
-
-    ⛔ **A refusal**, which is neither of the two classes above: the tracker answered
-    and can write a body, and writing this one would replace words the caller never
-    read. `Port.invoke` answers it with `refused` set, and the caller reads again.
-    """
+    pass
 
 
 def folded_body(text: object) -> str:
-    """A body with the differences a tracker makes by storing it taken out.
-
-    Line endings, whitespace ending a line and blank lines ending the body. Every
-    other difference is somebody's edit.
-    """
     lines = str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     return "\n".join(line.rstrip() for line in lines).rstrip("\n")
 
@@ -334,7 +322,6 @@ def same_body(one: object, other: object) -> bool:
 
 
 def hold_as_read(item: object, held: object, before: object) -> None:
-    """Refuse a write over a body that moved since the caller read it (§ 3)."""
     if not same_body(held, before):
         raise ChangedSince(
             f"the body of item {item} is not the one handed as read, so somebody edited "
@@ -344,7 +331,6 @@ def hold_as_read(item: object, held: object, before: object) -> None:
 
 
 def hold_as_written(item: object, held: object, sent: object) -> None:
-    """Refuse to report a write the tracker does not show (§ 3)."""
     if not same_body(held, sent):
         raise HostUnavailable(
             f"the body of item {item} was written and read back different from the one "
@@ -353,7 +339,6 @@ def hold_as_written(item: object, held: object, sent: object) -> None:
 
 
 def added_lines(before: object, after: object) -> str:
-    """The lines of `after` that `before` does not carry: what a write adds."""
     held = set(folded_body(before).split("\n"))
     return "\n".join(line for line in folded_body(after).split("\n") if line not in held)
 
@@ -6511,15 +6496,7 @@ def self_test() -> int:
 
 
 def body_write_refusal(item: str, skills_root: str) -> str:
-    """Why this session may not replace this item's body by name, or an empty string.
-
-    ⛔ The item a session holds is the one whose acceptance condition it works to, so
-    its text is corrected through the record that asks the person where a criterion
-    changes (§ 47). Any other item is not that session's condition: the filing role
-    folding a duplicate into it writes it here.
-    """
-    # Here, not at the top: `claim` reads this module.
-    import claim  # noqa: PLC0415
+    import claim
 
     through = ("its text is corrected with `research.py correction` and "
                "`research.py write-corrections` (§ 47)")
@@ -6540,7 +6517,6 @@ def body_write_refusal(item: str, skills_root: str) -> str:
 
 
 def _hold_body_write(check: Callable[[str, object, str], None]) -> None:
-    """`write_body`: its three answers through the port, and the item a session holds."""
     import tempfile
     from pathlib import Path
 

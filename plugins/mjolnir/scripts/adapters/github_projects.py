@@ -340,8 +340,6 @@ def _subprocess_probe(args: list[str]) -> tuple[int, str, str]:
     return done.returncode, done.stdout, done.stderr
 
 
-
-
 # The two seams. ⛔ Named, rather than left as calls this module makes directly:
 # what earns a test here is a parse, an ordering or a guard over the host's
 # answers, and every one of those is unreachable from a suite that cannot answer
@@ -1242,7 +1240,6 @@ def _page(owner: str, number: int, cursor: Value, *, bodies: bool = False) -> Va
     return _at(owned, "projectV2", "items")
 
 
-
 def _label_exists(repo: str, label: str) -> bool:
     """Whether the repository has this label, asked for by name.
 
@@ -1523,12 +1520,6 @@ def close_item(number: int | str) -> Block:
 
 
 def write_body(number: int | str, body: str, before: str) -> Block:
-    """The item's body replaced, where it is still the one the caller read (§ 3).
-
-    ⛔ Read first, which is the pull-request guard here too: the client edits a pull
-    request's body through the same number. The body is the issue's own:
-    a card carries none, and the issue behind it is what `read_item` answers.
-    """
     item = read_item(number)
     if port.same_body(item.get("body"), body):
         return item
@@ -1703,7 +1694,6 @@ def read_blockers(number: object) -> Block:
     }
 
 
-
 def link_for_close(number: int | str) -> str:
     """The reference that closes the item when the branch lands.
 
@@ -1873,7 +1863,6 @@ def read_closing_list(change: int | str, *landing: str) -> Block:
     return closing_reading.closing_list(
         repo, addressed, _get(answer, "repository"), landing
     )
-
 
 
 MILESTONES_QUERY = """
@@ -2370,7 +2359,6 @@ def self_test() -> int:
         if isinstance(outcome, int):
             return outcome
     return 1
-
 
 
 def main(argv: list[str]) -> int:

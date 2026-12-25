@@ -275,9 +275,6 @@ OWNED_ELSEWHERE = {
     "comment": "comment",
 }
 
-# The field `set_field` refuses and a **move** may still carry: a site can require the
-# description on a transition's own screen, and § 3's `transitions.fields` states the text.
-# Any other write of it is `write_body`'s, which compares what it replaces.
 WRITTEN_AS_BODY = "description"
 
 # The field types this module has a shape for, and ⛔ nothing else is written.
@@ -2047,15 +2044,6 @@ def set_field(key: str, field: str, value: Value) -> Block:
 
 
 def write_body(key: str, body: str, before: str) -> Block:
-    """The item's description replaced, where it is still the one the caller read (§ 3).
-
-    ⛔ **Only where the text form reproduces the stored document.** The caller read the
-    description as text, which carries neither a mark inside a sentence nor a table nor a
-    nested list, so writing it back would take those away from words the caller never
-    changed. The operation is absent for such an item, and the stated fallback answers.
-
-    ⛔ The policy is held over the lines this write adds and no others.
-    """
     path = f"/issue/{_addressed(key, operation='write_body')}"
     _hold_to_policy("write_body", body=port.added_lines(before, body))
     held = _description_of(path)
@@ -2074,7 +2062,6 @@ def write_body(key: str, body: str, before: str) -> Block:
 
 
 def _description_of(path: str) -> Value:
-    """One item's description as the site stores it, or `None` where it has none."""
     issue = _call("GET", path, params={"fields": "description"})
     fields = as_block(issue).get("fields") if isinstance(issue, dict) else None
     if not isinstance(fields, dict) or "description" not in fields:

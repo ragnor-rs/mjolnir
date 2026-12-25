@@ -194,8 +194,6 @@ OWNED_ELSEWHERE = {
     "closed": "no operation -- archiving a card is not a state this procedure writes",
 }
 
-# How long a card's description may be. ⛔ Held here, before any call: what this host
-# does with a longer one is not stated, and a description it cut would read back short.
 BODY_LIMIT = 16384
 
 # What a date column holds. ⛔ Held here rather than left to the host: § 4.5's
@@ -381,12 +379,6 @@ def _shown(method: str, path: str, params: dict[str, object]) -> str:
 
 
 def _built(method: str, path: str, params: dict[str, object]) -> urllib.request.Request:
-    """The request one call makes: its values in the query, a card's new description apart.
-
-    ⛔ A description is as long as somebody wrote it and an address is not, so an update
-    carrying one sends it as a JSON body. The credential and every other value stay in
-    the query, where this host reads them on every call.
-    """
     in_body = {"desc": params["desc"]} if method == "PUT" and "desc" in params else None
     asked = {name: value for name, value in params.items() if not in_body or name not in in_body}
     url = f"{BASE}{path}?{urllib.parse.urlencode(asked, doseq=True)}"
@@ -1288,11 +1280,6 @@ def set_field(number: int, field: str, value: object) -> Block:
 
 
 def write_body(number: int, body: str, before: str) -> Block:
-    """The card's description replaced, where it is still the one the caller read (§ 3).
-
-    ⛔ The policy is held over the lines this write adds and no others: a line the card
-    already carried is not this write's to refuse.
-    """
     if len(body) > BODY_LIMIT:
         raise ConfigError(
             "tracker.operations.write_body",

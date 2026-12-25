@@ -1997,15 +1997,12 @@ def self_test() -> int:
         f"sent {plain.sent_for('create')!r} after {plain.calls}",
     )
 
-    # --- `write_body`: the description, where it is still the one read ------
     def describing(document: config.Value) -> _Host:
-        """A host whose item 1 stores `document` as its description."""
         on = host()
         config.as_block(on.issues[key(1)]["fields"])["description"] = document
         return on
 
     def replacing(on: _Host, before: str, item: str = "", new: str = "a new body") -> str:
-        """What the write came to: the body answered, or the class of what it raised."""
         answer = with_host(on, lambda: write_body(item or key(1), new, before))
         said = got(answer, "<raised>")
         return str(got(answer, "body")) if said is None else str(said).split(":", 1)[0]
@@ -2038,8 +2035,6 @@ def self_test() -> int:
     check("⛔ a key of another project is refused before any call",
           replacing(abroad, A_BODY, foreign(1)) == "ConfigError" and not abroad.calls,
           f"called {abroad.calls}")
-    # ⛔ The formatting a text form loses: writing the text back would take it off words
-    # the caller never changed, so the operation is absent for that item.
     bold: config.Block = {"type": "text", "text": "bold", "marks": [{"type": "strong"}]}
     cell: config.Block = {"type": "tableCell", "content": [
         {"type": "paragraph", "content": [{"type": "text", "text": "a cell"}]}]}
