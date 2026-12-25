@@ -431,8 +431,10 @@ commit until a later go names the same start, and a run of the commit the person
 themselves is read over it.
 
 ⛔ **A scenario that fails or executes nothing sends the work back to the implementing role, and
-nothing is opened.** The code is what changes. A scenario changed after it was recorded is the
-person's to rule on, and this run decides nothing about it.
+nothing is opened.** The code is what changes. A scenario changes only by [the
+rule on a written
+scenario](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go),
+and this run decides nothing about it.
 
 **A result is kept per commit** in
 [§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)'s record store, with
