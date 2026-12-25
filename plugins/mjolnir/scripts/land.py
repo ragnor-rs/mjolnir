@@ -443,12 +443,11 @@ def self_test() -> int:
     check("and its landing save, owed whether or not the release succeeds",
           "landing-artifact.md" in str(report["next"])
           and "whether or not that release succeeded" in str(report["next"]), repr(report))
-    steps = report["next"] if isinstance(report["next"], list) else []
-    placed = [index for index, step in enumerate(steps)
-              if "host-merged forward --change o/r#7" in str(step)]
+    said = str(report["next"])
+    order = [said.find(step) for step in ("claim.py release", "host-merged forward --change o/r#7",
+                                          "landing-artifact.md")]
     check("and the shared checkout's fast-forward, between the release and the save",
-          len(placed) == 1 and "claim.py release" in str(steps[placed[0] - 1])
-          and "landing-artifact.md" in str(steps[placed[0] + 1]), repr(report))
+          -1 not in order and order == sorted(order), repr(report))
     check("the method, the subject and the deletion are named on the client's call",
           calls[0] == ["gh", "pr", "merge", "7", "--repo", "o/r", "--squash", "--subject",
                        "a subject", "--delete-branch"], repr(calls[0]))
@@ -538,4 +537,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

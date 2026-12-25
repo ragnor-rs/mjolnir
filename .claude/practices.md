@@ -127,6 +127,20 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A condition that does not apply is reported as a state of its own, never as passed or missing
+
+issue 874: merge_policy.py answers applies false for the tier with none stated and the end-to-end
+reading with no suite, and names both in the reply
+
+Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
+
+## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
+
+Looked up at:
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)
@@ -335,6 +349,48 @@ the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
 
+## A log or trace library swallows its own failures and never throws into the program it instruments
+
+issue 918: run_log.run changes no hook's or script's answer or exit status, whatever happens to the
+log
+
+Looked up at:
+https://raw.githubusercontent.com/open-telemetry/opentelemetry-specification/main/specification/error-handling.md
+
+## A log is written from an allowlist of named fields, never by removing what is sensitive
+
+issue 918: every name, result and reason in the run log comes from the shipped tree, and anything
+else is `unnamed`; vendor guidance, not a standard
+
+Looked up at:
+https://docs.guidewire.com/security/secure-coding-guidance/logging-sensitive-information-PII/
+
+## The start of an operation is recorded apart from its end, so one that was killed still shows
+
+issue 918: a call's open file is written before it runs and removed with its record; that a missing
+end means killed is an inference from the source
+
+Looked up at: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+
+## A very frequent event is kept as a count, a sum and a maximum, not one record each
+
+issue 918: a hook that passes raises its count, total and longest time per session and issue
+
+Looked up at: https://opentelemetry.io/docs/specs/otel/metrics/data-model/
+
+## Log records are numbered in sequence, so a reader can say how many are missing
+
+issue 918: the count kept beside each session's file also shows a loss at the end, which a number
+alone cannot
+
+Looked up at: https://www.kernel.org/doc/Documentation/ABI/testing/dev-kmsg
+
+## A skill a person types is seen by a UserPromptExpansion hook, never by PreToolUse on Skill
+
+issue 918: run_log.py note records a skill entered on both paths
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
 ## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
 
 issue 894: a line another tree's listing prints, or whose owner went unread, stays with its reason
@@ -352,6 +408,15 @@ Looked up at: https://docs.docker.com/reference/cli/docker/compose/down/
 issue 894: the listing asked again judges a removal, and one still printed keeps the tree and claim
 
 Looked up at: https://developer.hashicorp.com/terraform/plugin/framework/resources/delete
+
+## A rule picked from a list says what it applies to in specific terms, all a picker reads first
+
+Applies to: entries, rules and skills a model picks from a list
+
+a line read before the rest of the entry, as the Applies to line of a practice is, names its subject
+and the terms it is asked about by; a general phrase gets the entry skipped or read for everything
+
+Looked up at: https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices
 
 ## A CI concurrency group names the workflow and the pull request, falling back to the run id
 

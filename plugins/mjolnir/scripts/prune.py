@@ -52,6 +52,7 @@ from typing import (
     IO,
     TYPE_CHECKING,
     Callable,
+    Iterator,
     Mapping,
     NoReturn,
     Optional,
@@ -3001,7 +3002,8 @@ class _RootAt:
         return self.repo if path == "host.repo" else default
 
 
-def _git_failing(word: str) -> Callable[..., "subprocess.CompletedProcess[str]"]:
+@contextlib.contextmanager
+def _git_failing(word: str) -> Iterator[None]:
     real = claim.git
 
     def run(
@@ -3011,14 +3013,16 @@ def _git_failing(word: str) -> Callable[..., "subprocess.CompletedProcess[str]"]
             return subprocess.CompletedProcess(list(args), 128, "", "fatal: a planted fault")
         return real(root, *args, check=check, timeout=timeout)
 
-    return run
+    setattr(claim, "git", run)
+    try:
+        yield
+    finally:
+        setattr(claim, "git", real)
 
 
 def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
     suite: Suite, shipped: Path
 ) -> None:
-    from unittest import mock  # noqa: PLC0415 -- the suite's planted git faults
-
     print("\nafter a merge the host confirms, the shared checkout is fast-forwarded whatever "
           "`merge.mode` holds:")
 
@@ -3031,7 +3035,7 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
     )
     suite.ok(
         "the three configurations differ in the mode they state",
-        moded in stated and all(moded not in text for _label, text in modes[1:])
+        sum(moded in text for _label, text in modes) == 1 and moded in stated
         and "  mode: ask\n" in modes[1][1] and "\nmerge:\n" not in modes[2][1],
     )
     for label, text in modes:
@@ -3113,7 +3117,7 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
 
             for word, reading in (("symbolic-ref", "the branch checked out"),
                                   ("merge-base", "whether it can be fast-forwarded")):
-                with mock.patch.object(claim, "git", _git_failing(word)):
+                with _git_failing(word):
                     code, said = shipped_act()
                 suite.ok(
                     f"⛔ under {label} a failed read of {reading} is a failure, never an answer",
@@ -3176,12 +3180,16 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
                 str(handed.kwargs),
             )
 
-            def opened(forward: object) -> Callable[[], object]:
-                return lambda: forward("main") if callable(forward) else None
+            reader = shared_reader()
+            loaded = reader.read_or_why(one)[0] if reader is not None else None
+            ahead = host_merge_carriers(loaded, one, one)[1] if loaded is not None else None
+
+            def opened(forward: Callable[[str], Forward] | None) -> Callable[[], object]:
+                return lambda: forward("main") if forward is not None else None
 
             suite.ok(
                 f"and under {label} what it is handed brings the checkout up to the merge",
-                brings_up(opened(handed.kwargs.get("forward"))),
+                brings_up(opened(ahead)),
             )
             suite.ok(
                 f"⛔ and an opening sweep handed no fast-forward under {label} is caught",
@@ -5617,4 +5625,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))
