@@ -5,12 +5,12 @@
   },
   "metadata": {
     "description": "A marketplace carrying the issue-to-merge development process, as shared procedure over per-project configuration, and an optional second plugin holding the workflow scripts its orchestrators run.",
-    "version": "0.2.0-dev"
+    "version": "0.2.0"
   },
   "plugins": [
     {
       "name": "mjolnir",
-      "version": "0.2.0-dev",
+      "version": "0.2.0",
       "source": "./plugins/mjolnir",
       "description": "File a work item, gate it, start it, finish it, review it, deploy, judge what shipped against what was asked for, log the day, keep the board current — one procedure, driven by a tracker port with GitHub Projects, Jira and Trello behind it.",
       "license": "MIT",
@@ -28,7 +28,7 @@
     },
     {
       "name": "mjolnir-orchestration",
-      "version": "0.2.0-dev",
+      "version": "0.2.0",
       "source": "./plugins/mjolnir-orchestration",
       "description": "Optional. The workflow scripts mjolnir's orchestrators run, kept out of the core plugin so the core installs where a plugin carrying workflows is refused. Needed only by a project whose orchestration setting starts one of its workflows (mjolnir schema § 50, Where the workflow ships).",
       "license": "MIT",
