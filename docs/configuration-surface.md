@@ -5374,6 +5374,14 @@ rejected the open change in one line. The rule they gave reached no later item. 
   It grows with every item, and a whole read charges each item for all of it. `Applies to:` is what
   is picked by, held to a length a list can carry. An older entry has none and stays in the list, so
   nothing recorded before is lost to a reader.
+- **An entry says what kind it is on its own closing line**, at
+  [`schema.md § 59 → The form of an entry`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-form-of-an-entry).
+  A person reads and edits the file by hand, so the kind stands in words where they see it and not
+  in a field of a second file, and an entry written by hand with no such line is still read.
+- **What a lookup found becomes an entry, once a design follows it**, at
+  [`schema.md § 59 → What a looked-up practice leaves behind`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-looked-up-practice-leaves-behind).
+  The next item then reads it as stated and sends no question for it. The address stays with it, so
+  a reader can check what the entry rests on.
 - **A contradiction stops the plan and is the person's**, at the same subsection. The record, the
   specification and a check are each the project's own statement, so a role that picked one would
   overrule the other two. The plan's carrier refuses it on the note's own field; that an entry and a

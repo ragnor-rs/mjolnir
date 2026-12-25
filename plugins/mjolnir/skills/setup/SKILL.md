@@ -276,7 +276,8 @@ adds `practices.record`, and on no other: one question, which preferences on how
 should hold for every item, *none* being an answer —
 [`§ 59 → A preference the person states up front`](../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes).
 Where the person names some and the project states no `practices.record`, propose
-`.claude/practices.md` for that key and write it through step 4 on their yes; on a no, the reply
+a Markdown file beside the configuration for that key and write it through step 4 on their yes; on a
+no, the reply
 carries the wording and nothing is written. Then each preference, one call each:
 
 ```bash

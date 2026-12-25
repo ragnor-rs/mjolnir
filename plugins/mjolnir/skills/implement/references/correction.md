@@ -28,7 +28,7 @@ Read the record's list first, with `practices.py list --root <work-root>`.
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the rule, as one sentence>" \
   --applies-to "<its subject, in a few words>" --case "<what it governs and rules out>" \
-  --stated <YYYY-MM-DD> --said "<the person's own words that make it hold for every item>" \
+  --stated <YYYY-MM-DD> --said "<the person's own words, for every item>" \
   [--replaces "<the rule it supersedes>"] --root <work-root>
 ```
 

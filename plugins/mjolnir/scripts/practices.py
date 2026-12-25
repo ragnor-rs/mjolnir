@@ -223,13 +223,18 @@ def _entries(text: str) -> tuple[list[Entry], str]:
     fence = ""
     for index, line in enumerate(lines):
         marked = FENCE.match(line.rstrip("\r\n"))
-        if fence:
-            if marked and marked.group(1).startswith(fence) and not marked.group(2).strip():
-                fence = ""
-            continue
-        # A backtick after the opening marker makes it inline code, which opens no fence.
-        if marked and not (marked.group(1).startswith("`") and "`" in marked.group(2)):
-            fence = marked.group(1)
+        if marked is not None:
+            marker: str = marked.group(1)
+            rest: str = marked.group(2)
+            if fence:
+                if marker.startswith(fence) and not rest.strip():
+                    fence = ""
+                continue
+            # A backtick after the opening marker makes it inline code, which opens no fence.
+            if not (marker.startswith("`") and "`" in rest):
+                fence = marker
+                continue
+        elif fence:
             continue
         # Four spaces in is a code block's text or a list's, as it is for a fence.
         level = re.match(r" {0,3}(#{1,2})[ \t]+\S", line)

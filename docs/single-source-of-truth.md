@@ -1357,9 +1357,8 @@ covers the budget **plus** what one tree is allowed to cost.
 ## The rules loaded rather than checked
 
 `plugins/mjolnir/scripts/load_the_rules.py`, on three `SessionStart` hooks, one for the rules on how
-a session replies and reads, one for where a stated preference is kept and one for the tree rule, and
-on a `PostToolUse` hook matched on the tool that enters a
-tree. It reads a table out of the
+a session replies and reads, one for where a stated preference is kept and one for the tree rule,
+and on a `PostToolUse` hook matched on the tool that enters a tree. It reads a table out of the
 surface under each of these subsections' anchors and hands them to the session as context: the
 property table of
 [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role), the lines
