@@ -210,6 +210,9 @@ What comes back is the `kept:` report the hand-back hook wrote
 ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
 Put it through the ingestion step, then:
 
+- ⛔ **an entry that can end the work, and a built check that stops**, first and alone, the header
+  ending in "go?", by [§ The loop](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest);
+  the others, and the fresh planner, only after an answer that carries the work on;
 - **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
   with its options, before any edit, as a design question carrying the option that rejects them
   all

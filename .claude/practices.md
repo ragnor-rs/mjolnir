@@ -178,6 +178,20 @@ blank line now sets each group apart
 
 Given on: issue 773
 
+## A question that decides whether the rest applies is asked first, the later ones branching on it
+
+issue 876: a question whose answer can end the work goes first and in a call of its own; the source
+speaks of eligibility questions on forms, so a go-or-stop question is an inference from it
+
+Looked up at: https://www.gov.uk/service-manual/design/form-structure
+
+## A dependent question is shown only once an answer makes it relevant, never beside that question
+
+issue 876: after an answer that carries the work on, the remaining questions share a call only where
+none depends on another's answer
+
+Looked up at: https://design-system.service.gov.uk/components/radios/
+
 ## A change's landing on a branch is read as the tip's committer time, which a GitHub merge sets
 
 issue 770: plan_first reads the latest landing on the branch a plan step's value lands on, against

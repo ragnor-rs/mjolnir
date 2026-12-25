@@ -21,7 +21,9 @@ change kept: the reply gives the person the command to have it run,
   the session that held the claim ended or handed it over, as the line says, and this one now holds
   it.
 - ⛔ **A holder that recorded no end** (`holder: … may have crashed`) is put to the person through
-  the harness's question tool, with two options: take it over, or leave it. Only on their answer
+  the harness's question tool, alone and with the header "Claim: go?", by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+  with two options: take it over, or leave it. Only on their answer
   to take it over is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/holder.py" adopt --root <code-root>
   --item <number>` run, and never unasked.
 
