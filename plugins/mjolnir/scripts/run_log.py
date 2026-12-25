@@ -67,6 +67,7 @@ IDENTIFIER = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 ITEM = re.compile(r"^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$")
 WORD = re.compile(r"^(?:--)?[a-z][a-z0-9_-]*$")
 SECTION = re.compile(r"§ (\d+)")
+REFUSED = re.compile(r"\brefused\b(?!\": false)", re.IGNORECASE)
 
 Record = dict[str, object]
 Answer = TypeVar("Answer")
@@ -223,8 +224,13 @@ def _places(cwd: str, session: str) -> tuple[Path, Path] | None:
     return kept / "records" / KIND, kept / "sessions" / f"{leaf}.json"
 
 
-def _issue(cwd: str, claims: Path) -> str:
-    """The issue this session works on from `cwd`, or empty: never one picked between several."""
+def _issue(cwd: str, claims: Path, month: Path, starting: bool = False) -> str:
+    """The issue this session works on from `cwd`, or empty: never one picked between several.
+
+    A claim that landed stays in the session's file with its tree gone, and what follows is still
+    that issue's until the session starts another. `starting` says it does so now, and is kept
+    beside the session's file until the next claim is taken.
+    """
     try:
         loaded: object = json.loads(claims.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -238,8 +244,14 @@ def _issue(cwd: str, claims: Path) -> str:
         found = inside[-1]
     elif standing:
         found = standing[0] if len(standing) == 1 else ""
+    elif held:
+        begun = month / f"{claims.stem}.starting"
+        if starting:
+            begun.write_text(str(len(held)), encoding="utf-8")
+        over = begun.is_file() and begun.read_text(encoding="utf-8") == str(len(held))
+        found = "" if over else held[-1][0]
     else:
-        found = held[-1][0] if held else ""
+        found = ""
     return found if ITEM.match(found) else ""
 
 
@@ -254,8 +266,10 @@ def _replace(path: Path, value: Mapping[str, object]) -> None:
 def _month_of(runs: Path) -> Path:
     """This month's directory. Opening a new one drops what is older than six."""
     month = runs / f"{_now():%Y-%m}"
-    if not month.is_dir():
+    fresh = not month.is_dir()
+    if fresh or not (month / "open").is_dir():
         (month / "open").mkdir(mode=0o700, parents=True, exist_ok=True)
+    if fresh:
         old = sorted(one for one in runs.iterdir() if MONTH.match(one.name))[:-KEEP_MONTHS]
         if old:
             import shutil  # noqa: PLC0415 -- once a month
@@ -334,22 +348,32 @@ class _Open:
         self.mark = month / "open" / f"{self.leaf}.{os.getpid()}.{time.time_ns()}.json"
 
 
-class _Copy(io.TextIOWrapper):
-    """A stream that writes on through, and holds what was written to read the result from."""
+def _listen(stream: TextIO | None, held: list[str]) -> None:
+    """Hold what is written to `stream`, to read the result from.
 
-    def __init__(self, through: TextIO) -> None:
-        through.flush()
-        super().__init__(through.buffer, encoding=through.encoding, errors=through.errors,
-                         line_buffering=bool(through.line_buffering), write_through=True)
-        self.held: list[str] = []
-        self.size = 0
+    ⛔ The stream stays the one the call was given: only its `write` is stood in front of, so its
+    buffer, its descriptor and how the interpreter flushes it at the end are untouched.
+    """
+    if stream is None:
+        return
+    through, size = stream.write, 0
 
-    def write(self, text: str, /) -> int:
-        done = super().write(text)
-        if self.size < HELD_CHARS:
-            self.held.append(text)
-            self.size += len(text)
+    def heard(text: str, /) -> int:
+        nonlocal size
+        done = through(text)
+        if size < HELD_CHARS:
+            held.append(text)
+            size += len(text)
         return done
+
+    setattr(stream, "write", heard)
+
+
+def _unheard(stream: TextIO | None) -> None:
+    try:
+        delattr(stream, "write")
+    except AttributeError:
+        pass
 
 
 def _payload() -> Record:
@@ -399,9 +423,12 @@ def _begin(path: str, argv: Sequence[str], spent: float) -> _Open | None:
     event = _text(payload.get("hook_event_name"))
     record["event"] = event if event in {one[0] for one in hooks} else ""
     record["session"] = claims.stem
-    record["item"] = _issue(cwd, claims)
     book = _Open(record, _month_of(runs), claims, cwd, a_hook)
-    _replace(book.mark, {**record, "pid": os.getpid()})
+    record["item"] = _issue(cwd, claims, book.month)
+    try:
+        _replace(book.mark, {**record, "pid": os.getpid()})
+    except OSError:
+        pass  # the record is still written when the call ends
     return book
 
 
@@ -433,7 +460,7 @@ def _hook_result(event: str, status: int, said: str) -> tuple[str, str]:
 
 def _end(book: _Open, status: int, raised: bool, out: str, err: str, took: float) -> None:
     record = book.record
-    item = _issue(book.cwd, book.claims)
+    item = _issue(book.cwd, book.claims, book.month)
     if item:
         record["item"] = item
     record["ms"], record["status"] = round(took * 1000), status
@@ -443,13 +470,13 @@ def _end(book: _Open, status: int, raised: bool, out: str, err: str, took: float
         result = "failed"
     elif book.a_hook:
         result, said = _hook_result(event, status, out)
-        # The `Stop` log already holds what was handed back there, and why.
-        if event == "Stop" and result != "failed":
-            result = "passed"
     else:
-        result = {0: "passed", 1: "refused", 2: "failed"}.get(
-            status, "answered" if status > 0 else "failed")
         said = out
+        # An exit of 1 is a refusal in some scripts and an ordinary answer in others, so it is one
+        # only where the script says so.
+        refused = status == 1 and REFUSED.search(f"{out}\n{err}") is not None
+        result = ("passed" if status == 0 else "refused" if refused
+                  else "failed" if status == 2 or status < 0 else "answered")
     record["result"] = result
     if result in ("refused", "asked", "handed-back"):
         record["reason"] = _reason(f"{said}\n{err}")
@@ -459,7 +486,7 @@ def _end(book: _Open, status: int, raised: bool, out: str, err: str, took: float
         kept = _append(book.month, book.leaf, record, counted)
     finally:
         if kept:
-            book.mark.unlink()
+            book.mark.unlink(missing_ok=True)
         else:
             _replace(book.mark, {**record, "finished": True, "counted": counted})
 
@@ -473,16 +500,16 @@ def run(path: str, call: Callable[[], Answer]) -> Answer:
     if os.environ.get(SUITE):
         return call()
     book: _Open | None = None
-    out: _Copy | None = None
-    err: _Copy | None = None
+    out: list[str] = []
+    err: list[str] = []
     streams = sys.stdout, sys.stderr
     try:
         book = _begin(path, argv, spent)
         if book is not None:
-            out, err = _Copy(sys.stdout), _Copy(sys.stderr)
-            sys.stdout, sys.stderr = out, err
+            _listen(streams[0], out)
+            _listen(streams[1], err)
     except Exception:  # noqa: BLE001 -- a log is never why a call is answered otherwise
-        sys.stdout, sys.stderr = streams
+        pass
     status, raised = 0, False
     try:
         answer = call()
@@ -496,17 +523,12 @@ def run(path: str, call: Callable[[], Answer]) -> Answer:
         raised, status = True, 1
         raise
     finally:
-        sys.stdout, sys.stderr = streams
-        for copy in (out, err):
-            if copy is not None:
-                try:
-                    copy.detach()
-                except (OSError, ValueError):
-                    pass
+        for stream in streams:
+            _unheard(stream)
         if book is not None:
             try:
-                _end(book, status, raised, "".join(out.held) if out else "",
-                     "".join(err.held) if err else "", time.monotonic() - began + spent)
+                _end(book, status, raised, "".join(out), "".join(err),
+                     time.monotonic() - began + spent)
             except Exception:  # noqa: BLE001 -- as above
                 pass
 
@@ -556,8 +578,10 @@ def note(source: TextIO) -> None:
         if places is None:
             return
         runs, claims = places
-        record["session"], record["item"] = claims.stem, _issue(cwd, claims)
         month = _month_of(runs)
+        starting = record["kind"] == "skill" and record["name"] == "start"
+        record["session"] = claims.stem
+        record["item"] = _issue(cwd, claims, month, starting)
         if not _append(month, claims.stem, record, False):
             _replace(month / "open" / f"{claims.stem}.{os.getpid()}.{time.time_ns()}.json",
                      {**record, "finished": True, "counted": False})

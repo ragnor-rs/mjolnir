@@ -62,6 +62,8 @@ class _Step:
     said: str
     trouble: bool = False
     ranked: bool = False
+    # A hook's answer on `Stop`, which the `Stop` log says more of.
+    stop: bool = False
 
 
 def _length(took: timedelta) -> str:
@@ -218,7 +220,8 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
                                    f"{_length(at - idle)}, for the person or a background agent"))
             if result == "failed":
                 steps.append(_Step(at, at, kind, name, "failed" + before, True))
-            idle = None if result == "started" else at if idle is None else idle
+            # A second end with no prompt between says the first was handed back, not waited on.
+            idle = None if result == "started" else at
         elif kind == "skill":
             if skill is not None:
                 skill.said = f"{_length(at - skill.at)}, end inferred" + skill.said
@@ -230,7 +233,11 @@ def _steps(records: Sequence[Record], item: str, kept: set[str]) -> tuple[list[_
             steps.append(_call(one, at, kind, name, before))
     if skill is not None:
         skill.said = f"{_length(last - skill.at)}, end inferred" + skill.said
-    return steps, waits
+    # A question a guard refused was never put, and the guard's own step says so.
+    refused = {_text(one.get("call")) for one in records
+               if one.get("kind") == "hook" and one.get("result") == "refused"}
+    unput = [step for key, step in begun.items() if key and key in refused]
+    return steps, [one for one in waits if not any(one is step for step in unput)]
 
 
 def _call(one: Record, at: datetime, kind: str, name: str, before: str) -> _Step:
@@ -246,34 +253,48 @@ def _call(one: Record, at: datetime, kind: str, name: str, before: str) -> _Step
         said += f" (exit {_number(one.get('status'))})"
     if reason:
         said += f", by: {reason}"
-    return _Step(at, at + took, kind, name, said + before, result in TROUBLE, True)
+    return _Step(at, at + took, kind, name, said + before, result in TROUBLE, True,
+                 one.get("event") == "Stop" and result in ("handed-back", "message"))
 
 
-def _handed_back(stops: Path, leaf: str, since: datetime, until: datetime) -> list[_Step]:
-    """The `Stop` log's hand-backs of one session, inside its time on the issue."""
+def _handed_back(stops: Path, leaf: str, steps: Sequence[_Step], since: datetime,
+                 until: datetime) -> tuple[list[_Step], int]:
+    """What the `Stop` log adds: why, on each stop a step here says was handed back, and a step for
+    each hand-back none here says. And how many of its lines did not parse."""
     import stop_log  # noqa: PLC0415 -- read here alone, never on a call's path
 
     found: list[_Step] = []
-    for back in stop_log.fold(stop_log.events(stops)[0]):
+    events, torn = stop_log.events(stops)
+    for back in stop_log.fold(events):
         if re.sub(r"[^A-Za-z0-9_-]", "_", back.session) != leaf:
             continue
-        if since <= back.at <= until + timedelta(seconds=10):
-            why = "; ".join(
-                f"{arm if arm in stop_log.REASONS else UNNAMED}: " + ", ".join(
-                    one if one in stop_log.REASONS.get(arm, ()) else UNNAMED for one in reasons)
-                for arm, reasons in back.arms.items())
+        if not since <= back.at <= until + timedelta(seconds=10):
+            continue
+        why = "; ".join(
+            f"{arm if arm in stop_log.REASONS else UNNAMED}: " + ", ".join(
+                one if one in stop_log.REASONS.get(arm, ()) else UNNAMED for one in reasons)
+            for arm, reasons in back.arms.items())
+        own = [one for one in steps if one.stop and one.at <= back.at <= one.until]
+        for one in own:
+            one.said += f" ({why})"
+        if not own:
             found.append(_Step(back.at, back.at, "hook", "Stop", f"handed-back, by: {why}", True))
-    return found
+    return found, torn
 
 
-def _silences(steps: Iterable[_Step]) -> list[str]:
-    """Each stretch over ten minutes that no call, agent or wait covers."""
+def _silences(steps: Iterable[_Step], others: Sequence[Record]) -> list[str]:
+    """Each stretch over ten minutes that no call, agent or wait covers. `others` are the session's
+    records of no issue or of another, which such a stretch may hold."""
     found: list[str] = []
     end: datetime | None = None
     for step in sorted((one for one in steps if one.kind != "skill"), key=_starts):
         if end is not None and step.at - end > SILENCE:
-            found.append(f"nothing but passing hooks, if anything, from {end:%Y-%m-%d %H:%M:%S} "
-                         f"to {step.at:%Y-%m-%d %H:%M:%S}")
+            between = [one for one in others if end < _when(one) < step.at]
+            trouble = sum(one.get("result") in TROUBLE for one in between)
+            held = (f"{len(between)} record(s) that name no issue or another one, {trouble} of "
+                    "them a refusal or a failure, and hooks that passed, if any" if between
+                    else "nothing but passing hooks, if anything")
+            found.append(f"{held}, from {end:%Y-%m-%d %H:%M:%S} to {step.at:%Y-%m-%d %H:%M:%S}")
         end = max(end or step.until, step.until)
     return found
 
@@ -322,6 +343,7 @@ def timeline(root: str, item: str) -> tuple[list[str], int]:
     passes: list[tuple[str, str, list[int]]] = []
     unknown: list[str] = []
     inside: set[str] = set()
+    damaged: set[str] = set()
     for leaf, session in held.items():
         records = _of_issue(session, item)
         counted = {key: figures for key, figures in session.counts.items()
@@ -337,15 +359,24 @@ def timeline(root: str, item: str) -> tuple[list[str], int]:
         if records:
             ends = max([one.until for one in own + idle] + [_when(records[-1])])
             try:
-                own += _handed_back(runs.parent / "stops", leaf, _when(records[0]), ends)
+                added, torn = _handed_back(runs.parent / "stops", leaf, own, _when(records[0]),
+                                           ends)
+                own += added
+                if torn:
+                    damaged.add(f"{torn} damaged line(s) in the `Stop` log, whose hand-backs are "
+                                "not shown")
             except OSError:
-                unknown.append("the `Stop` log could not be read, so no hand-back is shown")
-        unknown += [f"session {leaf[:8]}: {one}" for one in _silences(own + idle)]
+                damaged.add("the `Stop` log could not be read, so why a stop was handed back is "
+                            "not shown")
+        mine = {id(one) for one in records}
+        others = [one for one in session.records if id(one) not in mine]
+        unknown += [f"session {leaf[:8]}: {one}" for one in _silences(own + idle, others)]
         steps += [(one, leaf) for one in own]
         waits += [(one, leaf) for one in idle]
         passes += [(leaf, key.split("|", 1)[1], figures) for key, figures in counted.items()]
     unknown += [f"session {leaf[:8]} claimed the issue and no record of it is kept"
                 for leaf in sorted(claimed - inside)]
+    unknown += sorted(damaged)
     lines = [f"Run log of issue {item}, from this clone on this machine alone. Times are UTC."]
     if not steps and not waits and not passes:
         lines.append("No record names this issue.")

@@ -13,6 +13,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -56,8 +57,9 @@ def main(argv):
     if word == "raise":
         raise ValueError("MARKER-7f3a in /private/MARKER-7f3a")
     print("said", word)
-    print("aside", word, file=sys.stderr)
-    return {"fail": 2, "answer": 3}.get(word, 0)
+    if word != "bare":
+        print("aside", word, file=sys.stderr)
+    return {"fail": 2, "answer": 3, "no": 1}.get(word, 0)
 
 if __name__ == "__main__":
     import run_log
@@ -242,6 +244,10 @@ def uncovered(plugin: Path) -> list[str]:
                 for one in run_log._list(run_log._block(group).get("hooks")))
                 for group in groups):
             found.append(f"note on {event}")
+    for event, listed in run_log._block(run_log._block(loaded).get("hooks")).items():
+        found += [f"a hook on {event} naming no script" for group in run_log._list(listed)
+                  for one in run_log._list(run_log._block(group).get("hooks"))
+                  if not run_log._list(run_log._block(one).get("args"))]
     for path in sorted((plugin / "agents").glob("*.md")):
         stated = re.search(r"(?m)^name: *(\S+) *$", path.read_text(encoding="utf-8"))
         if stated is None or stated.group(1) != path.stem:
@@ -362,6 +368,19 @@ class Suite:
         world.script("s4", world.root, "none")
         self.check("a call before any claim says it has no issue",
                    world.lines("s4")[0].get("item") == "", world.lines("s4"))
+        world.claims("s6", "7")
+        world.script("s6", seven, "landed")
+        shutil.rmtree(seven)
+        world.script("s6", world.root, "after")
+        world.note("s6", world.root, "PostToolUse", tool_name="Skill",
+                   tool_input={"skill": "mjolnir:start"})
+        world.script("s6", world.root, "next")
+        world.claims("s6", "7", "8")
+        shutil.rmtree(seven)
+        world.script("s6", eight, "taken")
+        self.check("⛔ what follows a landing is that issue's until the session starts another",
+                   [one.get("item") for one in world.lines("s6")] == ["7", "7", "", "", "8"]
+                   and "start" in world.show("8"), world.lines("s6"))
         world.claims("s5", "7", "8")
         world.script("s5", world.root, "between")
         world.script("s5", eight, "inside")
@@ -415,31 +434,73 @@ class Suite:
         world = World(self.base, "results")
         world.claims("s1", "7")
         tree = world.tree("7")
-        for word in ("pass", "refuse", "fail", "answer", "raise"):
+        for word in ("pass", "refuse", "fail", "answer", "raise", "no"):
             world.script("s1", tree, word)
-        self.check("a script's result is read from its exit",
+        self.check("a script's result is read from its exit, and an exit of 1 is a refusal only "
+                   "where the script says so",
                    [(one.get("result"), one.get("status")) for one in world.lines("s1")]
                    == [("passed", 0), ("refused", 1), ("failed", 2), ("answered", 3),
-                       ("failed", 1)], world.lines("s1"))
+                       ("failed", 1), ("answered", 1)], world.lines("s1"))
         self.check("a refusal names the rule it cites",
                    world.lines("s1")[1].get("reason") == HEADING, world.lines("s1")[1])
         for event, plant in (("PreToolUse", "deny"), ("SubagentStop", "block"),
                              ("PreToolUse", "raise"), ("PreToolUse", "loud"),
                              ("Stop", "block"), ("PreToolUse", "")):
             world.hook("s2", tree, event, plant=plant)
-        self.check("a hook's result is read from its answer, and what it hands back on `Stop` is "
-                   "left to the `Stop` log",
+        self.check("a hook's result is read from its answer, a stop it hands back among them",
                    [(one.get("result"), one.get("reason")) for one in world.lines("s2")]
                    == [("refused", HEADING), ("handed-back", "§ 23"), ("failed", ""),
-                       ("message", "")], world.lines("s2"))
+                       ("message", ""), ("handed-back", "§ 23")], world.lines("s2"))
         stops = world.runs.parent / "stops"
         stops.mkdir()
         at = datetime.now(timezone.utc)
         (stops / f"{at:%Y-%m}.jsonl").write_text(json.dumps(
             {"event": "handed", "id": "x-1", "at": at.isoformat(), "session": "s1", "turn": "t",
              "transcript": "", "arms": {"goal": ["open_goal"]}}) + "\n", encoding="utf-8")
-        self.check("and the timeline takes it from there",
+        self.check("a hand-back only the `Stop` log holds is shown from there",
                    "handed-back, by: goal: open_goal" in world.show("7"), world.show("7"))
+        with (stops / f"{at:%Y-%m}.jsonl").open("a", encoding="utf-8") as out:
+            out.write('{"event": "handed", "id": \n')
+        self.check("⛔ and a damaged line there is named",
+                   "1 damaged line(s) in the `Stop` log" in world.show("7"), world.show("7"))
+        world = World(self.base, "refused-question")
+        world.claims("s1", "7")
+        for name in ("q1", "q2"):
+            world.note("s1", world.tree("7"), "PreToolUse", tool_name="AskUserQuestion",
+                       tool_use_id=name)
+        world.hook("s1", world.tree("7"), "PreToolUse", plant="deny", tool_use_id="q1")
+        waits = _section(world.show("7"), "Waits")
+        self.check("⛔ a question a guard refused is no wait, and one still open is",
+                   len(waits) == 1 and "started, no end recorded" in waits[0], waits)
+
+    def written(self) -> None:
+        self.said.append("what the times say, over records written by hand:")
+
+        def shown(name: str, *lines: tuple[str, str, str, str, str]) -> str:
+            world = World(self.base, f"written-{name}")
+            month = world.runs / "2026-12"
+            (month / "open").mkdir(parents=True)
+            (month / "s1.jsonl").write_text("".join(json.dumps(
+                {"n": number, "at": f"2026-12-01T10:{at}:00.000+00:00", "ms": 10, "kind": kind,
+                 "name": called, "session": "s1", "item": item, "result": result, "status": 0,
+                 "reason": "", "agent": "", "call": "", "event": ""}) + "\n"
+                for number, (at, kind, called, item, result) in enumerate(lines, 1)),
+                encoding="utf-8")
+            (month / "s1.counts.json").write_text(
+                json.dumps({"lines": len(lines), "hooks": {}}), encoding="utf-8")
+            return world.show("7")
+
+        said = shown("turns", ("00", "turn", "turn", "7", "started"),
+                     ("05", "turn", "turn", "7", "ended"), ("30", "turn", "turn", "7", "ended"),
+                     ("31", "turn", "turn", "7", "started"))
+        self.check("⛔ time worked after a stop was handed back is no wait",
+                   [one for one in _section(said, "Waits") if "1 min 00 s" in one] != []
+                   and "26 min" not in said, said)
+        said = shown("others", ("00", "script", "claim.py", "7", "passed"),
+                     ("20", "script", "port.py", "", "refused"),
+                     ("40", "script", "land.py", "7", "passed"))
+        self.check("⛔ a stretch holding records of no issue says so, and how many are refusals",
+                   "1 record(s) that name no issue or another one, 1 of them" in said, said)
 
     def same_answer(self) -> None:
         self.said.append("the answer without a log:")
@@ -473,6 +534,13 @@ class Suite:
         for shape in shapes[:-1]:
             self.check(f"⛔ a log that is {shape} gives the output, error and exit of no log at all",
                        answers[shape] == answers["missing"], (answers[shape], answers["missing"]))
+        world = World(self.base, "streams")
+        world.claims("s1", "7")
+        for closed in (True, False):
+            ends = [self._without(world, session, closed) for session in ("", "s1")]
+            self.check("⛔ and so does one kept while "
+                       + ("the error stream is closed" if closed else "nobody reads the output"),
+                       ends[0] == ends[1], ends)
         world = World(self.base, "locked")
         world.claims("s1", "7")
         tree = world.tree("7")
@@ -485,12 +553,38 @@ class Suite:
             held = _answer(world.script("s1", tree, "refuse"))
             world.hook("s1", tree, "PreToolUse")
             took = time.monotonic() - began
-        self.check("⛔ a held lock changes no answer and is waited for no longer than stated",
+        self.check("⛔ a held lock changes no answer",
                    held == plain and took < 2 * (free + run_log.LOCK_SECONDS) + 1, (took, free))
+        waited = []
+        with _lock(world.month() / "s1.jsonl"):
+            for _one in range(3):
+                began = time.monotonic()
+                run_log._append(world.month(), "s1", {}, True)
+                waited.append(time.monotonic() - began)
+        self.check("⛔ and is waited for no longer than stated",
+                   run_log.LOCK_SECONDS <= min(waited) < 2 * run_log.LOCK_SECONDS, waited)
         shown = world.show("7")
         self.check("and what was recorded meanwhile is still shown",
                    sum("worker.py refuse" in one for one in _section(shown, "Steps")) == 2
                    and "1 call(s)" in shown, shown)
+
+    @staticmethod
+    def _without(world: World, session: str, closed: bool) -> tuple[bytes, int]:
+        """One script's output and exit, with its error stream closed or its output unread."""
+        reads, writes = os.pipe()
+        if not closed:
+            os.close(reads)
+        words = f"exec {shlex.quote(sys.executable)} {shlex.quote(str(world.scripts))}/worker.py bare"
+        code = subprocess.run(["sh", "-c", words + (" 2>&-" if closed else "")],
+                              cwd=world.tree("7"), env=world._environment(session), check=False,
+                              stdin=subprocess.DEVNULL, stdout=writes,
+                              stderr=subprocess.DEVNULL).returncode
+        os.close(writes)
+        said = b""
+        if closed:
+            said = os.read(reads, 1000)
+            os.close(reads)
+        return said, code
 
     @staticmethod
     def _bare(err: str) -> str:
@@ -530,6 +624,11 @@ class Suite:
                    "missing or damaged" in world.show("7")
                    and world.script("s1", world.tree("7"), "after").returncode == 0
                    and "missing or damaged" in world.show("7"), world.show("7"))
+        world, path = planted("open")
+        shutil.rmtree(world.month() / "open")
+        world.script("s1", world.tree("7"), "refuse")
+        self.check("⛔ a call is recorded where the directory of started calls is gone",
+                   "worker.py refuse" in world.show("7"), world.show("7"))
         world, path = planted("claimed")
         world.claims("s2", "7")
         self.check("a session that claimed the issue and left no record is named",
@@ -590,6 +689,11 @@ class Suite:
                            encoding="utf-8")
         self.check("⛔ and each event the hook arm is no longer registered on",
                    uncovered(copied) == [f"note on {event}" for event in NOTED], uncovered(copied))
+        carrier.write_text(text.replace('"args": ["${CLAUDE_PLUGIN_ROOT}/scripts/live.py", "guard"]',
+                                        '"note": "stated in the command alone"'), encoding="utf-8")
+        self.check("⛔ and a hook that names its script where it cannot be read",
+                   uncovered(copied) == ["a hook on PreToolUse naming no script"],
+                   uncovered(copied))
         carrier.write_text(text, encoding="utf-8")
         (copied / "agents" / "planted.md").write_text("---\nname: other\n---\n", encoding="utf-8")
         self.check("⛔ and an agent whose name is not its file's",
@@ -641,7 +745,8 @@ class Suite:
             encoding="utf-8")
         flat = re.sub(r"\s+", " ", rule)
         stated = [one for one in ("`run_log.run`", "`run_log.py note`", "`run_log.py show`",
-                                  "six months", "0.1 s") if one not in flat]
+                                  "six months",
+                                  f"at most {run_log.LOCK_SECONDS} s") if one not in flat]
         self.check("the surface states what writes it, what reads it, how long it is kept and how "
                    "long it is waited for", stated == [] and flat.count("`run_log.run`") == 1,
                    stated)
@@ -656,6 +761,7 @@ def _ran(group: Callable[[Suite], None], base: Path) -> Suite:
 def self_test() -> int:
     groups: Sequence[Callable[[Suite], None]] = (
         Suite.timeline, Suite.killed, Suite.issues, Suite.names, Suite.results, Suite.same_answer,
+        Suite.written,
         Suite.damage, Suite.silent, Suite.coverage, Suite.store)
     failures = 0
     with tempfile.TemporaryDirectory(prefix="run-log-") as scratch, \
