@@ -634,3 +634,18 @@ issue 888: a built-check finding marks a bullet read only after landing with rea
 verdicts stay
 
 Looked up at: https://google.aip.dev/180
+
+## A changelog entry lists the changes its readers notice, never a copy of the commit log
+
+the entry each version gets in CHANGELOG.md; several commits behind one change are one line, and a
+change only this repository meets is left out
+
+Looked up at: https://keepachangelog.com/en/1.1.0/
+
+## A large release opens on what an upgrade needs, and groups the rest of its changes
+
+a changelog entry too long to read in one pass; this repository groups by the part of the loop, not
+by kind of change
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes/kubernetes/master/CHANGELOG/CHANGELOG-1.33.md
