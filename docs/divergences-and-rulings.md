@@ -296,6 +296,38 @@ carrying the same header over one row.
 |---|---|---|---|
 | 98 | Whether a figure a change is held to states its limit in the configuration, when ruling 76 keeps a goal metric's target in its command's exit status (#920) | **In the configuration, as `min` and `max` beside the command.** Settled in the item's design rather than by the person, and disclosed at its merge. The two are different facts. A goal metric tells one loop when to stop, and only that loop reads it. A performance limit is read by the person at the merge, who has to see the figure and the limit side by side, and a change can move it, which has to be visible in the configuration's own diff. An exit status can show neither, and would read a command that broke as a target that was missed. § 33's figure line and its inclusive bounds are reused, so no second rule for reading a printed figure is added — [the measurement](configuration-surface.md#the-performance-a-change-is-held-to-which-no-check-read) | [schema § 60](../plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#the-keys-of-a-target-and-what-is-refused-when-they-are-read) |
 
+### 99. Where each skill runs, in the session or as an agent
+
+| # | Divergence | Decision | Now stated in |
+|---|---|---|---|
+| 99 | Three skills hand part of their work to an agent and fifteen run whole in the session, and no comparison of cost, quality or questions stood behind any of them (#919) | **Every skill stays where it runs, and this change moves none.** Shown the table below on 2026-12-25 and asked whether to record that all 18 stay, the person answered *Record as shown*. A rule fixed before the trials decided the three that were tried: none was cheaper as agents on two issues in three with no worse result. `review` is the nearest: it left fewer defects as an agent and cost 17 % more. A skill under ten runs is not judged | [configuration-surface.md → Which skills would work better as agents](configuration-surface.md#which-skills-would-work-better-as-agents-measured) |
+
+Runs, tokens in millions and questions are of 2026-12-18 to 2026-12-25. Costs, defects and red checks
+are the session's against the agents', pooled over the issues tried. Where a skill ran as an agent, an
+agent holds no question tool: it returns the question, the session asks it, and a fresh agent starts
+with the answer. The last column says what that means for each.
+
+| skill | runs | tokens, session + agents | questions a run | decision | reason | its questions, as an agent |
+|---|---|---|---|---|---|---|
+| `implement` | 74 | 641 + 341 | 0.34 | stays; its design already runs in an agent | tried on 5 issues: $16.90 / $16.23, defects 13 / 11, red checks 1 / 2; cheaper on 3 of 5 | returned, asked, started again |
+| `review` | 70 | 1,038 + 80 | 0.81 | stays; its critic already runs in an agent | tried on 5 issues: $19.10 / $22.44, defects 13 / 8, red checks 1 / 0 | returned, asked, started again |
+| `load` | 10 | 10 + 0 | 0.30 | stays | tried on 3 issues: $2.60 / $2.71, missing facts 4 / 8 | the session asks for the go |
+| `start` | 97 | 140 + 1 | 0.28 | stays | not tried: its result is the session holding the claim and standing in the tree | the session asks which item |
+| `finish` | 82 | 436 + 16 | 0.29 | stays | not tried: its writes go to the host, which a trial cannot reach | the session asks for the merge |
+| `save` | 72 | 271 + 8 | 0.15 | stays | not tried: it writes what only the session knows | none in an ordinary run |
+| `file-work-item` | 33 | 185 + 39 | 1.03 | stays; its drafting already runs in an agent | not tried: over one question a run | each returned, started again each time |
+| `close-out` | 1 | 2 + 0 | 1.00 | stays | too few runs to judge: 1 | the session asks |
+| `accept` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks for the verdict |
+| `adoption` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `billing-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `cut-release` | 0 | 0 | - | stays | too few runs to judge: 0, and 1 on 2026-12-25 | the session asks before a publish |
+| `day-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `deploy` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks before a live deploy |
+| `gate-work-item` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks |
+| `hours-breakdown` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `session-summary` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run |
+| `setup` | 0 | 0 | - | stays | too few runs to judge: 0 | every round returned and started again |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be
