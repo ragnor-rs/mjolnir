@@ -315,7 +315,6 @@ def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
     report = host_merge(args, landing, run) if landing["slug"] else local_merge(args, landing, run)
     report["item"] = landing["item"]
     item = landing["item"]
-    # ⛔ A local landing has already moved the held branch in the checkout it was made in.
     shared = ([f"the finishing role's step 10, whether or not that release succeeded: bring the "
                f"shared checkout up to the merge with prune.py host-merged forward --change "
                f"{landing['slug']}#{landing['number']}"] if landing["slug"] else [])

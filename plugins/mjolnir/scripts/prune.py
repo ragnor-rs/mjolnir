@@ -150,7 +150,6 @@ OPEN_LISTS = "list"
 MERGE_MODE_KEY = "merge.mode"
 MERGE_MODE_PERSON = "person_on_host"
 PERSON_ANCHOR = "a-merge-a-person-makes-on-the-host"
-# The subsection the fast-forward performs, whoever merged and whatever the setting holds.
 SHARED_ANCHOR = "the-shared-checkout-after-a-merge"
 # The arm the finishing role runs on a change the host reports merged.
 HOST_MERGED_ARM = "host-merged"
@@ -756,15 +755,12 @@ def sweep(
         trees = [tree for tree in trees if tree.main or tree.branch == only]
     bases: list[str] = []
 
-    # What an answer nobody could take leaves undone. ⛔ Never *nothing was released*: the tree's
-    # own removal is § 10's and goes on without it.
     withheld = " and ".join(
         (["nothing its tree holds was stopped"] if on_landed is not None else [])
         + (["the shared checkout was left where it is"] if forward is not None else [])
     )
 
     def in_time(what: str) -> bool:
-        """Whether one more bounded lookup still fits the run, said where it does not."""
         if budget - (clock() - started) >= CONFIRM_TIMEOUT_SECONDS:
             return True
         report.unestablished.append(f"{what}: the time this run may take ran out first")
@@ -884,7 +880,6 @@ def sweep(
                 f"the shared checkout's `{base}` was not fast-forwarded ({type(error).__name__})"
             )
             continue
-        # ⛔ A reading that failed is no outcome of the checkout, and is said as unestablished.
         if moved.failed:
             report.unestablished.append(moved.said)
         elif not moved.level:
@@ -1722,15 +1717,6 @@ def host_merge_carriers(view: RootView, root: str, skills_root: str | None) -> C
 
 
 def change_view(loaded: RootView, slug: str, skills_root: str) -> tuple[RootView | None, str]:
-    """`(the code root the change is in, "")`, or `(None, why)`.
-
-    ⛔ Where the project carries several, the change names its own repository, so the root is the
-    one whose `host.repo` that is, and not the one this call was made from: a call made from
-    another root would move that root's checkout for a merge it never had. A change in no single
-    root the project states is said and acts on none; the call's own root answers only where it
-    states no repository to read the change against. ⚠️ A project of one code root is its own
-    answer and nothing is compared: there is no second checkout to mistake for it.
-    """
     views = list(loaded.views.values()) if isinstance(loaded, Rooted) else []
     if len(views) > 1:
         named = [v for v in views if str(v.get("host.repo") or "").lower() == slug.lower()]
@@ -2084,7 +2070,6 @@ def forward_shared(
     where = f"the shared checkout at {main}"
     on = claim.git(main, "symbolic-ref", "--short", "-q", "HEAD", check=False)
     branch = on.stdout.strip()
-    # ⚠️ `-q` answers 1 for a detached head; any other failure is git's own and no answer.
     if on.returncode not in (0, 1):
         return Forward(f"which branch {where} has checked out could not be read, so it was left "
                        f"untouched: {on.stderr.strip() or 'no output'}", failed=True)
@@ -2115,7 +2100,6 @@ def forward_shared(
     if before == target:
         return Forward(f"{where} is already at the merged `{base}` ({target[:12]})", level=True)
     ancestor = claim.git(main, "merge-base", "--is-ancestor", before, target, check=False)
-    # ⛔ Only 1 says *not an ancestor*; any other failure is an error, never work held here.
     if ancestor.returncode not in (0, 1):
         return Forward(f"whether {where} can be fast-forwarded to `{remote}/{base}` could not be "
                        f"read, so it was left untouched: {ancestor.stderr.strip() or 'no output'}",
@@ -2999,8 +2983,6 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
 
 
 class _TwoRoots:
-    """A project of two code roots, each stating the repository its changes are in."""
-
     def __init__(self, **roots: str) -> None:
         self.views: dict[str, RootView] = {
             name: _RootAt(where, f"o/{name}") for name, where in roots.items()
@@ -3012,8 +2994,6 @@ class _TwoRoots:
 
 
 class _RootAt:
-    """One code root's view: where it is, and its repository on the host."""
-
     def __init__(self, where: str, repo: str) -> None:
         self.code_root, self.repo = where, repo
 
@@ -3022,7 +3002,6 @@ class _RootAt:
 
 
 def _git_failing(word: str) -> Callable[..., "subprocess.CompletedProcess[str]"]:
-    """git as it is, with one subcommand answering the error it exits 128 for."""
     real = claim.git
 
     def run(
@@ -3038,7 +3017,6 @@ def _git_failing(word: str) -> Callable[..., "subprocess.CompletedProcess[str]"]
 def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
     suite: Suite, shipped: Path
 ) -> None:
-    """§ The loop → The shared checkout after a merge, under each mode a session merges in."""
     from unittest import mock  # noqa: PLC0415 -- the suite's planted git faults
 
     print("\nafter a merge the host confirms, the shared checkout is fast-forwarded whatever "
@@ -3144,8 +3122,6 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
                     f"{code} {said}",
                 )
 
-            # ⛔ Each rule below is a function of the act, so the shipped act and a planted
-            # violation of it are read by the same assertion.
             def brings_up(act: Callable[[], object], one: str = one, behind: str = behind,
                           tip: str = tip) -> bool:
                 claim.git(one, "reset", "--quiet", "--hard", behind)
@@ -3164,7 +3140,6 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
                 return spared
 
             def blind(one: str = one) -> tuple[int, str]:
-                # ⛔ It says what the shipped act would, so only the head can give it away.
                 claim.git(one, "fetch", "--quiet", "origin", "main")
                 claim.git(one, "merge", "--quiet", "--ff-only", "FETCH_HEAD")
                 return 0, "the shared checkout has local changes, so it was left untouched"
