@@ -142,12 +142,14 @@ and a value the shell already holds from an earlier call is a fact about the she
 this call. A command behind `env` is not named here because it is behind a runner, which the rule
 above already leaves unguarded.
 
-**A command [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
+**A command
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
 names for the session's own machine is taken out, and nothing beside it.** The match here is exact:
 the call's own segment is that command, or one of its stated parts, in its root, with no argument
 added. The prefix the refusal reads would let a longer mirrored command in under a shorter admitted
-one. ⛔ It is read per command and never per call, so a second mirrored command joined to it is
-judged as it would be alone. A refusal of a suite that section covers names the command it admits.
+one. A substitution counts as an argument, matched by its own text. ⛔ It is read per command and
+never per call, so a second mirrored command joined to it is judged as it would be alone. A refusal
+of a suite that section covers names the command it admits.
 
 **`escape` is a variable's name and never a value**
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)), and what stands the refusal down is the

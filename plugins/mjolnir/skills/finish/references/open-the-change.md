@@ -1,9 +1,9 @@
 # Finish: the commit, the push and the pull request, steps 3 to 5
 
-Contents: step 3, the commit, what the branch admits and the local tests; step 4, the push and the upstream
-hazard; step 5, the pull request — its title, its base, the criteria held past the merge, the
-closing reference, the summary, the driven test plan, the open items, the `Evidence` section, the
-outward check on the body, and `open_change.py`, the one command the change is opened through.
+Contents: step 3, the commit, what the branch admits and the local tests; step 4, the push and the
+upstream hazard; step 5, the pull request — its title, its base, the criteria held past the merge,
+the closing reference, the summary, the driven test plan, the open items, the `Evidence` section,
+the outward check on the body, and `open_change.py`, the one command the change is opened through.
 
 ## 3. The commit
 

@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from types import FrameType
 from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +49,7 @@ if HERE not in sys.path:
 
 import claim  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
 import config as reader  # noqa: E402 -- the one reader
+import executed  # noqa: E402 -- § 16's grammar of a count
 import ledger  # noqa: E402 -- § 44's binding and store, never a second
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import qa  # noqa: E402 -- § 16's counts and what a passing run is
@@ -113,8 +115,19 @@ def _launch(command: str, at: str, told: dict[str, str],
     """Run one command in a process group of its own, ended whole where it does not finish.
 
     ⛔ Its output goes to a file and not a pipe: what a stopped shell started holds a
-    pipe open, so the limit would end the shell and not the wait.
+    pipe open, so the limit would end the shell and not the wait. ⛔ A group of its own is
+    one no signal to this process reaches, so a stopped call ends it here or nothing does.
     """
+    before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        return _launch_held(command, at, told, timeout)
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+def _launch_held(command: str, at: str, told: dict[str, str],
+                 timeout: float | None) -> tuple[int, str]:
     with tempfile.TemporaryFile() as printed:
         try:
             started = subprocess.Popen(
@@ -143,7 +156,8 @@ def reading_of(status: int, count: int | None, skipped: list[reader.Value], said
     """One finished run's reading (§ 31's table).
 
     ⛔ `affects no test` is read of an affected-tests command alone: a whole suite that
-    executed nothing has no change to blame it on.
+    executed nothing has no change to blame it on. A count above zero beside a skip that
+    gives no reason settles nothing (§ 16), so it is read as no count is.
     """
     if status != 0:
         return FAILING
@@ -151,7 +165,23 @@ def reading_of(status: int, count: int | None, skipped: list[reader.Value], said
         return PASSING
     if said_none and basis == reader.LOCAL_AFFECTED and not count:
         return AFFECTS_NO_TEST
-    return COUNT_UNREAD if count is None else EXECUTED_NOTHING
+    return EXECUTED_NOTHING if count == 0 else COUNT_UNREAD
+
+
+def says_none(output: str, count: int | None) -> bool:
+    """Whether a run said the change affects no test, with no case executed.
+
+    ⛔ A count stated twice reads as none (`qa.counts`), and it is a run that executed
+    something: the line beside it is one package's and not the change's.
+    """
+    lines = [line.strip() for line in output.splitlines()]
+    counted = any(executed.EXECUTED_LINE.match(line) for line in lines)
+    return AFFECTS_NO_TEST in lines and (count == 0 or not counted)
+
+
+def _ended(signum: int, _frame: FrameType | None) -> None:
+    """End this process as an exception, so what it started is ended on the way out."""
+    raise SystemExit(128 + signum)
 
 
 def _unrun(resolved: reader.Config, one: reader.Block, suite: reader.Block,
@@ -204,10 +234,13 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
         if why:
             kept.update({"ran": False, "why": why, "reading": NOT_ESTABLISHED})
         else:
-            within = os.path.normpath(os.path.join(root, os.path.relpath(at, resolved.code_root)))
+            # Where the command runs is held against its own repository's top, as `root` is:
+            # a code root below that top keeps its place in the tree.
+            within = os.path.normpath(os.path.join(root, os.path.relpath(
+                os.path.realpath(at), os.path.realpath(ledger.top(resolved.code_root)))))
             status, output = _launch(reader.as_text(one.get("runs")), within, told, timeout)
             count, skipped = qa.counts(output)
-            said_none = any(line.strip() == AFFECTS_NO_TEST for line in output.splitlines())
+            said_none = says_none(output, count)
             kept.update({"ran": True, "status": status, "executed": count,
                          "skipped": [*skipped], "said_none": said_none, "output": _tail(output),
                          "reading": reading_of(status, count, skipped, said_none, basis)})
@@ -576,11 +609,37 @@ def self_test() -> int:
             check_that("the opt-in project loads", False, f"{project_text}: {error}")
         if asked is not None:
             check_that("an opt-in suite is not started here",
-                       only(run(asked, root)).get("reading") == NOT_ESTABLISHED)
+                       "opt-in" in repr(only(run(asked, root)).get("runs")))
+            suite = {**reader.as_blocks(asked.local_tests().get("suites"))[0],
+                     "started": "automatic"}
+            command = reader.as_blocks(suite.get("runs"))[0]
+            check_that("and a command § 19 says spends is not started, whatever starts its suite",
+                       "spends" in _unrun(asked, command, suite, "")[1],
+                       repr(_unrun(asked, command, suite, "")))
         check_that("a suite of several commands reads as the worst of them",
                    _together([{"reading": PASSING}, {"reading": COUNT_UNREAD},
                               {"reading": FAILING}]) == FAILING
                    and _together([{"reading": AFFECTS_NO_TEST}, {"reading": PASSING}]) == PASSING)
+
+        for name, printed, wanted in (
+                ("a count beside a skip giving no reason is no run that executed nothing",
+                 "echo executed 5\necho skipped 2\n", COUNT_UNREAD),
+                ("two counts beside `affects no test` are a run that executed something",
+                 "echo executed 2\necho executed 3\necho affects no test\n", COUNT_UNREAD)):
+            write("affected.sh", printed)
+            answered = only(run(reaching, root)).get("reading")
+            check_that(name, answered == wanted, repr(answered))
+
+        # A code root below its repository's top runs its suite there and not at the top.
+        os.makedirs(os.path.join(root, "below"))
+        write(os.path.join("below", "affected.sh"), "echo executed 7\n")
+        write("affected.sh", "echo executed 2\n")
+        below = _a_stated(os.path.join(scratch, "below"), os.path.join(root, "below"), _tiers())
+        ran = reader.as_blocks(only(run(below, root)).get("runs"))[0]
+        check_that("a code root below the repository's top runs its suite in that directory",
+                   ran.get("executed") == 7, repr(ran))
+        os.remove(os.path.join(root, "below", "affected.sh"))
+        os.rmdir(os.path.join(root, "below"))
 
         # A run about no state of the tree, and a record about another.
         write("affected.sh", "echo executed 2\necho x > written-by-the-run\n")
@@ -615,6 +674,20 @@ def self_test() -> int:
                    repr(only(record)))
         time.sleep(max(0.0, 5.5 - (time.monotonic() - begun)))
         check_that("and what it started is ended with it", not os.path.exists(f"{seen}.late"))
+        # ⛔ The carrier itself ended from outside, as a stopped call ends it.
+        started_at, late = os.path.join(scratch, "started"), os.path.join(scratch, "late")
+        carrier = subprocess.Popen([sys.executable, "-c", (
+            "import sys; sys.path.insert(0, sys.argv[1]); import local_tests; "
+            "local_tests._launch(sys.argv[2], sys.argv[3], {}, None)"), HERE,
+            f"touch '{started_at}'; sleep 2; touch '{late}'", scratch])
+        waited = time.monotonic()
+        while not os.path.exists(started_at) and time.monotonic() - waited < 20:
+            time.sleep(0.05)
+        carrier.terminate()
+        carrier.wait()
+        time.sleep(2.5)
+        check_that("a carrier ended from outside ends the suite it started",
+                   os.path.exists(started_at) and not os.path.exists(late))
         write("affected.sh", "echo executed 2\n")
 
         # A change that cannot be told.

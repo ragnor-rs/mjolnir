@@ -568,6 +568,23 @@ def calls(command: str) -> list[str]:
     return found
 
 
+def marked_calls(command: str) -> list[str]:
+    """The call and each one nested in it, every substitution a word standing for its text.
+
+    `calls` puts a space where a substitution was, which a reading that a command is
+    exactly another cannot use: an argument one prints would then be no word at all.
+    ⛔ A substitution this could not mark is still in the text, for the caller to refuse.
+    """
+    outer = CONTINUATION.sub(" ", command)
+    found: list[str] = []
+    for body in nested(outer)[1]:
+        word = f"substituted-{body.encode('utf-8').hex()}"
+        for opened, closed in (("$(", ")"), ("<(", ")"), (">(", ")"), ("`", "`")):
+            outer = outer.replace(f"{opened}{body}{closed}", word)
+        found.extend(marked_calls(body))
+    return [outer, *found]
+
+
 def _segments_of(call: str) -> list[list[str]]:
     """One command text's own commands, each as its own list of words.
 
@@ -826,6 +843,13 @@ def command_chain(segment: list[str],
         # The runner's own words, before the command it runs.
         index += min(positionals, max(0, len(segment) - index))
     return out
+
+
+def outermost(segment: list[str]) -> list[str]:
+    """The command in a segment's outermost position, with its arguments."""
+    # A negation stands before a command and is not one.
+    chain = command_chain(segment[1:] if segment[:1] == ["!"] else segment)
+    return [chain[0][0], *chain[0][1]] if chain else []
 
 
 def names_the_command(called: str, configured: str) -> bool:

@@ -3133,7 +3133,7 @@ unrecognised and refused until somebody classifies it.
 
 `plugins/mjolnir/scripts/local_tests.py`, whose suite runs as the `Local tests carrier` workflow,
 holding
-[schema § 31](../plugins/mjolnir/config/schema.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s
+[schema § 31](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)'s
 local runs. Which command a suite runs is `Config.local_tests`, held by `config.py --self-test`: the
 guard admits by it, the carrier runs it and the adoption check reports it. The guard's half, both
 sides of the exception, is held by `enforce.py --self-test`.
@@ -3142,8 +3142,8 @@ sides of the exception, is held by `enforce.py --self-test`.
 
 - **Whether a project's command finds the tests a change affects.** The selection is the command's
   own; what is held is what it is told and what it reported.
-- **Whether a command root reached through a form passes the variables on.** The carrier runs no such
-  root and reports it as not established.
+- **Whether a command root reached through a form passes the variables on.** The carrier runs no
+  such root and reports it as not established.
 - **That a role ran it.** The record says what was run at a commit, and nothing refuses a change
   opened without one.
 

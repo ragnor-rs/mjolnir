@@ -5328,9 +5328,9 @@ whole, and #586 reads a record taken at another head as stale (#611). The rule i
 ## The tests a change affects, which nothing let a session run
 
 **The guard on a mirrored command refused every local run of a suite, and no key named a smaller
-one.** Issue 654 closed it to a session that ran 68 mirrored commands before each push, and it closed
-the few tests a change touches with them, so a change was opened with none of its tests run (issue
-869). The rule is
+one.** Issue 654 closed it to a session that ran 68 mirrored commands before each push, and it
+closed the few tests a change touches with them, so a change was opened with none of its tests run
+(issue 869). The rule is
 [`schema.md § 31`](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
 
 - **The command is told the change in its environment, not by arguments.** The command is the

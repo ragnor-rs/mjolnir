@@ -4509,11 +4509,7 @@ def in_command_position(call: str, wanted: str, launchers: Sequence[Block] = ())
     return False
 
 
-def _outermost(segment: list[str]) -> list[str]:
-    """The command in a segment's outermost position, with its arguments."""
-    # A negation stands before a command and is not one.
-    chain = position.command_chain(segment[1:] if segment[:1] == ["!"] else segment)
-    return [chain[0][0], *chain[0][1]] if chain else []
+_outermost = position.outermost
 
 
 def _sets(call: str, names: list[str], forms: list[str],
@@ -5167,9 +5163,10 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     )
 
 
-def _segments_of(command: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
-    """Each segment of a call as its outermost command and arguments, redirections aside."""
-    return [_outermost(segment) for segment in position.segments(command, launchers)]
+def _segments_of(text: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
+    """Each segment of one command text as its outermost command and arguments, redirections
+    aside; the text is one `position.marked_calls` returned."""
+    return [_outermost(segment) for segment in position.segments(text, launchers)]
 
 
 def _runs_locally(config: Configuration, record: Block, command: str,
@@ -5180,14 +5177,21 @@ def _runs_locally(config: Configuration, record: Block, command: str,
     affected command would admit itself with any argument added, and a runner's shorter
     form would carry in the longer one the host mirrors. Every occurrence has to be
     admitted, so an admitted command beside a refused form of it is refused.
+
+    ⛔ A substitution is a word of its own here, standing for its text: taken out, the
+    argument it prints is one the equality cannot see.
     """
+    calls = position.marked_calls(command)
+    if any(position.nested(call)[1] for call in calls):
+        return False
     exact: list[list[list[str]]] = []
     for suite in as_blocks(local.get("suites")):
         for admitted in as_blocks(suite.get("admits")):
             if not _call_is_in_the_root(config, admitted, cwd):
                 continue
-            exact.extend(_segments_of(form) for form in _forms(admitted))
-    ran = _segments_of(command, launchers)
+            exact.extend(_segments_of(position.marked_calls(form)[0])
+                         for form in _forms(admitted))
+    ran = [segment for call in calls for segment in _segments_of(call, launchers)]
     covered: set[int] = set()
     for form in exact:
         for start in range(len(ran) - len(form) + 1):
@@ -5196,7 +5200,7 @@ def _runs_locally(config: Configuration, record: Block, command: str,
     if not covered:
         return False
     # The call with every admitted segment taken out has to run none of the record's forms.
-    for wanted in (_segments_of(form) for form in _forms(record)):
+    for wanted in (_segments_of(position.marked_calls(form)[0]) for form in _forms(record)):
         if not wanted:
             continue
         for start in range(len(ran) - len(wanted) + 1):
@@ -5413,6 +5417,7 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
         return []
     launchers = position.launchers_of(loaded)
     runs = False
+    at = cwd
     for segment in position.segments(command, launchers):
         for called, arguments in position.command_chain(segment, launchers):
             words = [called, *arguments]
@@ -5420,17 +5425,26 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
                 words = words[1:]
             if words and os.path.basename(words[0]) == LOCAL_TESTS_CARRIER and "run" in words[1:]:
                 runs = True
+                # The root the carrier is told, which it reads its suites off.
+                for place, word in enumerate(words):
+                    if word.startswith("--root="):
+                        at = os.path.join(cwd, word.partition("=")[2])
+                    elif word == "--root" and place + 1 < len(words):
+                        at = os.path.join(cwd, words[place + 1])
     if not runs:
         return []
     try:
-        local = loaded.standing_in(cwd).local_tests()
+        addressed = [loaded.standing_in(at)]
     except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
         if type(error).__name__ != "ConfigError":
             raise
-        # The carrier stops on the same refusal, so nothing is started.
-        return []
-    return [as_text(one.get("runs")) for suite in as_blocks(local.get("suites"))
-            for one in as_blocks(suite.get("runs"))]
+        # Which root is addressed has no answer here, a variable in the path being one way:
+        # every root's suites claim, since a place taken for nothing is given back.
+        addressed = list(loaded.views.values())
+    return list(dict.fromkeys(
+        as_text(one.get("runs")) for view in addressed
+        for suite in as_blocks(view.local_tests().get("suites"))
+        for one in as_blocks(suite.get("runs"))))
 
 
 def capacity_guard(config: Reading, command: str, session: str, cwd: str, background: bool,
@@ -7193,6 +7207,33 @@ A_FORM_MIRRORED_RUN: list[Value] = [{
     "command_root": "a-root-reached-through-a-form",
     "triggers": "pull_request -> *",
 }]
+
+
+def _two_code_roots_with_suites(where: Path) -> Config:
+    """A project of two code roots, whose unit suite each root's own workflow runs."""
+    import yaml  # noqa: PLC0415 -- a fixture's dependency, not the arm's
+    import config as reader  # noqa: PLC0415 -- the path is set by the caller
+
+    roots: Block = {}
+    for name in ("first", "second"):
+        (where / name).mkdir(parents=True)
+        roots[name] = {"path": str(where / name), "host": {
+            "repo": f"an-owner/{name}",
+            "checks": [{"workflow": f"Suite {name}", "mirrors": f"a-runner {name}",
+                        "triggers": "pull_request -> *"}]}}
+    with open(SURFACE.parent / "examples" / "github-issues.yaml", encoding="utf-8") as handle:
+        loaded: object = yaml.safe_load(handle)
+    data = as_block(as_value(loaded))
+    as_block(data["roots"])["code"] = roots
+    for key in ("repo", "checks"):
+        as_block(data["host"]).pop(key, None)
+    data["checks_local"] = []
+    as_block(data["work_item"])["code_root"] = {
+        "carrier": "none", "absent_reason": "the fixture reads no item"}
+    data["test_tiers"] = {"carrier": "list", "tiers": [
+        {"tier": "unit", "needs": [], "started": "automatic", "selects": "a criterion",
+         "workflow": f"Suite {name}"} for name in roots]}
+    return reader.load_text(yaml.safe_dump(data), str(where), check_paths=False)
 
 
 def _a_project(checks: Value, never_guard: list[str] | None = None,
@@ -12027,6 +12068,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         reaching = "a-suite-runner --affected"
         with_affected, set_whole = tiered(reaching), tiered(reaching, True)
         none_stated = tiered(None)
+        reading_a_file = 'a-suite-runner $(cat "$MJOLNIR_CHANGED_FILES")'
+        told_by_a_file = tiered(reading_a_file)
 
         def before_a_push(call: str, project: Config, cwd: str | None = None) -> Block:
             return already(call, project=project, tree=_a_tree(dirty=True), cwd=cwd,
@@ -12040,6 +12083,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a stated part of that suite", "a-suite-runner one-part", none_stated),
             ("the whole suite, the setting on", "a-suite-runner --all", set_whole),
             ("the affected command, the setting on", reaching, set_whole),
+            ("an affected command stated with a substitution", reading_a_file, told_by_a_file),
+            ("it with its output redirected, the substitution kept", f"{reading_a_file} > a-file",
+             told_by_a_file),
         ):
             for state, answer in (("before a push", before_a_push(call, project)),
                                   ("over a run the host made", already(
@@ -12053,6 +12099,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("the whole suite, the setting off", "a-suite-runner --all", with_affected),
             ("a part of it, the setting off", "a-suite-runner one-part", with_affected),
             ("the affected command with an argument added", f"{reaching} --all", with_affected),
+            ("the affected command with an argument a substitution prints",
+             f"{reaching} $(echo --all)", with_affected),
+            ("a command stated with a substitution, printing something else",
+             "a-suite-runner $(echo --all)", told_by_a_file),
+            ("the affected command with a lint in a substitution",
+             f"{reaching} && echo $(a-lint-command)", with_affected),
+            ("a command stated with a substitution, joined to a lint",
+             f"{reading_a_file} && a-lint-command", told_by_a_file),
             ("the affected command joined to a lint", f"{reaching} && a-lint-command",
              with_affected),
             ("a lint joined to the affected command", f"a-lint-command; {reaching}",
@@ -12092,6 +12146,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("a call only naming it", f"a-printing-command {LOCAL_TESTS_CARRIER} run"),
         ):
             check(f"{label} launches nothing", _launched_locally(with_affected, call, ".") == [])
+        two_roots = _two_code_roots_with_suites(fresh("local-tests-roots"))
+        for label, call, stands, wanted in (
+            ("the root the carrier is told, wherever the session stands",
+             f"{carrier_call} --root {two_roots.views['second'].code_root}",
+             two_roots.views["first"].code_root, ["a-runner second"]),
+            ("the root the session stands in, where it is told none", carrier_call,
+             two_roots.views["first"].code_root, ["a-runner first"]),
+            ("every root, where the one it is told has no answer", f"{carrier_call} --root $TREE",
+             "/", ["a-runner first", "a-runner second"]),
+        ):
+            launches = _launched_locally(two_roots, call, stands)
+            check(f"{label}: its suites are what is launched", launches == wanted, repr(launches))
         claimed_store = fresh("local-tests-places")
         held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
         first = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False, now=1000.0,

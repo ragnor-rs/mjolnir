@@ -6644,10 +6644,26 @@ def _validate_affected(data: Block, entry: Block, where: str, tier: str) -> None
         return
     resolved = command_in(command_roots(data), affected.get(COMMAND_ROOT_REF), command,
                           f"{at}.{COMMAND_ROOT_REF}")
+    # ⛔ Read as the guard reads a call, never as a string: it sets a redirection and an
+    # assignment aside and judges each joined command, so a whole suite written with one of
+    # them would load here and be admitted there.
+    import spend  # noqa: PLC0415 -- read only where an affected command is stated
+
+    def ran(texts: list[str]) -> list[list[str]]:
+        return [spend.outermost(segment) for text in texts for segment in spend.segments(text)]
+
+    stated = ran(spend.marked_calls(command))
+
+    def holds(form: str) -> bool:
+        wanted = ran(spend.marked_calls(form)[:1])
+        return bool(wanted) and any(
+            stated[start:start + len(wanted)] == wanted
+            for start in range(len(stated) - len(wanted) + 1))
+
     for record in mirrored_runs(data):
         if record[COMMAND_ROOT_REF] != resolved[COMMAND_ROOT_REF]:
             continue
-        if _normalised_command(command) in (record["normalised"], *as_list(record["parts"])):
+        if any(holds(as_text(form)) for form in (record["normalised"], *as_list(record["parts"]))):
             raise ConfigError(
                 f"{at}.command",
                 f"is {command!r}, which {record['mirrored_by']} already mirrors "
@@ -25910,6 +25926,9 @@ def self_test() -> int:
         ("an affected-tests command extending the mirrored one with a flag loads",
          _with_a_mirrored_suite(
              _a_unit_suite(affected={"command": "a-planted-runner whole --affected"}))),
+        ("an affected-tests command adding a substitution to one the host mirrors",
+         _with_a_mirrored_suite(_a_unit_suite(affected={
+             "command": 'a-planted-runner whole $(cat "$MJOLNIR_CHANGED_FILES")'}))),
         ("the whole-suite setting written as true loads",
          _with_full_suite(_a_unit_suite(), True)),
     ):
@@ -29843,6 +29862,18 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("an affected-tests command the host mirrors whole",
          "test_tiers.tiers[0].affected.command",
          _with_a_mirrored_suite(_a_unit_suite(affected={"command": "a-planted-runner  whole"}))),
+        ("an affected-tests command the host mirrors whole, its output redirected",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "A=1 a-planted-runner whole 2>&1"}))),
+        ("an affected-tests command joined to one the host mirrors whole",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "a-planted-runner whole && a-planted-runner --affected"}))),
+        ("an affected-tests command running one the host mirrors in a substitution",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "echo $(a-planted-runner whole)"}))),
         ("an affected-tests command that is a part of one the host mirrors",
          "test_tiers.tiers[0].affected.command",
          _with_a_mirrored_suite(_a_unit_suite(affected={"command": "a-planted-runner part"}),

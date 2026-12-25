@@ -293,7 +293,8 @@ answer earlier. The host's own checks are unchanged by it, and the merge still w
 | The suite states | `full_suite_locally` | What runs, and what [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s guard admits |
 |---|---|---|
 | `affected.command` | `false` | that command |
-| `affected.command` | `true` | the whole suite runs, and the affected command is admitted too |
+| `affected.command`, and a `workflow` that mirrors a command or a `command` | `true` | the whole suite runs, and the affected command is admitted too |
+| `affected.command` and no whole command | `true` | the affected command, and the reply says there is no whole command to run |
 | no `affected`, and a `workflow` that mirrors a command or a `command` | either | the whole suite. With the setting off the reply says that no affected-tests command is stated |
 | none of these | either | nothing. The suite is reported as having no way to run locally, naming `affected.command`, and is never reported as passed |
 
@@ -303,9 +304,9 @@ either.
 
 Every `unit` suite is covered. An `integration` suite is covered where it states `affected`, and is
 otherwise reported as not run. ⛔ The key is refused on the other two tiers, which need a deployed
-system. ⛔ It is refused too where its command is one a host check mirrors whole or as a part:
-the guard admits what this key names, so the whole suite written here would run with the setting
-off.
+system. ⛔ It is refused too where it runs a command a host check mirrors whole or as a part, alone,
+joined to another, or with a redirection or an assignment beside it: the guard admits what this key
+names, so the whole suite written here would run with the setting off.
 
 **The command is told the change in its environment**, and reads the test files it runs from it:
 
@@ -329,9 +330,9 @@ The record carries each command, its exit status, the commit and the count it ex
 | `failing` | it exited otherwise, or did not finish |
 | `executed nothing` | it exited 0 with a count of zero and did not say why: not a pass |
 | `affects no test` | it exited 0 and printed that line, with no case executed: recorded in those words, and no failure |
-| `count unread` | it exited 0 and printed no [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) count: neither a pass nor a failure |
+| `count unread` | it exited 0, and what it printed is no answer in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form: no count, two of them, or a skip with no reason. Neither a pass nor a failure |
 | `no way to run locally` | the last row of the first table |
-| `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
+| `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, one whose command root is reached through an `invoke` form, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
 
 The finishing role runs it between the commit and the push, and opens no change over a suite that
 failed or executed nothing. The implementing role may run it while it works. Neither act launches a
