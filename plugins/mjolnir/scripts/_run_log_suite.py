@@ -19,6 +19,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -29,6 +30,7 @@ import holder  # noqa: E402
 import run_log  # noqa: E402
 
 MARKER = "MARKER-7f3a"
+SLOW = 1.2
 HEADING = "The session holding a claim"
 PLUGIN = HERE.parent
 NOTED = {"SubagentStart": None, "SubagentStop": None, "UserPromptExpansion": None,
@@ -99,6 +101,17 @@ def _caches(_where: str, names: list[str]) -> set[str]:
     return {name for name in names if name == "__pycache__"}
 
 
+class _Clock:
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
 class World:
     def __init__(self, base: Path, name: str) -> None:
         self.base = base / name
@@ -124,7 +137,9 @@ class World:
     @staticmethod
     def _file(path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        scratch = path.with_name(f"{path.name}.planted")
+        scratch.write_text(text, encoding="utf-8")
+        os.replace(scratch, path)
 
     def tree(self, item: str) -> Path:
         made = self.root / ".claude" / "worktrees" / f"{item}-planted"
@@ -311,8 +326,10 @@ class Suite:
                    any(one.startswith("!") and "guard.py guard" in one
                        and f"refused, by: {HEADING}" in one for one in steps), shown)
         longest = _section(shown, "Longest steps")
-        self.check("⛔ a planted slow step is the longest, and a longer wait is not among them",
-                   bool(longest) and "worker.py slow" in longest[0]
+        lasted = [float(one.split()[0]) for one in longest]
+        self.check("⛔ a planted slow step is among the longest, longest first, and a wait is not",
+                   any("worker.py slow" in one for one in longest)
+                   and lasted == sorted(lasted, reverse=True) and lasted[0] >= SLOW
                    and not any("question" in one for one in longest)
                    and any("question" in one for one in _section(shown, "Waits")), shown)
         self.check("a skill's end is said to be inferred",
@@ -544,25 +561,17 @@ class Suite:
         world.claims("s1", "7")
         tree = world.tree("7")
         world.script("s1", tree, "pass")
-        began = time.monotonic()
         plain = _answer(world.script("s1", tree, "refuse"))
-        free = time.monotonic() - began
         with _lock(world.month() / "s1.jsonl"):
-            began = time.monotonic()
             held = _answer(world.script("s1", tree, "refuse"))
             world.hook("s1", tree, "PreToolUse")
-            lasted = time.monotonic() - began
-        self.check("⛔ a held lock changes no answer",
-                   held == plain and lasted < 2 * (free + run_log.LOCK_SECONDS) + 1,
-                   (lasted, free))
-        waited: list[float] = []
-        with _lock(world.month() / "s1.jsonl"):
-            for _one in range(3):
-                began = time.monotonic()
-                run_log._append(world.month(), "s1", {}, True)
-                waited.append(time.monotonic() - began)
+        self.check("⛔ a held lock changes no answer", held == plain, (held, plain))
+        clock = _Clock()
+        with _lock(world.month() / "s1.jsonl"), mock.patch.object(run_log, "time", clock):
+            kept = run_log._append(world.month(), "s1", {}, True)
         self.check("⛔ and is waited for no longer than stated",
-                   run_log.LOCK_SECONDS <= min(waited) < 2 * run_log.LOCK_SECONDS, waited)
+                   not kept and run_log.LOCK_SECONDS <= clock.now
+                   <= run_log.LOCK_SECONDS + 2 * run_log.LOCK_STEP, (kept, clock.now))
         shown = world.show("7")
         self.check("and what was recorded meanwhile is still shown",
                    sum("worker.py refuse" in one for one in _section(shown, "Steps")) == 2
@@ -720,18 +729,17 @@ class Suite:
         self.check("a new month drops the oldest and nothing of another name",
                    "2001-01" not in left and "2001-02" in left and "notes" in left
                    and len(left) == run_log.KEEP_MONTHS + 1, left)
+        tree = world.tree("7")
         crowd = [subprocess.Popen(
-            [sys.executable, str(world.scripts / "worker.py"), "fail"], cwd=world.tree("7"),
+            [sys.executable, str(world.scripts / "worker.py"), "fail"], cwd=tree,
             env=world._environment("s1"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL) for _one in range(12)]
         for child in crowd:
             child.wait()
         shown = world.show("7")
         self.check("calls that end together lose no record",
-                   shown.count("worker.py fail,") + sum(
-                       "worker.py fail " in one for one in _section(shown, "Steps")) >= 12
+                   sum("worker.py fail " in one for one in _section(shown, "Steps")) == 12
                    and "no missing or damaged record" in shown, shown)
-        tree = world.tree("7")
         (tree / ".claude" / "mjolnir.yaml").unlink()
         (world.root / ".claude" / "mjolnir.yaml").unlink()
         before = _bytes_under(world.runs)

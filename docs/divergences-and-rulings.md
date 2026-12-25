@@ -302,6 +302,38 @@ carrying the same header over one row.
 |---|---|---|---|
 | 99 | A project stating `human_verification` had its person asked twice about one change, once to verify it and once to merge it, because #712 had forbidden the two in one question: one *yes* stood for both (#873) | **One offer carries both, and its options tell a check that was made from one that was not.** Settled in the item's design rather than by the person, and disclosed at its merge. The answer is read off the harness's record of the pick, never passed by the session, and is written as two records in one comment, so neither stands without the other. A merge without the check is recorded as `waived`, a verdict of its own: written as `approved` it would read later as a check somebody made. The waiver holds at exactly the commit offered and only in the session where the person picked it, which costs a second offer after a push or from another session, `approval_covers: content` included. It covers `human_verification` alone, and nothing where the person merges on the host. The question hook reads a question offering the merge beside that check, which (85) declined for its own case because a false match refuses a live question: here it reads closed constants and the check's name, not wording. ⚠️ It does not hold an `approved` a session writes by hand, except where the last question on the change was the offer and the pick was another | [schema § 7 → A done check a person answers](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does) |
 
+### 100. Where each skill runs, in the session or as an agent
+
+| # | Divergence | Decision | Now stated in |
+|---|---|---|---|
+| 100 | Three skills hand a stated part of their work to an agent and the other fifteen have no such part, and no comparison of cost, quality or questions stood behind any of them (#919) | **Every skill stays where it runs, and this change moves none.** Shown the table below on 2026-12-25 and asked whether to record that all 18 stay, the person answered *Record as shown*. That question called `review` the nearest to moving, which was wrong. Told so and asked about `implement` alone, the person answered *It stays*. The rule, fixed before the trials, moves a skill where agents are cheaper pooled and on two issues in three with neither defects nor red checks higher, or where one of those counts is lower, the other no higher and the cost no higher. `implement` missed the second half by one red check. `review` left fewer defects as an agent and cost 18 % more. A skill under ten runs is not judged | [configuration-surface.md → Which skills would work better as agents](configuration-surface.md#which-skills-would-work-better-as-agents-measured) |
+
+Runs, tokens in millions and questions are of 2026-12-18 to 2026-12-25. Costs, defects and red
+checks are the session's against the agents', pooled over the issues tried. Where a skill ran as
+an agent, an agent holds no question tool: it returns the question, the session asks it, and a
+fresh agent starts with the answer. The last column says what that means for each.
+
+| skill | runs | tokens, session + agents | questions a run | decision | reason | its questions, as an agent |
+|---|---|---|---|---|---|---|
+| `implement` | 74 | 641 + 341 | 0.34 | stays; its design already runs in an agent | tried on 5 issues: $16.90 / $16.23, defects 13 / 11, red checks 1 / 2; cheaper on 3 of 5 | returned, asked, started again |
+| `review` | 70 | 1,038 + 80 | 0.81 | stays; its critic already runs in an agent | tried on 5 issues: $19.09 / $22.44, defects 13 / 8, red checks 1 / 0 | returned, asked, started again |
+| `load` | 10 | 10 + 0 | 0.30 | stays | tried on 3 issues: $2.60 / $2.71, missing facts 4 / 8 | the session asks for the go |
+| `start` | 97 | 140 + 1 | 0.28 | stays | not tried: its result is the session holding the claim and standing in the tree | the session asks which item |
+| `finish` | 82 | 436 + 16 | 0.29 | stays | not tried: its writes go to the host, which a trial cannot reach | the session asks for the merge |
+| `save` | 72 | 271 + 8 | 0.15 | stays | not tried: it writes what only the session knows | returned, asked, started again |
+| `file-work-item` | 33 | 185 + 39 | 1.03 | stays; its drafting already runs in an agent | not tried: over one question a run | each returned, started again each time |
+| `close-out` | 1 | 2 + 0 | 1.00 | stays | too few runs to judge: 1 | the session asks |
+| `accept` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks for the verdict |
+| `adoption` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `billing-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `cut-release` | 0 | 0 | - | stays | too few runs to judge: 0, and 1 on 2026-12-25 | the session asks before a publish |
+| `day-report` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `deploy` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks before a live deploy |
+| `gate-work-item` | 0 | 0 | - | stays | too few runs to judge: 0 | the session asks |
+| `hours-breakdown` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `session-summary` | 0 | 0 | - | stays | too few runs to judge: 0 | none in an ordinary run; any other returned, asked, started again |
+| `setup` | 0 | 0 | - | stays | too few runs to judge: 0 | every round returned and started again |
+
 ### Where a ruling overrode a stated counter-argument
 
 - **(8) was procedure and is now a choice.** It held that a project able to configure it would be

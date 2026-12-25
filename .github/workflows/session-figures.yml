@@ -3,8 +3,9 @@ name: Session figures
 # The reader that prints a project's session figures as numbers: windows, tool-result sizes and the
 # share of steps carrying text. What a gate can hold about it is every arm that needs no session of
 # anybody's: each figure against a value worked out by hand, a request written as several records
-# counted once, a branched copy counted once, a torn or unreadable transcript named and in no
-# figure, the same bytes on a second run, and nothing a transcript says printed on any exit.
+# counted once, a branched copy counted once, tokens and questions under the skill in force with the
+# subagents it started, a torn or unreadable transcript named and in no figure, the same bytes on a
+# second run, and nothing a transcript says printed on any exit.
 #
 # ⚠️ The transcripts are the suite's own, planted per run. What stays unheld is stated rather than
 # assumed away: whether an item's figure moved is read off real sessions after it lands (§ 11).
