@@ -3558,4 +3558,6 @@ def main_cli(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main_cli(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main_cli(sys.argv[1:])))

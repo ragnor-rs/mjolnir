@@ -328,6 +328,48 @@ the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
 
+## A log or trace library swallows its own failures and never throws into the program it instruments
+
+issue 918: run_log.run changes no hook's or script's answer or exit status, whatever happens to the
+log
+
+Looked up at:
+https://raw.githubusercontent.com/open-telemetry/opentelemetry-specification/main/specification/error-handling.md
+
+## A log is written from an allowlist of named fields, never by removing what is sensitive
+
+issue 918: every name, result and reason in the run log comes from the shipped tree, and anything
+else is `unnamed`; vendor guidance, not a standard
+
+Looked up at:
+https://docs.guidewire.com/security/secure-coding-guidance/logging-sensitive-information-PII/
+
+## The start of an operation is recorded apart from its end, so one that was killed still shows
+
+issue 918: a call's open file is written before it runs and removed with its record; that a missing
+end means killed is an inference from the source
+
+Looked up at: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
+
+## A very frequent event is kept as a count, a sum and a maximum, not one record each
+
+issue 918: a hook that passes raises its count, total and longest time per session and issue
+
+Looked up at: https://opentelemetry.io/docs/specs/otel/metrics/data-model/
+
+## Log records are numbered in sequence, so a reader can say how many are missing
+
+issue 918: the count kept beside each session's file also shows a loss at the end, which a number
+alone cannot
+
+Looked up at: https://www.kernel.org/doc/Documentation/ABI/testing/dev-kmsg
+
+## A skill a person types is seen by a UserPromptExpansion hook, never by PreToolUse on Skill
+
+issue 918: run_log.py note records a skill entered on both paths
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
 ## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
 
 issue 894: a line another tree's listing prints, or whose owner went unread, stays with its reason
