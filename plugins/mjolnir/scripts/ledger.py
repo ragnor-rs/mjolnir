@@ -2625,6 +2625,7 @@ def self_test() -> int:
         check_that("and each old store is listed once, however often the store resolves",
                    _adopted_from(records) == listed_once
                    and len(listed_once) == len(set(listed_once)), repr(listed_once))
+        import local_checks  # noqa: PLC0415
         import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
         import merge_policy  # noqa: PLC0415
         import milestone  # noqa: PLC0415
@@ -2634,7 +2635,7 @@ def self_test() -> int:
         import research  # noqa: PLC0415
         import ties  # noqa: PLC0415
 
-        subdirs = {SUBDIR, handback.SUBDIR, merge_policy.SUBDIR, milestone.SUBDIR,
+        subdirs = {SUBDIR, handback.SUBDIR, local_checks.SUBDIR, merge_policy.SUBDIR, milestone.SUBDIR,
                    practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR}
         check_that("⛔ every carrier's record kind is one the store adopts",
                    subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")

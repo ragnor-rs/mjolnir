@@ -1383,7 +1383,7 @@ def rendered_budget_at(root: str, base: str) -> Optional[Block]:
     repository holds this file and the documents and nothing else. A base that
     does not carry the copy states no budget.
     """
-    here = os.path.abspath(__file__)
+    here = os.path.realpath(__file__)
     top = _git(os.path.dirname(here), "rev-parse", "--show-toplevel").stdout.strip()
     if not top:
         raise Unreadable("this copy is not inside a repository, so its base is unread")

@@ -746,8 +746,9 @@ def local_checks_lines(loaded: config.Config) -> list[str]:
         return ["off — `host.run_checks_locally: false`, so a push's checks are answered by the "
                 "host alone"]
     told = loaded.local_environment()
-    checks = [(str(record["workflow"]), config.as_text(record["runs"]),
-               local_checks.left_out(loaded, record)) for record in loaded.mirrors()]
+    checks: list[tuple[str, str | None, str | None]] = [
+        (str(record["workflow"]), config.as_text(record["runs"]),
+         local_checks.left_out(loaded, record)) for record in loaded.mirrors()]
     checks += [(str(run["workflow"]), None, str(
         run.get(config.NOT_LOCALLY) or "the project states no local command for it"))
         for run in loaded.defined_runs() if not config.as_list(run["commands"])]
@@ -1181,8 +1182,10 @@ def main(argv: list[str]) -> int:
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
-            for number, said in enumerate(local_checks_lines(loaded)):
-                print(line("checks before a push" if number == 0 else "", said))
+            on_or_off, *kept_out = local_checks_lines(loaded)
+            print(line("checks before a push", on_or_off))
+            for one in kept_out:
+                print(line("", one))
         session_start_lines(project_dir)
 
         adapter: str | None = None
@@ -1713,20 +1716,23 @@ def self_test() -> int:
             check(f"a window threshold is reported {how}, and the project stays READY",
                   code == 0 and wanted in text and "VERDICT                   READY" in text)
 
-        for how, host_says, wanted, absent in (
-                ("on where unstated, naming each check that will not run there and why", {"checks": [
-                    {"workflow": "Reads the change", "mirrors": "true", "triggers": "push -> *",
-                     "not_locally": "it reads the open change"},
-                    {"workflow": "Absent tool", "mirrors": "a-tool-nobody-has --version",
-                     "triggers": "push -> *"},
-                    {"workflow": "No command", "triggers": "push -> *"},
-                    {"workflow": "Runs", "mirrors": "true and more", "triggers": "push -> *"}]},
+        planted_checks: list[config.Value] = [
+            {"workflow": "Reads the change", "mirrors": "true", "triggers": "push -> *",
+             "not_locally": "it reads the open change"},
+            {"workflow": "Absent tool", "mirrors": "a-tool-nobody-has --version",
+             "triggers": "push -> *"},
+            {"workflow": "No command", "triggers": "push -> *"},
+            {"workflow": "Runs", "mirrors": "true and more", "triggers": "push -> *"}]
+        settings: list[tuple[str, config.Block, list[str], str]] = [
+                ("on where unstated, naming each check that will not run there and why",
+                 {"checks": planted_checks},
                  ["on — a push waits", "Reads the change: it reads the open change",
                   "Absent tool: `a-tool-nobody-has` is not installed",
                   "No command: the project states no local command"], "will not run there: Runs"),
                 ("off where the project turned it off", {"run_checks_locally": False},
-                 ["checks before a push      off — "], "will not run there")):
-            asking = os.path.join(stage, f"before-a-push-{len(wanted)}")
+                 ["checks before a push      off — "], "will not run there")]
+        for how, host_says, expected, absent in settings:
+            asking = os.path.join(stage, f"before-a-push-{len(expected)}")
             shutil.copytree(served, asking)
             replanted = config.as_block(yaml.safe_load(example_text))
             replanted["host"] = {**config.as_block(replanted.get("host")), **host_says}
@@ -1735,7 +1741,7 @@ def self_test() -> int:
                 handle.write(yaml.safe_dump(replanted, sort_keys=False, allow_unicode=True))
             code, text = run([asking, "--carriers", carriers_file, "--no-host"])
             check(f"the checks before a push are reported {how}, and the project stays READY",
-                  code == 0 and all(said in text for said in wanted) and absent not in text)
+                  code == 0 and all(said in text for said in expected) and absent not in text)
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

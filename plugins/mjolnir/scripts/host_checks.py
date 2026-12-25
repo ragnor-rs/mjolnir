@@ -1038,10 +1038,10 @@ def self_test() -> int:
              OUT_OF_SCOPE),
             ("a push to the base itself opens no pull request", "pull_request -> main", "main",
              OUT_OF_SCOPE)):
-        answered = pushed({"mirrored_by": "the `A run` workflow", "workflow": "A run",
-                           "triggers": trigger, "paths": {"workflow": None, "job": None}},
-                          branch, "main", ["app/core.txt"])
-        check(label, answered["answer"] == expected, repr(answered))
+        started = pushed({"mirrored_by": "the `A run` workflow", "workflow": "A run",
+                          "triggers": trigger, "paths": {"workflow": None, "job": None}},
+                         branch, "main", ["app/core.txt"])
+        check(label, started["answer"] == expected, repr(started))
 
     print("the grammar this module carries is the surface's")
     # ⛔ The first of these is the one that matters most: it asserts that this

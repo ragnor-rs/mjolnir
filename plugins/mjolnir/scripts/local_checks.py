@@ -80,6 +80,9 @@ KEPT_DAYS = 30
 CLEAN = hashlib.sha256(b"").hexdigest()
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_LOCATION = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_COMMON_DIR")
+SESSION_NAMES = ("AI_AGENT", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_PLUGIN_ROOT",
+                 "CLAUDE_PROJECT_DIR")
+SESSION_PREFIX = "CLAUDE_CODE_"
 
 
 class LocalCheckError(Exception):
@@ -320,7 +323,8 @@ def _count_pass(directory: str, branch: str, failed: bool) -> None:
 
 
 def _environment() -> dict[str, str]:
-    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION}
+    return {name: value for name, value in os.environ.items()
+            if name not in GIT_LOCATION + SESSION_NAMES and not name.startswith(SESSION_PREFIX)}
 
 
 def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:
@@ -860,12 +864,13 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
+    no_checks: list[str] = []
     for name in ("plan", "run", "read", "report", "excuse"):
         command = sub.add_parser(name)
         command.add_argument("--root", default=None, help="the tree the change is in")
         command.add_argument("--skills-root", default=argparse.SUPPRESS)
         if name == "run":
-            command.add_argument("--check", action="append", default=[], metavar="WORKFLOW")
+            command.add_argument("--check", action="append", default=no_checks, metavar="WORKFLOW")
             command.add_argument("--in-a-clean-tree", action="store_true")
             command.add_argument("--timeout", type=float, default=None)
         if name == "excuse":
@@ -1130,6 +1135,23 @@ def self_test() -> int:
         commit_in(ready, "app/more.txt", "more\n")
         check_that("a prepared directory is where a check finds its tool",
                    states(run(reader.load(ready), ready, []))["Sound"] == PASSED)
+
+        apart = a_project(os.path.join(scratch, "apart"), [
+            a_check("Apart", 'test -z "$CLAUDE_CODE_SESSION_ID$CLAUDE_PROJECT_DIR"')])
+        commit_in(apart, "app/more.txt", "more\n")
+        session_said = {"CLAUDE_CODE_SESSION_ID": "a-session", "CLAUDE_PROJECT_DIR": apart}
+        before = {name: os.environ.get(name) for name in session_said}
+        os.environ.update(session_said)
+        try:
+            unnamed = run(reader.load(apart), apart, [])
+        finally:
+            for name, value in before.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+        check_that("a check is started without the variables that name this session",
+                   states(unnamed)["Apart"] == PASSED, report(unnamed))
 
         slow = a_project(os.path.join(scratch, "slow"), [
             a_check("Slow", "sleep 30"),

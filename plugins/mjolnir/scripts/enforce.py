@@ -182,6 +182,9 @@ class ClaimCarrier(Protocol):
     def remote_ref_sha(self, root: str, remote: str, branch: str,
                        timeout: float | None = None) -> str | None: ...
 
+    def change_in(self, root: str, remote: str,
+                  timeout: float | None = None) -> tuple[str, str, list[str], str | None]: ...
+
 
 if TYPE_CHECKING:
     Loader = Callable[[], Union[ClaimCarrier, None]]
@@ -5238,8 +5241,7 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
 
 
 def _runs_checks_locally(config: Reading) -> bool:
-    asked: object = getattr(config, "run_checks_locally", None)
-    return callable(asked) and asked() is True
+    return isinstance(config, Config) and config.run_checks_locally()
 
 
 def _runner_command(config: Configuration, *rest: str) -> str:
@@ -5307,9 +5309,10 @@ def _configuration_pushed(config: Config, directory: str, git: GitRun) -> Config
     if not _states_a_configuration(directory):
         return None
     loaded, _stop = _read(directory)
-    if loaded is not None:
-        loaded, _stop = _standing_in(loaded, directory)
-    return loaded if isinstance(loaded, Config) else None
+    if loaded is None:
+        return None
+    standing, _stop = _standing_in(loaded, directory)
+    return standing if isinstance(standing, Config) else None
 
 
 def local_pass_guard(config: Configuration, command: str, cwd: str, *,
@@ -8194,9 +8197,9 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     ran(merged)
     check("a merge is not let through on what passed here",
           denied(asked(merged, "gh pr merge 7 --squash")), pushed)
-    here = Path(__file__).resolve().parent
+    scripts = Path(__file__).resolve().parent
     reads_it = [name for name in ("land.py", "qa.py", "merge_policy.py", "host_checks.py", "port.py")
-                if "local_checks" in (here / name).read_text(encoding="utf-8")]
+                if "local_checks" in (scripts / name).read_text(encoding="utf-8")]
     check("and nothing that decides a merge reads what passed here", not reads_it, repr(reads_it))
 
 

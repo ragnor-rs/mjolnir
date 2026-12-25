@@ -60,8 +60,11 @@ def stated_pins(root: str) -> List[str]:
         with open(os.path.join(directory, name), encoding="utf-8") as handle:
             text = handle.read()
         for line in INSTALLS.finditer(text):
-            for pin in PIN.finditer(line.group("rest")):
-                package, version = pin.group("name").lower(), pin.group("version")
+            installed: str = line.group("rest")
+            for pin in PIN.finditer(installed):
+                name_said: str = pin.group("name")
+                version: str = pin.group("version")
+                package = name_said.lower()
                 if pins.setdefault(package, version) != version:
                     raise CannotBuild(f"the workflows pin {package} at {pins[package]} and at "
                                       f"{version}, and one environment holds one of them")
@@ -139,7 +142,7 @@ def self_test() -> int:
             return fragment in str(error)
         return False
 
-    here = ".".join(str(part) for part in sys.version_info[:2])
+    here = f"{sys.version_info.major}.{sys.version_info.minor}"
     with tempfile.TemporaryDirectory() as scratch:
         log = os.path.join(scratch, "installs")
 

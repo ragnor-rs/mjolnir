@@ -156,9 +156,11 @@ runs only what has no green result there. Where the tree carries edits that are 
 push, `--in-a-clean-tree` takes the pass in a clone of the commit.
 
 **The pass runs checks side by side, on half the machine's processors.** Each takes its places on a
-limited resource as any other command does. One that failed beside others is run again alone, and
-that second answer stands; a pass reached that way is reported as one. A check is stopped at
-`host.runner.budget_minutes`, or at 30 minutes where none is stated.
+limited resource as any other command does. A check is started without the variables the harness
+sets for a session, since the host has none and a check reading one would answer about this
+session. One that failed beside others is run again alone, and that second answer stands; a pass
+reached that way is reported as one. A check is stopped at `host.runner.budget_minutes`, or at 30
+minutes where none is stated.
 
 **`excuse --check <workflow>` answers a failure the machine causes.** It runs the check at the
 commit the change is based on and reads the host's run of that commit.
