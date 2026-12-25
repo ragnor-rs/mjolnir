@@ -73,6 +73,10 @@ reason —
 [`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it).
 It changes no verdict. A tool is looked for on this machine, so one missing here may be on theirs.
 
+Its `performance` line counts the figures the project holds a change to, or says that none is stated,
+by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
+It changes no verdict.
+
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).

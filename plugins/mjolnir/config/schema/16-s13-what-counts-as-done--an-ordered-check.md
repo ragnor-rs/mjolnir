@@ -5,6 +5,7 @@ done:                                        # required
   - { check: gate_green,         answered_by: procedure, stop: "…" }
   - { check: local,              answered_by: procedure, stop: "…" }
   - { check: type_check,         answered_by: procedure, stop: "…" }
+  - { check: performance,        answered_by: procedure, stop: "…" }
   - { check: human_verification, answered_by: human,     stop: "…" }
   - { check: checklist_ticked,   answered_by: human,     stop: "…" }
   - { check: merged,             answered_by: procedure, stop: "…" }
@@ -38,7 +39,7 @@ because § 5's `check` is a different library and one name cannot state both:
 
 ```yaml
 done:
-    check:       gate_green | local | type_check | human_verification | checklist_ticked | merged
+    check:       gate_green | local | type_check | performance | human_verification | checklist_ticked | merged
     answered_by: procedure | human
 ```
 
@@ -62,6 +63,7 @@ done:
   | `gate_green`, `merged` | `procedure` | a machine reading handed to a person is the check somebody turns off |
   | `local` | `procedure` | a command is the procedure's to run (§ 17) |
   | `type_check` | `procedure` | a checker's verdict is the procedure's to read ([§ 54](57-s54-the-static-type-check-the-code-mjolnir.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)) |
+  | `performance` | `procedure` | a measured figure is the procedure's to read against its limit ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#60-the-performance-a-project-holds-a-change-to)) |
   | `human_verification` | `human` | a person's verification answered by reasoning about it |
   | `checklist_ticked` | **either**, and the project says which | — |
 

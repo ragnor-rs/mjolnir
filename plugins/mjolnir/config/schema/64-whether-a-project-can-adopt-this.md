@@ -81,6 +81,9 @@ project unready**
 the reason it was declined, or that it is not stated, naming the key and what is not read. The loop
 runs without one, and what tells a project already adopted is the session's own start.
 
+**How many performance targets a project states, or that it states none, is reported the same
+way** ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it)).
+
 **What a session of the target starts with and never called is reported beside that total**, by
 [§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
 ⛔ It moves no verdict and no exit status, an unread store included: it is one person's harness on

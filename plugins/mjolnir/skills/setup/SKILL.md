@@ -113,6 +113,10 @@ keys behind it.
   is not read without it, and the question's own warning about a model with a smaller window. A
   person who wants none is asked why, and the reason goes in the answers as
   `context.window.absent_reason`, in place of the key.
+- **The performance question is under `report`**, with any measuring script this tree already has, by
+  [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
+  Put it once. ⛔ The limit is the person's number, never this role's suggestion. Targets go in the
+  answers as `performance.targets`, and a no leaves the proposed `targets: none`.
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger
