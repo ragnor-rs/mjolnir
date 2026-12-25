@@ -2046,12 +2046,12 @@ def self_test() -> int:
     deep: config.Block = {"type": "listItem", "content": [
         {"type": "paragraph", "content": [{"type": "text", "text": "outer"}]},
         *config.as_list(as_document("- inner")["content"])]}
-    shapes: list[tuple[str, config.Block]] = [
+    lost_as_text: list[tuple[str, config.Block]] = [
         ("a mark inside a sentence", {"type": "paragraph", "content": [bold]}),
         ("a table", {"type": "table", "content": [{"type": "tableRow", "content": [cell]}]}),
         ("a nested list", {"type": "bulletList", "content": [deep]}),
     ]
-    for label, block in shapes:
+    for label, block in lost_as_text:
         stored: config.Block = {"type": "doc", "version": 1, "content": [block]}
         rich = describing(stored)
         check(f"⛔ a description holding {label} is absent for the write, never flattened",
