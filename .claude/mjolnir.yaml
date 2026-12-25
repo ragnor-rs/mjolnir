@@ -195,9 +195,10 @@ host:
     - workflow: "Release runs carrier"
       mirrors: "python3 plugins/mjolnir/scripts/release_runs.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 49's carrier. What this run holds is that a change outside every tier, over a bundle that
-    # does not hold, or with no recorded critic falls back to the ask, and that the guard allows
-    # the policy's record only under the setting and at its head.
+    # § 49's carrier. What this run holds is that a change outside every tier a project states, over
+    # a bundle that does not hold, with no recorded critic, or with a scenario not passed at its
+    # head falls back to the ask, and that the guard allows the policy's record only under the
+    # setting and at its head.
     - workflow: "Merge policy"
       mirrors: "python3 plugins/mjolnir/scripts/merge_policy.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1365,6 +1366,7 @@ documents:
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
@@ -2193,6 +2195,7 @@ documents:
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2604,6 +2607,7 @@ documents:
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
+        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -3299,9 +3303,13 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
+        - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
       may_name:

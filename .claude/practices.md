@@ -127,6 +127,20 @@ whatever else approves the merge
 Looked up at:
 https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches
 
+## A condition that does not apply is reported as a state of its own, never as passed or missing
+
+issue 874: merge_policy.py answers applies false for the tier with none stated and the end-to-end
+reading with no suite, and names both in the reply
+
+Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
+
+## A recorded test result counts only for the commit it was taken at, and a later push voids it
+
+issue 874: the end-to-end reading holds each recorded run's head to the change's head on the host
+
+Looked up at:
+https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)

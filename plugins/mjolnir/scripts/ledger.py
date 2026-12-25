@@ -109,6 +109,7 @@ STALE = "stale"
 # A criterion that holds: what lets `read` exit zero.
 HOLDING = (PASSING, UNCOVERED)
 BOUND = ("head", "worktree", "config")
+CLEAN_WORKTREE = hashlib.sha256(b"").hexdigest()
 # The form a criterion is read in. ⛔ Only a `test` criterion is handed to a
 # test writer: a `check` is read by a check the repository already runs, and a
 # `reading` is a person's, standing uncovered with the reason.
