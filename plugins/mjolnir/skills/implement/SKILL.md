@@ -203,7 +203,9 @@ Put it through the ingestion step, then:
   ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
   Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
-  open, so the plan kept afterwards is one written with the answer;
+  open, so the plan kept afterwards is one written with the answer. ⛔ A question on a recorded
+  practice that contradicts the specification or a check is put by
+  [`references/correction.md`](references/correction.md) instead, read whole first;
 - **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
   name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;
@@ -235,7 +237,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
   record bound to the plan it answered, and the read that alone lets this role write.
 
 ⛔ Read [`references/correction.md`](references/correction.md) on a return, and wherever the person
-corrects the design in the session.
+corrects the design in the session, says how things are to be built, or answers a question about
+this item in words that would hold for any other.
 
 ## 4. The discipline, read and not carried
 
@@ -392,7 +395,8 @@ The reply carries:
   definition was refused, the refusal;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
-  recorded from a correction, or that the project keeps no record and the rule it would have held;
+  recorded from a correction or a stated preference, with its wording, or that the project keeps no
+  record and the rule it would have held;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
 - what each reference this pass read adds to the reply;
