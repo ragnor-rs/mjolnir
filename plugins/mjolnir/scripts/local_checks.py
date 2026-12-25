@@ -1301,4 +1301,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))
