@@ -211,6 +211,13 @@ only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
 
+## Git's ancestor test exits 1 for a commit that is no ancestor; any other failure is an error
+
+issue 938: forward_shared in prune.py reads only exit 1 as commits the remote does not have, and any
+other failure as a reading that failed
+
+Looked up at: https://git-scm.com/docs/git-merge-base
+
 ## An unset git configuration key is read only from exit 1 of git config --get; the rest is unread
 
 issue 937: claim.py brief says no upstream is configured only on exit 1, for a well-formed key in a
@@ -601,6 +608,27 @@ Looked up at: https://raw.githubusercontent.com/hashicorp/consul/main/api/semaph
 issue 877: enforce.py publishing a lease, since a reader deletes a lease file it cannot parse
 
 Looked up at: https://man7.org/linux/man-pages/man2/link.2.html
+
+## Each hold on a counted resource has an id of its own and is released only by that id
+
+issue 936: enforce.py keys a subject: call place by the harness's id for the call, so one of two
+identical commands ending leaves the other counted
+
+Looked up at: https://redisson.pro/docs/data-and-services/locks-and-synchronizers/
+
+## A refused Claude Code tool call fires no event after PreToolUse, but for an auto mode denial
+
+issue 936: enforce.py gives back the place of a call refused before it ran by reading its answer in
+the transcript, and at the end-of-turn sweep
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## Of several processes removing one file, the one whose unlink succeeds has taken it
+
+issue 936: enforce.py gives a handed place to the call that removes its file; that one call alone
+succeeds is inferred from the atomicity POSIX states
+
+Looked up at: https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html
 
 ## A notice about an optional setting names what silences it, and a stated setting turns it off
 

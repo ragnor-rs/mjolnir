@@ -925,7 +925,8 @@ branch_model:
 - **`cap`** — how many may be in flight at once, never assumed to be one: caps of one *and* of two
   were measured side by side in one project.
 - **`subject`** — what holds a place: `tree`, where sessions in one tree share one place and trees
-  queue against each other, or `call`, where each invocation holds and releases its own.
+  queue against each other, or `call`, where each invocation holds and releases its own, identical
+  commands included.
 - **`claimed_by`** — what a call has to be for this resource to be at stake. A project fact, not a
   shape the procedure knows: a guard recognising a build tool or a launcher would be the toolkit
   branching on what the resource is. It decides whether a place is taken, never how many there
@@ -972,9 +973,10 @@ branch_model:
 - **`background_end`** — what establishes that work a call put in the background has ended. Unwritten
   is `expiry`: nothing is read and the lease counts until its `ttl`.
 - **`background_probe`** — the command `probe` asks, run from the skills root with the place's key
-  in `MJOLNIR_PLACE_KEY` — the tree's path, or a digest under `subject: call` — and the start of its
-  command in `MJOLNIR_PLACE_COMMAND`. It exits zero printing `running` or `ended`; anything else
-  is unestablished. Every place one reading asks about shares five seconds.
+  in `MJOLNIR_PLACE_KEY` — the tree's path, or under `subject: call` a digest that differs between
+  two runs of one command — and the start of its command in `MJOLNIR_PLACE_COMMAND`. It exits zero
+  printing `running` or `ended`; anything else is unestablished. Every place one reading asks about
+  shares five seconds.
 - **`background_grace`** — the seconds after a launch before that answer is read, from one to the
   entry's `ttl`. Both are stated under `probe` and refused elsewhere.
 - **`shared_as`** — the name under which several projects on one machine hold one count and one
@@ -1447,11 +1449,15 @@ branch_model:
 `merge.mode: person_on_host` no session makes the merge, so neither the merge carrier nor the third
 one ever fires. The sweep on the event that opens a session is the carrier that remains, beside the
 finishing role waiting for the merge or entered again. For a tree whose branch has landed, the
-sweep stops what the tree holds where `stop_on_merge` is on, before the removal. After the trees, it
-fast-forwards the shared checkout's copy of each base those branches landed on. What each of those
-acts may touch, and what leaves the shared checkout untouched, is
-[§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host)'s. A
-list-only sweep does neither.
+sweep stops what the tree holds where `stop_on_merge` is on, before the removal, by
+[§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host).
+Under every other value it stops nothing ahead of a removal.
+
+**Under every value of `merge.mode`, the sweep brings the shared checkout up to the merges it
+finds.** After the trees, it fast-forwards the shared checkout's copy of each base the landed trees'
+branches landed on, once the host reports the change merged. What leaves the checkout untouched is
+[§ The loop → The shared checkout after a merge](03-the-loop.md#the-shared-checkout-after-a-merge)'s.
+A list-only sweep neither stops nor fast-forwards.
 
 **A sweep can be asked what it would remove, and asking removes nothing.** The sweep run by hand
 gives the verdicts on request, so a project that already holds trees can see them before the first
