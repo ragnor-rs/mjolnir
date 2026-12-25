@@ -5,7 +5,8 @@ name: Practices carrier
 # source resolves to a file, that a note answers each topic once, that a stated practice points
 # at a document the project names, that a lookup names its source and its question carries no
 # shape a pattern can recognise as the item's or the project's, that a note is kept and given
-# back whole, and that a correction is appended to the record once and in its stated form.
+# back whole, that an entry of the record is listed, shown and written once in its stated form,
+# that a replacement leaves one entry, and that the plugin ships no record of its own.
 #
 # ⚠️ The tree and the store are the suite's own, built per run. What stays unheld is stated
 # rather than assumed away: whether a document covers a topic, what a question should ask and

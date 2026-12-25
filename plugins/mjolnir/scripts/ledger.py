@@ -2635,8 +2635,8 @@ def self_test() -> int:
         import research  # noqa: PLC0415
         import ties  # noqa: PLC0415
 
-        subdirs = {SUBDIR, handback.SUBDIR, local_tests.SUBDIR, merge_policy.SUBDIR, milestone.SUBDIR,
-                   practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR}
+        subdirs = {SUBDIR, handback.SUBDIR, local_tests.SUBDIR, merge_policy.SUBDIR,
+                   milestone.SUBDIR, practices.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR}
         check_that("⛔ every carrier's record kind is one the store adopts",
                    subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")
 
@@ -2646,4 +2646,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

@@ -1391,8 +1391,14 @@ def self_test() -> int:
     return 0
 
 
-if __name__ == "__main__":
+def _entry() -> int:
     if sys.argv[1:] == ["--self-test"]:
-        sys.exit(self_test())
+        return self_test()
     print(__doc__)
-    sys.exit(2)
+    return 2
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, _entry))
