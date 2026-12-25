@@ -2517,7 +2517,7 @@ lease's release was registered on six events in one script and on none in the ot
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
-| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
+| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, a finished call or subagent its own alone and backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
 | `held` | the leases, the probe, and what each project sharing a resource states about it | **computed** | reports what is held and by which project, where two projects differ, and what it could not establish |
@@ -2549,8 +2549,10 @@ guard. Where that is how the mirrored set is run, the duplication is avoided by 
 ([schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)).
 
 Nor can it order a sibling guard in another script — the spend guard below, or the guard #37 asks
-for: a place taken here can be left behind by one of those denying the call. The lease's `ttl`
-bounds that, which is why a short lifetime is the safe direction.
+for: a place taken here can be left behind by one of those denying the call. The same session's next
+claiming call gives it back where the transcript already answers the denied one, the end-of-turn
+sweep does otherwise, and the lease's `ttl` bounds what neither reaches, which is why a short
+lifetime is the safe direction.
 
 **The already-run arm reads the network.** Its rule is
 [schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
@@ -2669,6 +2671,16 @@ ended. Every exit event is driven from the other project, from a directory stati
 and from one whose configuration does not load. The shared directory is planted as a link, a file,
 open to others and of another user, and a damaged record is put in a store of somebody else's.
 
+**Identical commands of one session are run on a resource counted per repository and on a shared
+one**, with the harness's identifier on each call and with none: started together, one ending by
+each exit event, two alike in all a lease shows of them, beside `room`, through several waits, under
+`subject: tree`, put in the background, made by subagents that outlive the turn, and tried again
+after a refusal the transcript does or does not show. Seven breaks are then planted on every run and
+each reddens the cases written for it: identical calls sharing one place, a finished call matched by
+the start of its command, a handed place named by the moment, one taken without its removal deciding
+whose it is, a tree's calls told apart, a background launch giving a place back, and every end
+sweeping the whole session.
+
 Each green plant naming an exclusion reddens when that exclusion is switched off, on the assertion
 written for it: the sum, the backgrounded skip, the expiry, the subject, the record's marker, the
 refusal ordering and the unestablished-count arm, and the already-run arm's eleven — the
@@ -2728,11 +2740,16 @@ can silently disable.
 - **Whether a room answer is right, or its grace long enough.** A command printing `room` wrongly is
   believed, and a `room_grace` shorter than the resource takes to come up admits a second holder on
   room the first is still about to use. Both are the project's measurements of its own machine.
-- **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
-  session and the command, so two identical commands share one place and the first release gives it
-  back. The harness's identifier of a call is read for one thing only, the release of a place on a
-  resource several projects share. A project whose claiming commands
-  differ by their arguments is unaffected.
+- **Which of several identical commands a call was, where the harness gives it no identifier.** Each
+  still holds a place of its own, and an ending gives back the oldest of them, so the count is right
+  and the place named beside a holder may be its twin's.
+- **Which process belongs to which of several identical background launches.** Each lease takes a
+  process no other has. Where more match than there are launches, or a foreground run of the same
+  command is beside them, none is guessed at and the place counts to its `ttl`, reported.
+- **A call refused before it ran whose answer the transcript does not show.** Its place counts until
+  the turn ends, or the subagent that made it does, and a backgrounded one to its `ttl`, so the same
+  command tried again before then may be refused over it. Every call of a subagent is one: the
+  transcript a hook is handed is the session's own, and holds no answer to it.
 - **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
   clones of one project, or two projects, each admit their own full number until every one of them
   states the same `shared_as`. A name one of them spells differently counts apart in silence:
