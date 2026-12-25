@@ -742,7 +742,7 @@ def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
     said = put(offer)
     check("the composed offer: admitted, a run's own numbers in it included", said == {},
           json.dumps(said))
-    said = put(_block(json.loads(json.dumps(offer).replace(merge_offer.LATER, "Not yet"))))
+    said = put(merge_offer.reworded(offer, merge_offer.LATER, "Not yet"))
     check("and refused once reworded", _refused(said) and "reworded" in _reason(said),
           json.dumps(said))
     for label, tool_input in (

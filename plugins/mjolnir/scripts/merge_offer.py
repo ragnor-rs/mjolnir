@@ -150,7 +150,7 @@ def read_offer(tool_input: Mapping[str, object]) -> Offer | None:
     whole: dict[str, object] = {**tool_input, "questions": [{"multiSelect": False, **one}]}
     if whole != its_question(found["change"], found["head"], found["facts"]):
         return None
-    return Offer(found["change"].lower(), found["head"], found["digest"])
+    return Offer(_text(found["change"]).lower(), found["head"], found["digest"])
 
 
 def compose(resolved: reader.Config, change: str, head: str, item: str, root: str, body: str,
@@ -413,8 +413,10 @@ def _composed(args: _Arguments) -> dict[str, object]:
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
+    run: object = None
     try:
-        run: object = json.loads(_file(args.run)) if args.run else None
+        if args.run:
+            run = json.loads(_file(args.run))
     except ValueError as error:
         raise Unreadable(f"{args.run} is not JSON: {error}") from error
     try:
@@ -460,9 +462,11 @@ def main(argv: list[str]) -> int:
         print(str(error), file=sys.stderr)
         return 2
     except OfferError as error:
-        print(json.dumps({"put": False, "refused": str(error)}, indent=2, ensure_ascii=False))
+        refused: dict[str, object] = {"put": False, "refused": str(error)}
+        print(json.dumps(refused, indent=2, ensure_ascii=False))
         return 1
-    print(json.dumps({"put": True, "question": put}, indent=2, ensure_ascii=False))
+    printed: dict[str, object] = {"put": True, "question": put}
+    print(json.dumps(printed, indent=2, ensure_ascii=False))
     return 0
 
 
@@ -483,6 +487,12 @@ def picked(put: Mapping[str, object], value: str, **more: object) -> list[dict[s
                                                                              "user_temporary"))
     return [found_work.put_question(put, "o1"),
             found_work.answered(put, value, "o1", decision=decision, source=source, **more)]
+
+
+def reworded(put: Mapping[str, object], said: str, instead: str) -> dict[str, object]:
+    """`put` with one wording exchanged throughout, for a suite."""
+    loaded: object = json.loads(json.dumps(put).replace(said, instead))
+    return _block(loaded)
 
 
 def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
@@ -528,14 +538,14 @@ def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
           and "| nobody |" in sent[0], f"{said} {sent}")
     stale = its_question(_CHANGE, _LATER_HEAD, _FACTS)
     elsewhere = its_question("an-owner/a-repository#8", _HEAD, _FACTS)
-    reworded = json.loads(json.dumps(offer).replace("Records that you made", "Says you made"))
+    changed = reworded(offer, "Records that you made", "Says you made")
     for label, records in (
         ("⛔ a bare typed yes", picked(offer, "yes")),
         ("typed words beside a pick", picked(offer, CHECKED_IT, response="go on")),
         ("a dismissed offer", picked(offer, "", decision="reject", source="user_reject")),
         ("an answer a classifier supplied", picked(offer, CHECKED_IT, source="config")),
         ("a hook's refusal", picked(offer, CHECKED_IT, decision="reject", source="hook")),
-        ("a reworded offer", picked(_block(reworded), CHECKED_IT)),
+        ("a reworded offer", picked(changed, CHECKED_IT)),
         ("an offer at another head", picked(stale, CHECKED_IT)),
         ("an offer on another change", picked(elsewhere, CHECKED_IT)),
         ("a pick a typed answer followed", [*picked(offer, UNCHECKED), *picked(offer, "wait")]),
@@ -624,9 +634,8 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         ("the merge in an option's description alone", described),
         ("the check and the merge as two questions of one group", beside),
         ("the offer beside another question", crowded),
-        ("the offer reworded", _block(json.loads(json.dumps(offer).replace(LATER, "Not yet")))),
-        ("the offer's facts reworded",
-         _block(json.loads(json.dumps(offer).replace("concluded green", "passed")))),
+        ("the offer reworded", reworded(offer, LATER, "Not yet")),
+        ("the offer's facts reworded", reworded(offer, "concluded green", "passed")),
     ):
         check(f"{label}: refused", bool(question_refusal(planted)), "admitted")
     for label, planted in (
@@ -643,8 +652,8 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
          put("All runs are green. Merge it now?", "Merge now", "Later", header=HEADER)),
         ("an unrelated question", put("Which colour?", "Red", "Blue", header="Colour")),
     ):
-        said = question_refusal(planted)
-        check(f"{label}: admitted", said is None, str(said))
+        refusal = question_refusal(planted)
+        check(f"{label}: admitted", refusal is None, str(refusal))
 
 
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
@@ -719,9 +728,10 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
         # ⚠️ The target and its run are stand-ins: which record holds is `try_it.py`'s suite's.
         ran: dict[str, object] = {"head": head}
-        with (mock.patch.object(try_it, "decide", return_value={"configured": True}),
-              mock.patch.object(try_it, "check", return_value={
-                  "facts": "1. health: a command -- expected 200; observed: 200"})):
+        named: dict[str, object] = {"configured": True}
+        held: dict[str, object] = {"facts": "1. health: a command -- expected 200; observed: 200"}
+        with (mock.patch.object(try_it, "decide", return_value=named),
+              mock.patch.object(try_it, "check", return_value=held)):
             resolved = with_done(CHECK)
             put, why = composed(resolved, run=ran)
             said = json.dumps(put)

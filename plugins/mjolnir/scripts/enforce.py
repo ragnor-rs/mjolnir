@@ -10381,7 +10381,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def waived_merge(comments: list[str], at: str = waived_pick, *, local: bool = False,
                          project: _Loaded = person_held, head: str = A_HEAD) -> Block:
-            call = _call(_land_local("a-work-branch") if local else _land_call(), mode="default")
+            call = _call(_land_local("a-work-branch", "--ff-only") if local else _land_call(),
+                         mode="default")
             call["transcript_path"] = at
             return guard_answer(call, config=project, now=1000.0, store=fresh("waived"),
                                 host=_a_host(comments=comments, head=head, diffs=moved),
@@ -10426,7 +10427,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ):
                 check(f"⛔ {route}: {label}: refused", denied(answered), repr(answered)[:200])
 
-        def by_hand(question: str, verdict: str, **more: bool) -> tuple[str, int, int]:
+        def plainly(question: str, verdict: str, **more: bool) -> tuple[str, int, int]:
             posts: list[list[str]] = []
 
             def taking(args: list[str], _timeout: int) -> tuple[int, str]:
@@ -10438,11 +10439,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             return said, code, len(posts)
 
         for question in (a_check, MERGE_QUESTION, "checklist_ticked"):
-            said, code, posts_made = by_hand(question, WAIVED)
+            said, code, posts_made = plainly(question, WAIVED)
             check(f"⛔ the plain recorder refuses `{WAIVED}` for `{question}`, naming the offer's",
                   code == 2 and not posts_made and "merge_offer.py record" in said, said[:200])
-        check("⛔ and refuses it for the merge policy's carrier too",
-              by_hand(MERGE_QUESTION, WAIVED, policy=True)[1:] == (2, 0))
+        said, code, posts_made = plainly(MERGE_QUESTION, WAIVED, policy=True)
+        check("⛔ and refuses it for the merge policy's carrier too", code == 2 and not posts_made,
+              said[:200])
         said, code = write_offer("an-owner/a-repository#7", WAIVED, APPROVED, "x", "a-person", "x",
                                  A_HEAD, run=lambda _args, _timeout: (1, "no"))
         check("one write carries both rows, so a failed one leaves neither",
@@ -10527,7 +10529,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               ask_unread is None and len(ask_held) == 1 and "no try-it run" in ask_held[0]
               and ask_held[0].startswith(ASKS) and ask_offer, f"{ask_held} {ask_offer}")
         earlier_answer = record_body(a_check, "not yet", "a-person", "x", A_LATER_HEAD, "later")
-        for label, project, comments, withdrawn, as_offer in (
+        for label, asking, comments, withdrawn, as_offer in (
             ("the run alone: the ask is put as the offer", with_target, [a_run()], 0, True),
             ("an answer put off before this run: the offer is put again", with_target,
              [earlier_answer, a_run()], 0, True),
@@ -10541,7 +10543,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              content_covers, [done_verified(APPROVED, A_LATER_HEAD)], 1, False),
             ("⛔ another person check unanswered withdraws it", both, [], 1, True),
         ):
-            ask_held, ask_unread, ask_offer = done_held(project, ask_change, A_HEAD,
+            ask_held, ask_unread, ask_offer = done_held(asking, ask_change, A_HEAD,
                                                         host=_a_host(comments=comments))
             check(label, ask_unread is None and len(ask_held) == withdrawn
                   and ask_offer is as_offer, f"{ask_held} {ask_offer}")

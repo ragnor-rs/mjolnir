@@ -1988,6 +1988,7 @@ def self_test() -> int:
         plain = check(record(), decided, root)
         check_that("⛔ a record using neither field is answered as it was before either existed",
                    plain == {"all_run": True, "not_run": [], "comment": plain_page,
+                             "facts": plain_ask.removesuffix(f"\n\n{RUN_ASK}"),
                              "question": plain_ask}, f"{plain}")
         for wanted_text in ("`withheld`", "`ran_by`", "in the session alone",
                             "never in a tree"):
