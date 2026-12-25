@@ -22,6 +22,31 @@ still falls short
 
 Looked up at: https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
+## How deeply a change is reviewed follows the areas it touches and its risk, never its size alone
+
+Applies to: choosing reviewers, critics or review depth for a change
+
+issue 913: the radius of a change is read from its paths and dependents
+
+Looked up at: https://docs.gitlab.com/development/code_review/
+
+## Where what a change affects cannot be determined, the wider check runs
+
+Applies to: any selection of checks or readers by what a change affects
+
+issue 913: an unread signal is named, and the change is never read as small
+
+Looked up at:
+https://learn.microsoft.com/en-us/azure/devops/pipelines/test/test-impact-analysis?view=azure-devops
+
+## Lower effort goes to simpler tasks, set explicitly and tested on the project's own tasks
+
+Applies to: choosing the reasoning effort of a delegated agent
+
+issue 913: the planner runs one step lower on a small change, held to a before and an after figure
+
+Looked up at: https://platform.claude.com/docs/en/build-with-claude/effort
+
 ## An implementation plan is kept current: a step the work shows wrong is changed in the plan first
 
 the plan a role keeps before its first edit, which the approach ask and the review read the change

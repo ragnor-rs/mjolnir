@@ -17,6 +17,15 @@ levels:
     - role: "<a role's key>"             # or `agent`, never both
       model: "<a model, as below>"
       effort: high
+  radius:                    # what a change can break, read before a dispatch (below)
+    mode: none | read                  # absent: no radius is read
+    absent_reason: "…"                 # in place of mode: why no change's radius is read
+    guarded: ["<a glob>"]              # required_when: levels.radius.mode = read
+    irreversible: ["<a glob>"]         # required_when: levels.radius.mode = read
+    uncounted: ["<a glob>"]            # default: []
+    dependents:
+      small: 5                         # default
+      large: 20                        # default
 ```
 
 | who | the level where the project states nothing |
@@ -65,6 +74,7 @@ levels:
     part:   edits
     model:  "<`strongest`, `inherit`, a model alias, or a model's full name>"
     effort: inherit | low | medium | high | xhigh | max
+    fixed:  "<true, on the planner or the critic: no radius moves it>"
 ```
 
 **An entry may name a part of a role**, with `part`, and states that part's level apart from the
@@ -78,6 +88,7 @@ nothing more, so a project stating nothing for it dispatches nothing for it.
 ⛔ **The reader refuses at load** an entry naming neither a `role` nor an `agent`, or both; an
 `agent` the toolkit does not ship, or a `role` that is no role's key; an entry stating neither a
 `model` nor an `effort`; an empty `model`; a half of `levels.composing` written with no value; a
+`fixed` that is not a boolean, or one stated for anything but the agents a radius moves; a
 `part` on an agent, on a role that has no parts, or naming a part the role does not have; and one
 role, one agent or one part of a role stated twice.
 
@@ -114,6 +125,69 @@ judgement. The guidance calibrates effort per model, so a level read off one mod
 nothing of another's, a newer model of the same family included. A project that wants more states
 it. The readings behind the default, and their date, are
 [the measurement](../../../../docs/configuration-surface.md#the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set).
+
+### A level follows what the change can break
+
+A change's **radius** is how much it can break. Where a project states `levels.radius.mode: read`,
+the planner's effort, the diff critic's effort and the number of diff critics follow it, so a small
+change costs less and a change much else rests on is read harder. `none`, and a project that states
+no mode, reads nothing, and every dispatch carries the arguments it carried before the key.
+
+| Radius | What reads it |
+|---|---|
+| `large` | a touched path matches a glob under `guarded` or `irreversible`, or one touched file has at least `dependents.large` dependents |
+| `small` | every signal was read, no path matched, and no touched file has more than `dependents.small` dependents |
+| `medium` | everything else. ⛔ A signal that could not be read is named, and the reading is then never `small` |
+
+| Radius | The planner's effort | The diff critic's effort | Diff critics |
+|---|---|---|---|
+| `small` | one step down | as configured | [`critics`](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps) |
+| `medium` | as configured | as configured | `critics` |
+| `large` | one step up | one step up | `critics`, and never fewer than two |
+
+- **No model moves, and no other agent does.** A step is one along the efforts the keys above
+  allow. An effort already at that end stays, and one that reads `inherit` has no step to take.
+- **An entry stating `fixed: true` keeps its agent as configured** at every radius. On the critic it
+  holds the number of critics too.
+- The output of the reading says what did not move, and why.
+- A model above the session's family is asked about as at any other dispatch, whatever the radius.
+- ⛔ **The size of a change is no signal.** One line in a file everything reads can break more than
+  a new page can.
+
+**`guarded`** names what a mistake in lets through: a guard, a permission, a merge or a claim.
+**`irreversible`** names what cannot be taken back once it runs: a release, a migration, a write to
+live data. Each is a list of globs over whole paths from the repository's top, `**` crossing
+directories, and `[]` is a project's statement that it has none.
+
+**A file's dependents are the tracked files that name it**: by its path, by its file name where no
+other tracked file carries that name, or, for a language read by name, in an import. A file
+under `uncounted` counts neither way: it is no file's dependent, and its own are not read. That is
+for the documents that name every file and are named by many, and that nothing runs on.
+
+| A touched file | How its dependents are read |
+|---|---|
+| Python; JavaScript and TypeScript, with the component files that import like them | by path, by file name and by import |
+| a document, a data or configuration file, a shell script, a style sheet, a query, a page | by path and by file name |
+| any other kind; one whose file name another tracked file carries too; a package's entry file, `__init__` or `index` | by what names it, and named as unread, since others may reach it another way. The count can still make the reading `large` |
+| one the search failed or ran out of time on | unread, and named |
+
+**The radius is read at three points, and the largest reading taken for the item stands**, so an
+estimate can only be raised:
+
+| Point | What the touched files are read from | What it decides |
+|---|---|---|
+| `item`, before the planner is dispatched | the files the item's text names, one it will add included | the planner's effort |
+| `plan`, once the implementation plan is kept | the files the plan names | nothing by itself: the planner is not run again |
+| `diff`, before the diff critic is dispatched, and after every push of a fix | the paths the change touches, both of a renamed one | the diff critic's effort and how many run |
+
+⛔ **A review ends only at the radius the last push reads.** Where it is larger than the one the
+critics ran at, the missing critic, or one at the higher effort, runs before the review ends.
+
+The reading is kept beside the item's research
+([§ 47](50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)),
+and the reply and the change's body carry its `line` as printed: the radius, the point and the files
+it was read from, every reading that was raised, every unread signal, and the level each agent ran
+at.
 
 ### What applies a level, place by place
 
@@ -269,7 +343,9 @@ one ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establis
 |---|---|---|
 | `for` | prints the level one role or agent is configured at, and where each half came from | 0 |
 | `check` | reads the session against one role's level, or one part's with `--part`, and prints the dispatch the role composes in where it falls short, or where a part is stated lower, or the question put first | 0, 3, 4 and 5, as the table above |
-| `dispatch` | prints the arguments a dispatch of one agent or leg carries, or the question put first | 0 and 5 |
+| `dispatch` | prints the arguments a dispatch of one agent or leg carries, or the question put first. `--radius` moves the effort as the section on the radius states, and moves nothing where the mode is not `read` | 0 and 5 |
+| `radius read` | reads the change at one point, keeps the reading and prints the one that stands, with the number of diff critics and the line the reply carries | 0, and 3 where the mode is not `read` |
+| `radius show` | prints the reading that stands for the item | 0; 1 where none is kept; 3 where the mode is not `read` |
 
 Every operation exits 2 where the configuration could not be read or the command line was refused,
 an `--answer` token no option printed included. The family order, how a session's level is read,
