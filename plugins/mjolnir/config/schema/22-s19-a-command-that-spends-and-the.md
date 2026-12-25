@@ -178,6 +178,12 @@ What a role does on meeting each value, so that its pass neither ends on the ref
 twice, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
+A performance target's command is started by a carrier, where no command position shows it, so
+the carrier runs none that spends unless its call names that target under `--spends`. The guard
+reads that name back to the command and answers the call as the command itself
+([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge)). ⛔ A name it
+cannot read back is answered as a call that spends.
+
 `resume_bar_usd` is the one price the harness states before a turn runs, and a session priced above
 it is reported with the figure. Resuming a long session after a gap pays to rewrite the prompt
 cache, and the amount is handed to the event that opens the session, not inferred — the only cost

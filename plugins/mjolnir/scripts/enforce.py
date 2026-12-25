@@ -98,6 +98,7 @@ import land  # noqa: E402 -- the finishing role's merge command, and its one gra
 import open_change  # noqa: E402 -- the finishing role's open command, and its own suite
 import rules_files  # noqa: E402 -- § 38's one reading of a rules file and of its split
 import try_it  # noqa: E402 -- § 53's run marker and target, never a second reading of either
+import performance  # noqa: E402
 
 # --- the shapes a guard reads and the readers it is handed -----------------
 #
@@ -3947,19 +3948,47 @@ def try_it_unrun(config: Reading, slug: str, number: str, base: str, head: str,
     return ""
 
 
+def performance_unclear(config: Reading, slug: str, number: str, base: str, head: str,
+                        comments: list[str], *, acting: str = MERGES) -> str:
+    found = performance.marked(comments)
+    if found == (head, performance.CLEAR):
+        return ""
+    if found is None:
+        why = "no measuring comment is written on it"
+    elif found[0] != head:
+        why = f"the last measuring comment on it is for {found[0]}"
+    else:
+        why = ("the measuring comment for it says a target holds the merge, which a fix lifts, "
+               "or a change of the target that the merge ask then names")
+    script = Path(performance.__file__).resolve()
+    return (
+        f"{acting} {slug}#{number} at {head}, and `done` states `{performance.CHECK}` "
+        f"before `{DONE_MERGED}`, and {why} ({performance.CITATION}). ⛔ Refused whatever the merge "
+        "ask's record says. Measure at this head in the item's tree, then post what `comment` "
+        "prints onto the change as printed -- its first line is the marker this reads:\n"
+        f"  python3 {script} measure --root <the item's tree> --base <the remote>/{base}\n"
+        f"  python3 {script} comment --root <the item's tree> --base <the remote>/{base}"
+    )
+
+
 def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
                   comments: list[str], *, host: HostRun | None = None,
                   acting: str = MERGES) -> tuple[list[str], str | None]:
-    """Every reason the done checks a person answers hold this head, or why they are unread.
+    """Every reason the done checks read off the change hold this head, or why they are unread.
 
-    ⛔ The one reading the merge guard and the merge ask share (issue 801): the try-it run
-    first, where a target is set and `human_verification` is a person check before `merged`,
-    then every person-answered check that does not pass -- all of them, never the first.
+    ⛔ The one reading the merge guard and the merge ask share (issue 801): § 60's figures
+    where `done` carries that check before `merged`, then the try-it run, where a target is
+    set and `human_verification` is a person check before `merged`, then every
+    person-answered check that does not pass -- all of them, never the first.
     """
     pending, unread = person_checks(config)
     if unread:
         return [], unread
     held: list[str] = []
+    if performance.holds_the_merge(as_value(config.get(DONE_KEY))):
+        refused = performance_unclear(config, slug, number, base, head, comments, acting=acting)
+        if refused:
+            held.append(refused)
     if TRY_IT_CHECK in pending:
         refused = try_it_unrun(config, slug, number, base, head, comments, host=host,
                                acting=acting)
@@ -10800,7 +10829,51 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(answered) and "no try-it run" in reason(answered), repr(answered)[:200])
 
         out.append("")
+        out.append("A performance check before `merged` holds the merge (§ 60):")
+        measured = done_listing(("gate_green", "procedure"), ("performance", "procedure"),
+                                ("merged", "procedure"))
+
+        def a_measuring(state: str, at: str = A_HEAD) -> str:
+            return performance.MARKER.format(head=at, state=state) + "\n### Performance"
+
+        answered = done_merge(measured, recorded)
+        check("⛔ no measuring comment: an approved merge is refused, naming both commands",
+              denied(answered) and "no measuring comment" in reason(answered)
+              and " measure --root" in reason(answered)
+              and " comment --root" in reason(answered), reason(answered)[:300])
+        check("a clear comment at this head: the approved merge is allowed",
+              done_merge(measured, [a_measuring(performance.CLEAR), *recorded]) == {})
+        answered = done_merge(measured, [a_measuring(performance.HELD), *recorded])
+        check("⛔ a comment saying a target holds: refused",
+              denied(answered) and "a target holds the merge" in reason(answered),
+              reason(answered)[:300])
+        answered = done_merge(measured, [a_measuring(performance.CLEAR, A_LATER_HEAD), *recorded])
+        check("⛔ a clear comment for another head is refused, naming that head",
+              denied(answered) and A_LATER_HEAD in reason(answered), reason(answered)[:300])
+        check("the newest comment is the one read, in both orders",
+              denied(done_merge(measured, [a_measuring(performance.CLEAR),
+                                           a_measuring(performance.HELD), *recorded]))
+              and done_merge(measured, [a_measuring(performance.HELD),
+                                        a_measuring(performance.CLEAR), *recorded]) == {})
+        check("⛔ a marker below a comment's first line is no measuring comment",
+              denied(done_merge(measured, ["a quotation\n" + a_measuring(performance.CLEAR),
+                                           *recorded])))
+        measured_wide = done_listing(("performance", "procedure"), ("merged", "procedure"),
+                                     covers=COVERS_CONTENT)
+        check("⛔ under `approval_covers: content` figures of an earlier head still do not count",
+              denied(done_merge(measured_wide, [a_measuring(performance.CLEAR, A_LATER_HEAD),
+                                                *recorded], diffs=moved)))
+        check("a performance check after `merged` holds nothing",
+              done_merge(done_listing(("merged", "procedure"), ("performance", "procedure")),
+                         recorded) == {})
+
+        out.append("")
         out.append("The merge ask reads the same checks off the change (`done_held`, issue 801):")
+        ask_figures, ask_unread = done_held(measured, "an-owner/a-repository#7", A_HEAD,
+                                            host=_a_host(comments=[]))
+        check("⛔ an unmeasured head withdraws the ask, worded as the ask",
+              ask_unread is None and len(ask_figures) == 1 and ask_figures[0].startswith(ASKS)
+              and "no measuring comment" in ask_figures[0], f"{ask_figures} {ask_unread}")
         ask_change = "an-owner/a-repository#7"
         ask_held, ask_unread = done_held(with_target, ask_change, A_HEAD,
                                          host=_a_host(comments=[a_run(), done_verified()]))
