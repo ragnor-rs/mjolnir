@@ -1230,6 +1230,14 @@ def _unquoted(text: str) -> str:
     return re.sub(r"[\s'\"\\]", "", text)
 
 
+def _pid_of(process: list[Value]) -> float:
+    return _number(process[0])
+
+
+def _oldest_first(one: tuple[Path, Block]) -> tuple[float, str]:
+    return _number(one[1].get("taken")), one[0].name
+
+
 def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]], me: int,
                      started: Started = _started, expected: int = 1,
                      which: int = 0) -> list[Value] | None:
@@ -1253,7 +1261,7 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
         one: list[Value] = [pid, started(pid, listed)]
         if tuple(one) not in recorded:
             found.append(one)
-    found.sort(key=lambda one: _number(one[0]))
+    found.sort(key=_pid_of)
     return found[which] if which < len(found) <= expected else None
 
 
@@ -1267,7 +1275,7 @@ def _launches(held: Held, entry: Block, session: str, command: str,
     waiting = sorted(((path, lease) for path, lease in held
                       if alike(lease) and lease.get("background")
                       and not lease.get("processes")),
-                     key=lambda one: (_number(one[1].get("taken")), one[0].name))
+                     key=_oldest_first)
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
     beside = any(alike(lease) and not lease.get("background") for _path, lease in held)
@@ -2132,7 +2140,7 @@ def _of_call(held: Held, session: str, command: str, call: str,
     if exact:
         return exact
     oldest: dict[Value, tuple[Path, Block]] = {}
-    for path, lease in sorted(mine, key=lambda one: (_number(one[1].get("taken")), one[0].name)):
+    for path, lease in sorted(mine, key=_oldest_first):
         if ((call and lease.get("call")) or lease.get("said") != _call_key(session, command)
                 or (lease.get("project_id") and lease.get("project_id") != project())):
             continue
@@ -7690,8 +7698,11 @@ def _plant_in(text: str, what: str, replacement: str) -> str:
 
 
 def _plant_across_lines(text: str, what: str, replacement: str) -> str:
+    def replaced(_found: re.Match[str]) -> str:
+        return replacement
+
     planted, times = re.subn(r"\s+".join(re.escape(word) for word in what.split()),
-                             lambda _: replacement, text, count=1)
+                             replaced, text, count=1)
     if not times:
         raise AssertionError(f"the plant's target {what!r} is not in the text")
     return planted
@@ -8162,11 +8173,11 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
     for kind in ("per repository", "shared"):
         made = itertools.count()
 
-        def held(kind: str = kind, made: Iterator[int] = made, beside: Sequence[Block] = (),
-                 **stated: Value) -> _Counted:
+        def held(stated: Block | None = None, beside: Sequence[Block] = (),
+                 kind: str = kind, made: Iterator[int] = made) -> _Counted:
             name = f"identical-{run}-{kind.replace(' ', '-')}-{next(made)}"
             return _Counted(fresh(name), root, outside, {
-                **stated, **({"shared_as": name} if kind == "shared" else {})}, beside)
+                **(stated or {}), **({"shared_as": name} if kind == "shared" else {})}, beside)
 
         def said(words: str, ok: bool, detail: str = "", kind: str = kind) -> None:
             check(f"{kind}: {words}", ok, detail)
@@ -8216,7 +8227,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
                     alike.append(f"{event} with id {first!r}: {len(left)}")
         said(ONE_ENDS, not ended, "; ".join(ended))
         said(LONG_ALIKE, not alike, "; ".join(alike))
-        one = held(subject="tree")
+        one = held({"subject": "tree"})
         one.call("a", long + "1")
         one.call("b", long + "2")
         one.ends("b", long + "2")
@@ -8225,27 +8236,27 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said(LONG_TREE, [kept, len(one.places())] == [1, 0], repr([kept, one.places()]))
 
         roomy: Block = {"room": "a-room-command", "room_grace": 1}
-        one = held(**roomy)
+        one = held(roomy)
         one.call("a")
         one.clock.at += 10
         one.room = "no room\n"
         again = one.call("b")
         said(ROOM_ASKED, not again and len(one.asked) == 2, repr([again, one.asked]))
-        one = held(subject="tree", **roomy)
+        one = held({"subject": "tree", **roomy})
         first_in = one.call("a")
         one.room = "no room\n"
         said(ONE_TREE, first_in and one.call("b") and len(one.asked) == 1
              and len(one.places()) == 1, repr([one.asked, one.places()]))
 
         lined: Block = {"wait_up_to": 1, "wait_holds_for": 30}
-        one = held(**lined)
+        one = held(lined)
         waits = [one.waits() for _number in range(3)]
         handed = [lease.get("handed") for _path, lease in one.places()]
         admitted = [one.call(use, f"a-claiming-command {use}") for use in ("a", "b", "c")]
         said(WAITED, waits == [0, 0, 0] and handed == [True]
              and admitted == [True, True, False] and len(one.places()) == 2,
              repr([waits, handed, admitted]))
-        one = held(cap=1, **lined)
+        one = held({"cap": 1, **lined})
         one.waits()
         inner: list[bool] = []
         linked = os.link
@@ -8264,7 +8275,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said(RACED, inner == [True] and not outer and len(one.places()) == 1,
              repr([inner, outer, one.places()]))
 
-        one = held(cap=1, **lined)
+        one = held({"cap": 1, **lined})
         one.call("h", session="holder")
         turns = [one.waits(), one.waits("two")]
         one.ends("h", session="holder")
@@ -8272,13 +8283,13 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said(TURN_KEPT, turns == [1, 1, 1, 0, 1] and one.call("a") and len(one.places()) == 1
              and not one.call("b", session="two"), repr([turns, one.places()]))
         full = _a_resource(name="a-full-thing", cap=1)
-        one = held(cap=1, beside=[full], **lined)
+        one = held({"cap": 1, **lined}, beside=[full])
         take(full, one.store, "a-key", "holder", "a-command", False, 0, one.clock.at)
         one.waits()
         said("a call another resource refuses gives back the place a wait held, and is in line "
              "where it stood", not one.call("a") and not one.places() and one.line() == ["one"],
              repr([one.places(), one.line()]))
-        one = held(ttl=600, beside=[full], **lined)
+        one = held({"ttl": 600, **lined}, beside=[full])
         at = _place(one.entry(), one.store) or one.store
         for use in ("h", "i"):
             take(one.entry(), at, use, "holder", "a-command", False, 0, one.clock.at)
@@ -8292,7 +8303,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said("and one whose turn had lapsed is given none back",
              not one.call("a") and not one.places() and one.line() == ["two"],
              repr([one.places(), one.line()]))
-        one = held(subject="tree", **lined)
+        one = held({"subject": "tree", **lined})
         trees = [str(fresh(f"identical-{run}-{tree}")) for tree in ("tree-a", "tree-b")]
         waits = [one.waits(where=tree) for tree in trees]
         said("waits of one session from two trees are each handed a place",
@@ -8309,11 +8320,11 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
              str(Path(root) / "no-such-file"), False),
         )
         for words, background, told, admits in attempts:
-            one = held(cap=1)
+            one = held({"cap": 1})
             one.call("a", background=background)
             said(words, one.call("b", transcript=told) is admits and len(one.places()) == 1)
 
-        one = held(cap=4)
+        one = held({"cap": 4})
         one.call("m")
         for use in ("a", "b", "c"):
             one.call(use, agent=f"agent-{use}")
@@ -8349,7 +8360,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         command = "a-claiming-command"
         line: Table = {9: (1, "s", "an ancestor"), 10: (9, "s", "the hook")}
         for words, before in (("both under way", (11, 12)), ("one under way", (11,))):
-            one = held(background_end="process")
+            one = held({"background_end": "process"})
             for use in ("a", "b"):
                 one.call(use, background=True)
                 one.clock.at += 1
@@ -8365,7 +8376,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
             said(f"two identical launches record a process each, with {words} at the first "
                  "reading", len(set(named)) == 2 and len(one.places()) == 1 and not missed,
                  repr([missed, named]))
-        one = held(background_end="process")
+        one = held({"background_end": "process"})
         one.call("a", background=True)
         missed = record_process([one.entry()], one.store, "one", root, command, one.clock.at,
                                 line, 10, same, call="a")
@@ -8377,7 +8388,7 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
              len(missed) == 1 and [lease.get("call") for _path, lease in one.places()
                                    if lease.get("processes")] == ["b"],
              repr([missed, one.places()]))
-        one = held(background_end="process")
+        one = held({"background_end": "process"})
         one.call("a")
         one.call("b", background=True)
         table = {**line, 11: (9, "t", command), 12: (9, "t", command)}
@@ -8433,6 +8444,11 @@ def _planted_identical(check: Check, fresh: Callable[[str], Path], outside: str)
         ("a launch gives back a place", {"_only_launched": never}, (LAUNCHED,)),
         ("every end sweeps the whole session", {"RELEASE_EVENTS": swept}, (AGENTS,)),
     )
+    shipped: dict[str, object] = {
+        "_place_key": _place_key, "_of_call": _of_call, "_handed_path": _handed_path,
+        "_handed_to": _handed_to, "_removed": _removed, "_only_launched": _only_launched,
+        "RELEASE_EVENTS": RELEASE_EVENTS, "project_id": project_id,
+    }
     for number, (words, replaced, noticed) in enumerate(plants):
         red: list[str] = []
 
@@ -8441,14 +8457,13 @@ def _planted_identical(check: Check, fresh: Callable[[str], Path], outside: str)
                 red.append(name)
 
         broken = {**replaced, "project_id": functools.lru_cache(project_id)}
-        kept = {name: getattr(module, name) for name in broken}
         for name, plant in broken.items():
             setattr(module, name, plant)
         try:
             _identical_cases(collect, fresh, outside, f"plant-{number}")
         finally:
-            for name, real in kept.items():
-                setattr(module, name, real)
+            for name in broken:
+                setattr(module, name, shipped[name])
         unseen = [f"{kind}: {one}" for kind in ("per repository", "shared") for one in noticed
                   if f"{kind}: {one}" not in red]
         check(f"⛔ planted, {words}: the cases written for it redden", not unseen,
