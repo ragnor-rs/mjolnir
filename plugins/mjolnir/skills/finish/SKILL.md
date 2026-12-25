@@ -437,6 +437,21 @@ a tree whose branch has landed is reaped on the event that opens a session as we
 That is not a licence to skip this step: the sweep exists for the landings this role never saw — a
 change merged in the host's web interface, or in another session.
 
+### The shared checkout after the merge
+
+Once the release was tried, whether or not it succeeded, the shared checkout is brought up to the
+merge, under every `merge.mode` and whoever merged, by
+[`§ The loop → The shared checkout after a merge`](../../config/schema/03-the-loop.md#the-shared-checkout-after-a-merge).
+`<skills-root>` is the shared checkout's own now, the tree being gone:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
+```
+
+The reply carries its line as it came back. ⛔ An exit of 1, 2 or 4 is the checkout's own outcome:
+the landing, the item's move and the release stand as they were read. A `--local` landing runs none
+of it.
+
 ### The batch this landing may close
 
 Once the merge is read back, this role reads whether the landing closed a batch of work a person is

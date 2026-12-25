@@ -757,9 +757,14 @@ resource does not report yet, and reading the two as a maximum let a third throu
 
 A lease is too young while it is no older than the resource's `grace`
 ([§ 10](13-s10-branch-model.md#exclusive-resources)), and past that its holder is left to the probe's count, so one that
-both report counts once. A lease left out of the sum still holds its place: a call under its key
-takes no second one, and what releases it is unchanged. Where no `grace` is stated, every live lease
-is too young.
+both report counts once. A lease left out of the sum still holds its place, and what releases it is
+unchanged. Where no `grace` is stated, every live lease is too young.
+
+**What holds a place is the resource's `subject`.** Under `subject: tree` a call from a tree already
+in its place takes no second one. Under `subject: call` every call holds a place of its own, the
+same command run beside itself included, so identical calls started together count one each. A call
+is told by the identifier the harness gives it. One that carries none still takes a place of its
+own, so a missing identifier never lets a call past the cap.
 
 `probe: null` is that key's stated absence, and then the leases are the whole of the count. A
 resource that cannot be asked how many are held is ordinary, not a resource whose count is zero.
@@ -768,8 +773,8 @@ resource that cannot be asked how many are held is ordinary, not a resource whos
 whether there is room for one more.** A full cap refuses with the command not run, since `room`
 admits nobody over it. Within the cap, `no room` refuses the call, and the refusal says it is room
 that is missing and carries what the command printed. It refuses where the count is not established
-too. A call whose key already holds a place is not asked about: its own use is what the answer would
-count against it.
+too. Under `subject: tree` a call from a tree already in its place is not asked about: its own use
+is what the answer would count against it. Under `subject: call` every call is asked about.
 
 - **`room`** grants the place, and keeps that room for this holder.
 - **`no room`** refuses the call, or the wait goes on waiting.
@@ -785,7 +790,7 @@ record of its own, written before the others are read, so of two calls asking at
 neither is admitted. It does not end with the call: what the call started may still be growing. So a
 holder that ends early keeps others off the room for the rest of `room_grace`. Under `subject: tree`
 the holder is the tree, whose own calls its room is not kept from. Under `subject: call` it is kept
-from the same command run again too, once the first has finished.
+from the same command run again too, while the first is running and once it has finished.
 
 The commands one call runs share one budget inside the guard's own time limit, and one with no time
 left is not run and is reported as not established. A command stopped at its limit is ended with
@@ -818,10 +823,32 @@ the carrier.
 | the call's exit | what releases the place | the events registered for it |
 |---|---|---|
 | it finished, either way | the event after the call — a failure is an exit like any other, and the harness publishes it as an event of its own | `PostToolUse`, `PostToolUseFailure` |
-| it was refused before it ran | nothing fires, so the end-of-turn sweep is what releases it | `Stop`, `StopFailure` |
+| it was refused before it ran | nothing fires, so the sweep at the end of the turn or of the subagent that made it is what releases it, or the session's next claiming call under `subject: call`, by the reading below | `Stop`, `StopFailure`, `SubagentStop` |
 | it was cancelled while it ran | nothing fires for the call or for the turn the cancellation ended, so the next sweep this session reaches is what releases it, and expiry where it reaches none | `Stop`, `StopFailure`, `SessionEnd` |
-| the turn ended, the session ended, or a subagent stopped | the sweep, over every place this session holds — and a turn an API error ended is published as an event of its own | `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop` |
+| the turn ended | the sweep, over every place this session took itself — and a turn an API error ended is published as an event of its own | `Stop`, `StopFailure` |
+| a subagent stopped | the sweep, over every place that subagent took | `SubagentStop` |
+| the session ended | the sweep, over every place this session or a subagent of it holds | `SessionEnd` |
 | it was put in the background | its work ending, as the resource's `background_end` establishes it, and expiry. ⛔ The call itself finishes at launch, so every sweep would hand the place back while the work ran, and each one skips it deliberately | none |
+
+**The end of a call gives back the place that call took and no other's**, whether it succeeded or
+failed. The place is told by the identifier the harness puts on both events. Where either side lacks
+one, it is one place of the same session, project and whole command, the oldest: identical calls
+end one at a time, so the count stays right whichever of them it was. The event after a background
+launch gives nothing back, and the process that launch started is recorded on its own lease.
+
+**A sweep gives back no place of a call it does not end.** Subagents run beside each other and past
+the end of the turn that dispatched them, so the turn's end leaves their places alone and each
+subagent's own end gives back that one's. A lease carries the identifier the harness gives the
+subagent, and a stop that names none gives nothing back. ⚠️ The place of a subagent whose stop the
+harness never publishes counts until the session ends, or to its `ttl`.
+
+**A call refused before it ran is told from one still running by the session's transcript**, which
+holds an answer for a call that is over. Under `subject: call`, a session claiming the resource
+again first gives back each place of its own whose call is answered there; for a backgrounded call
+only a failed answer counts, since a successful one says that the work began. So the second attempt
+is judged by the cap as the first was. Where the transcript cannot be read or does not show the
+answer yet, the place counts until the sweep, and a backgrounded one until its `ttl`, and the second
+attempt may be refused over it. Room kept for the refused call stays kept for its `room_grace`.
 
 A place whose background work has ended is free on the next reading of the resource, where its
 `background_end` ([§ 10](13-s10-branch-model.md#exclusive-resources)) is `process` or `probe`. Where the end cannot be
@@ -854,15 +881,19 @@ wait, and the refusal named only a count.
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
 
-**Where the resource states `wait_holds_for`, its waits are served in arrival order, and a wait
-ends holding the place it waited for.** The wait takes a place in line, keyed by the session the
-refusal names, and keeps it as long as it reads the resource within `wait_holds_for` seconds. That
-place outlives the wait itself, so a wait run again after its call's own time limit waits from where
-it stood rather than from the back. A place coming free goes to the first in line. The wait ends
-holding it, and the session's next claiming call takes that place rather than a second; with no
-such call within `wait_holds_for`, it is given back. Everyone in line ahead of a call counts against
-the cap, so a call that never waited is refused while a waiter is owed the place. A refused call
-that never waits takes no place in line.
+**Where the resource states `wait_holds_for`, its waits are served in arrival order, and a wait ends
+holding the place it waited for.** The wait takes a place in line, keyed by the session the refusal
+names, and keeps it as long as it reads the resource within `wait_holds_for` seconds. That place
+outlives the wait itself, so a wait run again after its call's own time limit waits from where it
+stood rather than from the back. A place coming free goes to the first in line. The wait ends
+holding it, and the session's next claiming call takes that place rather than a second; with no such
+call within `wait_holds_for`, it is given back. A session is handed one place at a time, or under
+`subject: tree` one for each of its trees, so another wait of it ends saying that the place is held,
+and of several calls it then starts together one takes that place and the rest are judged by the
+cap. A call that another resource refuses gives the place back, and its session is in line where it
+stood, unless its turn had lapsed. Everyone in line ahead of a call counts against the cap, so a
+call that never waited is refused while a waiter is owed the place. A refused call that never waits
+takes no place in line.
 
 Under `room` the first in line alone is asked about, and a call with anyone ahead of it is refused
 even where the cap has places, the room being owed to the first. A place a wait hands over keeps the
@@ -922,8 +953,7 @@ resource, over every project's leases rather than one repository's.
 - **Every refusal, expired wait and report names the project holding each place.**
 - **The exits above reach it from anywhere.** The sweep is keyed on the session and runs before
   any configuration is read, since a session may take a place in one project and end in another. The
-  end of one call gives back only the place that call took, told by the identifier the harness puts
-  on both events, or by the project the exit stands in where either lacks one.
+  project a call's end is matched by, where an identifier is missing, is the one the exit stands in.
 
 ⚠️ Three things this does not reach: two users of one machine count apart, a holder with no lease
 is unseen where no probe reaches the machine, and a filesystem that refuses links leaves an instant
