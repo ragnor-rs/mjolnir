@@ -140,6 +140,7 @@ survey did not reach, are in [`docs/configuration-surface.md`](../../../../docs/
 | `search_items` | the items matching a query — terms, or a field's value with no terms at all — across every state the tracker holds, the closed ones included | the duplicate check cannot run, so the filing role **asks** before writing and never reports a check it did not perform; an unsearchable tracker is not a tracker with no duplicates, by § 2's rule that absence of signal is not an answer |
 | `create_item` | a new work item, from the body the filing role wrote, carrying [§ 4.1](07-s4-work-item-facets.md#41-type)'s type where that is native and the filing states one, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s milestone where the tracker places one at creation — ⛔ refused naming none where every grouping the project carries is a milestone, so no create through the port leaves an item in no grouping; ⛔ and refused while the session holds an item or has landed one, but on the person's own request, typed or picked on the question the port composes ([§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item)) | nothing is filed, and the run report carries the body and says what it would have created |
 | `read_item` | the item's own facts: its body, its state, its fields | the role proceeds on what its argument and its branch already state, and the report names what could not be read |
+| `write_body` | the item's body replaced, by a caller that hands over the body it read beside the one to write: ⛔ written only where the tracker still holds the body as read, and read back after the write ([below](#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read)) | the correction goes on the item as a comment, which later legs read, and is read back where `read_comments` exists; ⛔ never a body written with no comparison |
 | `set_state` | a move to a **role**, never to a status word (§ 4.2) — an advance, or the step backwards [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) rules | the move is reported for whoever does make it; § 4.2's writer refusal is the second, stricter reason the same move is not made |
 | `close_item` | the item closed as completed, inside a stated-empty move to `terminal` (§ 4) — ⛔ never by name | the move was the close: no closed state is kept apart from the status |
 | `item_number` | the identifier the branch name and the pull request carry | the number is read from the argument the role was given, and a role with neither stops rather than inventing one |
@@ -396,6 +397,28 @@ came from, and it follows the `comment` capability and nothing else: a note on t
 capability exists, and the run report where it does not, which is `comment`'s own fallback above.
 Under `append` the dated section carries the material and the comment carries its source. One does
 not stand in for the other.
+
+### A body is replaced only where it is still the one that was read
+
+`write_body` takes the item, the new body and **the body the caller read**, in that order. Both
+modes above write through it, and so does a correction to an item's own text
+([§ 47](50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text)).
+
+- **The tracker's body is read again immediately before the write and compared.** Line endings and
+  trailing whitespace are folded, because a tracker stores them its own way; every other difference
+  is a change somebody made. A changed body is **refused**, which is neither a failure nor an
+  absence: the caller reads the item again and decides over what it says now.
+- **The body is read back after the write**, and one that is not the body sent is a failed
+  operation. A body already equal to the new one is written nowhere.
+- **The interval between that read and the write is not covered.** An edit landing inside it is
+  lost, no tracker implemented here being known to offer a write conditional on what it replaces.
+- **A tracker that keeps a body as a rich document writes only one its text form reproduces.** A
+  description holding a table, a nested list or a mark inside a sentence would come back without
+  it, so the operation is absent for that item and the fallback is taken.
+- **[The policy](#a-write-forbidden-by-policy-rather-than-by-capability) is read over the lines the
+  write adds.** A line the body already carried is not this write's.
+- ⛔ **A session does not call it by name for the item it holds.** That item's text is corrected
+  through the record § 47 states, where a change to what was asked for waits for the person.
 
 ### An edge is a relation, and a body keeps the reasoning about it
 

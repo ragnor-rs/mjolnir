@@ -764,6 +764,62 @@ def self_test() -> int:
             f"sent {writing.sent!r}",
         )
 
+    class _Editing(_Host):
+        stores: str | None = None
+
+        def __call__(self, args: list[str], parse: bool = True) -> Value:
+            if args[:2] == ["issue", "edit"] and "--body" in args:
+                self.sent.append(list(args))
+                sent = args[args.index("--body") + 1]
+                self.issues[int(args[2])]["body"] = sent if self.stores is None else self.stores
+                return ""
+            return super().__call__(args, parse)
+
+        def edits(self) -> list[list[str]]:
+            return [args for args in self.sent if args[:2] == ["issue", "edit"]]
+
+    def editing(body: str) -> _Editing:
+        return _Editing(issues={BLOCKED: {**_issue(BLOCKED), "body": body}})
+
+    def came_to(host: _Host, before: str, number: int | str = BLOCKED) -> str:
+        answer = with_host(host, lambda: under_test.write_body(number, "a new body", before))
+        said = answer.get("<raised>")
+        return str(answer.get("body")) if said is None else str(said).split(":", 1)[0]
+
+    edited = editing("what it says\r\n")
+    check(
+        "`write_body` replaces the body that was read, line endings aside, and reads it back",
+        came_to(edited, "what it says", f"0{BLOCKED}") == "a new body"
+        and [args[2] for args in edited.edits()] == [str(BLOCKED)],
+        f"sent {edited.sent!r}",
+    )
+    moved_on = editing("what somebody wrote since")
+    check(
+        "⛔ a body edited since it was read is refused, with no write call",
+        came_to(moved_on, "what it says") == "ChangedSince" and not moved_on.edits(),
+        f"sent {moved_on.sent!r}",
+    )
+    equal = editing("a new body")
+    check(
+        "a body already equal to the new one is written nowhere",
+        came_to(equal, "what it says") == "a new body" and not equal.edits(),
+        f"sent {equal.sent!r}",
+    )
+    dropping = editing("what it says")
+    dropping.stores = "what it says"
+    check(
+        "a write the host does not show on the read-back is a failed call",
+        came_to(dropping, "what it says") == "HostUnavailable" and bool(dropping.edits()),
+        f"sent {dropping.sent!r}",
+    )
+    pull = editing("what it says")
+    pull.issues[BLOCKED]["url"] = f"https://example.invalid/{A_REPO}/pull/{BLOCKED}"
+    check(
+        "⛔ a pull request's body is never written, the numbers sharing one sequence",
+        came_to(pull, "what it says") == "HostUnavailable" and not pull.edits(),
+        f"sent {pull.sent!r}",
+    )
+
     # `close_item` closes as completed, and an issue already closed is left alone:
     # this host fails a close of a closed issue.
     shut = _Host(issues={BLOCKED: {**_issue(BLOCKED), "state": "CLOSED"}})

@@ -53,6 +53,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The trackerless adapter, and a kind with no implementation
   - A write forbidden by policy rather than by capability
   - A duplicate is folded into the item, never a second item filed
+  - A body is replaced only where it is still the one that was read
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
@@ -380,6 +381,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a brief carries
   - The plan, then the research, then the implementation plan
   - The design stage, and its order
+  - A correction to the item's own text
   - A deeper round, after every proposal is rejected
   - The implementing leg starts from the documents
   - What the research carrier holds, and what it never decides

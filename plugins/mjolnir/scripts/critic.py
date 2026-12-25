@@ -20,12 +20,16 @@ Usage:
     critic.py reproduce --file F --root R [--timeout S]
                                                    run each probe in R and bind what came back
     critic.py tally --file F --root R              which findings count, at R's state now
+    critic.py figures --root R --since T [--until T]
+                                                   count what the kept diff readings of R's
+                                                   repository found, by the tree each was read in
     critic.py --self-test                          plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `agent`: the tool list holds; for
 `tally`: no finding counts), 1 a request was refused, the tool list was
 refused, or `tally` found a finding that counts, 2 a file or the tree could
-not be read, or a findings file does not hold to the format.
+not be read, or a findings file does not hold to the format. `figures` prints
+its counts and exits 2 where they leave out a report it lists as unread.
 """
 
 from __future__ import annotations
@@ -34,12 +38,14 @@ import argparse
 import contextlib
 import datetime
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,6 +58,7 @@ import ledger  # noqa: E402 -- § 44's binding, never a second one
 CITATION = "§ 45"
 FORMAT = 1
 AGENT = os.path.join(HERE, "..", "agents", "critic.md")
+AGENT_TYPE = "mjolnir:critic"
 
 # The four uses § 45 names. ⛔ What each one judges is § 45's; this is only the
 # spelling a findings file carries.
@@ -470,6 +477,76 @@ def tally(document: reader.Block, root: str) -> reader.Block:
             "unreproduced": unreproduced, "stale": stale}
 
 
+def moment(text: str) -> datetime.datetime:
+    try:
+        at = datetime.datetime.fromisoformat(text)
+    except ValueError as error:
+        raise CriticError(f"{text!r} is not an ISO 8601 time ({CITATION}).") from error
+    if at.tzinfo is None:
+        raise CriticError(f"{text!r} carries no zone ({CITATION}).")
+    return at
+
+
+def _counts(documents: list[reader.Block]) -> reader.Block:
+    first: dict[str, reader.Block] = {}
+    for document in documents:
+        first.setdefault(reader.as_text(document.get("head")), document)
+    findings = [one for document in documents for one in _findings(document)]
+    return {
+        "readings": len(documents), "heads": len(first), "findings": len(findings),
+        "reproduced": sum(reproduced(one) for one in findings),
+        "not_run": sum("reproduction" not in one for one in findings),
+        "ran_elsewhere": sum(
+            not reproduced(one) and isinstance(run := one.get("reproduction"), dict)
+            and reader.as_block(run).get("head") != document.get("head")
+            for document in documents for one in _findings(document)),
+        "reproduced_first": sum(reproduced(one) for document in first.values()
+                                for one in _findings(document)),
+    }
+
+
+def _when_read(reading: tuple[str, str, reader.Block]) -> tuple[str, str]:
+    at, agent, _document = reading
+    return at, agent
+
+
+def figures(directory: str, since: datetime.datetime, until: datetime.datetime) -> reader.Block:
+    import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
+
+    held: dict[str, list[tuple[str, str, reader.Block]]] = {}
+    unread: list[reader.Value] = []
+    names = sorted(os.listdir(directory)) if os.path.isdir(directory) else []
+    for name in names:
+        path = os.path.join(directory, name)
+        if not handback.has_record(path):
+            continue
+        record = reader.as_block(reader.as_value(handback.record_of(path)))
+        agent = name[: -len(".json")]
+        if record and record.get("agent_type") != AGENT_TYPE:
+            continue
+        try:
+            at = moment(reader.as_text(record.get("at")))
+            if not since <= at < until:
+                continue
+            document = load(path)
+        except (Unreadable, CriticError):
+            unread.append(agent)
+            continue
+        if document.get("use") == "diff":
+            tree = os.path.basename(reader.as_text(record.get("tree")).rstrip("/")) or "(none)"
+            held.setdefault(tree, []).append((at.isoformat(), agent, document))
+    by_tree: reader.Block = {}
+    for tree, readings in sorted(held.items()):
+        ordered = sorted(readings, key=_when_read)
+        by_tree[tree] = _counts([document for _at, _agent, document in ordered])
+    rows = [reader.as_block(row) for row in by_tree.values()]
+    total: reader.Block = {
+        key: sum(value for row in rows if isinstance(value := row[key], int))
+        for key in _counts([])}
+    return {"since": since.isoformat(), "until": until.isoformat(), "trees": len(rows), **total,
+            "by_tree": by_tree, "unread": unread}
+
+
 # --- the command line -------------------------------------------------------
 
 
@@ -496,6 +573,10 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--root", required=True, help="the tree the probes run in")
         if name == "reproduce":
             command.add_argument("--timeout", type=float, default=300.0)
+    counted = sub.add_parser("figures")
+    counted.add_argument("--root", required=True, help="a tree of the repository")
+    counted.add_argument("--since", required=True, help="a time with its zone")
+    counted.add_argument("--until", help="a time with its zone; now where it is not given")
     return parser
 
 
@@ -523,6 +604,19 @@ def main(argv: list[str]) -> int:
             reasons = check_agent(text)
             _print({"agent": path, "holds": not reasons, "refused": list[reader.Value](reasons)})
             return 1 if reasons else 0
+        if chosen == "figures":
+            import handback  # noqa: PLC0415 -- where a kept report is
+
+            since = moment(_arg(args, "since") or "")
+            until = moment(_arg(args, "until") or _now())
+            if since >= until:
+                raise CriticError(f"`--since` is not before `--until`, so the range holds no "
+                                  f"reading ({CITATION}).")
+            store, repository = handback.store_of(os.path.abspath(_arg(args, "root") or "."))
+            counts = figures(os.path.dirname(handback.kept_path(store, repository, "any")),
+                             since, until)
+            _print(counts)
+            return 2 if counts["unread"] else 0
         document = load(path)
         if chosen == "probes":
             _print([{"id": finding.get("id"), "probe": finding.get("probe")}
@@ -574,6 +668,111 @@ def _quiet_main(argv: list[str]) -> int:
 def _write(path: str, value: reader.Value) -> None:
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(value, handle)
+
+
+def _figure_cases(where: str) -> int:
+    import handback  # noqa: PLC0415 -- the hook that keeps a critic's report
+
+    failures = 0
+
+    def check_that(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+        failures += not ok
+
+    def keep(agent: str, tree: str, minute: int, head: str, *statuses: int | None,
+             use: str = "diff", day: str = "10", ran_at: str = "") -> str:
+        found: list[reader.Value] = []
+        for index, status in enumerate(statuses, start=1):
+            finding: reader.Block = {"id": f"f{index}", "claim": "zq-claim", "where": "a.txt",
+                                     "firing": True,
+                                     "probe": {"command": "false", "expect_exit": NONZERO}}
+            if status is not None:
+                finding["reproduction"] = {
+                    "command": "false", "expect_exit": NONZERO,
+                    "head": (ran_at or head) * 40, "worktree": "w", "status": status, "output": "", "taken": "t"}
+            found.append(finding)
+        document: reader.Block = {"format": FORMAT, "use": use, "head": head * 40,
+                                  "findings": found}
+        path, _digest = handback.keep(os.path.join(where, "kept"), "repo", agent, AGENT_TYPE,
+                                      document, f"/t/{tree}")
+        record_path = path[: -len(".json")] + handback.RECORD
+        record = reader.as_block(reader.as_value(handback.record_of(path)))
+        record["at"] = f"2026-01-{day}T10:{minute:02d}:00Z"
+        _write(record_path, record)
+        return path
+
+    print("what the kept readings found")
+    directory = os.path.join(where, "kept", handback.SUBDIR, "repo")
+    since, until = moment("2026-01-10T00:00:00Z"), moment("2026-01-11T00:00:00Z")
+    keep("agent-1", "1-one", 5, "a", 1)
+    keep("agent-9", "1-one", 1, "a", 1, 1, None)
+    keep("agent-5", "1-one", 9, "b")
+    keep("agent-3", "3-three", 6, "d", 0, 1, ran_at="e")
+    keep("fourth", "2-two", 2, "c", 0)
+    keep("a-qa-pass", "2-two", 3, "c", 1, use="qa")
+    keep("begun-at-until", "2-two", 0, "d", 1, day="11")
+    got = figures(directory, since, until)
+    check_that("⛔ readings, heads, and findings reproduced or never run, by tree",
+               got["by_tree"] == {
+                   "1-one": {"readings": 3, "heads": 2, "findings": 4, "reproduced": 3,
+                             "not_run": 1, "ran_elsewhere": 0, "reproduced_first": 2},
+                   "2-two": {"readings": 1, "heads": 1, "findings": 1, "reproduced": 0,
+                             "not_run": 0, "ran_elsewhere": 0, "reproduced_first": 0},
+                   "3-three": {"readings": 1, "heads": 1, "findings": 2, "reproduced": 1,
+                               "not_run": 0, "ran_elsewhere": 1, "reproduced_first": 1}},
+               str(got))
+    check_that("and their totals, over the range alone",
+               (got["trees"], got["readings"], got["heads"], got["reproduced"],
+                got["reproduced_first"], got["unread"]) == (3, 5, 4, 4, 3, []), str(got))
+    check_that("⛔ no finding's text is printed", "zq" not in json.dumps(got))
+    edited_path = keep("edited", "2-two", 4, "c", 1)
+    kept: object = json.loads(Path(edited_path).read_text("utf-8"))
+    held = reader.as_block(reader.as_value(kept))
+    _findings(held)[0]["claim"] = "reworded"
+    _write(edited_path, held)
+    after = figures(directory, since, until)
+    check_that("⛔ a report edited after its hand-back is listed unread, and in no count",
+               after["unread"] == ["edited"] and after["readings"] == 5, str(after))
+    check_that("a store that keeps no report counts none",
+               figures(os.path.join(where, "nowhere"), since, until)["readings"] == 0)
+    refused = False
+    try:
+        moment("2026-01-10T00:00:00")
+    except CriticError:
+        refused = True
+    check_that("⛔ a time with no zone is refused", refused)
+    asked: list[str | None] = []
+    real = handback.store_of
+
+    def store_of(cwd: str | None) -> tuple[str, str]:
+        asked.append(cwd)
+        return os.path.join(where, "kept"), "repo"
+
+    def ran(*more: str) -> tuple[int, reader.Block]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["figures", "--root", where, *more])
+        loaded: object = json.loads(out.getvalue())
+        return code, reader.as_block(reader.as_value(loaded))
+
+    try:
+        setattr(handback, "store_of", store_of)
+        listed, printed = ran("--since", "2026-01-10T00:00:00Z")
+        backwards, answer = ran("--since", "2026-01-11T00:00:00Z", "--until",
+                                "2026-01-10T00:00:00Z")
+        os.remove(edited_path)
+        clean, _printed = ran("--since", "2026-01-10T00:00:00Z", "--until", "2026-01-11T00:00:00Z")
+    finally:
+        setattr(handback, "store_of", real)
+    check_that("⛔ the command reads the store of `--root` up to now, and exits 2 over an unread one",
+               listed == 2 and printed["readings"] == 6 and printed["unread"] == ["edited"]
+               and set(asked) == {os.path.abspath(where)}, f"{listed} {printed} {asked}")
+    check_that("and 0 where every report in range was read", clean == 0, str(clean))
+    check_that("⛔ a range that ends before it opens is refused, never read as no finding",
+               backwards == 1 and "refused" in answer and "readings" not in answer,
+               f"{backwards} {answer}")
+    return failures
 
 
 def self_test() -> int:
@@ -824,6 +1023,7 @@ def self_test() -> int:
         _write(kept, held)
         check_that("⛔ and once it is edited after the hand-back it is refused, naming the digest",
                    _quiet_main(["probes", "--file", kept]) == 2)
+        failures += _figure_cases(where)
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 1 if failures else 0

@@ -194,6 +194,9 @@ Put it through the ingestion step, then:
 - ⛔ **an entry that can end the work, and a built check that stops**, first and alone, the header
   ending in "go?", by [§ The loop](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest);
   the others, and the fresh planner, only after an answer that carries the work on;
+- ⛔ **any entry under `corrections`** ⇒ read
+  [`references/issue-correction.md`](references/issue-correction.md) and correct the item by it,
+  before the plan is kept;
 - **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
   with its options, before any edit, as a design question carrying the option that rejects them
   all
