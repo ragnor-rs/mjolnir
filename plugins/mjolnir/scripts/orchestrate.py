@@ -59,6 +59,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the path is set above
+import surface
 
 if TYPE_CHECKING:
     HostRun = Callable[[list[str], int], tuple[int, str]]
@@ -104,6 +105,7 @@ LEG_ORDER: tuple[str, ...] = ("implement", "gate", "critics")
 # once in the claim tree, and the implementing leg carried in one attempt's tree.
 ATTEMPT_LEGS: tuple[str, ...] = ("tests", "attempt")
 LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, *ATTEMPT_LEGS, "goal")
+CODE_LEGS: tuple[str, ...] = ("implement", "tests", "attempt", "critics")
 PHASES: dict[str, str] = {"implement": "Implementation", "tests": "Tests", "attempt": "Attempts",
                           "gate": "Gate", "critics": "Critics", "goal": "Goal"}
 ROLES: dict[str, str] = {"implement": "implement", "gate": "finish", "critics": "review"}
@@ -379,6 +381,17 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
     return answer
 
 
+def _comment_rule(skills_root: str) -> str:
+    import ledger
+
+    try:
+        rule = surface.whole_unit(ledger.COMMENT_RULE, skills_root)
+    except LookupError as error:
+        raise OrchestrateError(f"the rule on comments in code cannot be handed to a leg: {error} "
+                               f"({CITATION}).") from error
+    return f"\n\nThis rule binds every line of code you write in this leg:\n\n{rule}"
+
+
 def leg_prompt(key: str, item: str, root: str, skills_root: str, count: int = 1,
                number: int | None = None) -> str:
     """What one leg is told: the work it carries and the rules every leg is held to.
@@ -404,9 +417,10 @@ def leg_prompt(key: str, item: str, root: str, skills_root: str, count: int = 1,
         # The same top the cut reads, so the tree a leg is told is the tree that was cut.
         tree = str(claim.attempt_tree(_top(root), number))
     work = LEG_WORK[key].format(count=count, number=number, item=item)
-    return LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=tree,
+    told = LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=tree,
                             work=work, readers=", ".join(READERS), scripts=HERE,
                             skills_root=skills_root)
+    return told + _comment_rule(skills_root) if key in CODE_LEGS else told
 
 
 def command_prompt(operation: str, item: str, root: str, skills_root: str) -> str:
@@ -1367,6 +1381,36 @@ def _suite() -> int:
         except OrchestrateError as error:
             refused = error
         check("the merge ask is no leg a prompt is written for", refused is not None)
+
+        import ledger
+
+        def carries_rule(told: str) -> bool:
+            return surface.whole_unit(ledger.COMMENT_RULE) in told
+
+        for key in CODE_LEGS:
+            several = key in ATTEMPT_LEGS
+            told = leg_prompt(key, "7", root, EXAMPLES, 2 if several else 1,
+                              1 if key == "attempt" else None)
+            check(f"the {key} leg carries the rule on comments in code as the surface states it",
+                  carries_rule(told))
+            check(f"⛔ and the {key} leg's prompt with the rule cut out does not",
+                  not carries_rule(told.replace(surface.whole_unit(ledger.COMMENT_RULE), "")))
+        for key in ("gate", "goal"):
+            check(f"the {key} leg writes no code and is not handed it",
+                  not carries_rule(leg_prompt(key, "7", root, EXAMPLES)))
+        with tempfile.TemporaryDirectory() as elsewhere:
+            own_copy = os.path.join(elsewhere, reader.PLUGIN_IN_REPO, "config",
+                                    os.path.basename(reader.SURFACE))
+            os.makedirs(os.path.dirname(own_copy))
+            with open(own_copy, "w", encoding="utf-8") as handle:
+                handle.write("# Planted\n\n### Another rule\n\nplanted\n")
+            refused = None
+            try:
+                leg_prompt("implement", "7", root, elsewhere)
+            except OrchestrateError as error:
+                refused = error
+            check("⛔ a surface stating no rule on comments is refused by name",
+                  refused is not None and ledger.COMMENT_RULE in str(refused), repr(refused))
 
         print("\nThe workflow's script and arguments:")
         for mode in ("none", "subagents"):
