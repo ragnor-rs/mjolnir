@@ -98,6 +98,10 @@ the checks ran against is the tree that is committed**: nothing unstaged when th
 verdict belongs to [`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s wrong tree one
 level down.
 
+⛔ Where the project reads a change's radius, it is read again after the push, by
+[`radius.md`](radius.md): a fix that reaches further than the change did can owe another critic
+before the review ends.
+
 A fix invalidates every observation made before it, because it changed the thing they were made
 against — which is why step 6 re-runs **from the top** rather than only over what the fix touched:
 the check a boundary fix breaks is the one the finding never named (4b).

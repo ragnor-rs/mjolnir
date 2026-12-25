@@ -157,6 +157,18 @@ design decision the route settled or carried after the first edit, in the form
 [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
 gives.
 
+**Where the project reads how much a change can break, the summary ends on that reading**, by
+[`§ 57`](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break).
+Take it over the commits just pushed, and copy its `line` into the body as printed:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" radius read --item <the item> --at diff \
+  --base <the branch the claim was cut from> --root <work-root>
+```
+
+Exit 3 is a project that reads none, and the body says nothing of it. Exit 2 is a reading not taken,
+and the body says so.
+
 **The change's own plan is driven, not published.** Every line is something that was actually run,
 carrying its verdict and the tree it ran in, which is
 [`§ 10`](../../../config/schema/13-s10-branch-model.md#which-tree-a-verdict-belongs-to)'s rule: a check
