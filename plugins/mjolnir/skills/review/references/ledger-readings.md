@@ -56,7 +56,8 @@
 
    A tie that does not hold is step 5's to fix, and no run is taken over it. A suite reported not
    run names why — a refusal, a need unestablished, or a command § 19 says spends — and is never
-   folded into a green. A fix pushed after this moves the head, and the run is taken again.
+   folded into a green. An end-to-end test is not launched by it: its result is the one step 8 read
+   from the scenarios' record. A fix pushed after this moves the head, and the run is taken again.
 4. **Read the bundle**: `qa.py read --item <the item> --root <work-root>`. ⛔ Only an exit of 0 is a
    bundle that holds. A criterion open, a reading refused as stale and a pass not confirmed are each
    reported as they came back, and none is folded into a green.

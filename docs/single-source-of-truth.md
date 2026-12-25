@@ -3252,6 +3252,24 @@ guard refuses. How a command is launched, and what it is not told of the session
 - **That a role ran it.** The record says what was run at a commit, and nothing refuses a change
   opened without one.
 
+## The end-to-end scenarios a change runs before it is opened, and the readers of their record
+
+`plugins/mjolnir/scripts/scenarios.py --self-test`, whose cases are in `_scenarios_suite.py`, runs
+as the `Scenarios carrier` workflow and holds
+[schema § 31](../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s
+rule. The settings are `Config.end_to_end`, held by `config.py --self-test`. The record's shape,
+its path and what puts a result out of date are `ties.py`'s, so the evidence and the merge policy
+read it with no reading of their own. The question over a paid suite is `spend.py`'s, and the
+resources a run claims are `enforce.py`'s.
+
+### What this check deliberately does not hold
+
+- **That a role ran it before opening the change.** The exits are the opening role's to follow, and
+  nothing refuses a change opened without a run.
+- **That a suite stating `starts_copy` starts its copy from the tree.** The command is run in the
+  tree; what it starts is its own.
+- **That a live host behaves as the planted one does.** Its answers have the runs port's form.
+
 ## The context half: a call bounded where it is made, and what comes back
 
 `plugins/mjolnir/scripts/context.py --self-test` runs in the `Context guard` workflow, with no

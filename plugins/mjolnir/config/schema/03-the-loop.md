@@ -71,10 +71,14 @@ reviewing role **records** — the verdicts, and the answer to every ask it make
 **never merges and never waives**; a hook (§7) is what refuses an act on the strength of that
 record, and the record is written whether or not one is installed.
 
-**Launching a change's test tiers is the reviewing leg's, and the one other launch is a release's,
-at the head it releases
+**Launching a change's test tiers is the reviewing leg's, with two launches beside it: the first
+finishing pass runs the item's end-to-end scenarios before the change is opened
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)),
+and a release launches at the head it releases
 ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).**
-No role on this list launches one anywhere else.
+No role on this list launches one anywhere else. The reviewing leg reads the scenarios' results and
+runs again only what a fix put out of date. A scenario that fails before the change is opened
+returns the work to the implementing leg.
 [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
 states what each tier needs before it can run at all, and the launch is the act over that list. What
 the act comprises and which suites it is owed for are the role's own — the first because the
@@ -247,9 +251,10 @@ the only reader, which is a reason to map one rather than a reason to trust the 
   **says in the merge ask that this project maps no reviewing leg**. No question changes hands: the
   ask was already the finishing role's. Neither half is a `done:` check a project could configure —
   §13 refuses both, because a check an adopter answers is either a route's own thoroughness turned
-  down by configuration or a merge licensed by it. The skipped leg also takes the launch: the
-  finishing role launches no tier, so such a project has its § 31 suites answered, for a change, by
-  whatever its own build runs and by nothing else (a release's runs at its head being § 56's) —
+  down by configuration or a merge licensed by it. The skipped leg also takes its launch: beyond
+  the end-to-end scenarios run before the change is opened, such a project has its § 31 suites
+  answered, for a change, by whatever its own build runs and by nothing else (a release's runs at
+  its head being § 56's) —
   **named in the merge ask beside the missing leg**, since a suite nobody launched is a suite
   nothing reports.
 - **An absent finishing role is where the route ends**, not a leg to hand past: nothing else opens

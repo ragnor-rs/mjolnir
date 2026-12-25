@@ -126,4 +126,5 @@ criterion nothing exercises is tied to a reason and no test. Then
 project states `merge.mode: auto_when_proven` and has an end-to-end suite, each criterion is tied to
 a scenario or a reason whatever the change touches, or the merge is asked
 ([`§ 49`](../../../config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply)).
-Running the named tests is not this leg's: the reviewing leg launches them.
+Running the named tests is not this leg's: the finishing role runs the end-to-end ones before the
+change is opened, and the reviewing leg launches the rest.

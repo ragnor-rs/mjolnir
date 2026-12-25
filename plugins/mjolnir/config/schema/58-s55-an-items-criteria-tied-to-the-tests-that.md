@@ -67,7 +67,15 @@ tree, a criterion may name nothing.
 Before the merge, the reviewing leg runs exactly the tests the item names, through each suite's
 `named.command`, once per suite, at the tree's state. Launching a change's test tiers is that leg's
 ([§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)), and this run is an arm
-of that launch:
+of that launch.
+
+⛔ **A test an `end_to_end` suite holds is not launched by it.** It already ran [before the change was
+opened](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
+and its result, with where it was made, is read from that record. One with none at this commit reads
+`not run`, or `stale`, until that carrier runs it. A release launches them itself, by
+[§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
+
+For the other suites:
 
 - ⛔ No run is taken over ties that do not hold.
 - Each suite's needs are established first, by
@@ -115,7 +123,7 @@ repository name, and is never committed, for § 44's reason.
 | `tie` | names what exercises one criterion, refusing a test the suites do not hold |
 | `check` | holds every tie to the tree now, and the requirement over a judged change |
 | `plan` | prints the command each suite runs |
-| `run` | runs those commands and keeps each run |
+| `run` | runs those commands and keeps each run. An end-to-end test's result is read from the scenarios' record |
 | `read` | reports every criterion's tests and latest runs |
 
 Whether a test exercises the behaviour its criterion names is the tying role's judgement and the

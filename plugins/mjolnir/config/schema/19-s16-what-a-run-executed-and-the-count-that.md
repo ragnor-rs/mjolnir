@@ -103,8 +103,10 @@ And no check in `host.checks` whose command answers about this project's counts,
 one's.
 
 **What reads this facet.** The verdict is produced by the carrier shipped with this surface, run as
-a host check like any other (§ 2). The roles that launch a tier are the reviewing one
+a host check like any other (§ 2). The roles that launch a tier are the finishing one, for an item's
+[end-to-end scenarios](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
+the reviewing one
 ([§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)) and a release at its head
-([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)), and neither is this facet's to
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)), and none is this facet's to
 state: what is configuration here is the declaration, the report and the floor, and what is
 procedure is the arithmetic over them.

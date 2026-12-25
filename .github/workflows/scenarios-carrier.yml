@@ -1,0 +1,27 @@
+name: Scenarios carrier
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  scenarios-carrier:
+    name: Scenarios carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Run planted scenarios over a planted change, and assert each reading and record
+        run: python3 plugins/mjolnir/scripts/scenarios.py --self-test

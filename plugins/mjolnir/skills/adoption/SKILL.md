@@ -82,6 +82,12 @@ The `local tests` lines say what each unit suite of a target can run on a sessio
 They change no verdict. ⛔ The reply names each suite that has no way to run locally, with the key
 the line names.
 
+An `end-to-end suite` line names a suite that is a host workflow alone while
+`test_tiers.remote_end_to_end` is off, by
+[`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened):
+such a project's scenarios stop every change from being opened. ⛔ The reply names the suite and both
+ways on. It changes no verdict, and a project with no such suite gets no line.
+
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).

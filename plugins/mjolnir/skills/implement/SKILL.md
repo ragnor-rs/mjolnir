@@ -282,7 +282,9 @@ Which tier the rules bind, and what a local run proves, are
 
 Launching a change's test tiers is not this role's act.
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
-reserves it to the reviewing leg at [`skills/review/`](../review/). Running a case inside the tier
+reserves it to the finishing role, for the item's end-to-end scenarios, and to the reviewing leg at
+[`skills/review/`](../review/). ⛔ On a return for a scenario that failed, the code is what changes.
+Running a case inside the tier
 the project's ordinary build runs is not that act — it is how the work is driven — and a pass that
 stood a dependency up to make a case pass has left that tier, the boundary § What earns a test
 states for itself. `local_tests.py run` is such a run, and this role may take it as it works

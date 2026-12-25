@@ -79,6 +79,10 @@ Where a check fails, fix it and run it by itself with `--check <workflow>` befor
 Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts). What `local_checks.py report` says is quoted in this
 pass's reply.
 
+⛔ **Then the item's end-to-end scenarios are run at that commit, before it is pushed**: the fix put
+the kept results out of date. The command and what each exit means are [the opening role's](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened),
+with the push in place of opening the change; on 1 this pass fixes the code and commits again.
+
 ⛔ **Then push, and check the upstream before doing it.** A branch cut without tracking disabled
 tracks the **base**, so a bare push writes to the base. This role pushes to a branch somebody else
 published, which is the case where the hazard is least expected:

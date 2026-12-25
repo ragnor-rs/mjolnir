@@ -15,6 +15,8 @@ wrote down is not).
 This is no facet and no further leg of [§ The loop](03-the-loop.md#the-loop): no key states it and no `carriers`
 entry answers for it. Which role takes the readings is that role's own file, and the reviewing role
 takes them wherever the item keeps a ledger, since launching a change's test tiers is that leg's.
+The end-to-end scenarios are the exception: their results are read from [the runs made before the
+change was opened](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
 
 ### What a reading is
 

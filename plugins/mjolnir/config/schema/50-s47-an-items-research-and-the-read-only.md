@@ -247,7 +247,9 @@ lists under `support` as the suite's fixtures and helpers are not such a change.
 the refusal: where the code came first the scenarios stay unrecorded, and the reply and the review
 say so. `read` says whether they are recorded, whether one changed since, and whether the branch was
 cut again since, which leaves the record `stale` and the scenarios to be recorded again. They are
-not run at this point, and unit tests are written in any order. ⚠️ The order rests on the
+not run at this point but [before the change is
+opened](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
+and unit tests are written in any order. ⚠️ The order rests on the
 person's decision of 2026-12-24 and on no measurement: the published work found no effect from the
 order alone ([the
 reading](../../../../docs/test-first-for-a-model-writer.md#the-result-stated-as-three-answers)).

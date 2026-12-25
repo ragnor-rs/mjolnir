@@ -29,8 +29,10 @@ is nothing to do here.
 | a refusal naming a scenario that is not in the tree | write it, then record |
 | exit 2 | the base branch or the tree could not be read. Nothing was recorded: settle what it names and run it again |
 
-⛔ The scenarios are not run here. A red now shows only that the behaviour is absent, and running
-them is not this step's.
+⛔ The scenarios are not run here. A red now shows only that the behaviour is absent. The finishing
+role runs them once the work is committed, before the change is opened, by
+[§ 31](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
+⛔ On a return for one that failed, the code is what changes, and never the scenario to fit it.
 
 A scenario edited after it was recorded reads `changed`. The reply names it and says what it
 asserted before, as [`test-routes.md`](test-routes.md) asks of any test changed in the pass.

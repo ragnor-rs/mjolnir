@@ -236,7 +236,8 @@ wide. Its machine half is larger than its judged half.
 ⛔ **This role launches no test tier.** The screenshot instrument `browser` states is not one: it
 takes one reading of the target per width and selects no set of cases. Launching a change's test
 tiers is the reviewing leg's by
-[§ The loop](03-the-loop.md#the-loop), which states that no role on that list launches one anywhere else — so what
+[§ The loop](03-the-loop.md#the-loop), which names the two launches beside it, and neither is this
+role's — so what
 this role does with a tier is read what it reported, exactly as § 33's deploy does. Which tiers
 exist and what each needs is § 31's; what a run executed and the floor it is judged against is
 [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s. A skip is a
@@ -244,8 +245,9 @@ precondition and never a hope: a scenario that did not run is reported against t
 deployed commit declares, by that section's arithmetic, and ⛔ **a tier that did not run is never
 reported as a tier that passed**.
 
-A project mapping no reviewing role has nothing that launches a change's tiers, so this role's
-machine half is whatever that project's own build already ran and the record says so. A release's
+A project mapping no reviewing role has nothing that launches a change's tiers beyond its
+end-to-end scenarios, so this role's machine half is those and whatever that project's own build
+already ran, and the record says so. A release's
 runs at its head (§ 56) are of the release and not of this item's change. That is not a licence
 for this role to launch one.
 

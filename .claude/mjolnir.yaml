@@ -421,6 +421,9 @@ host:
     - workflow: "Local tests carrier"
       mirrors: "python3 plugins/mjolnir/scripts/local_tests.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Scenarios carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/scenarios.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Artifacts table"
       mirrors: "python3 tools/check_artifacts.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -2287,6 +2290,7 @@ documents:
     # this reference derives from the reading as the skill file does.
     - document: "plugins/mjolnir/skills/implement/references/scenarios.md"
       may_name:
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/skills/implement/references/ledger.md"
         - "plugins/mjolnir/skills/implement/references/test-routes.md"
@@ -2468,11 +2472,11 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/test-tiers.md"
       may_name:
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
-        - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
@@ -2980,6 +2984,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
       may_name:
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "docs/configuration-surface.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"
@@ -3128,6 +3133,11 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
       may_name:
+        - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
+        - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
+        - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
         - "docs/build-surface.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
@@ -3392,6 +3402,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       may_name:
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
@@ -3456,6 +3467,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
       may_name:
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
@@ -3473,6 +3485,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
       may_name:
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
