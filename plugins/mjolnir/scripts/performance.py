@@ -490,11 +490,19 @@ def host_run(target: reader.Block, commit: str, host: HostRead, *,
         return {**entry, "unread": unread.why}
 
 
+class Throttled(PerformanceError):
+    def __init__(self, why: str, wait: float | None) -> None:
+        super().__init__(why)
+        self.wait = wait
+
+
 def _through_the_port(skills_root: str) -> HostRead:
     def read(operation: str, arguments: list[str], root: str | None) -> reader.Block:
         import port  # noqa: PLC0415
 
         outcome = port.load(skills_root, RUNS_PORT, root=root).invoke(operation, *arguments)
+        if outcome.throttled:
+            raise Throttled(f"{outcome.detail} ({CITATION})", outcome.wait)
         if not outcome.performed:
             raise PerformanceError(f"{outcome.detail} ({CITATION})")
         return reader.as_block(reader.as_value(outcome.result))

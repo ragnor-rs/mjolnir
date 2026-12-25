@@ -497,11 +497,40 @@ def self_test() -> int:  # noqa: PLR0915
             calls.append(operation)
             if len(calls) == 1:
                 return {"runs": []}
-            raise performance.PerformanceError("a rate limit: the call is made again after 900 s")
+            raise performance.Throttled("a rate limit: the wait is 900 s", 900)
 
         answer = ran(one, one.resolved(hosted, remote=True), limited)
-        check("⛔ a read the host refuses is not asked again, and is said as it came back",
+        check("⛔ a rate limit longer than the wait ends it, and is said as it came back",
               answer["exit"] == 2 and len(calls) == 2 and "900 s" in why(answer), (answer, calls))
+
+        def failing(times: int, error: performance.PerformanceError) -> performance.HostRead:
+            green, left = _Host(), [times]
+
+            def answered(operation: str, arguments: list[str], root: str | None) -> reader.Block:
+                calls.append(operation)
+                if len(calls) == 1:
+                    return {"runs": []}
+                if left[0]:
+                    left[0] -= 1
+                    raise error
+                return green(operation, arguments, root)
+
+            return answered
+
+        limit = performance.Throttled("a rate limit: the wait is 120 s", 120)
+        broken = performance.PerformanceError("no answer")
+        for label, times, refusal, paused, wanted in (
+            ("a rate limit is waited out for as long as the host names", 1, limit, 120.0, 0),
+            ("a read that failed is made again at the ordinary pace", 2, broken, 60.0, 0),
+            ("⛔ and five that failed in a row end the wait as unread", 9, broken, 120.0, 2),
+        ):
+            one = planted()
+            one.push()
+            calls.clear()
+            waiting = one.passing(one.resolved(hosted, remote=True), failing(times, refusal))
+            answer = scenarios.run(waiting)
+            check(label, answer["exit"] == wanted and waiting.clock.now() == paused,
+                  (answer, waiting.clock.now(), calls))
 
         print("\nWhat starts the workflow:")
         starting: tuple[tuple[str, list[reader.Value], int, str], ...] = (

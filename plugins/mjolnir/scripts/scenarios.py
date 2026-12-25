@@ -56,6 +56,7 @@ import needs  # noqa: E402
 import performance  # noqa: E402
 import qa  # noqa: E402
 import test_plan  # noqa: E402
+import throttle  # noqa: E402
 import ties  # noqa: E402
 
 CITATION = "§ 31"
@@ -63,6 +64,7 @@ REMOTE = "origin"
 SECONDS = 3600.0
 PACE = 30.0
 APPEARS_WITHIN = 600.0
+FAILED_READS = 5
 PASSED, FAILED, UNREAD, NOTHING, PUSH, ASK, STOP = 0, 1, 2, 3, 4, 5, 6
 RANKED = (UNREAD, FAILED, STOP, ASK, PUSH, PASSED)
 MONEY = "money"
@@ -72,6 +74,12 @@ CHANGE_EVENTS = ("pull_request", "pull_request_target")
 
 class Unread(Exception):
     pass
+
+
+class ReadFailed(Unread):
+    def __init__(self, why: str, wait: float) -> None:
+        super().__init__(why)
+        self.wait = wait
 
 
 class Halt(Exception):
@@ -531,7 +539,11 @@ def _started_by(this: Pass, workflow: str, branch: str) -> tuple[str, str]:
 def _host(this: Pass, operation: str, *arguments: str) -> reader.Block:
     try:
         return this.host(operation, [*arguments], None)
-    except (performance.PerformanceError, reader.ConfigError) as error:
+    except performance.Throttled as error:
+        raise ReadFailed(str(error), error.wait or throttle.DEFAULT_WAIT) from error
+    except performance.PerformanceError as error:
+        raise ReadFailed(str(error), PACE) from error
+    except reader.ConfigError as error:
         raise Unread(str(error)) from error
 
 
@@ -541,9 +553,16 @@ def _runs_of(this: Pass, workflow: str, head: str) -> list[reader.Block]:
 
 
 def _appearing(this: Pass, workflow: str, head: str) -> reader.Block:
-    ends = this.clock.now() + APPEARS_WITHIN
+    ends, failed = this.clock.now() + APPEARS_WITHIN, 0
     while True:
-        listed = _runs_of(this, workflow, head)
+        try:
+            listed, failed = _runs_of(this, workflow, head), 0
+        except ReadFailed as error:
+            failed += 1
+            if failed == FAILED_READS or this.clock.now() + error.wait > ends:
+                raise
+            this.clock.pause(error.wait)
+            continue
         if listed:
             return max(listed, key=performance._made_at)
         if this.clock.now() >= ends:
