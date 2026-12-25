@@ -247,7 +247,9 @@ Launching a change's test tiers is not this role's act.
 reserves it to the reviewing leg at [`skills/review/`](../review/). Running a case inside the tier
 the project's ordinary build runs is not that act — it is how the work is driven — and a pass that
 stood a dependency up to make a case pass has left that tier, the boundary § What earns a test
-states for itself.
+states for itself. `local_tests.py run` is such a run, and this role may take it as it works
+([`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine));
+the finishing role takes it again over the commit.
 
 ⛔ Read [`references/test-routes.md`](references/test-routes.md) when this pass writes, changes or
 runs a test: the sequence read as evidence of nothing, and the two routes this leg acts on.

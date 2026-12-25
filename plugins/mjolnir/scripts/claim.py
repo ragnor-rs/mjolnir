@@ -802,6 +802,42 @@ def base_branch(
     return integration_branch(root, remote, timeout=timeout), False
 
 
+def change_in(
+    root: str | Path, remote: str, timeout: float | None = None
+) -> tuple[str, str, list[str], str | None]:
+    """`(the branch, its base, every path, or why not)` of the change a tree is pushed as.
+
+    ⛔ **The one derivation of a change from the tree it is made in** (§ 10): the guard on a
+    mirrored command reads which runs reach it, and § 31's local tests are told it. The base is
+    `base_branch`'s answer. ⚠️ The paths are every path the tree differs from the base by —
+    committed, staged, edited, deleted and untracked — because each is in the change once it is
+    committed and pushed, and a renamed file is listed under both names: read as a rename, the
+    name it left would be missing, and what depended on it with it.
+    """
+    try:
+        named = git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False, timeout=timeout)
+        branch = named.stdout.strip() if named.returncode == 0 else ""
+        if not branch or branch == "HEAD":
+            return "", "", [], "the branch this tree is on could not be read"
+        base, _recorded = base_branch(root, remote, branch, timeout=timeout)
+        listed: set[str] = set()
+        reads: tuple[tuple[str, ...], ...] = (
+            ("diff", "--name-only", "--no-renames", "-z", f"{remote}/{base}...HEAD"),
+            ("diff", "--name-only", "--no-renames", "-z", "HEAD"),
+            ("ls-files", "--others", "--exclude-standard", "--full-name", "-z", ":/"),
+        )
+        for args in reads:
+            read = git(root, *args, check=False, timeout=timeout)
+            if read.returncode != 0:
+                return "", "", [], (
+                    f"`git {args[0]} {args[1]}` against `{remote}/{base}` did not answer, so "
+                    "the paths the change touches could not be read")
+            listed.update(path for path in read.stdout.split("\0") if path)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return "", "", [], f"{type(error).__name__} while reading the change in this tree"
+    return branch, base, sorted(listed), None
+
+
 def change_base(
     root: str | Path,
     remote: str,
@@ -6620,6 +6656,43 @@ def _self_test() -> int:
             raced,
             "the second push was refused by something else, so arm 1's attribution is wrong",
         )
+
+    # What a change is read as (§ 10): every way a path can be in it is planted, because one the
+    # listing drops is a test nobody runs and a mirrored run nobody waits for.
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _ = _bare_world(stack)
+        for key, value in (("user.email", "one"), ("user.name", "One")):
+            git(one, "config", key, value)
+        for name in ("edited", "deleted", "moved"):
+            (Path(one) / name).write_text(f"{name}, long enough to be read as a rename\n" * 5)
+        git(one, "add", "edited", "deleted", "moved")
+        git(one, "commit", "--quiet", "-m", "base")
+        git(one, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+        git(one, "fetch", "--quiet", "origin")
+        git(one, "checkout", "--quiet", "--no-track", "-b", "feature/9-x")
+        suite.ok("a tree that changed nothing lists no path, and says so as an answer",
+                 change_in(one, "origin") == ("feature/9-x", "main", [], None),
+                 repr(change_in(one, "origin")))
+        (Path(one) / "committed").write_text("committed\n")
+        git(one, "add", "committed")
+        git(one, "commit", "--quiet", "-m", "one path")
+        (Path(one) / "staged").write_text("staged\n")
+        git(one, "add", "staged")
+        git(one, "mv", "moved", "moved-to")
+        (Path(one) / "edited").write_text("edited\n")
+        (Path(one) / "deleted").unlink()
+        (Path(one) / "untracked").write_text("untracked\n")
+        found = change_in(one, "origin")
+        suite.ok("a committed, a staged, an edited, an untracked, a deleted and a renamed path are "
+                 "all in the change, the renamed one under both names",
+                 found == ("feature/9-x", "main", ["committed", "deleted", "edited", "moved",
+                                                   "moved-to", "staged", "untracked"], None),
+                 repr(found))
+        git(one, "update-ref", "-d", "refs/remotes/origin/main")
+        unread = change_in(one, "origin")
+        suite.ok("a base that was never fetched answers why not, and never an empty change",
+                 unread[2] == [] and unread[3] is not None, repr(unread))
 
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)

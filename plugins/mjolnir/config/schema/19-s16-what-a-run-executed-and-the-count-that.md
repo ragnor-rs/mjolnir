@@ -81,7 +81,10 @@ reported as unanswered.** Neither command's output is read as a zero when it can
 like a tier that ran nothing, which reads as the failure this facet exists to catch.
 
 The rule reads the same for a host run and a local one: what differs is which run has a dependency
-to stand up, not what its count has to show.
+to stand up, not what its count has to show. One run that executed nothing is no failure: the
+affected-tests command that says the change affects no test, which
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
+states and records in those words.
 
 **The run states which tree it read the counts in, and with which commands.** This facet's verdict
 comes from running a *project's* own command, as

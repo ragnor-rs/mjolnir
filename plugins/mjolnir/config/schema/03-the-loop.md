@@ -80,7 +80,10 @@ comprises and which suites it is owed for are the role's own — the first becau
 is procedure, the second because it is a question about what the project's own build already runs.
 The deploy role reads which tiers ran out of what its invocation delivered and launches none, by
 that role's own statement. The launch is an arm of a leg, not a leg of its own: what it may do is
-what the reviewing role may do — run a command in a tree, record a verdict, merge nothing. So the
+what the reviewing role may do — run a command in a tree, record a verdict, merge nothing. The tests a
+session runs on its own machine before a change is opened
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine))
+are no such launch: they answer earlier than the host can, and replace no verdict of it. So the
 leg table is unchanged, and **a project mapping no reviewing role loses the launch with that leg**
 (the absent-reviewing-role bullet below).
 

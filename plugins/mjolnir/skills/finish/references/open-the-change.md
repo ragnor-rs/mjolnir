@@ -1,6 +1,6 @@
 # Finish: the commit, the push and the pull request, steps 3 to 5
 
-Contents: step 3, the commit and what the branch admits; step 4, the push and the upstream
+Contents: step 3, the commit, what the branch admits and the local tests; step 4, the push and the upstream
 hazard; step 5, the pull request — its title, its base, the criteria held past the merge, the
 closing reference, the summary, the driven test plan, the open items, the `Evidence` section, the
 outward check on the body, and `open_change.py`, the one command the change is opened through.
@@ -39,6 +39,28 @@ The reply names every path it left out. A `stop` is a stop of this pass, with th
 A dirty tree here is **derived** from the branch model rather than configured, which is § 6's
 derivation over [`§ 10`](../../../config/schema/13-s10-branch-model.md#10-branch-model)'s key. Report what was found,
 state plainly that nothing was stashed or moved, and leave it alone.
+
+### The tests the change affects, before the push
+
+⛔ **They are run on this machine once the change is committed, and no change is opened until they
+are green**, by
+[`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-root> run --root <work-root>
+```
+
+- **It exits 0** ⇒ every covered suite passed, or the change affects no test. Go on to the push.
+- **It exits 1** ⇒ a suite failed or executed nothing, or the run moved the tree. Nothing is pushed
+  and nothing is opened: return to the implementing role with what the run printed, and run it again
+  over the new commit.
+- **It exits 2** ⇒ a stop, reported as it printed it.
+- **It exits 3** ⇒ nothing failed, and a suite was not answered. Go on, and say which suite and why
+  in the test plan and the reply. ⛔ Never written as passed.
+
+Each line of `reply` goes in the reply as printed, with the sentence saying that no affected-tests
+command is stated where one says it. The test plan carries each command with its count and the
+commit.
 
 ## 4. The push, and the upstream hazard
 
@@ -143,8 +165,9 @@ passes. A step that was not run is written as not run.
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
 a local run of the same command. [`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
 refuses that local run before the push as well as after it, since the host answers for it once the
-code is pushed. A local line is written only for a command no workflow mirrors, or for a run that
-section's escape admits.
+code is pushed. A local line is written only for a command no workflow mirrors, for a run that
+section's escape admits, or for step 3's local tests, whose line stands beside the host's run and
+never in its place.
 
 **The open items section states that there are none, and that statement is read back.** By
 *Nothing is deferred* the count is taken where the items were raised — this body, and every thread

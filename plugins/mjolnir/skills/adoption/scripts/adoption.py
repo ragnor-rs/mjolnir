@@ -740,6 +740,24 @@ def window_threshold(loaded: config.Config) -> str:
             f"window is there; setup asks for it, and `{config.WINDOW_DECLINED}` declines it")
 
 
+def local_tests_lines(loaded: config.Config) -> list[str]:
+    """What each unit suite of a target can run on a session's own machine (§ 31).
+
+    ⛔ Reported and never part of the verdict, as the window threshold is: a suite with no way to
+    run locally is read by the host alone, and the loop runs without the earlier reading.
+    """
+    out: list[str] = []
+    for key in loaded.root_keys:
+        local = loaded.root(key).local_tests()
+        said = local.get("says")
+        if isinstance(said, str):
+            out.append(said)
+        out.extend(config.as_text(suite.get("says"))
+                   for suite in config.as_blocks(local.get("suites"))
+                   if suite.get("tier") == "unit")
+    return list(dict.fromkeys(out)) or ["nothing is stated"]
+
+
 def session_start_lines(project_dir: str) -> None:
     """Print what a session of the target starts with and no stored transcript shows called.
 
@@ -1160,6 +1178,10 @@ def main(argv: list[str]) -> int:
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
+            first, *rest = local_tests_lines(loaded)
+            print(line("local tests", first))
+            for said in rest:
+                print(line("", said))
         session_start_lines(project_dir)
 
         adapter: str | None = None
@@ -1689,6 +1711,32 @@ def self_test() -> int:
             code, text = run([answering, "--carriers", carriers_file, "--no-host"])
             check(f"a window threshold is reported {how}, and the project stays READY",
                   code == 0 and wanted in text and "VERDICT                   READY" in text)
+
+        # § 31: a unit suite with no way to run locally is named, and moves no verdict.
+        a_suite: config.Block = {"tier": "unit", "needs": [], "started": "automatic",
+                                 "selects": "a planted criterion"}
+        for how, tiers, wanted, unwanted in (
+                ("with no way to run locally is named with the key",
+                 {"carrier": "list", "tiers": [a_suite]},
+                 "`test_tiers.tiers[0].affected.command`", "\0"),
+                ("with an affected-tests command is not named as having no way",
+                 {"carrier": "list", "tiers": [
+                     {**a_suite, "affected": {"command": "a-planted-runner"}}]},
+                 "runs the tests this change affects", "no way to run locally"),
+                ("a project states none of, said as an absence",
+                 {"carrier": "none", "absent_reason": "a planted reason"},
+                 "`test_tiers.carrier: none`", "no way to run locally")):
+            answering = os.path.join(stage, f"local-{len(how)}")
+            shutil.copytree(served, answering)
+            replanted = config.as_block(yaml.safe_load(example_text))
+            replanted["test_tiers"] = config.as_value(tiers)
+            with open(os.path.join(answering, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(replanted, sort_keys=False, allow_unicode=True))
+            code, text = run([answering, "--carriers", carriers_file, "--no-host"])
+            check(f"a unit suite {how}, and the project stays READY",
+                  code == 0 and wanted in text and unwanted not in text
+                  and "VERDICT                   READY" in text, text[-1500:])
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

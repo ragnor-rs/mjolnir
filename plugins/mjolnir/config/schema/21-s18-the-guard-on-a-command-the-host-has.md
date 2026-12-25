@@ -19,7 +19,10 @@ never by the act in hand. Forgetting it is paid twice: the minutes of the run an
 ⛔ **A mirrored check is answered by the host's run on the pushed commit, and a local run of it is
 reserved for nothing a push answers**: a command no workflow mirrors, which is
 [§ 17](20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration)'s complement, or a planted-defect
-probe, which the escape below admits by name. An edit, a fix or an unpushed commit is committed,
+probe, which the escape below admits by name. **One exception, for the tests a change needs green
+before it exists for the host to run**: the commands
+[§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
+names for the session's own machine. An edit, a fix or an unpushed commit is committed,
 pushed and read through the runs port's `settle`. Measured on one session before this was a rule: it
 ran its suites, the strict typing gate and every mirror — 68 commands in one sweep — locally before
 each push, then waited for the host to run the same commands on the same code.
@@ -139,6 +142,13 @@ and a value the shell already holds from an earlier call is a fact about the she
 this call. A command behind `env` is not named here because it is behind a runner, which the rule
 above already leaves unguarded.
 
+**A command [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
+names for the session's own machine is taken out, and nothing beside it.** The match here is exact:
+the call's own segment is that command, or one of its stated parts, in its root, with no argument
+added. The prefix the refusal reads would let a longer mirrored command in under a shorter admitted
+one. ⛔ It is read per command and never per call, so a second mirrored command joined to it is
+judged as it would be alone. A refusal of a suite that section covers names the command it admits.
+
 **`escape` is a variable's name and never a value**
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#what-the-shell-inherits-is-a-list-of-names)), and what stands the refusal down is the
 variable set to one of the reasons this list admits, written as the kind, a colon and why. The call
@@ -180,8 +190,9 @@ and the same reading § 7 gives a project that states no exclusive resource.
 
 **A refusal is given on every call it applies to, and says why each time.** The cadence below
 reaches the answers that let the call proceed, and no other: the three proceeding answers of the
-table above, and the three ways a call is taken out of the guard — a `never_guard` command, an
-`unguarded_when_set` variable and a stood-down `escape`.
+table above, and the four ways a call is taken out of the guard — a `never_guard` command, an
+`unguarded_when_set` variable, a command § 31 names for the session's machine and a stood-down
+`escape`.
 
 **Such an answer is said where it is first given, and again where it changes.** It asks nothing of
 anyone: the call proceeds either way, and the sentence reaches the person, who did not make the

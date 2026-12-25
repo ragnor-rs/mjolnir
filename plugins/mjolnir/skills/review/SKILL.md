@@ -257,7 +257,10 @@ locally** — before the push as much as after it: an edit, a fix or an unpushed
 pushed and read through the runs port's `settle`, and a local run of the same command spends a
 shared machine for an answer one push away.
 [`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run) refuses it in
-both states, and its escape admits only the reasons that section's table lists.
+both states, and its escape admits only the reasons that section's table lists. The tests a session
+runs before a change exists
+([`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine))
+answer no check here: this role reads the host's run.
 ⛔ **A check no `host.checks` entry mirrors is the one that must be run locally**, because nothing
 else will ever answer it — already mirrored being a comparison against whatever an entry mirrors
 rather than against one string, which is [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s fact.

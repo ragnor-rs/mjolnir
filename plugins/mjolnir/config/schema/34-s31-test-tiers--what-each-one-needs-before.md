@@ -19,6 +19,10 @@ test_tiers:
       named:                # optional; how the tests an item names are run, § 55's
         cases: "<the glob a file this suite's cases live in matches>"
         command: "<runs exactly the node ids appended to it, printing § 16's report>"
+      affected:             # optional; how the tests a change reaches are run locally
+        command: "<runs the tests the told files reach, printing § 16's report>"
+        command_root: "<the § 1 package root it runs in>"   # absent where it is the code root
+  full_suite_locally: false # default; true runs a covered suite whole on the session's machine
   at_release:               # optional; absent, a release runs nothing at its head (§ 56)
     smoke: "<the tier a release runs whole>"
     item_tests: false
@@ -279,6 +283,59 @@ launches.
 reading. It exits 0 where every suite of the tier is established, 1 where any is refused or short of
 a need, and 3 where there is nothing to establish: the facet stated absent, no suite of that tier,
 or the person-judged tier. ⚠️ 3 is not 0, and the reviewing leg never reads it as needs met.
+
+### The tests a session runs on its own machine
+
+⛔ **The unit tests a change affects run on the session's machine, and are green before the change
+is opened.** The host runs nothing until a change exists for it, so this is the only run that can
+answer earlier. The host's own checks are unchanged by it, and the merge still waits for them.
+
+| The suite states | `full_suite_locally` | What runs, and what [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s guard admits |
+|---|---|---|
+| `affected.command` | `false` | that command |
+| `affected.command` | `true` | the whole suite runs, and the affected command is admitted too |
+| no `affected`, and a `workflow` that mirrors a command or a `command` | either | the whole suite. With the setting off the reply says that no affected-tests command is stated |
+| none of these | either | nothing. The suite is reported as having no way to run locally, naming `affected.command`, and is never reported as passed |
+
+The whole suite is the entry's own `command`, or every command its `workflow`'s `host.checks` entry
+mirrors. A `command` two package roots state names neither of them, so that suite has no way to run
+either.
+
+Every `unit` suite is covered. An `integration` suite is covered where it states `affected`, and is
+otherwise reported as not run. ⛔ The key is refused on the other two tiers, which need a deployed
+system. ⛔ It is refused too where its command is one a host check mirrors whole or as a part:
+the guard admits what this key names, so the whole suite written here would run with the setting
+off.
+
+**The command is told the change in its environment**, and reads the test files it runs from it:
+
+| Variable | What it holds |
+|---|---|
+| `MJOLNIR_BASE` | the ref the change is measured against, `<remote>/<branch>` |
+| `MJOLNIR_CHANGED_FILES` | the path of a file listing every path the change touches, one to a line, relative to the repository's top: committed, staged, edited and untracked, a deleted path, and both names of a renamed one |
+
+A project whose runner takes a flag writes it: `--base "$MJOLNIR_BASE"`. ⛔ A command that cannot
+tell what a file reaches runs everything it covers. Where the change reaches no test it exits 0 and
+prints the line `affects no test`, alone on its line.
+
+`plugins/mjolnir/scripts/local_tests.py` is the one carrier: `run` takes the change, runs each
+covered suite and keeps the record, and `read` says whether the kept record holds for the tree now.
+The record carries each command, its exit status, the commit and the count it executed, in
+[§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)'s record store. Each suite reads as one of these:
+
+| Reading | When |
+|---|---|
+| `passing` | it exited 0 and executed a case |
+| `failing` | it exited otherwise, or did not finish |
+| `executed nothing` | it exited 0 with a count of zero and did not say why: not a pass |
+| `affects no test` | it exited 0 and printed that line, with no case executed: recorded in those words, and no failure |
+| `count unread` | it exited 0 and printed no [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran) count: neither a pass nor a failure |
+| `no way to run locally` | the last row of the first table |
+| `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
+
+The finishing role runs it between the commit and the push, and opens no change over a suite that
+failed or executed nothing. The implementing role may run it while it works. Neither act launches a
+tier, which stays the reviewing role's.
 
 ### Where a tier's verdict comes from, and the tier that has none
 
