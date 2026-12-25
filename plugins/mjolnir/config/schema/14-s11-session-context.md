@@ -349,10 +349,11 @@ a committed in-tree store is legal for the plans it holds and its project still 
 under `dir`**: the criteria ledger and its iteration count
 ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)),
 the evidence bundle, an item's research, practice note, critic records and kept reports, its ties,
-a grouping's records and a branch's local test runs
-([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)). One resolver, `ledger.record_store`, answers the directory for all of
-them: `mjolnir/records` under the directory `git rev-parse --git-common-dir` names, beside the plans
-a save keeps there. Four properties decide it, each one a way `dir` failed:
+a grouping's records, a branch's local test runs
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine))
+and a change's performance figures. One resolver, `ledger.record_store`, answers the directory for
+all of them: `mjolnir/records` under the directory `git rev-parse --git-common-dir` names, beside
+the plans a save keeps there. Four properties decide it, each one a way `dir` failed:
 
 - it outlives a reboot — the system temporary directory, which `dir` commonly names, is emptied on
   one and cleaned of files untouched for days, and a ledger kept there was lost between the QA pass

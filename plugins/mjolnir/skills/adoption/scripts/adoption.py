@@ -754,6 +754,15 @@ def local_tests_lines(loaded: config.Config) -> list[str]:
         "nothing is stated"]
 
 
+def performance_targets(loaded: config.Config) -> str:
+    stated = config.as_blocks(config.as_block(loaded.get(config.PERFORMANCE_KEY)).get("targets"))
+    if not stated:
+        return (f"none stated (`{config.PERFORMANCE_TARGETS}`), so no change is held to a figure "
+                "there; that is a complete configuration")
+    names = ", ".join(str(one.get("name")) for one in stated)
+    return f"{len(stated)} stated: {names}"
+
+
 def session_start_lines(project_dir: str) -> None:
     """Print what a session of the target starts with and no stored transcript shows called.
 
@@ -1174,6 +1183,7 @@ def main(argv: list[str]) -> int:
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
+            print(line("performance", performance_targets(loaded)))
             first, *rest = local_tests_lines(loaded)
             print(line("local tests", first))
             for said in rest:
@@ -1686,6 +1696,24 @@ def self_test() -> int:
               code == 0 and "VERDICT                   READY" in text)
         check("and it is not reported for a missing always-loaded ceiling, which it states",
               ALWAYS_LOADED_CEILING not in text)
+
+        check("a project stating no performance target is told so, and stays READY",
+              f"performance               none stated (`{config.PERFORMANCE_TARGETS}`)" in text)
+        targeted = os.path.join(stage, "a-performance-target")
+        shutil.copytree(served, targeted)
+        held_to = config.as_block(yaml.safe_load(example_text))
+        held_to[config.PERFORMANCE_KEY] = {"targets": [{
+            "name": "start-up time", "command": "a-measuring-command", "figure": "ms",
+            "max": 200}]}
+        held_to["done"] = [{"check": config.PERFORMANCE_DONE, "answered_by": "procedure",
+                            "stop": "a stop"}, *config.as_list(held_to.get("done"))]
+        with open(os.path.join(targeted, ".claude", "mjolnir.yaml"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(yaml.safe_dump(held_to, sort_keys=False, allow_unicode=True))
+        code, held_text = run([targeted, "--carriers", carriers_file, "--no-host"])
+        check("one that states a target has it counted and named, and stays READY",
+              code == 0 and "performance               1 stated: start-up time" in held_text
+              and "VERDICT                   READY" in held_text)
 
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",

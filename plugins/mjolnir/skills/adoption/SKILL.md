@@ -67,6 +67,10 @@ reason it declined one, or that it states neither —
 It changes no verdict. ⛔ The reply names each target reading *not stated*, with what is not read
 there.
 
+Its `performance` line counts the figures the project holds a change to, or says that none is stated,
+by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
+It changes no verdict.
+
 The `local tests` lines say what each unit suite of a target can run on a session's own machine, by
 [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
 They change no verdict. ⛔ The reply names each suite that has no way to run locally, with the key

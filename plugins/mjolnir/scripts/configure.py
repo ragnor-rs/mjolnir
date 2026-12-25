@@ -2228,6 +2228,44 @@ ANSWERED_BY: dict[str, Answer] = {
         "batch? Unstated, no total closes one (§ 58).",
     ),
 
+    "performance.targets.name": ask(
+        "Is there a figure a change must not push past a limit, such as a response time, memory, "
+        "a start-up time or a size? For each: what you call it, the command that prints it as "
+        "`<figure> <number>`, the lowest or highest value that meets it, which files make a "
+        "change its business, and whether a miss is only shown at the merge or holds it. The "
+        "limit is yours: none is proposed. Unstated, no figure is held (§ 60).",
+    ),
+    "performance.targets.command": skip(
+        "Asked with `performance.targets.name`, whose answer gives the command that prints the figure.",
+    ),
+    "performance.targets.figure": skip(
+        "Asked with `performance.targets.name`, whose answer gives the word the figure is printed under.",
+    ),
+    "performance.targets.min": skip(
+        "Asked with `performance.targets.name`, whose answer gives the lowest value that meets the target, or none.",
+    ),
+    "performance.targets.max": skip(
+        "Asked with `performance.targets.name`, whose answer gives the highest value that meets the target, or none.",
+    ),
+    "performance.targets.paths": skip(
+        "Asked with `performance.targets.name`, whose answer says which files make a change this target's business, or none.",
+    ),
+    "performance.targets.on_miss": skip(
+        "Asked with `performance.targets.name`, whose answer says whether a miss is only shown or holds the merge.",
+    ),
+    "performance.targets.timeout_minutes": skip(
+        "Asked with `performance.targets.name`, whose answer says how long one run may take, where 10 minutes is not enough.",
+    ),
+    "performance.targets.workflow": skip(
+        "Asked with `performance.targets.name`, whose answer names the host run that measures it, where one does.",
+    ),
+    "performance.targets.against": skip(
+        "Asked with `performance.targets.name`, whose answer names the running environment the command needs, where it needs one.",
+    ),
+    "performance.targets.code_root": skip(
+        "Asked with `performance.targets.name`, whose answer names the repository it is measured in, where there are several.",
+    ),
+
     # --- § 54. The static type check ---------------------------------------
     "type_check.carrier": ask(
         "Is the code mjolnir runs here (your commands' scripts, skills and hooks) held "
@@ -4649,7 +4687,12 @@ NOT_CARRIED: dict[str, str] = {
         "the workflows are the ones this project's own tree defines (§ 2)",
     config.TYPE_CHECK_KEY:
         "a checker covers this project's own paths, read from its own tree (§ 54)",
+    config.PERFORMANCE_KEY:
+        "a limit is one project's own product, never another's (§ 60)",
 }
+
+MEASURING_WORDS = frozenset({"bench", "benchmark", "benchmarks", "perf", "performance"})
+PERFORMANCE_STOP = "A performance target is missed, unread, or not yet measured for this commit."
 
 # § 54's proposal: the configuration files that say which checker a tree already
 # carries, and what each proposes. ⛔ The checker reads its own configuration, so
@@ -5340,6 +5383,57 @@ def _with_type_check_done(done: Value) -> list[Value]:
     return [*entries[:at], check, *entries[at:]]
 
 
+def measuring_scripts(root: str) -> list[str]:
+    found: list[str] = []
+
+    def measures(name: str) -> bool:
+        return bool(MEASURING_WORDS & set(re.split(r"[^a-z0-9]+", name.lower())))
+
+    try:
+        with open(os.path.join(root, "package.json"), encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+        scripts = config.as_block(config.as_block(config.as_value(loaded)).get("scripts"))
+        found.extend(f"`{name}` in `package.json`, which runs `{command}`"
+                     for name, command in scripts.items() if measures(name))
+    except (OSError, ValueError):
+        pass
+    for name in ("Makefile", "makefile", "GNUmakefile"):
+        if name not in _listed(root):
+            continue
+        with open(os.path.join(root, name), encoding="utf-8", errors="replace") as handle:
+            for text in handle:
+                target = re.match(r"([A-Za-z0-9_.-]+)\s*:(?!=)", text)
+                if target is not None and measures(target.group(1)):
+                    found.append(f"`{target.group(1)}` in `{name}`")
+    return found
+
+
+def _listed(root: str) -> list[str]:
+    try:
+        return os.listdir(root)
+    except OSError:
+        return []
+
+
+def _with_performance_done(done: Value, targets: bool) -> list[Value]:
+    entries = list(config.as_list(done))
+    named = [entry for entry in entries
+             if isinstance(entry, dict) and entry.get("check") == config.PERFORMANCE_DONE]
+    if not targets:
+        return [entry for entry in entries if entry not in named]
+    if named:
+        return entries
+    check: Value = {
+        "check": config.PERFORMANCE_DONE, "answered_by": "procedure", "stop": PERFORMANCE_STOP,
+    }
+    at = next(
+        (index for index, entry in enumerate(entries)
+         if isinstance(entry, dict) and entry.get("check") == "merged"),
+        len(entries),
+    )
+    return [*entries[:at], check, *entries[at:]]
+
+
 AGENT_ROWS_BECAUSE = "§ 57 gives each shipped agent a default row, written out as a value"
 
 
@@ -5553,6 +5647,25 @@ def propose(
                     "Python, so no checker is proposed to answer it (§ 54)."
                 )
 
+    held_to = isinstance(_at(proposal, config.PERFORMANCE_TARGETS), list)
+    if isinstance(proposal.get("done"), list):
+        with_check = _with_performance_done(proposal.get("done"), held_to)
+        if with_check != proposal["done"]:
+            proposal["done"] = with_check
+            if held_to:
+                report.append("The `done:` list carries the `performance` check that reads the "
+                              "stated targets (§ 60).")
+    if _at(proposal, config.PERFORMANCE_TARGETS) is None:
+        proposal[config.PERFORMANCE_KEY] = {"targets": config.PERFORMANCE_NONE}
+        sources[config.PERFORMANCE_KEY] = (
+            FROM_DEFAULT, "nothing states a target, and the stated absence holds a change to none")
+    if not held_to and not stated:
+        scripts = measuring_scripts(skills_root)
+        report.append(
+            f"No performance target is stated, and none is needed. "
+            f"{ANSWERED_BY['performance.targets.name'].detail}"
+            + (f" This tree already measures something: {'; '.join(scripts)}." if scripts else ""))
+
     # § 38, the person's ruling on issue 787: the always-loaded ceiling is proposed from the
     # tree's own measurement where neither the project's file nor its answers state it, since
     # the write refuses a configuration without one. ⛔ A sibling's ceiling is replaced: it is
@@ -5704,6 +5817,9 @@ def propose(
         )
         if needed or source not in (FROM_SIBLING, FROM_DEFAULT, FROM_FILE):
             kept_standing.append(one)
+    if not held_to:
+        kept_standing = [one for one in kept_standing
+                         if not one["key"].startswith(f"{config.PERFORMANCE_KEY}.")]
     standing = kept_standing
     asked = {one["key"] for one in standing}
     # ⚠️ What the reader named may be a key no question is keyed on -- a list,
@@ -8183,6 +8299,46 @@ def self_test() -> int:
     check("a tree whose configuration calls no Python is proposed no type check",
           config.TYPE_CHECK_KEY not in proposed_bare["proposal"],
           f"proposed {proposed_bare['proposal'].get(config.TYPE_CHECK_KEY)!r}")
+    states_none: Block = {"targets": config.PERFORMANCE_NONE}
+
+    def carries_performance(outcome: Block) -> bool:
+        return any(isinstance(one, dict) and one.get("check") == config.PERFORMANCE_DONE
+                   for one in config.as_list(outcome.get("done")))
+
+    measuring_tree = _a_tree({
+        "package.json": '{"scripts": {"bench:start": "a-runner start", "build": "a-builder"}}\n',
+        "Makefile": "PERF := 1\nperf-check: build\n\ttrue\nperform:\n\ttrue\n"})
+    _git(measuring_tree, "init", "-q")
+    unmeasured = propose(measuring_tree, search_root=empty_dir)
+    said_of_it = " ".join(line for line in unmeasured["report"] if "performance target" in line)
+    check("⛔ a script that measures is shown with the question, and no target is proposed",
+          unmeasured["proposal"].get(config.PERFORMANCE_KEY) == states_none
+          and not carries_performance(unmeasured["proposal"])
+          and "`bench:start`" in said_of_it and "`perf-check`" in said_of_it
+          and "`build`" not in said_of_it and "`perform`" not in said_of_it
+          and "`PERF`" not in said_of_it, f"said {said_of_it!r}")
+    check("and it is no decision the write waits on",
+          not any(each["key"].startswith(config.PERFORMANCE_KEY) for each in unmeasured["to_ask"]),
+          f"asked {unmeasured['to_ask']!r}")
+    a_target: Block = {"name": "start-up time", "command": "make perf-check", "figure": "ms",
+                       "max": 200}
+    held_to_one = propose(my_project, {config.PERFORMANCE_KEY: {"targets": [a_target]}},
+                          search_root=search_dir, sibling=alike_name)
+    listed = [config.as_block(one).get("check")
+              for one in config.as_list(held_to_one["proposal"].get("done"))]
+    done_order = [config.as_text(config.as_block(one).get("check")) for one in _with_performance_done(
+        [{"check": "gate_green"}, {"check": "merged"}], True)]
+    check("a stated target brings the done check that reads it, before the merge",
+          config.PERFORMANCE_DONE in listed and done_order == ["gate_green", "performance", "merged"],
+          f"done {listed!r}, placed {done_order!r}")
+    check("⛔ a sibling's targets and the check reading them are never carried over",
+          _with_performance_done(held_to_one["proposal"].get("done"), False)
+          == [one for one in config.as_list(held_to_one["proposal"].get("done"))
+              if config.as_block(one).get("check") != config.PERFORMANCE_DONE]
+          and config.PERFORMANCE_KEY in NOT_CARRIED
+          and proposed_first["proposal"].get(config.PERFORMANCE_KEY) == states_none
+          and not carries_performance(proposed_first["proposal"]),
+          f"proposed {proposed_first['proposal'].get(config.PERFORMANCE_KEY)!r}")
     calling: Block = {
         "checks_local": [{"command": "python3 scripts/check.py", "proves": "a planted verdict"}],
     }
