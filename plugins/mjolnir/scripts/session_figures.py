@@ -35,6 +35,16 @@ What a figure is read over:
                 reading together would save: some of them need the answer before them, and no
                 transcript says which. A shell command reads only where every part of it is in the
                 lists below, so one of a kind they do not name is counted as writing
+    a skill     in force from the request after the one that entered it by a call, or from the first
+                request after the person typed it, until the next skill of this toolkit is entered
+                or the session ends. The request making the call counts under the skill before it.
+                Two entered in one request are two runs, and the last is in force. A call that was
+                refused enters nothing, and another plugin's skill or a compaction changes nothing.
+                Requests before any skill are under `none`, and a skill this plugin does not ship is
+                under `other`. ⚠️ The last skill of a session also collects what is talked about
+                after it, so each row says how much came after a later prompt of the person's
+    a question  one of the questions an answered `AskUserQuestion` call put. ⚠️ A lower bound: a
+                question written in a reply is not seen
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
 
@@ -78,7 +88,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import config as reader  # noqa: E402 -- the path is set above
-import entering  # noqa: E402 -- the one walker of a transcript's tool calls
+import entering  # noqa: E402 -- the one walker of a transcript's tool calls, and of its prompts
 import load  # noqa: E402 -- where the harness keeps a session
 import research  # noqa: E402 -- the toolkit's and git's commands that write nothing
 import window  # noqa: E402 -- what a request is, and what its window sums
@@ -134,7 +144,11 @@ TAKES_A_PATTERN: dict[str, tuple[str, ...]] = {
     "awk": ("-F", "-v"), "grep": ("-A", "-B", "-C", "-m"),
     "rg": ("-A", "-B", "-C", "-g", "-m", "-t"), "sed": ()}
 GIVES_THE_PATTERN = ("-e", "-f", "--expression", "--file", "--regexp")
-TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:[a-z-]+</command-name>")
+TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:([a-z-]+)</command-name>")
+SKILLS = HERE.parent / "skills"
+PREFIX = "mjolnir:"
+NO_SKILL = "none"
+ASKS = "AskUserQuestion"
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
@@ -159,6 +173,12 @@ class Request:
     # Each call it makes, by the call's identifier, and whether that call only reads.
     calls: dict[str, bool] = field(default_factory=dict)
     disagrees: bool = False
+    # The skill in force when it was sent, and whether the person had sent a prompt since that
+    # skill was entered. The questions it put that were answered, and the calls that were not.
+    skill: str = NO_SKILL
+    after_prompt: bool = False
+    asked: int = 0
+    not_answered: int = 0
 
     @property
     def tool(self) -> bool:
@@ -171,6 +191,26 @@ class Request:
     @property
     def lone_read(self) -> bool:
         return self.single and all(self.calls.values())
+
+
+@dataclass
+class Run:
+    """One skill entered: the request it was entered at, and the windows it was in force over.
+
+    `opening` is the window before it, so what the run adds holds the skill's own text. At a
+    session's first request there is none before, and its own window stands in.
+    """
+
+    skill: str
+    entered: str
+    opening: int
+    windows: list[int] = field(default_factory=list)
+
+    @property
+    def compacted(self) -> bool:
+        """Whether the window fell, so what the run added to it cannot be read off its ends."""
+        return any(after < before
+                   for before, after in zip([self.opening, *self.windows], self.windows))
 
 
 @dataclass
@@ -195,6 +235,7 @@ class Transcript:
     hand_reads: list[str] = field(default_factory=list)
     alone: list[str] = field(default_factory=list)
     role_runs: list[str] = field(default_factory=list)
+    runs: list[Run] = field(default_factory=list)
     versions: set[str] = field(default_factory=set)
 
 
@@ -280,14 +321,78 @@ def reads_toolkit_text(name: str, given: dict[str, object], where: str = "") -> 
     return any(TOOLKIT_TEXT.search(one) and not IN_A_TREE.search(one) for one in named)
 
 
-def _typed_role(record: reader.Block) -> bool:
-    """Whether the person typed a role of this toolkit in this record."""
+def _typed_role(record: reader.Block) -> str | None:
+    """The role of this toolkit the person typed in this record, or None."""
     if record.get("type") != "user" or record.get("isMeta") is True:
-        return False
+        return None
     said = reader.as_block(record.get("message")).get("content")
     texts = [said] if isinstance(said, str) else [str(one.get("text") or "")
                                                   for one in _parts(record)]
-    return any(TYPED_ROLE.search(one) for one in texts)
+    found = [TYPED_ROLE.search(one) for one in texts]
+    return next((one[1] for one in found if one is not None), None)
+
+
+def shipped_skills(where: Path = SKILLS) -> list[str]:
+    """Every skill this plugin ships, read when asked, so a new one is never missing."""
+    return sorted(one.parent.name for one in where.glob("*/SKILL.md"))
+
+
+def attribute(kept: Sequence[dict[str, object]], requests: dict[str, Request],
+              calls: Sequence[entering.Call]) -> list[Run]:
+    """Put each request under the skill in force when it was sent, and list the skills entered.
+
+    `kept` is one transcript's records in order, a session's or an agent's. The names are the
+    transcript's own, and `_by_skill` prints only the ones this plugin ships.
+    """
+    entered = {call.tool_use_id: str(call.arguments.get("skill") or "").removeprefix(PREFIX)
+               for call in calls if call.name == "Skill" and call.error is False
+               and str(call.arguments.get("skill") or "").startswith(PREFIX)}
+    runs: list[Run] = []
+    waiting: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    typed: list[str] = []
+    prompted, before = False, 0
+    for pairs in kept:
+        record = reader.as_block(reader.as_value(pairs))
+        name = _typed_role(record)
+        if name is not None:
+            typed.append(name)
+        elif entering.is_person_prompt(pairs):
+            prompted = True
+        message = reader.as_block(record.get("message"))
+        request = requests.get(str(message.get("id"))) if window.is_request(record) else None
+        if request is None:
+            continue
+        if request.id not in seen:
+            seen.add(request.id)
+            opened = [*waiting, *((name, request.id) for name in typed)]
+            if opened:
+                runs += [Run(skill, at, before or request.window) for skill, at in opened]
+                # A prompt that came with a typed skill, or before it, is no later one.
+                prompted = prompted and not typed
+            waiting, typed, before = [], [], request.window
+            if runs:
+                request.skill, request.after_prompt = runs[-1].skill, prompted
+                runs[-1].windows.append(request.window)
+        for part in _parts(record):
+            called = entered.pop(str(part.get("id")), None)
+            if called is not None:
+                waiting.append((called, request.id))
+                prompted = False
+    return runs + [Run(skill, at, before) for skill, at in waiting]
+
+
+def _count_questions(requests: dict[str, Request], calls: Sequence[entering.Call],
+                     made_in: dict[str, str]) -> None:
+    for call in calls:
+        request = requests.get(made_in.get(call.tool_use_id, ""))
+        if call.name != ASKS or request is None:
+            continue
+        put = call.arguments.get("questions")
+        if call.error is False and isinstance(put, list):
+            request.asked += len(reader.as_list(reader.as_value(put)))
+        else:
+            request.not_answered += 1
 
 
 def _command_reads(words: list[str]) -> bool:
@@ -428,7 +533,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
                 if found.unread or record.get("isSidechain") is True:
                     continue
                 kept.append(pairs)
-                typed += _typed_role(record)
+                typed += _typed_role(record) is not None
                 if window.is_request(record):
                     here = where if isinstance(where, str) else ""
                     for part in _parts(record):
@@ -457,6 +562,8 @@ def read_one(path: Path, until: datetime) -> Transcript:
     found.alone = [one for one in found.hand_reads if in_request[one] == 1]
     found.role_runs += [calls.get(call.tool_use_id, "") for call in made if call.name == "Skill"
                         and str(call.arguments.get("skill") or "").startswith("mjolnir:")]
+    found.runs = attribute(kept, requests, made)
+    _count_questions(requests, made, calls)
     return found
 
 
@@ -547,6 +654,7 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             one.hand_reads = [each for each in one.hand_reads if each in new]
             one.alone = [each for each in one.alone if each in new]
             one.role_runs = [each for each in one.role_runs if each in new]
+            one.runs = [each for each in one.runs if each.entered in new]
             chosen.copies.append(one)
         else:
             chosen.sessions.append(one)
@@ -617,6 +725,36 @@ def _hand_reads(read: Sequence[Transcript]) -> reader.Block:
             "alone_per_role_run": round(alone / runs, 2) if runs else None}
 
 
+def _by_skill(read: Sequence[Transcript], skills: Sequence[str]) -> reader.Block:
+    """One row for each shipped skill, run or not, then `other` and `none`."""
+    def row_of(name: str) -> str:
+        return name if name in skills or name == NO_SKILL else OTHER
+
+    table: reader.Block = {}
+    for skill in (*skills, OTHER, NO_SKILL):
+        requests = [each for one in read for each in one.requests if row_of(each.skill) == skill]
+        runs = [each for one in read for each in one.runs if row_of(each.skill) == skill]
+        ran = [each for each in runs if each.windows]
+        whole = [each for each in ran if not each.compacted]
+        asked = sum(each.asked for each in requests)
+        row: reader.Block = {
+            "runs": len(runs),
+            "sessions": sum(any(row_of(each.skill) == skill for each in one.requests)
+                            for one in read),
+            "requests": len(requests),
+            "window_tokens": sum(each.window for each in requests),
+            "window_tokens_after_a_later_prompt": sum(each.window for each in requests
+                                                      if each.after_prompt),
+            "opening_window": _spread([each.opening for each in ran]),
+            "window_added": _spread([each.windows[-1] - each.opening for each in whole]),
+            "runs_compacted": len(ran) - len(whole),
+            "questions": asked,
+            "questions_per_run": round(asked / len(runs), 2) if runs else None,
+            "calls_not_answered": sum(each.not_answered for each in requests)}
+        table[skill] = row
+    return table
+
+
 def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> reader.Block:
     """Everything printed: each figure beside the sessions and the requests behind it."""
     read = [*chosen.sessions, *chosen.copies]
@@ -656,6 +794,8 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
             "sessions": len(shares),
             "median_session_percent": round(statistics.median(shares), 1) if shares else None},
         "toolkit_text": _hand_reads(read),
+        "questions": sum(one.asked for one in requests),
+        "by_skill": _by_skill(read, shipped_skills()),
         "single_call_requests": {
             "requests": len(requests), "single": single,
             "pooled_percent": _percent(single, len(requests)), "sessions": len(singles),
@@ -828,6 +968,61 @@ def _session_a() -> list[reader.Block]:
             _asked("a3", 180, 4, _text("Done."))]
 
 
+def _failed(use: str, minute: int) -> reader.Block:
+    """The answer of a call that was refused."""
+    record = _answered(use, "refused", minute)
+    part = reader.as_blocks(reader.as_block(record["message"])["content"])[0]
+    part["is_error"] = True
+    return record
+
+
+def _said(what: str, minute: int) -> reader.Block:
+    """A prompt the person sent."""
+    message: reader.Block = {"role": "user", "content": what}
+    return {"type": "user", "message": message,
+            "timestamp": (SINCE + timedelta(days=1, minutes=minute)).isoformat()}
+
+
+def _put(use: str, *questions: str) -> reader.Block:
+    """A call of the question tool, putting `questions`."""
+    each: list[reader.Value] = []
+    for one in questions:
+        option: reader.Block = {"label": MARK, "description": MARK}
+        options: list[reader.Value] = [option]
+        row: reader.Block = {"question": one, "header": MARK, "options": options}
+        each.append(row)
+    return _call(use, ASKS, questions=each)
+
+
+def _skilled() -> list[reader.Block]:
+    """A session that types `start`, calls `implement`, then `review` and `save` together."""
+    return [_asked("w1", 100, 0),
+            _said("<command-name>/mjolnir:start</command-name>", 1),
+            _asked("w2", 110, 2, _put("q1", "one", "two")), _answered("q1", "ok", 3),
+            _asked("w3", 120, 4, _put("q2", "three")), _failed("q2", 5),
+            _asked("w4", 130, 6, _call("c1", "Skill", skill="mjolnir:implement")),
+            _answered("c1", "on", 7),
+            _asked("w5", 160, 8, _put("q3", "four")),
+            _said("go on", 9),
+            _asked("w6", 170, 10, _call("c2", "Skill", skill="other:thing")),
+            _answered("c2", "on", 11),
+            _asked("w7", 90, 12, _call("c3", "Skill", skill="mjolnir:start")), _failed("c3", 13),
+            _asked("w8", 95, 14, _call("c4", "Skill", skill="mjolnir:review"),
+                   _call("c5", "Skill", skill="mjolnir:save")),
+            _answered("c4", "on", 15), _answered("c5", "on", 16),
+            _asked("w9", 125, 17, _text("Done."))]
+
+
+def _calls_belong_to_the_new_skill(chosen: Selection) -> dict[str, int]:
+    """The planted counter: it gives the request that makes the call to the skill it enters."""
+    held: Counter[str] = Counter()
+    for one in chosen.sessions:
+        at = {run.entered: run.skill for run in one.runs}
+        for request in one.requests:
+            held[at.get(request.id, request.skill)] += request.window
+    return dict(held)
+
+
 def _session_b() -> list[reader.Block]:
     return [_asked("b1", 200, 10, _text("Listing."), _call("ub1", "Bash", command="ls")),
             _answered("ub1", "z" * 30, 11),
@@ -914,6 +1109,67 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           _counts_records(chosen, store) == 7 and got["requests"] == 5)
     check("⛔ run twice over one range, it prints the same bytes",
           _ran(store.command())[1] == out)
+
+    print("\nby the skill in force:")
+    # Windows: w1 100 none | w2 110, w3 120, w4 130 start | w5 160, w6 170, w7 90, w8 95 implement,
+    # w6 to w8 after a later prompt | w9 125 save. The window falls inside implement, so its run
+    # adds nothing that can be read. start opens at 100 and ends at 130; save opens at 95, ends 125.
+    skills = fresh()
+    skills.write(_named(1), *_skilled())
+    got = _printed(_ran(skills.command())[1])
+    rows = {name: reader.as_block(row) for name, row in reader.as_block(got["by_skill"]).items()}
+
+    def held(skill: str, *names: str) -> list[reader.Value]:
+        return [rows[skill][name] for name in names]
+
+    counted = ("runs", "sessions", "requests", "window_tokens")
+    check("⛔ the request that calls a skill counts under the one before it, and what precedes any "
+          "skill under `none`", held("start", *counted) == [1, 1, 3, 360]
+          and held(NO_SKILL, *counted) == [0, 1, 1, 100], repr(rows))
+    check("⛔ another plugin's skill, a refused call and a fallen window change nothing",
+          held("implement", *counted) == [1, 1, 4, 515], repr(rows["implement"]))
+    check("two skills entered in one request are two runs, and the last is in force",
+          held("review", *counted) == [1, 0, 0, 0] and held("save", *counted) == [1, 1, 1, 125],
+          repr(rows))
+    check("what came after a later prompt of the person's is said, and a typed skill is none",
+          held("implement", "window_tokens_after_a_later_prompt") == [355]
+          and held("start", "window_tokens_after_a_later_prompt") == [0]
+          and held("save", "window_tokens_after_a_later_prompt") == [0], repr(rows))
+    check("what a run adds is read from the window before it, and never over a fallen window",
+          reader.as_block(rows["start"]["window_added"])["median"] == 30
+          and reader.as_block(rows["save"]["window_added"])["median"] == 30
+          and reader.as_block(rows["implement"]["window_added"])["median"] is None
+          and held("implement", "runs_compacted") == [1], repr(rows))
+    check("⛔ two questions in one answered call are two; a refused call and one with no result put "
+          "none and are said",
+          held("start", "questions", "questions_per_run", "calls_not_answered") == [2, 2, 1]
+          and held("implement", "questions", "calls_not_answered") == [0, 1]
+          and got["questions"] == 2, repr(rows))
+    check("⛔ the rows sum to every request and every window token",
+          sum(int(str(row["requests"])) for row in rows.values()) == got["requests"]
+          and sum(int(str(row["window_tokens"])) for row in rows.values()) == 1100, repr(rows))
+    chosen = select([str(skills.root)], SINCE, UNTIL, str(skills.store))
+    check("⛔ planted: a counter giving the calling request to the new skill is not the figure",
+          _calls_belong_to_the_new_skill(chosen).get("implement") == 550)
+    skills.write(_named(2), *_skilled(), _asked("w10", 140, 30, _call(
+        "c6", "Skill", skill="mjolnir:save")), _answered("c6", "on", 31), _asked("w11", 150, 32))
+    copied = reader.as_block(reader.as_block(
+        _printed(_ran(skills.command())[1])["by_skill"])["save"])
+    check("⛔ a branched copy adds its fresh requests and runs alone",
+          [copied["runs"], copied["requests"], copied["window_tokens"]] == [2, 3, 415],
+          repr(copied))
+    shelf = Path(tempfile.mkdtemp())
+    for name in ("start", "zq-new"):
+        (shelf / name).mkdir()
+        (shelf / name / "SKILL.md").write_text("x", encoding="utf-8")
+    (shelf / "no-role").mkdir()
+    planted = _by_skill(chosen.sessions, shipped_skills(shelf))
+    check("⛔ a skill added to the plugin has a row with no run, and one not shipped is `other`",
+          list(planted) == ["start", "zq-new", OTHER, NO_SKILL]
+          and reader.as_block(planted["zq-new"])["runs"] == 0
+          and reader.as_block(planted[OTHER])["requests"] == 5, repr(planted))
+    check("and the table lists every skill this plugin ships", list(rows) == [
+        *shipped_skills(), OTHER, NO_SKILL] and "start" in rows, repr(list(rows)))
 
     print("\nrequests by the calls they make:")
     apart = fresh()
@@ -1085,6 +1341,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               code == SOME_UNREAD and not err
               and got["unread"] == [{"session": _named(9), "why": why}]
               and got["sessions"] == 1 and got["requests"] == 3
+              and sum(int(str(reader.as_block(row)["requests"])) for row in
+                      reader.as_block(got["by_skill"]).values()) == 3
               and got["average_window_per_request"] == round(430 / 3, 1), f"{code} {out}")
     check("a torn transcript of a sibling checkout is not this project's",
           _torn_sibling(fresh()) == READ_ALL)
@@ -1101,16 +1359,24 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         _answered("um3", MARK, 5), _asked("m4", 130, 6, _call("um4", "mcp__" + MARK + "__do")),
         _answered("um4", MARK, 7), _asked("m5", 130, 8, _call("um5", "ZqPrivateTool"),
                                           model="claude-zqprivate-1"),
-        _answered("um5", MARK, 9)]
+        _answered("um5", MARK, 9),
+        _said("<command-name>/mjolnir:zq-typed</command-name>", 10),
+        _asked("m6", 130, 11, _put("um6", MARK, MARK)), _answered("um6", MARK, 12),
+        _asked("m7", 130, 13, _call("um7", "Skill", skill="mjolnir:" + MARK)),
+        _answered("um7", MARK, 14), _asked("m8", 130, 15, _put("um8", MARK))]
     marked = store.root / MARK
     store.write(_named(1), *spoken, cwd=marked)
     code, out, err = _ran(store.command())
     got = _printed(out)
     check("on success", code == READ_ALL and "zq" not in (out + err).lower(), out)
     check("a tool, a model and a version nobody publishes are counted under `other`",
-          set(reader.as_block(got["tool_results"])) == {"Bash", "Read", OTHER, MCP}
+          set(reader.as_block(got["tool_results"])) == {"Bash", "Read", "Skill", ASKS, OTHER, MCP}
           and reader.as_block(got["requests_by_model"])[OTHER] == 2
           and OTHER in reader.as_texts(got["harness_versions"]), out)
+    unnamed = reader.as_block(reader.as_block(got["by_skill"])[OTHER])
+    check("⛔ and so is a skill nobody ships, typed or called, with its questions as a number",
+          [unnamed["runs"], unnamed["requests"], unnamed["questions"],
+           unnamed["calls_not_answered"]] == [2, 3, 2, 1], out)
     store.write(MARK, *spoken, no_count, cwd=marked)
     store.write(_named(2), *spoken, '{"type": "' + MARK, cwd=marked)
     code, out, err = _ran(store.command())
