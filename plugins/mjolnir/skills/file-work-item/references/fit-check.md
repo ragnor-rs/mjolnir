@@ -21,7 +21,9 @@ confirmed item, and before section 4 writes a body.
   A refusal is fixed and handed over again.
 - **What comes back decides what this role does.** `file` ⇒ carry on to section 4. `ask` ⇒ ⛔
   **put its question to the person through the harness's question tool before anything is
-  written**, with the header, the options and the citations it prints. It is a design question:
+  written**, with the header, the options and the citations it prints, in a call of its own by
+  [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+  It is a design question:
   its options are three proposals, filing nothing among them, and last the rejection of all three
   with its description, which the carrier prints once and nothing here adds again, by
   [§ The loop](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).

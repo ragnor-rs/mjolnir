@@ -1544,6 +1544,50 @@ def check_every_design_question_cites_the_rejection_rule(tree: Tree) -> list[str
     ]
 
 
+# The rule check 17 holds, by its anchor in the loop's part, and the texts that put a question one
+# of whose answers ends the work. ⛔ Each cites the rule rather than restating the order.
+ENDING_ANCHOR = "a-question-that-can-end-the-work-is-put-alone-and-before-the-rest"
+ENDING_CITERS = (
+    f"{CARRIERS}/start/SKILL.md",
+    f"{CARRIERS}/start/references/claim-refused.md",
+    f"{CARRIERS}/start/references/built.md",
+    f"{CARRIERS}/start/references/pipeline.md",
+    f"{CARRIERS}/start/references/grouping-run.md",
+    f"{CARRIERS}/load/SKILL.md",
+    f"{CARRIERS}/implement/SKILL.md",
+    f"{CARRIERS}/implement/references/approach.md",
+    f"{CARRIERS}/implement/references/built-finding.md",
+    f"{CARRIERS}/implement/references/tree-not-entered.md",
+    f"{CARRIERS}/file-work-item/SKILL.md",
+    f"{CARRIERS}/file-work-item/references/fit-check.md",
+    f"{CARRIERS}/file-work-item/references/built-check.md",
+    f"{CARRIERS}/file-work-item/references/open-questions.md",
+    f"{CARRIERS}/file-work-item/references/exempt.md",
+    f"{CARRIERS}/file-work-item/references/contract.md",
+    f"{CARRIERS}/gate-work-item/references/failed-gate.md",
+    f"{CARRIERS}/deploy/references/the-go.md",
+    f"{CARRIERS}/deploy/references/live-data.md",
+    f"{CARRIERS}/cut-release/SKILL.md",
+    f"{CARRIERS}/adoption/SKILL.md",
+    f"{CARRIERS}/setup/SKILL.md",
+)
+
+
+def check_every_ending_question_cites_the_rule(tree: Tree) -> list[str]:
+    """Every text that puts a question able to end the work cites the rule putting it alone.
+
+    ⛔ Here because a claim ask shared a call with a question about the work it could end (issue
+    876). ⚠️ Lexical: it reads the citation and not the question as put, whose header carries the
+    mark the question hook reads.
+    """
+    return [
+        f"{path}: puts a question that can end the work and does not cite {DESIGN_QUESTION_PART}"
+        f"#{ENDING_ANCHOR}, the one statement that it is put alone and first."
+        for path in ENDING_CITERS
+        if f"03-the-loop.md#{ENDING_ANCHOR})" not in tree.text.get(path, "")
+    ]
+
+
 CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
@@ -1576,6 +1620,9 @@ CHECKS = [
     # ⛔ Appended for the record check's reason.
     ("every design question cites the rejection rule",
      check_every_design_question_cites_the_rejection_rule),
+    # ⛔ Appended for the record check's reason.
+    ("every question that can end the work cites the rule",
+     check_every_ending_question_cites_the_rule),
 ]
 
 
@@ -2595,6 +2642,20 @@ def _plant_a_reference_dropping_the_rejection_rule(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_skill_dropping_the_ending_rule(tree: Tree) -> Tree:
+    """A role's own file putting a question that can end the work with the citation gone."""
+    path = ENDING_CITERS[0]
+    tree.text[path] = tree.text[path].replace(f"#{ENDING_ANCHOR})", "#nothing-is-deferred)")
+    return tree
+
+
+def _plant_a_reference_dropping_the_ending_rule(tree: Tree) -> Tree:
+    """A reference one level below a role, putting such a question with the citation gone."""
+    path = ENDING_CITERS[1]
+    tree.text[path] = tree.text[path].replace(f"#{ENDING_ANCHOR})", "#nothing-is-deferred)")
+    return tree
+
+
 def _plant_an_index_entry_carrying_a_size(tree: Tree) -> Tree:
     """The case the check is for: a part's entry in the index naming the part's size."""
     name = os.path.basename(tree.parts[0])
@@ -2735,6 +2796,10 @@ VIOLATIONS = [
      _plant_a_skill_dropping_the_rejection_rule),
     ("every design question cites the rejection rule", "a reference dropping the citation",
      _plant_a_reference_dropping_the_rejection_rule),
+    ("every question that can end the work cites the rule", "a role's file dropping the citation",
+     _plant_a_skill_dropping_the_ending_rule),
+    ("every question that can end the work cites the rule", "a reference dropping the citation",
+     _plant_a_reference_dropping_the_ending_rule),
 ]
 
 

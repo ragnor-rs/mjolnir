@@ -273,7 +273,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" session-start --skills-root
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <skills-root>
 ```
 
-Its `items` are shown, one per group with its files, and put as one question: file them or not. ⛔
+Its `items` are shown, one per group with its files, and put as one question: file them or not,
+alone and with the header `Filing: go?` by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest). ⛔
 Nothing is filed without the person's yes — and where this session holds an item or has landed one,
 without their own request, typed or picked on the port's question, by
 [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item). On it, each item is filed through the filing role,

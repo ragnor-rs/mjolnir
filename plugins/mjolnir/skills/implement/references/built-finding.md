@@ -5,7 +5,8 @@ condition, write the finding in the form `built.py form` prints, and hand it ove
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/built.py" check --file <the finding> --root <work-root>`.
 A refusal is fixed and handed over again. What comes back says whether this role **proceeds** with
 the finding in the reply, or **stops** with it put to the person — which the planner returns in its
-report and the implementing session puts, the planner holding no question tool.
+report and the implementing session puts, the planner holding no question tool: alone and with the
+header `Built: go?`, by [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
 
 Before a bullet is given `read_on`, read
 [`§ 42 → The finding`](../../../config/schema/45-s42-whether-the-work-is-already-built-and.md#the-finding-and-what-it-has-to-carry),

@@ -22,7 +22,9 @@ holding.
 
 The asking form is [`§ Nothing is deferred`](../../../config/schema/03-the-loop.md#nothing-is-deferred)'s:
 the question, the options, what each costs, and which is recommended. Name every failed check in
-the question, so the choice is made against the real list.
+the question, so the choice is made against the real list. It is put alone, with the header
+`Gate: go?`, by [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest):
+a question about how to repair the item follows only the answer that repairs it.
 
 | option | what happens |
 |---|---|

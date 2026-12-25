@@ -412,7 +412,10 @@ The reply is held to
 - **where the project maps no finishing role**, that the route ends with the work in the tree and
   nothing to open a change — § The loop's absent-leg rule;
 - anything that needs the person running this, asked with the options
-  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)): an orphaned claim, a
+  ([`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred)) — ⛔ whether to keep or
+  release a claim first and alone, its header ending in `go?`, by
+  [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest):
+  an orphaned claim, a
   stop whose remedy is a decision, an item whose type has no prefix, an ordering that could not be
   read.
 
