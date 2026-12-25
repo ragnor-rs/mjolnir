@@ -1,0 +1,24 @@
+name: Local Python
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  local-python:
+    name: Local Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Plant each environment, and assert how it is built
+        run: python3 tools/local_python.py --self-test

@@ -3918,6 +3918,14 @@ class Config:
         self.get("host.runner")
         return host_runner(self.answering.data)
 
+    def run_checks_locally(self) -> bool:
+        self.get(RUN_CHECKS_LOCALLY)
+        return host_run_checks_locally(self.answering.data)
+
+    def local_environment(self) -> str | None:
+        self.get(LOCAL_ENVIRONMENT)
+        return host_local_environment(self.answering.data)
+
     def pull_request_title(self) -> Block | None:
         """§ 2's `host.pull_request_title`, or `None` where this project states none.
 
@@ -12803,6 +12811,9 @@ COMMAND_ROOT_REF = "command_root"
 # § 2's key beside a `mirrors`: the commands that command runs, each answered for
 # by the same run.
 PARTS = "parts"
+RUN_CHECKS_LOCALLY = "host.run_checks_locally"
+LOCAL_ENVIRONMENT = "host.local_environment"
+NOT_LOCALLY = "not_locally"
 # § 33's own reference into § 1's roots: which repository a target's act is in.
 # ⚠️ Not `COMMAND_ROOT_REF`'s neighbour by accident -- the two sit together
 # because an entry states both and they name different things, which is § 1's
@@ -13186,6 +13197,7 @@ def mirrored_runs(data: Block) -> list[Block]:
                     "job": mirrored["job"],
                     "triggers": run["triggers"],
                     "paths": {"workflow": run["paths"], "job": mirrored["paths"]},
+                    NOT_LOCALLY: mirrored[NOT_LOCALLY],
                 }
             )
     return out
@@ -13281,6 +13293,7 @@ def _entry_run(entry: Block, index: int, roots: dict[str, Block]) -> Block:
         "paths": filters,
         "jobs": entry.get("jobs") if "jobs" in entry else None,
         "commands": commands,
+        NOT_LOCALLY: _not_locally(entry, where),
     }
 
 
@@ -13321,7 +13334,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
     workflow = _entry_workflow(entry, where)
 
     def record(command: str, root: Value, at: str, mirrored_by: str, job: str | None,
-               filters: Block | None, parts: list[str]) -> Block:
+               filters: Block | None, parts: list[str], left_out: str | None) -> Block:
         # ⛔ § 1's one resolution, called rather than reproduced: the join of a
         # form and a command is stated once, and a second join written here
         # would be the per-consumer reading this facet exists to delete.
@@ -13349,6 +13362,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "mirrored_by": mirrored_by,
             "job": job,
             "paths": filters,
+            NOT_LOCALLY: left_out,
         }
 
     # Presence and never value, for both keys below: a `mirrors` written with
@@ -13376,6 +13390,13 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "this form exists because one workflow's jobs may each run "
             "somewhere else. Written here it reads as a default the members "
             "inherit, which is what the filter rule beside it already refuses.",
+        )
+    if "jobs" in entry and NOT_LOCALLY in entry:
+        raise ConfigError(
+            f"{where}.{NOT_LOCALLY}",
+            "is stated on an entry whose commands are its `jobs`, and § 2 puts this key "
+            "on the member: it says why one command is not run here, and written on the "
+            "entry it would leave out every job of the workflow under one job's reason.",
         )
     # ⛔ § 2's level rule again, and it covers an entry whose commands are its
     # jobs: each job states the parts of its own command, so a `parts` on that
@@ -13407,6 +13428,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             None,
             None,
             _parts(entry, f"{where}.{PARTS}"),
+            _not_locally(entry, where),
         )
         return
     if "jobs" not in entry:
@@ -13450,7 +13472,51 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             name,
             _path_filter(job, f"{at}.paths"),
             _parts(job, f"{at}.{PARTS}"),
+            _not_locally(job, at),
         )
+
+
+def _not_locally(node: Block, where: str) -> str | None:
+    if NOT_LOCALLY not in node:
+        return None
+    reason = node[NOT_LOCALLY]
+    if not isinstance(reason, str) or not reason.strip():
+        raise ConfigError(
+            f"{where}.{NOT_LOCALLY}",
+            f"is {reason!r}; § 2 states it as the sentence saying why this command is not "
+            "run on a session's machine before a push. The reply and the change's test plan "
+            "name the check with it, so a blank one leaves a check out with no reason said.",
+        )
+    return reason.strip()
+
+
+def host_run_checks_locally(data: Block) -> bool:
+    host = _get(data, "host")
+    if not isinstance(host, dict) or "run_checks_locally" not in host:
+        return True
+    stated = host["run_checks_locally"]
+    if not isinstance(stated, bool):
+        raise ConfigError(
+            RUN_CHECKS_LOCALLY,
+            f"is {stated!r}; § 2 states it as a flag: `true` runs the checks a push starts "
+            "on the session's machine before it, and `false` leaves them to the host.",
+        )
+    return stated
+
+
+def host_local_environment(data: Block) -> str | None:
+    host = _get(data, "host")
+    if not isinstance(host, dict) or "local_environment" not in host:
+        return None
+    stated = host["local_environment"]
+    if not isinstance(stated, str) or not stated.strip():
+        raise ConfigError(
+            LOCAL_ENVIRONMENT,
+            f"is {stated!r}; § 2 states it as one command printing the directory the local "
+            "checks find their tools in. A project whose checks need nothing prepared "
+            "leaves the key out.",
+        )
+    return stated.strip()
 
 
 def host_runner(data: Block) -> Block | None:
@@ -16595,6 +16661,8 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     # facet validated only when a consumer happens to ask is a facet an adopter
     # writes wrong and learns about from a generated workflow that never starts.
     host_runner(data)
+    host_run_checks_locally(data)
+    host_local_environment(data)
 
     # § 2. What a pull request title opens with, walked here for its refusals
     # alone and for the reason the walk above is: the facet has two readers and
@@ -20267,6 +20335,22 @@ def self_test() -> int:
         literal_group["supersedes"] == "a-group",
         f"read {literal_group['supersedes']!r}",
     )
+    check("the local pass is on where a project states nothing",
+          host_run_checks_locally({}) and host_run_checks_locally({"host": {}}))
+    check("and off where it states false",
+          not host_run_checks_locally({"host": {"run_checks_locally": False}}))
+    check("a preparation command reads back trimmed, and unstated is none",
+          host_local_environment({"host": {"local_environment": " a-command "}}) == "a-command"
+          and host_local_environment({"host": {}}) is None)
+    left_out = mirrored_runs({"host": {"checks": [
+        {"workflow": "A run", "mirrors": "one", NOT_LOCALLY: "it reads the open change"},
+        {"workflow": "B run", "jobs": [
+            {"job": "a", "mirrors": "two", NOT_LOCALLY: "it needs a service"},
+            {"job": "b", "mirrors": "three"}]}]}})
+    check("a reason sits on the record of its own command alone",
+          [record[NOT_LOCALLY] for record in left_out]
+          == ["it reads the open change", "it needs a service", None],
+          f"read {[record[NOT_LOCALLY] for record in left_out]!r}")
     runnerless = [c for c in loaded.values() if c.runner() is None]
     check(
         "an example states none, so the absent case is exercised too",
@@ -28508,6 +28592,23 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "host.runner.supersedes", _a_runner_of(supersedes={"per": "branch"})),
         ("a supersession mapping whose `per` is written blank", "host.runner.supersedes",
          _a_runner_of(supersedes={"per": None})),
+        ("a local pass switched by a word", RUN_CHECKS_LOCALLY,
+         at(RUN_CHECKS_LOCALLY, "no")),
+        ("a local pass written with nothing after it", RUN_CHECKS_LOCALLY,
+         at(RUN_CHECKS_LOCALLY, None)),
+        ("a preparation command written blank", LOCAL_ENVIRONMENT,
+         at(LOCAL_ENVIRONMENT, "  ")),
+        ("a preparation command that is a list", LOCAL_ENVIRONMENT,
+         at(LOCAL_ENVIRONMENT, ["a-command"])),
+        ("a check left out of the local pass with no reason", f"host.checks[0].{NOT_LOCALLY}",
+         at("host.checks", [{"workflow": "A run", "mirrors": "a-command", NOT_LOCALLY: ""}])),
+        ("a job left out of the local pass with no reason",
+         f"host.checks[0].jobs[0].{NOT_LOCALLY}",
+         at("host.checks", [{"workflow": "A run", "jobs": [
+             {"job": "one", "mirrors": "a-command", NOT_LOCALLY: None}]}])),
+        ("one reason over every job of a workflow", f"host.checks[0].{NOT_LOCALLY}",
+         at("host.checks", [{"workflow": "A run", NOT_LOCALLY: "a reason", "jobs": [
+             {"job": "one", "mirrors": "a-command"}]}])),
         # § 2's title form. ⚠️ The first three fail in the direction that reads as
         # a stated form and renders or matches nothing; the `repeated` and `into`
         # plants are the permissive ones — each leaves a reader reporting a form

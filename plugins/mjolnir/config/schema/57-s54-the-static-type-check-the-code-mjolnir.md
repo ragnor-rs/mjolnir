@@ -104,6 +104,8 @@ The finishing role answers the check out of each entry's verdict, in the tree th
 - **A command a `host.checks` entry mirrors** ([§ 2](05-s2-code-host.md#2-code-host)) is answered by that run, read
   under § 2's preconditions like every other host verdict, and is never run a second time locally,
   by [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s rule.
+  The run that section makes [before a push](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it) is the
+  first one and not the second, and it does not answer this check.
 - **Any other command is run**, at the tree's code root. An exit of zero answers it.
 - ⛔ **A red checker leaves the check unanswered, and so does one that could not run.** Either
   way the change does not read as done. A type error is never reported as a passing change, and a

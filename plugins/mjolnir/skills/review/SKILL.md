@@ -246,18 +246,16 @@ is, is its log's to say. It is read too where a local check failed.
 ⛔ **The checks are read even where the review found nothing and nothing was committed.** A review
 finding nothing says nothing about whether the suites pass, and nothing to commit is not the same as
 nothing to verify. A mirrored check is read off the host's run on the pushed commit and a check no
-workflow mirrors is run locally, by the division below.
+workflow mirrors is run here, by the division below.
 
 Which runs should exist, which local command each one mirrors and which paths each covers are
 `host.checks`'s to state ([`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)), never derived from what the
 host happens to report. A run's name does not say which command it duplicates.
 
-⛔ **A mirrored check is answered by the host's run on the pushed commit, and is not run again
-locally** — before the push as much as after it: an edit, a fix or an unpushed commit is committed,
-pushed and read through the runs port's `settle`, and a local run of the same command spends a
-shared machine for an answer one push away.
-[`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run) refuses it in
-both states, and its escape admits only the reasons that section's table lists.
+⛔ **A mirrored check is answered by the host's run on the pushed commit**, read through the runs
+port's `settle`. The pass step 5 takes before a push does not answer it, and
+[`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run) states
+which local runs of the same command are refused.
 ⛔ **A check no `host.checks` entry mirrors is the one that must be run locally**, because nothing
 else will ever answer it — already mirrored being a comparison against whatever an entry mirrors
 rather than against one string, which is [`§ 2`](../../config/schema/05-s2-code-host.md#2-code-host)'s fact.

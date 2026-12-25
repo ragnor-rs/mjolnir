@@ -557,6 +557,28 @@ merge a person makes
 outside the session, on the host's interface included, which
 [§ 10's sweep](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed) reaches after it.
 
+### A push whose checks have not passed here, held at the call
+
+**Where `host.run_checks_locally` is on, the same guard refuses a push of a commit whose checks
+have no answer on this machine.** Which checks those are, and what counts as an answer, is [§
+18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)'s. The refusal names each check with what it printed, or that it has not run, has not finished
+or is waiting, and the command to run.
+
+| the push | what the guard does |
+|---|---|
+| carries a commit every check of which passed here, or is named as not run with its reason | lets it go |
+| carries a commit with a check failed, unfinished, waiting or not run | refuses it |
+| differs from the base by nothing, carries a commit the remote already holds, or is of a tag | lets it go: it starts nothing new |
+| stands in one call with a commit, merge, cherry-pick, revert or rebase before it | refuses it, asking for two calls, since the commit it would push does not exist yet |
+| carries a commit, a change or a record that could not be read | refuses it, naming the read: a push publishes, by [the rule below](#which-direction-a-guard-fails-in) |
+
+A project whose host runs nothing is held to nothing here. The setting read is the one stated in the
+checkout the push is made from.
+
+⚠️ What it does not reach: `--all` and `--mirror`; a push made by a script or by a tool other than
+the shell; a deletion of a remote branch, which carries no commit; and a push a person makes
+outside the session.
+
 ### A done check a person answers holds the merge before the ask does
 
 **A `done:` check whose `answered_by` is `human`, standing before `merged`, holds every route above

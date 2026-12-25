@@ -1,0 +1,27 @@
+name: Local checks
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  local-checks:
+    name: Local checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Plant each result a check can end in, and assert what a push is told
+        run: python3 plugins/mjolnir/scripts/local_checks.py --self-test

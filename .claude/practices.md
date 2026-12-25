@@ -669,3 +669,28 @@ by kind of change
 
 Looked up at:
 https://raw.githubusercontent.com/kubernetes/kubernetes/master/CHANGELOG/CHANGELOG-1.33.md
+
+## What a push carries is read from the commit being pushed, never from the working tree
+
+the push arm of the guard, and the key a local check result is kept under
+
+Looked up at: https://git-scm.com/docs/githooks
+
+## A Python virtual environment is built at its final path and never moved into place
+
+tools/local_python.py
+
+Looked up at: https://docs.python.org/3/library/venv.html
+
+## A cached tool environment is built under a lock kept outside it and marked as installed last
+
+tools/local_python.py: the marker is read again once the lock is held, so two builders install once
+
+Looked up at: https://raw.githubusercontent.com/pre-commit/pre-commit/main/pre_commit/repository.py
+
+## A check that failed beside others is run again alone once the others have ended
+
+the local pass that runs checks side by side: a pass on the second run is reported as one, never as
+a first pass
+
+Looked up at: https://playwright.dev/docs/test-retries

@@ -430,6 +430,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which commands does this check's mirrored command run, each of which its run "
         "also answers for when run on its own?",
     ),
+    "host.checks.not_locally": ask(
+        "Can this check not be run on a session's own machine, and why? Leave it out where it "
+        "can. A check that reads the open change, or needs a service or a credential only the "
+        "host holds, is one that cannot: it is then named as not run, with this reason, and the "
+        "host's run answers it.",
+    ),
     "host.checks.paths.excluding": ask(
         "Which paths under this check's own does it not run for?",
     ),
@@ -450,8 +456,26 @@ ANSWERED_BY: dict[str, Answer] = {
         "Which commands does this job's mirrored command run, each of which its run "
         "also answers for when run on its own?",
     ),
+    "host.checks.jobs.not_locally": ask(
+        "Can this job's command not be run on a session's own machine, and why? Leave it out "
+        "where it can.",
+    ),
     "host.checks.jobs.paths": ask(
         "Which paths does this job of the workflow run for?",
+    ),
+    "host.run_checks_locally": ask(
+        "Does a session run the checks a push would start on its own machine first, and push "
+        "only once none fails? `true` is proposed, and is what holds where nothing is stated: a "
+        "failure the machine can show then never reaches anybody as a failed run. The cost: "
+        "every push waits for a whole pass over the checks its change starts, which takes that "
+        "machine's processor and time. `false` suits a project whose checks are too slow or too "
+        "heavy for it.",
+    ),
+    "host.local_environment": ask(
+        "Which command prepares what these checks run with on a session's machine, and prints "
+        "the directory its programs are in? Leave it out where the machine already has every "
+        "tool and language version the checks need. A check whose tool is missing is named as "
+        "not run, so the failures it would have shown still arrive from the host.",
     ),
     "host.runner.label": ask(
         "What does a job have to name to reach this project's own runner?",
@@ -6603,6 +6627,10 @@ def self_test() -> int:
           asked["context_guard.reread"]["has_default"]
           and asked["context_guard.reread"]["default"] == "refuse",
           f"carried {asked['context_guard.reread']!r}")
+    local_pass = asked["host.run_checks_locally"]
+    check("the pass before a push is proposed on, and its question says what it costs (§ 18)",
+          local_pass["default"] is True and "The cost: every push waits" in laid_out(
+              ANSWERED_BY["host.run_checks_locally"]), f"carried {local_pass!r}")
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}
     check("each directory that outlives a checkout is offered one naming no account (§ 40)",

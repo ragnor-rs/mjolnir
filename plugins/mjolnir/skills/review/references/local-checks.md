@@ -1,5 +1,10 @@
 # Review: a check this pass may run locally, step 8
 
+The checks a fix's push starts are run before it by the command
+[`fix-and-push.md`](fix-and-push.md) names, and
+[`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it) says which of them
+do not run here and why. What follows is for any other command.
+
 **The static type check is read the same way**, where the project states one
 ([`§ 54`](../../../config/schema/57-s54-the-static-type-check-the-code-mjolnir.md#54-the-static-type-check-the-code-mjolnir-runs-is-held-to)):
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" decide` names which entries a host run

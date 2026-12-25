@@ -67,6 +67,12 @@ reason it declined one, or that it states neither —
 It changes no verdict. ⛔ The reply names each target reading *not stated*, with what is not read
 there.
 
+The `checks before a push` line of such a target says whether its sessions run a push's checks on
+their own machine first, and names each check it can already tell will not run there, with the
+reason —
+[`§ 18`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it).
+It changes no verdict. A tool is looked for on this machine, so one missing here may be on theirs.
+
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).

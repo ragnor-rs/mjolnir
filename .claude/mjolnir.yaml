@@ -39,6 +39,7 @@ roots:
 host:
   kind: github
   repo: "ragnor-rs/mjolnir"
+  local_environment: "python3 tools/local_python.py"
   # ⚠️ The first entry this facet has ever been written for (#47), and the cheapest place to
   # find out whether its shape survives contact with a real workflow. It did not survive
   # unchanged: the first workflow written against it has two triggers, which the single-string
@@ -130,6 +131,12 @@ host:
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Save owed"
       mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Local checks"
+      mirrors: "python3 plugins/mjolnir/scripts/local_checks.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Local Python"
+      mirrors: "python3 tools/local_python.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules files"
       mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
@@ -382,6 +389,7 @@ host:
       triggers:
         - "pull_request(opened, edited, synchronize, reopened, ready_for_review) -> *"
         - "pull_request_review(submitted, dismissed) -> *"
+      not_locally: "it reads the open pull request's description and review threads on GitHub"
     - workflow: "Port contract"
       mirrors: "python3 plugins/mjolnir/scripts/port.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1340,6 +1348,7 @@ documents:
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md"
         - "plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md"
@@ -1527,6 +1536,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
@@ -1605,6 +1615,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
@@ -1976,6 +1987,8 @@ documents:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/merge-ask.md"
       may_name:
@@ -2332,7 +2345,9 @@ documents:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/09-s6-commit-behaviour.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/item-invocation.md"
       may_name: []
@@ -2356,7 +2371,9 @@ documents:
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+        - "plugins/mjolnir/skills/review/references/fix-and-push.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/person-route.md"
       may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
@@ -2409,6 +2426,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
         - "plugins/mjolnir/config/schema/28-s25-the-memory-store-and-the-tree-a-save-may.md"
         - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
@@ -2736,6 +2754,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
@@ -2863,6 +2882,7 @@ documents:
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
+        - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
       may_name:
@@ -2873,6 +2893,7 @@ documents:
         - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
       may_name:

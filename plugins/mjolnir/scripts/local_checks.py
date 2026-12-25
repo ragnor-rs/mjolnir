@@ -1,0 +1,1237 @@
+#!/usr/bin/env python3
+"""Run the checks a push would start on the session's own machine, and keep what they showed.
+
+The rule is `plugins/mjolnir/config/schema.md § 18 → The checks a push starts, run here before
+it`, which states it and the argument behind it. Neither is restated here.
+
+Usage:
+    local_checks.py plan [--root R] [--skills-root S]
+                        what a push of R's branch starts, and what of it runs here
+    local_checks.py run [--root R] [--skills-root S] [--check WORKFLOW]... [--in-a-clean-tree]
+                        run them side by side and keep each result; one check is run on an
+                        edited tree too, the whole pass on a committed one
+    local_checks.py read [--root R] [--skills-root S]
+                        whether the kept results let R's commit be pushed
+    local_checks.py report [--root R] [--skills-root S]
+                        the lines the reply and the change's test plan carry
+    local_checks.py excuse --check WORKFLOW [--root R] [--skills-root S]
+                        whether a check that fails here fails for the machine and not the change
+    local_checks.py --self-test
+
+Exit status: 0 the push may go (for `plan` and `report`: the answer was produced), 1 a check
+failed or the call was refused, 2 the configuration, the tree, a record or the host could not be
+read, 3 a check has not run, did not finish or is waiting for a place.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from types import FrameType
+from typing import IO, Callable, Iterator
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import claim  # noqa: E402
+import config as reader  # noqa: E402
+import enforce  # noqa: E402
+import host_checks  # noqa: E402
+import ledger  # noqa: E402
+import spend  # noqa: E402
+
+CITATION = "§ 18"
+FORMAT = 1
+SUBDIR = "checks"
+REMOTE = "origin"
+COMMAND = "local_checks.py"
+
+RUNS = "run"
+NOT_STARTED = "not started by this change"
+NOT_HERE = "not run here"
+
+PASSED = "passed"
+FAILED = "failed"
+STARTED = "started"
+WAITING = "waiting"
+MISSING = "not run yet"
+
+ASKED_TIERS = ("end_to_end", "acceptance")
+DEFAULT_MINUTES = 30
+PREPARE_SECONDS = 1200
+STORE_VARIABLE = "MJOLNIR_LOCAL_STORE"
+UNFINISHED = 124
+POLL_SECONDS = 0.05
+PLACE_SECONDS = 1.0
+FAILING_PASSES = 3
+KEPT_DAYS = 30
+CLEAN = hashlib.sha256(b"").hexdigest()
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+GIT_LOCATION = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_COMMON_DIR")
+
+
+class LocalCheckError(Exception):
+    pass
+
+
+class Unreadable(Exception):
+    pass
+
+
+def _git(root: str, *args: str) -> str:
+    ran = claim.git(root, *args, check=False)
+    if ran.returncode != 0:
+        raise Unreadable(f"`git {' '.join(args[:3])}` did not answer in {root}: "
+                         f"{ran.stderr.strip()} ({CITATION}).")
+    return ran.stdout
+
+
+def branch_of(root: str) -> str:
+    named = claim.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+    branch = named.stdout.strip() if named.returncode == 0 else ""
+    if not branch or branch == "HEAD":
+        raise Unreadable(f"{root} is on no branch, so what a push of it starts is not known "
+                         f"({CITATION}).")
+    return branch
+
+
+def base_of(resolved: reader.Config, root: str, branch: str, remote: str,
+            timeout: float | None = None) -> str:
+    published = claim.git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}",
+                          check=False, timeout=timeout)
+    if published.returncode == 0 and enforce.held_name(root, branch,
+                                                       resolved.get(enforce.PROTECTED)):
+        return branch
+    return claim.base_branch(root, remote, branch, timeout=timeout)[0]
+
+
+def change_at(resolved: reader.Config, root: str, commit: str, branch: str, remote: str,
+              timeout: float | None = None) -> tuple[str, list[str]]:
+    try:
+        base = base_of(resolved, root, branch, remote, timeout)
+        listed = claim.git(root, "diff", "--name-only", "--no-renames", "-z",
+                           f"{remote}/{base}...{commit}", check=False, timeout=timeout)
+    except Exception as error:  # noqa: BLE001
+        raise Unreadable(f"{type(error).__name__} while reading what `{branch}` changes "
+                         f"({CITATION}).") from error
+    if listed.returncode != 0:
+        raise Unreadable(f"what {commit[:12]} changes against `{remote}/{base}` could not be read: "
+                         f"{listed.stderr.strip()} ({CITATION}).")
+    return base, sorted({path for path in listed.stdout.split("\0") if path})
+
+
+def _key(root: str | None, command: str) -> str:
+    return f"{root or ''}|{command}"
+
+
+def key_of(record: reader.Block) -> str:
+    named = record.get(reader.COMMAND_ROOT_REF)
+    return _key(named if isinstance(named, str) else None, reader.as_text(record["runs_normalised"]))
+
+
+def _tier_reason(resolved: reader.Config, record: reader.Block) -> str | None:
+    if resolved.get("test_tiers.carrier") != "list":
+        return None
+    for tier in reader.as_blocks(resolved.get("test_tiers.tiers")):
+        if tier.get("workflow") != record["workflow"]:
+            continue
+        if tier.get("tier") in ASKED_TIERS:
+            return f"it is the `{tier.get('tier')}` suite, which this pass never starts (§ 31)"
+        if tier.get("started") == "asked":
+            return "its suite is started only when a person asks for it (§ 31)"
+    return None
+
+
+def _spending_reason(resolved: reader.Config, command: str) -> str | None:
+    found = spend.matches(command, spend.entries(resolved), spend.launchers_of(resolved))
+    if not found:
+        return None
+    named = ", ".join(sorted({reader.as_text(match["entry"].get("command")) for match in found}))
+    return f"it runs {named}, which this project states costs money (§ 19)"
+
+
+def _place_reason(resolved: reader.Config, record: reader.Block) -> str | None:
+    named = record.get(reader.COMMAND_ROOT_REF)
+    try:
+        where = resolved.command(reader.as_text(record["command"]),
+                                 named if isinstance(named, str) else None)
+    except reader.ConfigError as error:
+        return f"where it runs could not be resolved: {reader.refusal_text(error)}"
+    if where.get("invoke"):
+        return ("its command root is reached through a form, so which code it would read is not "
+                "known here (§ 1)")
+    if where.get("reachable") is False:
+        return f"the directory it runs in, {where.get('runs_at')}, is not on this machine"
+    return None
+
+
+def left_out(resolved: reader.Config, record: reader.Block) -> str | None:
+    stated = record.get(reader.NOT_LOCALLY)
+    if isinstance(stated, str) and stated:
+        return stated
+    return (_tier_reason(resolved, record)
+            or _spending_reason(resolved, reader.as_text(record["runs"]))
+            or _place_reason(resolved, record))
+
+
+def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -> list[reader.Block]:
+    grouped: dict[str, list[reader.Block]] = {}
+    for record in resolved.mirrors():
+        grouped.setdefault(key_of(record), []).append(record)
+    out: list[reader.Block] = []
+    for key, records in grouped.items():
+        answers = [(record, host_checks.pushed(record, branch, base, paths)) for record in records]
+        reached = [record for record, answer in answers
+                   if answer["answer"] == host_checks.REACHED]
+        unknown = [answer for _record, answer in answers
+                   if answer["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
+        first = (reached or records)[0]
+        named_by = sorted({reader.as_text(record["workflow"]) for record in reached or records})
+        check: reader.Block = {
+            "key": key, "workflows": [*named_by], "command": first["command"],
+            reader.COMMAND_ROOT_REF: first.get(reader.COMMAND_ROOT_REF), "runs": first["runs"],
+            "answer": RUNS, "why": None,
+        }
+        if reached:
+            why = next((reason for record in reached
+                        if (reason := left_out(resolved, record)) is not None), None)
+            if why is not None:
+                check.update({"answer": NOT_HERE, "why": why})
+        elif unknown:
+            check.update({"answer": NOT_HERE,
+                          "why": f"whether this push starts it is not known: {unknown[0]['because']}"})
+        else:
+            check.update({"answer": NOT_STARTED, "why": answers[0][1]["because"]})
+        out.append(check)
+    for run_ in resolved.defined_runs():
+        if reader.as_list(run_["commands"]):
+            continue
+        workflow = reader.as_text(run_["workflow"])
+        answer = host_checks.pushed(
+            {"mirrored_by": f"the `{workflow}` workflow", "workflow": workflow,
+             "triggers": run_["triggers"], "paths": {"workflow": run_["paths"], "job": None}},
+            branch, base, paths)
+        started = answer["answer"] != host_checks.OUT_OF_SCOPE
+        stated = run_.get(reader.NOT_LOCALLY)
+        out.append({
+            "key": _key(None, f"workflow {workflow}"), "workflows": [workflow], "command": None,
+            reader.COMMAND_ROOT_REF: None, "runs": None,
+            "answer": NOT_HERE if started else NOT_STARTED,
+            "why": (stated or "the project states no local command for it") if started
+            else answer["because"],
+        })
+    return out
+
+
+def _store(resolved: reader.Config, root: str) -> str:
+    return os.path.join(ledger.record_store(resolved, root), SUBDIR, ledger.repository_key(root))
+
+
+def record_path(resolved: reader.Config, root: str, binding: reader.Block) -> str:
+    return os.path.join(_store(resolved, root),
+                        f"{binding['head']}-{reader.as_text(binding['worktree'])[:12]}.json")
+
+
+@contextlib.contextmanager
+def _locked(directory: str) -> Iterator[None]:
+    os.makedirs(directory, exist_ok=True)
+    with open(os.path.join(directory, ".lock"), "a", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def _written_whole(path: str, record: reader.Block) -> None:
+    number, scratch = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
+    with os.fdopen(number, "w", encoding="utf-8") as out:
+        json.dump(record, out, indent=2, ensure_ascii=False)
+        out.write("\n")
+    os.replace(scratch, path)
+
+
+def load_record(path: str, binding: reader.Block) -> reader.Block:
+    fresh: reader.Block = {"format": FORMAT, **binding, "checks": {}, "passes": []}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+    except FileNotFoundError:
+        return fresh
+    except (OSError, ValueError) as error:
+        raise Unreadable(f"the record at {path} could not be read: {error}") from error
+    record = reader.as_block(reader.as_value(loaded))
+    if record.get("format") != FORMAT or ledger.stale_by(record, binding):
+        return fresh
+    return record
+
+
+def _keep(path: str, binding: reader.Block, key: str, result: reader.Block | None) -> None:
+    with _locked(os.path.dirname(path)):
+        record = load_record(path, binding)
+        checks = {**reader.as_block(record.get("checks"))}
+        if result is None:
+            checks.pop(key, None)
+        else:
+            checks[key] = result
+        _written_whole(path, {**record, "checks": checks})
+
+
+def _forget_old(directory: str) -> None:
+    before = time.time() - KEPT_DAYS * 86400
+    with contextlib.suppress(OSError):
+        for name in os.listdir(directory):
+            path = os.path.join(directory, name)
+            if name.endswith((".json", ".log")) and os.path.getmtime(path) < before:
+                os.unlink(path)
+
+
+def _rounds_path(directory: str, branch: str) -> str:
+    return os.path.join(directory,
+                        f"rounds-{hashlib.sha256(branch.encode('utf-8')).hexdigest()[:12]}.json")
+
+
+def failing_passes(directory: str, branch: str) -> int:
+    try:
+        with open(_rounds_path(directory, branch), encoding="utf-8") as handle:
+            loaded: object = json.load(handle)
+    except (OSError, ValueError):
+        return 0
+    counted = reader.as_block(reader.as_value(loaded)).get("failing")
+    return counted if isinstance(counted, int) else 0
+
+
+def _count_pass(directory: str, branch: str, failed: bool) -> None:
+    with _locked(directory):
+        _written_whole(_rounds_path(directory, branch), {
+            "branch": branch, "failing": failing_passes(directory, branch) + 1 if failed else 0})
+
+
+def _environment() -> dict[str, str]:
+    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION}
+
+
+def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:
+    held = {**_environment(),
+            STORE_VARIABLE: os.path.join(ledger.common_dir(clone), "mjolnir", "local")}
+    command = resolved.local_environment()
+    if command is None:
+        return held, None
+    named = f"what the checks run with could not be prepared: `{command}`"
+    try:
+        ran = subprocess.run(command, shell=True, cwd=_within(resolved, root, resolved.code_root),
+                             capture_output=True, text=True, timeout=PREPARE_SECONDS, env=held,
+                             stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return held, f"{named} did not finish ({type(error).__name__})"
+    if ran.returncode != 0:
+        said = " ".join((ran.stderr.strip() or ran.stdout.strip()).split())
+        return held, f"{named} exited {ran.returncode}: {said[-400:]}"
+    lines = [line.strip() for line in ran.stdout.splitlines() if line.strip()]
+    if not lines or not os.path.isdir(lines[-1]):
+        return held, f"{named} printed no directory"
+    return {**held, "PATH": lines[-1] + os.pathsep + held.get("PATH", "")}, None
+
+
+def missing_tool(command: str, told: dict[str, str], at: str) -> str | None:
+    try:
+        words = shlex.split(command, comments=False)
+    except ValueError:
+        return None
+    word = next((each for each in words if not ASSIGNMENT.match(each)), "")
+    if not word or "/" in word or word.startswith(("(", "{", "$", "!")):
+        return None
+    try:
+        found = subprocess.run(["sh", "-c", 'command -v -- "$1"', "sh", word], cwd=at, env=told,
+                               capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return None if found.returncode == 0 else f"`{word}` is not installed on this machine"
+
+
+def _within(resolved: reader.Config, root: str, directory: str) -> str:
+    return os.path.normpath(os.path.join(root, os.path.relpath(
+        os.path.realpath(directory), os.path.realpath(ledger.top(resolved.code_root)))))
+
+
+def _runs_at(resolved: reader.Config, root: str, check: reader.Block) -> str:
+    named = check.get(reader.COMMAND_ROOT_REF)
+    where = resolved.command(reader.as_text(check["command"]),
+                             named if isinstance(named, str) else None)
+    return _within(resolved, root, reader.as_text(where["runs_at"]))
+
+
+class Places:
+    def __init__(self, resolved: reader.Config, tree: str) -> None:
+        self.config = resolved
+        self.tree = tree
+        self.session = f"local-checks-{os.getpid()}-{time.time_ns()}"
+        self.resources = enforce.resources_here(resolved)
+        self.launchers = spend.launchers_of(resolved)
+        self.store = enforce.store_for(resolved.skills_root) if self.resources else None
+
+    def claimed(self, command: str) -> list[reader.Block]:
+        return [entry for entry in self.resources
+                if enforce.claims(entry, command, self.launchers)]
+
+    def bound(self, command: str) -> float:
+        waits = [entry.get("wait_up_to") for entry in self.claimed(command)]
+        return max([float(wait) for wait in waits if isinstance(wait, (int, float))], default=0.0)
+
+    def shares(self, command: str, others: list[str]) -> bool:
+        mine = {reader.as_text(entry.get("name")) for entry in self.claimed(command)}
+        return any(mine & {reader.as_text(entry.get("name")) for entry in self.claimed(other)}
+                   for other in others)
+
+    def take(self, command: str) -> str | None:
+        if not self.claimed(command):
+            return None
+        answered = enforce.capacity_guard(self.config, command, self.session, self.tree, False,
+                                          now=time.time(), store=self.store)
+        refused = reader.as_block(answered.get("hookSpecificOutput"))
+        return reader.as_text(refused.get("permissionDecisionReason")) if refused else None
+
+    def give_back(self, command: str, others: list[str]) -> None:
+        if self.store is None:
+            return
+        keeps_tree = self.shares(command, others)
+        for store in [self.store, *enforce.shared_stores()]:
+            for path, lease in enforce.live_leases(store, time.time()):
+                if lease.get("session") != self.session:
+                    continue
+                if lease.get("subject") == "tree":
+                    if not keeps_tree:
+                        path.unlink(missing_ok=True)
+                elif lease.get("command") == command[:enforce.SHOWN]:
+                    path.unlink(missing_ok=True)
+
+    def give_all_back(self) -> None:
+        if self.store is None:
+            return
+        for store in [self.store, *enforce.shared_stores()]:
+            enforce.release(store, self.session, "session", "", time.time())
+
+
+class Launched:
+    def __init__(self, check: reader.Block, command: str, at: str, told: dict[str, str],
+                 beside: bool) -> None:
+        self.check = check
+        self.command = command
+        self.beside = beside
+        self.began = time.monotonic()
+        self.printed: IO[bytes] = tempfile.TemporaryFile()
+        self.process = subprocess.Popen(
+            command, shell=True, cwd=at, stdin=subprocess.DEVNULL, stdout=self.printed,
+            stderr=subprocess.STDOUT, start_new_session=True, env=told)
+
+    def end(self) -> None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(self.process.pid, signal.SIGKILL)
+        self.process.wait()
+
+    def output(self) -> str:
+        self.printed.seek(0)
+        text = self.printed.read().decode("utf-8", "replace")
+        self.printed.close()
+        return text
+
+
+def _tail(output: str) -> str:
+    return "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:])
+
+
+def _ended(signum: int, _frame: FrameType | None) -> None:
+    raise SystemExit(128 + signum)
+
+
+class Sweep:
+    def __init__(self, resolved: reader.Config, tree: str, told: dict[str, str], timeout: float,
+                 keep: Callable[[str, reader.Block | None], None], places: Places,
+                 unmoved: Callable[[], None]) -> None:
+        self.resolved = resolved
+        self.tree = tree
+        self.told = told
+        self.timeout = timeout
+        self.keep = keep
+        self.places = places
+        self.unmoved = unmoved
+        self.running: list[Launched] = []
+
+    def _commands(self, besides: Launched | None = None) -> list[str]:
+        return [one.command for one in self.running if one is not besides]
+
+    def _launch(self, check: reader.Block) -> reader.Block | None:
+        command = reader.as_text(check["runs"])
+        at = _runs_at(self.resolved, self.tree, check)
+        absent = missing_tool(command, self.told, at)
+        if absent is not None:
+            self.places.give_back(command, self._commands())
+            return {"state": NOT_HERE, "why": absent}
+        self.keep(reader.as_text(check["key"]), {
+            "state": STARTED, "workflows": check["workflows"], "command": check["command"],
+            "pid": os.getpid()})
+        try:
+            one = Launched(check, command, at, self.told, bool(self.running))
+        except OSError as error:
+            self.places.give_back(command, self._commands())
+            return {"state": NOT_HERE, "why": f"it could not be started: {error}"}
+        for other in self.running:
+            other.beside = True
+        self.running.append(one)
+        return None
+
+    def _reaped(self) -> list[tuple[Launched, reader.Block]]:
+        done: list[tuple[Launched, reader.Block]] = []
+        for one in list(self.running):
+            status = one.process.poll()
+            spent = time.monotonic() - one.began
+            over = status is None and spent > self.timeout
+            if status is None and not over:
+                continue
+            if over:
+                one.end()
+            output = one.output()
+            self.running.remove(one)
+            self.places.give_back(one.command, self._commands())
+            result: reader.Block = {
+                "state": STARTED if over else PASSED if status == 0 else FAILED,
+                "status": UNFINISHED if over else status, "seconds": round(spent, 1)}
+            if over:
+                result["why"] = f"it did not finish in {self.timeout:g} seconds"
+            if result["state"] != PASSED:
+                result.update({"output": _tail(output), "whole": output})
+            done.append((one, result))
+        return done
+
+    def take(self, checks: list[reader.Block], at_once: int) -> dict[str, tuple[bool, reader.Block]]:
+        answers: dict[str, tuple[bool, reader.Block]] = {}
+        todo = list(checks)
+        waited: dict[str, float] = {}
+        asked: dict[str, float] = {}
+
+        def answered(check: reader.Block, beside: bool, result: reader.Block) -> None:
+            self.unmoved()
+            key = reader.as_text(check["key"])
+            answers[key] = (beside, result)
+            self.keep(key, {**result, "workflows": check["workflows"],
+                            "command": check["command"]})
+
+        while todo or self.running:
+            for one, result in self._reaped():
+                answered(one.check, one.beside, result)
+            for check in list(todo):
+                if len(self.running) >= at_once:
+                    break
+                key, command = reader.as_text(check["key"]), reader.as_text(check["runs"])
+                now = time.monotonic()
+                if now - asked.get(key, -PLACE_SECONDS) < PLACE_SECONDS:
+                    continue
+                asked[key] = now
+                refused = self.places.take(command)
+                if refused is None:
+                    todo.remove(check)
+                    unlaunched = self._launch(check)
+                    if unlaunched is not None:
+                        answered(check, False, unlaunched)
+                    continue
+                if self.places.shares(command, self._commands()):
+                    waited.pop(key, None)
+                    continue
+                if now - waited.setdefault(key, now) >= self.places.bound(command):
+                    todo.remove(check)
+                    answered(check, False, {"state": WAITING, "why": refused})
+            time.sleep(POLL_SECONDS)
+        return answers
+
+    def end(self) -> None:
+        for one in self.running:
+            one.end()
+            one.printed.close()
+        self.running.clear()
+        self.places.give_all_back()
+
+
+@contextlib.contextmanager
+def clean_tree(resolved: reader.Config, root: str, commit: str, branch: str) -> Iterator[str]:
+    top = ledger.top(root)
+    default = claim.git(top, "symbolic-ref", "-q", f"refs/remotes/{REMOTE}/HEAD", check=False)
+    address = claim.git(top, "config", "--get", f"remote.{REMOTE}.url", check=False)
+    with tempfile.TemporaryDirectory() as beside:
+        at = os.path.join(beside, os.path.basename(top) or "tree")
+        _git(beside, "clone", "--quiet", "--shared", "--no-checkout", "--origin", REMOTE, top, at)
+        claim.git(at, "symbolic-ref", "--delete", f"refs/remotes/{REMOTE}/HEAD", check=False)
+        if default.returncode == 0:
+            _git(at, "symbolic-ref", f"refs/remotes/{REMOTE}/HEAD", default.stdout.strip())
+        _git(at, "fetch", "--quiet", "--no-tags", REMOTE,
+             f"+refs/remotes/{REMOTE}/*:refs/remotes/{REMOTE}/*")
+        if address.returncode == 0:
+            _git(at, "config", f"remote.{REMOTE}.url", address.stdout.strip())
+        _git(at, "checkout", "--quiet", "--no-track", "-B", branch, commit)
+        stated = resolved.config_path
+        if stated:
+            beneath = os.path.relpath(os.path.realpath(stated), os.path.realpath(top))
+            copied = os.path.join(at, beneath)
+            if not beneath.startswith(os.pardir) and not os.path.exists(copied):
+                os.makedirs(os.path.dirname(copied), exist_ok=True)
+                with open(stated, "rb") as source, open(copied, "wb") as target:
+                    target.write(source.read())
+        yield at
+
+
+def _uncommitted(root: str) -> list[str]:
+    return [line[3:] for line in _git(root, "status", "--porcelain").splitlines() if line.strip()]
+
+
+def _at_once() -> int:
+    return max(1, (os.cpu_count() or 1) // 2)
+
+
+def _minutes(resolved: reader.Config) -> float:
+    stated = resolved.runner()
+    budget = stated.get("budget_minutes") if stated else None
+    return float(budget) if isinstance(budget, int) else float(DEFAULT_MINUTES)
+
+
+def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
+    if not names:
+        return checks
+    known = {reader.as_text(name) for check in checks for name in reader.as_list(check["workflows"])}
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise LocalCheckError(f"no check of this project is named {', '.join(unknown)}; "
+                              f"`{COMMAND} plan` lists them ({CITATION}).")
+    return [check for check in checks if set(names) & set(reader.as_texts(check["workflows"]))]
+
+
+def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: bool = False,
+        timeout: float | None = None, at_once: int | None = None) -> reader.Block:
+    branch = branch_of(root)
+    digest = ledger.config_digest(resolved)
+    binding = ledger.binding(root, digest)
+    if in_a_clean_tree:
+        binding = {**binding, "worktree": CLEAN}
+    elif not names and binding["worktree"] != CLEAN:
+        raise LocalCheckError(
+            f"the tree carries {', '.join(_uncommitted(root)[:10])} uncommitted, and a push carries "
+            f"the commit without it. Commit it, or take the pass with `--in-a-clean-tree` "
+            f"({CITATION}).")
+    if binding["worktree"] == CLEAN:
+        base, paths = change_at(resolved, root, reader.as_text(binding["head"]), branch, REMOTE)
+    else:
+        _branch, base, paths, unread = claim.change_in(root, REMOTE)
+        if unread is not None:
+            raise Unreadable(f"{unread} ({CITATION}).")
+    checks = _wanted(planned(resolved, branch, base, paths), names)
+    path = record_path(resolved, root, binding)
+    held = reader.as_block(load_record(path, binding).get("checks"))
+    todo = [check for check in checks if check["answer"] == RUNS
+            and reader.as_block(held.get(reader.as_text(check["key"]))).get("state") != PASSED]
+    began = time.monotonic()
+    width = at_once or _at_once()
+
+    def keep(key: str, result: reader.Block | None) -> None:
+        if result is not None and "whole" in result:
+            log = f"{path[:-len('.json')]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.log"
+            with open(log, "w", encoding="utf-8", errors="replace") as out:
+                out.write(reader.as_text(result["whole"]))
+            result = {**{name: value for name, value in result.items() if name != "whole"},
+                      "log": log}
+        _keep(path, binding, key, result)
+
+    def unmoved() -> None:
+        if in_a_clean_tree:
+            return
+        moved = ledger.stale_by(binding, ledger.binding(root, digest))
+        if moved:
+            raise LocalCheckError(
+                f"the tree's {', '.join(moved)} moved while the checks ran, so what they show is "
+                f"of no commit. Edit nothing during a pass; where a check itself writes files, "
+                f"take it with `--in-a-clean-tree` ({CITATION}).")
+
+    before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        with contextlib.ExitStack() as stack:
+            tree = root
+            if in_a_clean_tree:
+                tree = stack.enter_context(
+                    clean_tree(resolved, root, reader.as_text(binding["head"]), branch))
+            told, unprepared = prepare(resolved, tree, root) if todo else ({}, None)
+            if unprepared is not None:
+                for check in todo:
+                    keep(reader.as_text(check["key"]), {
+                        "state": NOT_HERE, "why": unprepared, "workflows": check["workflows"],
+                        "command": check["command"]})
+                todo = []
+            sweep = Sweep(resolved, tree, told, timeout or _minutes(resolved) * 60, keep,
+                          Places(resolved, root), unmoved)
+            try:
+                first = sweep.take(todo, width)
+                beside = [check for check in todo
+                          if first[reader.as_text(check["key"])][0]
+                          and first[reader.as_text(check["key"])][1].get("state") == FAILED]
+                for check in beside:
+                    key = reader.as_text(check["key"])
+                    _beside, second = sweep.take([check], 1)[key]
+                    keep(key, {**second, "workflows": check["workflows"],
+                               "command": check["command"], "again": True})
+            finally:
+                sweep.end()
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+    answer = evaluated(resolved, root, binding, branch, base, paths)
+    if not names:
+        spent: reader.Block = {
+            "seconds": round(time.monotonic() - began, 1), "ran": len(todo), "at_once": width,
+            "processors": os.cpu_count(),
+            "taken": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        with _locked(os.path.dirname(path)):
+            record = load_record(path, binding)
+            _written_whole(path, {**record, "passes": [*reader.as_list(record.get("passes")), spent]})
+        _count_pass(os.path.dirname(path), branch, status_of(answer) == 1)
+        answer = {**evaluated(resolved, root, binding, branch, base, paths), "pass": spent}
+    _forget_old(os.path.dirname(path))
+    return answer
+
+
+def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch: str, base: str,
+              paths: list[str]) -> reader.Block:
+    path = record_path(resolved, root, binding)
+    record = load_record(path, binding)
+    held = reader.as_block(record.get("checks"))
+    out: list[reader.Value] = []
+    for check in planned(resolved, branch, base, paths):
+        if check["answer"] == RUNS:
+            kept = reader.as_block(held.get(reader.as_text(check["key"])))
+            state = reader.as_text(kept.get("state")) if kept else MISSING
+            out.append({**check, **kept, "state": state,
+                        "workflows": check["workflows"], "command": check["command"]})
+        else:
+            out.append({**check, "state": check["answer"]})
+    return {"branch": branch, "base": base, **binding, "checks": out, "record": path,
+            "changes": len(paths),
+            "failing_passes": failing_passes(os.path.dirname(path), branch)}
+
+
+def in_state(answer: reader.Block, *states: str) -> list[reader.Block]:
+    return [check for check in reader.as_blocks(answer.get("checks"))
+            if check.get("state") in states]
+
+
+def status_of(answer: reader.Block) -> int:
+    if in_state(answer, FAILED):
+        return 1
+    return 3 if in_state(answer, STARTED, WAITING, MISSING) else 0
+
+
+def _names(check: reader.Block) -> str:
+    return ", ".join(reader.as_texts(check.get("workflows")))
+
+
+def report(answer: reader.Block) -> list[str]:
+    at = reader.as_text(answer.get("head"))[:12]
+    if answer.get("worktree") != CLEAN:
+        at += " with this tree's uncommitted edits"
+    passed = in_state(answer, PASSED)
+    lines = [f"Checks passed on this machine at {at}: {len(passed)}. The code host's own runs "
+             "still decide the merge."]
+    again = [_names(check) for check in passed if check.get("again")]
+    if again:
+        lines.append(f"Passed only when run alone, after failing beside others: {'; '.join(again)}.")
+    for check in in_state(answer, FAILED):
+        lines.append(f"Failed here: {_names(check)}, `{check.get('command')}` exited "
+                     f"{check.get('status')} (whole output: {check.get('log')}):\n"
+                     f"{check.get('output')}")
+    for check in in_state(answer, STARTED):
+        lines.append(f"Did not finish here: {_names(check)}, `{check.get('command')}`"
+                     + (f": {check.get('why')}." if check.get("why") else "."))
+    for check in in_state(answer, WAITING):
+        lines.append(f"Still waiting for a place, and not failed: {_names(check)}: "
+                     f"{check.get('why')}")
+    missing = in_state(answer, MISSING)
+    if missing:
+        lines.append("Not run here yet: " + "; ".join(_names(check) for check in missing) + ".")
+    for check in in_state(answer, NOT_HERE):
+        lines.append(f"Not run on this machine, and answered by the code host's run: "
+                     f"{_names(check)}: {check.get('why')}.")
+    failing = answer.get("failing_passes")
+    if isinstance(failing, int) and failing >= FAILING_PASSES:
+        lines.append(f"{failing} whole passes in a row on `{answer.get('branch')}` ended with a "
+                     f"check failing: stop here, and put the failure to the person ({CITATION}).")
+    return lines
+
+
+def read_at(resolved: reader.Config, root: str, commit: str, branch: str,
+            remote: str = REMOTE, timeout: float | None = None) -> reader.Block:
+    base, paths = change_at(resolved, root, commit, branch, remote, timeout)
+    binding: reader.Block = {"head": commit, "worktree": CLEAN,
+                             "config": ledger.config_digest(resolved)}
+    return evaluated(resolved, root, binding, branch, base, paths)
+
+
+def _now(resolved: reader.Config, root: str) -> reader.Block:
+    return read_at(resolved, root, ledger.head(root), branch_of(root))
+
+
+def excuse(resolved: reader.Config, root: str, workflow: str,
+           host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
+           ) -> tuple[reader.Block, int]:
+    branch = branch_of(root)
+    binding = ledger.binding(root, ledger.config_digest(resolved))
+    if binding["worktree"] != CLEAN:
+        raise LocalCheckError(f"the tree carries uncommitted changes; commit them first ({CITATION}).")
+    answer = _now(resolved, root)
+    failed = [check for check in in_state(answer, FAILED)
+              if workflow in reader.as_texts(check.get("workflows"))]
+    if not failed:
+        raise LocalCheckError(f"no failure of `{workflow}` is kept for this commit ({CITATION}).")
+    check = failed[0]
+    base = _git(root, "merge-base", f"{REMOTE}/{answer['base']}", "HEAD").strip()
+    said: reader.Block = {"check": workflow, "base": base}
+    with clean_tree(resolved, root, base, branch) as at:
+        told, unprepared = prepare(resolved, at, root)
+        if unprepared is not None:
+            raise Unreadable(unprepared)
+        kept: list[reader.Block] = []
+        places = Places(resolved, root)
+        sweep = Sweep(resolved, at, told, _minutes(resolved) * 60,
+                      lambda _key_of, result: kept.append(result) if result else None, places,
+                      lambda: None)
+        before = {number: signal.signal(number, _ended)
+                  for number in (signal.SIGTERM, signal.SIGHUP)}
+        try:
+            _beside, there = sweep.take([check], 1)[reader.as_text(check["key"])]
+        finally:
+            sweep.end()
+            for number, handler in before.items():
+                signal.signal(number, handler)
+    if there.get("state") == PASSED:
+        return {**said, "excused": False,
+                "reply": [f"`{workflow}` passes at the base commit {base[:12]}, so this change "
+                          f"broke it: fix it ({CITATION})."]}, 1
+    if there.get("state") != FAILED:
+        raise Unreadable(f"`{workflow}` gave no verdict at the base commit {base[:12]}: "
+                         f"{there.get('why')} ({CITATION}).")
+    slug = resolved.get("host.repo")
+    listed, unread = (host or enforce.runs_for_commit)(str(slug or ""), base, root)
+    mine = [one for one in listed if one.get("workflowName") == workflow]
+    concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
+    if unread is not None or concluded not in ("success", "failure"):
+        because = unread or (f"its run there is {concluded or 'not over'}" if mine
+                             else "the host lists no run of it for that commit")
+        raise Unreadable(f"`{workflow}` fails at the base commit {base[:12]} too, and what the "
+                         f"code host's run of it there showed is not known: {because} ({CITATION}).")
+    if concluded == "failure":
+        return {**said, "excused": False,
+                "reply": [f"`{workflow}` fails at the base commit {base[:12]} on the code host too, "
+                          f"so it is a real defect: fix it in this change ({CITATION})."]}, 1
+    why = (f"it fails on this machine at the base commit {base[:12]} as well, where the code "
+           f"host's run passed, so the machine causes it. It printed: "
+           + " ".join(reader.as_text(there.get("output")).split())[-300:])
+    _keep(record_path(resolved, root, binding), binding, reader.as_text(check["key"]),
+          {"state": NOT_HERE, "why": why, "workflows": check["workflows"],
+           "command": check["command"], "here": check.get("output"), "there": there.get("output")})
+    return {**said, "excused": True, "reply": [f"Not run on this machine: `{workflow}`: {why}"]}, 0
+
+
+def _print(answer: reader.Block) -> None:
+    print(json.dumps(answer, indent=2, ensure_ascii=False))
+
+
+def _arg(args: argparse.Namespace, name: str) -> str | None:
+    given: object = getattr(args, name, None)
+    return given if isinstance(given, str) else None
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("--skills-root", default=".")
+    parser.add_argument("--self-test", action="store_true")
+    sub = parser.add_subparsers(dest="operation")
+    for name in ("plan", "run", "read", "report", "excuse"):
+        command = sub.add_parser(name)
+        command.add_argument("--root", default=None, help="the tree the change is in")
+        command.add_argument("--skills-root", default=argparse.SUPPRESS)
+        if name == "run":
+            command.add_argument("--check", action="append", default=[], metavar="WORKFLOW")
+            command.add_argument("--in-a-clean-tree", action="store_true")
+            command.add_argument("--timeout", type=float, default=None)
+        if name == "excuse":
+            command.add_argument("--check", required=True, metavar="WORKFLOW")
+    args = parser.parse_args(argv)
+    self_testing: object = args.self_test
+    if self_testing:
+        return self_test()
+    chosen = _arg(args, "operation")
+    if chosen is None:
+        parser.print_usage(sys.stderr)
+        return 2
+    try:
+        given = _arg(args, "root")
+        resolved = reader.load(_arg(args, "skills_root") or ".").standing_in(given)
+        root = ledger.top(os.path.abspath(given or resolved.code_root))
+        if chosen == "plan":
+            branch, base, paths, unread = claim.change_in(root, REMOTE)
+            if unread is not None:
+                raise Unreadable(f"{unread} ({CITATION}).")
+            _print({"runs_here": resolved.run_checks_locally(), "branch": branch, "base": base,
+                    "checks": [*planned(resolved, branch, base, paths)]})
+            return 0
+        if not resolved.run_checks_locally():
+            off = (f"This project runs no check on this machine before a push "
+                   f"(`{reader.RUN_CHECKS_LOCALLY}: false`, {CITATION}); the code host's runs answer.")
+            print(off) if chosen == "report" else _print({"reply": [off]})
+            return 0
+        if chosen == "excuse":
+            answer, status = excuse(resolved, root, _arg(args, "check") or "")
+            _print(answer)
+            return status
+        if chosen == "run":
+            listed: object = args.check
+            names = [str(name) for name in listed] if isinstance(listed, list) else []
+            limit: object = args.timeout
+            clean: object = args.in_a_clean_tree
+            answer = run(resolved, root, names, clean is True,
+                         limit if isinstance(limit, float) else None)
+        else:
+            answer = _now(resolved, root)
+        if chosen == "report":
+            print("\n".join(report(answer)))
+            return 0
+        _print({"branch": answer["branch"], "head": answer["head"], "record": answer["record"],
+                "pass": answer.get("pass"), "reply": [*report(answer)]})
+        return status_of(answer)
+    except LocalCheckError as error:
+        _print({"reply": [str(error)]})
+        return 1
+    except (reader.ConfigError, claim.ClaimError, Unreadable, ledger.Unreadable, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+
+
+ON_EVERY_CHANGE: list[reader.Value] = ["pull_request -> *", "push -> main"]
+
+
+def a_check(workflow: str, command: str | None, **more: reader.Value) -> reader.Block:
+    entry: reader.Block = {"workflow": workflow, "triggers": ON_EVERY_CHANGE, **more}
+    if command is not None:
+        entry["mirrors"] = command
+    return entry
+
+
+def in_repository(root: str, *args: str) -> str:
+    return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def write_in(root: str, name: str, text: str) -> None:
+    path = os.path.join(root, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def commit_in(root: str, name: str, text: str) -> str:
+    write_in(root, name, text)
+    in_repository(root, "add", "-A")
+    in_repository(root, "commit", "-qm", name)
+    return in_repository(root, "rev-parse", "HEAD")
+
+
+def a_project(where: str, checks: list[reader.Block], host: reader.Block | None = None,
+              more: reader.Block | None = None, files: dict[str, str] | None = None) -> str:
+    os.makedirs(where, exist_ok=True)
+    published = os.path.join(where, "published.git")
+    root = os.path.join(where, "project")
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", published], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", root], check=True)
+    for name, value in (("user.email", "suite"), ("user.name", "suite"),
+                        ("commit.gpgsign", "false"), ("remote.origin.url", published),
+                        ("remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")):
+        in_repository(root, "config", name, value)
+    example = os.path.join(HERE, "..", "config", "examples", "none.yaml")
+    with open(example, encoding="utf-8") as handle:
+        loaded = {**reader.load_text(handle.read(), root).data}
+    loaded["host"] = {**reader.as_block(loaded.get("host")), "repo": "OWNER/REPO",
+                      "checks": [*checks], **(host or {})}
+    loaded.update(more or {})
+    write_in(root, ".claude/mjolnir.yaml", json.dumps(loaded, indent=2))
+    for name, text in (files or {}).items():
+        write_in(root, name, text)
+    commit_in(root, "app/core.txt", "sound\n")
+    in_repository(root, "push", "-q", "origin", "main")
+    in_repository(root, "remote", "set-head", "origin", "main")
+    in_repository(root, "checkout", "-q", "--no-track", "-b", "feature/1-a-change")
+    return root
+
+
+def self_test() -> int:
+    failures = 0
+
+    def check_that(name: str, ok: bool, detail: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+        if not ok:
+            failures += 1
+
+    def states(answer: reader.Block) -> dict[str, str]:
+        return {_names(check): reader.as_text(check.get("state"))
+                for check in reader.as_blocks(answer.get("checks"))}
+
+    def why(answer: reader.Block, workflow: str) -> str:
+        return next((str(check.get("why")) for check in reader.as_blocks(answer.get("checks"))
+                     if _names(check) == workflow), "")
+
+    def refused(call: Callable[[], object], fragment: str) -> tuple[bool, str]:
+        try:
+            answered = call()
+        except (LocalCheckError, Unreadable) as error:
+            return fragment in str(error), str(error)
+        return False, f"not refused: {answered!r}"
+
+    print(f"Holding the checks a push starts, run here before it ({CITATION}):")
+    with tempfile.TemporaryDirectory() as made:
+        scratch = os.path.realpath(made)
+        marker = os.path.join(scratch, "started")
+        root = a_project(os.path.join(scratch, "one"), [
+            a_check("Sound", "grep -q sound app/core.txt"),
+            a_check("Same command", "grep -q sound app/core.txt"),
+            a_check("Documents", "false", paths=["docs/**"]),
+            a_check("Reads the change", f"touch {marker}", not_locally="it reads the open change"),
+            a_check("Scenarios", f"echo every scenario > {marker}"),
+            a_check("Paid", f"spend-money {marker}"),
+            a_check("Absent tool", "a-tool-nobody-has --version"),
+            a_check("Deploy", None),
+        ], more={
+            "test_tiers": {"carrier": "list", "tiers": [
+                {"tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
+                 "selects": "every scenario", "workflow": "Scenarios"}]},
+            "spend_guard": {"approval": "per_invocation", "deny": [
+                {"command": "spend-money", "reason": "it bills an account"}]},
+        })
+        commit_in(root, "app/more.txt", "more\n")
+        resolved = reader.load(root)
+        check_that("the pass is on where the project states nothing",
+                   resolved.run_checks_locally() is True)
+        first = _now(resolved, root)
+        check_that("before a pass, a check this push starts is not run yet and holds the push",
+                   states(first)["Same command, Sound"] == MISSING and status_of(first) == 3,
+                   states(first))
+        taken = run(resolved, root, [])
+        read = states(taken)
+        check_that("a command two workflows mirror is run once and answers both",
+                   read.get("Same command, Sound") == PASSED, read)
+        check_that("a check whose path filter leaves the change out is not run and not missing",
+                   read["Documents"] == NOT_STARTED
+                   and not any("Documents" in line for line in report(taken)), read)
+        check_that("an end-to-end suite and one that costs money are named and never started",
+                   read["Scenarios"] == NOT_HERE and read["Paid"] == NOT_HERE
+                   and not os.path.exists(marker), read)
+        check_that("a check that reads the change is named with the reason the project states",
+                   read["Reads the change"] == NOT_HERE
+                   and any("Reads the change: it reads the open change" in line
+                           for line in report(taken)), report(taken))
+        check_that("a missing tool is named, and is no failure",
+                   read["Absent tool"] == NOT_HERE
+                   and "`a-tool-nobody-has` is not installed" in why(taken, "Absent tool"),
+                   why(taken, "Absent tool"))
+        check_that("a run with no local command is named",
+                   read["Deploy"] == NOT_HERE and "no local command" in why(taken, "Deploy"))
+        check_that("nothing not run here is reported as passed",
+                   report(taken)[0].split(": ")[1].startswith("1."), report(taken)[0])
+        check_that("and the push may go", status_of(taken) == 0)
+        again = run(resolved, root, [])
+        check_that("a result already green for this content is not taken again",
+                   reader.as_block(again.get("pass")).get("ran") == 1, again.get("pass"))
+
+        write_in(root, "app/core.txt", "broken\n")
+        check_that("a whole pass over uncommitted edits is refused, naming them",
+                   *refused(lambda: run(resolved, root, []), "app/core.txt"))
+        edited = run(resolved, root, ["Sound"])
+        check_that("one check is run on the edited tree and fails there",
+                   states(edited)["Same command, Sound"] == FAILED, states(edited))
+        check_that("and that answers for the edit alone, not for the commit",
+                   states(_now(resolved, root))["Same command, Sound"] == PASSED)
+        commit_in(root, "app/core.txt", "broken\n")
+        moved = _now(resolved, root)
+        check_that("an edit after a green pass makes it out of date",
+                   states(moved)["Same command, Sound"] == MISSING and status_of(moved) == 3)
+        write_in(root, "app/core.txt", "sound\n")
+        behind = run(resolved, root, [], in_a_clean_tree=True)
+        check_that("a pass in a clean tree reads the commit and not the edits",
+                   states(behind)["Same command, Sound"] == FAILED, report(behind))
+        in_repository(root, "checkout", "-q", "--", "app/core.txt")
+        failed = run(resolved, root, [])
+        check_that("a failure holds the push and is named with its command",
+                   status_of(failed) == 1
+                   and any("Failed here: Same command, Sound, `grep -q sound app/core.txt` exited 1"
+                           in line for line in report(failed)), report(failed))
+        run(resolved, root, [])
+        third = run(resolved, root, [])
+        check_that("three whole passes failing in a row are put to the person",
+                   any("put the failure to the person" in line for line in report(third)),
+                   report(third))
+        check_that("an unknown check is refused by name",
+                   *refused(lambda: run(resolved, root, ["No such"]), "No such"))
+
+        def host(conclusion: str | None) -> Callable[[str, str, str],
+                                                     tuple[list[reader.Block], str | None]]:
+            listed: list[reader.Block] = [] if conclusion is None else [
+                {"workflowName": "Sound", "status": "completed", "conclusion": conclusion}]
+            return lambda _slug, _head, _root: (listed, None)
+
+        answer, status = excuse(resolved, root, "Sound", host("success"))
+        check_that("a check that passes at the base was broken by this change",
+                   status == 1 and "this change broke it" in str(answer["reply"]), answer)
+
+        machine = a_project(os.path.join(scratch, "machine"), [
+            a_check("Sound", "sh check.sh")], files={"check.sh": "echo wrong version; exit 1\n"})
+        commit_in(machine, "app/more.txt", "more\n")
+        ill = reader.load(machine)
+        run(ill, machine, [])
+        answer, status = excuse(ill, machine, "Sound", host("failure"))
+        check_that("one red at the base on the host too is a defect to fix",
+                   status == 1 and "real defect" in str(answer["reply"]), answer)
+        check_that("one the host has no run of at the base is not excused",
+                   *refused(lambda: excuse(ill, machine, "Sound", host(None)), "not known"))
+        answer, status = excuse(ill, machine, "Sound", host("success"))
+        after = _now(ill, machine)
+        check_that("one red here at the base and green on the host is the machine's",
+                   status == 0 and states(after)["Sound"] == NOT_HERE and status_of(after) == 0
+                   and "wrong version" in why(after, "Sound"), report(after))
+
+        for name, command, said in (
+                ("a wrong language version", "echo needs version 9 >&2; exit 2", "needs version 9"),
+                ("a preparation that prints no directory", "echo nowhere", "printed no directory")):
+            unready = a_project(os.path.join(scratch, name.replace(" ", "-")),
+                                [a_check("Sound", "true")], host={"local_environment": command})
+            commit_in(unready, "app/more.txt", "more\n")
+            told = run(reader.load(unready), unready, [])
+            check_that(f"{name} names every check as not run, with what it printed",
+                       states(told)["Sound"] == NOT_HERE and said in why(told, "Sound")
+                       and status_of(told) == 0, report(told))
+        tools = os.path.join(scratch, "tools")
+        write_in(tools, "a-prepared-tool", "#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(tools, "a-prepared-tool"), 0o755)
+        ready = a_project(os.path.join(scratch, "ready"), [a_check("Sound", "a-prepared-tool")],
+                          host={"local_environment": f"echo installing; echo {tools}"})
+        commit_in(ready, "app/more.txt", "more\n")
+        check_that("a prepared directory is where a check finds its tool",
+                   states(run(reader.load(ready), ready, []))["Sound"] == PASSED)
+
+        slow = a_project(os.path.join(scratch, "slow"), [
+            a_check("Slow", "sleep 30"),
+            a_check("Quick", "true")])
+        commit_in(slow, "app/more.txt", "more\n")
+        timed = run(reader.load(slow), slow, [], timeout=0.5)
+        check_that("a check that did not finish is not passed and holds the push",
+                   states(timed) == {"Slow": STARTED, "Quick": PASSED} and status_of(timed) == 3,
+                   states(timed))
+        caller = subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--skills-root", slow, "run"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=slow)
+        held = record_path(reader.load(slow), slow, {"head": ledger.head(slow), "worktree": CLEAN})
+
+        def slow_is_held() -> bool:
+            with contextlib.suppress(OSError, ValueError):
+                with open(held, encoding="utf-8") as handle:
+                    kept: object = json.load(handle)
+                checks = reader.as_block(reader.as_block(reader.as_value(kept)).get("checks"))
+                return reader.as_block(checks.get("|sleep 30")).get("pid") == caller.pid
+            return False
+
+        until = time.monotonic() + 20
+        while time.monotonic() < until and not slow_is_held():
+            time.sleep(0.05)
+        caller.terminate()
+        caller.wait(timeout=20)
+        check_that("a stopped pass leaves its check read as not finished",
+                   states(_now(reader.load(slow), slow))["Slow"] == STARTED)
+
+        alone = os.path.join(scratch, "alone")
+        crowded = a_project(os.path.join(scratch, "crowded"), [
+            a_check("Holds it", f"mkdir {alone} && sleep 0.6 && rmdir {alone}"),
+            a_check("Needs it", f"sleep 0.2; mkdir {alone} && rmdir {alone}")])
+        commit_in(crowded, "app/more.txt", "more\n")
+        beside = run(reader.load(crowded), crowded, [], at_once=2)
+        check_that("a check red only beside another is run alone and reported as such",
+                   states(beside) == {"Holds it": PASSED, "Needs it": PASSED}
+                   and any("only when run alone" in line and "Needs it" in line
+                           for line in report(beside)), report(beside))
+
+        times = os.path.join(scratch, "times")
+        os.makedirs(times)
+        one_place: reader.Block = {
+            "kind": "in_place", "work_in_shared_checkout": None, "parallel_trees": False,
+            "tree_dir": None, "mechanics": None, "regenerable": None,
+            "exclusive_resources": [{
+                "name": "the one place", "cap": 1, "subject": "call",
+                "claimed_by": [{"command": "sh", "args_match": "hold\\.sh"}], "ttl": 600, "wait_up_to": 2}]}
+        limited = a_project(os.path.join(scratch, "limited"), [
+            a_check(f"Check {letter}", f"sh hold.sh {letter}") for letter in "abc"],
+            more={"branch_model": one_place},
+            files={"hold.sh": "date +%s.%N > " + times + "/$1.in\nmkdir " + times
+                              + "/held || exit 1\nsleep 0.3\nrmdir " + times + "/held\n"})
+        commit_in(limited, "app/more.txt", "more\n")
+        bounded = reader.load(limited)
+        orderly = run(bounded, limited, [], at_once=3)
+        check_that("checks sharing a resource of one place never overlap, and all pass",
+                   set(states(orderly).values()) == {PASSED}
+                   and not any(check.get("again") for check in in_state(orderly, PASSED)),
+                   report(orderly))
+        places = Places(bounded, limited)
+        check_that("and the pass gives its place back",
+                   places.store is not None
+                   and not enforce.live_leases(places.store, time.time()))
+        commit_in(limited, "app/more.txt", "still more\n")
+        places.take("sh hold.sh elsewhere")
+        waiting = run(bounded, limited, ["Check a"])
+        places.give_all_back()
+        check_that("a check that got no place is waiting, holds the push, and is not failed",
+                   states(waiting)["Check a"] == WAITING and status_of(waiting) == 3
+                   and any("not failed: Check a" in line for line in report(waiting)),
+                   report(waiting))
+
+        ran = os.path.join(scratch, "ran-with-the-setting-off")
+        off = a_project(os.path.join(scratch, "off"), [a_check("Sound", f"touch {ran}")],
+                        host={"run_checks_locally": False})
+        commit_in(off, "app/more.txt", "more\n")
+        declined = [subprocess.run(
+            [sys.executable, os.path.abspath(__file__), *words, "--root", off, "--skills-root", off],
+            capture_output=True, text=True, check=False)
+            for words in (["run"], ["run", "--check", "Sound"], ["report"])]
+        check_that("with the setting off nothing is run, whole or alone, and the answer says so",
+                   [one.returncode for one in declined] == [0, 0, 0]
+                   and all("before a push" in one.stdout for one in declined)
+                   and not os.path.exists(ran), [one.stdout + one.stderr for one in declined])
+
+        two = a_project(os.path.join(scratch, "two"), [
+            a_check(f"Check {number}", f"sleep 0.{number}") for number in range(1, 7)])
+        commit_in(two, "app/more.txt", "more\n")
+        pair = [subprocess.Popen(
+            [sys.executable, os.path.abspath(__file__), "--skills-root", two, "run"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=two) for _ in range(2)]
+        for one in pair:
+            one.wait(timeout=60)
+        both = _now(reader.load(two), two)
+        check_that("two passes at once leave one whole record",
+                   set(states(both).values()) == {PASSED} and [one.returncode for one in pair]
+                   == [0, 0], states(both))
+    print(f"{failures} failed" if failures else "every case holds")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

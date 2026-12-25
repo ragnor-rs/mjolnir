@@ -66,6 +66,18 @@ is true, and where it is false the push is not made, which is a stop naming the 
 A path left out is named on the reply. A `stop` is a finding this pass cannot commit, and the reply
 names its paths.
 
+⛔ **Then the checks this push would start are run on that commit, before it is pushed**, for a fix
+and for a base merged in alike, by [`§ 18 → The checks a push starts, run here before it`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it). Start
+it in the background and go on when it ends:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> --skills-root <skills-root>
+```
+
+Where a check fails, fix it and run it by itself with `--check <workflow>` before the next commit.
+Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-checks-this-push-starts-before-it). What `local_checks.py report` says is quoted in this
+pass's reply.
+
 ⛔ **Then push, and check the upstream before doing it.** A branch cut without tracking disabled
 tracks the **base**, so a bare push writes to the base. This role pushes to a branch somebody else
 published, which is the case where the hazard is least expected:

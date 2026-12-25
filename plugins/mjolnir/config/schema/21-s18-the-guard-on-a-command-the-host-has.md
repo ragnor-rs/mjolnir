@@ -16,8 +16,13 @@ statement of which of them reach a change — a record in § 7's sense, written 
 never by the act in hand. Forgetting it is paid twice: the minutes of the run and the place a [§
 10](13-s10-branch-model.md#exclusive-resources) lease holds while a parallel session waits for it.
 
-⛔ **A mirrored check is answered by the host's run on the pushed commit, and a local run of it is
-reserved for nothing a push answers**: a command no workflow mirrors, which is
+**Whether a check runs here before the push is a setting**, `host.run_checks_locally`, on where
+nothing is stated, and [the order it asks for](#the-checks-a-push-starts-run-here-before-it) is stated
+below. The two paragraphs on *the host's to run* and that row of the table hold where it is off, and
+for a check that pass leaves out. The rest of this section holds either way.
+
+⛔ **With the setting off, a mirrored check is answered by the host's run on the pushed commit, and a
+local run of it is reserved for nothing a push answers**: a command no workflow mirrors, which is
 [§ 17](20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration)'s complement, or a planted-defect
 probe, which the escape below admits by name. An edit, a fix or an unpushed commit is committed,
 pushed and read through the runs port's `settle`. Measured on one session before this was a rule: it
@@ -54,7 +59,8 @@ and that is read on the workflow's own jobs, not inferred from a conclusion word
 rule out of the host's cancellation vocabulary. A run cancelled in the queue is routine where an
 account's runners take one job at a time, and refusing on one refuses the only check there was.
 
-**Where no run exists for the code in hand, whether one will is read on the change.** A tree
+**With the setting off, and no run for the code in hand, whether one will exist is read on the
+change.** A tree
 carrying edits, a commit not pushed, a change not opened and a pushed commit whose run the host has
 not created are each one step short of the run that answers for the command — the state a session
 is in while it iterates, and the one a guard reading only the runs lets every call through in. The
@@ -85,8 +91,8 @@ not read as absent: both are a run that exists for this commit, which is the que
 
 | Answer | What it is | What it does |
 |---|---|---|
-| **already run** | a run mirroring this command exists for this commit, executed steps and is operational | refuses, naming the workflow, the run and what unblocks it |
-| **the host's to run** | no run of it exists for the code in hand yet, and a workflow mirroring it reaches the change the tree is pushed as | refuses, naming the workflow and the remedy: commit, push, and read the run through `settle` |
+| **already run** | a run mirroring this command exists for this commit, executed steps and is operational; or, with the setting on, the check is already green here on exactly this content | refuses, naming the workflow, the run and what unblocks it, or the result kept here |
+| **the host's to run** | with the setting off, no run of it exists for the code in hand yet, and a workflow mirroring it reaches the change the tree is pushed as | refuses, naming the workflow and the remedy: commit, push, and read the run through `settle` |
 | **nothing has run** | no run of it answers about this code, and none will — a trigger that does not fire on the change, a path filter that legitimately excludes it, a run that started no step, or a job the run never executed | proceeds: the local verdict is the only one there is |
 | **nothing can run** | the change is conflicted, so the host produces no run for it at all | proceeds, **and says so rather than reporting the answer above**: the remedy is to resolve the conflict, and a reader told *no checks, go ahead* is sent to run a suite whose result cannot land |
 | **unestablished** | the host could not be read, its client did not answer, the commit in the tree or the change it is pushed as could not be read, or a stated probe could not say whether the host can run these jobs | proceeds, naming which half was unestablished ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)) |
@@ -98,6 +104,83 @@ not been told. A command no run exists for yet is read on the change before the 
 whether the change is conflicted, so a conflicted change a mirroring workflow reaches is refused as
 *the host's to run* rather than answered *nothing can run*: the refusal names the conflict, which
 `settle` reports, and resolving it is what produces the run.
+
+### The checks a push starts, run here before it
+
+**Commit, run the checks the push would start on that commit, fix and commit until none fails,
+push, then wait for the host's runs.** A check that fails on the host is one more message to a
+person who could do nothing about it, and most of what fails there would have failed here first.
+The host's runs are still waited for and still decide the merge: nothing on the merge path reads
+what a local pass showed.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --skills-root <the skills root>
+```
+
+**Which pushes.** Every push that carries a change to a branch: the first one, a review's fix, a
+merge of the base, a fix for a run that failed on the host, and the saving and releasing roles'
+own. A push that differs from the base by nothing, as a claim's publication does, starts no check
+and runs none. What a push carries is read from the commit it names and never from the tree.
+
+**Which checks.** The ones [§ 2](05-s2-code-host.md#2-code-host)'s facet says that push starts, on the branch or on its pull
+request, and no second list. One whose triggers or path filter leave the change out is not run and
+not named as missing. A command two workflows mirror is run once.
+
+**A check that cannot run here is named as not run, with its reason, and never shown as passed.**
+The host's run answers it, so it does not hold the push. The reasons are these and no others:
+
+| Reason | Where it is read |
+|---|---|
+| the project says why it is not run here | `not_locally`, beside the command |
+| it is an end-to-end or acceptance tier, or one started only when asked | [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) |
+| it spends money | [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) |
+| no local command is stated for it, or whether the push starts it is not known | § 2 |
+| a tool or a language version it needs is not on this machine | the pass itself, which says what is missing |
+| the machine fails it and the change does not | `excuse`, below |
+
+**What each result is worth.** A result is kept for one commit, one state of the tree and one
+configuration, and answers for nothing else: an edit after a green pass makes it out of date. A push
+is answered only by results taken at its own commit with nothing uncommitted.
+
+| The result | What it does to the push |
+|---|---|
+| passed | lets it go |
+| failed | holds it, naming the check and what it printed |
+| started and not finished, by a stop, a kill or the time bound | holds it: it is not a pass |
+| waiting for a place on [an exclusive resource](13-s10-branch-model.md#exclusive-resources) | holds it, and is not reported as a failure |
+| not run here, with its reason | lets it go |
+
+**While fixing, the check that failed is run alone**, with `--check <workflow>`, on the edited tree
+if that is quicker. **The full pass is then taken once, over the commit that will be pushed**: it
+runs only what has no green result there. Where the tree carries edits that are not part of the
+push, `--in-a-clean-tree` takes the pass in a clone of the commit.
+
+**The pass runs checks side by side, on half the machine's processors.** Each takes its places on a
+limited resource as any other command does. One that failed beside others is run again alone, and
+that second answer stands; a pass reached that way is reported as one. A check is stopped at
+`host.runner.budget_minutes`, or at 30 minutes where none is stated.
+
+**`excuse --check <workflow>` answers a failure the machine causes.** It runs the check at the
+commit the change is based on and reads the host's run of that commit.
+
+| At the base commit, here | At the base commit, on the host | What it says |
+|---|---|---|
+| passes | not read | this change broke it; the failure stands |
+| fails | green | the machine causes it: named as not run, with both outputs |
+| fails | red | a real defect, fixed in this change |
+| fails | not known | nothing is excused, and the read that failed is named |
+
+⛔ **Three whole passes in a row on one branch that end with a check failing are a stop**: the
+failure is put to the person with the options and what each costs. They are counted apart from [§
+2's fix cycles](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is).
+
+A pass outlasts what one call may take, so it is started in the background and the role goes on when
+it ends. `report` prints the lines the reply and the change's test plan carry. What refuses a push
+whose checks have no answer is
+[§ 7's](10-s7-carrier.md#a-push-whose-checks-have-not-passed-here-held-at-the-call).
+
+⚠️ What it does not prevent: a check can pass here and fail on the host, on another operating
+system, on a base that moved meanwhile, or because it was one named as not run.
 
 ### What may be guarded, and the two ways a refusal stands down
 

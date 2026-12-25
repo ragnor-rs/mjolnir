@@ -635,6 +635,28 @@ def reaches(
     return next(a for a in answers if a["answer"] == ranked)
 
 
+# The event types the next push of a change produces on the host: `opened` for the
+# change's first head and `synchronize` for every head after it. Which one it is
+# is not read here, so a trigger answering the two differently is unestablished
+# rather than reached (§ 18).
+NEXT_EVENT_TYPES: tuple[str, ...] = ("opened", "synchronize")
+CHANGE_EVENT, PUSH_EVENT = "pull_request", "push"
+
+
+def push_events(branch: str, base: str) -> list[tuple[str, str, tuple[str | None, ...]]]:
+    events: list[tuple[str, str, tuple[str | None, ...]]] = [(PUSH_EVENT, branch, (None,))]
+    if branch != base:
+        events.append((CHANGE_EVENT, base, NEXT_EVENT_TYPES))
+    return events
+
+
+def pushed(record: config.Block, branch: str, base: str, paths: list[str]) -> dict[str, str]:
+    answers = [reaches(record, event, ref, kinds, paths)
+               for event, ref, kinds in push_events(branch, base)]
+    ranked = next(answer for answer in ANSWERS if answer in {a["answer"] for a in answers})
+    return next(a for a in answers if a["answer"] == ranked)
+
+
 def reaching(
     configuration: config.Config,
     event: str,
@@ -1006,6 +1028,20 @@ def self_test() -> int:
     # assertion below quoted eleven words that the surface happens to wrap in
     # the middle of, and it failed against a surface stating exactly them.
     surface = " ".join(_surface_text().split())
+
+    print("what a push of a branch starts, over both events it produces (§ 18)")
+    for label, trigger, branch, expected in (
+            ("a run on a pull request alone is started by a push to a change's branch",
+             "pull_request -> main", "feature/1-x", REACHED),
+            ("a run on a push to any branch is started too", "push -> *", "feature/1-x", REACHED),
+            ("a run on a push to the base alone is not", "push -> main", "feature/1-x",
+             OUT_OF_SCOPE),
+            ("a push to the base itself opens no pull request", "pull_request -> main", "main",
+             OUT_OF_SCOPE)):
+        answered = pushed({"mirrored_by": "the `A run` workflow", "workflow": "A run",
+                           "triggers": trigger, "paths": {"workflow": None, "job": None}},
+                          branch, "main", ["app/core.txt"])
+        check(label, answered["answer"] == expected, repr(answered))
 
     print("the grammar this module carries is the surface's")
     # ⛔ The first of these is the one that matters most: it asserts that this

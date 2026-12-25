@@ -233,6 +233,14 @@ role adds which entry to read:
   committed first and pushed only where `push` is true. Its `local` paths are committed after
   them and never pushed. The reply names every commit left unpushed, with its paths.
 
+⛔ A push of this role's that carries a change is made once the checks it starts have run here, by
+[`§ 18 → The checks a push starts, run here before it`](../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it): between the commit and the push, started
+in the background, with what its `report` prints in the reply.
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <the tree being pushed> --skills-root <skills-root>
+```
+
 This is the one role that acts on an exempt change
 ([`§ 30`](../../config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs)), and only
 where step 3 established that there is no work item in hand.

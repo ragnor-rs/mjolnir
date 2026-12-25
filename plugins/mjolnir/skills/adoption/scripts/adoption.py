@@ -72,6 +72,7 @@ sys.path.insert(0, PLUGIN_SCRIPTS)
 try:
     import config  # noqa: E402
     import documents  # noqa: E402
+    import local_checks  # noqa: E402
     import port  # noqa: E402
     import session_start  # noqa: E402
     import yaml  # noqa: E402
@@ -740,6 +741,26 @@ def window_threshold(loaded: config.Config) -> str:
             f"window is there; setup asks for it, and `{config.WINDOW_DECLINED}` declines it")
 
 
+def local_checks_lines(loaded: config.Config) -> list[str]:
+    if not loaded.run_checks_locally():
+        return ["off — `host.run_checks_locally: false`, so a push's checks are answered by the "
+                "host alone"]
+    told = loaded.local_environment()
+    checks = [(str(record["workflow"]), config.as_text(record["runs"]),
+               local_checks.left_out(loaded, record)) for record in loaded.mirrors()]
+    checks += [(str(run["workflow"]), None, str(
+        run.get(config.NOT_LOCALLY) or "the project states no local command for it"))
+        for run in loaded.defined_runs() if not config.as_list(run["commands"])]
+    lines = ["on — a push waits until the checks it starts have passed on the session's machine"
+             + (f", with what `{told}` prepares" if told else "")]
+    for workflow, runs, why in checks:
+        if why is None and runs is not None and told is None:
+            why = local_checks.missing_tool(runs, dict(os.environ), loaded.code_root)
+        if why is not None:
+            lines.append(f"will not run there: {workflow}: {why}")
+    return lines
+
+
 def session_start_lines(project_dir: str) -> None:
     """Print what a session of the target starts with and no stored transcript shows called.
 
@@ -1160,6 +1181,8 @@ def main(argv: list[str]) -> int:
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
+            for number, said in enumerate(local_checks_lines(loaded)):
+                print(line("checks before a push" if number == 0 else "", said))
         session_start_lines(project_dir)
 
         adapter: str | None = None
@@ -1689,6 +1712,30 @@ def self_test() -> int:
             code, text = run([answering, "--carriers", carriers_file, "--no-host"])
             check(f"a window threshold is reported {how}, and the project stays READY",
                   code == 0 and wanted in text and "VERDICT                   READY" in text)
+
+        for how, host_says, wanted, absent in (
+                ("on where unstated, naming each check that will not run there and why", {"checks": [
+                    {"workflow": "Reads the change", "mirrors": "true", "triggers": "push -> *",
+                     "not_locally": "it reads the open change"},
+                    {"workflow": "Absent tool", "mirrors": "a-tool-nobody-has --version",
+                     "triggers": "push -> *"},
+                    {"workflow": "No command", "triggers": "push -> *"},
+                    {"workflow": "Runs", "mirrors": "true and more", "triggers": "push -> *"}]},
+                 ["on — a push waits", "Reads the change: it reads the open change",
+                  "Absent tool: `a-tool-nobody-has` is not installed",
+                  "No command: the project states no local command"], "will not run there: Runs"),
+                ("off where the project turned it off", {"run_checks_locally": False},
+                 ["checks before a push      off — "], "will not run there")):
+            asking = os.path.join(stage, f"before-a-push-{len(wanted)}")
+            shutil.copytree(served, asking)
+            replanted = config.as_block(yaml.safe_load(example_text))
+            replanted["host"] = {**config.as_block(replanted.get("host")), **host_says}
+            with open(os.path.join(asking, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(replanted, sort_keys=False, allow_unicode=True))
+            code, text = run([asking, "--carriers", carriers_file, "--no-host"])
+            check(f"the checks before a push are reported {how}, and the project stays READY",
+                  code == 0 and all(said in text for said in wanted) and absent not in text)
 
         # What a session of the target starts with is reported beside the verdict and moves
         # neither it nor the exit status, and nothing is written to a settings file for it.

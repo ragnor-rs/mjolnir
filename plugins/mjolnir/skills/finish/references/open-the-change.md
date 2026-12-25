@@ -1,9 +1,10 @@
 # Finish: the commit, the push and the pull request, steps 3 to 5
 
-Contents: step 3, the commit and what the branch admits; step 4, the push and the upstream
-hazard; step 5, the pull request — its title, its base, the criteria held past the merge, the
-closing reference, the summary, the driven test plan, the open items, the `Evidence` section, the
-outward check on the body, and `open_change.py`, the one command the change is opened through.
+Contents: step 3, the commit and what the branch admits; the checks run between the commit and the
+push; step 4, the push and the upstream hazard; step 5, the pull request — its title, its base, the
+criteria held past the merge, the closing reference, the summary, the driven test plan, the open
+items, the `Evidence` section, the outward check on the body, and `open_change.py`, the one command
+the change is opened through.
 
 ## 3. The commit
 
@@ -39,6 +40,28 @@ The reply names every path it left out. A `stop` is a stop of this pass, with th
 A dirty tree here is **derived** from the branch model rather than configured, which is § 6's
 derivation over [`§ 10`](../../../config/schema/13-s10-branch-model.md#10-branch-model)'s key. Report what was found,
 state plainly that nothing was stashed or moved, and leave it alone.
+
+## The checks this push starts, before it
+
+⛔ **Between the commit and the push, the checks the push would start are run on that commit**, for
+the change's first push and for a base merged in alike. The order, what each result is worth and
+what stops the loop are [`§ 18 → The checks a push starts, run here before it`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)'s. Start it in the
+background and go on when it ends:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> --skills-root <skills-root>
+```
+
+- **It exits 0** ⇒ push. That is also the answer where the project turned the setting off.
+- **It exits 1** ⇒ the output names each failed check and what it printed. Fix it in this change,
+  run that check alone with `--check <workflow>`, commit, and take the pass again.
+- **It exits 2** ⇒ something could not be read, named; the push would be refused on the same
+  reading.
+- **It exits 3** ⇒ a check did not finish or got no place. Run it again: what passed is not
+  repeated.
+
+The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
+test plan as they come: a check named there as not run is written as not run, with its reason.
 
 ## 4. The push, and the upstream hazard
 
@@ -140,11 +163,10 @@ tree's build is bound answers about code this branch does not contain, in the di
 passes. A step that was not run is written as not run.
 
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
-and its line quotes that run** — the workflow, the commit and the conclusion `settle` read — never
-a local run of the same command. [`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
-refuses that local run before the push as well as after it, since the host answers for it once the
-code is pushed. A local line is written only for a command no workflow mirrors, or for a run that
-section's escape admits.
+and its line quotes that run** — the workflow, the commit and the conclusion `settle` read. The
+pass before the push is written beside those lines, as `report` prints it, and never in the place
+of one. Any other local line is written only for a command no workflow mirrors, or for a run
+[`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s escape admits.
 
 **The open items section states that there are none, and that statement is read back.** By
 *Nothing is deferred* the count is taken where the items were raised — this body, and every thread
