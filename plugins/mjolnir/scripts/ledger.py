@@ -1601,7 +1601,7 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="a file the writer is to create, once per file")
             command.add_argument("--findings", default=None,
                                  help="the test critic's findings over the test this one replaces")
-            command.add_argument("--comment-asked", action="append", default=[],
+            command.add_argument("--comment-asked", action="append", default=None,
                                  help="a comment the person, the item or a stated practice asks "
                                       "for, in its own words, once per ask")
         if name == "test":
@@ -1923,8 +1923,8 @@ def self_test() -> int:
         check_that("and what somebody asked for goes with it in its own words",
                    reader.as_block(asked_for.get("comments")).get("asked")
                    == ["the unit beside each timeout"], f"{asked_for}")
-        elsewhere = os.path.join(scratch, "own-surface")
-        own_copy = os.path.join(elsewhere, reader.PLUGIN_IN_REPO, "config",
+        surface_project = os.path.join(scratch, "own-surface")
+        own_copy = os.path.join(surface_project, reader.PLUGIN_IN_REPO, "config",
                                 os.path.basename(reader.SURFACE))
         os.makedirs(os.path.dirname(own_copy))
         planted_rule = ("### A comment in code is written where somebody asked for it or a tool "
@@ -1932,7 +1932,7 @@ def self_test() -> int:
         with open(own_copy, "w", encoding="utf-8") as handle:
             handle.write(f"# Planted\n\n{planted_rule}")
         from_own = brief(load(path, "7"), "c1", "x", root, ["checks/c1.sh"],
-                         skills_root=elsewhere)
+                         skills_root=surface_project)
         check_that("the rule is read from the skills root's own surface, never from a copy here",
                    reader.as_block(from_own.get("comments")).get("rule") == planted_rule,
                    f"{from_own}")
@@ -2293,7 +2293,7 @@ def self_test() -> int:
         with open(own_copy, "w", encoding="utf-8") as handle:
             handle.write("# Planted\n\n### Another rule\n\nplanted\n")
         ok, said = refused(lambda: hand_out(forms, "9", "c1", "x", root, ["n1.sh"],
-                                            skills_root=elsewhere), COMMENT_RULE)
+                                            skills_root=surface_project), COMMENT_RULE)
         check_that("⛔ a surface stating no rule on comments is refused by name, and nothing is "
                    "given back", ok and os.path.isfile(os.path.join(root, "n1.sh")), said)
         again_out = hand_out(forms, "9", "c1", "x", root, ["n1.sh"])
