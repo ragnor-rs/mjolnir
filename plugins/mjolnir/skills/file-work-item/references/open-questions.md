@@ -25,7 +25,9 @@ does with the answer:
   ⛔ **The label is the answer's, never a word chosen here** — it is the gate's own mark, and any
   other label leaves an item that reads as ready.
 - **A question about whether or where to file is still asked first** — a duplicate, a parent, a
-  contradiction, the type, the code root, the grouping. The mark does not hold back an item filed in
+  contradiction, the type, the code root, the grouping — and one that can end in filing nothing
+  alone, its header ending in "go?", by [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+  The mark does not hold back an item filed in
   the wrong place.
 - **Where `set_labels` is absent, or `comment` is absent under `comment`**, the item cannot carry its
   mark or its questions. Ask instead, as under `ask`, and name the missing capability in the reply.
