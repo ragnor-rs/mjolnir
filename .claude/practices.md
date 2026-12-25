@@ -176,6 +176,13 @@ only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
 
+## Git's ancestor test exits 1 for a commit that is no ancestor; any other failure is an error
+
+issue 938: forward_shared in prune.py reads only exit 1 as commits the remote does not have, and any
+other failure as a reading that failed
+
+Looked up at: https://git-scm.com/docs/git-merge-base
+
 ## An unset git configuration key is read only from exit 1 of git config --get; the rest is unread
 
 issue 937: claim.py brief says no upstream is configured only on exit 1, for a well-formed key in a

@@ -4630,8 +4630,10 @@ implementing role, by [`schema.md § 47`](../plugins/mjolnir/config/schema/50-s4
 and `merge.mode` is read by the finishing role through
 [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 Under `person_on_host` it is also read by the merge guard, which refuses every merge, and by the
-sweep, which releases what a merge on the host landed, by
-[`schema.md § The loop → A merge a person makes on the host`](../plugins/mjolnir/config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host). `contract.grouping` is held only to being written where the scope is a
+sweep, which stops what the merged branch's tree holds, by
+[`schema.md § The loop → A merge a person makes on the host`](../plugins/mjolnir/config/schema/03-the-loop.md#a-merge-a-person-makes-on-the-host).
+The fast-forward of the shared checkout reads no mode, by
+[`schema.md § The loop → The shared checkout after a merge`](../plugins/mjolnir/config/schema/03-the-loop.md#the-shared-checkout-after-a-merge). `contract.grouping` is held only to being written where the scope is a
 grouping. Whether it names a grouping the project carries is unchecked, because the scope it serves
 resolves to `none`.
 

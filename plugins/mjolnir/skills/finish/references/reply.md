@@ -9,6 +9,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   that no exit was available and the tree is therefore reported rather than released; and what the
   tree's stack left on the machine, each thing removed or kept with its reason, by
   [`teardown.md`](teardown.md), where it stood one up;
+- after a landing of a change, what `prune.py host-merged forward` said of the shared checkout:
+  fast-forwarded, already there, left untouched and for which case, or a reading that failed;
 - after a landing, the artifact: where it was written, the boundary it names, that `save.py check`
   held, and under `committed: true` that it was left uncommitted — or that no store is carried and
   nothing was written;

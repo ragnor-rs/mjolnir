@@ -315,14 +315,18 @@ def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
     report = host_merge(args, landing, run) if landing["slug"] else local_merge(args, landing, run)
     report["item"] = landing["item"]
     item = landing["item"]
+    shared = ([f"the finishing role's step 10, whether or not that release succeeded: bring the "
+               f"shared checkout up to the merge with prune.py host-merged forward --change "
+               f"{landing['slug']}#{landing['number']}"] if landing["slug"] else [])
     report["next"] = (
         [f"the finishing role's step 9: move item {item} through the port",
          "the finishing role's step 10: release the tree and the branch with claim.py release",
+         *shared,
          "the finishing role's step 10, whether or not that release succeeded: write the landing "
          "save artifact, by references/landing-artifact.md"]
         if item is not None and report.get("landed")
         else ["the change carries no work item, so nothing moves; a tree cut for it is released "
-              "with claim.py release"] if report.get("landed")
+              "with claim.py release", *shared] if report.get("landed")
         else ["nothing landed: the change and its tree stay as they are, and the merge is not "
               "retried until its state is read"])
     return report
@@ -439,6 +443,11 @@ def self_test() -> int:
     check("and its landing save, owed whether or not the release succeeds",
           "landing-artifact.md" in str(report["next"])
           and "whether or not that release succeeded" in str(report["next"]), repr(report))
+    said = str(report["next"])
+    order = [said.find(step) for step in ("claim.py release", "host-merged forward --change o/r#7",
+                                          "landing-artifact.md")]
+    check("and the shared checkout's fast-forward, between the release and the save",
+          -1 not in order and order == sorted(order), repr(report))
     check("the method, the subject and the deletion are named on the client's call",
           calls[0] == ["gh", "pr", "merge", "7", "--repo", "o/r", "--squash", "--subject",
                        "a subject", "--delete-branch"], repr(calls[0]))
@@ -460,6 +469,8 @@ def self_test() -> int:
     report = land(args, landing, run)
     check("a change carrying no item lands with nothing to move",
           report["exit"] == LANDED and "no work item" in str(report["next"]), repr(report))
+    check("and its shared checkout is still brought up to the merge",
+          "host-merged forward --change o/r#7" in str(report["next"]), repr(report))
 
     print("\nA local landing is read back by ancestry, a squash by its commit:")
 
@@ -484,6 +495,8 @@ def self_test() -> int:
     check("a fast-forward the head now contains is landed",
           report["exit"] == LANDED and calls[0] == ["git", "-C", "/r", "merge", "--ff-only",
                                                     "a-branch"], repr(calls))
+    check("and names no fast-forward of the shared checkout, having moved the branch itself",
+          "host-merged" not in str(report["next"]), repr(report))
     run, _ = local(1, 1)
     check("a merge that stopped is not landed", land(args, landing, run)["exit"] == NOT_LANDED)
     args, landing = read(["--local", "a-branch", "--root", "/r", "--squash", "--subject", "s",
