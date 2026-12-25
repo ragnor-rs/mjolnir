@@ -863,6 +863,40 @@ every standing fact in them already argued in a row of the table.
 is the rule an adopting project is likeliest to reach for a switch on, and a key accepted in silence
 is the rule gone with nothing refusing it.
 
+### A comment in code is written where somebody asked for it or a tool reads it
+
+**A role adds a comment to code only where somebody asked for it or a tool reads it.** A docstring
+is a comment here.
+
+| a new comment | what a role does |
+|---|---|
+| asked for by the person, by the item, or by a practice the project states ([§ 59](65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)) | writes it |
+| read by a tool: a lint or type pragma, a licence header, a docstring that generates documentation or a program's help | writes it |
+| anything else | does not write it |
+| a record of the pass, or of what the code used to be | does not write it, unless the person asked for history ([above](#an-artifact-states-what-is-true-now)) |
+
+- What the comment would have explained goes into a clearer name, or into the body of the change.
+- A comment a tool reads is known by the marker that tool documents, and only where the project
+  uses the tool.
+- A project asks through § 59: a document under `practices.sources`, an entry in
+  `practices.record`, or, where it names no source, a rule its own lint or CI configuration
+  enforces. A practice a lookup found asks for nothing, and none that asks for comments is written
+  into the record from a lookup.
+- Existing comments stay, and no role sweeps them. One the change makes false is corrected or
+  removed in that change by the role making it.
+- The implementing role reads its own added lines against this before it hands over, and the
+  reviewing role reads the change for it. Each names the line and reports the comment as
+  unrequested, and neither judges its wording, since no check here judges prose
+  ([§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)).
+- A comment on a line the change did not add is no finding of this reading, and a line only moved
+  or indented again is not added. A missing comment is a finding only where the person, the item
+  or a stated practice asked for it.
+- Every agent handed code to write is given this section whole in its brief, with what was asked
+  for.
+
+It covers comments in code, and not comments on an item or a change. No key on this surface
+carries it.
+
 ### A figure computed from the repository's own files is read when wanted, never kept
 
 **No artifact, generated or written by hand, carries a present-tense figure computed from another
