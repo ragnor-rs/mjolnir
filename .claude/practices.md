@@ -125,6 +125,15 @@ a local run keeps executed nothing, affects no test and count unread as separate
 
 Looked up at: https://docs.pytest.org/en/stable/reference/exit-codes.html
 
+## A test that fails by chance is fixed in the branch that meets it, never re-run until it passes
+
+Applies to: a test that fails now and then on unchanged code
+
+the run log's suite rewrote planted files while calls it had started read them, and compared the
+machine's speed; it failed by chance on five branches
+
+Given on: issue 919
+
 ## Test impact analysis runs every test for a change it cannot understand
 
 Applies to: affected-test selection; test impact analysis
