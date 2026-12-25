@@ -401,15 +401,15 @@ class Places:
         return any(mine & {reader.as_text(entry.get("name")) for entry in self.claimed(other)}
                    for other in others)
 
-    def take(self, command: str) -> str | None:
+    def take(self, command: str, key: str) -> str | None:
         if not self.claimed(command):
             return None
         answered = enforce.capacity_guard(self.config, command, self.session, self.tree, False,
-                                          now=time.time(), store=self.store)
+                                          now=time.time(), store=self.store, call=key)
         refused = reader.as_block(answered.get("hookSpecificOutput"))
         return reader.as_text(refused.get("permissionDecisionReason")) if refused else None
 
-    def give_back(self, command: str, others: list[str]) -> None:
+    def give_back(self, command: str, key: str, others: list[str]) -> None:
         if self.store is None:
             return
         keeps_tree = self.shares(command, others)
@@ -420,7 +420,7 @@ class Places:
                 if lease.get("subject") == "tree":
                     if not keeps_tree:
                         path.unlink(missing_ok=True)
-                elif lease.get("command") == command[:enforce.SHOWN]:
+                elif lease.get("call") == key:
                     path.unlink(missing_ok=True)
 
     def give_all_back(self) -> None:
@@ -479,19 +479,19 @@ class Sweep:
         return [one.command for one in self.running if one is not besides]
 
     def _launch(self, check: reader.Block) -> reader.Block | None:
-        command = reader.as_text(check["runs"])
+        command, key = reader.as_text(check["runs"]), reader.as_text(check["key"])
         at = _runs_at(self.resolved, self.tree, check)
         absent = missing_tool(command, self.told, at)
         if absent is not None:
-            self.places.give_back(command, self._commands())
+            self.places.give_back(command, key, self._commands())
             return {"state": NOT_HERE, "why": absent}
-        self.keep(reader.as_text(check["key"]), {
+        self.keep(key, {
             "state": STARTED, "workflows": check["workflows"], "command": check["command"],
             "pid": os.getpid()})
         try:
             one = Launched(check, command, at, self.told, bool(self.running))
         except OSError as error:
-            self.places.give_back(command, self._commands())
+            self.places.give_back(command, key, self._commands())
             return {"state": NOT_HERE, "why": f"it could not be started: {error}"}
         for other in self.running:
             other.beside = True
@@ -510,7 +510,7 @@ class Sweep:
                 one.end()
             output = one.output()
             self.running.remove(one)
-            self.places.give_back(one.command, self._commands())
+            self.places.give_back(one.command, reader.as_text(one.check["key"]), self._commands())
             result: reader.Block = {
                 "state": STARTED if over else PASSED if status == 0 else FAILED,
                 "status": UNFINISHED if over else status, "seconds": round(spent, 1)}
@@ -545,7 +545,7 @@ class Sweep:
                 if now - asked.get(key, -PLACE_SECONDS) < PLACE_SECONDS:
                     continue
                 asked[key] = now
-                refused = self.places.take(command)
+                refused = self.places.take(command, key)
                 if refused is None:
                     todo.remove(check)
                     unlaunched = self._launch(check)
@@ -1264,13 +1264,30 @@ def self_test() -> int:
                    places.store is not None
                    and not enforce.live_leases(places.store, time.time()))
         commit_in(limited, "app/more.txt", "still more\n")
-        places.take("sh hold.sh elsewhere")
+        places.take("sh hold.sh elsewhere", "another check")
         waiting = run(bounded, limited, ["Check a"])
         places.give_all_back()
         check_that("a check that got no place is waiting, holds the push, and is not failed",
                    states(waiting)["Check a"] == WAITING and status_of(waiting) == 3
                    and any("not failed: Check a" in line for line in report(waiting)),
                    report(waiting))
+
+        two_places: reader.Block = {**one_place, "exclusive_resources": [{
+            "name": "two places", "cap": 2, "subject": "call",
+            "claimed_by": [{"command": "sh", "args_match": "hold\\.sh"}], "ttl": 600,
+            "wait_up_to": 2}]}
+        alike = a_project(os.path.join(scratch, "alike"), [a_check("Check", "sh hold.sh")],
+                          more={"branch_model": two_places})
+        twice = Places(reader.load(alike), alike)
+        both_held = [twice.take("sh hold.sh", root) for root in ("one root", "another root")]
+        over = twice.take("sh hold.sh", "a third root")
+        twice.give_back("sh hold.sh", "one root", ["sh hold.sh"])
+        left = [] if twice.store is None else enforce.live_leases(twice.store, time.time())
+        twice.give_all_back()
+        check_that("one command run in two roots holds a place for each, and ends giving back its own",
+                   both_held == [None, None] and over is not None
+                   and [lease.get("call") for _path, lease in left] == ["another root"],
+                   (both_held, over, left))
 
         ran = os.path.join(scratch, "ran-with-the-setting-off")
         off = a_project(os.path.join(scratch, "off"), [a_check("Sound", f"touch {ran}")],
