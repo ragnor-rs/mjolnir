@@ -544,6 +544,8 @@ class FakeTracker:
         if operation == "read_comments":
             if self.answers == "failed":
                 return _Said(False, failed=True, detail="timed out")
+            if self.answers == "absent":
+                return _Said(False, detail="this tracker holds no comments")
             shown = [{"body": re.sub(r"(?m)^((?:> )?)\d+\. ", r"\g<1>1. ",
                                      _text(_block(one).get("body")))}
                      for one in self.comments] if self.answers == "renumbered" else self.comments

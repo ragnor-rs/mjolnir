@@ -88,11 +88,13 @@ def suite_of(resolved: reader.Config) -> reader.Block:
     roots: list[reader.Value] = []
     globs: list[reader.Value] = []
     register: reader.Value = None
+    pattern: reader.Value = None
     stated = False
     if facet.get("carrier") == "file":
         stated = True
         roots.append(reader.as_text(facet.get("suite")).strip().strip("/"))
         register = reader.as_text(facet.get("register"))
+        pattern = _said(facet.get("cases")) or None
     for tier in reader.as_blocks(resolved.get("test_tiers.tiers")):
         if tier.get("tier") != END_TO_END:
             continue
@@ -102,9 +104,33 @@ def suite_of(resolved: reader.Config) -> reader.Block:
             globs.append(cases)
     if stated:
         return {"stated": True, "roots": roots, "globs": globs, "register": register,
-                "reason": None}
+                "cases": pattern, "reason": None}
     why = _said(facet.get("absent_reason")) or _said(resolved.get("test_tiers.absent_reason"))
-    return {"stated": False, "roots": [], "globs": [], "register": None, "reason": why or UNSTATED}
+    return {"stated": False, "roots": [], "globs": [], "register": None, "cases": None,
+            "reason": why or UNSTATED}
+
+
+def patterned(suite: reader.Block) -> bool:
+    return bool(_said(suite.get("cases")) or reader.as_texts(suite.get("globs")))
+
+
+def is_scenario(path: str, suite: reader.Block) -> bool:
+    import check_e2e_register
+
+    if path == suite.get("register"):
+        return False
+    pattern = _said(suite.get("cases"))
+    if pattern and any(check_e2e_register.matches(path, root, pattern)
+                       for root in reader.as_texts(suite.get("roots")) if root):
+        return True
+    return any(fnmatch.fnmatch(path, glob) for glob in reader.as_texts(suite.get("globs")))
+
+
+def suite_files(root: str, commit: str, suite: reader.Block) -> list[str]:
+    if not patterned(suite):
+        return []
+    held = _names(_git(root, "ls-tree", "-r", "--full-tree", "--name-only", "-z", commit))
+    return sorted(path for path in held if is_scenario(path, suite))
 
 
 def _in_suite(path: str, suite: reader.Block) -> bool:
@@ -313,11 +339,11 @@ def _names(listed: str) -> set[str]:
     return {name for name in listed.split("\0") if name}
 
 
-def _base_of(root: str, branch: str) -> str:
+def _base_of(root: str, branch: str, head: str = "HEAD") -> str:
     for ref in (f"origin/{branch}", branch):
         try:
             _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
-            return _git(root, "merge-base", ref, "HEAD").strip()
+            return _git(root, "merge-base", ref, head).strip()
         except Unreadable:
             continue
     raise Unreadable(f"no merge base against `{branch}` could be found, so what the branch already "

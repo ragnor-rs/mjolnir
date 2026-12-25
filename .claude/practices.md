@@ -994,3 +994,20 @@ write_body compares the tracker's body with the one the session read immediately
 only the session holding the item writes corrections
 
 Looked up at: https://developers.capacities.io/api/overview/concurrency
+
+## A test repair never changes what the test expects; a changed expectation needs a person
+
+Applies to: editing an end-to-end scenario that fails after a code change
+
+a repair may change how a step finds its target; a stated one passes the gate and is listed with its
+difference, and the review reports one that changed a step or an expected result
+
+Looked up at: https://testdino.com/blog/self-healing-tests-playwright
+
+## After a requirement changes, only the tests of the changed behaviour are taken again
+
+Applies to: tests tied to a corrected acceptance criterion
+
+only the corrected criterion's lines and scenarios are put to the person again; the others stand
+
+Looked up at: https://reqlens.com/academy/requirements-change-impact-analysis

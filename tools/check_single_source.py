@@ -1527,6 +1527,7 @@ REJECTION_CITERS = (
     f"{CARRIERS}/file-work-item/SKILL.md",
     f"{CARRIERS}/file-work-item/references/fit-check.md",
     f"{CARRIERS}/file-work-item/references/open-questions.md",
+    f"{CARRIERS}/implement/references/test-change.md",
 )
 
 

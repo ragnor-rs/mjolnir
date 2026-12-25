@@ -52,7 +52,8 @@ Both are cited here and not restated. In order:
    with `--kind tests`. Where one was asked about, keep the condition again with `research.py
    condition`, each criterion as the item now words it and the contract critic's findings with it
    where the first keeping needed them, then dispatch a fresh planner whose brief carries the
-   answers and that condition.
+   answers and that condition. Where a test plan was already kept, what stood for each corrected
+   criterion is then put to the person by [`test-change.md`](test-change.md).
 
 The reply names each correction, the old text and the new one, who answered where one was asked,
 and whether it was written onto the item, added as a dated section or left as a comment.
