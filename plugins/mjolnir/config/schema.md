@@ -55,6 +55,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A duplicate is folded into the item, never a second item filed
   - A body is replaced only where it is still the one that was read
   - An edge is a relation, and a body keeps the reasoning about it
+  - What a blocked item needs, read before its blocker is related and before it starts
   - A relation that blocks nothing
 - 4. Work-item facets
   [07-s4-work-item-facets.md](schema/07-s4-work-item-facets.md)

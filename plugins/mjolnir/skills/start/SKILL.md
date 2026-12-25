@@ -215,6 +215,13 @@ the fallback, or comes back unread. The reply carries the report's
 first line as it came back — which copy, the fallback, *no corpus is configured*, or *not asked* —
 never turning the last two into *nothing contradicts the item*.
 
+**Then what the item is done through, whatever `built_check.points` names.** Name each screen,
+section, command or service its condition is done *through* and does not itself build, by
+[`§ 3`](../../config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts).
+None ⇒ nothing is run and the reply mentions none.
+⛔ Read [`references/relies.md`](references/relies.md) where there is one: whether the code has it is
+read and reported there, before the claim.
+
 **Then whether the work is already built, where the project runs that step here.**
 [`§ 42`](../../config/schema/45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks) states
 the step, the finding and what it does. What is this role's is where the step falls: after the
@@ -379,6 +386,8 @@ The reply is held to
   reason — a claim taken, or a gate that stopped;
 - every predicate that ran and its verdict, the quiet ones included, and every predicate that
   could not be answered;
+- each thing the item is done through that the code lacks, with what was read, where step 3 found
+  one;
 - that the ingestion step ran, and what it surfaced — never that the item was clean, which is
   a clearance [`§ 14`](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#the-hidden-half-is-shown-before-a-role-acts-on-the-text)
   says no run here can give;

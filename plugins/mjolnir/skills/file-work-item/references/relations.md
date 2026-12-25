@@ -11,6 +11,10 @@ instead is the reasoning about the edge, and it is written, not dropped.
 means B is blocked by A. Terse phrasing is ambiguous in both readings, and a misread direction costs
 a remove-and-recreate round trip.
 
+⛔ **Then read what the blocked item needs against its blocker**, by section 4b, before the relation
+is written: the port refuses one without that reading
+([`§ 3`](../../../config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)).
+
 ⛔ **A relation is between the work, never between the branches.** The test: could this item be
 built and accepted if the other did not exist? A stacked change, a branch cut off another branch,
 an agreed merge order — all of that is sequencing, and none of it is a relation. A readiness gate

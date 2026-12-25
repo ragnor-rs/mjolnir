@@ -29,8 +29,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
    step, the gate run whole, the claim taken with `--grouping-run "<the value>"`, which no take
    outside such a run carries — and ⛔ **not step 5's entry, and not step 7**: the
    session stands in one tree at a time, and the work is the link's. An item whose gate or claim
-   refuses is left out of the link and named. An item the batch names under `resumed` is already
-   this run's claim and is not claimed again.
+   refuses is left out of the link and named, and so is one that
+   [`relies.md`](relies.md) finds something missing for, its question put with the link's asks. An
+   item the batch names under `resumed` is already this run's claim and is not claimed again.
 4. **The link**: start one workflow with what `milestone.py script --value <the value> --item
    <N>=<its tree>` prints, `--item` given once per item and `--change <N>=<owner>/<repo>#<number>`
    once per resumed item that has an open change, its name and its `args` passed as they came back.

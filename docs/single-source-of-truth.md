@@ -4650,6 +4650,30 @@ commands, so the carrier cannot go uncalled.
   text.
 - **That the create followed the second reading immediately.** Nothing sees the gap between them.
 
+## What a blocked item needs, and what its blocker is shown to cover
+
+`plugins/mjolnir/scripts/covers.py --self-test` runs in the `Coverage carrier` workflow, with no
+credential and no network. The rule is
+[§ 3](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)'s.
+
+What the suite holds: every criterion of a blocked item named where no row answers it; each answer
+refused without what it has to carry; one item's reading never standing for another's; an item that
+could not be read kept apart from one that states nothing; an exclusion and a gap closed by the
+person's pick or words and by nothing else; and the port, run as a child over a stand-in host,
+writing neither an item nor a relation past an open one. A copy of the port with its refusal removed
+writes the relation, so that refusal is what holds it.
+
+### What it deliberately does not hold
+
+- **That quoted words deliver the criterion they are quoted for.** The suite holds that they stand
+  in the blocker's text. Whether they are enough is a reader's.
+- **That a role named every item the new one unblocks.** A role is shown the items its request and
+  its body name and it passed no flag for.
+- **That an exclusion worded another way, or in another language, is found.**
+- **That the request file holds what the person sent.** The role writes it.
+- **That a live session follows the steps.** The roles' text is held to name each command, and no
+  run was read.
+
 ## What a deploy's batch command is handed, and what its answer is matched against
 
 `plugins/mjolnir/scripts/batch.py --self-test` runs in the `Batch carrier` workflow, with no

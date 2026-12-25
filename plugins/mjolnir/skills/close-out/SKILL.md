@@ -159,6 +159,11 @@ one, and a silent omission is ignorance, not tolerance.
 - **No relation** is an answer to state in the reply, not a blank.
 - A relation is written through the port's `link_dependency` and never as a line of prose in a
   body, which is [`§ 3 → An edge is a relation`](../../config/schema/06-s3-tracker-port.md#an-edge-is-a-relation-and-a-body-keeps-the-reasoning-about-it).
+- ⛔ Before it is written, the blocked item's own criteria are read against the blocker, by
+  [`§ 3 → What a blocked item needs`](../../config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts):
+  `covers.py form` prints the reading's fields, `covers.py check --file <the reading>` holds it, and
+  the port takes it as `--covers <the reading>`. On exit 5 each question it prints is put to the
+  person exactly as printed, and with nobody to ask no relation is written.
 - Where a place's argument turns on a relation that does **not** exist, the record says so as a
   standing fact — *this one is yield, not a constraint* — and never as the story of an edge somebody
   removed.

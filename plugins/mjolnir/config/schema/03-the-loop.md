@@ -775,8 +775,9 @@ question tool's free-text answer and do the role's search for it.
   such option: the merge ask, a take-over, a claim, the start's plan question, a yes-or-no
   question, the asks [the section above](#a-design-question-is-asked-before-the-first-edit-and-never-after-it)
   names as not design questions except § 43's go on a changed plan, which is the approach ask
-  again, the gate's three outcomes, the filing role's duplicate gate, and setup's menus, each the
-  closed set of values a key admits.
+  again, the gate's three outcomes, the filing role's duplicate gate, [what covers a blocked item's
+  need](06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts),
+  and setup's menus, each the closed set of values a key admits.
 
 **The kind is declared in the question's `header`.** A design question's `header` opens with
 `Design`, and a question whose `header` does not is closed. The harness shows the `header` as a
@@ -828,7 +829,9 @@ makes it: releasing or keeping a claim, a take-over, the finding of
 built check, [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s
 go on the approach, the filing role's duplicate, fit, built, contract and exemption asks, setup's
 offers to write or apply what it prepared, an offer to file a type baseline's burn-down, the gate's
-three outcomes, the go of a deploy, of its live data step or of a release, a question an agent or a
+three outcomes, [something an item is done through and the code
+lacks](06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts),
+the go of a deploy, of its live data step or of a release, a question an agent or a
 leg hands back to the session, and any other stop whose options include not doing the work. ⛔ The
 rejection a design question carries is not such an option: it starts a further round and ends
 nothing, except on § 43's ask, whose decline does end the pass.

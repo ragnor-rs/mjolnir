@@ -594,6 +594,25 @@ custom type were read live from one site's field catalogue, and the board and sp
 from the Jira suite's fake host. So is `open_groupings`: the version listing and the milestone
 order were exercised on the suites' fake hosts only, and so was `read_grouping_released`.
 
+### What a blocked item needed, and what the item filed to unblock it left out
+
+Measured in one adopting project on 2026-12-26. An item had waited in a release since 2026-12-01
+with one recorded blocker, which was closed, so the readiness gate would have admitted it. The work
+is done entirely through four sections of a product's admin, and none of the four had been built or
+filed.
+
+| what happened | what nothing read |
+|---|---|
+| the item filed to unblock it put one of the four out of scope, and the person was told it covered everything | the blocked item's own condition, which names that section's subject |
+| nobody asked about the exclusion | who had stated it: the filing session had, in its drafting agent's brief |
+| 9 findings on the criteria, the person asking three more times whether everything was covered, and a second session rewriting the item and finding two further needs | either item against the other |
+
+The rule is
+[`schema.md § 3 → What a blocked item needs`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts).
+No key carries it. The wordings an exclusion is recognised by were run over 200 items of one backlog
+on 2026-12-26: 18 items carried a match. Most were exclusions, and the rest described what a product
+leaves out, which a reading answers in one line and nobody is asked about.
+
 ### Reading a dependency back, per tracker, and the one tracker that cannot
 
 No copy was measured reading a dependency back, so the read half is outside the survey too. The

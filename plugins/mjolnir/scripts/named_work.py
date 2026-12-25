@@ -518,6 +518,16 @@ def _offer_reading(tool_input: Mapping[str, object]) -> tuple[bool, Optional[str
         return False, None
 
 
+def _is_the_coverage_question(tool_input: Mapping[str, object]) -> bool:
+    if "\nReading: " not in question_text(tool_input):
+        return False
+    try:
+        import covers  # noqa: PLC0415 -- the path is set at the top
+        return covers.read_question(tool_input) is not None
+    except Exception:  # noqa: BLE001 -- a hook that raises would stop every question
+        return False
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
@@ -539,7 +549,7 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
         return {}
     tool_input = _block(payload.get("tool_input"))
     composed, bundled = _offer_reading(tool_input)
-    if composed:
+    if composed or _is_the_coverage_question(tool_input):
         return {}
     found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
     unrejected = missing_rejection(tool_input)
