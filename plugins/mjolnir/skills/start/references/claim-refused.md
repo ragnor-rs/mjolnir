@@ -18,7 +18,9 @@ free-text answer (`typed_enters: named`)
   [`§ 10 → What the tracker says before a claim is taken`](../../../config/schema/13-s10-branch-model.md#what-the-tracker-says-before-a-claim-is-taken)
   states the reading, which runs whatever `readiness` lists. Auto-picked: skip it, name it with
   what the tracker said, and take the next candidate. Named: stop and put it to the person, through
-  the harness's question tool, with three options — leave it, take it over keeping the existing
+  the harness's question tool, alone and with the header "Claim: go?", by
+  [`§ The loop`](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+  with three options — leave it, take it over keeping the existing
   assignee, or take it over replacing them. Their answer is re-run as the same `take` with
   `--take-over keep` or `--take-over replace`, and the reply carries the `assignee:` line saying
   which was done. ⛔ **The take-over flag is never passed unasked.**

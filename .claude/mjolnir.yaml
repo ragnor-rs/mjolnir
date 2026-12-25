@@ -1774,7 +1774,7 @@ documents:
         - "plugins/mjolnir/skills/deploy/references/the-go.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/deploy/references/the-go.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/SKILL.md"
       may_name:
@@ -1822,7 +1822,9 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/built-check.md"
-      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/citation.md"
       may_name: []
@@ -1832,6 +1834,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/contract.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
@@ -1848,7 +1851,9 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/exempt.md"
-      may_name: ["plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
       may_name: ["plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"]
@@ -2165,7 +2170,9 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/03-the-loop.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/built-finding.md"
-      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/correction.md"
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
@@ -2231,7 +2238,9 @@ documents:
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/tree-not-entered.md"
-      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/load/SKILL.md"
       may_name:
@@ -2498,12 +2507,16 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/built.md"
-      may_name: ["plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/claim-refused.md"
-      may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md",
-                 "plugins/mjolnir/config/schema/15-s12-ordering.md",
-                 "plugins/mjolnir/skills/start/references/in-flight.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/15-s12-ordering.md"
+        - "plugins/mjolnir/skills/start/references/in-flight.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/decide-stop.md"
       may_name: []
@@ -2513,6 +2526,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/grouping-run.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2538,6 +2552,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/pipeline.md"
       may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
@@ -2622,6 +2637,7 @@ documents:
         - "plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md"
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/40-s37-the-projects-a-billing-period-is.md"
+        - "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
         - "plugins/mjolnir/config/schema/46-s43-the-persons-go-on-the-approach-before.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
