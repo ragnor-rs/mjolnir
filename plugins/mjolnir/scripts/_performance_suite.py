@@ -184,10 +184,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def measured(one: _Repository, data: reader.Block,
                      host: performance.HostRead = _no_host, *, only: str | None = None,
-                     agreed: str | None = None,
+                     agreed: str | None = None, refused: str | None = None,
                      side: str = performance.HEAD_SIDE) -> reader.Block:
             return performance.measure(one.resolved(data), one.change(), host, only=only,
-                                       agreed=agreed, side=side)
+                                       agreed=agreed, refused=refused, side=side)
 
         def taken(target: reader.Block, *, base: str = "150", head: str = "150",
                   host: performance.HostRead = _no_host, over: reader.Block | None = None
@@ -231,6 +231,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               and "300" in said and "250" in said, said)
         check("the throwaway checkout is gone", "base" not in one.git("worktree", "list")
               .replace("a-base", ""), one.git("worktree", "list"))
+        _one, other_side = taken(_target(min=100, on_miss=reader.PERFORMANCE_BLOCK),
+                                 head="300", base="50")
+        check("⛔ a miss of the other limit there is not this one: the change is held",
+              other_side["state"] == performance.HELD
+              and _state(other_side) == performance.MISSED, other_side)
         only_here = _target(on_miss=reader.PERFORMANCE_BLOCK,
                             command=f"test -f new.txt && {MEASURE}")
         data = _stating(only_here)
@@ -388,6 +393,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             ("the change's own commit", "git rev-parse HEAD", performance.MET),
             ("another commit", "git rev-parse HEAD~1", performance.UNREAD),
             ("a commit nothing answered for", "exit 1", performance.UNREAD),
+            ("the change's commit, by a command that then failed",
+             "git rev-parse HEAD; exit 1", performance.UNREAD),
             ("the change's commit before the run and another after it",
              f"cat {shlex.quote(served)}", performance.UNREAD),
         ):
@@ -458,10 +465,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check("`decide` runs nothing and says what it costs", one.marks() == 0
               and "a dollar a run" in json.dumps(listed), listed)
         asked = measured(one, data)
-        check("⛔ it does not run before the person agrees, and a refusal leaves it unread",
-              one.marks() == 0 and _state(asked) == performance.UNREAD
+        check("⛔ it does not run before the person is asked, and is not yet taken",
+              one.marks() == 0 and _state(asked) == performance.NOT_TAKEN
               and asked["state"] == performance.HELD
               and "a dollar a run" in json.dumps(asked["asked_first"]), asked)
+        declined = measured(one, data, refused="start-up time")
+        check("⛔ a refusal runs nothing and leaves it unread, which holds under `block`",
+              one.marks() == 0 and _state(declined) == performance.UNREAD
+              and declined["state"] == performance.HELD
+              and "did not agree" in performance.comment(declined), declined)
+        check("and it is not asked about again unprompted",
+              measured(one, data)["asked_first"] == [])
         agreed = measured(one, data, agreed="start-up time")
         check("on a go it runs once, and the starting commit waits for a go of its own",
               one.marks() == 1 and _state(agreed) == performance.MISSED
@@ -473,8 +487,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                         spend_guard=guard)
         one.configure(free)
         one.commit()
-        check("under `report` a refusal is shown and the merge is still offered",
-              measured(one, free)["state"] == performance.CLEAR)
+        check("⛔ under `report` a cost nobody was asked about holds the merge",
+              measured(one, free)["state"] == performance.HELD)
+        check("and a refusal is shown and the merge is still offered",
+              measured(one, free, refused="start-up time")["state"] == performance.CLEAR)
+        named = "the app's start"
+        quoted = _stating(_target(name=named, command=paid), spend_guard=guard)
+        one.configure(quoted)
+        one.commit()
+        line = reader.as_texts(measured(one, quoted)["asked_first"])[0]
+        check("a name carrying a quote is printed as one word of the command",
+              named in shlex.split(line.split("`")[1]), line)
 
         print("\n§ 60, a target a host run measures:")
         by_host = _target(workflow=WORKFLOW, on_miss=reader.PERFORMANCE_BLOCK)
@@ -493,8 +516,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
              performance.UNREAD),
             ("⛔ a line that only carries the figure is not it",
              _Host(f"the {FIGURE} 150 was measured"), performance.UNREAD),
-            ("⛔ no run of that workflow is unread", _Host(workflow="Another"),
-             performance.UNREAD),
+            ("⛔ no run of that workflow yet is not yet taken", _Host(workflow="Another"),
+             performance.NOT_TAKEN),
             ("a run still going is not yet taken", _Host(conclusion=None),
              performance.NOT_TAKEN),
         ):
@@ -502,6 +525,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(label, _state(answer) == wanted
                   and answer["state"] == (performance.CLEAR if wanted == performance.MET
                                           else performance.HELD), answer)
+        one, _answer = taken(by_host, host=_Host(workflow="Another"), over=host_blocks)
+        never = measured(one, _stating(by_host, **host_blocks), _Host(workflow="Another"),
+                         only="start-up time")
+        check("and measured by name, a run the host never makes is unread",
+              _state(never) == performance.UNREAD
+              and "made no run" in performance.comment(never), never)
         newest = _Host(runs=3)
         _one, answer = taken(by_host, host=newest, over=host_blocks)
         check("the newest run is the one read",
@@ -532,6 +561,21 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               "not by the host" in policy(by_session, _Host(), planted(by_session)))
         check("⛔ a loosened target: not admitted", "loosens" in policy(
             _stating({**by_host, "max": 900}, **host_blocks), _Host()))
+
+        taken_away = _stating(by_host, **host_blocks)
+        taken_away["done"] = [one_check for one_check in reader.as_blocks(taken_away["done"])
+                              if one_check.get("check") != reader.PERFORMANCE_DONE]
+        taken_away[reader.PERFORMANCE_KEY] = {"targets": reader.PERFORMANCE_NONE}
+        check("⛔ the targets and their check taken away: not admitted",
+              "loosens" in policy(taken_away, _Host()))
+        none_stated = planted(taken_away)
+        check("a project stating none on either side is not held, and the host is not asked",
+              policy(taken_away, _no_host, none_stated) == "")
+        behind = _stating(by_host, **host_blocks)
+        ordered = reader.as_blocks(behind["done"])
+        behind["done"] = [*ordered[1:], ordered[0]]
+        check("nor is one whose check stands after `merged` on both",
+              policy(behind, _no_host, planted(behind)) == "")
 
         print("\n§ 60, what a change loosens:")
         strict = _target(min=10, paths=["src/**", "lib/**"], on_miss=reader.PERFORMANCE_BLOCK)
@@ -613,9 +657,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               performance.marked(["a note\n" + printed]) is None)
         for label, argv in (("a target nobody stated", ["measure", "--target", "nobody"]),
                             ("an abbreviated flag", ["measure", "--spend", "start-up time"]),
+                            ("a refusal of what costs nothing",
+                             ["measure", "--refused", "start-up time"]),
+                            ("a refusal beside a go", ["measure", "--refused", "start-up time",
+                                                       "--spends", "start-up time"]),
                             ("`--side base` with no `--spends`", ["measure", "--side", "base"])):
             status, printed = called(one, *argv)
             check(f"{label} is refused with 2", status == 2, (status, printed))
+        elsewhere = os.path.join(scratch, "another-checkout")
+        one.git("worktree", "add", "-q", "--detach", elsewhere, "a-base")
+        with contextlib.redirect_stdout(io.StringIO()) as heard:
+            status = performance.main(["read", "--root", one.root, "--skills-root", elsewhere,
+                                       "--base", "a-base"])
+        check("⛔ a configuration read from another checkout of the repository is refused",
+              status == 2 and "two checkouts" in heard.getvalue(), heard.getvalue())
         one.git("checkout", "-q", "a-base")
         one.write(reader.CONFIG_PATH, "performance: [\n")
         one.commit()

@@ -312,7 +312,9 @@ def done_reading(resolved: Reads, change: reader.Block,
     ⛔ The host's checks are read whatever `done` states: the policy admits only
     what the gate has read passing at the head, so a `done` with no `gate_green`
     does not make the gate's verdict unnecessary. `performance_why` is § 60's reading of
-    the figures the host measured; where nothing takes it, that check is unanswered.
+    the figures the host measured and of what the change loosens; where nothing takes it,
+    that check is unanswered. ⛔ It is asked whatever the change's own `done` states, since
+    taking the check out of the list is the largest loosening there is.
     """
     checks = reader.as_blocks(resolved.get("done"))
     before: list[str] = []
@@ -358,7 +360,7 @@ def done_reading(resolved: Reads, change: reader.Block,
                     f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
                     f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
                 ) if part)}
-    if reader.PERFORMANCE_DONE in before and performance_why is not None:
+    if performance_why is not None:
         why = performance_why()
         if why:
             return {"admits": False, "why": why}
@@ -1036,6 +1038,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a performance reading that does not clear falls back, with its reason",
                    missed.get("admits") is False and why(missed, "done") == "a target is missed",
                    str(missed))
+        without = decide(_a_config(), "an-owner/a-repo#7", _held_answer(), _a_bundle(), HEAD,
+                         store, "repo-key", _a_host(state={"baseRefName": "a-base"}),
+                         lambda base: "the check was taken away")
+        check_that("⛔ and it is asked where the change's own `done` carries no such check",
+                   without.get("admits") is False
+                   and why(without, "done") == "the check was taken away", str(without))
         check_that("one that clears is admitted, read against the change's own base",
                    figures_say("").get("admits") is True and set(based) == {"a-base"}, str(based))
 

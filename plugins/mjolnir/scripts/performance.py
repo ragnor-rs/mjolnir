@@ -10,9 +10,10 @@ Usage:
                             which targets the change concerns, which spend, and what
                             the change loosens; nothing is run
     performance.py measure --root DIR --base REF [--target NAME]
-                           [--spends NAME [--side head|base]]
+                           [--spends NAME [--side head|base]] [--refused NAME]
                             run each concerned target not yet measured at this head,
-                            and the starting commit on a miss
+                            and the starting commit on a miss; `--refused` runs nothing and
+                            keeps the person's no to a target's cost
     performance.py read    --root DIR --base REF
                             the verdict from the record at this head
     performance.py comment --root DIR --base REF
@@ -36,6 +37,7 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -114,6 +116,28 @@ class Change:
     head: str
     base: str
     files: tuple[str, ...]
+
+
+def one_tree(skills_root: str, change: Change) -> None:
+    """Refuse a configuration read from another checkout of the change's own repository.
+
+    Its targets would be that checkout's, and what the change loosens would go unnamed.
+    """
+    import ledger  # noqa: PLC0415 -- the guard imports this module on every shell call
+
+    try:
+        same = ledger.repository_key(skills_root) == ledger.repository_key(change.root)
+    except (ledger.LedgerError, ledger.Unreadable):
+        return
+    if not same:
+        return
+    mine, its = (os.path.realpath(_git(one, "rev-parse", "--show-toplevel").strip())
+                 for one in (skills_root, change.root))
+    if mine != its:
+        raise PerformanceError(
+            f"the configuration is read in {mine} and the change is in {its}, two checkouts of "
+            f"one repository: run this from the change's tree, or name it in --skills-root "
+            f"({CITATION}).")
 
 
 def change_at(root: str, base: str) -> Change:
@@ -381,9 +405,12 @@ def _served(resolved: reader.Config, name: str, head: str) -> None:
     import verify  # noqa: PLC0415 -- as above
 
     try:
-        commit = verify.served_commit(resolved, name).get("commit")
+        served = verify.served_commit(resolved, name)
     except verify.CannotAnswer as error:
         raise Unread(f"which commit `{name}` serves could not be read", str(error)) from None
+    if "unestablished" in served:
+        raise Unread(f"which commit `{name}` serves could not be read", served["unestablished"])
+    commit = served["commit"]
     if commit != head:
         raise Unread(f"`{name}` does not serve this commit", f"it serves {commit}")
 
@@ -482,14 +509,21 @@ def _base_copy(resolved: reader.Config, change: Change, copies: Copies,
             copies.left.append(f"the copy started from {tree} could not be stopped: {why}")
 
 
-def host_run(target: reader.Block, commit: str, host: HostRead) -> reader.Block | None:
-    """The host's run at `commit` as a record entry, or None where it has not concluded."""
+def host_run(target: reader.Block, commit: str, host: HostRead, *,
+             settled: bool = False) -> reader.Block | None:
+    """The host's run at `commit` as a record entry, or None where it has not concluded.
+
+    ⛔ A run not listed is one not concluded: the host lists it some time after the push. Only
+    `settled` reads its absence as an answer, where nothing is left to wait for.
+    """
     workflow = reader.as_text(target.get("workflow"))
     root = target.get("code_root")
     named = root if isinstance(root, str) else None
     listed = [one for one in reader.as_blocks(host("runs_for_ref", [commit], named).get("runs"))
               if one.get("workflow") == workflow]
     if not listed:
+        if not settled:
+            return None
         return {"unread": f"the host made no run of `{workflow}` at this commit"}
     newest = max(listed, key=lambda one: (reader.as_text(one.get("created_at")),
                                           reader.as_text(one.get("run")).zfill(24)))
@@ -580,18 +614,26 @@ def _figures(runs: list[reader.Block]) -> list[float]:
     return [value for value in (_limit(one, "figure") for one in runs) if value is not None]
 
 
+def _crossed(value: float, target: reader.Block) -> str:
+    """Which limit a figure is past, empty where it meets both."""
+    if not figures.outside(value, target):
+        return ""
+    low = _limit(target, "min")
+    return "min" if low is not None and value < low else "max"
+
+
 def _state(target: reader.Block, heads: list[reader.Block], bases: list[reader.Block]) -> str:
     """§ 60's reading of one concerned target.
 
-    ⛔ Any miss at the head stands, whatever was taken after it. The base is a miss
-    only where every figure read there is one.
+    ⛔ Any miss at the head stands, whatever was taken after it. It was there before the
+    change only where every figure read at the base is past the same limit.
     """
     if not heads:
         return NOT_TAKEN
-    if any(figures.outside(one, target) for one in _figures(heads)):
-        before = _figures(bases)
-        return (MISSED_BEFORE if before and all(figures.outside(one, target) for one in before)
-                else MISSED)
+    missed = {_crossed(one, target) for one in _figures(heads)} - {""}
+    if missed:
+        before = {_crossed(one, target) for one in _figures(bases)}
+        return MISSED_BEFORE if before == missed and len(missed) == 1 else MISSED
     return MET if _figures(heads) else UNREAD
 
 
@@ -611,18 +653,12 @@ def _taken(run: reader.Block) -> str:
     return f"{said} ({reader.as_text(run.get('where'))}{again})"
 
 
-def judge(target: reader.Block, runs: list[reader.Block], change: Change,
-          cost: list[str]) -> reader.Block:
+def judge(target: reader.Block, runs: list[reader.Block], change: Change) -> reader.Block:
     """One concerned target's state, whether it holds the merge, and its line for the ask."""
     heads = _of(runs, target, HEAD_SIDE, change.head)
     bases = _of(runs, target, BASE_SIDE, change.base)
     state = _state(target, heads, bases)
-    if state == NOT_TAKEN and cost:
-        # A refusal leaves it unread, and only a refusal leaves a spending one untaken here.
-        state = UNREAD
-        said = ["not run: it spends, and nobody has agreed to this run"]
-    else:
-        said = [_taken(one) for one in heads]
+    said = [_taken(one) for one in heads]
     holds = state == NOT_TAKEN or (_blocks(target) and state in (MISSED, UNREAD))
     line = (f"- `{reader.as_text(target.get('name'))}`, {_limits(target)}: **{state}**"
             + (f". At this commit: {'; then '.join(said)}" if said else "")
@@ -642,7 +678,7 @@ def verdict(resolved: reader.Config, change: Change) -> reader.Block:
         if why:
             aside.append(f"- `{reader.as_text(target.get('name'))}` was not measured: {why}.")
         else:
-            judged.append(judge(target, runs, change, spends(resolved, target)))
+            judged.append(judge(target, runs, change))
     moved: list[reader.Value] = [
         f"- {one}." for one in loosened(_base_data(resolved, change), resolved.data)]
     held = any(reader.as_block(one).get("holds") is True for one in judged)
@@ -714,11 +750,11 @@ def _now() -> str:
 
 
 def measure(resolved: reader.Config, change: Change, host: HostRead, *,
-            only: str | None = None, agreed: str | None = None,
+            only: str | None = None, agreed: str | None = None, refused: str | None = None,
             side: str = HEAD_SIDE) -> reader.Block:
     """Run what § 60 has run at this head, keep each run, and answer the verdict."""
     stated = {reader.as_text(one.get("name")): one for one in targets(resolved.data)}
-    wanted = agreed or only
+    wanted = agreed or refused or only
     if wanted is not None:
         if wanted not in stated:
             raise PerformanceError(f"no target is named {wanted!r}; the project states "
@@ -734,14 +770,25 @@ def measure(resolved: reader.Config, change: Change, host: HostRead, *,
     waiting: list[reader.Value] = []
     unpaid: list[reader.Value] = []
 
+    if refused is not None:
+        if not spends(resolved, stated[refused]):
+            raise PerformanceError(f"{refused!r} spends nothing, so there is no cost to refuse "
+                                   f"({CITATION}).")
+        keep(path, {"target": refused, "statement": statement(stated[refused]),
+                    "side": HEAD_SIDE, "commit": change.head, "at": _now(), "where": "not run",
+                    "unread": "it spends, and the person did not agree to this run"})
+        return {**verdict(resolved, change), "details": details, "waiting_on_the_host": waiting,
+                "asked_first": unpaid, "left_running": []}
+
     def take(target: reader.Block, at: str) -> None:
         commit = change.head if at == HEAD_SIDE else change.base
         entry: reader.Block
         if target.get("workflow") is not None:
-            read = host_run(target, commit, host)
+            read = host_run(target, commit, host,
+                            settled=at == BASE_SIDE or only is not None)
             if read is None:
-                waiting.append(f"{target.get('name')}: the host has not concluded its run at "
-                               f"{commit}")
+                waiting.append(f"{target.get('name')}: the host has not concluded a run of "
+                               f"`{target.get('workflow')}` at {commit}")
                 return
             entry = {**read, "where": f"the host's run of `{target.get('workflow')}`"}
             same = ("run", "attempt", "figure", "unread")
@@ -764,11 +811,13 @@ def measure(resolved: reader.Config, change: Change, host: HostRead, *,
         if (wanted is not None and name != wanted) or unconcerned(resolved, target, change):
             continue
         cost = spends(resolved, target)
-        if cost and name != agreed:
-            unpaid.append(f"{name}: {'; '.join(cost)}. Put the cost to the person, and on a yes "
-                          f"run `measure --spends '{name}'`")
-            continue
         heads = _of(recorded(path), target, HEAD_SIDE, change.head)
+        if cost and name != agreed:
+            if not heads or wanted is not None:
+                unpaid.append(f"{name}: {'; '.join(cost)}. Put the cost to the person. On a yes "
+                              f"run `measure --spends {shlex.quote(name)}`, and on a no "
+                              f"`measure --refused {shlex.quote(name)}`")
+            continue
         if side == HEAD_SIDE and (wanted is not None or not heads):
             take(target, HEAD_SIDE)
         runs = recorded(path)
@@ -777,8 +826,8 @@ def measure(resolved: reader.Config, change: Change, host: HostRead, *,
                 and not _figures(bases)):
             if cost and side != BASE_SIDE:
                 unpaid.append(f"{name}: the same command at the commit the change started from. "
-                              f"Ask again, and on a yes run `measure --spends '{name}' "
-                              "--side base`")
+                              f"Ask again, and on a yes run `measure --spends "
+                              f"{shlex.quote(name)} --side base`")
             else:
                 take(target, BASE_SIDE)
     left: list[reader.Value] = [*copies.left]
@@ -789,8 +838,11 @@ def measure(resolved: reader.Config, change: Change, host: HostRead, *,
 def policy_reading(resolved: reader.Config, root: str, base: str, host: HostRead) -> str:
     """Why § 49 may not admit a change past this check; empty where the host answers it whole."""
     change = change_at(root, base)
+    one_tree(resolved.skills_root, change)
     if loosened(_base_data(resolved, change), resolved.data):
         return "the change loosens a performance target"
+    if not holds_the_merge(resolved.get("done")):
+        return ""
     for target in targets(resolved.data):
         if unconcerned(resolved, target, change):
             continue
@@ -817,6 +869,7 @@ class _Arguments:
     skills_root: str
     target: str | None
     spends: str | None
+    refused: str | None
     side: str
     self_test: bool
 
@@ -836,6 +889,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--target", help="measure this target again, or alone")
     parser.add_argument("--spends", metavar="NAME",
                         help="measure this target, whose cost the person has agreed to")
+    parser.add_argument("--refused", metavar="NAME",
+                        help="run nothing, and keep the person's no to this target's cost")
     parser.add_argument("--side", choices=(HEAD_SIDE, BASE_SIDE), default=HEAD_SIDE,
                         help="with --spends: the change's head, or the commit it started from")
     parser.add_argument("--self-test", action="store_true")
@@ -846,13 +901,14 @@ def main(argv: list[str]) -> int:
         parser.error("name `decide`, `measure`, `read` or `comment`, with --base")
     if args.side == BASE_SIDE and args.spends is None:
         parser.error("--side base goes with --spends; every other base run is made on a miss")
-    if args.spends is not None and args.target is not None:
-        parser.error("--spends names its own target")
+    if len([one for one in (args.spends, args.refused, args.target) if one is not None]) > 1:
+        parser.error("--spends, --refused and --target each name their own target: give one")
     import ledger  # noqa: PLC0415 -- as above
 
     try:
         resolved = reader.load(args.skills_root)
         change = change_at(args.root, args.base)
+        one_tree(resolved.skills_root, change)
         if not states_any(resolved, change):
             _print({"reason": f"neither the change nor the commit it started from states a "
                               f"performance target, so nothing is measured ({CITATION})."})
@@ -862,7 +918,8 @@ def main(argv: list[str]) -> int:
             return 0
         if args.operation == "measure":
             answer = measure(resolved, change, _through_the_port(args.skills_root),
-                             only=args.target, agreed=args.spends, side=args.side)
+                             only=args.target, agreed=args.spends, refused=args.refused,
+                             side=args.side)
         else:
             answer = verdict(resolved, change)
     except (reader.ConfigError, PerformanceError, ledger.LedgerError,

@@ -292,8 +292,8 @@ when this pass reaches the merge, before the sixth below.
    ```
 
    It reads the change on the host too, and withdraws on every done check a person answers
-   before `merged` that has no passing answer at the head, and on a configured try-it target's run
-   missing there, by
+   before `merged` that has no passing answer at the head, on a `performance` check there that no
+   clear measuring comment answers, and on a configured try-it target's run missing there, by
    [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
    It withdraws as well where the newest run at the head of a gate reading the body has not
    concluded green, or started before the body's last edit — a body this pass edited after

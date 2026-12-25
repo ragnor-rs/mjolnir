@@ -74,7 +74,7 @@ tree, before the merge is offered.
 |---|---|---|
 | met | clear | clear |
 | missed, and not missed at the commit the change started from | shown with its figure and limit | ⛔ holds the merge |
-| missed there too | both figures shown | both figures shown, and the merge is offered |
+| missed there too, past the same limit | both figures shown | both figures shown, and the merge is offered |
 | unread | shown as unread | ⛔ holds the merge |
 | not yet taken | ⛔ holds the merge | ⛔ holds the merge |
 | not concerned by the change | named as not measured | named as not measured |
@@ -95,7 +95,12 @@ tree, before the merge is offered.
 - ⛔ **A command that spends is asked about first**, by
   [§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs).
   One call names one such target, and measuring it at the base is a second call with a go of its
-  own. A refusal leaves the target unread.
+  own. A refusal is kept, and leaves the target unread. ⛔ A cost nobody was asked about leaves it
+  not yet taken.
+- **A host run not listed yet leaves the target not yet taken.** Where the workflow does not reach
+  the change, measuring the target by name records it as unread.
+- ⛔ **The configuration is read in the change's own tree.** One read in another checkout of the
+  same repository is refused, since it would state another commit's targets.
 
 ⛔ **The merge guard and the merge ask read one record**: the newest measuring comment on the
 change. Where a `performance` check stands before `merged`, a merge is refused unless that comment
@@ -118,8 +123,8 @@ stricter is not named.
 
 An automatic merge ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes))
 is admitted past this check only where every concerned target is measured by a `workflow`, each is
-met on that run's first attempt, and the change loosens nothing. In every other case the change is
-offered to the person.
+met on that run's first attempt, and the change loosens nothing. A change that loosens a target is
+offered to the person whatever its own `done` list still states, and so is every other case.
 
 ### What setup and the adoption check say about it
 
@@ -135,7 +140,7 @@ and holds no adoption on it.
 | command | what it does |
 |---|---|
 | `decide` | runs nothing. It lists the targets the change concerns and those it does not, which of them spend, and what the change loosens. Exit 3 where neither the head nor the base states a target |
-| `measure` | runs each concerned target not yet measured at this head, and the base on a miss. `--target` runs one again, and `--spends` runs one the person agreed to pay for |
+| `measure` | runs each concerned target not yet measured at this head, and the base on a miss. `--target` runs one again, `--spends` runs one the person agreed to pay for, and `--refused` runs nothing and keeps their no |
 | `read` | the verdict from the record at this head, with the lines the merge ask carries |
 | `comment` | the comment the merge is held to, its first line the marker the guard reads |
 

@@ -1971,7 +1971,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/skills/finish/references/performance.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/item-move.md"
       may_name:

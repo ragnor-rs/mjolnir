@@ -919,23 +919,25 @@ def _decision(kind: str, reason: str) -> Block:
 MEASURER = "performance.py"
 
 
-def _agreed_to(segment: list[str]) -> str | None:
-    """The target a `performance.py measure --spends <name>` call names, or None for any other.
+def _agreed_to(segment: list[str]) -> list[str]:
+    """Every target a `performance.py measure --spends <name>` call names, none for any other.
 
     ⛔ Read off the words as written, so a name standing behind an expansion comes back as the
-    expansion and matches no target; the caller answers that as a spending call.
+    expansion and matches no target; the caller answers that as a spending call. A flag given
+    twice names both, since which of them the call runs is its own parser's to say.
     """
     at = next((place for place, word in enumerate(segment)
                if os.path.basename(word) == MEASURER), None)
     if at is None or "measure" not in segment[at + 1:]:
-        return None
+        return []
+    named: list[str] = []
     after = segment[at + 1:]
     for place, word in enumerate(after):
         if word == "--spends":
-            return after[place + 1] if place + 1 < len(after) else ""
-        if word.startswith("--spends="):
-            return word.partition("=")[2]
-    return None
+            named.append(after[place + 1] if place + 1 < len(after) else "")
+        elif word.startswith("--spends="):
+            named.append(word.partition("=")[2])
+    return named
 
 
 def measuring(config: Reads, command: str) -> list[str]:
@@ -951,18 +953,16 @@ def measuring(config: Reads, command: str) -> list[str]:
             by_name[str(one.get("name"))] = str(one.get("command") or "")
     lines: list[str] = []
     for position, segment in enumerate(segments(command, launchers_of(config)), start=1):
-        name = _agreed_to(segment)
-        if name is None:
-            continue
-        if name not in by_name:
-            lines.append(f"segment {position} — measures {name!r} with `--spends`, and no "
-                         "performance target has that name, so what it costs is unread")
-            continue
-        lines.extend(
-            f"segment {position} — measures the performance target {name!r}, whose command runs "
-            f"{found['entry'].get('command')!r}, and this project states what that costs: "
-            f"{found['entry'].get('reason')}"
-            for found in matches(by_name[name], entries(config), launchers_of(config)))
+        for name in _agreed_to(segment):
+            if name not in by_name:
+                lines.append(f"segment {position} — measures {name!r} with `--spends`, and no "
+                             "performance target has that name, so what it costs is unread")
+                continue
+            lines.extend(
+                f"segment {position} — measures the performance target {name!r}, whose command "
+                f"runs {found['entry'].get('command')!r}, and this project states what that "
+                f"costs: {found['entry'].get('reason')}"
+                for found in matches(by_name[name], entries(config), launchers_of(config)))
     return lines
 
 
@@ -1633,6 +1633,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check(f"asked, naming the target and what it costs: {flag}",
               decision(answered) == "ask" and "the paid one" in reason(answered)
               and "what one call of it costs" in reason(answered), repr(answered)[:200])
+    for pair in ("--spends 'the free one' --spends 'the paid one'",
+                 "--spends 'the paid one' --spends='the free one'"):
+        check(f"a flag given twice is held on either target: {pair}",
+              decision(guard_answer(_call(f"{carrier} measure --base b {pair}"),
+                                    config=measuring_config)) == "ask")
     measuring_denied = _a_config([_a_denial(paid)], approval="denied")
     measuring_denied.data["performance"] = {"targets": targets}
     check("under `approval: denied` it is refused",

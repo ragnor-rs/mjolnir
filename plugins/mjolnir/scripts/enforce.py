@@ -3883,8 +3883,9 @@ def done_unpassed(config: Reading, slug: str, number: str, base: str, head: str,
     """Every reason the done checks read off the change hold this head, or why they are unread.
 
     ⛔ The one reading the merge guard and the merge ask share (issue 801): § 60's figures
-    where `done` carries that check before `merged`, then the try-it run, where a target is set and `human_verification` is a person check before `merged`,
-    then every person-answered check that does not pass -- all of them, never the first.
+    where `done` carries that check before `merged`, then the try-it run, where a target is
+    set and `human_verification` is a person check before `merged`, then every
+    person-answered check that does not pass -- all of them, never the first.
     """
     pending, unread = person_checks(config)
     if unread:

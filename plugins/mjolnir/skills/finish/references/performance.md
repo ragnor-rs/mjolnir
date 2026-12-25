@@ -2,8 +2,9 @@
 
 What each reading does to the merge is
 [`§ 60`](../../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge)'s.
-Measured last before the merge ask, at the pushed head, from the item's tree with nothing
-uncommitted in it. ⛔ A push after it asks for all of this again.
+Measured last before the merge ask, at the pushed head, standing in the item's tree with nothing
+uncommitted in it: a run whose configuration is another checkout's is refused. ⛔ A push after it
+asks for all of this again.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" decide --root <work-root> \
@@ -21,8 +22,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/performance.py" measure --root <work-root
 
 | what `measure` prints | what this role does |
 |---|---|
-| `asked_first` | puts each cost to the person, one question per run. On a yes, runs the command the line names, and nothing else with it. On a no the target stays unread |
-| `waiting_on_the_host` | waits the run out through the runs port, then measures again |
+| `asked_first` | puts each cost to the person, one question per run. On a yes, runs the `--spends` command the line names, and nothing else with it. On a no, runs its `--refused` command, which measures nothing and leaves the target unread. A refused run at the base records nothing |
+| `waiting_on_the_host` | waits the run out through the runs port, then measures again. Where `settle` names the workflow under `not_reached`, `--target "<its name>"` records that no run is coming, and the target is unread |
 | `left_running` | names it in the reply: a copy the project's own command did not stop |
 | `details` | reads them to find the fault. They stay in the session, since a command's output may carry a private value |
 | a target that is missed | fixes what the change made slower, and measures again after the push. ⛔ A limit is moved only on the person's word, and the ask then names it |
