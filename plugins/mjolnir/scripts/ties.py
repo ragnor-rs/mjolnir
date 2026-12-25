@@ -96,6 +96,7 @@ FORM: reader.Block = {
         "state": "passing only where it exited zero, executed one case or more and every skip "
                  "says what it wanted; failing otherwise",
         "taken": "when, UTC",
+        "where": "where it was made, as text; a run kept without it says nothing about its place",
     },
     "readings": {
         PASSING: "the latest run holding the test is at the tree's state now, and passed",
@@ -110,7 +111,10 @@ FORM: reader.Block = {
 RECORD_KEYS = {"format", "item", "criteria", "runs"}
 CRITERION_KEYS = {"id", "text", "tests", "reason"}
 RUN_KEYS = {"suite", "tier", "tests", "command", *ledger.BOUND, "status", "executed",
-            "skipped", "output", "state", "taken"}
+            "skipped", "output", "state", "taken", "where"}
+# What `run` writes for the place, since this carrier runs a suite where it is called.
+# ⛔ Never a host name or a path: the merge policy prints it on the change (§ 49).
+HERE_RUN = "the session machine"
 
 
 class TieError(Exception):
@@ -196,6 +200,8 @@ def validate(value: reader.Value) -> reader.Block:
             raise TieError(f"{where} names no suite or no exit status ({CITATION}).")
         for part in ledger.BOUND:
             _text(run_value.get(part), f"{where}.{part}")
+        if "where" in run_value:
+            _text(run_value.get("where"), f"{where}.where")
         counted = run_value.get("executed")
         skipped = reader.as_blocks(run_value.get("skipped"))
         passed = qa.passes(_int(run_value.get("status")),
@@ -537,6 +543,8 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
             "output": "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:]),
             "state": PASSING if qa.passes(status, count, skipped) else FAILING,
             "taken": ledger._now(),  # noqa: SLF001 -- the ledger's own clock format
+            "where": HERE_RUN + (f", against the target {against_target}" if against_target
+                                 else ""),
         }
         record["runs"] = [*reader.as_list(record.get("runs")), kept]
         save(path, record)
@@ -577,7 +585,7 @@ def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
             else:
                 last = latest[-1]
                 reading["run"] = {part: last.get(part) for part in
-                                  ("head", "executed", "status", "command", "taken")}
+                                  ("head", "executed", "status", "command", "taken", "where")}
                 moved = ledger.stale_by(last, now)
                 if moved:
                     reading["reading"] = STALE
@@ -610,7 +618,16 @@ def current(resolved: reader.Config, root: str, item: str,
         # ⛔ Shown as a refusal, which withdraws the ask, and never read as nothing required.
         refusals = [str(error)]
     now = ledger.binding(root, ledger.config_digest(resolved))
-    return read(record, item_ledger, now, refusals)
+    answer = read(record, item_ledger, now, refusals)
+    # The tier of the suite holding each test now, so a reader of the answer can tell a scenario
+    # from a unit test. A tie no suite holds is among the refusals, and carries none.
+    tracked = _tracked(root)
+    for entry in reader.as_blocks(answer.get("criteria")):
+        for reading in reader.as_blocks(entry.get("tests")):
+            with contextlib.suppress(TieError):
+                reading["tier"] = holder(resolved, root, reader.as_text(reading.get("test")),
+                                         tracked).get("tier")
+    return answer
 
 
 def cell(entry: reader.Block) -> str:
@@ -999,6 +1016,31 @@ def self_test() -> int:
         last["state"] = PASSING
         ok, detail = refused(lambda: validate(hand), "do not give")
         check_that("a run edited to read passing over its own exit status is refused", ok, detail)
+
+        # Where a run was made.
+        placed = load(path, item)
+        last = reader.as_blocks(placed.get("runs"))[-1]
+        check_that("a run says it was made on the session machine",
+                   last.get("where") == "the session machine", repr(last.get("where")))
+        last["where"] = "  "
+        ok, detail = refused(lambda: validate(placed), ".where")
+        check_that("a run whose place is written blank is refused", ok, detail)
+        del last["where"]
+        check_that("and a run kept with no place still loads", validate(placed) is placed)
+        tie_it("c1", ["e2e/test_flow.py::test_sign_in", "tests/test_core.py::test_value"])
+        run(path, resolved, root, item, item_ledger, "staging", None, None)
+        aimed = reader.as_blocks(load(path, item).get("runs"))[-1]
+        check_that("a run aimed at a target names it beside the machine",
+                   aimed.get("where") == "the session machine, against the target staging",
+                   repr(aimed.get("where")))
+        held_now = reader.as_block(current(resolved, root, item, "main"))
+        tests_now = reader.as_blocks(reader.as_blocks(held_now.get("criteria"))[0].get("tests"))
+        check_that("each test reads with the tier of the suite that holds it, and its run's place",
+                   {reader.as_text(one.get("test")): one.get("tier") for one in tests_now}
+                   == {"e2e/test_flow.py::test_sign_in": END_TO_END,
+                       "tests/test_core.py::test_value": "unit"}
+                   and reader.as_block(tests_now[1].get("run")).get("where") == aimed.get("where"),
+                   repr(tests_now))
         tie_it("c1", ["e2e/test_whole.py::test_other"])
         _git(root, "rm", "-q", "e2e/test_whole.py")
         _git(root, "commit", "-qm", "remove a case")

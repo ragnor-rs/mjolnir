@@ -1318,7 +1318,9 @@ def _suite() -> int:
     print("\nThe stages, in the item's order:")
     with tempfile.TemporaryDirectory() as where:
         root = _scratch_repository(where, "feature/7-the-export")
-        workflow = _example(**{"orchestration.item": "workflow"})
+        unscoped: dict[str, reader.Value] = {"orchestration.item": "workflow",
+                                             "contract": {"scope": "none"}}
+        workflow = _example(**unscoped)
         laid = plan(workflow, "7", root, None)
         names = [reader.as_text(reader.as_block(s).get("stage"))
                  for s in reader.as_list(laid.get("stages"))]
