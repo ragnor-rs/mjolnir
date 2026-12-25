@@ -1441,11 +1441,12 @@ A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
 grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
 call, the token share of lone consecutive reads and how often a session opened the toolkit's own
-text by hand, each beside its session and request counts. What the sessions' subagents were sent is
-printed apart, by the agent's type and the model. `by_skill` gives one row for each shipped skill: its
-runs, the tokens sent while it was in force in the session and in the agents it started, the window it
-opened at and what it added, and the questions it put.
-[`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
+text by hand, each beside its session and request counts. What the sessions' subagents were sent
+is printed apart, by the agent's type and the model. `by_skill` gives one row for each shipped
+skill: its runs, the tokens sent while it was in force in the session and in the agents it
+started, the window it opened at and what it added, and the questions it put. [`schema § 11 → A
+token item is held until its after figure is
+read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
 A key nobody is asked for is a reading that runs nowhere (#860). Measured over 145 main sessions
@@ -5004,8 +5005,8 @@ stable path. The rule is
 
 ## Which skills would work better as agents, measured
 
-Ruling [99](divergences-and-rulings.md#99-where-each-skill-runs-in-the-session-or-as-an-agent) rests on
-these figures. None of them moves a skill.
+Ruling [99](divergences-and-rulings.md#99-where-each-skill-runs-in-the-session-or-as-an-agent)
+rests on these figures. None of them moves a skill.
 
 ### What each skill spent
 
@@ -5031,20 +5032,21 @@ The other ten skills had no run. On 2026-12-25 up to 17:00Z, 17 sessions added o
 ### How the trials ran
 
 - A skill was tried where it had 10 runs over 5 sessions, added a median of 7,000 tokens or more,
-  asked at most one question a run, and gave a result that can be handed back or read from a record.
-  `implement` and `review` were tried in any case. That left out `start`, whose result is the session
-  holding the claim, `finish`, which writes to the host, `save`, which writes what only the session
-  knows, and `file-work-item`, which asks more than one question a run.
-- Each issue ran in a repository of one commit, the one its work began from, with no network and no
-  tracker, on that commit's own plugin. Both arms were forked from one session, and the parent's
-  spend was subtracted. `review` started from the tree the in-session `implement` arm left.
+  asked at most one question a run, and gave a result that can be handed back or read from a
+  record. `implement` and `review` were tried in any case. That left out `start`, whose result is
+  the session holding the claim, `finish`, which writes to the host, `save`, which writes what
+  only the session knows, and `file-work-item`, which asks more than one question a run.
+- Each issue ran in a repository of one commit, the one its work began from, with no network and
+  no tracker, on that commit's own plugin. Both arms were forked from one session, and the
+  parent's spend was subtracted. `review` started from the tree the in-session `implement` arm
+  left.
 - Every arm and every judge ran `claude-opus-5-6` at medium effort, on Claude Code 2.1.355, on
   2026-12-25. The cost is the harness's own total over the session and its agents.
 - A critic read each end state under a random name, and only a defect its probe reproduced counts.
   *Red* is a mirrored check red at the end and green at the start.
-- The rule, fixed before the first run: a skill moves only where the pooled cost is lower as agents, it
-  is lower on two issues in three, and neither count is higher; or where neither count is higher, one
-  is lower, and the pooled cost is no higher. A close result added #895 and #888.
+- The rule, fixed before the first run: a skill moves only where the pooled cost is lower as
+  agents, it is lower on two issues in three, and neither count is higher; or where neither count
+  is higher, one is lower, and the pooled cost is no higher. A close result added #895 and #888.
 
 ### `implement`
 
@@ -5082,8 +5084,8 @@ The other ten skills had no run. On 2026-12-25 up to 17:00Z, 17 sessions added o
 
 ### `load`
 
-Three states of a paused issue, with the tracker's answers recorded once and played back to both arms.
-A defect is a wrong or missing fact in the reply.
+Three states of a paused issue, with the tracker's answers recorded once and played back to both
+arms. A defect is a wrong or missing fact in the reply.
 
 | issue | arm | cost | tokens | output | window at the end | defects |
 |---|---|---|---|---|---|---|
@@ -5098,9 +5100,9 @@ A defect is a wrong or missing fact in the reply.
 
 ### What the smaller window is worth to the next skill
 
-The rule costs an arm at its own end, and an agent leaves the session a smaller window. So `review`
-was also run in the session from the end of the as-agents `implement` arm. This was added after the
-first results and decides nothing. Both skills together, on #893, #898 and #903:
+The rule costs an arm at its own end, and an agent leaves the session a smaller window. So
+`review` was also run in the session from the end of the as-agents `implement` arm. This was added
+after the first results and decides nothing. Both skills together, on #893, #898 and #903:
 
 | `implement` ran | cost of both | defects | red |
 |---|---|---|---|
@@ -5109,14 +5111,15 @@ first results and decides nothing. Both skills together, on #893, #898 and #903:
 
 ### What these trials do not establish
 
-- **Whether a small difference is chance.** Each arm ran once an issue. Several issues stand in for
-  several runs, and nothing gives a spread for one issue.
+- **Whether a small difference is chance.** Each arm ran once an issue. Several issues stand in
+  for several runs, and nothing gives a spread for one issue.
 - **What moving `implement` and `review` together costs.** Only one of the two moved in any trial.
 - **What the window `load` leaves is worth.** It was not run into a later skill.
-- **The effort an agent ran at.** Its transcript names the model, and the effort is the one the session
-  was started with.
-- **Clean separation between runs.** They shared the sandbox's temporary directory. One agent of the
-  #893 `implement` arm started another run's script there, which failed at once and changed nothing.
+- **The effort an agent ran at.** Its transcript names the model, and the effort is the one the
+  session was started with.
+- **Clean separation between runs.** They shared the sandbox's temporary directory. One agent of
+  the #893 `implement` arm started another run's script there, which failed at once and changed
+  nothing.
 - **An adopting project, another model or another effort.** Every issue was this repository's.
 
 ## A grouping's contract and its run: criteria agreed first, items started as a set

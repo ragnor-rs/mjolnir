@@ -302,10 +302,10 @@ carrying the same header over one row.
 |---|---|---|---|
 | 99 | Three skills hand part of their work to an agent and fifteen run whole in the session, and no comparison of cost, quality or questions stood behind any of them (#919) | **Every skill stays where it runs, and this change moves none.** Shown the table below on 2026-12-25 and asked whether to record that all 18 stay, the person answered *Record as shown*. A rule fixed before the trials decided the three that were tried: none was cheaper as agents on two issues in three with no worse result. `review` is the nearest: it left fewer defects as an agent and cost 17 % more. A skill under ten runs is not judged | [configuration-surface.md → Which skills would work better as agents](configuration-surface.md#which-skills-would-work-better-as-agents-measured) |
 
-Runs, tokens in millions and questions are of 2026-12-18 to 2026-12-25. Costs, defects and red checks
-are the session's against the agents', pooled over the issues tried. Where a skill ran as an agent, an
-agent holds no question tool: it returns the question, the session asks it, and a fresh agent starts
-with the answer. The last column says what that means for each.
+Runs, tokens in millions and questions are of 2026-12-18 to 2026-12-25. Costs, defects and red
+checks are the session's against the agents', pooled over the issues tried. Where a skill ran as
+an agent, an agent holds no question tool: it returns the question, the session asks it, and a
+fresh agent starts with the answer. The last column says what that means for each.
 
 | skill | runs | tokens, session + agents | questions a run | decision | reason | its questions, as an agent |
 |---|---|---|---|---|---|---|
