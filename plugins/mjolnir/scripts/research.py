@@ -1070,7 +1070,6 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
 
 
 def _unanswered(note: str) -> list[str]:
-    """Each recorded practice the note finds contradicted and the person has not settled (§ 59)."""
     import practices
 
     try:
@@ -1732,7 +1731,6 @@ def self_test() -> int:
     for command in planner_admitted:
         reason = refusal(command, here, agent=PLANNER)
         check_that(f"a planner may run: {command[-60:]!r}", reason is None, str(reason))
-    # The two reads of the record as the planner's reference spells them, its placeholders filled.
     reference = os.path.join(HERE, "..", "skills", "implement", "references", "practices.md")
     with open(reference, encoding="utf-8") as handle:
         spelled = handle.read().replace("\\\n", " ")

@@ -164,8 +164,11 @@ entry had, and one that changes the specification or the check is work under the
 source, in the same change.** The next item touching the same topic then reads it as a practice the
 project states, and no query is sent for it a second time. It is written in the record's own form
 below, with the address it was read at in place of the change a correction was given on, and the
-person reads its wording in the diff like any other line of the change. Where the project keeps no
-record, the practice is looked up again by each item that needs it, and the reply says so once.
+person reads its wording in the diff like any other line of the change. ⛔ One that asks for
+comments in code is not written there, since the record would then ask for them in the project's
+name ([§ The loop](03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it)).
+Where the project keeps no record, the practice is looked up again by each item that needs it, and
+the reply says so once.
 
 ### What the reviewing leg reads for
 

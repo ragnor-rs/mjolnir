@@ -102,8 +102,6 @@ CONFLICT_FORM = {
 }
 AGAINST = ("specification", "check")
 REQUIRED = ("item", "read", "topics", "design")
-# How an entry of the record closes, by what it came from. An entry closing on none of them
-# was written by hand, and is read like any other.
 STATED, CORRECTION, LOOKED_UP, UNMARKED = "stated", "correction", "looked_up", "unmarked"
 CLOSINGS = {
     STATED: "Stated by the person on:",
@@ -202,8 +200,6 @@ def enforcement(root: str) -> list[str]:
 
 
 class Entry(NamedTuple):
-    """One rule of the record, and the lines it stands on."""
-
     rule: str
     applies_to: str | None
     kind: str
@@ -213,11 +209,6 @@ class Entry(NamedTuple):
 
 
 def _entries(text: str) -> tuple[list[Entry], str]:
-    """Every entry of a record, and what stands in it outside any of them but the title.
-
-    An entry opens on a `## ` heading and runs to the next one, or to a `# ` heading. A
-    heading inside a code fence is the fence's text and opens nothing.
-    """
     lines = text.splitlines(keepends=True)
     headings: list[tuple[int, int]] = []
     fence = ""
@@ -230,13 +221,11 @@ def _entries(text: str) -> tuple[list[Entry], str]:
                 if marker.startswith(fence) and not rest.strip():
                     fence = ""
                 continue
-            # A backtick after the opening marker makes it inline code, which opens no fence.
             if not (marker.startswith("`") and "`" in rest):
                 fence = marker
                 continue
         elif fence:
             continue
-        # Four spaces in is a code block's text or a list's, as it is for a fence.
         level = re.match(r" {0,3}(#{1,2})[ \t]+\S", line)
         if level:
             headings.append((index, len(level.group(1))))
@@ -265,8 +254,6 @@ def _entries(text: str) -> tuple[list[Entry], str]:
 
 
 def _record_text(root: str, path: str) -> str:
-    """The record as it stands in the tree, every line ending kept, or nothing where it is not
-    written yet."""
     full = os.path.join(root, path)
     if not os.path.isfile(full):
         return ""
@@ -317,8 +304,6 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
         resolved_sources.append({"glob": pattern, "files": [*matched]})
         files += [name for name in matched if name not in files]
     record_exists = record is not None and os.path.isfile(os.path.join(root, record))
-    # A record a source matches is read whole, the project having asked for that, and so is one
-    # holding no entry a list could name. Every other is listed, and read by the entry.
     listed: str | None = None
     if record is not None and record_exists and record not in files:
         if _entries(_record_text(root, record))[0]:
@@ -333,7 +318,6 @@ def decide(resolved: reader.Config, root: str) -> reader.Block:
         "files": [*files],
         "listed": listed,
         "enforcement": [*enforced],
-        # What a picked entry is compared with, whichever documents the project names.
         "checks": [*(enforced or enforcement(root))] if listed is not None else [],
         "lookup": lookup == WEB,
         "slug": _text_at(resolved, "host.repo"),
@@ -424,7 +408,6 @@ def questions(lines: list[str], decided: reader.Block) -> reader.Block:
 
 def _check_entries(note: reader.Block, root: str,
                    decided: reader.Block) -> tuple[list[str], list[reader.Value]]:
-    """The entries the note read and the conflicts it names, each held to the record."""
     listed = decided.get("listed")
     record_path = decided.get("record")
     known: dict[str, str] = {}
@@ -479,7 +462,6 @@ def _check_entries(note: reader.Block, root: str,
         if odd:
             raise PracticeError(f"{where} carries {sorted(odd)}, which the form does not ({CITATION}).")
         rule = _words(conflict.get("entry"), f"{where}: the entry")
-        # The person's answer may have replaced the entry, and the note keeps the rule it named.
         replaced = _same_rule(rule) not in known and bool(
             reader.as_text(conflict.get("answer") or "").strip())
         if known and not replaced:
@@ -503,7 +485,6 @@ def _check_entries(note: reader.Block, root: str,
 
 
 def open_conflicts(note: reader.Value) -> list[reader.Block]:
-    """Every conflict in a kept note the person has not answered, which the plan waits on."""
     if not isinstance(note, dict):
         return []
     conflicts = note.get("conflicts")
@@ -739,7 +720,6 @@ def _wrapped(text: str, width: int | None) -> str:
 
 def _closing(given_on: str | None, source: str | None, stated_on: str | None,
              said: str | None) -> tuple[str, str]:
-    """The kind of an entry and the line it closes on, from the one origin it names."""
     if sum(origin is not None for origin in (given_on, source, stated_on)) != 1:
         raise PracticeError(
             "a rule names the day the person stated it, what the correction was given on, or the "
@@ -780,7 +760,6 @@ def _closing(given_on: str | None, source: str | None, stated_on: str | None,
 
 
 def _subject(applies_to: str | None) -> str:
-    """What an entry applies to, held to a length a list of every entry can carry."""
     if applies_to is None:
         raise PracticeError(
             "the entry does not say what it applies to. `--applies-to` names it in a few words: "
@@ -798,7 +777,6 @@ def _subject(applies_to: str | None) -> str:
 
 
 def _to_replace(entries: list[Entry], path: str, replaces: str, kind: str) -> Entry:
-    """The one entry `--replaces` names, or a refusal."""
     matched = [entry for entry in entries if _same_rule(entry.rule) == _same_rule(replaces)]
     if len(matched) != 1:
         raise PracticeError(
@@ -872,8 +850,6 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
         text = existing.rstrip("\r\n") + newline * 2 + written
     else:
         text = f"{RECORD_TITLE}\n\n{entry}"
-    # Read back before it is written: a line of the case opening on a code fence or a heading,
-    # wrapped there or not, would hide the entries after it or cut this one short.
     kept_rules = [_same_rule(present.rule) for present in entries if present is not old]
     after = _entries(text)[0]
     whole = [present for present in after if present.text.replace("\r\n", "\n") == entry]
@@ -907,7 +883,6 @@ def record(root: str, decided: reader.Block, rule: str, case: str,
 
 
 def listing(root: str, decided: reader.Block) -> reader.Block:
-    """Every entry of the record by its rule and subject, which a role picks from."""
     path = decided.get("record")
     if not isinstance(path, str):
         return {"listed": False, "record": None, "entries": [],
@@ -929,7 +904,6 @@ def listing(root: str, decided: reader.Block) -> reader.Block:
 
 
 def show(root: str, decided: reader.Block, rules: list[str]) -> reader.Block:
-    """The named entries whole. ⛔ A rule matching none is refused, never read as a near one."""
     path = decided.get("record")
     if not isinstance(path, str):
         raise PracticeError(f"the project keeps no record, so no entry is shown ({CITATION}).")
@@ -1142,18 +1116,14 @@ def _resolved(block: str | None) -> reader.Config:
     return reader.load_text(text, os.path.dirname(example), check_paths=False)
 
 
-# The suite's own calls of the function a local shorthand of the same name stands before.
 write_entry = record
 
 
 class _Check(Protocol):
-    """The self-test's one assertion: a name, whether it held, and what a failure shows."""
-
     def __call__(self, name: str, ok: bool, detail: str = "") -> None: ...
 
 
 def _self_test_entries(root: str, check_that: _Check) -> None:
-    """A preference stated up front: written, listed, picked, replaced and in conflict."""
     config = _resolved("practices:\n  sources: []\n  record: rules.md\n  lookup: web\n")
     full = os.path.join(root, "rules.md")
 
