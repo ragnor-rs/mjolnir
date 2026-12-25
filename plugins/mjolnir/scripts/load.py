@@ -4389,8 +4389,7 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         shown_before = run(clone, "status", "--porcelain")
         short = keep_detail(clone, "s-short", whole_brief)
         short_file = detail_path(clone, "s-short")
-        in_file: object = None if short_file is None else json.loads(
-            Path(short_file).read_text(encoding="utf-8"))
+        in_file: object = json.loads(Path(str(short_file)).read_text(encoding="utf-8"))
         check("⛔ with a session named the whole opening is kept beside its record, every key of it",
               short_file is not None and short.get("detail") == short_file
               and in_file == whole_brief,
