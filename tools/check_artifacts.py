@@ -40,16 +40,11 @@ COLUMNS = ("Artifact", "Where", "Written by", "Read by", "When", "Decision")
 DECISIONS = ("Dropped", "Made smaller", "Kept")
 NOBODY = ("", "-", "–", "nobody")
 
-# What a script calls or names to find a store. A reader is caught with a writer, and is meant to
-# be: the table names both.
 REACHES = frozenset({
     "record_store", "save_store", "run_record_store", "RECORDS", "SAVE_STORE_DEFAULT", "PLAN_DIR",
     "plan_path", "path_for", "common_dir", "_common_dir", "common_directory",
-    # The path of one item's file, which another carrier hands out ready made.
     "store_path", "item_dir",
 })
-# A module that asks git for the shared directory and names the toolkit's folder resolves a store
-# by itself. The first alone is how two trees are told to be one repository.
 OWN_RESOLVER = frozenset({"--git-common-dir", "mjolnir"})
 STORE_PATH = re.compile(r"^mjolnir/(?:records|artifacts|plans|loads)(?:/|$)")
 SCRIPT_NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*\.py)(?: [^`]*)?`")
@@ -57,8 +52,6 @@ CODE = re.compile(r"`([^`]+)`")
 
 
 class Table(NamedTuple):
-    """The document as read: the artifact rows, every script it names, and what is wrong."""
-
     rows: list[dict[str, str]]
     scripts: set[str]
     problems: list[str]
@@ -69,7 +62,6 @@ def _cells(line: str) -> list[str]:
 
 
 def _section(text: str, heading: str) -> list[str] | None:
-    """The table lines under one heading, header and rule first, or None where it is not there."""
     lines = text.splitlines()
     if heading not in lines:
         return None
@@ -83,7 +75,6 @@ def _section(text: str, heading: str) -> list[str] | None:
 
 
 def read_table(text: str) -> Table:
-    """The document's two tables, or the problem that keeps them from being read."""
     listed, others = _section(text, ARTIFACTS), _section(text, NO_ARTIFACT)
     problems = [
         f"{DOCUMENT}: no table with rows under `{heading}`"
@@ -108,7 +99,6 @@ def read_table(text: str) -> Table:
 
 
 def reaches_a_store(tree: ast.Module) -> bool:
-    """Whether a module names a store's resolver, spells a store's path, or resolves one itself."""
     spelled = {node.value for node in ast.walk(tree)
                if isinstance(node, ast.Constant) and isinstance(node.value, str)}
     if spelled >= OWN_RESOLVER:
@@ -129,7 +119,6 @@ def reaches_a_store(tree: ast.Module) -> bool:
 
 
 def store_directories(tree: ast.Module) -> list[str]:
-    """Each store directory a module names in a top-level `SUBDIR` or `..._SUBDIR` constant."""
     found: list[str] = []
     for node in tree.body:
         targets = node.targets if isinstance(node, ast.Assign) else \
@@ -144,7 +133,6 @@ def store_directories(tree: ast.Module) -> list[str]:
 
 
 def check(document: str | None, modules: dict[str, str], known: set[str]) -> list[str]:
-    """Every way the document and the scripts disagree; empty where they hold."""
     if document is None:
         return [f"{DOCUMENT}: not found, so what the roles write is listed nowhere"]
     table = read_table(document)
@@ -187,7 +175,6 @@ def check(document: str | None, modules: dict[str, str], known: set[str]) -> lis
 
 
 def tree_inputs(root: Path) -> tuple[str | None, dict[str, str], set[str]]:
-    """The document, the scripts held to it, and the name of every script tracked here."""
     listed = subprocess.run(
         ["git", "-C", str(root), "ls-files", "-z", "*.py"],
         check=True, capture_output=True, text=True,
@@ -201,14 +188,12 @@ def tree_inputs(root: Path) -> tuple[str | None, dict[str, str], set[str]]:
 
 
 def hold(root: Path) -> list[str]:
-    """Hold one tree, a tree with no script to hold being a red and never a pass."""
     document, modules, known = tree_inputs(root)
     if not modules:
         return ["no script is tracked under plugins/mjolnir, so nothing was held"]
     return check(document, modules, known)
 
 
-# --- the self-test ---------------------------------------------------------
 
 HEAD = "| " + " | ".join(COLUMNS) + " |\n|---|---|---|---|---|---|\n"
 GOOD_ROW = "| Note | `records/notes` | `writer.py` | `reader.py show` | each save | |\n"
@@ -222,7 +207,6 @@ def _planted(rows: str, others: str = OTHERS) -> str:
 
 
 def self_test() -> int:
-    """Every rule against its planted violation, each beside the green plant it departs from."""
     failures = 0
     at = "plugins/mjolnir/scripts/"
     modules = {f"{at}writer.py": WRITER, f"{at}reader.py": "import writer\nprint(writer.SUBDIR)\n",

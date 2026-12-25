@@ -406,7 +406,6 @@ host:
     - workflow: "Stop log"
       mirrors: "python3 plugins/mjolnir/scripts/stop_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # What the roles write, held to the scripts that write it.
     - workflow: "Artifacts table"
       mirrors: "python3 tools/check_artifacts.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]

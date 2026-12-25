@@ -986,9 +986,6 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
     None where the route went unread. ⛔ The plan is the implementing leg's first write, so a plan
     for the person's item is refused here -- the one place the leg cannot be entered past -- and
     so is one whose route went unread.
-
-    `source` is the file the text was read from. Where it is the item's own draft it is removed
-    once the document is kept, so no second copy stands beside it.
     """
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
@@ -1088,23 +1085,12 @@ def step_reasons(text: str) -> list[str]:
 
 
 def drop_draft(directory: str, source: str | None, *, last: bool = False) -> None:
-    """Remove the draft a document was kept from, and the drafts directory once it is empty.
-
-    `last` is the implementation plan, the document the design stage ends on, wherever it was
-    handed over from: every draft is spent by then -- the lookup's questions, a finding, an
-    attempt that was refused -- so all of them go.
-
-    ⛔ Only a file standing in the item's own `drafts/`: a document handed over from anywhere else
-    is its writer's. A document that was refused never reaches here, so its draft stays to be
-    fixed. A draft that cannot be removed takes nothing back, since the document is already kept.
-    """
     drafts = os.path.realpath(os.path.join(directory, DRAFTS))
     spent: list[str] = []
     if last:
         with contextlib.suppress(OSError):
             spent = [os.path.join(drafts, name) for name in os.listdir(drafts)]
     elif source is not None:
-        # The file itself, never a link to it: a link elsewhere is its writer's.
         spent = [one for one in [os.path.realpath(source)] if os.path.dirname(one) == drafts]
     for path in spent:
         with contextlib.suppress(OSError):

@@ -1,20 +1,10 @@
 name: Artifacts table
 
-# The table of what the roles write, held to the scripts that write it: a script that reaches a
-# store and is named in neither table of docs/artifacts.md, a store directory no row places, and a
-# row with no writer, no time, or neither a reader nor a decision each redden. What it cannot hold
-# is in docs/single-source-of-truth.md and is not repeated here.
-#
-# A workflow of its own rather than a second job of a sibling, per § 2 of
-# plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
-# either is carried here.
-
 on:
   pull_request:
   push:
     branches: [main, "release/*"]
 
-# The checkout is the whole of what this reads.
 permissions:
   contents: read
 
@@ -27,12 +17,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The interpreter is the repository's one Python version, read from .python-version and
-      # held to it by tools/check_typing.py, which reddens a workflow naming its own.
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
 
-      # One step, one command, and the same string `host.checks` states this run mirrors.
       - name: Plant each missing script and row, then hold the table to the tree
         run: python3 tools/check_artifacts.py --self-test

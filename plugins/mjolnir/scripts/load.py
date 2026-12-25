@@ -1781,21 +1781,15 @@ class _ShortFlight(TypedDict):
 
 
 class ShortFlight(_ShortFlight, total=False):
-    """One item in flight as the short opening prints it: `said` where the holder needs it."""
-
     said: str
 
 
 class ShortRoot(TypedDict):
-    """The items in flight in one repository, as the short opening prints them."""
-
     root: str
     items: list[ShortFlight]
 
 
 class Shortened(TypedDict):
-    """What `brief --session` prints, the whole of it being kept at `detail`."""
-
     holds_an_item: bool
     in_flight: list[ShortRoot]
     lines: list[str]
@@ -1860,8 +1854,6 @@ HOLDER_ENDED = "ended"
 PERSONS = "persons"
 LANDED = "landed"
 HOLDER_UNREAD = "unread"
-# The holders a role acts on by their own sentence: asked again, put to the person, taken over
-# by the next session, or said as unread (§ 24).
 SAID_WHOLE = (STARTING, POSSIBLY_ABANDONED, HOLDER_ENDED, HOLDER_UNREAD)
 
 # The status role a closed item stands in (§ 4.2).
@@ -1929,7 +1921,6 @@ PROCEDURE_WORDS = ("leg", "route", "tree", "carrier", "reading")
 # branch's records are kept once a newer one is written (§ 24).
 RECORD_SUBDIR = "loads"
 RECORD_DAYS = 30
-# The whole of a session's opening, kept beside its record under the same name.
 DETAIL_SUFFIX = ".brief.json"
 
 # The verdicts a record's section opens with (§ 24).
@@ -3332,7 +3323,6 @@ def record_path(root: str | Path, session: str) -> str | None:
 
 
 def _written(path: str, text: str) -> None:
-    """Write one file beside the plans, whole or not at all."""
     import tempfile  # noqa: PLC0415 -- only a write needs a scratch file
 
     folder = os.path.dirname(path)
@@ -3348,19 +3338,11 @@ def _written(path: str, text: str) -> None:
 
 
 def detail_path(root: str | Path, session: str) -> str | None:
-    """Where the whole of one session's opening is kept, beside its record, or None."""
     path = record_path(root, session)
     return None if path is None else path[: -len(".md")] + DETAIL_SUFFIX
 
 
 def shortened(answer: Brief, path: str) -> Shortened:
-    """What `brief` prints once its whole answer is kept at `path` (§ 24).
-
-    ⛔ **Nothing the role acts on is left in the file alone**: the lines, what
-    went unread, whether the session holds an item, and each holder with what it
-    could not establish are printed. A holder that is asked again, put to the
-    person or said as unread carries its sentence too.
-    """
     flights: list[ShortRoot] = []
     for flight in answer["in_flight"]:
         items: list[ShortFlight] = []
@@ -3394,7 +3376,6 @@ def shortened(answer: Brief, path: str) -> Shortened:
 
 
 def keep_detail(root: str | Path, session: str, answer: Brief) -> Brief | Shortened:
-    """Keep the opening whole and hand back the short form, or the whole where it was not kept."""
     path = detail_path(root, session)
     why = "git places no repository and branch here, or the session names nothing"
     if path is not None:
@@ -3403,7 +3384,6 @@ def keep_detail(root: str | Path, session: str, answer: Brief) -> Brief | Shorte
             return shortened(answer, path)
         except OSError as error:
             why = f"the file could not be written ({error.strerror or type(error).__name__})"
-    # ⛔ A detail nobody kept is printed, never dropped with a path that holds nothing.
     whole = answer.copy()
     whole["unread"] = [*answer["unread"], f"the opening's detail was not kept: {why}"]
     return whole

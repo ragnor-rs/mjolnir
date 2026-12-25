@@ -444,11 +444,7 @@ def note_path(store: str, repository: str, item: str) -> str:
 
 def keep(path: str, note: reader.Value, design: str | None = None,
          source: str | None = None) -> None:
-    """Write the note whole, replacing an earlier one for the same item.
-
-    `source` is the file the note was read from and `design` the item's § 47 directory: a draft
-    standing there is removed once the note is kept, so no second copy stays beside it.
-    """
+    """Write the note whole, replacing an earlier one for the same item."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
