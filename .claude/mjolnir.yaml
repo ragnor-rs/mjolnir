@@ -3765,3 +3765,26 @@ levels:
     - agent: web-reader
       model: sonnet
       effort: medium
+  radius:
+    mode: read
+    guarded:
+      - "plugins/mjolnir/scripts/enforce.py"
+      - "plugins/mjolnir/scripts/land.py"
+      - "plugins/mjolnir/scripts/merge_policy.py"
+    irreversible:
+      - "plugins/mjolnir/scripts/prune.py"
+      - "plugins/mjolnir/scripts/release.py"
+      - "plugins/mjolnir/scripts/release_branch.py"
+      - "plugins/mjolnir/scripts/release_runs.py"
+    uncounted:
+      - ".claude/**"
+      - ".github/**"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "docs/**"
+      - "plugins/mjolnir/config/examples/**"
+      - "plugins/mjolnir/config/schema.md"
+      - "plugins/mjolnir/config/schema/**"
+    dependents:
+      small: 10
+      large: 100
