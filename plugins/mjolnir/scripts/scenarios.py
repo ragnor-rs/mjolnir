@@ -10,8 +10,10 @@ Usage:
     scenarios.py [--skills-root S] run --item N [--root R] [--base B] [--timeout S]
                  [--spends SUITE --scenario FILE_OR_ID...] [--refused SUITE] [--go TEXT]
                                               run what has no result at this commit
-    scenarios.py [--skills-root S] read --item N [--root R] [--base B]
-                                              the kept results at this commit; starts nothing
+    scenarios.py [--skills-root S] read --item N [--root R] [--base B] [--scenario FILE_OR_ID...]
+                                              the kept results at this commit; starts nothing.
+                                              With `--scenario`, of those alone, and the last line
+                                              is `executed N`, the number of them that passed
     scenarios.py [--skills-root S] path --item N [--root R]
     scenarios.py --self-test
 
@@ -21,7 +23,7 @@ has no pass at this commit), 2 the configuration, the tree, the record or the
 host could not be read, or a host run has no result yet, 3 nothing is owed,
 4 the local ones passed and a host run waits for the push, 5 the person is
 asked, the question printed, 6 a stop for the printed reason. Where several
-hold, the first of 2, 1, 6, 5, 4 is given. On 1, 2, 5 and 6 no change is opened.
+hold, the first of 2, 1, 6, 5, 4 is given. Only on 0 and 3 is a change opened.
 """
 
 from __future__ import annotations
@@ -183,20 +185,20 @@ def owed(this: Pass) -> reader.Block:
     if stated["carried"] is not True:
         return {**nothing, "why": "the project states no end-to-end suite, so no scenario is owed"}
     plan = test_plan.kept(this.resolved, this.root, this.item)
-    if plan is None:
-        return {**nothing, "why": "no test plan is kept for the item, so no scenario is planned"}
-    planned = test_plan.planned_paths(plan)
+    planned = [] if plan is None else test_plan.planned_paths(plan)
     reached, unreached, uncounted = _covered(this)
     out: reader.Block = {"item": this.item, "planned": [*planned], "reached": [*reached],
                          "reaches_no_scenario": [*unreached], "coverage": uncounted}
     every = _once([*planned, *_tied(this), *reached])
     if not every:
-        return {**nothing, **out, "why": "the test plan names no end-to-end scenario and the "
-                "change reaches none"}
+        return {**nothing, **out, "why": (
+            "no test plan is kept for the item" if plan is None
+            else "the test plan names no end-to-end scenario")
+            + ", none is tied to its criteria and the change reaches none"}
     head = ledger.head(this.root)
     held = register.tracked_at(this.root, head)
     missing = [one for one in planned if one not in held]
-    if planned:
+    if plan is not None and planned:
         recorded = test_plan._load(os.path.join(
             ledger.record_store(this.resolved, this.root), test_plan.SUBDIR,
             ledger.repository_key(this.root), this.item, "scenarios.json"))
@@ -275,16 +277,17 @@ def _command(this: Pass, suite: reader.Block, scenarios: list[str]) -> tuple[str
     return whole, os.path.normpath(os.path.join(this.root, within))
 
 
-def _cost(this: Pass, suite: reader.Block, command: str) -> str | None:
+def _cost(this: Pass, suite: reader.Block, *commands: str) -> str | None:
     if MONEY in reader.as_texts(suite.get("needs")):
         return "the suite states that it needs `money`"
     if suite.get("started") == "asked":
         return "the suite is started only when asked for (`started: asked`)"
-    return ties._spends(this.resolved, command) if command else None
+    spends = [ties._spends(this.resolved, one) for one in commands]
+    return next((one for one in spends if one is not None), None)
 
 
-def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], command: str) -> None:
-    why = _cost(this, suite, command)
+def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], *commands: str) -> None:
+    why = _cost(this, suite, *commands)
     if why is None:
         return
     name = reader.as_text(suite["name"])
@@ -301,12 +304,22 @@ def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], command
         f"`--refused {shlex.quote(name)}`."))
 
 
-def _refused_before(this: Pass, suite: reader.Block) -> bool:
-    if this.asked.spends == suite["name"]:
-        return False
-    head = ledger.head(this.root)
-    return any(one.get("suite") == suite["name"] and one.get("head") == head
-               for one in reader.as_blocks(this.record().get("refused")))
+def _go_names(this: Pass, workflow: str) -> bool:
+    given = (this.asked.go or "").lower()
+    return bool(workflow) and workflow.lower() in given and _branch(this.root).lower() in given
+
+
+def _hold_the_refusal(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
+    name, head = reader.as_text(suite["name"]), ledger.head(this.root)
+    if this.asked.spends == name or _go_names(this, reader.as_text(suite.get("workflow"))):
+        return
+    if any(one.get("suite") == name and one.get("head") == head
+           for one in reader.as_blocks(this.record().get("refused"))):
+        flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
+        raise Halt(STOP, f"the person refused to have the suite `{name}` started at this commit, so "
+                   f"{', '.join(scenarios)} did not run and the change is not opened. Where they "
+                   f"agree after all, run again with `--spends {shlex.quote(name)} {flags}`, or, for "
+                   "a workflow started by hand, with `--go` and their answer")
 
 
 def _hold_the_target(this: Pass, suite: reader.Block, target: str) -> None:
@@ -338,18 +351,31 @@ def _hold_the_needs(this: Pass, suite: reader.Block) -> None:
                    + "; ".join(unmet))
 
 
+def _starts_the_copy(this: Pass, suite: reader.Block) -> list[str]:
+    import try_it  # noqa: PLC0415
+
+    if suite.get(reader.STARTS_COPY) is True:
+        return []
+    target = this.resolved.get(reader.TRY_IT_TARGET)
+    if not isinstance(target, str) or target == "none":
+        raise Halt(STOP, f"nothing here starts a copy of the product for the suite "
+                   f"`{suite['name']}`, so its scenarios did not run. State "
+                   f"`{reader.TRY_IT_TARGET}`, the target that starts one from the item's tree, "
+                   f"or `{reader.STARTS_COPY}: true` on the suite where its own command does")
+    _hold_the_target(this, suite, target)
+    try:
+        starting = try_it._invocation(this.resolved, try_it.decide(this.resolved), this.root)
+    except try_it.TryItError as error:
+        raise Halt(STOP, f"the target `{target}` cannot start a copy from the item's tree, so no "
+                   f"scenario ran: {error}") from error
+    return [reader.as_text(starting["command"])]
+
+
 def _placed(this: Pass, suite: reader.Block, command: str) -> tuple[str, reader.Block]:
     copy: reader.Block = {"copy": {"tree": os.path.realpath(this.root),
                                    "head": ledger.head(this.root)}}
     services: list[reader.Block] = []
     if suite.get(reader.STARTS_COPY) is not True:
-        target = this.resolved.get(reader.TRY_IT_TARGET)
-        if not isinstance(target, str) or target == "none":
-            raise Halt(STOP, f"nothing here starts a copy of the product for the suite "
-                       f"`{suite['name']}`, so its scenarios did not run. State "
-                       f"`{reader.TRY_IT_TARGET}`, the target that starts one from the item's tree, "
-                       f"or `{reader.STARTS_COPY}: true` on the suite where its own command does")
-        _hold_the_target(this, suite, target)
         copies = performance.Copies(this.resolved, {}, [])
         try:
             services = copies.services(this.root, ledger.head(this.root))
@@ -408,34 +434,45 @@ def _taken(this: Pass, suite: reader.Block, scenarios: list[str], command: str,
         "suite": suite.get("suite"), "tier": reader.END_TO_END_TIER, "tests": [*scenarios],
         "command": command, **before, "status": status, "executed": count, "skipped": [*skipped],
         "output": output,
-        "state": ties.PASSING if qa.passes(status, count, skipped) else ties.FAILING,
+        "state": ties.PASSING if ties.scenarios_pass(status, count, skipped, len(scenarios))
+        else ties.FAILING,
         "taken": ledger._now(), "where": where, ties.RAN_ON: ran_on}
     _keep(this, runs=kept)
     return kept
 
 
+def _deployed(this: Pass, suite: reader.Block) -> str | None:
+    target = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
+    remote = this.resolved.end_to_end()["remote"] is True
+    if remote and isinstance(target, str) and target != this.resolved.get(reader.TRY_IT_TARGET):
+        return target
+    return None
+
+
 def _from_here(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
+    _hold_the_refusal(this, suite, scenarios)
     command, at = _command(this, suite, scenarios)
     _hold_the_command(this, command)
-    target = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
-    deployed = (this.resolved.end_to_end()["remote"] is True and isinstance(target, str)
-                and target != this.resolved.get(reader.TRY_IT_TARGET))
-    if isinstance(target, str) and deployed:
-        _hold_the_target(this, suite, target)
-    _ask_the_cost(this, suite, scenarios, command)
-    _hold_the_needs(this, suite)
+    target = _deployed(this, suite)
     before = this.now()
     head = reader.as_text(before.get("head"))
-    where, ran_on = ties.HERE_RUN, reader.Block()
-    if isinstance(target, str) and deployed:
+    starting: list[str] = []
+    if target is None:
+        starting = _starts_the_copy(this, suite)
+    else:
+        _hold_the_target(this, suite, target)
         _serves(this, target, head)
+    _hold_the_needs(this, suite)
+    _ask_the_cost(this, suite, scenarios, command, *starting)
+    where, ran_on = ties.HERE_RUN, reader.Block()
+    if target is not None:
         command = _addressed(command, [])
         where, ran_on = ties._place(target), {"target": target, "served": head}
     else:
         command, ran_on = _placed(this, suite, command)
         _hold_the_command(this, command)
     status, output = _launch(command, at, this.asked.timeout)
-    if isinstance(target, str) and deployed:
+    if target is not None:
         _serves(this, target, head)
     moved = ledger.stale_by(before, this.now())
     if moved:
@@ -491,28 +528,25 @@ def _started_by(this: Pass, workflow: str, branch: str) -> tuple[str, str]:
                 f"`{reader.REMOTE_END_TO_END}` off")
 
 
-def _runs_of(this: Pass, workflow: str, head: str) -> list[reader.Block]:
+def _host(this: Pass, operation: str, *arguments: str) -> reader.Block:
     try:
-        answer = this.host("runs_for_ref", [head], None)
-    except performance.PerformanceError as error:
+        return this.host(operation, [*arguments], None)
+    except (performance.PerformanceError, reader.ConfigError) as error:
         raise Unread(str(error)) from error
-    return [one for one in reader.as_blocks(answer.get("runs"))
-            if one.get("workflow") == workflow]
+
+
+def _runs_of(this: Pass, workflow: str, head: str) -> list[reader.Block]:
+    return [one for one in reader.as_blocks(_host(this, "runs_for_ref", head).get("runs"))
+            if one.get("workflow") == workflow and one.get("event") not in CHANGE_EVENTS]
 
 
 def _appearing(this: Pass, workflow: str, head: str) -> reader.Block:
     ends = this.clock.now() + APPEARS_WITHIN
-    refused: Unread | None = None
     while True:
-        try:
-            listed, refused = _runs_of(this, workflow, head), None
-        except Unread as error:
-            listed, refused = [], error
+        listed = _runs_of(this, workflow, head)
         if listed:
             return max(listed, key=performance._made_at)
         if this.clock.now() >= ends:
-            if refused is not None:
-                raise refused
             raise Unread(f"the host made no run of `{workflow}` at {head} in "
                          f"{APPEARS_WITHIN / 60:g} minutes, and a missing run is not a pass")
         this.clock.pause(PACE)
@@ -520,58 +554,66 @@ def _appearing(this: Pass, workflow: str, head: str) -> reader.Block:
 
 def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     workflow = reader.as_text(suite.get("workflow"))
+    driven = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
+    if isinstance(driven, str):
+        _hold_the_target(this, suite, driven)
     before = this.now()
     head, branch = reader.as_text(before.get("head")), _branch(this.root)
     pushed = _pushed(this, branch, head)
     listed = _runs_of(this, workflow, head) if pushed else []
     if not listed:
+        _hold_the_refusal(this, suite, scenarios)
         started, why = _started_by(this, workflow, branch)
         if why:
             raise Halt(STOP, why)
         by_hand = started == BY_HAND_WORDS
         if not pushed:
             if not by_hand:
-                _ask_the_cost(this, suite, scenarios, "")
+                _ask_the_cost(this, suite, scenarios)
             raise Halt(PUSH, f"`{workflow}` runs at exactly this commit, so push the branch and run "
                        "this again before the change is opened" + (
                            "; it is then started by hand, which is asked about"
                            if by_hand else ""))
         if by_hand:
-            cost = _cost(this, suite, "")
+            cost = _cost(this, suite)
             if cost is not None and this.resolved.get("spend_guard.approval") == "denied":
                 raise Halt(STOP, f"starting `{workflow}` costs money: {cost}. The project states "
                            "`spend_guard.approval: denied`, so no answer in a session starts it")
-            if this.asked.go is None:
+            if this.asked.go is None or not _go_names(this, workflow):
                 priced = "" if cost is None else f" It costs money: {cost}."
-                raise Halt(ASK, f"Start the workflow `{workflow}` by hand against `{branch}` at "
+                other = "" if this.asked.go is None else (
+                    f"The go given does not name `{workflow}` and `{branch}`, so it was not "
+                    "started. ")
+                raise Halt(ASK, f"{other}Start the workflow `{workflow}` by hand against `{branch}` at "
                            f"{head}? It would run {', '.join(scenarios)}.{priced} On a yes, run "
                            "again with `--go` and the answer, which names the workflow and the "
                            f"branch; on a no, with `--refused {shlex.quote(workflow)}`.")
-            try:
-                this.host("dispatch", [workflow, branch, this.asked.go], None)
-            except performance.PerformanceError as error:
-                raise Unread(str(error)) from error
+            _host(this, "dispatch", workflow, branch, this.asked.go)
     newest = max(listed, key=performance._made_at) if listed else _appearing(this, workflow, head)
-    _concluded(this, suite, scenarios, before, reader.as_text(newest.get("run")))
+    _concluded(this, suite, scenarios, before, newest)
 
 
 def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,
-               run: str) -> None:
-    workflow, head = reader.as_text(suite.get("workflow")), before.get("head")
+               listed: reader.Block) -> None:
+    workflow, head = reader.as_text(suite.get("workflow")), reader.as_text(before.get("head"))
+    run = reader.as_text(listed.get("run"))
     named = f"run {run} of `{workflow}`"
-    try:
-        ended = this.host("conclusion", [run, "yes"], None)
-        if ended.get("commit") != head:
-            raise Unread(f"{named} ran at {ended.get('commit')}, and only a run at exactly {head} "
-                         "counts")
-        reading = ended.get("reading")
-        if reading is None:
-            raise Unread(f"{named} has not concluded: {ended.get('unanswered')}")
-        if reading not in (host_checks.GREEN, host_checks.FAILED):
-            raise Unread(f"{named} has no result: {ended.get('because')}")
-        log = this.host("log", [run, performance.WHOLE_LOG], None)
-    except performance.PerformanceError as error:
-        raise Unread(str(error)) from error
+    ended = _host(this, "conclusion", run, "yes")
+    if ended.get("commit") != head:
+        raise Unread(f"{named} ran at {ended.get('commit')}, and only a run at exactly {head} "
+                     "counts")
+    reading = ended.get("reading")
+    if reading is None:
+        raise Unread(f"{named} has not concluded: {ended.get('unanswered')}")
+    if reading not in (host_checks.GREEN, host_checks.FAILED):
+        raise Unread(f"{named} has no result: {ended.get('because')}")
+    ran_on: reader.Block = {"workflow": workflow, "run": run, "commit": head,
+                            "event": listed.get("event")}
+    target = _deployed(this, suite)
+    if target is not None:
+        _serves(this, target, head)
+        ran_on.update({"target": target, "served": head})
+    log = _host(this, "log", run, performance.WHOLE_LOG)
     whole = log.get("lines") == log.get("of")
     printed = "\n".join(performance.LOG_PREFIX.sub("", line)
                         for line in reader.as_text(log.get("text")).splitlines())
@@ -586,8 +628,7 @@ def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: re
         raise Unread(f"{named} is not a pass, how many scenarios it executed being unread: {why}")
     _taken(this, suite, scenarios, f"the workflow {workflow}", before,
            0 if reading == host_checks.GREEN else 1, counted, "",
-           f"the host's run {run} of the workflow {workflow}",
-           {"workflow": workflow, "run": run, "commit": head})
+           f"the host's run {run} of the workflow {workflow}", ran_on)
 
 
 def _one_suite(this: Pass, suite: reader.Block, scenarios: list[str]) -> reader.Block:
@@ -599,10 +640,6 @@ def _one_suite(this: Pass, suite: reader.Block, scenarios: list[str]) -> reader.
             if this.asked.refused == suite["name"]:
                 _keep(this, refused={"suite": suite["name"], "scenarios": [*todo],
                                      "head": ledger.head(this.root), "taken": ledger._now()})
-            if _refused_before(this, suite):
-                raise Halt(STOP, f"the person refused the cost of the suite `{suite['name']}` at "
-                           f"this commit, so {', '.join(todo)} did not run and the change is not "
-                           "opened")
             remote = this.resolved.end_to_end()["remote"] is True
             (_on_the_host if remote and suite.get("workflow") else _from_here)(this, suite, todo)
         except Halt as halted:
@@ -623,6 +660,13 @@ def _result(taken: reader.Block | None) -> str:
         return "has no result at this commit"
     if taken.get("status") == 0 and not taken.get("executed"):
         return "executed nothing" if taken.get("executed") == 0 else "printed no readable count"
+    skipped = reader.as_blocks(taken.get("skipped"))
+    if taken.get("status") == 0 and skipped:
+        return ("is not known to have run, its run having skipped "
+                + ", ".join(f"{one.get('count')} ({one.get('wanted')})" for one in skipped))
+    if taken.get("status") == 0:
+        return (f"is not known to have run, its run having executed {taken.get('executed')} for "
+                f"{len(reader.as_texts(taken.get('tests')))} scenarios")
     return f"failed at {reader.as_text(taken.get('head'))[:12]}, {taken.get('where')}"
 
 
@@ -652,7 +696,7 @@ def read(this: Pass) -> reader.Block:
     answer = owed(this)
     if answer["exit"] != PASSED:
         return answer
-    scenarios = reader.as_texts(answer["owed"])
+    scenarios = [*this.asked.scenarios] or reader.as_texts(answer["owed"])
     standing = _standing(this, scenarios)
     shown: list[reader.Value] = [
         {"scenario": one, "state": standing[one].get("state") if one in standing else None,
@@ -671,23 +715,26 @@ def _arg(args: argparse.Namespace, name: str) -> str | None:
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     for name in ("plan", "run", "read", "path"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
         command.add_argument("--item", required=True)
         command.add_argument("--root", default=None, help="the tree the item's work is in")
         if name != "path":
             command.add_argument("--base", default=None,
                                  help="the branch this change is against, where not derived")
+        if name in ("run", "read"):
+            command.add_argument("--scenario", action="append", default=None,
+                                 help="for `run`, each scenario the go names; for `read`, each one "
+                                 "to read")
         if name == "run":
             command.add_argument("--timeout", type=float, default=SECONDS)
             command.add_argument("--spends", default=None, metavar="SUITE",
                                  help="the suite whose cost the person agreed to")
-            command.add_argument("--scenario", action="append", default=None,
-                                 help="each scenario that go names")
             command.add_argument("--refused", default=None, metavar="SUITE",
                                  help="the suite whose cost the person refused")
             command.add_argument("--go", default=None,
@@ -734,6 +781,10 @@ def main(argv: list[str], host: performance.HostRead | None = None,
         print(str(error), file=sys.stderr)
         return UNREAD
     print(json.dumps(answer, indent=2, ensure_ascii=False))
+    if chosen == "read" and this.asked.scenarios and "results" in answer:
+        passed = [one for one in reader.as_blocks(answer["results"])
+                  if one.get("state") == ties.PASSING]
+        print(f"executed {len(passed)}")
     return int(str(answer["exit"]))
 
 

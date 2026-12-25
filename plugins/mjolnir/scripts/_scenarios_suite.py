@@ -62,18 +62,23 @@ class _Host:
         self.listed = listed
         self.asked: list[tuple[str, list[str]]] = []
         self.head = ""
+        self.events = {"41": "push"}
+        self.readings: dict[str, str] = {}
 
     def __call__(self, operation: str, arguments: list[str], root: str | None) -> reader.Block:
         self.asked.append((operation, arguments))
         if operation == "runs_for_ref":
             self.head = arguments[0]
-            return {"runs": [{"run": "41", "workflow": WORKFLOW, "attempt": 1,
-                              "created_at": "2026-01-01T00:00:00Z"}] if self.listed else []}
+            return {"runs": [{"run": run, "workflow": WORKFLOW, "attempt": 1, "event": event,
+                              "created_at": f"2026-01-01T00:00:{run}Z"}
+                             for run, event in self.events.items()] if self.listed else []}
         if operation == "dispatch":
+            if arguments[0] not in arguments[2]:
+                raise reader.ConfigError("host.runs", "the go does not name the workflow")
             self.listed = True
             return {"dispatched": True}
         if operation == "conclusion":
-            return {"reading": self.reading, "commit": self.commit or self.head,
+            return {"reading": self.readings.get(arguments[0], self.reading), "commit": self.commit or self.head,
                     "because": "it never started", "unanswered": "still going"}
         text = "\n".join(f"a job\ta step\t{STAMP} {line}"
                          for line in ["starting", *self.printed.splitlines(), "done"])
@@ -290,6 +295,19 @@ def self_test() -> int:  # noqa: PLR0915
               (answer, one.started()))
         check("and a touched file no scenario covers is named",
               answer["reaches_no_scenario"] == ["loose.py"], answer)
+        one.plan(None)
+        answer = ran(one, one.resolved(covers=True))
+        check("⛔ with no test plan kept, the ones the change reaches are still owed",
+              answer["exit"] == 0 and answer["owed"] == [FLOW, f"{OTHER}::test_other"], answer)
+        one = planted()
+        accented = "e2e/test_\u00e9.py"
+        one.git("config", "core.quotePath", "true")
+        one.write(accented, "def test_a():\n    pass\n")
+        one.commit("a name git quotes")
+        one.plan([accented])
+        answer = scenarios.owed(one.passing(one.resolved(), _no_host))
+        check("a planned file whose name git quotes is found in the commit",
+              answer["missing"] == [] and answer["exit"] == 0, answer)
         one = planted()
         one.write("lib/core.py", "VALUE = 2\n")
         one.commit("reach the other")
@@ -370,6 +388,19 @@ def self_test() -> int:  # noqa: PLR0915
         check("⛔ a command left with an address nobody states is never started",
               answer["exit"] == 6 and one.started() == ["up"], (answer, one.started()))
 
+        one = planted()
+        one.plan([FLOW, OTHER])
+        for label, prints, said in (
+            ("⛔ a run that executed fewer cases than the scenarios it was given is no pass",
+             "executed 1", "executed 1 for 2 scenarios"),
+            ("⛔ nor is one that skipped a case, which it names",
+             "executed 2; echo skipped 1 a second device", "a second device"),
+        ):
+            one.commit("again")
+            short = one.suite(named={"cases": "e2e/*.py", "command": f"echo {prints}; :"})
+            answer = ran(one, one.resolved(short))
+            check(label, answer["exit"] == 1 and said in why(answer), answer)
+
         for name, spoiled in (("fails", "broken"), ("executes nothing", "empty")):
             one = planted()
             one.write(spoiled, "x")
@@ -440,6 +471,38 @@ def self_test() -> int:  # noqa: PLR0915
             check(f"⛔ {name} is not a pass, with its own reason",
                   answer["exit"] == wanted and said in why(answer), answer)
 
+        one = planted()
+        one.plan([FLOW, OTHER])
+        one.push()
+        answer = ran(one, one.resolved(hosted, remote=True),
+                     _Host("executed 1\nskipped 1 a second device"))
+        check("⛔ a host run that skipped a case is no pass for the scenarios asked for",
+              answer["exit"] == 1 and "a second device" in why(answer), answer)
+        one = planted()
+        one.push()
+        on = one.resolved(hosted, remote=True, triggers=["push -> *", "pull_request -> *"])
+        host = _Host()
+        host.events = {"41": "push", "42": "pull_request"}
+        host.readings = {"41": host_checks.FAILED}
+        answer = ran(one, on, host)
+        check("⛔ a later pull request's run is not read in place of the commit's own",
+              answer["exit"] == 1 and "run 41" in why(answer), answer)
+        check("and the record names the event that started the run",
+              reader.as_block(kept(one, on)[-1][ties.RAN_ON])["event"] == "push", kept(one, on))
+        one = planted()
+        one.push()
+        calls: list[str] = []
+
+        def limited(operation: str, arguments: list[str], root: str | None) -> reader.Block:
+            calls.append(operation)
+            if len(calls) == 1:
+                return {"runs": []}
+            raise performance.PerformanceError("a rate limit: the call is made again after 900 s")
+
+        answer = ran(one, one.resolved(hosted, remote=True), limited)
+        check("⛔ a read the host refuses is not asked again, and is said as it came back",
+              answer["exit"] == 2 and len(calls) == 2 and "900 s" in why(answer), (answer, calls))
+
         print("\nWhat starts the workflow:")
         starting: tuple[tuple[str, list[reader.Value], int, str], ...] = (
             ("one a push starts waits for the push", ["push -> *", "pull_request -> *"], 4,
@@ -475,6 +538,26 @@ def self_test() -> int:  # noqa: PLR0915
         answer = ran(one, by_hand, host, scenarios.Asked(go=f"yes, {WORKFLOW} on {BRANCH}"))
         check("and with the go it is started once and its run is read",
               answer["exit"] == 0 and host.did("dispatch") == 1, answer)
+        one = planted()
+        one.push()
+        by_hand = one.resolved(hosted, remote=True, triggers=["workflow_dispatch -> *"])
+        host = _Host(listed=False)
+        answer = ran(one, by_hand, host, scenarios.Asked(go=f"yes, another one on {BRANCH}"))
+        check("⛔ a go that names another workflow starts nothing, and the question is put",
+              answer["exit"] == 5 and "does not name" in why(answer)
+              and not host.did("dispatch"), answer)
+        answer = ran(one, by_hand, host, scenarios.Asked(refused=WORKFLOW))
+        check("a refusal of a start by hand stops, naming the way back and no cost",
+              answer["exit"] == 6 and "--go" in why(answer) and "cost" not in why(answer), answer)
+        answer = ran(one, by_hand, host, scenarios.Asked(go=f"yes, {WORKFLOW} on {BRANCH}"))
+        check("and a later go starts it", answer["exit"] == 0 and host.did("dispatch") == 1, answer)
+        one = planted()
+        one.push()
+        ran(one, by_hand, _Host(listed=False), scenarios.Asked(refused=WORKFLOW))
+        answer = ran(one, one.resolved(hosted, remote=True, triggers=["workflow_dispatch -> *"]),
+                     _Host())
+        check("and a run the person started on the host is read over the refusal",
+              answer["exit"] == 0, answer)
         one = planted()
         one.push()
         costs = one.suite(workflow=WORKFLOW, starts_copy=None, named=None,
@@ -532,6 +615,21 @@ def self_test() -> int:  # noqa: PLR0915
         check("⛔ one serving a later commit that contains the change is not",
               answer["exit"] == 6 and "exactly its commit" in why(answer) and not one.started(),
               answer)
+        for label, serves, live, wanted, said in (
+            ("⛔ a workflow that drives a live target is neither started nor read",
+             "git rev-parse HEAD", True, 6, "no scenario is run against it"),
+            ("⛔ nor is its run a result where the target serves another commit",
+             f"echo {later}", False, 6, "exactly its commit"),
+            ("and where the target serves the commit, its run is read",
+             "git rev-parse HEAD", False, 0, ""),
+        ):
+            one = planted()
+            one.push()
+            serving = f"echo {one.git('rev-parse', 'HEAD^')}" if wanted and not live else serves
+            driven = aimed(one, serves=serving, live=live, workflow=WORKFLOW, named=None)
+            answer = ran(one, driven, _Host())
+            check(label, answer["exit"] == wanted and said in why(answer)
+                  and len(kept(one, driven)) == (0 if wanted else 1), answer)
         for remote in (False, True):
             one = planted()
             answer = ran(one, aimed(one, serves="git rev-parse HEAD", remote=remote, live=True))
@@ -566,6 +664,21 @@ def self_test() -> int:  # noqa: PLR0915
             check(f"⛔ a suite that {label} is not started, and the question names it and each "
                   "scenario", answer["exit"] == 5 and name in why(answer) and FLOW in why(answer)
                   and not one.started(), answer)
+        opens = {"deny": [{"command": "echo", "reason": "a dollar a start"}],
+                 "approval": "per_invocation"}
+        answer = ran(one, one.resolved(one.suite(starts_copy=None, command=name), copy=a_copy,
+                                       guard=reader.as_block(reader.as_value(opens))))
+        check("⛔ a copy whose start costs money is asked about, and is not started",
+              answer["exit"] == 5 and not one.started(), answer)
+        for label, stated, said in (
+            ("no way to start a copy",
+             one.suite(command=name, needs=["deploy", "money"], starts_copy=None), "starts_copy"),
+            ("a need unestablished",
+             one.suite(command=name, needs=["deploy", "money", "credential"]), "credential"),
+        ):
+            answer = ran(one, one.resolved(stated))
+            check(f"⛔ with {label} the stop comes before the person is asked for money",
+                  answer["exit"] == 6 and said in why(answer), answer)
         costly = one.resolved(one.suite(command=name, needs=["deploy", "money"]))
         answer = ran(one, costly, asked=scenarios.Asked(spends=name, scenarios=(OTHER,)))
         check("⛔ a go naming other scenarios than the ones owed starts nothing",
@@ -575,7 +688,7 @@ def self_test() -> int:  # noqa: PLR0915
               answer["exit"] == 6 and not kept(one, costly) and not one.started(), answer)
         answer = ran(one, costly)
         check("and nobody is asked again at that commit",
-              answer["exit"] == 6 and "refused the cost" in why(answer), answer)
+              answer["exit"] == 6 and "refused to have the suite" in why(answer), answer)
         answer = ran(one, costly, asked=scenarios.Asked(spends=name, scenarios=(FLOW,)))
         check("a go naming exactly the owed ones runs them",
               answer["exit"] == 0 and one.started() == [FLOW], answer)
@@ -614,6 +727,18 @@ def self_test() -> int:  # noqa: PLR0915
               called("plan")[0] == 0 and FLOW in called("plan")[1] and not one.started())
         check("`run` runs it", called("run")[0] == 0 and one.started() == [FLOW], called("run"))
         check("`read` then holds", called("read")[0] == 0, called("read"))
+        status, said = called("read", "--scenario", FLOW)
+        check("`read` of one scenario ends on the count a reading of a criterion needs",
+              status == 0 and said.splitlines()[-1] == "executed 1", said)
+        status, said = called("read", "--scenario", OTHER)
+        check("⛔ and of one with no result, on none", status == 1
+              and said.splitlines()[-1] == "executed 0", said)
+        for short in ("--spend", "--refuse"):
+            try:
+                refused = called("run", short, "a-suite")[0]
+            except SystemExit as stopped:
+                refused = int(str(stopped.code))
+            check(f"⛔ `{short}`, which the spend guard does not read, is refused", refused == 2)
         printed: object = json.loads(called("path")[1])
         with open(reader.as_text(reader.as_block(reader.as_value(printed))["path"]), "w", encoding="utf-8") as handle:
             handle.write("not a record")

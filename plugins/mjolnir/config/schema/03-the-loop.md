@@ -78,7 +78,8 @@ and a release launches at the head it releases
 ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).**
 No role on this list launches one anywhere else. The reviewing leg reads the scenarios' results and
 runs again only what a fix put out of date. A scenario that fails before the change is opened
-returns the work to the implementing leg.
+sends the work back to the implementing leg as a failed local check does. It is none of the counted
+returns below, there being no change yet.
 [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)
 states what each tier needs before it can run at all, and the launch is the act over that list. What
 the act comprises and which suites it is owed for are the role's own — the first because the

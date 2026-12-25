@@ -276,7 +276,9 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   the person is asked about a run that would measure something, and nothing paid starts on a
   preflight that failed.
 - **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
-  is optional, and its absence is the configuration this subsection replaced.
+  is optional, and its absence is the configuration this subsection replaced. One exception, `money`
+  for a change's scenarios, is [the subsection
+  below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s.
 
 ⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
 blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command
@@ -369,8 +371,8 @@ ties to its criteria. Where the register states `covers`
 change reaches are owed too, and a touched file that reaches none is named. Where it does not, the
 answer says so. ⛔ A planned scenario the commit does not contain is named, and nothing runs: a file
 only in the working tree is not in the change. Each scenario runs in the one suite whose
-`named.cases` holds it. A project with no `end_to_end` suite, an item with no test plan, and a
-change owing none are each asked for nothing.
+`named.cases` holds it. An item with no test plan still owes the tied scenarios and the reached
+ones. A project with no `end_to_end` suite, and a change owing none, are asked for nothing.
 
 **Where they run.** `test_tiers.remote_end_to_end` is the one setting, and it is `false` where
 nothing is stated.
@@ -394,8 +396,13 @@ its whole `command` where it states no `named`.
 commit, passed, came back with its whole log, and printed one readable
 [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)
 count above zero. A missing run is not a pass, and nor is one at another commit or one whose count
-is absent, printed twice or cut off. A target counts where it serves exactly the commit, read
-before the run and after it.
+is absent, printed twice or cut off. A run a pull request started is not read: it checks out a
+merge with the base, not the commit. A target counts where it serves exactly the commit, read
+before a run made here and after it, and after a workflow that names the target under
+`establish.deploy`.
+
+⛔ **A run that skipped a case, or executed fewer cases than the scenarios it was given, is no pass
+for any of them**, here or on the host: it does not say which one did not run.
 
 **What starts the host's run is read before the push**, from the workflow's `triggers`:
 
@@ -414,10 +421,14 @@ value**, and nothing is started against it.
 
 **A suite that costs money is asked about before it runs.** It costs where its `needs` hold
 `money`, it is `started: asked`, or [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
-matches its command. The one question names the suite and every scenario. It is put by that
+matches its command or the command that starts its copy. The target, the copy and every need are
+read first, so nobody is asked about a run that cannot start. The one question names the suite and
+every scenario. It is put by that
 section's guard on the call that runs them; for a workflow started by hand it is the question about
-the start, with the cost in it. ⛔ A refusal is kept as *did not run*, never as a pass, and the
-change is not opened.
+the start, with the cost in it. `money` with no `establish` entry is met by the person's go. ⛔ A
+refusal is kept as *did not run*, never as a pass, and the change is not opened. It holds at that
+commit until a later go names the same start, and a run of the commit the person starts on the host
+themselves is read over it.
 
 ⛔ **A scenario that fails or executes nothing sends the work back to the implementing role, and
 nothing is opened.** The code is what changes. A scenario changed after it was recorded is the
@@ -427,7 +438,9 @@ person's to rule on, and this run decides nothing about it.
 [§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)'s record store, with
 where it was made. The same commit, clean tree and configuration read the kept result, a failure
 too, and nothing runs again. A run that did not start or did not finish is no result. § 55, § 48
-and § 49 read this record, so no role runs the scenarios a second time to show them.
+and § 49 read this record, so no role runs the scenarios a second time to show them. A criterion
+a scenario shows is read in [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#what-a-reading-is)'s
+bundle by `read --scenario <each one>`, which prints how many of them passed as § 16's count.
 
 `plugins/mjolnir/scripts/scenarios.py` is the one carrier: `plan` says what is owed, `run` runs what
 has no result at this commit, `read` starts nothing, and `path` names the record. Where several
@@ -443,7 +456,7 @@ suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
 | 5 | the person is asked, the question printed |
 | 6 | a stop, for the printed reason |
 
-⛔ On 1, 2, 5 and 6 no change is opened.
+⛔ A change is opened on 0 and 3 alone.
 
 ### Where a tier's verdict comes from, and the tier that has none
 
@@ -476,7 +489,7 @@ the derivation above, so a machine verdict read for it is the failure § 13 call
 it; what starts a person looking is that section's record. The machine readings before that person
 is reached are taken by
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#41-what-a-deployed-item-is-judged-against-and-the-readings-a-person-is-handed)'s role,
-which reads what the reviewing leg's launch reported and carries no suite and no launcher of its
+which reads what the launches before it reported and carries no suite and no launcher of its
 own. (§ 13's *check somebody turns off* names the opposite mistake:
 a machine reading handed to a person.) The sourceless shape is the only one `acceptance` has, and
 the no-answer rule above is **not** what it means: the tier is answered, by § 13, and reporting it

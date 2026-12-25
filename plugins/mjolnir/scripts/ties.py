@@ -159,6 +159,12 @@ def _text(value: reader.Value, where: str) -> str:
     return value
 
 
+def scenarios_pass(status: int, count: int | None, skipped: list[reader.Value],
+                   asked: int) -> bool:
+    return (qa.passes(status, count, skipped) and not skipped
+            and count is not None and count >= asked)
+
+
 def _validate_run(run_value: reader.Value, where: str, allowed: set[str]) -> None:
     if not isinstance(run_value, dict):
         raise TieError(f"{where} is not a mapping ({CITATION}).")
@@ -171,8 +177,10 @@ def _validate_run(run_value: reader.Value, where: str, allowed: set[str]) -> Non
         _text(run_value.get("where"), f"{where}.where")
     counted = run_value.get("executed")
     skipped = reader.as_blocks(run_value.get("skipped"))
-    passed = qa.passes(_int(run_value.get("status")),
-                       counted if type(counted) is int else None, [*skipped])
+    status, count = _int(run_value.get("status")), counted if type(counted) is int else None
+    passed = (scenarios_pass(status, count, [*skipped],
+                             len(reader.as_texts(run_value.get("tests"))))
+              if RAN_ON in allowed else qa.passes(status, count, [*skipped]))
     if run_value.get("state") != (PASSING if passed else FAILING):
         raise TieError(f"{where} reads {run_value.get('state')!r}, which its exit status and "
                        f"its executed count do not give: a run passes only where it exited "

@@ -786,8 +786,8 @@ def hosted_scenarios_lines(loaded: config.Config) -> list[str]:
             if suite.get("workflow") is None or config.as_block(suite.get("named")):
                 continue
             out.append(f"`{suite['name']}` is a host workflow and `{config.REMOTE_END_TO_END}` is "
-                       "off, so no change's scenarios run before it is opened: turn the setting "
-                       "on, or state the suite's local command under `named`")
+                       "off, so a change that owes one of its scenarios is not opened: turn the "
+                       "setting on, or state the suite's local command under `named`")
     return list(dict.fromkeys(out, True))
 
 

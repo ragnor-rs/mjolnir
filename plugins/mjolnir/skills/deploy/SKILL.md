@@ -279,7 +279,7 @@ What a run delivered is read from its **log**, through the port's own operation,
 - **What is read is the project's and is named, not described.** Where the verification is a
   suite, which tiers ran is
   [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all)'s
-  classification and launching them is not this role's but the reviewing one's
+  classification and launching them is never this role's
   ([`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)):
   report which ran, by name, and report one that skipped as *the gate did not run*, not as *the
   gate passed*.

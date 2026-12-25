@@ -2,8 +2,10 @@
 
 ### 8b. The running work, read per criterion, where the item keeps a ledger
 
-1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches, or
-   against the running work stood up from this tree by step 6's source — each with a command
+1. **Take a reading for every criterion of the ledger** — through the tiers step 8 launches,
+   against the running work stood up from this tree by step 6's source, or, for a criterion an
+   end-to-end scenario shows, `scenarios.py` with `read --item <the item> --root <work-root>
+   --scenario <each scenario>`, which runs nothing — each with a command
    that prints
    [`§ 16`](../../../config/schema/19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
    `executed` line for what it exercised. Where a criterion is about behaviour, the command writes

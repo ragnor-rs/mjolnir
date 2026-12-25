@@ -5221,8 +5221,9 @@ and it ran only after the paid run had started. The rule is
 - **`deploy` reuses § 41's `identity`.** § 41 already defines what "the target serves this commit"
   reads from, and the two readings of it that are wrong. A second command for the same fact would
   be a second definition free to disagree, so `establish.deploy` names a target and is held to a
-  `verify.identity` entry at load. *Contains* rather than *equals*: a target serving a commit past
-  the head is serving the change.
+  `verify.identity` entry at load. For a release it is held to *contains* rather than *equals*: a
+  target serving a commit past the head carries what is released. A change's own scenarios are held
+  to *equals*, by the section below.
 - **Every other need is a preflight's exit status.** A credential, a budget or a project-specific
   precondition is something only the project's own command can read. The surface states that the
   command's exit answers, and keeps the tail of its output for the report. One command named for
@@ -5501,13 +5502,15 @@ feature could ship with every unit test green and no scenario exercising it (#58
   a suite states `named`, so a project carrying a register and stating nothing new is asked for
   nothing. A criterion naming only unit tests needs the
   reason too, since the gap the item closes is the missing scenario.
-- **The run belongs to the reviewing leg's launch**, not to a role of its own, at
-  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-run-of-exactly-the-named-tests). That keeps ruling 50
-  ([divergences and rulings](divergences-and-rulings.md)) as it stands. A command § 19 says spends
+- **The run belongs to the reviewing leg's launch**, not to a role of its own, and an end-to-end
+  test's to the finishing leg, before the change is opened, at
+  [`schema.md § 55 → The run`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#the-run-of-exactly-the-named-tests). Ruling 50
+  ([divergences and rulings](divergences-and-rulings.md)) names each caller of a launch. A command § 19 says spends
   is not run by the carrier, and neither is an opt-in suite, for the reason § 31's preflights are
   not: the spend guard reads the
   harness's calls, and a command a carrier runs is not one of them. So a spending suite reads `not
-  run` here, which the evidence section shows.
+  run` here, which the evidence section shows. A paid end-to-end suite has a run of its own, on the
+  person's go.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at
   [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown).
   A test not run or failing withdraws nothing, as an open criterion withdraws nothing under § 48:

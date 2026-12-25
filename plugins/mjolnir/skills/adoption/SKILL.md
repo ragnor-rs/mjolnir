@@ -85,8 +85,8 @@ the line names.
 An `end-to-end suite` line names a suite that is a host workflow alone while
 `test_tiers.remote_end_to_end` is off, by
 [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened):
-such a project's scenarios stop every change from being opened. ⛔ The reply names the suite and both
-ways on. It changes no verdict, and a project with no such suite gets no line.
+there, a change that owes one of the suite's scenarios is not opened. ⛔ The reply names the suite
+and both ways on. It changes no verdict, and a project with no such suite gets no line.
 
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —

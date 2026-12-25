@@ -10,7 +10,10 @@ host:
 *does* with them.** The acts are a closed set and the table below is it — no count of them is
 written here and no prose above the table repeats them, by § 3's rule for its own list. ⛔ No role
 and no hook invokes a host client for any of them. The finishing role waits for a pull request's
-runs and reads a failed one's log, the reviewing role does both and re-dispatches once a resolution
+runs and reads a failed one's log. Before the change is opened it also starts a scenario workflow
+on the person's go and reads its run
+([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)).
+The reviewing role does both and re-dispatches once a resolution
 is in, [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s deploying role dispatches
 with typed inputs and verifies a delivery from the log rather than from a conclusion, and a guard
 asks whether the host's checks are answering at all; one call written once per reader drifts, and a

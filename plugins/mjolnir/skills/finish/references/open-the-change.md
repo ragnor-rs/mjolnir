@@ -104,7 +104,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root>
 | 2 | a stop, reported as printed. A host run still going, or one not made yet, is waited for by running the command again |
 | 3 | goes on, and says why nothing was owed only where the project has an end-to-end suite |
 | 4 | pushes the branch, then runs the command again before opening anything |
-| 5 | for a suite that costs money, makes the printed `--spends` call, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused` |
+| 5 | for a suite that costs money, makes the printed `--spends` call, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused`, and a later yes is passed the same way as a first one |
 | 6 | a stop: the printed reason, and each way on it names, go to the person as a question |
 
 ⛔ Opening a draft is not a way on from any of them: a draft is an open change. A start by hand is

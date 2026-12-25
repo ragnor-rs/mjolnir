@@ -81,7 +81,8 @@ pass's reply.
 
 ⛔ **Then the item's end-to-end scenarios are run at that commit, before it is pushed**: the fix put
 the kept results out of date. The command and what each exit means are [the opening role's](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened),
-with the push in place of opening the change; on 1 this pass fixes the code and commits again.
+with the push in place of opening the change; on 1 this pass fixes the code and commits again. On
+4 the host's run needs the push: push the fix, then run the command again before this review ends.
 
 ⛔ **Then push, and check the upstream before doing it.** A branch cut without tracking disabled
 tracks the **base**, so a bare push writes to the base. This role pushes to a branch somebody else
