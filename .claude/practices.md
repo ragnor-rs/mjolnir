@@ -649,3 +649,23 @@ by kind of change
 
 Looked up at:
 https://raw.githubusercontent.com/kubernetes/kubernetes/master/CHANGELOG/CHANGELOG-1.33.md
+
+## A Trello card update may carry its values in a JSON request body instead of the query string
+
+the card description is sent in the request body, since a long one would not travel safely in the
+URL
+
+Looked up at: https://developer.atlassian.com/cloud/trello/rest/api-group-cards/
+
+## A Trello card description holds up to 16384 characters
+
+write_body refuses a longer body before any call
+
+Looked up at: https://developer.atlassian.com/cloud/trello/guides/rest-api/object-definitions/
+
+## Where no conditional write exists, read just before replacing a whole field and keep one writer
+
+write_body compares the tracker's body with the one the session read immediately before writing, and
+only the session holding the item writes corrections
+
+Looked up at: https://developers.capacities.io/api/overview/concurrency
