@@ -22,7 +22,9 @@ test_tiers:
       affected:             # optional; how the tests a change reaches are run locally
         command: "<runs the tests the told files reach, printing § 16's report>"
         command_root: "<the § 1 package root it runs in>"   # absent where it is the code root
+      starts_copy: true     # optional, end_to_end only; its own command starts the running system
   full_suite_locally: false # default; true runs a covered suite whole on the session's machine
+  remote_end_to_end: false  # default; true lets a change's end-to-end scenarios run remotely
   at_release:               # optional; absent, a release runs nothing at its head (§ 56)
     smoke: "<the tier a release runs whole>"
     item_tests: false

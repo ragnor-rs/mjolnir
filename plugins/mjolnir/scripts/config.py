@@ -3847,6 +3847,30 @@ class Config:
             "no unit test runs locally on this project's word.",
         }
 
+    def end_to_end(self) -> Block:
+        suites: list[Value] = [
+            {
+                "suite": index,
+                "name": as_text(entry.get("workflow")) or as_text(entry.get("command"))
+                or f"test_tiers.tiers[{index}]",
+                "command": entry.get("command"),
+                "named": entry.get("named"),
+                "workflow": entry.get("workflow"),
+                "needs": list(as_list(entry.get("needs"))),
+                "establish": dict(as_block(entry.get("establish"))),
+                "refused_on": list(as_list(entry.get("refused_on"))),
+                "started": entry.get("started"),
+                STARTS_COPY: entry.get(STARTS_COPY) is True,
+            }
+            for index, entry in enumerate(as_blocks(self.get("test_tiers.tiers")))
+            if entry.get("tier") == END_TO_END_TIER
+        ]
+        return {
+            "remote": self.get(REMOTE_END_TO_END) is True,
+            "carried": bool(suites),
+            "suites": suites,
+        }
+
     def _local_suite(self, index: int, entry: Block, whole: bool, before_push: bool) -> Block:
         tier = as_text(entry.get("tier"))
         named = f"the {tier} suite (`test_tiers.tiers[{index}]`)"
@@ -6408,6 +6432,7 @@ TIER_ENTRY_KEYS = {
     "establish",
     "named",
     "affected",
+    "starts_copy",
 }
 
 AFFECTED_KEY = "affected"
@@ -6416,6 +6441,9 @@ TIER_AFFECTED_KEYS = ("command", "command_root")
 LOCAL_TIERS = ("unit", "integration")
 
 FULL_SUITE_LOCALLY = "test_tiers.full_suite_locally"
+REMOTE_END_TO_END = "test_tiers.remote_end_to_end"
+END_TO_END_TIER = "end_to_end"
+STARTS_COPY = "starts_copy"
 
 LOCAL_AFFECTED = "affected"
 LOCAL_WHOLE_UNSTATED = "whole: none stated"
@@ -6547,6 +6575,29 @@ def _validate_establish(
                 "suite never run against a target cannot have its deploy "
                 "established there: one of the two keys is wrong.",
             )
+
+
+def _validate_starts_copy(entry: Block, where: str, tier: str) -> None:
+    if STARTS_COPY not in entry:
+        return
+    key = f"{where}.{STARTS_COPY}"
+    stated = entry[STARTS_COPY]
+    if not isinstance(stated, bool):
+        raise ConfigError(key, f"is {stated!r}; § 31 states it as true or false.")
+    if tier != END_TO_END_TIER:
+        raise ConfigError(
+            key,
+            f"is written on a suite of the `{tier}` tier (§ 31). It says that an "
+            "end-to-end suite's own command starts the running system, and no other "
+            "tier is run against one before its change is opened.",
+        )
+    if stated and "command" not in entry and "named" not in entry:
+        raise ConfigError(
+            key,
+            "is `true` on a suite stating neither `command` nor `named` (§ 31), so "
+            "there is no command of its own that could start the system. State one, or "
+            "drop the key.",
+        )
 
 
 def _validate_named(entry: Block, where: str, tier: str) -> None:
@@ -6724,8 +6775,21 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
             FULL_SUITE_LOCALLY,
             f"is {whole_locally!r}; § 31 states it as true or false.",
         )
+    remote = _get(data, REMOTE_END_TO_END)
+    if remote is not None and not isinstance(remote, bool):
+        raise ConfigError(
+            REMOTE_END_TO_END,
+            f"is {remote!r}; § 31 states it as true or false.",
+        )
     carrier = _get(data, "test_tiers.carrier")
     if carrier == "none":
+        if remote:
+            raise ConfigError(
+                REMOTE_END_TO_END,
+                "is `true` beside `test_tiers.carrier: none` (§ 31). A project "
+                "stating no suite has no end-to-end scenario to run anywhere, so the "
+                "setting states a run nothing performs.",
+            )
         if whole_locally:
             raise ConfigError(
                 FULL_SUITE_LOCALLY,
@@ -6911,6 +6975,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                     )
             _validate_named(entry, where, tier)
             _validate_affected(data, entry, where, tier)
+            _validate_starts_copy(entry, where, tier)
             # ⛔ And the answerer it defers to is held to existing. Without this
             # the derivation's second column is a sentence rather than a rail: a
             # project classifying a suite as person-judged while its `done:` list
@@ -7019,6 +7084,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
         _validate_establish(data, entry, where, tier, needs)
         _validate_named(entry, where, tier)
         _validate_affected(data, entry, where, tier)
+        _validate_starts_copy(entry, where, tier)
 
         workflow = _tier_text(
             entry,
@@ -26322,6 +26388,27 @@ def self_test() -> int:
         check(f"with the checks before a push on, {label}",
               (suite["basis"], commands_of(suite, "runs"), commands_of(suite, "admits"))
               == (basis, runs, runs), repr(suite))
+    def end_to_end_of(mutate: Mutation) -> Block:
+        return _resolve(mutate(_a_valid_example()), EXAMPLES, facts, False).end_to_end()
+
+    a_driven_suite = _a_test_tiers_block(
+        tier="end_to_end", needs=["deploy"], stood_up_by=_DROP, starts_copy=True,
+        named={"cases": "e2e/*.py", "command": "a-runner"})
+    for label, mutation, remote in (
+        ("unset reads as off", a_driven_suite, False),
+        ("`false` reads as off", _with_remote_end_to_end(a_driven_suite, False), False),
+        ("`true` reads as on", _with_remote_end_to_end(a_driven_suite, True), True),
+    ):
+        read_tier = end_to_end_of(mutation)
+        check(f"remote end-to-end runs: {label}", read_tier["remote"] is remote, repr(read_tier))
+    driven = end_to_end_of(a_driven_suite)
+    first = as_blocks(driven["suites"])[0]
+    check("an end-to-end suite is read with its command for named tests and its copy",
+          driven["carried"] is True and first["starts_copy"] is True
+          and as_block(first["named"]).get("command") == "a-runner", repr(driven))
+    undriven = end_to_end_of(_a_unit_suite())
+    check("a project with no end-to-end suite reads as carrying none",
+          undriven["carried"] is False and undriven["suites"] == [], repr(undriven))
     two_rooted = _a_single_form_with_command_roots()
     second_root = next(iter(_must_block(two_rooted[COMMAND_ROOTS])))
     two_rooted["checks_local"] = [
@@ -30322,6 +30409,28 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("the whole-suite setting on beside the stated absence",
          "test_tiers.full_suite_locally",
          _an_absent_test_tiers_block(full_suite_locally=True)),
+        ("the setting for remote end-to-end runs written as a word",
+         "test_tiers.remote_end_to_end",
+         _with_remote_end_to_end(_a_unit_suite(), "yes")),
+        ("remote end-to-end runs on beside the stated absence",
+         "test_tiers.remote_end_to_end",
+         _an_absent_test_tiers_block(remote_end_to_end=True)),
+        ("a suite's word that it starts its own copy, written as a word",
+         "test_tiers.tiers[0].starts_copy",
+         _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+                             named={"cases": "e2e/*.py", "command": "a-runner"},
+                             starts_copy="yes")),
+        ("a suite of another tier saying it starts its own copy",
+         "test_tiers.tiers[0].starts_copy",
+         _a_test_tiers_block(starts_copy=True)),
+        ("a person-judged suite saying it starts its own copy",
+         "test_tiers.tiers[0].starts_copy",
+         _a_test_tiers_block(tier="acceptance", needs=["deploy"], stood_up_by=_DROP,
+                             started=_DROP, starts_copy=True)),
+        ("a suite saying its command starts the copy, with no command",
+         "test_tiers.tiers[0].starts_copy",
+         _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+                             starts_copy=True)),
         # § 55's `named`, each arm a statement nothing could perform.
         ("a way of running named tests that is no mapping",
          "test_tiers.tiers[0].named",
@@ -30779,6 +30888,15 @@ def _with_full_suite(mutate: Mutation, value: Value) -> Mutation:
     def composed(data: Block) -> Block:
         data = mutate(data)
         _block_under(data, "test_tiers")["full_suite_locally"] = value
+        return data
+
+    return composed
+
+
+def _with_remote_end_to_end(mutate: Mutation, value: Value) -> Mutation:
+    def composed(data: Block) -> Block:
+        data = mutate(data)
+        _block_under(data, "test_tiers")["remote_end_to_end"] = value
         return data
 
     return composed

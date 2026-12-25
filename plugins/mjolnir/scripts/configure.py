@@ -1612,6 +1612,17 @@ ANSWERED_BY: dict[str, Answer] = {
         "suite where no affected-tests command is stated. Where the checks a push starts run "
         "there first (`host.run_checks_locally`), it decides nothing for a suite a workflow runs.",
     ),
+    "test_tiers.remote_end_to_end": ask(
+        "Do the end-to-end scenarios of a change run remotely (§ 31)? Left `false`, they run on "
+        "the session's own machine, against a copy started from the item's tree, before the "
+        "change is opened. `true` runs them in the host workflow or on the target the suite "
+        "names, and a workflow then has to start on a push or by hand.",
+    ),
+    "test_tiers.tiers.starts_copy": ask(
+        "Does this end-to-end suite's own command start the running system, from the tree it is "
+        "run in (§ 31)? Leave it out where `try_it.target` names what starts a copy, and on "
+        "every other tier.",
+    ),
     "test_tiers.tiers.establish.*": ask(
         "For this need, how is it established before the suite starts? For "
         "`deploy`, the target whose `verify.identity` command prints the commit "
@@ -6822,6 +6833,12 @@ def self_test() -> int:
           and "test_tiers.tiers.affected.command" in asked
           and "test_tiers.tiers.affected.command_root" in asked,
           f"carried {asked.get('test_tiers.full_suite_locally')!r}")
+    check("the setting for remote end-to-end runs is put as off (§ 31), and the suite's own copy "
+          "is asked about",
+          asked["test_tiers.remote_end_to_end"]["has_default"]
+          and asked["test_tiers.remote_end_to_end"]["default"] is False
+          and "test_tiers.tiers.starts_copy" in asked,
+          f"carried {asked.get('test_tiers.remote_end_to_end')!r}")
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}
     check("each directory that outlives a checkout is offered one naming no account (§ 40)",
