@@ -27,6 +27,10 @@ free-text answer (`typed_enters: named`)
 - **Refused, this session already holds an unfinished item** ⇒ the start stops, auto-picked or named
   alike: try no other candidate, each being refused the same, and answer as
   [`in-flight.md`](in-flight.md) states.
+- **Refused, the claim could not be recorded** ⇒ nobody else took the item, and the claim was given
+  back ([`§ 10`](../../../config/schema/13-s10-branch-model.md#the-session-holding-a-claim)).
+  Auto-picked or named alike: stop, try no other candidate, since the same cause meets each, and
+  report the refusal as it came back, with anything it says is still there or unread.
 - **Refused before any claim, an earlier value unbranched** ⇒ the item's value takes the default
   and an earlier open value of its grouping has no branch either —
   [`§ 10 → An earlier version with no branch`](../../../config/schema/13-s10-branch-model.md#an-earlier-version-with-no-branch-and-the-start-it-stops)

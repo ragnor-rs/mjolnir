@@ -176,6 +176,13 @@ only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
 
+## An unset git configuration key is read only from exit 1 of git config --get; the rest is unread
+
+issue 937: claim.py brief says no upstream is configured only on exit 1, for a well-formed key in a
+tree it has already read; every other failure is reported as unread
+
+Looked up at: https://git-scm.com/docs/git-config
+
 ## A reviewer runs a change only in an environment the repository defines; with none it runs none
 
 issue 760: review step 6 reads try_it.py decide --for review; under target none a plan item needing
