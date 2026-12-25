@@ -332,9 +332,7 @@ GUARD_EVENT = "PreToolUse"
 # The events that give a place back, and what each of them covers. ⚠️ The keys
 # are the harness's event names and the values are what the sweep is scoped to --
 # the one call that just ended, the places the session took itself, the places
-# one of its subagents took, or every place it is holding. ⛔ A turn ends while
-# subagents of it are still running their calls, and one of them stops while the
-# others run theirs, so neither end gives back a place of a call it does not end.
+# one of its subagents took, or every place it is holding.
 RELEASE_EVENTS = {
     "PostToolUse": "call",
     "PostToolUseFailure": "call",
@@ -1240,10 +1238,7 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
     A child of something this process descends from, whose arguments carry the
     command. ⛔ Compared without quotes and whitespace, the harness quoting the
     command again on its way into a shell. `None` where none matches, or more than
-    `expected`, which is how many launches of this command have no process yet.
-
-    `which` is this launch's place among those. Their processes are interchangeable,
-    and what matters is that no two launches take one.
+    `expected`.
     """
     line: set[int] = set()
     pid = me
@@ -1264,18 +1259,11 @@ def launched_process(command: str, table: Table, recorded: set[tuple[Value, ...]
 
 def _launches(held: Held, entry: Block, session: str, command: str,
               call: str) -> tuple[Held, int, int]:
-    """(this launch's lease, how many processes to expect, this one's place among them).
-
-    ⚠️ A foreground call of the same command has a process that matches too and is on no
-    lease, so beside one a single process is expected and anything more is not guessed at.
-    """
     def alike(lease: Block) -> bool:
         return (lease.get("resource") == _resource(entry)
                 and (lease.get("project_id") or "") == _whose(entry)
                 and lease.get("said") == _call_key(session, command))
 
-    # In the order they were launched, so that with fewer processes to be seen than
-    # launches it is the later ones that go without.
     waiting = sorted(((path, lease) for path, lease in held
                       if alike(lease) and lease.get("background")
                       and not lease.get("processes")),
@@ -1283,8 +1271,6 @@ def _launches(held: Held, entry: Block, session: str, command: str,
     mine = _of_call([one for one in waiting if not one[1].get("unidentified")], session, command,
                     call, lambda: _whose(entry))
     beside = any(alike(lease) and not lease.get("background") for _path, lease in held)
-    # ⚠️ One already read as unidentified takes no process any more: its own may still be
-    # among those seen, so it is expected, and it is no launch a later one stands behind.
     which = next((number for number, path in enumerate(
         path for path, lease in waiting if not lease.get("unidentified"))
                   if mine and path == mine[0][0]), 0)
@@ -1625,19 +1611,12 @@ def _run_in_shell(command: str, root: str | Path, timeout: float,
 def _call_key(session: str, command: str) -> str:
     """One command of one session: what names a merge prompt's note.
 
-    ⚠️ Two identical commands in flight in one session share it, so it holds no place
-    (`_place_key`). A lease carries it as `said`, for an exit that carries no call id.
+    ⚠️ Two identical commands in flight in one session share it.
     """
     return hashlib.sha256(f"{session}\0{command}".encode("utf-8")).hexdigest()[:16]
 
 
 def _place_key(entry: Block, session: str, cwd: str, call: str) -> str:
-    """What holds a place: the tree, or under `subject: call` this one call.
-
-    ⛔ Told by the harness's id for the call and never by its command, which several
-    calls in flight may share. A call carrying no id takes a key nothing else has: a
-    key it shared would let it past the cap.
-    """
     if entry.get("subject") == "tree":
         return _tree_key(cwd)
     return _call_key(session, call or os.urandom(16).hex())
@@ -1720,11 +1699,10 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
     ⛔ Where the resource keeps a line (`wait_holds_for`), a place a wait handed
     this session is the one this call takes, and everyone in line ahead of this
     session counts against the cap: a call that never waited does not take the
-    place somebody is waiting for. ⛔ One call takes it and no second: the lease is
-    written first, and it is whoever then removes the handed one that has it.
+    place somebody is waiting for.
 
-    `call` is the harness's id for the call and `agent` the one for the subagent making
-    it, which the lease keeps so that the end of another is not read as the end of this one.
+    `call` is the harness's id for the call, which the lease keeps so that the end of
+    another call is not read as the end of this one.
     """
     cap = _cap(entry, store, now)
     held = live_leases(store, now)
@@ -1743,7 +1721,6 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
         return None, True, standing, cap
 
     store.mkdir(parents=True, exist_ok=True)
-    # ⛔ Out of the live line alone: a turn that has lapsed is not one to go back to.
     ticket = next((one for path, one in _tickets(entry, store, now)
                    if path == _ticket_path(entry, store, session)), None) if queued else None
     arrived = (handed[1] if handed is not None else ticket or {}).get("arrived")
@@ -1759,8 +1736,6 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
             _ticket_path(entry, store, session).unlink(missing_ok=True)
             standing, _keys, _added = occupancy(entry, live_leases(store, now), counted, now)
             return path, True, standing, cap
-        # Another call took it meanwhile, or it ran out. This one is judged by the cap,
-        # with its own lease already written, unless that other call is of its own tree.
         if _holds_a_place(entry, store, key, now, but=path):
             path.unlink(missing_ok=True)
             return None, True, standing, cap
@@ -1772,7 +1747,6 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
     ahead = _ahead(_tickets(entry, store, now), session, _whose(entry)) if queued else 0
     if standing + ahead > cap:
         path.unlink(missing_ok=True)
-        # This call's own lease is out of the figure it is refused with.
         return None, False, standing - 1, cap
     if queued:
         _ticket_path(entry, store, session).unlink(missing_ok=True)
@@ -1782,11 +1756,6 @@ def take(entry: Block, store: Path, key: str, session: str, command: str,
 def _write_lease(entry: Block, store: Path, key: str, session: str, command: str,
                  background: bool, now: float, call: str, agent: str,
                  handed: Block | None = None, arrived: Value = None) -> Path:
-    """Publish one call's lease, or raise `OSError`.
-
-    `handed_at` says which handed place the call took it on, and `arrived` since when its
-    session was in line, for a call that a later resource then refuses.
-    """
     lease = _with_terms(entry, {
         "resource": _resource(entry),
         "subject": entry.get("subject"),
@@ -1808,14 +1777,12 @@ def _write_lease(entry: Block, store: Path, key: str, session: str, command: str
 
 
 def _handed_to(entry: Block, held: Held, session: str | None) -> tuple[Path, Block] | None:
-    """The place a wait handed this session on this resource, or None."""
     return next(((path, lease) for path, lease in held
                  if lease.get("handed") and lease.get("resource") == _resource(entry)
                  and _of_session(entry, lease, session)), None)
 
 
 def _removed(path: Path) -> bool:
-    """Whether it was this process that removed the file: of several, one."""
     try:
         path.unlink()
     except OSError:
@@ -1824,10 +1791,6 @@ def _removed(path: Path) -> bool:
 
 
 def _undo_take(entry: Block, store: Path, path: Path, session: str, moment: float) -> None:
-    """Give back a place `take` wrote, for a call another resource then refused.
-
-    Its session goes back in line where it stood, the call not having run.
-    """
     arrived = (_read_lease(path) or {}).get("arrived")
     _give_back(entry, store, path, session,
                _number(arrived) if arrived is not None and entry.get("wait_holds_for") is not None
@@ -1836,13 +1799,6 @@ def _undo_take(entry: Block, store: Path, path: Path, session: str, moment: floa
 
 def _give_back_unrun(entry: Block, store: Path, session: str, transcript: str,
                      now: float) -> None:
-    """Free this session's places on a resource whose calls were refused before they ran.
-
-    No event fires for such a call, and what tells it from one still running is its answer:
-    the transcript has one for a call that is over. ⛔ A backgrounded call is answered at
-    launch, so only a failed answer says that its work never began. Whatever cannot be
-    read leaves the place counting.
-    """
     held = {as_text(lease.get("call")): (path, lease)
             for path, lease in live_leases(store, now)
             if lease.get("resource") == _resource(entry) and lease.get("call")
@@ -2089,8 +2045,7 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
     def spent() -> bool:
         """Whether another call of this session took the place a wait held for it.
 
-        One merely gone ran out, and costs its session no turn. The call that took it
-        carries when it was handed over.
+        One that is gone ran out, and costs its session no turn.
         """
         return waited is not None and handed is not None and any(
             lease.get("resource") == _resource(entry) and _of_session(entry, lease, session)
@@ -2171,12 +2126,6 @@ def take_with_room(entry: Block, store: Path, root: str | Path, key: str, sessio
 
 def _of_call(held: Held, session: str, command: str, call: str,
              project: Callable[[], str]) -> Held:
-    """The leases one call of this session took, one per resource.
-
-    By the harness's id for the call. ⛔ Where either side carries none, the oldest place
-    of the same whole command, taken for `project`: one and never all, since each of the
-    identical calls holds its own and they end one at a time.
-    """
     mine = [(path, lease) for path, lease in held
             if lease.get("session") == session and not lease.get("handed")]
     exact = [one for one in mine if call and one[1].get("call") == call]
@@ -2194,10 +2143,6 @@ def _of_call(held: Held, session: str, command: str, call: str,
 def release(store: Path, session: str, scope: str, command: str, now: float, call: str = "",
             project: Callable[[], str] = str, agent: str = "") -> list[Block]:
     """Give back what this session holds, and report what was given back.
-
-    At `call` scope that is the place of the one call that ended, by `_of_call`. At `turn`
-    it is what the session took itself and at `agent` what that one subagent took: every
-    other subagent's calls may still be running.
 
     ⛔ A backgrounded call's place is skipped deliberately, by the surface's own
     table: the call itself finishes at launch, so a sweep that released it would
@@ -2228,7 +2173,6 @@ def release_shared(session: str, scope: str, command: str, call: str,
     still be running in another project. Where either side carries no id, `project`
     answers which project the exit stands in, and only that project's place goes back.
     """
-    # Asked at most once: naming the project puts a git process on the exit.
     here = functools.lru_cache(maxsize=1)(project)
     return [lease for store in shared_stores()
             for lease in release(store, session, scope, command, now, call, here, agent)]
@@ -5591,9 +5535,7 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
     """Hold a place on whatever this call puts at stake, or refuse the call.
 
     `asks_by` is the moment on the monotonic clock after which nothing more is asked,
-    read only where a resource the call reaches states `room`. `transcript` is the
-    session's own, which says which of its earlier calls never ran, and `agent` the
-    subagent making the call, or empty where the session makes it itself.
+    read only where a resource the call reaches states `room`.
 
     ⛔ Every refusal the arm above can make has already been made, which is the
     ordering the surface's own table implies and the measured leak it closes: a
@@ -6295,11 +6237,6 @@ def _states_resources(loaded: Reading) -> bool:
 
 
 def _only_launched(payload: Block, scope: str) -> bool:
-    """Whether a finished call only launched its work, so that its end gives nothing back.
-
-    ⛔ Matched by its command where no id is carried, it would give back the place of an
-    identical call still running in the foreground.
-    """
     return scope == "call" and bool(as_block(payload.get("tool_input")).get("run_in_background"))
 
 
@@ -6632,11 +6569,6 @@ def write_record(address: str, question: str, given: str, by: str, at: str,
 
 
 def _handed_path(entry: Block, store: Path, key: str | None, session: str | None) -> Path:
-    """Where a place handed to this session is written, or to its tree under `subject: tree`.
-
-    ⛔ Named by whose it is and never by the moment, so that a second one is refused by the
-    name being taken: several waits of one session would each end holding a place.
-    """
     whose = f"{_resource(entry)}\0{_whose(entry)}\0{session}\0{key or ''}"
     return store / f"{hashlib.sha256(whose.encode('utf-8')).hexdigest()[:24]}.handed.json"
 
@@ -6790,12 +6722,8 @@ def _waited(entry: Block, config: Reading, where: Path, *, queued: bool, within:
                     _ticket_path(entry, where, session).unlink(missing_ok=True)
                 return (f"{name}: this tree already holds a place after "
                         f"{int(moment - started)}s, so the call is made in it."), 0
-            # Under `subject: tree` a place is handed to a tree, which the check above reads:
-            # one handed to another tree of this session is not this one's.
             waiting = _handed_to(entry, leases, session) if queued and key is None else None
             if waiting is not None:
-                # ⛔ Out of line for the same reason: another wait of this session ended
-                # holding its place, and a session is handed one at a time.
                 _ticket_path(entry, where, session).unlink(missing_ok=True)
                 left = _number(waiting[1].get("taken")) + _number(waiting[1].get("ttl")) - moment
                 return (f"{name}: a place is already held for this session, for its next claiming "
@@ -7086,11 +7014,6 @@ def check_the_shared_exception_is_stated(text: str) -> list[str]:
 
 
 def check_a_call_holds_its_own_place(text: str) -> list[str]:
-    """§ 7 and § 10 say alike what identical calls hold: a place each.
-
-    § 7 may say that a call takes no second place, or is not asked about room, only of a
-    tree, and has to say of a call that the same command beside itself is one of its own.
-    """
     inside, body = False, []
     for line in text.splitlines():
         if line.startswith("#"):
@@ -7767,7 +7690,6 @@ def _plant_in(text: str, what: str, replacement: str) -> str:
 
 
 def _plant_across_lines(text: str, what: str, replacement: str) -> str:
-    """`_plant_in`, for wording a line break of the text may fall anywhere inside."""
     planted, times = re.subn(r"\s+".join(re.escape(word) for word in what.split()),
                              lambda _: replacement, text, count=1)
     if not times:
@@ -8162,7 +8084,6 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
 
 
 class _Counted:
-    """One resource under test, in a store of its own, called by its sessions."""
 
     def __init__(self, store: Path, root: str, outside: str, stated: Block,
                  beside: Sequence[Block] = ()) -> None:
@@ -8179,7 +8100,6 @@ class _Counted:
 
     def call(self, use: str, command: str = "a-claiming-command", session: str = "one",
              background: bool = False, transcript: str = "", agent: str = "") -> bool:
-        """Whether one call is admitted. An empty `use` is a call that carries no id."""
         answer = guard_answer(
             {**_call(command, session=session, cwd=self.root, background=background),
              "transcript_path": transcript, **({"agent_id": agent} if agent else {}),
@@ -8214,7 +8134,6 @@ class _Counted:
             ticket.get("session") for _path, ticket in _tickets(self.entry(), at, self.clock.at)]
 
 
-# The cases a plant below is asserted to redden, by the words they are checked under.
 AT_ONCE = "three identical calls started together do not run past a cap of two"
 UNTOLD = "nor do three that carry no id"
 ONE_ENDS = "one of two identical calls ending leaves the other counted, and one place free"
@@ -8230,10 +8149,6 @@ AGENTS = "a turn or a subagent ending frees no place of another subagent's runni
 
 
 def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, run: str) -> None:
-    """What identical commands of one session hold, counted per repository and shared.
-
-    `run` keeps the stores of one pass over the cases apart from another's.
-    """
     root = str(fresh(f"identical-{run}-project"))
 
     def transcript(name: str, *answers: tuple[str, bool]) -> str:
@@ -8383,7 +8298,6 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said("waits of one session from two trees are each handed a place",
              waits == [0, 0] and len(one.places()) == 2, repr([waits, one.places()]))
 
-        # The second attempt after a call refused before it ran
         attempts: tuple[tuple[str, bool, str, bool], ...] = (
             ("a call answered as failed is over, and its place free", False,
              transcript("failed", ("a", True)), True),
@@ -8399,7 +8313,6 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
             one.call("a", background=background)
             said(words, one.call("b", transcript=told) is admits and len(one.places()) == 1)
 
-        # Calls of subagents, which outlive the turn that dispatched them
         one = held(cap=4)
         one.call("m")
         for use in ("a", "b", "c"):
@@ -8419,7 +8332,6 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
         said("nor does a subagent ending free one the session's own call holds",
              [lease.get("call") for _path, lease in one.places()] == ["m"], repr(one.places()))
 
-        # Work put in the background
         left_alone: list[str] = []
         for front, launch in (("a", "b"), ("", "")):
             one = held()
@@ -8477,7 +8389,6 @@ def _identical_cases(check: Check, fresh: Callable[[str], Path], outside: str, r
 
 
 def _planted_identical(check: Check, fresh: Callable[[str], Path], outside: str) -> None:
-    """Each rule on identical calls broken in turn, and the cases that notice."""
     module = sys.modules[__name__]
     moments = itertools.count()
 
@@ -8529,7 +8440,6 @@ def _planted_identical(check: Check, fresh: Callable[[str], Path], outside: str)
             if not ok:
                 red.append(name)
 
-        # The project is asked for once a pass: each asking is a git process.
         broken = {**replaced, "project_id": functools.lru_cache(project_id)}
         kept = {name: getattr(module, name) for name in broken}
         for name, plant in broken.items():
