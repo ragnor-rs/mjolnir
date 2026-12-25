@@ -4694,10 +4694,10 @@ fifteen times the tokens of a single chat. The rule is
 - **What the research finds wrong in the item is corrected on the item, and the plan waits for
   it**, at
   [`schema.md § 47 → A correction to the item's own text`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text).
-  The record is `corrections.json`, beside the three documents, and `research.py` carries its four
-  commands. It establishes that the text changed as recorded and that the person answered where the
-  condition changed. It does not establish that a correction is right, that the evidence it names
-  says so, or that the words recorded as an answer are the person's.
+  The record is `corrections.json`, beside the item's other documents, and `research.py` carries its
+  four commands. It establishes that the text changed as recorded and that the person answered where
+  the condition changed. It does not establish that a correction is right, that the evidence it
+  names says so, or that the words recorded as an answer are the person's.
 - **The fresh context is the documents, not a new process**, at
   [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the

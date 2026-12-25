@@ -103,14 +103,14 @@ is the answer and a stop: a role with no number invents none.
 ## 3, 4 and 5. The commit, the push and the pull request
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command
-locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan,
-and step 1 did not read it or the window was compacted since.
-⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits,
-pushes or writes the change — the first pass, or a conflict step 6 resolves: the change is opened
-through `open_change.py` there, and never by a create typed here. It is read here where step 1 did
-not read it, or the window was compacted since. ⛔ Read
-[`references/person-route.md`](references/person-route.md) before acting on it where
-`claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
+locally — a line of the change's own plan, a `local` check of step 7 — before the reference below
+writes the plan, and step 1 did not read it or the window was compacted since. ⛔ Read
+[`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or
+writes the change — the first pass, or a conflict step 6 resolves: the change is opened through
+`open_change.py` there, and never by a create typed here. It is read here where step 1 did not read
+it, or the window was compacted since. ⛔ Read
+[`references/person-route.md`](references/person-route.md) before acting on it where `claim.py route
+--item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 The references above whose conditions already hold are read in one request, and each is acted on
 where its own sentence places it

@@ -58,6 +58,7 @@ import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import needs  # noqa: E402 -- § 31's establishment, never a second
 import qa  # noqa: E402 -- § 16's counts and what a passing run is, as § 48 reads them
 import spend  # noqa: E402 -- the one matcher of what § 19 says spends
+import test_plan
 
 CITATION = "§ 55"
 FORMAT = 1
@@ -668,6 +669,11 @@ def _print(answer: reader.Value) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
 
+def _apart(disagreements: list[str]) -> None:
+    if disagreements:
+        raise TieError(f"{'; '.join(disagreements)} ({CITATION}; § 47).")
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line. ⚠️ The subcommand's dest is `operation`, never `command`."""
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -716,7 +722,13 @@ def main(argv: list[str]) -> int:
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
         item_ledger = ledger.load(ledger.path_for(resolved, root, item), item)
+        planned = test_plan.kept(resolved, root, item) \
+            if chosen in ("tie", "check", "run") else None
         if chosen == "tie":
+            ident = _arg(args, "criterion") or ""
+            if planned is not None:
+                _apart(test_plan.tie_disagreements(planned, resolved, root,
+                                                   {ident: _args(args, "test")}, ident))
             _print(tie(path, resolved, root, item, item_ledger, _arg(args, "criterion") or "",
                        _args(args, "test"), _arg(args, "reason")))
             return 0
@@ -725,11 +737,16 @@ def main(argv: list[str]) -> int:
             _print([*plan(record, resolved, root)])
             return 0
         touched = judged(resolved, root, base)
+        apart = [] if planned is None else test_plan.tie_disagreements(
+            planned, resolved, root,
+            {reader.as_text(entry.get("id")): reader.as_texts(entry.get("tests"))
+             for entry in reader.as_blocks(record.get("criteria"))})
         if chosen == "check":
-            refusals = check(record, item_ledger, resolved, root, touched)
+            refusals = [*check(record, item_ledger, resolved, root, touched), *apart]
             _print({"item": item, "holds": not refusals, "refused": [*refusals]})
             return 0 if not refusals else 1
         if chosen == "run":
+            _apart(apart)
             timeout: object = getattr(args, "timeout", None)
             answer = run(path, resolved, root, item, item_ledger, _arg(args, "against_target"),
                          timeout if isinstance(timeout, float) else None, touched)
@@ -743,7 +760,7 @@ def main(argv: list[str]) -> int:
     except reader.ConfigError as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (Unreadable, ledger.Unreadable) as error:
+    except (Unreadable, ledger.Unreadable, test_plan.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
     except (TieError, ledger.LedgerError) as error:
@@ -775,6 +792,12 @@ E2E_REGISTER = """\
 
 Nothing yet.
 """
+
+
+def _quiet_main(argv: list[str]) -> int:
+    with open(os.devnull, "w", encoding="utf-8") as sink:
+        with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            return main(argv)
 
 
 def _git(root: str, *args: str) -> None:
@@ -949,6 +972,52 @@ def self_test() -> int:
         check_that("and one given a reason holds", refusals == [], repr(refusals))
         check_that("a change touching no judged tree requires nothing",
                    check(load(path, item), item_ledger, resolved, root, []) == [])
+
+        unit, flow = "tests/test_core.py::test_value", "e2e/test_flow.py::test_sign_in"
+        whole = "e2e/test_whole.py::test_all"
+        with_plan: list[reader.Value] = [
+            {"id": "c1", "text": "signing in works", "scenarios": [
+                {"does": "signs in", "expects": "is in", "path": "e2e/test_flow.py"}]},
+            {"id": "c2", "text": "the value is one", "no_scenario": "no interface shows it",
+             "units": [{"checks": "the value", "critical": "it moves money"}]}]
+        beside: reader.Block = {"format": 1, "item": item, "criteria": with_plan}
+        for name, tied_as, fragment in (
+            ("a criterion planned with a scenario and tied to a unit test alone",
+             {"c1": [unit], "c2": [unit]}, "planned with a scenario"),
+            ("a criterion tied to an end-to-end scenario nobody planned",
+             {"c1": [flow], "c2": [unit, whole]}, "the test plan names none"),
+            ("an end-to-end scenario nobody planned, beside the planned one",
+             {"c1": [flow, whole], "c2": [unit]}, "e2e/test_whole.py, and the test plan"),
+            ("a criterion planned with a unit test and tied to none",
+             {"c1": [flow], "c2": []}, "planned with a unit test"),
+        ):
+            apart = test_plan.tie_disagreements(beside, resolved, root, tied_as)
+            check_that(f"⛔ {name} is refused beside the test plan",
+                       len(apart) == 1 and fragment in apart[0], repr(apart))
+        check_that("and ties that say what the test plan says are not",
+                   test_plan.tie_disagreements(beside, resolved, root,
+                                               {"c1": [flow], "c2": [unit]}) == [])
+        cli = ["--skills-root", project]
+        at = ["--item", item, "--root", root]
+        wrong = [*cli, "tie", *at, "--criterion", "c1", "--test", unit, "--reason", "planted"]
+        based = [*at, "--base", "main"]
+        check_that("with no test plan kept, a tie is compared with nothing",
+                   [_quiet_main(wrong), _quiet_main([*cli, "check", *based]),
+                    _quiet_main([*cli, "run", *based])] == [0, 0, 0])
+        plan_file = os.path.join(ledger.record_store(resolved, root), test_plan.SUBDIR,
+                                 ledger.repository_key(root), item, test_plan.TESTS)
+        os.makedirs(os.path.dirname(plan_file), exist_ok=True)
+        with open(plan_file, "w", encoding="utf-8") as handle:
+            json.dump(beside, handle)
+        check_that("⛔ with one kept, `tie`, `check` and `run` each refuse the same tie",
+                   _quiet_main(wrong) == 1
+                   and _quiet_main([*cli, "check", *based]) == 1
+                   and _quiet_main([*cli, "run", *based]) == 1)
+        check_that("and `tie` takes the scenario the plan names",
+                   _quiet_main([*cli, "tie", *at, "--criterion", "c1", "--test", flow]) == 0
+                   and _quiet_main([*cli, "check", *at, "--base", "main"]) == 0)
+        os.remove(plan_file)
+        tie_it("c1", [whole, flow])
 
         # A tie re-held at every reading.
         _write(root, "e2e/test_whole.py", "def test_other():\n    pass\n")

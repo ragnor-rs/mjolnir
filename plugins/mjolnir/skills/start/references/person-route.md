@@ -9,6 +9,8 @@ cut and entered, and the upstream checked. On this route:
 
 - ⛔ **Neither the implementing role nor a pipeline is entered.** `orchestrate.py decide` is not
   read, and no agent is dispatched for the work.
+- No design stage runs, so ⛔ **no test plan is owed for the item**, and the reply says so
+  ([§ 47](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)).
 - ⛔ **Nothing is written into the tree** by this pass: no file, no plan and no commit.
 - The pass ends on the person's working brief, printed from the tree and the branch the claim
   reported, never composed again here:
