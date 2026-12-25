@@ -18,6 +18,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be
   answered said as unanswered, and an empty list said as empty rather than passed over;
+- where the project states performance targets, each one's reading as `performance.py read` printed it,
+  those the change did not concern included, and any cost the person refused;
 - which of step 8's pre-merge establishments held, and what each found — the dependents, the base,
   the tree, whether the tracker answered, and what the merge closes against what was meant;
 - **how the merge ask was answered**, where that answer was recorded, and what the reviewing role's

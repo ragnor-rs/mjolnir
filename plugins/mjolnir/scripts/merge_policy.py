@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import functools
 import io
 import json
 import os
@@ -230,7 +231,7 @@ def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, st
     """The change's state, head, file count, the items it closes and its checks at its head."""
     code, out = host(["pr", "view", number, "--repo", slug, "--json",
                       "state,isDraft,headRefOid,changedFiles,statusCheckRollup,"
-                      "closingIssuesReferences"])
+                      "closingIssuesReferences,baseRefName"])
     if code != 0:
         return {}, _unanswered(out, "the host did not answer for the change", "the change")
     try:
@@ -304,12 +305,14 @@ def _expected(resolved: Reads) -> list[str]:
     return sorted(set(expected))
 
 
-def done_reading(resolved: Reads, change: reader.Block) -> Reading:
+def done_reading(resolved: Reads, change: reader.Block,
+                 performance_why: Callable[[], str] | None = None) -> Reading:
     """Whether every `done:` check before `merged` is the gate, and the gate is green on the host.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
     what the gate has read passing at the head, so a `done` with no `gate_green`
-    does not make the gate's verdict unnecessary.
+    does not make the gate's verdict unnecessary. `performance_why` is § 60's reading of
+    the figures the host measured; where nothing takes it, that check is unanswered.
     """
     checks = reader.as_blocks(resolved.get("done"))
     before: list[str] = []
@@ -318,7 +321,8 @@ def done_reading(resolved: Reads, change: reader.Block) -> Reading:
         if name == MERGED:
             break
         before.append(name)
-    others = [name for name in before if name != GATE_GREEN]
+    others = [name for name in before if name != GATE_GREEN
+              and not (name == reader.PERFORMANCE_DONE and performance_why is not None)]
     if others:
         return {"admits": False,
                 "why": f"`done` states {', '.join(others)} before `{MERGED}`, which the host "
@@ -354,6 +358,10 @@ def done_reading(resolved: Reads, change: reader.Block) -> Reading:
                     f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
                     f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
                 ) if part)}
+    if reader.PERFORMANCE_DONE in before and performance_why is not None:
+        why = performance_why()
+        if why:
+            return {"admits": False, "why": why}
     return {"admits": True, "checks": len(rollup)}
 
 
@@ -471,7 +479,8 @@ def mode_of(resolved: Reads) -> str:
 
 
 def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: reader.Block,
-           tree_head: str, store: str, repository: str, host: HostRun) -> reader.Block:
+           tree_head: str, store: str, repository: str, host: HostRun,
+           performance_why: Callable[[str], str] | None = None) -> reader.Block:
     """The five readings, every one taken, and whether together they admit the change."""
     found = CHANGE.match(change.strip())
     if not found:
@@ -501,7 +510,10 @@ def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: read
         readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head,
                                             closed_by(state, slug))
         readings["critic"] = critic_reading(bundle, store, repository)
-        readings["done"] = done_reading(resolved, state)
+        base = reader.as_text(state.get("baseRefName"))
+        readings["done"] = done_reading(
+            resolved, state,
+            None if performance_why is None else functools.partial(performance_why, base))
         readings["threads"] = threads_reading(slug, number, host)
     fell_back = [f"{name}: {reader.as_text(reader.as_block(readings[name]).get('why'))}"
                  for name in READINGS if reader.as_block(readings[name]).get("admits") is not True]
@@ -739,6 +751,19 @@ def _item_state(resolved: reader.Config, root: str, item: str
         raise Unreadable(str(error)) from error
 
 
+def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
+    """§ 60's reading for the policy, a reading not taken answered as why and never as clear."""
+    import ledger  # noqa: PLC0415 -- the record's own refusals
+    import performance  # noqa: PLC0415 -- it reads this module's globs, so neither loads the other
+
+    try:
+        return performance.policy_reading(resolved, root, f"origin/{base}",
+                                          performance._through_the_port(skills_root))
+    except (performance.PerformanceError, reader.ConfigError, ledger.LedgerError,
+            ledger.Unreadable) as error:
+        return f"the performance targets are unread: {error}"
+
+
 def main(argv: list[str], host: HostRun = run_host) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -779,7 +804,9 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         answer, bundle, tree_head, store, repository = _item_state(
             resolved, root, _arg(args, "item") or "")
         decision = decide(resolved, _arg(args, "change") or "", answer, bundle, tree_head,
-                          store, repository, host)
+                          store, repository, host,
+                          functools.partial(_measured, resolved, root,
+                                            _arg(args, "skills_root") or "."))
     except Unreadable as error:
         _print({"mode": AUTO, "admits": False, "unread": str(error),
                 "detail": f"nothing was written, so the merge is asked ({CITATION})."})
@@ -988,6 +1015,29 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("`**/` matches no directory and `*` stays within one",
                    bool(glob("**/a.md").fullmatch("a.md")) and not glob("*.md").fullmatch(
                        "docs/a.md") and bool(glob("docs/**").fullmatch("docs/x/y.md")))
+
+        # § 60: the figures admit nothing the host did not measure.
+        with_figures = _a_config(done=[{"check": GATE_GREEN},
+                                       {"check": reader.PERFORMANCE_DONE}, {"check": MERGED}])
+        unasked = decided(config=with_figures)
+        check_that("a performance check nothing read the host for falls back to the ask",
+                   unasked.get("admits") is False
+                   and reader.PERFORMANCE_DONE in why(unasked, "done"), why(unasked, "done"))
+        based: list[str] = []
+
+        def figures_say(said: str) -> reader.Block:
+            def answer(base: str) -> str:
+                based.append(base)
+                return said
+            return decide(with_figures, "an-owner/a-repo#7", _held_answer(), _a_bundle(), HEAD,
+                          store, "repo-key", _a_host(state={"baseRefName": "a-base"}), answer)
+
+        missed = figures_say("a target is missed")
+        check_that("a performance reading that does not clear falls back, with its reason",
+                   missed.get("admits") is False and why(missed, "done") == "a target is missed",
+                   str(missed))
+        check_that("one that clears is admitted, read against the change's own base",
+                   figures_say("").get("admits") is True and set(based) == {"a-base"}, str(based))
 
         # Acceptance 1: a stale bundle, read through § 48's own reader.
         criterion_text = "the criterion"

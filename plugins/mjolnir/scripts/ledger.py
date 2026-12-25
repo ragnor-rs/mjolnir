@@ -316,7 +316,7 @@ def item_file(store: str, repository: str, item: str) -> str:
 # The record kinds that cross windows and that a merge, a review or a later leg is held to. Each
 # is a carrier's own `SUBDIR`, and every one of them resolves through `record_store` (§ 11).
 HELD = ("ledger", "qa", "ties", "releases", "research", "practices", "critics", "handbacks",
-        "milestone")
+        "milestone", "performance")
 RECORDS = os.path.join("mjolnir", "records")
 ADOPT_LOCK = ".adopt.lock"
 

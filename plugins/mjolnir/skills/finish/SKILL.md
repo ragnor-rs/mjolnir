@@ -232,6 +232,8 @@ not a gap: completion is then the merge and step 6's verdict, said in the reply.
 check, and no earlier step of this pass read it or the window was compacted since.
 ⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check
 and step 6 did not read it, or the window was compacted since.
+⛔ Read [`references/performance.md`](references/performance.md) when it carries a `performance` check,
+or the change touches the project's configuration file.
 ⛔ Read [`references/no-host-runs.md`](references/no-host-runs.md) when the host runs nothing
 (`checks: []`).
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a

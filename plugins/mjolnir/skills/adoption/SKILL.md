@@ -67,6 +67,10 @@ reason it declined one, or that it states neither —
 It changes no verdict. ⛔ The reply names each target reading *not stated*, with what is not read
 there.
 
+Its `performance` line counts the figures the project holds a change to, or says that none is stated,
+by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
+It changes no verdict.
+
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
