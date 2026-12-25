@@ -2458,7 +2458,7 @@ def self_test() -> int:
         keep_plan(planned_for)
         beside = ["--item", "20", "--root", root]
 
-        def opened(*texts: str) -> int:
+        def started(*texts: str) -> int:
             return _quiet_main([*common, "init", *beside,
                                 *(part for text in texts for part in ("--criterion", text))])
 
@@ -2475,10 +2475,10 @@ def self_test() -> int:
                                                   load(path_for(resolved, root, "20"), "20"))
 
         check_that("⛔ `init` over criteria the test plan states otherwise is refused",
-                   opened("one", "two", "another", "four") == 1
-                   and opened("one", "two", "three") == 1)
+                   started("one", "two", "another", "four") == 1
+                   and started("one", "two", "three") == 1)
         check_that("and over the plan's own criteria it opens the ledger",
-                   opened("one", "two", "three", "four") == 0)
+                   started("one", "two", "three", "four") == 0)
         check_that("⛔ a form other than the test plan's is refused",
                    classed("c1", "check", "--command", "make lint", "--source", "ci.yml") == 1)
         check_that("⛔ a check the test plan does not name is refused",
@@ -2498,8 +2498,8 @@ def self_test() -> int:
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             exited = main([*common, "read", *beside])
-        said: object = json.loads(printed.getvalue())
-        disagrees = reader.as_texts(reader.as_block(reader.as_value(said)).get("disagrees"))
+        answered: object = json.loads(printed.getvalue())
+        disagrees = reader.as_texts(reader.as_block(reader.as_value(answered)).get("disagrees"))
         check_that("⛔ a test plan changed after classification is named by `read`, which exits 1",
                    exited == 1 and len(disagrees) == 1 and "make lint" in disagrees[0],
                    repr(disagrees))

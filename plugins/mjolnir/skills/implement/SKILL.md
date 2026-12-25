@@ -204,7 +204,8 @@ absolute plugin root, the scripts directory `research.py decide` printed — the
 the skills root, that the condition is kept and the test plan answers it, whether the person asked
 for a web reader on the invocation or chose a design question's rejection option, every answer the
 person has already given about the item's content, and the arguments `levels.py dispatch` prints for
-`researcher` and for `web-reader`, which the planner dispatches and whose level it cannot read.
+`mjolnir:researcher` and for `mjolnir:web-reader`, by their own names, which the planner dispatches
+and whose level it cannot read.
 
 What comes back is the `kept:` report the hand-back hook wrote
 ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
