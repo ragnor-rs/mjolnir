@@ -251,7 +251,6 @@ ALREADY_RUN_CITATION = "schema § 18 → The guard on a command the host has alr
 GUARDED_CITATION = ("schema § 18 → What may be guarded, and the two ways a refusal stands "
                     "down")
 LOCAL_TESTS_CITATION = "schema § 31 → The tests a session runs on its own machine"
-# The carrier that runs what that section names, by the name a call spells it with.
 LOCAL_TESTS_CARRIER = "local_tests.py"
 HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
                                  "nothing is said")
@@ -1267,8 +1266,7 @@ def record_process(stated: list[Block], store: Path, session: str, cwd: str, com
                    launched: Sequence[str] = ()) -> list[str]:
     """Write which process a launched background call started onto its lease.
 
-    Returns the resources whose process could not be identified. `launched` is what the
-    call runs inside a carrier, which claims as the call itself does (`_launched_locally`).
+    Returns the resources whose process could not be identified.
     """
     mine = [entry for entry in stated
             if entry.get("background_end") == "process"
@@ -5088,9 +5086,6 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
     # runs it: sorted on the written form, a form-resolved record would be
     # ordered by a string this call never contained.
     records.sort(key=lambda r: -len(as_text(r["runs_normalised"])))
-    # ⛔ § 31's exception, read per command and never per call: a record is dropped only
-    # where the call's own segment is a command that section names, so a second mirrored
-    # command joined to it is judged below as it would be alone.
     local = config.local_tests()
     held_to = [record for record in records
                if not _runs_locally(config, record, command, launchers, cwd, local)]
@@ -5251,23 +5246,11 @@ def _already_run_answer(config: Configuration, command: str, *, host: HostRunIn 
 
 
 def _segments_of(text: str, launchers: Sequence[Block] = ()) -> list[list[str]]:
-    """Each segment of one command text as its outermost command and arguments, redirections
-    aside; the text is one `position.marked_calls` returned."""
     return [_outermost(segment) for segment in position.segments(text, launchers)]
 
 
 def _runs_locally(config: Configuration, record: Block, command: str,
                   launchers: Sequence[Block], cwd: str | None, local: Block) -> bool:
-    """Whether every place this call runs `record`'s command is one § 31 admits (§ 18).
-
-    ⛔ An equality and not the prefix `in_command_position` reads: under a prefix the
-    affected command would admit itself with any argument added, and a runner's shorter
-    form would carry in the longer one the host mirrors. Every occurrence has to be
-    admitted, so an admitted command beside a refused form of it is refused.
-
-    ⛔ A substitution is a word of its own here, standing for its text: taken out, the
-    argument it prints is one the equality cannot see.
-    """
     calls = position.marked_calls(command)
     if any(position.nested(call)[1] for call in calls):
         return False
@@ -5286,7 +5269,6 @@ def _runs_locally(config: Configuration, record: Block, command: str,
                 covered.update(range(start, start + len(form)))
     if not covered:
         return False
-    # The call with every admitted segment taken out has to run none of the record's forms.
     for wanted in (_segments_of(position.marked_calls(form)[0]) for form in _forms(record)):
         if not wanted:
             continue
@@ -5300,7 +5282,6 @@ def _runs_locally(config: Configuration, record: Block, command: str,
 
 
 def _locally(record: Block, local: Block) -> str:
-    """What § 31 admits of the suite a refused command belongs to, said in the refusal."""
     for suite in as_blocks(local.get("suites")):
         admitted = as_blocks(suite.get("admits"))
         if not admitted or suite.get("workflow") != record.get("workflow"):
@@ -5494,12 +5475,6 @@ def _at_its_cap(entry: Block, store: Path, session: str, standing: int, cap: int
 
 
 def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
-    """What a `local_tests.py run` in this call starts, as its roots run them (§ 31).
-
-    ⛔ Read off the configuration and never off the carrier: its suites are started by
-    subprocess, where no hook sees them, so a suite holding a § 10 resource would take no
-    place. A call that runs no such carrier, and one only reading or planning, launches none.
-    """
     if not isinstance(loaded, Config):
         return []
     launchers = position.launchers_of(loaded)
@@ -5512,7 +5487,6 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
                 words = words[1:]
             if words and os.path.basename(words[0]) == LOCAL_TESTS_CARRIER and "run" in words[1:]:
                 runs = True
-                # The root the carrier is told, which it reads its suites off.
                 for place, word in enumerate(words):
                     if word.startswith("--root="):
                         at = os.path.join(cwd, word.partition("=")[2])
@@ -5525,8 +5499,6 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
     except Exception as error:  # noqa: BLE001 -- only the reader's refusal is answered here
         if type(error).__name__ != "ConfigError":
             raise
-        # Which root is addressed has no answer here, a variable in the path being one way:
-        # every root's suites claim, since a place taken for nothing is given back.
         addressed = list(loaded.views.values())
     launched: list[str] = []
     for view in addressed:
@@ -5541,9 +5513,6 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
                    probe: ShellRun | None = None, asks_by: float | None = None,
                    call: str = "", launched: Sequence[str] = ()) -> Block:
     """Hold a place on whatever this call puts at stake, or refuse the call.
-
-    `launched` is what the call runs inside a carrier (`_launched_locally`): the guard sees
-    the carrier's call and never those commands, so each claims as the call itself does.
 
     `asks_by` is the moment on the monotonic clock after which nothing more is asked,
     read only where a resource the call reaches states `room`.
@@ -7299,7 +7268,6 @@ A_FORM_MIRRORED_RUN: list[Value] = [{
 
 
 def _two_code_roots_with_suites(where: Path) -> Config:
-    """A project of two code roots, whose unit suite each root's own workflow runs."""
     import yaml  # noqa: PLC0415 -- a fixture's dependency, not the arm's
     import config as reader  # noqa: PLC0415 -- the path is set by the caller
 
@@ -12167,8 +12135,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                  jobs=[{"name": "another-job",
                                         "steps": [{"name": "a-step"}]}])))
 
-        # ⛔ § 31's exception, both sides of it: what that section names is let
-        # through, and every other mirrored command is refused as it was.
         out.append("")
         out.append("The commands § 31 names for the session's own machine, and nothing beside them:")
         suite_and_lint: list[Value] = [
@@ -12268,7 +12234,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(before_a_push(reaching, rooted,
                                    cwd=str(Path("another-package-root").resolve()))))
 
-        # ⛔ A suite the carrier starts is one no hook sees, so its claims are the call's.
         carrier_call = f"python3 a-root/{LOCAL_TESTS_CARRIER} --skills-root . run"
         check("the carrier's run launches what § 31 names",
               _launched_locally(with_affected, carrier_call, ".") == [reaching],

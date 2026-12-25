@@ -741,11 +741,6 @@ def window_threshold(loaded: config.Config) -> str:
 
 
 def local_tests_lines(loaded: config.Config) -> list[str]:
-    """What each unit suite of a target can run on a session's own machine (§ 31).
-
-    ⛔ Reported and never part of the verdict, as the window threshold is: a suite with no way to
-    run locally is read by the host alone, and the loop runs without the earlier reading.
-    """
     out: list[str] = []
     for key in loaded.root_keys:
         local = loaded.root(key).local_tests()
@@ -1713,7 +1708,6 @@ def self_test() -> int:
             check(f"a window threshold is reported {how}, and the project stays READY",
                   code == 0 and wanted in text and "VERDICT                   READY" in text)
 
-        # § 31: a unit suite with no way to run locally is named, and moves no verdict.
         a_suite: config.Block = {"tier": "unit", "needs": [], "started": "automatic",
                                  "selects": "a planted criterion"}
         for how, tiers, wanted, unwanted in (

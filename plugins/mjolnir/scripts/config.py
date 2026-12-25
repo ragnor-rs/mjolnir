@@ -2836,8 +2836,6 @@ class Config:
                     # § 55's way of running exactly the tests an item names,
                     # `null` where the suite states none.
                     "named": entry.get("named"),
-                    # § 31's command for the tests a change reaches, `null`
-                    # where the suite states none.
                     "affected": entry.get(AFFECTED_KEY),
                 }
             )
@@ -3826,18 +3824,6 @@ class Config:
         return mirrored_runs(self.answering.data)
 
     def local_tests(self) -> Block:
-        """§ 31's reading of what a session runs on its own machine, suite by suite.
-
-        ⛔ **The one derivation of it.** The guard on a mirrored command admits what
-        this names (§ 18), `local_tests.py` runs it, and the adoption check reports
-        it: a second derivation would admit one command and run another.
-
-        Each suite carries its `basis`, the commands it `runs`, the commands the
-        guard `admits`, and what the reply `says` of it. A command is a record of
-        the form it is written in, the form its root runs, that form's `parts`,
-        and the root's path. A suite with no way to run names the `key` that would
-        give it one, and is never read as passed.
-        """
         whole = self.get(FULL_SUITE_LOCALLY) is True
         if self.get("test_tiers.carrier") != "list":
             return {
@@ -3861,7 +3847,6 @@ class Config:
         }
 
     def _local_suite(self, index: int, entry: Block, whole: bool) -> Block:
-        """One suite's entry of `local_tests`."""
         tier = as_text(entry.get("tier"))
         named = f"the {tier} suite (`test_tiers.tiers[{index}]`)"
         out: Block = {
@@ -3919,7 +3904,6 @@ class Config:
         return out
 
     def _whole_suite(self, entry: Block) -> tuple[list[Value], str]:
-        """Every command that runs a suite whole, or none and why (§ 31's two verdict sources)."""
         data = self.answering.data
         workflow, command = entry.get("workflow"), entry.get("command")
         if isinstance(workflow, str):
@@ -3944,8 +3928,6 @@ class Config:
                 local for local in as_blocks(_get(data, "checks_local"))
                 if _normalised_command(as_text(local.get("command"))) == wanted
             ]
-            # ⛔ § 31: a command text two package roots state names neither of them, so
-            # which of the two is the suite is not established and neither is run.
             if len(stated) > 1:
                 return [], (f"it states no `affected`, and {len(stated)} `checks_local` entries "
                             f"state its command {command!r}, so which root it runs in is not "
@@ -6402,19 +6384,13 @@ TIER_ENTRY_KEYS = {
     "affected",
 }
 
-# The keys of a suite's `affected` (§ 31): the command that runs only the tests a
-# change reaches, and the command root it runs in where it is not the code root.
 AFFECTED_KEY = "affected"
 TIER_AFFECTED_KEYS = ("command", "command_root")
 
-# The tiers whose suites a session runs on its own machine (§ 31): a run answers
-# them and none is driven against a deployed system.
 LOCAL_TIERS = ("unit", "integration")
 
-# § 31's setting that runs the whole of a covered suite locally.
 FULL_SUITE_LOCALLY = "test_tiers.full_suite_locally"
 
-# What each suite's entry of `Config.local_tests` rests on.
 LOCAL_AFFECTED = "affected"
 LOCAL_WHOLE_UNSTATED = "whole: none stated"
 LOCAL_WHOLE_SETTING = "whole: setting"
@@ -6597,12 +6573,6 @@ def _validate_named(entry: Block, where: str, tier: str) -> None:
 
 
 def _validate_affected(data: Block, entry: Block, where: str, tier: str) -> None:
-    """§ 31's `affected`: the command that runs only the tests a change reaches.
-
-    ⛔ A command the host mirrors whole is refused here: the guard admits the
-    affected command (§ 18), so writing the whole suite, or another check, under
-    this key would admit it with `full_suite_locally` off.
-    """
     if AFFECTED_KEY not in entry:
         return
     at = f"{where}.{AFFECTED_KEY}"
@@ -6636,17 +6606,12 @@ def _validate_affected(data: Block, entry: Block, where: str, tier: str) -> None
             f"is {command!r}, which states nothing (§ 31): it is the command that "
             "runs the tests the change reaches, read from the files it is told.",
         )
-    # The root is the one of the repository the suite is in. A suite whose
-    # workflow another code root states is resolved in that root's own view.
     runs = defined_runs(data)
     workflow = entry.get("workflow")
     if workflow is not None and workflow not in {run["workflow"] for run in runs}:
         return
     resolved = command_in(command_roots(data), affected.get(COMMAND_ROOT_REF), command,
                           f"{at}.{COMMAND_ROOT_REF}")
-    # ⛔ Read as the guard reads a call, never as a string: it sets a redirection and an
-    # assignment aside and judges each joined command, so a whole suite written with one of
-    # them would load here and be admitted there.
     import spend  # noqa: PLC0415 -- read only where an affected command is stated
 
     def ran(texts: list[str]) -> list[list[str]]:
@@ -6734,8 +6699,6 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
         )
     carrier = _get(data, "test_tiers.carrier")
     if carrier == "none":
-        # The default is filled before this runs, so `false` here may be nobody's
-        # statement; `true` is one somebody wrote.
         if whole_locally:
             raise ConfigError(
                 FULL_SUITE_LOCALLY,
@@ -25916,8 +25879,6 @@ def self_test() -> int:
         f"reported {read_establish['report']!r}",
     )
 
-    # § 31's reading of what a session runs on its own machine, a row of its table at a time.
-    # The keys that load, first: the plants above assert only the refusals.
     for label, mutation in (
         ("a unit suite stating an affected-tests command loads",
          _a_unit_suite(affected={"command": "a-planted-runner --affected"})),
@@ -29836,8 +29797,6 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _an_opt_in_smoke_tier),
         ("a release's runs beside the stated absence",
          "test_tiers.at_release", _at_release_beside_the_absence),
-        # § 31's `affected`, each arm a statement the guard would admit or nothing
-        # could run.
         ("an affected-tests command that is no mapping",
          "test_tiers.tiers[0].affected", _a_unit_suite(affected="a-runner")),
         ("an affected block with no command",
@@ -30316,7 +30275,6 @@ def _an_at_release(
 
 
 def _a_unit_suite(**overrides: Value | _Dropped | _Same | Iterable[Value | _Same]) -> Mutation:
-    """§ 31's facet carried with one `unit` suite, with keys replaced or added."""
     stated: dict[str, Value | _Dropped | _Same | Iterable[Value | _Same]] = {
         "tier": "unit", "needs": [], "stood_up_by": _DROP}
     stated.update(overrides)
@@ -30324,8 +30282,6 @@ def _a_unit_suite(**overrides: Value | _Dropped | _Same | Iterable[Value | _Same
 
 
 def _with_a_mirrored_suite(mutate: Mutation, parts: list[Value] | None = None) -> Mutation:
-    """`mutate`'s project with a host check mirroring `a-planted-runner whole`."""
-
     def composed(data: Block) -> Block:
         checks = _get(data, "host.checks")
         if not isinstance(checks, list):
@@ -30341,8 +30297,6 @@ def _with_a_mirrored_suite(mutate: Mutation, parts: list[Value] | None = None) -
 
 
 def _with_full_suite(mutate: Mutation, value: Value) -> Mutation:
-    """`mutate`'s project with § 31's `full_suite_locally` written as `value`."""
-
     def composed(data: Block) -> Block:
         data = mutate(data)
         _block_under(data, "test_tiers")["full_suite_locally"] = value

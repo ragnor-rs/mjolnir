@@ -1,15 +1,6 @@
 #!/usr/bin/env python3
 """Run the tests a change affects on the session's own machine, and keep what they showed.
 
-The rule is `plugins/mjolnir/config/schema.md § 31 → The tests a session runs on its own
-machine`, which states it and the argument behind it. Neither is restated here.
-
-⛔ **This module runs what the reader names and nothing else.** Which command each suite
-runs is `Config.local_tests`, the reading the guard on a mirrored command admits by
-(§ 18), so what is run here and what is let through are one answer. The command is told
-the change in its environment, its count is read by § 16's one grammar, and the record is
-bound to the commit, the working tree and the configuration it was taken under.
-
 Usage:
     local_tests.py [--skills-root S] plan [--root R]
                                                  what each suite would run, running nothing
@@ -71,26 +62,23 @@ NO_WAY = "no way to run locally"
 NOT_ESTABLISHED = "not established"
 NOT_COVERED = "not covered"
 
-# Worst first: a suite of several commands reads as the worst of them.
 RANKED = (FAILING, EXECUTED_NOTHING, NOT_ESTABLISHED, NO_WAY, COUNT_UNREAD, PASSING,
           AFFECTS_NO_TEST)
 FAILS = (FAILING, EXECUTED_NOTHING)
 UNANSWERED = (NOT_ESTABLISHED, NO_WAY, COUNT_UNREAD)
 
-# What a command that did not finish is recorded as having exited with.
 UNFINISHED = 124
 
 
 class LocalTestError(Exception):
-    """A run whose result is about no state of the tree."""
+    pass
 
 
 class Unreadable(Exception):
-    """The configuration, the tree or a record could not be read."""
+    pass
 
 
 def branch_of(root: str) -> str:
-    """The branch the tree is on, which its record is named for; refused where there is none."""
     named = claim.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
     branch = named.stdout.strip() if named.returncode == 0 else ""
     if not branch or branch == "HEAD":
@@ -99,7 +87,6 @@ def branch_of(root: str) -> str:
 
 
 def path_for(resolved: reader.Config, root: str, branch: str) -> str:
-    """The branch's record: the record store and the ledger's repository name, under `tests/`."""
     readable = re.sub(r"[^A-Za-z0-9._+-]", "_", branch)[:40]
     name = f"{readable}-{hashlib.sha256(branch.encode('utf-8')).hexdigest()[:12]}"
     return os.path.join(ledger.record_store(resolved, root), SUBDIR,
@@ -112,12 +99,6 @@ def _tail(output: str) -> str:
 
 def _launch(command: str, at: str, told: dict[str, str],
             timeout: float | None) -> tuple[int, str]:
-    """Run one command in a process group of its own, ended whole where it does not finish.
-
-    ⛔ Its output goes to a file and not a pipe: what a stopped shell started holds a
-    pipe open, so the limit would end the shell and not the wait. ⛔ A group of its own is
-    one no signal to this process reaches, so a stopped call ends it here or nothing does.
-    """
     before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
     try:
         return _launch_held(command, at, told, timeout)
@@ -153,12 +134,6 @@ def _launch_held(command: str, at: str, told: dict[str, str],
 
 def reading_of(status: int, count: int | None, skipped: list[reader.Value], said_none: bool,
                basis: str) -> str:
-    """One finished run's reading (§ 31's table).
-
-    ⛔ `affects no test` is read of an affected-tests command alone: a whole suite that
-    executed nothing has no change to blame it on. A count above zero beside a skip that
-    gives no reason settles nothing (§ 16), so it is read as no count is.
-    """
     if status != 0:
         return FAILING
     if qa.passes(status, count, skipped):
@@ -169,24 +144,17 @@ def reading_of(status: int, count: int | None, skipped: list[reader.Value], said
 
 
 def says_none(output: str, count: int | None) -> bool:
-    """Whether a run said the change affects no test, with no case executed.
-
-    ⛔ A count stated twice reads as none (`qa.counts`), and it is a run that executed
-    something: the line beside it is one package's and not the change's.
-    """
     lines = [line.strip() for line in output.splitlines()]
     counted = any(executed.EXECUTED_LINE.match(line) for line in lines)
     return AFFECTS_NO_TEST in lines and (count == 0 or not counted)
 
 
 def _ended(signum: int, _frame: FrameType | None) -> None:
-    """End this process as an exception, so what it started is ended on the way out."""
     raise SystemExit(128 + signum)
 
 
 def _unrun(resolved: reader.Config, one: reader.Block, suite: reader.Block,
            head: str) -> tuple[str, str]:
-    """(where the command runs, why it is not run) -- the second empty where it is run."""
     if suite.get("started") == "asked":
         return "", ("the suite is opt-in (`started: asked`), and a command run here is one § 19's "
                     "guard never sees")
@@ -215,7 +183,6 @@ def _unrun(resolved: reader.Config, one: reader.Block, suite: reader.Block,
 
 def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
            told: dict[str, str], unread: str | None, timeout: float | None) -> reader.Block:
-    """One suite's runs and what they read as together."""
     basis = reader.as_text(suite.get("basis"))
     out: reader.Block = {"suite": suite.get("suite"), "tier": suite.get("tier"), "basis": basis,
                          "says": suite.get("says"), "key": suite.get("key"), "runs": []}
@@ -234,8 +201,6 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
         if why:
             kept.update({"ran": False, "why": why, "reading": NOT_ESTABLISHED})
         else:
-            # Where the command runs is held against its own repository's top, as `root` is:
-            # a code root below that top keeps its place in the tree.
             within = os.path.normpath(os.path.join(root, os.path.relpath(
                 os.path.realpath(at), os.path.realpath(ledger.top(resolved.code_root)))))
             status, output = _launch(reader.as_text(one.get("runs")), within, told, timeout)
@@ -249,13 +214,11 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
 
 
 def _together(runs: list[reader.Value]) -> str:
-    """What several commands of one suite read as: the worst of them."""
     readings = {reader.as_text(one.get("reading")) for one in reader.as_blocks(runs)}
     return next((rank for rank in RANKED if rank in readings), NOT_ESTABLISHED)
 
 
 def _said(suite: reader.Block) -> str:
-    """The sentence the reply says of one suite: what ran, and what it showed."""
     line = reader.as_text(suite.get("says"))
     for one in reader.as_blocks(suite.get("runs")):
         command, at = one.get("command"), reader.as_text(one.get("head"))[:12]
@@ -269,7 +232,6 @@ def _said(suite: reader.Block) -> str:
 
 
 def status_of(record: reader.Block) -> int:
-    """The exit a record's readings give, by the module's own table."""
     readings = [reader.as_text(suite.get("reading"))
                 for suite in reader.as_blocks(record.get("suites"))
                 if suite.get("reading") != NOT_COVERED]
@@ -281,12 +243,10 @@ def status_of(record: reader.Block) -> int:
 
 
 def plan(resolved: reader.Config) -> reader.Block:
-    """What each suite would run, off the reader's one reading."""
     return resolved.local_tests()
 
 
 def run(resolved: reader.Config, root: str, timeout: float | None = None) -> reader.Block:
-    """Run every covered suite in the tree at `root` and keep the record."""
     local = plan(resolved)
     branch = branch_of(root)
     config = ledger.config_digest(resolved)
@@ -327,14 +287,12 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
 
 
 def report(record: reader.Block) -> list[str]:
-    """What the reply says: the facet's own line where it has one, then each suite's."""
     facet = record.get("says")
     lines = [facet] if isinstance(facet, str) and facet else []
     return lines + [_said(suite) for suite in reader.as_blocks(record.get("suites"))]
 
 
 def _held_to_itself(record: reader.Block, path: str) -> None:
-    """Refuse a record whose readings its own runs do not give."""
     for suite in reader.as_blocks(record.get("suites")):
         basis = reader.as_text(suite.get("basis"))
         runs = reader.as_blocks(suite.get("runs"))
@@ -358,7 +316,6 @@ def _held_to_itself(record: reader.Block, path: str) -> None:
 
 
 def read(resolved: reader.Config, root: str) -> tuple[reader.Block, int]:
-    """(whether the branch's kept record holds for the tree now, the exit that answer gives)."""
     branch = branch_of(root)
     path = path_for(resolved, root, branch)
     try:
@@ -384,9 +341,6 @@ def read(resolved: reader.Config, root: str) -> tuple[reader.Block, int]:
     return {**record, "holds": status == 0, "moved": [*moved], "reply": [*lines]}, status
 
 
-# --- the command line -------------------------------------------------------
-
-
 def _arg(args: argparse.Namespace, name: str) -> str | None:
     given: object = getattr(args, name, None)
     return given if isinstance(given, str) else None
@@ -397,7 +351,8 @@ def _print(answer: reader.Block) -> None:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
@@ -441,8 +396,6 @@ def main(argv: list[str]) -> int:
         return 2
 
 
-# --- the suite --------------------------------------------------------------
-
 AFFECTED = "sh affected.sh"
 WHOLE = "sh whole.sh"
 TELLS = ('printf "%s\\n" "$MJOLNIR_BASE" > "$SEEN"\n'
@@ -450,7 +403,6 @@ TELLS = ('printf "%s\\n" "$MJOLNIR_BASE" > "$SEEN"\n'
 
 
 def _a_change(where: str) -> str:
-    """A repository on a branch cut from `origin/main`, both runners committed at the base."""
     root = ties._a_repository(where)  # noqa: SLF001 -- § 55's own scratch repository
     ties._write(root, "affected.sh", "echo executed 2\n")  # noqa: SLF001
     ties._write(root, "whole.sh", "echo executed 9\n")  # noqa: SLF001
@@ -463,7 +415,6 @@ def _a_change(where: str) -> str:
 
 
 def _a_stated(where: str, root: str, tiers: str) -> reader.Config:
-    """A project whose `checks_local` states the whole runner, and whose tiers are `tiers`."""
     project = ties._a_project(where, root, os.path.join(where, "store"),  # noqa: SLF001
                               register_carried=False, e2e_needs="", name="local")
     path = os.path.join(project, ".claude", "mjolnir.yaml")
@@ -523,7 +474,6 @@ def self_test() -> int:
         seen = os.path.join(scratch, "seen")
         os.environ["SEEN"] = seen
 
-        # What the command is told.
         write("affected.sh", TELLS + "echo executed 2\n")
         write("a file.txt", "new\n")
         git("mv", "app/core.py", "app/moved.py")
@@ -548,7 +498,6 @@ def self_test() -> int:
         check_that("the kept record holds for the same tree",
                    answer.get("holds") is True and status == 0, repr(answer))
 
-        # Each reading a run can have.
         for label, script, reading, exits in (
             ("exits non-zero", "echo executed 2\nexit 1\n", FAILING, 1),
             ("executes nothing and says nothing", "echo executed 0\n", EXECUTED_NOTHING, 1),
@@ -571,7 +520,6 @@ def self_test() -> int:
             check_that("and the kept record answers with the same exit",
                        read(reaching, root)[1] == exits)
 
-        # What runs under each configuration.
         write("affected.sh", "echo executed 2\n")
         unstated = stated("unstated", _tiers(affected=None))
         record = run(unstated, root)
@@ -630,7 +578,6 @@ def self_test() -> int:
             answered = only(run(reaching, root)).get("reading")
             check_that(name, answered == wanted, repr(answered))
 
-        # A code root below its repository's top runs its suite there and not at the top.
         os.makedirs(os.path.join(root, "below"))
         write(os.path.join("below", "affected.sh"), "echo executed 7\n")
         write("affected.sh", "echo executed 2\n")
@@ -641,7 +588,6 @@ def self_test() -> int:
         os.remove(os.path.join(root, "below", "affected.sh"))
         os.rmdir(os.path.join(root, "below"))
 
-        # A run about no state of the tree, and a record about another.
         write("affected.sh", "echo executed 2\necho x > written-by-the-run\n")
         ok, detail = stopped_by(lambda: run(reaching, root), "moved while the tests ran")
         check_that("a command that writes into the tree keeps nothing", ok, detail)
@@ -665,7 +611,6 @@ def self_test() -> int:
         os.remove(kept)
         check_that("a branch with no record kept does not hold", read(reaching, root)[1] == 1)
 
-        # A command that does not finish, and what it started.
         write("affected.sh", "(sleep 5; touch \"$SEEN.late\") &\nwait\n")
         begun = time.monotonic()
         record = run(reaching, root, 0.5)
@@ -674,7 +619,6 @@ def self_test() -> int:
                    repr(only(record)))
         time.sleep(max(0.0, 5.5 - (time.monotonic() - begun)))
         check_that("and what it started is ended with it", not os.path.exists(f"{seen}.late"))
-        # ⛔ The carrier itself ended from outside, as a stopped call ends it.
         started_at, late = os.path.join(scratch, "started"), os.path.join(scratch, "late")
         carrier = subprocess.Popen([sys.executable, "-c", (
             "import sys; sys.path.insert(0, sys.argv[1]); import local_tests; "
@@ -690,7 +634,6 @@ def self_test() -> int:
                    os.path.exists(started_at) and not os.path.exists(late))
         write("affected.sh", "echo executed 2\n")
 
-        # A change that cannot be told.
         write("a\nbroken name", "x\n")
         check_that("a path holding a line break is not established rather than told as two",
                    only(run(reaching, root)).get("reading") == NOT_ESTABLISHED)

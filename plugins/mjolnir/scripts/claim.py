@@ -805,15 +805,6 @@ def base_branch(
 def change_in(
     root: str | Path, remote: str, timeout: float | None = None
 ) -> tuple[str, str, list[str], str | None]:
-    """`(the branch, its base, every path, or why not)` of the change a tree is pushed as.
-
-    ⛔ **The one derivation of a change from the tree it is made in** (§ 10): the guard on a
-    mirrored command reads which runs reach it, and § 31's local tests are told it. The base is
-    `base_branch`'s answer. ⚠️ The paths are every path the tree differs from the base by —
-    committed, staged, edited, deleted and untracked — because each is in the change once it is
-    committed and pushed, and a renamed file is listed under both names: read as a rename, the
-    name it left would be missing, and what depended on it with it.
-    """
     try:
         named = git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False, timeout=timeout)
         branch = named.stdout.strip() if named.returncode == 0 else ""
@@ -6657,8 +6648,6 @@ def _self_test() -> int:
             "the second push was refused by something else, so arm 1's attribution is wrong",
         )
 
-    # What a change is read as (§ 10): every way a path can be in it is planted, because one the
-    # listing drops is a test nobody runs and a mirrored run nobody waits for.
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _ = _bare_world(stack)
