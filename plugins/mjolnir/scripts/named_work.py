@@ -510,9 +510,6 @@ def _is_the_checks_own(payload: Mapping[str, object]) -> bool:
 
 
 def _offer_reading(tool_input: Mapping[str, object]) -> tuple[bool, Optional[str]]:
-    """Whether the question is the merge offer as `merge_offer.py` composes it, and what that module
-    refuses it for. ⚠️ A reading that fails lets the question through: the merge guard still holds
-    the merge on both records."""
     try:
         import merge_offer  # noqa: PLC0415 -- the path is set at the top
         return (merge_offer.read_offer(tool_input) is not None,
@@ -724,7 +721,6 @@ def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
 
 
 def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
-    """The merge beside a check a person answers, and the one question that carries both."""
     import merge_offer  # noqa: PLC0415 -- the path is set at the top
     import try_it  # noqa: PLC0415
 

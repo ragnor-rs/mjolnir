@@ -79,8 +79,6 @@ TAIL_LINES = 20
 RUN_MARKER = "<!-- mjolnir:try-it-run {head} -->"
 RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -->$")
 
-# The question each arm closes on where `human_verification` is put alone. ⛔ Constants, since the
-# question hook tells a question about the check by them (`merge_offer.question_refusal`).
 RUN_ASK = "Does the change work on the running stack as these steps say?"
 UNSTARTED_ASK = "Have you verified the change yourself, by whatever means you stand it up?"
 

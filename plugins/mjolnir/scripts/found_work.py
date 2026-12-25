@@ -1116,7 +1116,6 @@ class Answer:
     text: str
 
 
-# What a question a carrier composed is about, whichever carrier composed it.
 _About = TypeVar("_About")
 
 
@@ -1152,9 +1151,7 @@ def answers(records: Iterable[Mapping[str, object]]) -> list[Answer]:
 def results(records: Iterable[Mapping[str, object]],
             read: Callable[[Mapping[str, object]], _About | None],
             labels: Mapping[str, str]) -> list[tuple[_About, str, int, str]]:
-    """Every answer to a question `read` recognises, in order: what the question is about, the kind
-    of the answer, where its record stands, and the question's text. `labels` gives the kind each
-    option's label is; the merge offer (`merge_offer.py`) reads its own question through this too.
+    """Every answer to a question `read` recognises, in order.
 
     ⛔ A result counts only under the call it answers, an `AskUserQuestion` of the session itself: a
     person's leave for another tool carries the same mark.

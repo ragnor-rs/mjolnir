@@ -1253,8 +1253,7 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     named test whose latest run is stale. An open, failing or uncovered
     criterion withdraws nothing: it is shown in the section, and the person
     reads it there. `held` is every reason the change's done checks hold the ask,
-    read on the host by `done_held` (§ 7), each withdrawing it. `offer` is its other answer:
-    `human_verification` has no passing answer and the ask is put as the merge offer, which carries it.
+    read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):
         raise QAError(f"the change's head {change_head!r} is not a whole commit name; the ask is "
@@ -1414,10 +1413,6 @@ def done_held(resolved: Reading, change: str, head: str,
 
 def asked(resolved: reader.Config, item: str, root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None) -> reader.Block:
-    """`ask` over the item's own ledger and bundle, the tree, and the change on the host.
-
-    ⛔ The one reading `qa.py ask` and the merge offer (`merge_offer.py`) are put on.
-    """
     evidence = current(resolved, root, item)
     clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
     held, offer = done_held(resolved, change, head, host)

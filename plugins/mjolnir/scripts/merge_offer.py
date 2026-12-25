@@ -1,23 +1,6 @@
 #!/usr/bin/env python3
 """Compose the one offer to merge that also carries the check a person makes, and record its answer.
 
-The rule is `schema.md § 7 -> A done check a person answers holds the merge before the ask does`,
-and none of it is restated here. What this module holds of it:
-
-- **the question** (`compose`): its options, its closing lines and the facts above them, put only
-  where the merge ask itself may be put (`qa.asked`) and carried by the offer;
-- **the answer** (`record`): the option the person picked, read off the session's own transcript
-  under the question this module composed, and written as two records in one comment;
-- **the waiver** (`waiver_unproved`), which the merge guard asks about before it passes one;
-- **the question hook's reading** (`question_refusal`), through `named_work.py`.
-
-⛔ **The session passes no verdict and no words.** A pick is told from typed words, a timeout and an
-answer a hook supplied by the harness's record of it, through `found_work.results`. ⚠️ Where that
-record's mark is one nobody measured, nothing is recorded and the offer is put again.
-
-⚠️ The offer is told by equality with what `read_offer` composes again from its own lines, the facts
-among them through a digest. The digest shows a rewording; it is no signature.
-
 Usage:
     merge_offer.py compose --change O/R#N --head SHA --item I --body F --facts F --root T [--run F]
                                       print the question tool's whole input under `question`. `--body`
@@ -52,21 +35,16 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-# ⛔ `enforce` and `named_work` import this module inside their functions, and it imports them inside
-# its own: the guard runs on every shell call, and none of this is loaded for one that is no merge.
 if TYPE_CHECKING:
     import config as reader
 
     HostRun = Callable[[list[str], int], tuple[int, str]]
 
-# What this carrier is, read from this file and declared nowhere else, by schema.md
-# § Whether a project can adopt this procedure at all.
 CARRIER_CLASS = "guard"
 
 CITATION = "schema § 7 → A done check a person answers holds the merge before the ask does"
 CHECK = "human_verification"
 
-# --- the question -------------------------------------------------------------
 
 QUESTION_TOOL = "AskUserQuestion"
 HEADER = "Merge offer"
@@ -86,23 +64,20 @@ _ITS_TEXT = re.compile(
     r"(?P<facts>.+)\n\nChange: (?P<change>[\w.-]+/[\w.-]+#\d+)\nCommit: (?P<head>[0-9a-f]{40})\n"
     r"Offer: (?P<digest>[0-9a-f]{12})\n\n" + re.escape(THE_ASK), re.DOTALL)
 
-# What a pick comes to, by the option's label.
 CHECKED, WAIVED, PUT_OFF = "checked", "waived", "later"
 PICKS = {CHECKED_IT: CHECKED, UNCHECKED: WAIVED, LATER: PUT_OFF}
 
 
 class OfferError(Exception):
-    """An offer that may not be put or an answer that may not be recorded, with what to do."""
+    pass
 
 
 class Unreadable(Exception):
-    """Something the offer rests on that could not be read, which is never a pass."""
+    pass
 
 
 @dataclass(frozen=True)
 class Offer:
-    """What one composed offer is about."""
-
     change: str
     head: str
     digest: str
@@ -131,7 +106,6 @@ def _digest(change: str, head: str, facts: str) -> str:
 
 
 def its_question(change: str, head: str, facts: str) -> dict[str, object]:
-    """The question tool's whole input: the facts, then the closing lines, the ask last and alone."""
     told = facts.strip()
     closing = _CLOSING.format(change=change, head=head, digest=_digest(change, head, told))
     options: list[object] = [{"label": label, "description": said} for label, said in OPTIONS]
@@ -141,7 +115,6 @@ def its_question(change: str, head: str, facts: str) -> dict[str, object]:
 
 
 def read_offer(tool_input: Mapping[str, object]) -> Offer | None:
-    """What the offer is about where the input is exactly one this module composes, or None."""
     listed = _items(tool_input.get("questions"))
     one = _block(listed[0]) if len(listed) == 1 else {}
     found = _ITS_TEXT.fullmatch(_text(one.get("question")))
@@ -155,13 +128,7 @@ def read_offer(tool_input: Mapping[str, object]) -> Offer | None:
 
 def compose(resolved: reader.Config, change: str, head: str, item: str, root: str, body: str,
             facts: str, run: object = None, *, host: HostRun | None = None) -> dict[str, object]:
-    """The offer for `change` at `head`, or `OfferError` naming why it is not put.
-
-    ⛔ Put only where the merge ask is (`qa.asked`): evidence read at another head, a head the host
-    does not report, a try-it run not on the change and another person check unanswered each
-    withdraw it, by the reading the merge guard makes.
-    """
-    import config as reader  # noqa: PLC0415 -- see the note at the imports
+    import config as reader  # noqa: PLC0415
     import load  # noqa: PLC0415
     import named_work  # noqa: PLC0415
     import qa  # noqa: PLC0415
@@ -200,19 +167,13 @@ def compose(resolved: reader.Config, change: str, head: str, item: str, root: st
     return its_question(change, head, shown)
 
 
-# --- the answer ---------------------------------------------------------------
-
-
 @dataclass(frozen=True)
 class Put:
-    """The last thing the person was asked about a change, and what came back."""
-
     offer: Offer | None
     kind: str
 
 
 def _address(change: str) -> str:
-    """The pattern of the change's full address on the host, its own repository and number."""
     slug, _, number = change.rpartition("#")
     return rf"(?i:https?://[^\s/]+/{re.escape(slug)}/pull/{number}(?!\d))"
 
@@ -223,8 +184,7 @@ def _named_by(change: str) -> re.Pattern[str]:
 
 
 def last_put(records: Iterable[Mapping[str, object]], change: str) -> Put | None:
-    """The last question on `change` that reached the person, an offer or any other, or None."""
-    import found_work  # noqa: PLC0415 -- see the note at the imports
+    import found_work  # noqa: PLC0415
 
     named = _named_by(change)
 
@@ -244,8 +204,7 @@ def last_put(records: Iterable[Mapping[str, object]], change: str) -> Put | None
 
 
 def offer_answer(records: Iterable[Mapping[str, object]], change: str, head: str) -> str | None:
-    """The kind of the last answer to an offer for `change` at `head`, or None where none is."""
-    import found_work  # noqa: PLC0415 -- see the note at the imports
+    import found_work  # noqa: PLC0415
 
     kinds = [kind for offer, kind, _, _ in found_work.results(records, read_offer, PICKS)
              if offer.change == change.lower() and offer.head == head]
@@ -253,11 +212,7 @@ def offer_answer(records: Iterable[Mapping[str, object]], change: str, head: str
 
 
 def waiver_unproved(transcript: str, change: str, head: str) -> str:
-    """Why this session's transcript does not show the person waiving the check; empty where it does.
-
-    ⛔ An unreadable transcript is no pick, so it refuses the waiver and nothing else.
-    """
-    import found_work  # noqa: PLC0415 -- see the note at the imports
+    import found_work  # noqa: PLC0415
 
     records = found_work.read_transcript(Path(transcript)) if transcript else None
     if records is None:
@@ -269,11 +224,6 @@ def waiver_unproved(transcript: str, change: str, head: str) -> str:
 
 
 def approval_contradicted(records: Iterable[Mapping[str, object]] | None, change: str) -> str:
-    """Why an `approved` for the check, written by hand, is refused; empty where it is not.
-
-    ⛔ Only where the last question put on the change was the offer and its answer was no pick of the
-    checked option. ⚠️ A transcript that cannot be read refuses nothing, as before the offer.
-    """
     last = last_put(records, change) if records is not None else None
     if last is None or last.offer is None or last.kind == CHECKED:
         return ""
@@ -283,8 +233,7 @@ def approval_contradicted(records: Iterable[Mapping[str, object]] | None, change
 
 
 def session_records(session: str = "") -> list[dict[str, object]] | None:
-    """This session's transcript records, or None where the session or its transcript is unread."""
-    import found_work  # noqa: PLC0415 -- see the note at the imports
+    import found_work  # noqa: PLC0415
     import holder  # noqa: PLC0415
 
     who = session or holder.identity()
@@ -297,8 +246,7 @@ AGAIN = (f"Nothing was recorded, and neither the check nor the merge is approved
 
 def record(change: str, head: str, by: str, records: Iterable[Mapping[str, object]] | None,
            at: str, *, host: HostRun | None = None) -> tuple[str, int]:
-    """Write the last answer to the offer for `change` at `head` as two records in one comment."""
-    import enforce  # noqa: PLC0415 -- see the note at the imports
+    import enforce  # noqa: PLC0415
     import found_work  # noqa: PLC0415
 
     if records is None:
@@ -325,23 +273,16 @@ def record(change: str, head: str, by: str, records: Iterable[Mapping[str, objec
         return f"{why} {AGAIN}", 3
     checked, merged, given, who, note = written
     said, code = enforce.write_offer(change, checked, merged, given, who, at, head, note, run=host)
-    # ⚠️ 3 is this command's *put the offer again*, and an unknown write is not that.
     return said, 1 if code == enforce.WRITE_UNKNOWN else code
 
 
-# --- the question hook's reading ----------------------------------------------
-
-# ⛔ Closed constants and one act, never a reading of how a question is worded: what tells a question
-# about the check is one of its two closing questions, or its name in the header or in the line that
-# asks. A line reporting the check as answered names it and asks nothing, so a plain merge ask passes.
-# What offers the merge is the act in a label, in the line that asks, or opening a description.
 _MERGE_ACT = re.compile(r"(?i)\bmerges?\b")
 _NOT_MERGING = re.compile(r"(?i)\b(?:not|don'?t|don’t|never|no|before)\s+(?:\w+\s+){0,2}?merges?\b")
 _OPENS_MERGING = re.compile(r"(?i)\s*(?:approves and )?merges?\b")
 
 
 def _puts_the_check(question: Mapping[str, object]) -> bool:
-    import try_it  # noqa: PLC0415 -- see the note at the imports
+    import try_it  # noqa: PLC0415
 
     text = _text(question.get("question"))
     if try_it.RUN_ASK in text or try_it.UNSTARTED_ASK in text:
@@ -360,7 +301,6 @@ def _merges(said: str) -> bool:
 
 
 def question_refusal(tool_input: Mapping[str, object]) -> str | None:
-    """Why a question is refused for offering the merge beside the check, or None where it goes on."""
     if read_offer(tool_input) is not None:
         return None
     listed = [_block(one) for one in _items(tool_input.get("questions"))]
@@ -380,9 +320,6 @@ def question_refusal(tool_input: Mapping[str, object]) -> str | None:
             "tells a check that was made from one that was not, so one answer would stand for both. "
             "Put the offer `merge_offer.py compose` prints, or the check on its own "
             f"({CITATION}).")
-
-
-# --- the command line ---------------------------------------------------------
 
 
 class _Arguments(argparse.Namespace):
@@ -407,7 +344,7 @@ def _file(path: str) -> str:
 
 
 def _composed(args: _Arguments) -> dict[str, object]:
-    import config as reader  # noqa: PLC0415 -- see the note at the imports
+    import config as reader  # noqa: PLC0415
     import critic  # noqa: PLC0415
     import ledger  # noqa: PLC0415
     import qa  # noqa: PLC0415
@@ -429,7 +366,8 @@ def _composed(args: _Arguments) -> dict[str, object]:
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
@@ -470,8 +408,6 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-# --- the suite ----------------------------------------------------------------
-
 _CHANGE = "an-owner/a-repository#7"
 _ADDRESS = "https://a-host/an-owner/a-repository/pull/7"
 _FACTS = (f'Merge PR {_ADDRESS} "A change", for #5 "An item".\n\nRuns:\n- all concluded green')
@@ -480,8 +416,7 @@ _LATER_HEAD = "b" * 40
 
 
 def picked(put: Mapping[str, object], value: str, **more: object) -> list[dict[str, object]]:
-    """A transcript's records of `put` asked and answered with `value`, for a suite."""
-    import found_work  # noqa: PLC0415 -- the harness's record shapes are its suite's
+    import found_work  # noqa: PLC0415
 
     decision, source = _text(more.pop("decision", "accept")), _text(more.pop("source",
                                                                              "user_temporary"))
@@ -490,14 +425,12 @@ def picked(put: Mapping[str, object], value: str, **more: object) -> list[dict[s
 
 
 def reworded(put: Mapping[str, object], said: str, instead: str) -> dict[str, object]:
-    """`put` with one wording exchanged throughout, for a suite."""
     loaded: object = json.loads(json.dumps(put).replace(said, instead))
     return _block(loaded)
 
 
 def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
-    """Each answer an offer can come back with, through the recorder, on a stand-in host."""
-    import enforce  # noqa: PLC0415 -- see the note at the imports
+    import enforce  # noqa: PLC0415
 
     offer = its_question(_CHANGE, _HEAD, _FACTS)
 
@@ -563,8 +496,7 @@ def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
-    """The waiver's proof, the approval the last offer contradicts, and the question hook's reading."""
-    import found_work  # noqa: PLC0415 -- see the note at the imports
+    import found_work  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
     offer = its_question(_CHANGE, _HEAD, _FACTS)
@@ -657,18 +589,17 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
-    """`compose` over a scratch project whose done list carries the check, on a stand-in host."""
-    import config as reader  # noqa: PLC0415 -- see the note at the imports
+    import config as reader  # noqa: PLC0415
     import enforce  # noqa: PLC0415
     import ledger  # noqa: PLC0415
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
-    from unittest import mock  # noqa: PLC0415 -- the suite's stand-in target
+    from unittest import mock  # noqa: PLC0415
 
     with tempfile.TemporaryDirectory() as made:
         where = os.path.realpath(made)
-        repo = ledger._scratch_repository(where)  # noqa: SLF001 -- the ledger suite's own scratch
+        repo = ledger._scratch_repository(where)  # noqa: SLF001
         project = ledger._scratch_project(where, repo, os.path.join(where, "store"))  # noqa: SLF001
         stated = Path(project) / ".claude" / "mjolnir.yaml"
         text = stated.read_text(encoding="utf-8")
@@ -726,7 +657,6 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             check(f"{label}: no offer is composed, saying why",
                   attempt[0] is None and fragment in attempt[1], f"{attempt}")
 
-        # ⚠️ The target and its run are stand-ins: which record holds is `try_it.py`'s suite's.
         ran: dict[str, object] = {"head": head}
         named: dict[str, object] = {"configured": True}
         held: dict[str, object] = {"facts": "1. health: a command -- expected 200; observed: 200"}
