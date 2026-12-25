@@ -71,8 +71,8 @@ key, not a value the starting role chooses for one run.
 | stage | carried by | runs where |
 |---|---|---|
 | research | the implementing leg | [§ 47](50-s47-an-items-research-and-the-read-only.md#47-an-items-research-and-the-read-only-workers-it-may-be-handed-to)'s setting runs workers, which are dispatched for the leg |
-| contract | the implementing leg | `contract.scope` reads other than `none`, and the item keeps no ledger yet: the leg opens it from the item's acceptance condition, the contract critic dispatched for it first |
-| tests | the implementing leg | the item keeps a criteria ledger, so the test writer and the test critic are dispatched for the leg ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
+| contract | the implementing leg | `contract.scope` reads other than `none`, and the item keeps no ledger yet: the contract critic is dispatched over the item's acceptance condition before the design stage, and the leg opens the ledger from the test plan that stage keeps ([§ 47](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)) |
+| tests | the implementing leg | the scenarios the test plan names, written and recorded before the implementation; and, where the item keeps a criteria ledger, the test writer and the test critic dispatched for the leg ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#the-test-a-criterion-is-read-by-and-the-context-that-writes-it)) |
 | attempts | the session holding the claim, with one implementing leg per attempt | `orchestration.attempts` is two or more and the item keeps a criteria ledger, by [Several attempts](#several-attempts-and-what-grades-them) below |
 | implementation | the implementing leg | always: an absent implementing role does not skip its leg. Where attempts run, the first pass's implementation is theirs |
 | gate | the first finishing pass | the project maps the finishing role: the change opened or pushed to, and the host's runs at its head read |

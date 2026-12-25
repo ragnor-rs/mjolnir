@@ -9,6 +9,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   that no exit was available and the tree is therefore reported rather than released; and what the
   tree's stack left on the machine, each thing removed or kept with its reason, by
   [`teardown.md`](teardown.md), where it stood one up;
+- after a landing of a change, what `prune.py host-merged forward` said of the shared checkout:
+  fast-forwarded, already there, left untouched and for which case, or a reading that failed;
 - after a landing, the artifact: where it was written, the boundary it names, that `save.py check`
   held, and under `committed: true` that it was left uncommitted — or that no store is carried and
   nothing was written;
@@ -18,6 +20,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
 - **every check the project's done list carries**, by name, with its verdict, who answered it and
   — for one carrying a command — the command and the tree it ran in; every check that could not be
   answered said as unanswered, and an empty list said as empty rather than passed over;
+- where the project states performance targets, each one's reading as `performance.py read` printed it,
+  those the change did not concern included, and any cost the person refused;
 - which of step 8's pre-merge establishments held, and what each found — the dependents, the base,
   the tree, whether the tracker answered, and what the merge closes against what was meant;
 - **how the merge ask was answered**, where that answer was recorded, and what the reviewing role's

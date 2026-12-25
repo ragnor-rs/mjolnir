@@ -8,12 +8,13 @@ argument behind it. Neither is restated here.
 parts of § 47 a carrier can hold: whether a project's setting runs workers for
 this item and how many, that a worker's shell runs only the read-only commands
 listed here, that each shipped worker definition names only the tools listed
-here, that the plan is written before the research and the research before the
-implementation plan on every item, workers or none, that the implementation plan
-is refused before the practice note where § 59's step runs, and that the
-research is refused where the tree changed while the workers ran. What a worker
-found, and whether the plan answers the item, are the dispatching role's
-reading.
+here, that the plan is written before the research, the research before the
+implementation plan and that before the test plan on every item, workers or
+none, that the implementation plan is refused before the practice note where
+§ 59's step runs, that the research is refused where the tree changed while the
+workers ran, and that the test plan answers every criterion of the kept
+condition (`test_plan.py`). What a worker found, and whether the plans answer
+the item, are the dispatching role's reading.
 
 Usage:
     research.py [--skills-root S] decide --point P [--estimate V] [--web] [--deeper]
@@ -24,7 +25,14 @@ Usage:
     research.py [--skills-root S] path --item N [--root R]
                                                    where the item's research documents are kept
     research.py [--skills-root S] write --item N --kind K --file F [--root R]
-                                                   keep one document: plan, research, implementation
+                                                   keep one document: plan, research,
+                                                   implementation, tests
+    research.py [--skills-root S] condition --item N --condition acceptance|outcome
+                                            --criterion TEXT... [--contract F] [--root R]
+                                                   keep the criteria the test plan is held to
+    research.py [--skills-root S] scenarios --item N [--root R]
+                                                   record the planned scenarios by content, before
+                                                   the implementation's first edit
     research.py [--skills-root S] draft --item N --name F --text T [--root R]
                                                    keep a planner's draft in the store
     research.py [--skills-root S] read --item N [--root R]
@@ -40,14 +48,32 @@ Usage:
                                                    keep the option the person chose after a round
     research.py [--skills-root S] rejected (--item N | --role K --session ID) [--root R]
                                                    the rejected-set record, read back
+    research.py [--skills-root S] correction --item N --file F [--root R]
+                                                   keep what the research found wrong in the
+                                                   item's own text
+    research.py [--skills-root S] corrections --item N [--root R]
+                                                   every correction kept, and whose move each is
+    research.py [--skills-root S] answer-correction --item N --id C --as A --given WORDS --by WHO
+                                         [--text T] [--root R]
+                                                   keep the person's answer about one
+    research.py [--skills-root S] write-corrections --item N [--outcome H] [--acceptance H]
+                                         [--read DIGEST] [--root R]
+                                                   write onto the item every one that may be;
+                                                   the headings are the item's own, needed
+                                                   where the project maps none
     research.py --self-test                        plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `decide`: workers run; for
-`agent`: every tool list holds; for `read`: all three documents are kept and
-the tree's head descends from the plan's), 1 a request was refused, a tool list
-was refused, or `read` found a document missing or stale, 2 the configuration, the tree or a document
-could not be read, 3 `decide`: no worker runs, and the research is done in the
-role's own window, its three documents kept all the same.
+`agent`: every tool list holds; for `read`: the condition and all four documents
+are kept, the test plan states the condition's criteria, and the tree's head
+descends from the plan's), 1 a request was refused, a tool list was refused, or
+`read` found a document missing, stale or apart from the condition, 2 the
+configuration, the tree or a document could not be read, 3 `decide`: no worker
+runs, and the research is done in the role's own window, its documents kept all
+the same; `write-corrections`: the item's text changed since it was read, so
+nothing was written and the text is printed to be read. `write-corrections`
+exits 1 while a correction is still open, and on the run that closed one because
+the item no longer carries its old text.
 """
 
 from __future__ import annotations
@@ -90,7 +116,7 @@ HOOKS = os.path.join(HERE, "..", "hooks", "hooks.json")
 # The agent type the harness reports for a worker's tool call, measured live in
 # a hook payload (docs/configuration-surface.md records the measurement).
 WORKER = "mjolnir:researcher"
-# The design stage's planner, which writes the item's three documents into the store and
+# The design stage's planner, which writes the item's four documents into the store and
 # nothing else. Its type is read the same way: the `agent_type` the harness documents for a call
 # made inside a subagent.
 PLANNER = "mjolnir:planner"
@@ -145,11 +171,13 @@ STEP_CHECK = re.compile(r"\bCheck:\s*\S")
 DRAFTS = "drafts"
 DRAFT_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 MAX_CODE = 3
-KINDS = ("plan", "research", "implementation")
+KINDS = ("plan", "research", "implementation", "tests")
 # What a new plan removes: the documents of the pass it replaces. ⛔ The rejected-set record is
 # never one of them, since the round it steers is the one that keeps a new plan.
-PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation")
+PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation", "tests")
 REJECTED = "rejected"
+CORRECTIONS = "corrections"
+KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS)
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SUBDIR = "research"
 WORKER_ID = re.compile(r"^w[1-9][0-9]*$")
@@ -180,7 +208,7 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
     "ledger.py": ("read", "path", "form"),
     "critic.py": ("form",),
     "approach.py": ("decide", "form", "read"),
-    "research.py": ("decide", "form", "path", "read"),
+    "research.py": ("decide", "form", "path", "read", "corrections"),
 }
 
 # The planner's scripts: every read a worker may run, and the commands whose writes land in
@@ -192,7 +220,8 @@ SCRIPTS: dict[str, tuple[str, ...] | None] = {
 PLANNER_SCRIPTS: dict[str, tuple[str, ...] | None] = {
     **SCRIPTS,
     "boundary.py": ("read", "env", "write"),
-    "research.py": ("decide", "form", "path", "read", "write", "draft"),
+    "research.py": ("decide", "form", "path", "read", "write", "draft", "corrections",
+                    "correction"),
     "practices.py": ("decide", "form", "check", "read", "keep", "questions", "list", "show"),
 }
 
@@ -904,7 +933,9 @@ def item_dir(store: str, root: str, item: str) -> str:
 
 
 FILES = {"plan": "plan.json", "research": "research.md", "implementation": "implementation.md",
-         "binding": "binding.json", REJECTED: "rejected.json"}
+         "binding": "binding.json", REJECTED: "rejected.json", "tests": "tests.json",
+         "condition": "condition.json", "scenarios": "scenarios.json",
+         CORRECTIONS: "corrections.json"}
 
 
 def _read_text(path: str) -> str:
@@ -928,26 +959,17 @@ def _plan_at(directory: str, item: str, root: str | None = None) -> dict[str, ob
     return validate_plan(loaded, item, root)
 
 
-def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) -> list[str]:
-    """Each worker id with no kept hand-back since the plan, or whose kept report changed since.
-
-    ⛔ A worker's findings are kept by the hand-back hook (§ 45), so research a role assembles
-    is held to them: only reports kept after the plan, from the tree the plan names, count, since
-    worker ids repeat across items and trees do not.
-    """
+def _reports_since(directory: str, root: str,
+                   handbacks: str | None) -> list[tuple[str, dict[str, object]]]:
     import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
 
     if handbacks is None:
-        try:
-            store, repository = handback.store_of(root)
-        except Exception as error:  # noqa: BLE001 -- an unresolved store keeps nothing
-            return [f"the store the hand-back hook keeps reports in could not be resolved "
-                    f"({error})"]
+        store, repository = handback.store_of(root)
         handbacks = os.path.join(store, handback.SUBDIR, repository)
     since = os.path.getmtime(os.path.join(directory, FILES["plan"]))
     plan_kept: object = json.loads(_read_text(os.path.join(directory, FILES["plan"])))
     tree = _block(plan_kept).get("tree")
-    found: dict[str, str | None] = {}
+    found: list[tuple[str, dict[str, object]]] = []
     with contextlib.suppress(OSError):
         for name in sorted(os.listdir(handbacks)):
             path = os.path.join(handbacks, name)
@@ -958,13 +980,58 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
                 loaded: object = json.loads(_read_text(path))
             except (Unreadable, ValueError):
                 continue
-            worker = _block(loaded).get("worker")
-            if not isinstance(tree, str) or handback.record_of(path).get("tree") != tree:
-                continue
-            if isinstance(worker, str) and worker in ids \
-                    and (worker not in found or found[worker] is not None):
-                found[worker] = handback.verify(path) if handback.has_record(path) \
-                    else f"{path} carries no record of its hand-back"
+            if isinstance(tree, str) and handback.record_of(path).get("tree") == tree:
+                found.append((path, _block(loaded)))
+    return found
+
+
+def _standing_corrections(directory: str, root: str, handbacks: str | None) -> list[str]:
+    import corrections
+
+    try:
+        record = corrections.load(os.path.join(directory, FILES[CORRECTIONS]))
+    except corrections.CorrectionError as error:
+        raise Unreadable(str(error)) from error
+    held = corrections.standing(record)
+    if not os.path.exists(os.path.join(directory, FILES["plan"])):
+        return held
+    known = corrections.quotes_of(record)
+    try:
+        reports = _reports_since(directory, root, handbacks)
+    except Exception:
+        return held
+    for path, report in reports:
+        for one in _items(report.get("corrections")):
+            old = _block(one).get("old")
+            if old not in known:
+                held.append(f"reported in {path} and not kept: {str(old)[:80]!r} (recorded with "
+                            "another quote, it carries this one as `reported`)")
+    return held
+
+
+def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) -> list[str]:
+    """Each worker id with no kept hand-back since the plan, or whose kept report changed since.
+
+    ⛔ A worker's findings are kept by the hand-back hook (§ 45), so research a role assembles
+    is held to them: only reports kept after the plan, from the tree the plan names, count, since
+    worker ids repeat across items and trees do not.
+    """
+    import handback  # noqa: PLC0415 -- the hook that keeps a worker's findings
+
+    try:
+        reports = _reports_since(directory, root, handbacks)
+    except (Unreadable, ValueError, OSError):
+        raise
+    except Exception as error:  # noqa: BLE001 -- an unresolved store keeps nothing
+        return [f"the store the hand-back hook keeps reports in could not be resolved "
+                f"({error})"]
+    found: dict[str, str | None] = {}
+    for path, report in reports:
+        worker = report.get("worker")
+        if isinstance(worker, str) and worker in ids \
+                and (worker not in found or found[worker] is not None):
+            found[worker] = handback.verify(path) if handback.has_record(path) \
+                else f"{path} carries no record of its hand-back"
     return [f"{ident}: {found[ident]}" if found.get(ident) else f"{ident}: no kept hand-back"
             for ident in ids if ident not in found or found[ident] is not None]
 
@@ -972,7 +1039,8 @@ def _unkept(ids: list[str], directory: str, root: str, handbacks: str | None) ->
 def write(directory: str, root: str, item: str, kind: str, text: str,
           note: str | None = None, person: bool | None = False,
           handbacks: str | None = None,
-          removes: tuple[str, ...] = PASS_DOCUMENTS) -> dict[str, object]:
+          removes: tuple[str, ...] = PASS_DOCUMENTS,
+          suite: reader.Block | None = None) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
@@ -982,15 +1050,19 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
     `person` is § 7's route for the item: True where it is the person's to write by hand, and
     None where the route went unread. ⛔ The plan is the implementing leg's first write, so a plan
     for the person's item is refused here -- the one place the leg cannot be entered past -- and
-    so is one whose route went unread.
+    so is one whose route went unread. A test plan is refused on the same two grounds, since no
+    design stage runs for such an item.
+
+    `suite` is what `test_plan.suite_of` answers, which a test plan is held to.
     """
     if kind not in KINDS:
         raise ResearchError(f"`{kind}` is none of {', '.join(KINDS)} ({CITATION}).")
-    if kind == "plan" and person is not False:
+    if kind in ("plan", "tests") and person is not False:
+        owed = "plan" if kind == "plan" else "test plan"
         raise ResearchError(
             f"item {item} is routed to the person, who writes it by hand, so the implementing "
-            "leg is not entered and no plan is kept (§ 7)." if person else
-            f"whether item {item} is routed to the person went unread, so no plan is kept until "
+            f"leg is not entered and no {owed} is kept (§ 7)." if person else
+            f"whether item {item} is routed to the person went unread, so no {owed} is kept until "
             "it is read (§ 7)."
         )
     if not text.strip():
@@ -1002,10 +1074,11 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the plan is not JSON ({error}) ({CITATION}).") from error
         validate_plan(loaded, item, root, scripts_dir=HERE)
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
-        if REJECTED in removes:
-            raise ResearchError(f"keeping a new plan would remove the rejected-set record, which "
-                                f"the round keeping that plan is steered by ({CITATION} → A "
-                                f"deeper round).")
+        cleared = [name for name in KEPT_ACROSS if name in removes]
+        if cleared:
+            raise ResearchError(f"keeping a new plan would remove the rejected-set record or the "
+                                f"record of corrections ({', '.join(cleared)}), which the round "
+                                f"keeping that plan is steered by ({CITATION}).")
         for name in removes:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(os.path.join(directory, FILES[name]))
@@ -1049,6 +1122,13 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
             raise ResearchError(f"the implementation plan {'; '.join(reasons)}: each step names "
                                 f"the files it writes and the check that shows it done, so an "
                                 f"executor at another level follows it ({CITATION}).")
+    if kind in ("implementation", "tests"):
+        waiting = _standing_corrections(directory, root, handbacks)
+        if waiting:
+            raise ResearchError(f"the item's own text was found wrong and is neither corrected nor "
+                                f"left as it is by the person, so the plan would be written against "
+                                f"text known to be wrong: {'; '.join(waiting)} (schema § 47 → A "
+                                "correction to the item's own text).")
     if kind == "implementation" and note is not None:
         if not os.path.isfile(note):
             raise ResearchError(f"no practice note is kept for item {item}: the practices are "
@@ -1064,9 +1144,130 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
                                 f"{'; '.join(waiting)}. Return each as a question with both "
                                 f"texts, and keep the note again with the `answer` "
                                 f"({CITATION}; schema.md § 59).")
+    if kind == "tests":
+        _hold_tests(directory, item, text, suite)
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
     return {"item": item, "kept": kind, "path": path}
+
+
+def _hold_tests(directory: str, item: str, text: str, suite: reader.Block | None) -> None:
+    import config as reader
+    import test_plan
+
+    if not os.path.exists(os.path.join(directory, FILES["implementation"])):
+        raise ResearchError(f"no implementation plan is kept for item {item}: the test plan is "
+                            f"written last in the design stage ({CITATION}).")
+    condition = _document(directory, "condition")
+    if condition is None:
+        raise ResearchError(f"no condition is kept for item {item}: `research.py condition` keeps "
+                            f"the criteria first, so one the test plan leaves out can be named "
+                            f"({CITATION}).")
+    if suite is None:
+        raise ResearchError(f"whether the project has an end-to-end suite was not read "
+                            f"({CITATION}).")
+    try:
+        loaded: object = json.loads(text)
+    except ValueError as error:
+        raise ResearchError(f"the test plan is not JSON ({error}) ({CITATION}).") from error
+    try:
+        test_plan.validate(reader.as_value(loaded), test_plan.validate_condition(condition, item),
+                           suite)
+    except test_plan.PlanError as error:
+        raise ResearchError(str(error)) from error
+
+
+def _document(directory: str, name: str) -> reader.Block | None:
+    import config as reader
+
+    path = os.path.join(directory, FILES[name])
+    if not os.path.exists(path):
+        return None
+    try:
+        loaded: object = json.loads(_read_text(path))
+    except ValueError as error:
+        raise Unreadable(f"{path} is not JSON: {error}") from error
+    value = reader.as_value(loaded)
+    if not isinstance(value, dict):
+        raise Unreadable(f"{path} holds no JSON object")
+    return value
+
+
+def keep_condition(directory: str, root: str, item: str, condition: str, texts: list[str],
+                   scope: str, held: reader.Block | None,
+                   contract: str | None) -> dict[str, object]:
+    import test_plan
+
+    try:
+        document = test_plan.condition_of(item, condition, texts)
+    except test_plan.PlanError as error:
+        raise ResearchError(str(error)) from error
+    if held is not None:
+        apart = test_plan.differs(document, held)
+        if apart:
+            raise ResearchError(f"a ledger is kept for item {item} and states other criteria: "
+                                f"{'; '.join(apart)} ({CITATION}; schema.md § 44).")
+    elif scope != "none":
+        _hold_contract(root, contract)
+    _replace(os.path.join(directory, FILES["condition"]),
+             json.dumps(document, indent=2, ensure_ascii=False))
+    return {"item": item, "kept": "condition", "criteria": document["criteria"],
+            "path": os.path.join(directory, FILES["condition"])}
+
+
+def _hold_contract(root: str, contract: str | None) -> None:
+    import config as reader
+    import critic
+    import ledger
+
+    if contract is None:
+        raise ResearchError(f"the project keeps a ledger, so the contract critic reads the "
+                            f"criteria before they are kept: hand its findings over with "
+                            f"`--contract` ({CITATION}; schema.md § 45).")
+    try:
+        findings = critic.load(contract)
+        if findings.get("use") != "contract":
+            raise ResearchError(f"{contract} is the critic's `{findings.get('use')}` use, not its "
+                                f"`contract` use ({CITATION}; schema.md § 45).")
+        tallied = critic.tally(findings, root)
+    except (critic.Unreadable, ledger.Unreadable) as error:
+        raise Unreadable(str(error)) from error
+    counted, stale = reader.as_blocks(tallied.get("counted")), reader.as_blocks(
+        tallied.get("stale"))
+    if counted:
+        raise ResearchError(f"the contract critic showed criteria that cannot be read, which is "
+                            f"the person's to settle: "
+                            f"{'; '.join(reader.as_text(one.get('claim')) for one in counted)} "
+                            f"({CITATION}; schema.md § 45).")
+    unrun = [reader.as_text(one.get("id")) for one in reader.as_blocks(tallied.get("unreproduced"))
+             if one.get("why") == "probe not run"]
+    if unrun:
+        raise ResearchError(f"the contract critic's probes for {', '.join(unrun)} were never run, "
+                            f"so whether they count is unread: run `critic.py reproduce` first "
+                            f"({CITATION}; schema.md § 45).")
+    if stale:
+        raise ResearchError(f"the contract critic's probes ran at another state of the tree, so "
+                            f"none of them counts yet: reproduce them again ({CITATION}; "
+                            f"schema.md § 45).")
+
+
+def record_scenarios(directory: str, root: str, item: str, branch: str,
+                     suite: reader.Block) -> dict[str, object]:
+    import test_plan
+
+    plan = _document(directory, "tests")
+    if plan is None:
+        raise ResearchError(f"no test plan is kept for item {item}, so no scenario is planned "
+                            f"({CITATION}).")
+    try:
+        record = test_plan.record_of(root, item, branch, plan, suite)
+    except test_plan.PlanError as error:
+        raise ResearchError(str(error)) from error
+    except test_plan.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    path = os.path.join(directory, FILES["scenarios"])
+    _replace(path, json.dumps(record, indent=2, ensure_ascii=False))
+    return {"item": item, "kept": "scenarios", "files": record["files"], "path": path}
 
 
 def _unanswered(note: str) -> list[str]:
@@ -1112,7 +1313,8 @@ def draft(directory: str, name: str, text: str) -> dict[str, object]:
     return {"draft": name, "path": path}
 
 
-def read(directory: str, root: str, item: str) -> dict[str, object]:
+def read(directory: str, root: str, item: str,
+         handbacks: str | None = None) -> dict[str, object]:
     """Which documents are kept for the item, and whether the tree still descends from theirs.
 
     The tree moving forward from the commit the plan was kept at is the work itself, so it
@@ -1120,7 +1322,13 @@ def read(directory: str, root: str, item: str) -> dict[str, object]:
     window start from them. ⛔ A head that does not descend from that commit — the branch cut
     again, rewritten or reset — is `stale`, and the documents do not hold: they outlive the
     tree, so a later pass would otherwise start from research about a tree that is not there.
+
+    `missing` names what is not kept, `disagrees` each criterion the test plan and the kept
+    condition do not state alike, and `scenarios` where the planned scenarios stand against their
+    record. The scenarios never decide whether the documents hold.
     """
+    import test_plan
+
     kept = {kind: os.path.exists(os.path.join(directory, FILES[kind])) for kind in KINDS}
     answer: dict[str, object] = {"item": item, "directory": directory}
     for kind in KINDS:
@@ -1133,9 +1341,25 @@ def read(directory: str, root: str, item: str) -> dict[str, object]:
         then, now = _block(before), binding(root)
         moved = [part for part in ("head", "worktree") if then.get(part) != now.get(part)]
         stale = "head" in moved and not _descends(root, str(then.get("head")))
+    condition, tests = _document(directory, "condition"), _document(directory, "tests")
+    answer["condition"] = None if condition is None \
+        else os.path.join(directory, FILES["condition"])
+    missing = [name for name in ("plan", "research", "implementation") if not kept[name]]
+    missing.extend(name for name, held in (("condition", condition), ("tests", tests))
+                   if held is None)
+    disagrees = test_plan.differs(condition, tests) \
+        if condition is not None and tests is not None else []
+    try:
+        answer["scenarios"] = {"state": test_plan.NONE_PLANNED, "files": []} if tests is None \
+            else test_plan.scenario_state(root, tests, _document(directory, "scenarios"))
+    except test_plan.Unreadable as error:
+        raise Unreadable(str(error)) from error
     answer["moved"] = moved
     answer["stale"] = stale
-    answer["holds"] = all(kept.values()) and not stale
+    answer["missing"] = missing
+    answer["disagrees"] = disagrees
+    answer["corrections"] = _standing_corrections(directory, root, handbacks)
+    answer["holds"] = not missing and not disagrees and not stale and not answer["corrections"]
     return answer
 
 
@@ -1414,6 +1638,21 @@ def _arg(args: argparse.Namespace, name: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def _texts(args: argparse.Namespace, name: str) -> list[str]:
+    value: object = getattr(args, name, None)
+    return [one for one in _items(value) if isinstance(one, str)]
+
+
+def _ledger_of(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
+    import ledger
+
+    try:
+        path = ledger.path_for(resolved, root, item)
+        return ledger.load(path, item) if os.path.exists(path) else None
+    except ledger.Unreadable as error:
+        raise Unreadable(str(error)) from error
+
+
 def _print(answer: object) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
@@ -1437,11 +1676,21 @@ def build_parser() -> argparse.ArgumentParser:
         each = sub.add_parser(name, help=about)
         each.add_argument("--item", required=True)
         each.add_argument("--root", default=".")
-    keep = sub.add_parser("write", help="keep one document: plan, research, implementation")
+    keep = sub.add_parser("write", help="keep one document: plan, research, implementation, tests")
     keep.add_argument("--item", required=True)
     keep.add_argument("--kind", required=True, choices=KINDS)
     keep.add_argument("--file", required=True)
     keep.add_argument("--root", default=".")
+    criteria = sub.add_parser("condition", help="keep the criteria the test plan is held to")
+    criteria.add_argument("--item", required=True)
+    criteria.add_argument("--condition", required=True, choices=("acceptance", "outcome"))
+    criteria.add_argument("--criterion", action="append", required=True,
+                          help="a criterion as the item states it, once per criterion, in order")
+    criteria.add_argument("--contract", help="the contract critic's findings, where a ledger is due")
+    criteria.add_argument("--root", default=".")
+    recorded = sub.add_parser("scenarios", help="record the planned scenarios by content")
+    recorded.add_argument("--item", required=True)
+    recorded.add_argument("--root", default=".")
     for name, about in (("reject", "keep the options a design question's rejection turned down"),
                         ("outcome", "hold a deeper round's outcome to the rejected set"),
                         ("answer", "keep the option the person chose after a round"),
@@ -1456,12 +1705,65 @@ def build_parser() -> argparse.ArgumentParser:
             each.add_argument("--file", required=True)
         if name == "answer":
             each.add_argument("--option", required=True)
+    for name, about in (("correction", "keep what the research found wrong in the item's text"),
+                        ("corrections", "every correction kept, and whose move each is"),
+                        ("answer-correction", "keep the person's answer about one correction"),
+                        ("write-corrections", "write onto the item every one that may be")):
+        each = sub.add_parser(name, help=about)
+        each.add_argument("--item", required=True)
+        each.add_argument("--root", default=".")
+        if name == "correction":
+            each.add_argument("--file", required=True)
+        if name == "answer-correction":
+            each.add_argument("--id", required=True)
+            each.add_argument("--as", required=True, dest="chosen",
+                              help="proposed, own or declined")
+            each.add_argument("--given", required=True, help="the person's words")
+            each.add_argument("--by", required=True, help="who answered")
+            each.add_argument("--text", help="the person's own text, with `--as own`")
+        if name == "write-corrections":
+            each.add_argument("--read", dest="digest",
+                              help="the digest of a changed text, once it was read")
+            for part in ("outcome", "acceptance"):
+                each.add_argument(f"--{part}", help=f"the heading of the item's {part} section, as "
+                                  "you read it; left out where the item has none")
     drafted = sub.add_parser("draft", help="keep a planner's draft in the store, and say where")
     drafted.add_argument("--item", required=True)
     drafted.add_argument("--name", required=True)
     drafted.add_argument("--text", required=True)
     drafted.add_argument("--root", default=".")
     return parser
+
+
+def _corrections(chosen: str, args: argparse.Namespace, resolved: reader.Config, item: str,
+                 path: str) -> int:
+    import corrections
+    import port
+
+    try:
+        if chosen == "corrections":
+            _print(corrections.report(corrections.load(path)))
+            return 0
+        tracker = port.Port(resolved)
+        if chosen == "correction":
+            given: object = json.loads(_read_text(_arg(args, "file") or ""))
+            _print(corrections.add(path, resolved, item, corrections.body_of(tracker, item), given))
+            return 0
+        if chosen == "answer-correction":
+            as_what = _arg(args, "chosen") or ""
+            body = corrections.body_of(tracker, item) if as_what == corrections.OWN else None
+            _print(corrections.answer(path, body, _arg(args, "id") or "", as_what,
+                                      _arg(args, "given") or "", _arg(args, "by") or "",
+                                      _arg(args, "text")))
+            return 0
+        came = corrections.write(path, tracker, resolved, item, _arg(args, "digest"),
+                                 stated={name: _arg(args, name) for name in corrections.CONDITION})
+    except corrections.CorrectionError as error:
+        raise ResearchError(str(error)) from error
+    _print(came)
+    if came.get("moved") is True:
+        return 3
+    return 1 if any(came.get(name) for name in ("ask", "write", "gone")) else 0
 
 
 def main(argv: list[str]) -> int:
@@ -1474,7 +1776,13 @@ def main(argv: list[str]) -> int:
         return self_test()
     chosen = _arg(args, "operation")
     if chosen == "form":
-        _print(FORM)
+        import corrections
+        import test_plan
+
+        _print({**FORM, "correction": corrections.FORM,
+                "condition": "written by `research.py condition` and by nothing else: the "
+                             "item's criteria, numbered c1, c2, ...",
+                "tests": test_plan.FORM})
         return 0
     if chosen == "agent":
         reasons = check_definitions()
@@ -1536,8 +1844,29 @@ def main(argv: list[str]) -> int:
         if chosen == "path":
             _print({"item": item, "directory": directory})
             return 0
-        if chosen in ("draft", "write"):
+        if chosen in ("draft", "write", "condition", "scenarios", "correction",
+                      "answer-correction", "write-corrections"):
             _hold(root, item, chosen)
+        if chosen in ("correction", "corrections", "answer-correction", "write-corrections"):
+            return _corrections(chosen, args, resolved, item,
+                                os.path.join(directory, FILES[CORRECTIONS]))
+        import test_plan
+
+        if chosen == "condition":
+            _print(keep_condition(directory, root, item, _arg(args, "condition") or "",
+                                  _texts(args, "criterion"),
+                                  reader.as_text(resolved.get("contract.scope")) or "none",
+                                  _ledger_of(resolved, root, item), _arg(args, "contract")))
+            return 0
+        if chosen == "scenarios":
+            import check_e2e_register
+
+            try:
+                branch = check_e2e_register.integration(root)
+            except check_e2e_register.Unreadable as error:
+                raise Unreadable(str(error)) from error
+            _print(record_scenarios(directory, root, item, branch, test_plan.suite_of(resolved)))
+            return 0
         if chosen == "draft":
             _print(draft(directory, _arg(args, "name") or "", _arg(args, "text") or ""))
             return 0
@@ -1546,9 +1875,15 @@ def main(argv: list[str]) -> int:
 
             person = claim.route_of(item, skills_root=resolved.skills_root,
                                     timeout=claim.ROUTE_TIMEOUT_SECONDS).person
-            _print(write(directory, root, item, _arg(args, "kind") or "",
-                         _read_text(_arg(args, "file") or ""), _note(resolved, root, item),
-                         person=person))
+            kind = _arg(args, "kind") or ""
+            answer = write(directory, root, item, kind, _read_text(_arg(args, "file") or ""),
+                           _note(resolved, root, item), person=person,
+                           suite=test_plan.suite_of(resolved))
+            kept_ledger = _ledger_of(resolved, root, item) if kind == "tests" else None
+            kept_tests = _document(directory, "tests")
+            if kept_ledger is not None and kept_tests is not None:
+                answer["ledger"] = test_plan.ledger_disagreements(kept_tests, kept_ledger)
+            _print(answer)
             return 0
         held = read(directory, root, item)
         _print(held)
@@ -2108,7 +2443,12 @@ def self_test() -> int:
         check_that("the read is open before the implementation plan",
                    read(directory, root, "7").get("holds") is False)
         write(directory, root, "7", "implementation", ONE_STEP)
-        check_that("all three documents kept read as holding",
+        early = read(directory, root, "7")
+        check_that("⛔ the three documents without a test plan do not hold, what is missing named",
+                   early.get("holds") is False
+                   and early.get("missing") == ["condition", "tests"], str(early))
+        _with_tests(directory, root)
+        check_that("all four documents kept read as holding",
                    read(directory, root, "7").get("holds") is True)
         with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
             handle.write("the tree moved after the research\n")
@@ -2131,8 +2471,10 @@ def self_test() -> int:
                    str(unrelated))
         _git(root, "reset", "-q", "--hard", "HEAD~1")
         write(directory, root, "7", "plan", plan)
-        check_that("a new plan clears what an earlier pass assembled",
-                   read(directory, root, "7").get("research") is None)
+        cleared = read(directory, root, "7")
+        check_that("a new plan clears what an earlier pass assembled, and keeps the condition",
+                   cleared.get("research") is None and cleared.get("tests") is None
+                   and cleared.get("condition") is not None, str(cleared))
         with open(os.path.join(root, "new.txt"), "w", encoding="utf-8") as handle:
             handle.write("untracked\n")
         ok, detail = refused(lambda: write(directory, root, "7", "research", "w1 found"),
@@ -2180,11 +2522,13 @@ def self_test() -> int:
         with open(note, "w", encoding="utf-8") as handle:
             json.dump(answered_note, handle)
         write(directory, root, "7", "implementation", cites, note)
-        check_that("all three documents kept in the role's own window read as holding",
+        _with_tests(directory, root)
+        check_that("all four documents kept in the role's own window read as holding",
                    read(directory, root, "7").get("holds") is True)
         write(directory, root, "7", "plan", json.dumps(window))
         write(directory, root, "7", "research", "read a.txt")
         write(directory, root, "7", "implementation", ONE_STEP, None)
+        _with_tests(directory, root)
         check_that("where § 59's step does not run, no note is asked of the plan",
                    read(directory, root, "7").get("holds") is True)
 
@@ -2357,8 +2701,111 @@ def self_test() -> int:
         check_that("a session-scope option citing a worker's report is admitted",
                    kept_session.get("ends") == "options", str(kept_session))
 
+    from _test_plan_suite import cases
+
+    cases(check_that)
+    import corrections
+    import item_sections
+
+    with tempfile.TemporaryDirectory() as one, tempfile.TemporaryDirectory() as two, \
+            tempfile.TemporaryDirectory() as three:
+        corrections.suite(
+            check_that,
+            item_sections._a_project(one),
+            item_sections._a_project(two, carrier_none=True),
+            item_sections._a_project(three, addendum="Added {date}"))
+    with tempfile.TemporaryDirectory() as where:
+        root = _scratch_repository(where)
+        directory = os.path.join(where, "kept")
+        handbacks = os.path.join(where, "handbacks")
+        os.makedirs(handbacks)
+
+        def implementing() -> Callable[[], object]:
+            return lambda: write(directory, root, "7", "implementation", ONE_STEP,
+                                 handbacks=handbacks)
+
+        planned = {**_plan("7", []), "mode": "none", "tree": root}
+        write(directory, root, "7", "plan", json.dumps(planned))
+        write(directory, root, "7", "research", "what was read", handbacks=handbacks)
+        path = os.path.join(directory, FILES[CORRECTIONS])
+        document = {"item": "7", "condition": {"outcome": "Outcome",
+                                               "acceptance": "Acceptance check"},
+                    "corrections": [{"old": "`lib/old_test.py`", "new": "`lib/new_test.py`",
+                                     "where": "lib/new_test.py:1", "changes": "criterion"}]}
+        with tempfile.TemporaryDirectory() as project:
+            bare = item_sections._a_project(project, carrier_none=True)
+            corrections.add(path, bare, "7", corrections.SAMPLE, document)
+            check_that("⛔ the implementation plan is refused while a correction is open",
+                       *refused(implementing(), "the person has not answered"))
+            write(directory, root, "7", "plan", json.dumps(planned))
+            write(directory, root, "7", "research", "what was read", handbacks=handbacks)
+            check_that("a new plan leaves the record of corrections in place",
+                       len(corrections.open_entries(corrections.load(path))) == 1)
+            check_that("⛔ and a plan whose keeping would clear it is refused", *refused(
+                lambda: write(directory, root, "7", "plan", json.dumps(planned),
+                              removes=(*PASS_DOCUMENTS, CORRECTIONS)), "record of corrections"))
+            corrections.answer(path, None, "c1", corrections.DECLINED, "leave it", "a person")
+            implementing()()
+            _with_tests(directory, root)
+            held = read(directory, root, "7", handbacks)
+            check_that("one the person declined lets the plan through, and the documents hold",
+                       held["holds"] is True and held["corrections"] == [], str(held))
+            again = {**document, "corrections": [{
+                "old": "`lib/old.py`", "new": "`lib/new.py`", "where": "lib/new.py:1",
+                "changes": "fact"}]}
+            corrections.add(path, bare, "7", corrections.SAMPLE, again)
+            held = read(directory, root, "7", handbacks)
+            check_that("⛔ a correction found after the plan was kept stops the documents holding",
+                       held["holds"] is False and "not written yet" in str(held["corrections"]),
+                       str(held))
+            check_that("⛔ and a fact not written yet refuses the plan as well",
+                       *refused(implementing(), "not written yet"))
+            check_that("⛔ and the test plan with it",
+                       *refused(lambda: _with_tests(directory, root), "not written yet"))
+            corrections.write(path, corrections.FakeTracker(corrections.SAMPLE), bare, "7",
+                              stated={"outcome": "Outcome", "acceptance": "Acceptance check"})
+            implementing()()
+        import handback
+
+        handed: dict[str, object] = {"worker": "planner", "findings": [], "corrections": [
+            {"old": "a line nobody kept", "new": "x", "where": "y", "changes": "fact"}]}
+        reported_at = os.path.join(handbacks, "one.json")
+        _replace(reported_at, json.dumps(handed))
+        from_tree: dict[str, object] = {"tree": root}
+        _replace(reported_at[:-len(".json")] + handback.RECORD, json.dumps(from_tree))
+        check_that("⛔ a correction a planner reported and nobody kept refuses the plan",
+                   *refused(implementing(), "a line nobody kept"))
+        _replace(path, "not a record")
+        try:
+            read(directory, root, "7", handbacks)
+            unreadable = "it was read"
+        except Unreadable as error:
+            unreadable = str(error)
+        check_that("⛔ a record of corrections that cannot be read is named, never passed over",
+                   "could not be read" in unreadable, unreadable)
+
+    planner_may = f"python3 {os.path.join(HERE, 'research.py')} "
+    for operation, who, admitted_to in (
+            ("correction --item 7 --file x", PLANNER, True), ("corrections --item 7", PLANNER, True),
+            ("corrections --item 7", WORKER, True), ("correction --item 7 --file x", WORKER, False),
+            ("answer-correction --item 7 --id c1", PLANNER, False),
+            ("write-corrections --item 7", PLANNER, False)):
+        why = refusal(planner_may + operation, here, agent=who)
+        check_that(f"{'' if admitted_to else '⛔ '}`{operation.split()[0]}` is "
+                   f"{'admitted to' if admitted_to else 'refused to'} {who}",
+                   (why is None) is admitted_to, str(why))
+
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
+
+
+def _with_tests(directory: str, root: str) -> None:
+    keep_condition(directory, root, "7", "acceptance", ["a.txt is edited"], "none", None, None)
+    planned: dict[str, object] = {
+        "format": 1, "item": "7", "no_suite": "planted", "criteria": [
+            {"id": "c1", "text": "a.txt is edited", "units": [{"checks": "the edit is there"}]}]}
+    write(directory, root, "7", "tests", json.dumps(planned),
+          suite={"stated": False, "reason": "planted"})
 
 
 def _mode(mode: str) -> dict[str, object]:

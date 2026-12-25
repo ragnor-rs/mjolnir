@@ -45,10 +45,14 @@ A named test is held by the suites only where all of these hold:
 - in an `end_to_end` suite, where § 15's register is carried, a row of the register names the
   scenario or its case whole.
 
-⛔ **A test the suites do not hold is refused**, when it is tied and at every reading after. A tie
-is not trusted from when it was made: a case deleted or a row dropped since leaves a tie naming a
-test nothing runs. A criterion reworded in the ledger since it was tied is refused too, so it is
-tied again. A tie naming no test and no reason, and a reason written blank, are refused.
+⛔ **A test the suites do not hold is refused**, when it is tied and at every reading after. A tie is
+not trusted from when it was made: a case deleted or a row dropped since leaves a tie naming a test
+nothing runs. A criterion reworded in the ledger since it was tied is refused too, so it is tied
+again. A tie naming no test and no reason, and a reason written blank, are refused. So is a tie that
+disagrees with [the item's test
+plan](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit),
+where one is kept: a planned scenario or unit test tied to none, and an end-to-end test nobody
+planned.
 
 ⛔ **On a change § 15 judges, a criterion naming neither a scenario nor a reason is refused.** A
 change is judged where § 15's register is carried, some suite states `named`, and the change touches

@@ -103,14 +103,14 @@ is the answer and a stop: a role with no number invents none.
 ## 3, 4 and 5. The commit, the push and the pull request
 
 ⛔ Read [`references/local-checks.md`](references/local-checks.md) when this pass runs a command
-locally — a test-plan line, a `local` check of step 7 — before the reference below writes the plan,
-and step 1 did not read it or the window was compacted since.
-⛔ Read [`references/open-the-change.md`](references/open-the-change.md) when this pass commits,
-pushes or writes the change — the first pass, or a conflict step 6 resolves: the change is opened
-through `open_change.py` there, and never by a create typed here. It is read here where step 1 did
-not read it, or the window was compacted since. ⛔ Read
-[`references/person-route.md`](references/person-route.md) before acting on it where
-`claim.py route --item <the item>` exits 0 or 4 (unread): the commits are the person's.
+locally — a line of the change's own plan, a `local` check of step 7 — before the reference below
+writes the plan, and step 1 did not read it or the window was compacted since. ⛔ Read
+[`references/open-the-change.md`](references/open-the-change.md) when this pass commits, pushes or
+writes the change — the first pass, or a conflict step 6 resolves: the change is opened through
+`open_change.py` there, and never by a create typed here. It is read here where step 1 did not read
+it, or the window was compacted since. ⛔ Read
+[`references/person-route.md`](references/person-route.md) before acting on it where `claim.py route
+--item <the item>` exits 0 or 4 (unread): the commits are the person's.
 
 The references above whose conditions already hold are read in one request, and each is acted on
 where its own sentence places it
@@ -232,6 +232,8 @@ not a gap: completion is then the merge and step 6's verdict, said in the reply.
 check, and no earlier step of this pass read it or the window was compacted since.
 ⛔ Read [`references/type-check.md`](references/type-check.md) when it carries a `type_check` check
 and step 6 did not read it, or the window was compacted since.
+⛔ Read [`references/performance.md`](references/performance.md) when it carries a `performance` check,
+or the change touches the project's configuration file.
 ⛔ Read [`references/no-host-runs.md`](references/no-host-runs.md) when the host runs nothing
 (`checks: []`).
 ⛔ Read [`references/person-checks.md`](references/person-checks.md) when it carries a check a
@@ -290,8 +292,8 @@ when this pass reaches the merge, before the sixth below.
    ```
 
    It reads the change on the host too, and withdraws on every done check a person answers
-   before `merged` that has no passing answer at the head, and on a configured try-it target's run
-   missing there, by
+   before `merged` that has no passing answer at the head, on a `performance` check there that no
+   clear measuring comment answers, and on a configured try-it target's run missing there, by
    [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
    It withdraws as well where the newest run at the head of a gate reading the body has not
    concluded green, or started before the body's last edit — a body this pass edited after
@@ -436,6 +438,21 @@ What then removes it is the other carrier of the same rule, named here and not p
 a tree whose branch has landed is reaped on the event that opens a session as well as on the merge.
 That is not a licence to skip this step: the sweep exists for the landings this role never saw — a
 change merged in the host's web interface, or in another session.
+
+### The shared checkout after the merge
+
+Once the release was tried, whether or not it succeeded, the shared checkout is brought up to the
+merge, under every `merge.mode` and whoever merged, by
+[`§ The loop → The shared checkout after a merge`](../../config/schema/03-the-loop.md#the-shared-checkout-after-a-merge).
+`<skills-root>` is the shared checkout's own now, the tree being gone:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
+```
+
+The reply carries its line as it came back. ⛔ An exit of 1, 2 or 4 is the checkout's own outcome:
+the landing, the item's move and the release stand as they were read. A `--local` landing runs none
+of it.
 
 ### The batch this landing may close
 

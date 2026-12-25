@@ -53,6 +53,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The trackerless adapter, and a kind with no implementation
   - A write forbidden by policy rather than by capability
   - A duplicate is folded into the item, never a second item filed
+  - A body is replaced only where it is still the one that was read
   - An edge is a relation, and a body keeps the reasoning about it
   - A relation that blocks nothing
 - 4. Work-item facets
@@ -380,6 +381,8 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What a brief carries
   - The plan, then the research, then the implementation plan
   - The design stage, and its order
+  - The test plan, and the scenarios written before the first edit
+  - A correction to the item's own text
   - A deeper round, after every proposal is rejected
   - The implementing leg starts from the documents
   - What the research carrier holds, and what it never decides
@@ -499,3 +502,10 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Every ruling in those stores is classified, and the subject is the whole store
   - What each store owes, and why the two are mechanically different
   - The invocation changes, and the two surfaces move in opposite directions
+- 60. The performance a project holds a change to
+  [67-s60-the-performance-a-project-holds-a-change-to.md](schema/67-s60-the-performance-a-project-holds-a-change-to.md)
+  - The keys of a target, and what is refused when they are read
+  - How a target is measured, and what each reading does to the merge
+  - A change that loosens a target says so in the merge ask
+  - What setup and the adoption check say about it
+  - The performance carrier, and what it holds
