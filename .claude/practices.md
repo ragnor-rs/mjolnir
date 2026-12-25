@@ -108,6 +108,41 @@ on a repeat; requests serial; the runs port's settle and every gh transport
 
 Looked up at: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
 
+## Affected-test tools take the base as a flag, with a presettable environment variable
+
+Applies to: commands told a base revision and changed files; affected-test selection
+
+the affected-tests command of § 31 is told the change in its environment, since the command is the
+project's own text and its flags are not known
+
+Looked up at: https://nx.dev/docs/features/ci-features/affected
+
+## A test run that executed nothing is an outcome of its own, neither a pass nor a failure
+
+Applies to: readings and exit statuses of test runs; executed counts
+
+a local run keeps executed nothing, affects no test and count unread as separate readings (§ 31)
+
+Looked up at: https://docs.pytest.org/en/stable/reference/exit-codes.html
+
+## Test impact analysis runs every test for a change it cannot understand
+
+Applies to: affected-test selection; test impact analysis
+
+an affected-tests command that cannot tell what is affected runs everything it covers (§ 31)
+
+Looked up at:
+https://learn.microsoft.com/en-us/azure/devops/pipelines/test/test-impact-analysis?view=azure-devops
+
+## A fast subset of tests is runnable before a change is submitted, and the rest is the host's
+
+Applies to: which tests run locally before a pull request, and which on the host
+
+the tests a change affects run on the session's machine before the pull request, the full suite on
+the host (§ 31)
+
+Looked up at: https://abseil.io/resources/swe-book/html/ch23.html
+
 ## A remote write killed at its client timeout is reported unknown, and read back before a rewrite
 
 issue 694: enforce.py record and the prompt arm's merge record; a non-idempotent write is not

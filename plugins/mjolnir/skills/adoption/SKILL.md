@@ -71,6 +71,11 @@ Its `performance` line counts the figures the project holds a change to, or says
 by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
 It changes no verdict.
 
+The `local tests` lines say what each unit suite of a target can run on a session's own machine, by
+[`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
+They change no verdict. ⛔ The reply names each suite that has no way to run locally, with the key
+the line names.
+
 Each target's `session start` lines name the plugins and servers no stored transcript of it shows
 called, or read `unread` —
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).

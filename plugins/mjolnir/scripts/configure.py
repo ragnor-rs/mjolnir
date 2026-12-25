@@ -1571,6 +1571,22 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.named.command": ask(
         "Which command runs exactly the test ids handed to it, printing § 16's report?",
     ),
+    "test_tiers.tiers.affected.command": ask(
+        "Which command runs only the tests a change affects, for this suite (§ 31)? A session runs "
+        "it on its own machine before the change is opened. It is told the base in "
+        "`$MJOLNIR_BASE` and the changed files in the file `$MJOLNIR_CHANGED_FILES` names, and "
+        "prints § 16's report, or `affects no test`. Leave it out and a unit suite is run whole "
+        "there instead.",
+    ),
+    "test_tiers.tiers.affected.command_root": ask(
+        "Which package root does the affected-tests command run in? Leave it out where that is "
+        "the code root.",
+    ),
+    "test_tiers.full_suite_locally": ask(
+        "Does a session run a covered suite whole on its own machine before a change is opened "
+        "(§ 31)? Left `false`, only the tests the change affects run there, or the whole unit "
+        "suite where no affected-tests command is stated.",
+    ),
     "test_tiers.tiers.establish.*": ask(
         "For this need, how is it established before the suite starts? For "
         "`deploy`, the target whose `verify.identity` command prints the commit "
@@ -6771,6 +6787,12 @@ def self_test() -> int:
           asked["context_guard.reread"]["has_default"]
           and asked["context_guard.reread"]["default"] == "refuse",
           f"carried {asked['context_guard.reread']!r}")
+    check("both keys of the tests a session runs locally are put (§ 31), the setting as off",
+          asked["test_tiers.full_suite_locally"]["has_default"]
+          and asked["test_tiers.full_suite_locally"]["default"] is False
+          and "test_tiers.tiers.affected.command" in asked
+          and "test_tiers.tiers.affected.command_root" in asked,
+          f"carried {asked.get('test_tiers.full_suite_locally')!r}")
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}
     check("each directory that outlives a checkout is offered one naming no account (§ 40)",
@@ -8022,6 +8044,21 @@ def self_test() -> int:
     check("a tier under a project's own name is refused before any write",
           a_refusal is not None and "'test'" in a_refusal["because"] and reopened_decision is not None,
           f"refused {outcome['refused']!r}; said {outcome['report']!r}")
+    a_unit_suite: Block = {"tier": "unit", "needs": [], "started": "automatic",
+                           "selects": "a criterion the cases are chosen by"}
+    a_refusal, _reopened, outcome = refused_at(
+        {"test_tiers": {"carrier": "list", "full_suite_locally": False, "tiers": [
+            {**a_unit_suite, "affected": {"command": "a-planted-runner"}}]}}, "test_tiers.tiers")
+    check("an affected-tests command answered for a unit suite is taken",
+          a_refusal is None and not any(
+              each["key"].startswith("test_tiers") for each in outcome["refused"]),
+          f"refused {outcome['refused']!r}")
+    a_refusal, _reopened, outcome = refused_at(
+        {"test_tiers": {"carrier": "list", "tiers": [
+            {**a_unit_suite, "affected": {"command": " "}}]}}, "test_tiers.tiers")
+    check("and a blank one is refused before any write",
+          a_refusal is not None and "affected" in a_refusal["because"],
+          f"refused {outcome['refused']!r}")
     a_refusal, reopened_decision, outcome = refused_at(
         {"live_guard": {"session_tools": [{"command": "a-command"}]}}, "live_guard.allowlist")
     check("a session tool with no allowlist turns the allowlist into a question",
