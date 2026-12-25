@@ -1090,23 +1090,26 @@ def step_reasons(text: str) -> list[str]:
 def drop_draft(directory: str, source: str | None, *, last: bool = False) -> None:
     """Remove the draft a document was kept from, and the drafts directory once it is empty.
 
-    `last` is the implementation plan, the document the design stage ends on: every other draft
-    is spent by then -- the lookup's questions, a finding, an attempt that was refused -- so all
-    of them go with it.
+    `last` is the implementation plan, the document the design stage ends on, wherever it was
+    handed over from: every draft is spent by then -- the lookup's questions, a finding, an
+    attempt that was refused -- so all of them go.
 
     ⛔ Only a file standing in the item's own `drafts/`: a document handed over from anywhere else
     is its writer's. A document that was refused never reaches here, so its draft stays to be
     fixed. A draft that cannot be removed takes nothing back, since the document is already kept.
     """
-    if source is None:
-        return
     drafts = os.path.realpath(os.path.join(directory, DRAFTS))
-    if os.path.dirname(os.path.realpath(source)) != drafts:
-        return
-    with contextlib.suppress(OSError):
-        for path in [os.path.join(drafts, name) for name in os.listdir(drafts)] if last \
-                else [source]:
+    spent: list[str] = []
+    if last:
+        with contextlib.suppress(OSError):
+            spent = [os.path.join(drafts, name) for name in os.listdir(drafts)]
+    elif source is not None:
+        # The file itself, never a link to it: a link elsewhere is its writer's.
+        spent = [one for one in [os.path.realpath(source)] if os.path.dirname(one) == drafts]
+    for path in spent:
+        with contextlib.suppress(OSError):
             os.remove(path)
+    with contextlib.suppress(OSError):
         os.rmdir(drafts)
 
 
@@ -2215,10 +2218,19 @@ def self_test() -> int:
                    not os.path.exists(early) and os.path.isfile(short))
         elsewhere = os.path.join(where, "mine.md")
         _replace(elsewhere, whole)
+        drop_draft(directory, elsewhere)
+        check_that("⛔ a document handed over from outside the drafts is not removed, and takes no "
+                   "draft with it", os.path.isfile(elsewhere) and os.path.isfile(short))
+        linked, link = str(draft(directory, "linked.md", "x")["path"]), elsewhere + ".link"
+        os.symlink(linked, link)
+        drop_draft(directory, link)
+        check_that("⛔ a draft handed over through a link is the file removed, never the link",
+                   os.path.islink(link) and not os.path.exists(linked))
         write(directory, root, "7", "implementation", whole, None, source=elsewhere)
-        check_that("⛔ a document handed over from outside the drafts is not removed",
-                   os.path.isfile(elsewhere))
-        check_that("and it takes no draft with it", os.path.isfile(short))
+        check_that("⛔ an implementation plan handed over from elsewhere clears the drafts too, and "
+                   "stays where it stood",
+                   os.path.isfile(elsewhere)
+                   and not os.path.exists(os.path.join(directory, DRAFTS)))
         final = str(draft(directory, "implementation.md", whole)["path"])
         write(directory, root, "7", "implementation", whole, None, source=final)
         check_that("⛔ the implementation plan ends the design stage, so every draft goes with it",

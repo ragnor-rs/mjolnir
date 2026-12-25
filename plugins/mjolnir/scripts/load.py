@@ -3420,12 +3420,12 @@ def record_form() -> str:
 def record(root: str | Path, text: str, session: str) -> tuple[str | None, list[str]]:
     """(where the record was written, what refused it).
 
-    ⛔ **The one file a load writes**, and it is to the repository's own git
-    directory and to no tree (§ 24). ⛔ **A reading with no verdict is refused
-    rather than recorded**: every reading is still taken, and a record with a
-    section missing, blank or left as the form printed it reads to the next
-    person as a reading that found nothing. A record of the same branch written
-    more than `RECORD_DAYS` days ago is removed, and no other is.
+    ⛔ **The role's half of what a load writes**, beside the detail `keep_detail` writes, and both
+    are to the repository's own git directory and to no tree (§ 24). ⛔ **A reading with no verdict
+    is refused rather than recorded**: every reading is still taken, and a record with a section
+    missing, blank or left as the form printed it reads to the next person as a reading that found
+    nothing. A record of the same branch written more than `RECORD_DAYS` days ago is removed, and
+    so is a detail that old, and no other file is.
     """
     import time  # noqa: PLC0415 -- only the removal of old ones reads a clock
 
@@ -4068,6 +4068,8 @@ class _Checks(Protocol):
 
 def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
     """What a person needs to choose the work, held over real repositories (#624)."""
+    import contextlib  # noqa: PLC0415 -- the arm that reads what `main` printed
+    import io  # noqa: PLC0415 -- and where it is caught
     import subprocess  # noqa: PLC0415 -- the fixture's own git
     import tempfile  # noqa: PLC0415 -- the arms that need a repository
     import time  # noqa: PLC0415 -- the one arm that outlasts its bound
@@ -4407,9 +4409,11 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         shown_before = run(clone, "status", "--porcelain")
         short = keep_detail(clone, "s-short", whole_brief)
         short_file = detail_path(clone, "s-short")
+        in_file: object = None if short_file is None else json.loads(
+            Path(short_file).read_text(encoding="utf-8"))
         check("⛔ with a session named the whole opening is kept beside its record, every key of it",
               short_file is not None and short.get("detail") == short_file
-              and json.loads(Path(short_file).read_text(encoding="utf-8")) == whole_brief,
+              and in_file == whole_brief,
               repr(short_file))
         check("⛔ and what is printed leaves out only what the file holds: the lines and what went "
               "unread are whole",
@@ -4447,6 +4451,37 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               repr(unkept["unread"]))
         loads.unlink()
         os.replace(blocked, loads)
+        kept_at = str(detail_path(clone, "s-asked"))
+        asked_at: list[tuple[str, str]] = []
+
+        def told_where(root: str | Path, session: str) -> str | None:
+            asked_at.append((str(Path(root).resolve()), session))
+            return kept_at
+
+        def told_whole(*_given: object, **_named: object) -> Brief:
+            return whole_brief
+
+        module = sys.modules[__name__]
+        held = (brief, detail_path)
+        answers: list[tuple[int, object, list[tuple[str, str]]]] = []
+        try:
+            setattr(module, "brief", told_whole)
+            setattr(module, "detail_path", told_where)
+            for named in ([], ["--session", "s-asked"]):
+                caught = io.StringIO()
+                with contextlib.redirect_stdout(caught):
+                    status = main(["--skills-root", config.REPO_ROOT, "brief", *named])
+                printed: object = json.loads(caught.getvalue())
+                answers.append((status, printed, list(asked_at)))
+        finally:
+            setattr(module, "brief", held[0])
+            setattr(module, "detail_path", held[1])
+        check("⛔ `brief` with no session prints the whole answer and keeps nothing",
+              answers[0] == (0, whole_brief, []), repr(answers[0]))
+        check("⛔ `brief --session` prints the short form, the whole kept by the plan's own root",
+              answers[1] == (0, shortened(whole_brief, kept_at),
+                             [(str(Path(config.REPO_ROOT).resolve()), "s-asked")])
+              and Path(kept_at).is_file(), repr(answers[1]))
         check("and one whose session names nothing is printed whole too",
               "detail" not in keep_detail(clone, "..", whole_brief))
         check("⛔ and no working copy shows the detail",
@@ -7069,14 +7104,12 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 return COULD_NOT_BE_READ
             named[asked_of[0]] = args.grouping_value
-        answered = brief(configuration, tracker=tracker, here=args.here, stated_values=named,
-                         every=args.all_values, questions=args.open_question)
+        opened = brief(configuration, tracker=tracker, here=args.here, stated_values=named,
+                       every=args.all_values, questions=args.open_question)
         if args.detail_session is None:
-            _print(answered)
+            _print(opened)
             return 0
-        roots = [view.code_root for view in configuration.views.values()]
-        _print(keep_detail(roots[0] if len(roots) == 1 else configuration.skills_root,
-                           args.detail_session, answered))
+        _print(keep_detail(plan_root, args.detail_session, opened))
         return 0
     taken = readings(configuration, tracker=tracker)
     _print({

@@ -56,7 +56,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-KIND = "stops"
+SUBDIR = "stops"
 KEEP_MONTHS = 6
 # What a record may cost the hook that writes it: one git call, and the wait for the lock.
 GIT_SECONDS = 1.0
@@ -158,7 +158,7 @@ def store(cwd: str | None) -> Path | None:
     if not cwd:
         return None
     common = config.common_directory(cwd, GIT_SECONDS)
-    return Path(common) / ledger.RECORDS / KIND if common else None
+    return Path(common) / ledger.RECORDS / SUBDIR if common else None
 
 
 def _months(where: Path) -> list[Path]:

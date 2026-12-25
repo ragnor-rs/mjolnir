@@ -1838,8 +1838,9 @@ What it does not hold:
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)
 states. `tools/check_artifacts.py` holds it, as the `Artifacts table` run:
 
-- a script under the plugin that names a store's resolver, or spells a path into one, is named in
-  one of the document's two tables;
+- a script under the plugin that names a store's resolver, imports one under another name, calls
+  another carrier's path for an item, spells a path into a store, or asks git for the shared
+  directory and names the toolkit's folder, is named in one of the document's two tables;
 - a directory such a script names in a `SUBDIR` constant stands in the `Where` column, so a second
   kind of file from a script already listed is seen too;
 - a row states its writer, its place and its time, and a reader or a decision opening on `Dropped`,
@@ -1852,6 +1853,10 @@ Each has a planted violation beside a green plant, and the tree is held after th
 
 - **A file written to a path the caller hands in.** The script reaches no store by name, so nothing
   in it says that the path is one.
+- **A path another carrier hands out through a function the check does not list**, or one put
+  together from parts no string spells. The functions it knows are the ones written in it.
+- **A directory named in no `SUBDIR` constant.** Its script is held to the table and its place is
+  not.
 - **A comment on the host or a section of a pull request.** Those rows are kept by hand.
 - **Whether a reader the table names does read.** The row is a claim, checked when it is reviewed.
 - **Which of a script's artifacts a row is about**, past its directory. A second file in a directory

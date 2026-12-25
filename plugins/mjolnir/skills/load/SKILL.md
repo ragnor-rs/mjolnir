@@ -329,10 +329,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --root <code-root> \
 
 One section per reading, each opening with its verdict: taken, unavailable with the absence named,
 or unanswered. A refusal names the section that is missing, empty or opening with no verdict, and
-it is written and handed over again. `--session` is what keeps this record apart from another
-session's on the same branch: the bare name of the transcript this session is writing, which
-step 5 excludes, or any identifier the harness gives the session. The path the record was written
-to comes back from the command. ⛔ It is not in the reply: it is said where the person asks.
+it is written and handed over again. Where the project carries several code roots, `<code-root>`
+in this command is the skills root, where step 5's `detail` stands. `--session` is what keeps this
+record apart from another session's on the same branch: the bare name of the transcript this
+session is writing, which step 5 excludes, or any identifier the harness gives the session. The
+path the record was written to comes back from the command. ⛔ It is not in the reply: it is said
+where the person asks.
 
 Each section says what was found in a line or two, and ⛔ never retypes what a command printed or
 what `detail` holds: no role reads the record back, so it is kept for a person who asks.

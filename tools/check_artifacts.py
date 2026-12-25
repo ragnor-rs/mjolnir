@@ -45,7 +45,12 @@ NOBODY = ("", "-", "–", "nobody")
 REACHES = frozenset({
     "record_store", "save_store", "run_record_store", "RECORDS", "SAVE_STORE_DEFAULT", "PLAN_DIR",
     "plan_path", "path_for", "common_dir", "_common_dir", "common_directory",
+    # The path of one item's file, which another carrier hands out ready made.
+    "store_path", "item_dir",
 })
+# A module that asks git for the shared directory and names the toolkit's folder resolves a store
+# by itself. The first alone is how two trees are told to be one repository.
+OWN_RESOLVER = frozenset({"--git-common-dir", "mjolnir"})
 STORE_PATH = re.compile(r"^mjolnir/(?:records|artifacts|plans|loads)(?:/|$)")
 SCRIPT_NAME = re.compile(r"`([A-Za-z_][A-Za-z0-9_]*\.py)(?: [^`]*)?`")
 CODE = re.compile(r"`([^`]+)`")
@@ -97,13 +102,20 @@ def read_table(text: str) -> Table:
                             f"{line[:60]}")
             continue
         rows.append(dict(zip(COLUMNS, cells)))
-    scripts = {name for line in [*listed[2:], *others[2:]] for name in SCRIPT_NAME.findall(line)}
+    scripts = {line[found.start(1):found.end(1)] for line in [*listed[2:], *others[2:]]
+               for found in SCRIPT_NAME.finditer(line)}
     return Table(rows, scripts, problems)
 
 
 def reaches_a_store(tree: ast.Module) -> bool:
-    """Whether a module names a store's resolver or spells a store's path."""
+    """Whether a module names a store's resolver, spells a store's path, or resolves one itself."""
+    spelled = {node.value for node in ast.walk(tree)
+               if isinstance(node, ast.Constant) and isinstance(node.value, str)}
+    if spelled >= OWN_RESOLVER:
+        return True
     for node in ast.walk(tree):
+        if isinstance(node, ast.alias) and node.name in REACHES:
+            return True
         if isinstance(node, ast.Name) and node.id in REACHES:
             return True
         if isinstance(node, ast.Attribute) and node.attr in REACHES:
@@ -151,8 +163,8 @@ def check(document: str | None, modules: dict[str, str], known: set[str]) -> lis
         if row["Decision"] and not decided:
             problems.append(f"{DOCUMENT}: the decision on `{name}` opens on none of "
                             f"{', '.join(DECISIONS)}")
-    placed = {part for row in table.rows for span in CODE.findall(row["Where"])
-              for part in span.split("/")}
+    placed = {part for row in table.rows for found in CODE.finditer(row["Where"])
+              for part in row["Where"][found.start(1):found.end(1)].split("/")}
     for path, source in sorted(modules.items()):
         try:
             tree = ast.parse(source)
@@ -234,6 +246,9 @@ def self_test() -> int:
         ("the save store", "import config\nconfig.save_store()\n"),
         ("a run's own store", "from config import run_record_store\nrun_record_store()\n"),
         ("a path spelled out", 'WHERE = "mjolnir/records/quiet"\n'),
+        ("a resolver under another name", "from ledger import record_store as kept\nkept()\n"),
+        ("another carrier's path", "import practices\npractices.store_path()\n"),
+        ("its own question to git", 'ASKED = "--git-common-dir"\nINTO = ("mjolnir", "records")\n'),
     ):
         plant(f"⛔ a script writing through {how} and missing from the table is red", good,
               {f"{at}quiet.py": source}, "quiet.py: reaches a store")
@@ -243,6 +258,8 @@ def self_test() -> int:
     plant("⛔ a store directory no row names is red, though its script is named", good,
           {f"{at}finder.py": 'NEW_SUBDIR = "extra"\n\n\ndef common_directory():\n    return 1\n'},
           "keeps files under `extra`")
+    plant("a script that only asks which repository a tree is of needs no row", good,
+          {f"{at}same.py": 'ASKED = "--git-common-dir"\n'}, None)
     plant("⛔ a script that does not parse is unread, never passed", good,
           {f"{at}broken.py": "def (:\n"}, "does not parse")
     for reader in ("nobody", "", "-"):

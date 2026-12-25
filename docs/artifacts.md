@@ -35,7 +35,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
 | Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the implementation plan is |
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
-| Hand-back report of an agent | `records/handbacks` | `handback.py` | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
+| Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
 | Record that a critic ran | `records/critics` | `merge_policy.py` | `merge_policy.py` | when a critic ends | |
 | Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
 | Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
@@ -49,10 +49,15 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Pull request: open items | the pull request | the finish role | `enforce.py`; the `Nothing deferred` run | opening the change | |
 | Pull request: evidence | the pull request | `qa.py render` | `qa.py ask`; `qa_batch.py` | review | |
 | Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles | `enforce.py`, as the merge guard | review, merge ask | |
+| Findings and answers on a review thread | threads on the pull request | the review role | the review role on its next pass; the person; the `Nothing deferred` run | review | |
 | Result of a try-it check | a comment on the pull request | `try_it.py`, for the review role | the merge guard; the merge ask | review | |
 | Record of a pass | the pull request, or the item where none is open | the role that ran the pass | nobody | a pass that left something out of its reply | Kept: what a role owes is moved out of the reply and never dropped, by [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes). A pass that left nothing out writes none |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
+| Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |
+| Source of a duplicate | a comment on the item it was folded into | the filing role | the roles that take the item, through `port.py --invoke read_comments` | a request that repeats an item | |
+| Verdict of a failed gate | a comment on the item | the gate role | whoever repairs the item; the gate role, which replaces it on its next run | an item sent back | |
+| Person's go for a move of the item | a comment on the item | the finish and accept roles | `port.py`, as the move's `--approval` | a move that is the person's | |
 | Answer to an item that needs no change | a comment on the item | the finish role | the critic; the person | closing such an item | |
 | Memory entry | the project's memory store | `save.py`, or the harness's own store | the load role; the harness at a session's start | a save | |
 | Practices record | the file the project names | `practices.py`, for the implement and review roles | `practices.py`; the planner; the review role | a looked-up practice, or a person's correction | |
