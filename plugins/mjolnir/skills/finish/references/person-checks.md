@@ -73,7 +73,9 @@
   - **`check` refusing** ⇒ the record is fixed and checked again, never worked around.
   - **`check` holding** ⇒ post its `comment` on the change as printed, and keep the run record for
     step 8, which hands it to the offer as `--run`. A check put alone is put with `check`'s
-    `question` instead, as printed and never reworded. ⛔ The offer and the question may carry a
+    `question` instead, as printed and never reworded. ⛔ Where that question says it was cut to
+    fit, write the printed `facts` whole in the message before it; the same holds for `decide`'s.
+    ⛔ The offer, the question and those facts may carry a
     withheld value, so each is put in the session alone and only the comment is posted. The
     comment's first line is the marker the merge guard and step 8's precondition 6 read the run
     by, so a comment retyped without it is no run. Where it reports steps not run, both already

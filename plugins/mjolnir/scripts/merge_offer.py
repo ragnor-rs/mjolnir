@@ -3,7 +3,8 @@
 
 Usage:
     merge_offer.py compose --change O/R#N --head SHA --item I --body F --facts F --root T [--run F]
-                                      print the question tool's whole input under `question`. `--body`
+                                      print the question tool's whole input under `question`, and under
+                                      `before` the message owed first where the run was cut. `--body`
                                       is the change's body as the host holds it, `--facts` the grouped
                                       facts the ask carries, `--run` the try-it run record where
                                       `try_it.target` names a target
@@ -59,6 +60,7 @@ OPTIONS = (
                 "not made and that you waived it."),
     (LATER, "Approves neither. The change stays open."),
 )
+LEAST_RUN = 400
 _CLOSING = ("\n\nChange: {change}\nCommit: {head}\nOffer: {digest}\n\n" + THE_ASK)
 _ITS_TEXT = re.compile(
     r"(?P<facts>.+)\n\nChange: (?P<change>[\w.-]+/[\w.-]+#\d+)\nCommit: (?P<head>[0-9a-f]{40})\n"
@@ -127,7 +129,8 @@ def read_offer(tool_input: Mapping[str, object]) -> Offer | None:
 
 
 def compose(resolved: reader.Config, change: str, head: str, item: str, root: str, body: str,
-            facts: str, run: object = None, *, host: HostRun | None = None) -> dict[str, object]:
+            facts: str, run: object = None, *,
+            host: HostRun | None = None) -> tuple[dict[str, object], str]:
     import config as reader  # noqa: PLC0415
     import load  # noqa: PLC0415
     import named_work  # noqa: PLC0415
@@ -162,9 +165,18 @@ def compose(resolved: reader.Config, change: str, head: str, item: str, root: st
         running = reader.as_text(checked["facts"])
     else:
         running = reader.as_text(decided["facts"])
-    shown = "\n\n".join([told, f"Evidence at this commit:\n- {verdict['summary']}",
-                         f"The running change:\n{running}"])
-    return its_question(change, head, shown)
+    lead = "\n\n".join([told, f"Evidence at this commit:\n- {verdict['summary']}",
+                        "The running change:\n"])
+    ending = _CLOSING.format(change=change, head=head, digest="0" * 12)
+    room = try_it.DIALOG_CHARS - try_it.dialog_length(lead + ending)
+    over = min(try_it.dialog_length(running), LEAST_RUN) - room
+    if over > 0:
+        raise OfferError(f"the question tool refuses a question over about 2,000 characters, and "
+                         f"these facts leave no room for the run: shorten the facts file by {over} "
+                         "characters, name each design decision in one line, and point at the "
+                         f"change for the rest ({CITATION}).")
+    cut = try_it.fitted(running, room)
+    return its_question(change, head, lead + cut), "" if cut == running else running
 
 
 @dataclass(frozen=True)
@@ -343,7 +355,7 @@ def _file(path: str) -> str:
         raise Unreadable(f"{path} could not be read: {error}") from error
 
 
-def _composed(args: _Arguments) -> dict[str, object]:
+def _composed(args: _Arguments) -> tuple[dict[str, object], str]:
     import config as reader  # noqa: PLC0415
     import critic  # noqa: PLC0415
     import ledger  # noqa: PLC0415
@@ -395,7 +407,7 @@ def main(argv: list[str]) -> int:
         print(said)
         return code
     try:
-        put = _composed(args)
+        put, before = _composed(args)
     except Unreadable as error:
         print(str(error), file=sys.stderr)
         return 2
@@ -404,6 +416,8 @@ def main(argv: list[str]) -> int:
         print(json.dumps(refused, indent=2, ensure_ascii=False))
         return 1
     printed: dict[str, object] = {"put": True, "question": put}
+    if before:
+        printed["before"] = before
     print(json.dumps(printed, indent=2, ensure_ascii=False))
     return 0
 
@@ -620,7 +634,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
                      code: int = 0, run: object = None) -> tuple[dict[str, object] | None, str]:
             host = enforce._a_host(comments=comments, head=on_host, code=code)  # noqa: SLF001
             try:
-                return compose(resolved, _CHANGE, at, "7", repo, body, facts, run, host=host), ""
+                return compose(resolved, _CHANGE, at, "7", repo, body, facts, run, host=host)
             except (OfferError, qa.Unreadable) as error:
                 return None, f"{type(error).__name__}: {error}"
 
@@ -647,6 +661,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             ("a project stating no such check", composed(with_done()), "plain merge ask"),
             ("⛔ another person check still unanswered",
              composed(with_done(CHECK, "checklist_ticked")), "checklist_ticked"),
+            ("⛔ facts leaving the run no room in the question the tool shows",
+             composed(with_done(CHECK), _FACTS + "\n- a decision" * 130), "shorten the facts"),
             ("facts naming no address", composed(with_done(CHECK), "Merge it."), "no address"),
             ("facts whose one address is another page's",
              composed(with_done(CHECK), "See https://a-host/another/page/7 for it."), "no address"),
@@ -667,6 +683,17 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             said = json.dumps(put)
             check("where a target is named the offer carries what the run observed and its steps",
                   "observed: 200" in said and "a command" in said, why)
+            held["facts"] = "\n".join(f"{one}. a step -- observed: 200" for one in range(200))
+            put, before = composed(resolved, run=ran)
+            said = _text(_block(_items((put or {}).get("questions"))[0]).get("question"))
+            check("⛔ a run longer than the tool shows is cut at a line, saying where the whole is, "
+                  "and the whole is handed over for the message before the offer",
+                  try_it.dialog_length(said) <= try_it.DIALOG_CHARS
+                  and "\n0. a step" in said and "\n199. a step" not in said
+                  and try_it.CUT_TO_FIT in said and before == held["facts"], said)
+            check("and the cut offer is still the one the hook and the recorder recognise",
+                  put is not None and read_offer(put) is not None
+                  and question_refusal(put) is None, said)
             for label, attempt, fragment in (
                 ("⛔ a target and no run record", composed(resolved), "--run"),
                 ("a run at another head", composed(resolved, run={"head": _LATER_HEAD}),

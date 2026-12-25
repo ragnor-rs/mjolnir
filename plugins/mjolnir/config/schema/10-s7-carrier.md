@@ -606,6 +606,10 @@ to repeat it, and three options:
 | `Merge without checking` | `waived` | `approved` | the merge, the change saying the check was not made and who waived it |
 | `Later` | `later` | `later` | the change stays open |
 
+- ⛔ **The offer fits the question tool.** The tool refuses a question over about 2,000 characters
+  and shows the person nothing (measured 2026-12-25). `compose` holds the offer to 1,900: a longer
+  run is cut at a line, the question says so, and the whole is printed for the message before it.
+  Facts that leave the run no room are refused with the count to shorten them by.
 - **One answer is one comment carrying both records**, at the one commit the offer named.
   `merge_offer.py record` writes it, and takes no verdict and no words: it reads the option the
   person picked off this session's transcript, under the question it composed itself.

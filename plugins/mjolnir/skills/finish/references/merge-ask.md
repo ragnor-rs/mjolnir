@@ -21,8 +21,11 @@
   ```
 
   - **Exit 0** ⇒ hand `question` to the question tool exactly as printed, alone in its call. A
-    reworded offer is refused by the question hook.
-  - **Exit 1** ⇒ no offer is put: what it printed names the reason and what answers it.
+    reworded offer is refused by the question hook. ⛔ Where it printed `before`, the run was too
+    long for the question: write `before` whole in the message ahead of that call, and post it
+    nowhere, since it may carry a withheld value.
+  - **Exit 1** ⇒ no offer is put: what it printed names the reason and what answers it. Facts too
+    long for the question are shortened by the count it gives, and composed again.
   - **Exit 2** ⇒ something could not be read, which is a stop and never a pass.
 
   The answer is recorded by its own command, which reads what the person picked and is told
@@ -49,6 +52,9 @@
   summarised), the evidence with each held criterion, the design decisions and what the merge does
   after it, each group labelled once with its facts listed under it and a blank line between
   groups, then the merge asked, alone.
+- ⛔ **The ask fits the question tool**, which refuses a question over about 2,000 characters and
+  shows the person nothing. A plain ask too long for it puts the merge, the address, the item, the
+  runs and each design decision in one line, and the rest in the message before it.
 - **The ask carries the change's address in its own text**, by
   [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host),
   which states where the address is read from and what an unread one does.
