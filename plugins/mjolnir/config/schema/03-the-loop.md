@@ -835,9 +835,10 @@ is a comment here.
 - What the comment would have explained goes into a clearer name, or into the body of the change.
 - A comment a tool reads is known by the marker that tool documents, and only where the project
   uses the tool.
-- A project asks through § 59: a document under `practices.sources`, or an entry in
-  `practices.record`. A practice a lookup found asks for nothing, and none that asks for comments
-  is written into the record from a lookup.
+- A project asks through § 59: a document under `practices.sources`, an entry in
+  `practices.record`, or, where it names no source, a rule its own lint or CI configuration
+  enforces. A practice a lookup found asks for nothing, and none that asks for comments is written
+  into the record from a lookup.
 - Existing comments stay, and no role sweeps them. One the change makes false is corrected or
   removed in that change by the role making it.
 - The implementing role reads its own added lines against this before it hands over, and the
