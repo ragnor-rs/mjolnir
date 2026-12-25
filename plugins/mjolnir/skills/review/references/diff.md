@@ -2,7 +2,7 @@
 
 Contents: the critic dispatched beside this role's own read, and the two axes a finding is
 reported on; a reproduction as the score; what travels in the delegation; how the critic's
-findings are counted; the six classes the diff is read for beyond the code's own correctness;
+findings are counted; the classes the diff is read for beyond the code's own correctness;
 a test the diff adds or changes; the containment of a delegated reader; and the head a reader is
 handed.
 
@@ -37,7 +37,9 @@ axes, reproduction-is-the-score, the containment and the head-from-the-host are 
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
 brief carries all of them, together with the use (`diff`), the item's condition, the kept
 implementation plan where `research.py read` names one, the practice note and the files
-`practices.py read` listed where § 59's step ran, and the format that
+`practices.py read` listed where § 59's step ran, the rule on comments in code as
+`surface.py` prints it for the class below, each comment the person, the item or a stated practice
+asks for, and the format that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
 and the hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its
 digest and counts, and that path is the findings file every command below takes. The role writes
@@ -60,7 +62,7 @@ dropped silently. This role may still reproduce such a finding itself, and then 
 finding, carried by this role's probe. A finding read stale is reproduced again at the head before
 anything is said about it.
 
-**Six classes the diff is read for beyond the code's own correctness:**
+**The classes the diff is read for beyond the code's own correctness:**
 
 - **A document the change contradicts and does not update.** Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
@@ -118,6 +120,15 @@ anything is said about it.
   ```
 
   A record that is not `kept` means no round ran, and grounds no finding.
+
+- **A comment nobody asked for**, by
+  [`§ A comment in code`](../../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
+  Only lines the change adds are read. The finding names the file and the line and says the comment
+  is unrequested, with no word about how it is written. Before it is raised, the item, the stated
+  practices and the markers of the tools the project uses are read for what admits it. Its probe
+  finds the added line in the diff against the base, so it stops counting once the comment is gone.
+  The fix is to remove the comment, in this change. Where a comment was asked for and is missing,
+  that is the finding instead; where nobody asked, a missing comment is none.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited
