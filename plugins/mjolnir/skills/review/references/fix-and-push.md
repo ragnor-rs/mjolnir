@@ -11,7 +11,8 @@ with the fix under step 5, so the person reads its wording in the same diff:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" record --rule "<the rule, as one sentence>" \
-  --case "<the case it came from>" --given-on "<the change>" --root <work-root>
+  --applies-to "<its subject, in a few words>" --case "<the case it came from>" \
+  --given-on "<the change>" [--replaces "<the rule it changes>"] --root <work-root>
 ```
 
 The record is read first, since the implementing role may have written the same correction on a

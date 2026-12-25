@@ -55,7 +55,7 @@ FORMAT = 1
 SUBDIR = "releases"
 NOT_STATED = 3
 PASSING, FAILING = qa.PASSING, qa.FAILING
-CLEAN = hashlib.sha256(b"").hexdigest()
+CLEAN = ledger.CLEAN_WORKTREE
 
 
 class ReleaseRunError(Exception):
@@ -560,4 +560,6 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

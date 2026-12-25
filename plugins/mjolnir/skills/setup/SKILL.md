@@ -76,6 +76,7 @@ comes back, and what this role does with each part:
 | `values` | ⛔ **show the proposal whole, grouped by where each value came from**: `read` from the tree, the host or the tracker, `sibling` naming the project, `default` from the surface, and `answered` or `stated` for what the person or the file already says. A value nobody is shown is a value taken silently |
 | `defaults`, `left_unset` | shown **once, as a group**, and never asked one by one: the keys left at the surface's default, and the optional keys nothing states. ⚠️ Say in one line, with that group, that the composing default costs more per run than the session's own setting may: items and specifications are composed at `levels.composing`, in an agent the filing role dispatches at that level wherever the session falls short of it, never by asking the person to switch ([`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at)). The same line names each shipped agent's row written into `levels.stated`, a lowering included |
 | `refused` | each value the reader refused, with the reader's own reason. It is already out of the proposal and its question is open again |
+| `report` | said as it came back |
 | `to_ask`, `decisions` | the only things asked — step 3 |
 | `plan` | the write's own dry run, taken on every pass: every key still short of a write while a decision stands, and what the write would change once none does — which step 4 performs |
 
@@ -271,6 +272,24 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" session-start --skills-root
 
 ⛔ These names are the person's own: they go in the reply and never on the tracker or the host.
 
+**The preferences the project already has** are asked for once, on the pass that writes the file or
+adds `practices.record`, and on no other: one question, which preferences on how things are built
+should hold for every item, *none* being an answer —
+[`§ 59 → A preference the person states up front`](../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes).
+Where the person names some and the project states no `practices.record`, propose
+a Markdown file beside the configuration for that key and write it through step 4 on their yes; on a
+no, the reply
+carries the wording and nothing is written. Then each preference, one call each:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" --skills-root <skills-root> record \
+  --rule "<the rule, as one sentence>" --applies-to "<its subject, in a few words>" \
+  --case "<what it governs and rules out>" --stated <YYYY-MM-DD> --said "<the person's words>" \
+  --root <code-root>
+```
+
+⛔ This role suggests no preference of its own: the toolkit ships none.
+
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 
 ```bash
@@ -325,6 +344,8 @@ the content enumerates. Beyond the shared rules, it states:
   and the burn-down items offered and whether the person said to file them;
 - **the always-loaded total**: `held`, each parent file reported, the ceiling and target proposed,
   and whether they were written;
+- **the preferences recorded**, each with its wording, or that there were none, or that the project
+  keeps no record and the wording it would have held;
 - **the window threshold**: the number answered, or that it was declined and the reason;
 - **what a session starts with**: the `said` lines, which ids the person accepted, and the file
   written, or that nothing was;

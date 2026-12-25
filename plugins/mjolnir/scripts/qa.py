@@ -1414,7 +1414,7 @@ def done_held(resolved: Reading, change: str, head: str,
 def asked(resolved: reader.Config, item: str, root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None) -> reader.Block:
     evidence = current(resolved, root, item)
-    clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
+    clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
     return ask(evidence, body, head, ledger.head(root), clean, held, offer)
 
@@ -2383,4 +2383,6 @@ class _Shim:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))
