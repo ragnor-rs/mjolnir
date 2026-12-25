@@ -7,7 +7,9 @@ the ask in the form `approach.py form` prints — the reading, the condition and
 the kept implementation plan whole, line for line and in its order — and hold it to that form
 and to the kept plan with
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" check --file <the ask> --item <the item> --root <work-root>`.
-Put it to the person as one design question, approve or decline, its decline worded as the option
+Put it to the person as one design question, alone and with the header "Design: go?" by
+[§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+approve or decline, its decline worded as the option
 rejecting the plan and saying that it ends the pass, with no further round and no web search, by
 [§ The loop](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
 Record their answer as it came back:

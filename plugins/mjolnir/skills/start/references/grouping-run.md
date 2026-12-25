@@ -34,11 +34,15 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/milestone.py" decide
 4. **The link**: start one workflow with what `milestone.py script --value <the value> --item
    <N>=<its tree>` prints, `--item` given once per item and `--change <N>=<owner>/<repo>#<number>`
    once per resumed item that has an open change, its name and its `args` passed as they came back.
+   Each comment in code the person asked for goes over as `--comment-asked "<their words>"`.
    `script` refuses more items than the width; the refusal is a stop, never a reason to drop items
    by hand.
 5. **The asks**: for every item the link handed back, its outcome is acted on here — `merge_ask`
    ⇒ the finishing role's second pass for that item, with `orchestrate.py records` read into it
-   as step 7 states for one item; `ask` ⇒ the harness's question tool; `stopped` ⇒ reported. ⛔
+   as step 7 states for one item; `ask` ⇒ the harness's question tool, one that can end
+   an item's work first and alone, its header ending in "go?", by
+   [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest);
+   `stopped` ⇒ reported. ⛔
    The next link starts only once every ask of this one is put.
 
 **Once `batch` reads `done`**, the grouping's QA, where it keeps a contract: at a tree standing

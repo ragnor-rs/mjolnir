@@ -56,6 +56,12 @@ issue 666: surface.py printing the unit a citation of schema.md names; matching 
 
 Looked up at: https://glama.ai/mcp/servers/safiyu/kontexta/tools/files.read_section
 
+## A comment a tool reads is known by that tool's own documented marker, never by its look
+
+issue 914: which new code comments need nobody to ask for them; each tool documents its own markers
+
+Looked up at: https://eslint.org/docs/latest/rules/capitalized-comments
+
 ## A copy report extends shared word windows of a set length into maximal runs, prose only
 
 issue 668: documents.copied_words; fenced code and headings are kept out of the compared words, as
@@ -177,6 +183,20 @@ issue 773: the merge ask, the plan question and the try-it check ran their facts
 blank line now sets each group apart
 
 Given on: issue 773
+
+## A question that decides whether the rest applies is asked first, the later ones branching on it
+
+issue 876: a question whose answer can end the work goes first and in a call of its own; the source
+speaks of eligibility questions on forms, so a go-or-stop question is an inference from it
+
+Looked up at: https://www.gov.uk/service-manual/design/form-structure
+
+## A dependent question is shown only once an answer makes it relevant, never beside that question
+
+issue 876: after an answer that carries the work on, the remaining questions share a call only where
+none depends on another's answer
+
+Looked up at: https://design-system.service.gov.uk/components/radios/
 
 ## A change's landing on a branch is read as the tip's committer time, which a GitHub merge sets
 

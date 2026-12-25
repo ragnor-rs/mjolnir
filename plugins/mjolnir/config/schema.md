@@ -17,7 +17,9 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What holds found work to its item
   - A design question is asked before the first edit, and never after it
   - A design question carries an option rejecting every proposal, and a closed question none
+  - A question that can end the work is put alone, and before the rest
   - An artifact states what is true now
+  - A comment in code is written where somebody asked for it or a tool reads it
   - A figure computed from the repository's own files is read when wanted, never kept
   - What an acceptance condition is written as
   - What earns a test, and what makes its red believable

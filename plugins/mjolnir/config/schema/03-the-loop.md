@@ -770,6 +770,45 @@ no further round: a decline ends the pass with the claim and the tree kept, by �
 description states that, and carries no off-machine note, since nothing it starts searches. This
 section adds no setting, and a project stating nothing is held to it.
 
+### A question that can end the work is put alone, and before the rest
+
+**A question with an option after which the work is not done goes in a call of its own**, before
+any question that has a subject only if the work goes on. Such an option ends, releases, declines
+or leaves the work, or files nothing. Put beside a question about how to do the work, it has the
+person settle details their other answer discards.
+
+- **An answer that ends the work** ⇒ no question about that work is put.
+- **An answer that carries it on** ⇒ the remaining questions are put in the same pass. They may
+  share a call only where none depends on another's answer.
+
+Where a role puts its questions in the reply rather than through the question tool, the reply asks
+the ending one alone, in the same order.
+
+**It reaches every ask with such an option**, whichever kind
+[the section above](#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)
+makes it: releasing or keeping a claim, a take-over, the finding of
+[§ 42](45-s42-whether-the-work-is-already-built-and.md#42-whether-the-work-is-already-built-and-where-a-role-asks)'s
+built check, [§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)'s
+go on the approach, the filing role's duplicate, fit, built, contract and exemption asks, setup's
+offers to write or apply what it prepared, an offer to file a type baseline's burn-down, the gate's
+three outcomes, the go of a deploy, of its live data step or of a release, a question an agent or a
+leg hands back to the session, and any other stop whose options include not doing the work. ⛔ The
+rejection a design question carries is not such an option: it starts a further round and ends
+nothing, except on § 43's ask, whose decline does end the pass.
+
+The merge ask and the checks a person answers before it are outside this rule, since no answer to
+them ends the work: what may share a question there is
+[§ 7](10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does)'s alone.
+
+**An ending question is declared in its `header`, which ends with `go?`**: `Claim: go?`,
+`Built: go?`. The mark stands at the end because a design question's stands at the start, so one
+`header` carries both, as § 43's `Design: go?` does, inside the tool's 12 characters.
+`scripts/named_work.py` refuses a call that puts a question so marked beside any other, naming it.
+⛔ It reads the mark and never the wording: an ending question put without the mark is admitted,
+since a false match would refuse a live question, so each role's text names the mark where it puts
+one. The enforcement suite reddens on a sentence of a shipped skill, reference, agent or script
+that joins an ending question to one depending on it. This section adds no setting.
+
 ### An artifact states what is true now
 
 **No artifact a role writes carries a record of the pass that wrote it unless the person running
@@ -819,6 +858,40 @@ every standing fact in them already argued in a row of the table.
 **`audit_trail` is the key this surface will never declare.** A rule that is procedure everywhere
 is the rule an adopting project is likeliest to reach for a switch on, and a key accepted in silence
 is the rule gone with nothing refusing it.
+
+### A comment in code is written where somebody asked for it or a tool reads it
+
+**A role adds a comment to code only where somebody asked for it or a tool reads it.** A docstring
+is a comment here.
+
+| a new comment | what a role does |
+|---|---|
+| asked for by the person, by the item, or by a practice the project states ([§ 59](65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)) | writes it |
+| read by a tool: a lint or type pragma, a licence header, a docstring that generates documentation or a program's help | writes it |
+| anything else | does not write it |
+| a record of the pass, or of what the code used to be | does not write it, unless the person asked for history ([above](#an-artifact-states-what-is-true-now)) |
+
+- What the comment would have explained goes into a clearer name, or into the body of the change.
+- A comment a tool reads is known by the marker that tool documents, and only where the project
+  uses the tool.
+- A project asks through § 59: a document under `practices.sources`, an entry in
+  `practices.record`, or, where it names no source, a rule its own lint or CI configuration
+  enforces. A practice a lookup found asks for nothing, and none that asks for comments is written
+  into the record from a lookup.
+- Existing comments stay, and no role sweeps them. One the change makes false is corrected or
+  removed in that change by the role making it.
+- The implementing role reads its own added lines against this before it hands over, and the
+  reviewing role reads the change for it. Each names the line and reports the comment as
+  unrequested, and neither judges its wording, since no check here judges prose
+  ([§ 8](11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)).
+- A comment on a line the change did not add is no finding of this reading, and a line only moved
+  or indented again is not added. A missing comment is a finding only where the person, the item
+  or a stated practice asked for it.
+- Every agent handed code to write is given this section whole in its brief, with what was asked
+  for.
+
+It covers comments in code, and not comments on an item or a change. No key on this surface
+carries it.
 
 ### A figure computed from the repository's own files is read when wanted, never kept
 
