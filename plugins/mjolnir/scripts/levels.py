@@ -82,6 +82,7 @@ RADIUS_OFF = 3
 RADII = ("small", "medium", "large")
 POINTS = ("item", "plan", "diff")
 RADIUS_FILE = "radius.json"
+ENTRY_STEMS = ("__init__", "index")
 GIT_SECONDS = 30
 NAMED_BY_FILE = frozenset((
     ".cfg", ".css", ".csv", ".graphql", ".html", ".ini", ".json", ".less", ".md", ".mdx", ".rst",
@@ -891,44 +892,54 @@ def _bounded(name: str) -> str:
     return f"(^|[^A-Za-z0-9_.-]){_escaped(name)}($|[^A-Za-z0-9_-])"
 
 
+def _python_import(module: str) -> list[str]:
+    gap, word = "[[:space:]]", "[A-Za-z0-9_]"
+    renamed = f"({gap}+as{gap}+{word}+)?"
+    return [f"^{gap}*(from|import){gap}(.*[^A-Za-z0-9_])?{module}($|[^A-Za-z0-9_])",
+            f"^{gap}*({word}+{renamed}{gap}*,{gap}*)*{module}{renamed}{gap}*([,)#].*)?$"]
+
+
 def _names(path: str, tracked: Sequence[str]) -> tuple[list[str], Optional[str]]:
     base = os.path.basename(path)
     stem, extension = os.path.splitext(base)
     extension = extension.lower()
     language = NAMED_BY_IMPORT.get(extension)
-    if language is None and extension not in NAMED_BY_FILE:
-        return [], f"what depends on `{path}`: nothing here reads that for its kind of file"
     others = [one for one in tracked if one != path]
-    if all(os.path.basename(one) != base for one in others):
-        patterns = [_bounded(path), _bounded(base)]
-        if language == "python":
-            patterns.append("^[[:space:]]*(from|import)[[:space:]](.*[^A-Za-z0-9_])?"
-                            f"{_escaped(stem)}($|[^A-Za-z0-9_])")
-        elif language == "script":
-            patterns.append(f"['\"]([^'\"]*/)?{_escaped(stem)}['\"]")
-        return patterns, None
-    narrower = "/".join(path.split("/")[-2:])
-    if language is not None or "/" not in path or any(
-            one == narrower or one.endswith("/" + narrower) for one in others):
-        return [], f"what depends on `{path}`: another file carries the same name"
-    return [_bounded(path), _bounded(narrower)], None
+    patterns = [_bounded(path)]
+    if any(os.path.basename(one) == base for one in others):
+        narrower = "/".join(path.split("/")[-2:])
+        if "/" in path and not any(
+                one == narrower or one.endswith("/" + narrower) for one in others):
+            patterns.append(_bounded(narrower))
+        return patterns, f"all that depends on `{path}`: another file carries the same name"
+    patterns.append(_bounded(base))
+    if language is None and extension not in NAMED_BY_FILE:
+        return patterns, (f"all that depends on `{path}`: nothing here reads that for its kind "
+                          "of file")
+    if language == "python":
+        patterns += _python_import(_escaped(stem))
+    elif language == "script":
+        patterns.append(f"['\"]([^'\"]*/)?{_escaped(stem)}([.][cm]?[jt]sx?)?['\"]")
+    if language is not None and stem in ENTRY_STEMS:
+        return patterns, (f"all that depends on `{path}`: a package's entry file is imported by "
+                          "its directory")
+    return patterns, None
 
 
 def dependents(run: Runner, path: str, revision: str, tracked: Sequence[str],
                uncounted: Sequence[re.Pattern[str]]) -> tuple[Optional[int], Optional[str]]:
     patterns, unread = _names(path, tracked)
-    if unread is not None:
-        return None, unread
-    words = ["grep", "-l", "-z", "-I", "-E"]
+    words = ["grep", "-l", "-z", "-I", "-E", "--full-name"]
     for pattern in patterns:
         words += ["-e", pattern]
     ran = run([*words, revision, "--", ":/"])
     if ran is None or ran[0] not in (0, 1):
         return None, f"what depends on `{path}`: the search failed or ran out of time"
     found = {one.removeprefix(f"{revision}:") for one in ran[1].split("\0") if one} - {path}
-    return sum(not any(glob.fullmatch(one) for glob in uncounted) for one in found), None
+    return (sum(not any(glob.fullmatch(one) for glob in uncounted) for one in found), unread)
 
 
+ADDRESS = re.compile(r"\w+://\S+")
 FILE_WORD = re.compile(r"[\w@.-]+(?:/[\w@.-]+)*")
 PLAN_FILES = re.compile(r"\bFiles?:(.*?)(?=\bCheck:|$)", re.M)
 
@@ -946,18 +957,21 @@ def named_files(text: str, tracked: Sequence[str],
     held = set(tracked)
     files: list[str] = []
     unread: list[str] = []
-    words: list[str] = FILE_WORD.findall(text)
+    words: list[str] = FILE_WORD.findall(ADDRESS.sub(" ", text))
     for word in _once(words):
         name = word.rstrip(".").removeprefix("./")
-        if not os.path.splitext(name)[1] and name not in held:
+        extension = os.path.splitext(name)[1].lower()
+        if not extension and name not in held and not (planned and "/" in name):
             continue
         ending = [name] if name in held else [one for one in tracked if one.endswith("/" + name)]
         if len(ending) == 1:
             files.append(ending[0])
         elif ending:
             unread.append(f"which file `{name}` means: {len(ending)} tracked files carry it")
-        elif planned and "/" in name:
+        elif planned or "/" in name:
             files.append(name)
+        elif extension in NAMED_BY_FILE or extension in NAMED_BY_IMPORT:
+            unread.append(f"whether `{name}` is a file to add: no tracked file carries it")
     return _once(files), unread
 
 
@@ -1007,9 +1021,9 @@ def signals_of(run: Runner, config: reader.Config, present: Sequence[str], gone:
                 out["dependents"][path] = 0
                 continue
             count, missing = dependents(run, path, revision, tracked, uncounted)
-            if count is None:
-                out["unread"].append(missing or path)
-            else:
+            if missing is not None:
+                out["unread"].append(missing)
+            if count is not None:
                 out["dependents"][path] = count
     return out
 
@@ -1030,7 +1044,9 @@ def read_at(run: Runner, config: reader.Config, point: str, text: str, base: str
     if point == "plan":
         stated: list[str] = PLAN_FILES.findall(text)
         text = "\n".join(stated) or text
-    files, unread = named_files(text, tracked, point == "plan")
+        files, unread = named_files(text, tracked, bool(stated))
+    else:
+        files, unread = named_files(text, tracked, False)
     return signals_of(run, config, files, [], head, None, unread)
 
 
@@ -1079,7 +1095,7 @@ def _radius_rank(reading: Reading) -> int:
 
 
 def standing(readings: Sequence[Reading]) -> Reading:
-    return max(readings, key=_radius_rank)
+    return max(reversed(readings), key=_radius_rank)
 
 
 class Shown(TypedDict):
@@ -1100,15 +1116,18 @@ def shown(config: reader.Config, readings: Sequence[Reading]) -> Shown:
                          critic.get("fixed", False))
     said = [f"Radius: {held['radius']}, read at the {held['at']} from {len(held['files'])} "
             f"file(s): {'; '.join(held['because'])}."]
-    first = readings[0]
-    if first["radius"] != held["radius"]:
-        said.append(f"It was read {first['radius']} at the {first['at']}.")
+    others = _once(f"{one['radius']} at the {one['at']}" for one in readings
+                   if (one["radius"], one["at"]) != (held["radius"], held["at"]))
+    if others:
+        said.append(f"It was also read {', '.join(others)}.")
     missing = _once(line for one in (held, latest) for line in one["unread"])
     if missing:
         said.append(f"Not read: {'; '.join(missing)}.")
-    estimates = [one for one in readings if one["at"] == "item"]
+    planned_at = max((place for place, one in enumerate(readings, 1) if one["at"] == "item"),
+                     default=0)
     planner = configured(config, "agent", "planner")
-    for level, radius in ((planner, standing(estimates)["radius"] if estimates else None),
+    for level, radius in ((planner, standing(readings[:planned_at])["radius"]
+                           if planned_at else None),
                           (critic, held["radius"])):
         asked, note = (level, None) if radius is None else moved(level, radius)
         said.append(f"The {level['name']} is asked for at {asked['model']}, {asked['effort']} "
@@ -1794,6 +1813,11 @@ def _holds_shown(shows: Callable[[reader.Config, Sequence[Reading]], Shown]) -> 
     again = shows(config, [_reading("item", "small"), _reading("diff", "large"),
                            _reading("diff", "small")])
     small = shows(config, [_reading("item", "small")])
+    stepped = shows(config, [_reading("item", "small"), _reading("plan", "medium"),
+                             _reading("diff", "large")])
+    same = shows(config, [_reading("item", "medium"), _reading("diff", "medium")])
+    restarted = shows(config, [_reading("item", "small"), _reading("diff", "large"),
+                               _reading("item", "small")])
     fixed = shows(_with_radius([{"agent": "critic", "effort": "medium", "fixed": True}]),
                   [_reading("diff", "large")])
     return (
@@ -1802,6 +1826,10 @@ def _holds_shown(shows: Callable[[reader.Config, Sequence[Reading]], Shown]) -> 
             "Radius: large", "read small at the item", "Not read: one signal",
             "from `high` to `medium`", "from `medium` to `high`", "Critics on the diff: 2"))
         and again["radius"] == "large" and again["critics"] == 2 and not again["raised"]
+        and all(word in stepped["line"] for word in (
+            "read at the diff", "small at the item, medium at the plan"))
+        and "read at the diff" in same["line"] and "medium at the item" in same["line"]
+        and "from `high` to `xhigh`" in restarted["line"]
         and small["critics"] == 1 and "Not read" not in small["line"]
         and fixed["critics"] == 1 and "fixed: true" in fixed["line"])
 
@@ -1813,7 +1841,10 @@ def _planted_repository(where: str) -> None:
         "docs/index.md": "src/core.py and src/leaf.py\n", "src/leaf.py": "y = 1\n",
         "src/score.py": "scored = 'core'\n", "web/button.ts": "export {}\n",
         "web/page.tsx": "import { b } from './button'\n", "auth/login.py": "z = 1\n",
-        "a/same.py": "", "b/same.py": "", "main.go": "package main\n", "moved.py": "w = 1\n" * 9}
+        "a/same.py": "", "b/same.py": "", "main.go": "package main\n", "moved.py": "w = 1\n" * 9,
+        "src/listed.py": "from src import (\n    leaf as l,\n    core,\n)\n",
+        "web/built.mts": "import { b } from \"./button.js\"\n", "pkg/__init__.py": "",
+        "a/set.json": "", "b/set.json": "", "a/run.sh": "cat set.json\n"}
     for name, text in files.items():
         path = Path(where, name)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -1840,12 +1871,15 @@ def _signal_cases(suite: _Suite) -> None:
         core = at("item", "Change `src/core.py`, see https://example.com/a.b/c.")
         suite.ok("a module's dependents are its importers and what names its path, an uncounted "
                  "file and a longer name left out",
-                 core["dependents"] == {"src/core.py": 3} and core["unread"] == [], repr(core))
+                 core["dependents"] == {"src/core.py": 4} and core["unread"] == [], repr(core))
         button = at("item", "button.ts")
-        suite.ok("a script's importer is counted, its extension left out",
-                 button["dependents"] == {"web/button.ts": 1}, repr(button))
+        suite.ok("a script's importer is counted, its extension left out or the built one's",
+                 button["dependents"] == {"web/button.ts": 2}, repr(button))
         for label, text in (("a file name two files carry", "same.py"),
                             ("a file of a kind nothing here reads", "main.go"),
+                            ("a package's entry file", "pkg/__init__.py"),
+                            ("a file whose name another file carries too", "a/set.json"),
+                            ("a file the text adds at the top", "Edit src/leaf.py, add new.sql"),
                             ("a text naming no file", "Make it faster.")):
             got = at("item", text)
             suite.ok(f"{label} is a named unread signal, and never small",
@@ -1853,12 +1887,23 @@ def _signal_cases(suite: _Suite) -> None:
         same = at("plan", "Read main.go. Files: a/same.py, src/new.py. Check: src/core.py runs.")
         suite.ok("a plan's files are the ones after `Files:`, one it will add included",
                  same["files"] == ["a/same.py", "src/new.py"], repr(same))
+        added = at("item", "Add `migrations/7.sql`, edit `src/leaf.py`; https://a.example/b/c.py")
+        suite.ok("a path the item adds is matched, and an address is no path",
+                 added["files"] == ["migrations/7.sql", "src/leaf.py"]
+                 and added["irreversible"] == ["migrations/7.sql"], repr(added))
+        new = at("plan", "Files: deploy/Dockerfile, schema.sql. Check: none.")
+        suite.ok("a plan's new file is read with no extension, or at the top",
+                 new["files"] == ["deploy/Dockerfile", "schema.sql"], repr(new))
+        below = read_at(git_runner(str(Path(where, "src"))), config, "item", "src/core.py",
+                        "base", "base")
+        suite.ok("a root below the repository's top reads the same dependents",
+                 below["dependents"] == core["dependents"], repr(below))
         diff = at("diff", head="HEAD")
         suite.ok("a diff reads both paths of a rename, and a deleted file's dependents at the base",
                  set(diff["files"]) == {"moved.py", "auth/moved.py", "src/core.py", "src/leaf.py"}
                  and diff["guarded"] == ["auth/moved.py"]
-                 and diff["dependents"]["src/core.py"] == 3
-                 and diff["dependents"]["src/leaf.py"] == 0, repr(diff))
+                 and diff["dependents"]["src/core.py"] == 4
+                 and diff["dependents"]["src/leaf.py"] == 1, repr(diff))
         suite.ok("a file under `uncounted` has no dependents read",
                  at("item", "docs/index.md")["dependents"] == {"docs/index.md": 0})
 

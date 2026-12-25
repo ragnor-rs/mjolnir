@@ -4518,8 +4518,8 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
 - **One critic per point unless a project says otherwise**, at
   [`schema.md § 45 → How many critics run`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run).
   Every new setting defaults to the old behaviour, and the old behaviour is one delegated read.
-  The section names the key without declaring it, as § The loop does for the merge setting, so that
-  a configuration stating a count is reported rather than silently obeyed or silently dropped.
+  The section names the key without declaring it, as § The loop does for the merge setting, and
+  § 46 declares it.
 - **The carrier holds the shape and the count, and never the judgement**, at
   [`schema.md § 45 → What the critic's carrier holds`](../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#what-the-critics-carrier-holds-and-what-it-never-decides).
   Whether a finding is right is a reading. What a script can hold is that the tool list reads

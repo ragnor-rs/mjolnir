@@ -168,14 +168,15 @@ for the documents that name every file and are named by many, and that nothing r
 |---|---|
 | Python; JavaScript and TypeScript, with the component files that import like them | by path, by file name and by import |
 | a document, a data or configuration file, a shell script, a style sheet, a query, a page | by path and by file name |
-| any other kind; one whose file name another tracked file carries too, and that nothing narrower tells apart; one the search failed or ran out of time on | unread, and named |
+| any other kind; one whose file name another tracked file carries too; a package's entry file, `__init__` or `index` | by what names it, and named as unread, since others may reach it another way. The count can still make the reading `large` |
+| one the search failed or ran out of time on | unread, and named |
 
 **The radius is read at three points, and the largest reading taken for the item stands**, so an
 estimate can only be raised:
 
 | Point | What the touched files are read from | What it decides |
 |---|---|---|
-| `item`, before the planner is dispatched | the files the item's text names | the planner's effort |
+| `item`, before the planner is dispatched | the files the item's text names, one it will add included | the planner's effort |
 | `plan`, once the implementation plan is kept | the files the plan names | nothing by itself: the planner is not run again |
 | `diff`, before the diff critic is dispatched, and after every push of a fix | the paths the change touches, both of a renamed one | the diff critic's effort and how many run |
 
