@@ -117,17 +117,13 @@ class Unreadable(Exception):
 
 
 class ItemState(NamedTuple):
-    """What the tree and the store say of the item, read once before the host is asked."""
-
     answer: reader.Block
     bundle: reader.Block
     tree_head: str
     store: str
     repository: str
-    # The ties' answer (§ 55), or why it could not be taken; both unset where no suite asks for it.
     tied: reader.Block | None = None
     ties_unread: str = ""
-    # Why the item has no ledger to read evidence from; empty where it keeps one.
     no_ledger: str = ""
 
 
@@ -489,24 +485,14 @@ def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading
     return {"admits": True, "agent": agent}
 
 
-# --- the end-to-end runs -----------------------------------------------------
-
-
 def has_suite(resolved: Reads) -> bool:
-    """Whether the project states an end-to-end suite: § 15's register, or a § 31 entry."""
     return (reader.as_text(resolved.get(REGISTER_KEY)) == "file"
             or any(entry.get("tier") == END_TO_END
                    for entry in reader.as_blocks(resolved.get(SUITES_KEY))))
 
 
 def end_to_end_reading(answer: reader.Block | None, host_head: str) -> Reading:
-    """Whether each criterion's scenarios passed at the change's head, or a reason stands for them.
-
-    ⛔ Every scenario a criterion is tied to is held, a written reason beside it or not: the
-    reason says why none covers it, never why one that does may fail. A test of another tier is
-    the gate's to read, so a criterion tied to unit tests alone names no scenario here.
-    """
-    import ledger  # noqa: PLC0415 -- § 44's binding, which says what a clean tree reads
+    import ledger  # noqa: PLC0415
 
     if answer is None:
         return {"admits": False, "why": "the tests tied to the item's criteria went unread"}
@@ -541,11 +527,10 @@ def end_to_end_reading(answer: reader.Block | None, host_head: str) -> Reading:
             elif state != "passing":
                 why = reader.as_text(scenario.get("why"))
                 misses.append(f"{named} reads {state or 'nothing'}" + (f": {why}" if why else ""))
-            elif taken.get("worktree") != ledger.CLEAN:
+            elif taken.get("worktree") != ledger.CLEAN_WORKTREE:
                 misses.append(f"{named} passed over a tree holding uncommitted work, so not at the "
                               "commit alone")
             elif reader.as_list(taken.get("skipped")):
-                # ⛔ One state is kept for the whole run, so which case it skipped is unknown.
                 misses.append(f"{named} passed in a run that skipped a case, and the run does not "
                               "say which")
             elif not place:
@@ -567,7 +552,6 @@ def mode_of(resolved: Reads) -> str:
 
 
 def _not_applied(resolved: Reads) -> dict[str, Reading]:
-    """Each reading this project states nothing for, answered as not applying rather than passed."""
     out: dict[str, Reading] = {}
     if not reader.as_blocks(resolved.get(TIERS_KEY)):
         out["tier"] = {"applies": False,
@@ -580,7 +564,6 @@ def _not_applied(resolved: Reads) -> dict[str, Reading]:
 
 def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host: HostRun
              ) -> Reading:
-    """The tier's reading over the host's own list of files, held whole."""
     files, files_unread = read_files(slug, number, host)
     listed = state.get("changedFiles")
     if files_unread:
@@ -621,7 +604,6 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun) -> read
                                  else end_to_end_reading(held.tied, head))
         taken["done"] = done_reading(resolved, state)
         taken["threads"] = threads_reading(slug, number, host)
-    # ⛔ A reading that does not apply is neither an admission nor a fall-back, and is named.
     taken.update(without)
     fell_back = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
                  if name not in without and taken[name].get("admits") is not True]
@@ -634,12 +616,7 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun) -> read
 
 
 def record_answer(decision: reader.Block) -> str:
-    """The answer the policy's record carries: what admitted the change, by name and digest.
-
-    ⛔ The bundle's digest stands before the runs: the guard takes the first digest it finds, and
-    a scenario's name is a project's own text. A criterion standing on a written reason is named
-    by its id, since the record is posted on the change.
-    """
+    """The answer the policy's record carries: what admitted the change, by name and digest."""
     readings = reader.as_block(decision.get("readings"))
     tier_read = reader.as_block(readings.get("tier"))
     tier = ("tier not read, none is stated" if tier_read.get("applies") is False
@@ -866,11 +843,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
-    """The bundle and its reading, the ties, and where the tree stands and its records are kept.
-
-    ⛔ An item with no ledger is an answer and not an unread one: the readings that need it say
-    so, and the rest are still taken, so the ask names every reason.
-    """
+    """The bundle and its reading, the ties, and where the tree stands and its records are kept."""
     import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
     import qa  # noqa: PLC0415
     import ties  # noqa: PLC0415
@@ -1108,7 +1081,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                        "read"] and "admits" not in reader.as_block(reader.as_block(
                            whole.get("readings")).get(END_TO_END)), str(whole.get("not_applied")))
 
-        # No tier stated: nothing narrows what is proven, and everything else still holds it.
         def fileless(args: list[str]) -> tuple[int, str]:
             if args[:2] == ["api", "--paginate"]:
                 raise AssertionError("the host was asked for files no tier reads")
@@ -1127,11 +1099,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("and one whose critic nothing recorded still falls back",
                    unproven.get("admits") is False, str(unproven.get("fell_back")))
 
-        # The end-to-end runs, on readings of the shape § 55's carrier answers.
         scenario_id = "e2e/a.py::test_a"
 
         def a_run(**parts: reader.Value) -> reader.Block:
-            made: reader.Block = {"head": HEAD, "worktree": ledger.CLEAN, "executed": 2,
+            made: reader.Block = {"head": HEAD, "worktree": ledger.CLEAN_WORKTREE, "executed": 2,
                                   "skipped": [], "status": 0, "command": "run",
                                   "taken": "2026-12-01T00:00:00Z", "where": "the session machine"}
             made.update(parts)
@@ -1453,8 +1424,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("the mode a project states nothing for is the ask",
                    mode_of(_Settings({})) == ASK and mode_of(_a_config(merge__mode=ASK)) == ASK)
 
-        # The runs as § 55's carrier keeps them, read from the command line.
-        import ties  # noqa: PLC0415 -- its own scratch repository and project
+        import ties  # noqa: PLC0415
 
         flow = os.path.join(scratch, "flow")
         os.makedirs(flow)
@@ -1466,7 +1436,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             flow_text = handle.read()
         for key in ("deploy", "verify", "merge"):
             flow_text = ties._drop_block(flow_text, key)  # noqa: SLF001
-        # A target serving the tree's own head, so the suite's deploy is established and it runs.
         flow_text = flow_text.replace(
             "      selects: the register's rows\n",
             "      selects: the register's rows\n      establish:\n        deploy: here\n")

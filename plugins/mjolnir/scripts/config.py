@@ -11520,10 +11520,6 @@ def _validate_merge_tiers(data: Block) -> None:
     ⛔ Refused at load rather than when a change is read: a tier that holds no
     path, a bound that is no count, or a name the record cannot tell apart would
     otherwise reach a merge as a policy admitting nothing, or the wrong thing.
-    A key left out states no limit. One written empty is refused, since it could
-    mean no limit or a limit somebody has yet to write. ⛔ So is any other key of
-    the block under this mode: a limit written under a misspelt name would
-    otherwise read as no limit at all.
     """
     if _get(data, "merge.mode") != "auto_when_proven":
         return

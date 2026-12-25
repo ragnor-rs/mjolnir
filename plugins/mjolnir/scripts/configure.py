@@ -4302,11 +4302,6 @@ def _rules_files_over(skills_root: str, proposal: Block) -> list[str]:
 
 
 def _merge_policy_needs(proposal: Block) -> list[str]:
-    """What setup says of a merge policy proposed for a project that keeps no criteria ledger (§ 49).
-
-    ⛔ Said wherever the setting came from: a value read from a sibling or an answer is never put
-    as a question, so the question's own wording would reach nobody.
-    """
     if _at(proposal, "merge.mode") != "auto_when_proven":
         return []
     if _at(proposal, "contract.scope") not in (None, "none"):
@@ -6987,7 +6982,6 @@ def self_test() -> int:
           and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
           == proposed_block.get("rules"),
           f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
-    # § 49's policy with nothing to read evidence from: said beside the proposal carrying it.
     def ledger_lines(merge: Block, contract: Block) -> list[str]:
         policy_answers: Block = {**documents_answered, "merge": merge, "contract": contract}
         return [line for line in propose(ruled, policy_answers)["report"]

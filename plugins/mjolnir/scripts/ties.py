@@ -112,8 +112,6 @@ RECORD_KEYS = {"format", "item", "criteria", "runs"}
 CRITERION_KEYS = {"id", "text", "tests", "reason"}
 RUN_KEYS = {"suite", "tier", "tests", "command", *ledger.BOUND, "status", "executed",
             "skipped", "output", "state", "taken", "where"}
-# What `run` writes for the place, since this carrier runs a suite where it is called.
-# ⛔ Never a host name or a path: the merge policy prints it on the change (§ 49).
 HERE_RUN = "the session machine"
 
 
@@ -480,7 +478,6 @@ def _spends(resolved: reader.Config, command: str) -> str | None:
 
 
 def _place(against_target: str | None) -> str:
-    """Where a run this carrier makes is made, with the target it was aimed at where one was named."""
     return HERE_RUN + (f", against the target {against_target}" if against_target else "")
 
 
@@ -624,8 +621,6 @@ def current(resolved: reader.Config, root: str, item: str,
         refusals = [str(error)]
     now = ledger.binding(root, ledger.config_digest(resolved))
     answer = read(record, item_ledger, now, refusals)
-    # The tier of the suite holding each test now, so a reader of the answer can tell a scenario
-    # from a unit test. A tie no suite holds is among the refusals, and carries none.
     tracked = _tracked(root)
     for entry in reader.as_blocks(answer.get("criteria")):
         for reading in reader.as_blocks(entry.get("tests")):
@@ -1022,7 +1017,6 @@ def self_test() -> int:
         ok, detail = refused(lambda: validate(hand), "do not give")
         check_that("a run edited to read passing over its own exit status is refused", ok, detail)
 
-        # Where a run was made.
         placed = load(path, item)
         last = reader.as_blocks(placed.get("runs"))[-1]
         check_that("a run says it was made on the session machine",

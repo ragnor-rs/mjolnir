@@ -55,7 +55,7 @@ FORMAT = 1
 SUBDIR = "releases"
 NOT_STATED = 3
 PASSING, FAILING = qa.PASSING, qa.FAILING
-CLEAN = ledger.CLEAN
+CLEAN = ledger.CLEAN_WORKTREE
 
 
 class ReleaseRunError(Exception):
