@@ -1,0 +1,86 @@
+# What the roles write, and who reads it
+
+An artifact is anything a role or one of its scripts writes for later: a file in one of the stores,
+a section of a pull request, a comment, a memory entry, a report somebody asked for. The code, the
+tests and the documents an item changes are its product and are not listed here.
+
+An artifact is worth writing where one of these holds:
+
+- a role, a script, a hook or a check reads it;
+- a merge, a review or a resumed session is held to it;
+- a person asked for it.
+
+One read only in part is cut to that part. One nobody reads carries a decision in the last column:
+dropped, made smaller, or kept with the reason. A new artifact gets its row in the change that adds
+it. Sizes are not here, since a size in a document goes stale; `session_figures.py` and the stores
+themselves answer that when it is asked.
+
+Which directory each store resolves to is stated in
+[schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
+In the tables, `records/` stands for the record store, `mjolnir/records` in the clone's git
+directory. What `tools/check_artifacts.py` holds this document to, and what it cannot, is in
+[the checks' own document](single-source-of-truth.md#the-artifacts-against-the-scripts-that-write-them).
+
+## The artifacts
+
+| Artifact | Where | Written by | Read by | When | Decision |
+|---|---|---|---|---|---|
+| Save artifact | `mjolnir/artifacts`, or the directory the project states | `save.py`, for the save and finish roles | the load role through `save.py check`; `save_owed.py`; `compaction.py` | at a landing, before a compaction, at the end of a session with no item, when a person asks | |
+| Compaction snapshot | the same store | `compaction.py` | the load role | before a compaction where no fresh save exists | |
+| Stated plan for the next session | `mjolnir/plans` | `save.py`, for the save and start roles | `plan_first.py`; `load.py` | when a person states, confirms or retires one | |
+| Load report | `mjolnir/loads` | `load.py`, and the load role for its verdicts | nobody | at each load | Made smaller: the carrier keeps the detail once and the role writes a line or two for each reading. Kept because a person may ask what a load read |
+| Research plan and its binding | `records/research` | `research.py`, for the planner | `research.py` | design stage | |
+| Research | `records/research` | `research.py`, for the planner | the implement role; a fresh planner after an answered question; `built.py` | design stage | |
+| Implementation plan | `records/research` | `research.py`, for the planner, and for the implement role when a step changes | the implement role; `approach.py`; the review role and its critic | design stage | |
+| Item's criteria | `records/research` | `research.py condition`, for the implement role | the planner; `research.py`, which holds the test plan to them | design stage, before the planner is sent | |
+| Test plan | `records/research` | `research.py`, for the planner | the implement role; the review role and its critic; `research.py`; `ledger.py` and `ties.py` | design stage, last | |
+| Record of the planned scenarios | `records/research` | `research.py scenarios`, for the implement role | `research.py read`; the review role | before the first edit of anything but a scenario | |
+| Readings of how much a change can break | `records/research` | `levels.py radius`, for the implement and review roles | `levels.py`, which sets a level by the largest one; the review role | design stage, and each push of a review, where the project reads it | |
+| Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
+| Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
+| Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the test plan is |
+| Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
+| Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
+| Record that a critic ran | `records/critics` | `merge_policy.py` | `merge_policy.py` | when a critic ends | |
+| Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
+| Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
+| Ties of criteria to tests | `records/ties` | `ties.py` | `ties.py`; `qa.py`; `release_runs.py` | with the ledger | |
+| Test runs of a release | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
+| Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
+| Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge` | each hand-back | |
+| Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went | each skill, hook, script and agent call | |
+| Records of a deploy and of a live data step | the run record store | `deploy_run.py`; `live_data.py` | the same script on its next call | a deploy | |
+| Pull request: summary | the pull request | the finish role | the person at the merge ask; the review role and its critic | opening the change | |
+| Pull request: the change's own plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
+| Pull request: open items | the pull request | the finish role | `enforce.py`; the `Nothing deferred` run | opening the change | |
+| Pull request: evidence | the pull request | `qa.py render` | `qa.py ask`; `qa_batch.py` | review | |
+| Recorded answers | comments on the pull request | `enforce.py`, for the review and finish roles | `enforce.py`, as the merge guard | review, merge ask | |
+| Findings and answers on a review thread | threads on the pull request | the review role | the review role on its next pass; the person; the `Nothing deferred` run | review | |
+| Result of a try-it check | a comment on the pull request | `try_it.py`, for the review role | the merge guard; the merge ask | review | |
+| Record of a pass | the pull request, or the item where none is open | the role that ran the pass | nobody | a pass that left something out of its reply | Kept: what a role owes is moved out of the reply and never dropped, by [schema § 8](../plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes). A pass that left nothing out writes none |
+| Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py` | before the merge ask, where the project states a target | |
+| Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
+| Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
+| Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
+| Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |
+| Correction written on the item | the item's body, a dated section of it, or a comment | `research.py write-corrections`, for the implement role | every role that takes the item; the person | design stage, once each open correction is answered | |
+| Source of a duplicate | a comment on the item it was folded into | the filing role | the roles that take the item, through `port.py --invoke read_comments` | a request that repeats an item | |
+| Verdict of a failed gate | a comment on the item | the gate role | whoever repairs the item; the gate role, which replaces it on its next run | an item sent back | |
+| Person's go for a move of the item | a comment on the item | the finish and accept roles | `port.py`, as the move's `--approval` | a move that is the person's | |
+| Answer to an item that needs no change | a comment on the item | the finish role | the critic; the person | closing such an item | |
+| Memory entry | the project's memory store | `save.py`, or the harness's own store | the load role; the harness at a session's start | a save | |
+| Practices record | the file the project names | `practices.py`, for the implement and review roles | `practices.py`; the planner; the review role | a looked-up practice, or a person's correction or stated preference | |
+| Ordering baseline | the directory the project names | `close_out.py` | `close_out.py` on its next pass | close-out | |
+| Day log | where the project sends it | `day_log.py`, for the day-report role | the person who asked; `hours_breakdown.py`; `billing.py` | the end of a day | |
+| Session summary, billing report, hours breakdown | the reply, or where the project sends it | the role of that name | the person who asked | when asked | |
+
+## Scripts that reach a store and write no artifact
+
+| Script | What it does there |
+|---|---|
+| `config.py` | resolves where the stores are |
+| `holder.py` | keeps which session holds a claim: the state of a process, not a text |
+| `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
+| `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
+| `configure.py` | names the store in the questions setup puts |

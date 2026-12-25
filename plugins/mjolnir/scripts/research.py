@@ -769,7 +769,9 @@ FORM: dict[str, object] = {
     },
     "research": "Markdown: what the workers found, assembled by the role, naming every worker "
                 "id in the plan, with each worker's unestablished items kept; in the role's own "
-                "window, what the role read and what it could not establish",
+                "window, what the role read and what it could not establish. It states facts, "
+                "each with the file and line it was read at; it copies out no code a line can "
+                "cite, and argues no design, which is the implementation plan's",
     "rejection": "one JSON object: `question`, the design question as it was put; `options`, "
                  "each proposal it offered, as worded; `reason`, the person's reason, or null "
                  "where none was given",
@@ -783,7 +785,7 @@ FORM: dict[str, object] = {
                       "`Check:` the check that shows it done; where § 59's step runs, a line "
                       "`Practices: <the note>` citing the practice note, and a step that departs "
                       "from a practice in it saying why; the steps § 43's ask carries where the "
-                      "project asks for one",
+                      "project asks for one. It cites the research and does not repeat it",
 }
 
 PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "workers"}
@@ -1040,7 +1042,8 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
           note: str | None = None, person: bool | None = False,
           handbacks: str | None = None,
           removes: tuple[str, ...] = PASS_DOCUMENTS,
-          suite: reader.Block | None = None) -> dict[str, object]:
+          suite: reader.Block | None = None,
+          source: str | None = None) -> dict[str, object]:
     """Keep one document, in the order § 47 states, and refuse what the order forbids.
 
     `note` is where § 59's practice note for the item is kept, where that step runs, and None
@@ -1084,6 +1087,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
                 os.remove(os.path.join(directory, FILES[name]))
         _replace(os.path.join(directory, FILES["binding"]), json.dumps(binding(root)))
         _replace(os.path.join(directory, FILES["plan"]), text)
+        drop_draft(directory, source)
         return {"item": item, "kept": "plan", "path": os.path.join(directory, FILES["plan"])}
     if not os.path.exists(os.path.join(directory, FILES["plan"])):
         raise ResearchError(f"no plan is kept for item {item}: the plan is written before any "
@@ -1148,6 +1152,7 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
         _hold_tests(directory, item, text, suite)
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
+    drop_draft(directory, source, last=kind == "tests")
     return {"item": item, "kept": kind, "path": path}
 
 
@@ -1295,6 +1300,21 @@ def step_reasons(text: str) -> list[str]:
             reasons.append(f"step {number} names {' and '.join(missing)} "
                            f"(`Files:` and `Check:`)")
     return reasons
+
+
+def drop_draft(directory: str, source: str | None, *, last: bool = False) -> None:
+    drafts = os.path.realpath(os.path.join(directory, DRAFTS))
+    spent: list[str] = []
+    if last:
+        with contextlib.suppress(OSError):
+            spent = [os.path.join(drafts, name) for name in os.listdir(drafts)]
+    elif source is not None:
+        spent = [one for one in [os.path.realpath(source)] if os.path.dirname(one) == drafts]
+    for path in spent:
+        with contextlib.suppress(OSError):
+            os.remove(path)
+    with contextlib.suppress(OSError):
+        os.rmdir(drafts)
 
 
 def draft(directory: str, name: str, text: str) -> dict[str, object]:
@@ -1878,7 +1898,8 @@ def main(argv: list[str]) -> int:
             kind = _arg(args, "kind") or ""
             answer = write(directory, root, item, kind, _read_text(_arg(args, "file") or ""),
                            _note(resolved, root, item), person=person,
-                           suite=test_plan.suite_of(resolved))
+                           suite=test_plan.suite_of(resolved),
+                           source=_arg(args, "file"))
             kept_ledger = _ledger_of(resolved, root, item) if kind == "tests" else None
             kept_tests = _document(directory, "tests")
             if kept_ledger is not None and kept_tests is not None:
@@ -2566,6 +2587,43 @@ def self_test() -> int:
             check_that(f"⛔ a draft named {name!r} is refused", ok, detail)
         ok, detail = refused(lambda: draft(directory, "empty.md", "  \n"), "empty")
         check_that("an empty draft is refused", ok, detail)
+        short = str(draft(directory, "short.md", "1. edit a.txt")["path"])
+        ok, detail = refused(partial(write, directory, root, "7", "implementation",
+                                     _read_text(short), None, source=short), "names no file")
+        check_that("⛔ a refused document's draft stays, to be fixed",
+                   ok and os.path.isfile(short), detail)
+        spent = str(draft(directory, "research.md", "what was read")["path"])
+        drop_draft(directory, spent)
+        check_that("⛔ the draft of a document kept before the last goes, and no other draft does",
+                   not os.path.exists(spent) and os.path.isfile(short))
+        elsewhere = os.path.join(where, "mine.md")
+        _replace(elsewhere, whole)
+        drop_draft(directory, elsewhere)
+        check_that("⛔ a document handed over from outside the drafts is not removed, and takes no "
+                   "draft with it", os.path.isfile(elsewhere) and os.path.isfile(short))
+        linked, link = str(draft(directory, "linked.md", "x")["path"]), elsewhere + ".link"
+        os.symlink(linked, link)
+        drop_draft(directory, link)
+        check_that("⛔ a draft handed over through a link is the file removed, never the link",
+                   os.path.islink(link) and not os.path.exists(linked))
+        waiting = str(draft(directory, "tests.json", "{}")["path"])
+        drafted_plan = str(draft(directory, "implementation.md", whole)["path"])
+        write(directory, root, "7", "implementation", whole, None,
+              source=drafted_plan)
+        check_that("⛔ keeping the implementation plan leaves the test plan's draft, which is kept "
+                   "after it",
+                   not os.path.exists(drafted_plan) and os.path.isfile(waiting))
+        _with_tests(directory, root, source=elsewhere)
+        check_that("⛔ a test plan handed over from elsewhere clears the drafts too, and stays "
+                   "where it stood",
+                   os.path.isfile(elsewhere)
+                   and not os.path.exists(os.path.join(directory, DRAFTS)))
+        draft(directory, "left.md", "x")
+        final = str(draft(directory, "tests.json", "{}")["path"])
+        _with_tests(directory, root, source=final)
+        check_that("⛔ the test plan ends the design stage, so every draft goes with it",
+                   not os.path.exists(os.path.join(directory, DRAFTS))
+                   and os.path.isfile(os.path.join(directory, FILES["tests"])))
         # --- a deeper round, and the rejected-set record ---
         quiet: reader.Block = {"orchestration": {"research": "none"}}
         deeper = decide(quiet, [], "implement", None, False, deeper=True)
@@ -2799,13 +2857,13 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
-def _with_tests(directory: str, root: str) -> None:
+def _with_tests(directory: str, root: str, source: str | None = None) -> None:
     keep_condition(directory, root, "7", "acceptance", ["a.txt is edited"], "none", None, None)
     planned: dict[str, object] = {
         "format": 1, "item": "7", "no_suite": "planted", "criteria": [
             {"id": "c1", "text": "a.txt is edited", "units": [{"checks": "the edit is there"}]}]}
     write(directory, root, "7", "tests", json.dumps(planned),
-          suite={"stated": False, "reason": "planted"})
+          suite={"stated": False, "reason": "planted"}, source=source)
 
 
 def _mode(mode: str) -> dict[str, object]:

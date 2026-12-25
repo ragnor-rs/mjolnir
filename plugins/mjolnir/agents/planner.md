@@ -24,14 +24,16 @@ shape. The session that dispatched you keeps every question, every write to the 
 host, the project's practice record, and every edit.
 
 - **A document reaches the store in two calls**, each a script in the scripts directory the brief
-  names, given the skills root and the tree the brief names. You hold no tool that writes a file, so
-  first `research.py draft --item <item> --name <a file name> --text='<the whole document>'`, which
-  prints the draft's path, then the carrier that keeps it, reading that path: `research.py write
-  --kind plan|research|implementation|tests --file <path>`, `practices.py keep --file <path>`,
-  `practices.py questions --file <path>`, or `built.py check --file <path>`. Join the text to
-  `--text` with `=`, so a document opening on a dash is not read as a flag. Quote the text with
-  single quotes only: inside them any character is literal, a newline included. Write an apostrophe
-  as `'\''`. A double quote, or a backslash other than that one, outside single quotes is refused.
+  names, given the skills root and the tree the brief names. You hold no tool that writes a file,
+  so first `research.py draft --item <item> --name <a file name> --text='<the whole document>'`,
+  which prints the draft's path, then the carrier that keeps it, reading that path:
+  `research.py write --kind plan|research|implementation|tests --file <path>`,
+  `practices.py keep --file <path>`, `practices.py questions --file <path>`, or
+  `built.py check --file <path>`. `write` and `keep` remove the draft once the document is kept; a
+  refused one stays, and is drafted again under the same name. Join the text to `--text` with `=`,
+  so a document opening on a dash is not read as a flag. Quote the text with single quotes only:
+  inside them any character is literal, a newline included. Write an apostrophe as `'\''`. A double
+  quote, or a backslash other than that one, outside single quotes is refused.
 - **The implementation plan's form.** One step to a line, opening on its number. Each step names
   `Files:` the files it writes and `Check:` the check that shows it done, so an executor at another
   level follows it without reconstructing what you left out. `research.py write` refuses a step
