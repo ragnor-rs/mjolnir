@@ -156,6 +156,13 @@ only that answer takes the default branch; a non-zero exit still refuses
 
 Looked up at: https://git-scm.com/docs/git-ls-remote
 
+## Git's ancestor test exits 1 for a commit that is no ancestor; any other failure is an error
+
+issue 938: forward_shared in prune.py reads only exit 1 as commits the remote does not have, and any
+other failure as a reading that failed
+
+Looked up at: https://git-scm.com/docs/git-merge-base
+
 ## A reviewer runs a change only in an environment the repository defines; with none it runs none
 
 issue 760: review step 6 reads try_it.py decide --for review; under target none a plan item needing

@@ -1436,11 +1436,15 @@ branch_model:
 `merge.mode: person_on_host` no session makes the merge, so neither the merge carrier nor the third
 one ever fires. The sweep on the event that opens a session is the carrier that remains, beside the
 finishing role waiting for the merge or entered again. For a tree whose branch has landed, the
-sweep stops what the tree holds where `stop_on_merge` is on, before the removal. After the trees, it
-fast-forwards the shared checkout's copy of each base those branches landed on. What each of those
-acts may touch, and what leaves the shared checkout untouched, is
-[§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host)'s. A
-list-only sweep does neither.
+sweep stops what the tree holds where `stop_on_merge` is on, before the removal, by
+[§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host).
+Under every other value it stops nothing ahead of a removal.
+
+**Under every value of `merge.mode`, the sweep brings the shared checkout up to the merges it
+finds.** After the trees, it fast-forwards the shared checkout's copy of each base the landed trees'
+branches landed on, once the host reports the change merged. What leaves the checkout untouched is
+[§ The loop → The shared checkout after a merge](03-the-loop.md#the-shared-checkout-after-a-merge)'s.
+A list-only sweep neither stops nor fast-forwards.
 
 **A sweep can be asked what it would remove, and asking removes nothing.** The sweep run by hand
 gives the verdicts on request, so a project that already holds trees can see them before the first

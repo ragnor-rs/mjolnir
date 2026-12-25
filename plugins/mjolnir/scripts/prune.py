@@ -28,6 +28,8 @@ Usage:
     prune.py merged                    answer a PostToolUse payload on stdin
     prune.py sweep --skills-root .     sweep this project's trees and report
     prune.py sweep --list              say what a sweep would remove, and remove nothing
+    prune.py host-merged stop|forward --change <owner>/<repo>#<number>
+                                       what the finishing role runs around a release
     prune.py --self-test               plant a violation per rule, then hold the rule
 """
 
@@ -141,12 +143,14 @@ PROCEDURE_DELETES = "procedure"
 # reader holds the key to `remove` or this; the default is removal.
 OPEN_LISTS = "list"
 
-# § 46's setting under which a person merges on the host and the sweep releases what that merge
-# landed, and the subsection stating the rule, held to the surface the same way as `ANCHOR`.
+# § 46's setting under which a person merges on the host and the sweep stops what that merge's
+# tree holds, and the subsection stating the rule, held to the surface the same way as `ANCHOR`.
 MERGE_MODE_KEY = "merge.mode"
 MERGE_MODE_PERSON = "person_on_host"
 PERSON_ANCHOR = "a-merge-a-person-makes-on-the-host"
-# The arm the finishing role runs on a change a person merged on the host.
+# The subsection the fast-forward performs, whoever merged and whatever the setting holds.
+SHARED_ANCHOR = "the-shared-checkout-after-a-merge"
+# The arm the finishing role runs on a change the host reports merged.
 HOST_MERGED_ARM = "host-merged"
 HOST_MERGED_STEPS = ("stop", "forward")
 
@@ -702,10 +706,10 @@ def sweep(
 ) -> Report:
     """Remove every tree whose branch has landed, and report what was kept and why.
 
-    `on_landed` and `forward` are a merge a person made on the host
-    (§ The loop → A merge a person makes on the host): the first is asked of each landed tree
-    ahead of its removal, and the second is asked once per base a landed tree's branch was cut
-    from, after every tree. ⛔ A list-only run asks neither, since both act on the machine.
+    `on_landed` is asked of each landed tree ahead of its removal, for a merge a person made on
+    the host (§ The loop → A merge a person makes on the host). `forward` is asked once per base a
+    landed tree's branch was cut from, after every tree (§ The loop → The shared checkout after a
+    merge). ⛔ A list-only run asks neither, since both act on the machine.
 
     `listing` takes every reading a removing run takes and stops at the removal: the tree it would
     have removed is a `listed` verdict, no tree, branch, ref or registration is touched, and no
@@ -1665,15 +1669,13 @@ Carriers = tuple[Optional[Landed], Optional[Callable[[str], "Forward"]], Optiona
 def host_merge_carriers(view: RootView, root: str, skills_root: str | None) -> Carriers:
     """`(the stop ahead of a removal, the fast-forward after the sweep, the host's confirmation)`.
 
-    ⛔ All `None` unless the project states `merge.mode: person_on_host`, so a project stating
-    `ask`, `auto_when_proven` or nothing sweeps exactly as it did. The stop is there only where
-    `stop_on_merge` is on, the reader having held it beside both commands it needs. The
-    confirmation gates both of the others on the host's record of a merged change.
+    The fast-forward and the confirmation are handed over whatever `merge.mode` holds
+    (§ The loop → The shared checkout after a merge). ⛔ The stop is `person_on_host`'s alone, and
+    is there only where `stop_on_merge` is on, the reader having held it beside both commands it
+    needs. The confirmation gates both of the others on the host's record of a merged change.
     """
-    if not person_merges(view):
-        return None, None, None
     stop: Landed | None = None
-    if view.get("branch_model.stop_on_merge") is True:
+    if person_merges(view) and view.get("branch_model.stop_on_merge") is True:
         tree_dir = _stated(view.get("branch_model.tree_dir"))
         up = str(view.get("branch_model.resource_up"))
         down = str(view.get("branch_model.resource_stop"))
@@ -1696,6 +1698,22 @@ def host_merge_carriers(view: RootView, root: str, skills_root: str | None) -> C
     return stop, forward, confirm
 
 
+def change_view(loaded: RootView, slug: str, skills_root: str) -> tuple[RootView | None, str]:
+    """`(the code root the change is in, "")`, or `(None, why)`.
+
+    ⛔ Where the project carries several, the change names its own repository, so the root is the
+    one whose `host.repo` that is, and not the one this call was made from: a call made from
+    another root would move that root's checkout for a merge it never had. Where no single root
+    states the repository, the call's own root answers, as `root_view` reads it.
+    """
+    views = list(loaded.views.values()) if isinstance(loaded, Rooted) else []
+    if len(views) > 1:
+        named = [v for v in views if str(v.get("host.repo") or "").lower() == slug.lower()]
+        if len(named) == 1:
+            return named[0], ""
+    return root_view(loaded, os.path.abspath(skills_root))
+
+
 def host_merged(
     step: str,
     change: str,
@@ -1704,40 +1722,43 @@ def host_merged(
     run: HostRun | None = None,
     reader: Reader | None = None,
 ) -> tuple[int, str]:
-    """`(exit, what was said)` for the finishing role, on a change a person merged on the host.
+    """`(exit, what was said)` for the finishing role, on a change the host reports merged.
 
-    The rule is § The loop's *A merge a person makes on the host*. `stop` runs before the tree is
-    released, under every merge mode, since an ask may be answered that the person merges on the
-    host. `forward` runs after it and is `person_on_host`'s alone. Each acts only once the host
-    reports the change merged. The exits: 0 performed, the sentence saying what; 3 `forward` under
-    another mode, which moves nothing; 4 the host does not report the change merged, so nothing is
-    released; 1 a reading that failed; 2 a configuration or a change that could not be read.
+    `stop` is § The loop's *A merge a person makes on the host* and runs before the tree is
+    released. `forward` is its *The shared checkout after a merge* and runs after the release,
+    whoever merged. Both run under every merge mode. Each acts only once the host reports the
+    change merged. The exits: 0 performed, or a checkout left untouched for a stated case, the
+    sentence saying which; 4 the host does not report the change merged, so nothing is done; 1 a
+    reading that failed; 2 a configuration or a change that could not be read. ⛔ Each stop of
+    `forward` speaks of this command and the checkout, so that none reads as the tree's release
+    having failed.
     """
+    kept, cited = (
+        ("nothing was released", PERSON_ANCHOR) if step == "stop" else
+        ("nothing was released by this command and the shared checkout was left untouched",
+         SHARED_ANCHOR)
+    )
     reader = reader if reader is not None else shared_reader()
     if reader is None:
-        return 2, "⛔ the configuration reader is not reachable, so nothing was released."
+        return 2, f"⛔ the configuration reader is not reachable, so {kept}."
     try:
         loaded, stop = reader.read_or_why(skills_root)
     except Exception as error:  # noqa: BLE001 -- a verdict rather than a traceback
-        return 2, f"⛔ the configuration reader stopped, so nothing was released: {error}"
+        return 2, f"⛔ the configuration reader stopped, so {kept}: {error}"
     if stop or loaded is None:
-        return 2, ("⛔ this project's configuration did not resolve, so nothing was released. "
+        return 2, (f"⛔ this project's configuration did not resolve, so {kept}. "
                    f"{reader.REFUSAL_PREFACE} {stop}" if stop else
                    "this project states no configuration, so nothing here is this route's.")
-    if step != "stop" and not person_merges(loaded):
-        return 3, (f"`{MERGE_MODE_KEY}` is `{loaded.get(MERGE_MODE_KEY) or 'ask'}` here, not "
-                   f"`{MERGE_MODE_PERSON}`, so the shared checkout is not fast-forwarded "
-                   f"({PERSON_ANCHOR}).")
     found = re.fullmatch(r"(?P<slug>[\w.-]+/[\w.-]+)#(?P<number>\d+)", change.strip())
     if not found:
         return 2, f"⛔ {change!r} is not a change as `<owner>/<repo>#<number>`."
-    view, unplaced = root_view(loaded, os.path.abspath(skills_root))
+    view, unplaced = change_view(loaded, found.group("slug"), skills_root)
     if view is None:
-        return 2, f"⛔ nothing was released: {unplaced}."
+        return 2, f"⛔ {kept}: {unplaced}."
     branch, base, why = merged_change(found.group("slug"), found.group("number"),
                                       view.code_root, run=run)
     if branch is None:
-        return 4, f"{why}, so nothing was released ({PERSON_ANCHOR})."
+        return 4, f"{why}, so {kept} ({cited})."
     if step == "stop":
         if view.get("branch_model.stop_on_merge") is not True:
             return 0, ("`branch_model.stop_on_merge` is not on here, so nothing was stopped "
@@ -1859,9 +1880,9 @@ def merged_change(
 ) -> tuple[str | None, str, str]:
     """`(the merged change's head branch, its base branch, "")`, or `(None, "", why)`.
 
-    `confirmed_merge`'s reading, with the base the change landed on beside it: what a merge a
-    person made on the host fast-forwards (§ The loop → A merge a person makes on the host). ⛔ A
-    change the host reports open or closed unmerged comes back as `None`, which releases nothing.
+    `confirmed_merge`'s reading, with the base the change landed on beside it: what the shared
+    checkout is fast-forwarded to (§ The loop → The shared checkout after a merge). ⛔ A change
+    the host reports open or closed unmerged comes back as `None`, which releases nothing.
     """
     args = ["pr", "view", *([number] if number else []), "--json",
             "state,headRefName,baseRefName"]
@@ -2001,7 +2022,7 @@ def _places(given: list[Block]) -> str:
 
 @dataclass
 class Forward:
-    """What became of the shared checkout's copy of a base branch after a merge on the host.
+    """What became of the shared checkout's copy of a base branch after a merge.
 
     `moved` is a fast-forward made and read back. `level` is a checkout already at the merged
     state, which says nothing on the event that opens a session. Every other outcome left the
@@ -2020,7 +2041,7 @@ def forward_shared(
 ) -> Forward:
     """Fast-forward the shared checkout's `base` to the remote's, where nothing there is work.
 
-    The rule is § The loop's *A merge a person makes on the host* and is not restated here. ⛔
+    The rule is § The loop's *The shared checkout after a merge* and is not restated here. ⛔
     Every arm that is not a clean fast-forward of the branch the shared checkout has checked out
     leaves it untouched: another branch, local changes, a base carrying commits the remote does
     not, and a read or a fetch that failed.
@@ -2033,6 +2054,10 @@ def forward_shared(
     where = f"the shared checkout at {main}"
     on = claim.git(main, "symbolic-ref", "--short", "-q", "HEAD", check=False)
     branch = on.stdout.strip()
+    # ⚠️ `-q` answers 1 for a detached head; any other failure is git's own and no answer.
+    if on.returncode not in (0, 1):
+        return Forward(f"which branch {where} has checked out could not be read, so it was left "
+                       f"untouched: {on.stderr.strip() or 'no output'}", failed=True)
     if on.returncode != 0 or not branch:
         return Forward(f"{where} has no branch checked out, so `{base}` was left untouched")
     if branch != base:
@@ -2060,6 +2085,11 @@ def forward_shared(
     if before == target:
         return Forward(f"{where} is already at the merged `{base}` ({target[:12]})", level=True)
     ancestor = claim.git(main, "merge-base", "--is-ancestor", before, target, check=False)
+    # ⛔ Only 1 says *not an ancestor*; any other failure is an error, never work held here.
+    if ancestor.returncode not in (0, 1):
+        return Forward(f"whether {where} can be fast-forwarded to `{remote}/{base}` could not be "
+                       f"read, so it was left untouched: {ancestor.stderr.strip() or 'no output'}",
+                       failed=True)
     if ancestor.returncode != 0:
         return Forward(f"{where} carries commits on `{base}` that `{remote}/{base}` does not, so "
                        "it cannot be fast-forwarded and was left untouched")
@@ -2263,7 +2293,8 @@ def check_the_surface_still_states_this(text: str) -> list[str]:
     return [
         f"this carrier cites `{cited}`, which is not a heading of the surface. Either the "
         "subsection was reworded or the rule it performs is gone."
-        for cited in (ANCHOR, RESOURCE_ANCHOR, STOP_ANCHOR, PERSON_ANCHOR, LEFTOVER_ANCHOR)
+        for cited in (ANCHOR, RESOURCE_ANCHOR, STOP_ANCHOR, PERSON_ANCHOR, SHARED_ANCHOR,
+                      LEFTOVER_ANCHOR)
         if cited not in anchors
     ]
 
@@ -2733,7 +2764,7 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
         unasked = sweep(work, [], "never", tree_dir=_trees(tmp), occupants=lambda _p: [],
                         read=read, remove=_never_removes())
         suite.ok(
-            "⛔ a sweep handed neither carrier — every other `merge.mode` — moves nothing",
+            "⛔ a sweep handed neither carrier moves nothing",
             _head(work) == behind and not unasked.after,
             unasked.report(),
         )
@@ -2799,23 +2830,9 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
 
         state(stated)
         merged_host = _Host("MERGED", "feature/9-x", 0, base="main")
-        handed = _Handed()
-        answer({"cwd": one}, run=handed)
-        suite.ok(
-            "⛔ a project stating another `merge.mode` hands the opening sweep neither carrier",
-            handed.kwargs.get("on_landed") is None and handed.kwargs.get("forward") is None
-            and handed.kwargs.get("confirm") is None,
-            str(handed.kwargs),
-        )
-        code, said = host_merged("forward", "o/r#9", one, run=merged_host)
-        suite.ok(
-            "⛔ and the finishing role's fast-forward answers that it is another setting's",
-            code == 3 and MERGE_MODE_PERSON in said,
-            f"{code} {said}",
-        )
 
         # ⛔ An ask may be answered that the person merges on the host, so the stop runs under
-        # every mode, and the shared checkout is moved under one alone.
+        # every mode.
         moded = "  mode: auto_when_proven\n"
         stopping = (
             '  kind: worktree\n  resource_up: "a-check"\n  resources_running: "a-listing"\n'
@@ -2841,13 +2858,6 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
                     code == 4 and "nothing was released" in said,
                     f"{code} {said}",
                 )
-            before = _head(one)
-            code, said = host_merged("forward", "o/r#9", one, run=merged_host)
-            suite.ok(
-                f"⛔ under {label} the shared checkout is not moved",
-                code == 3 and _head(one) == before,
-                f"{code} {said}",
-            )
             configured.write_text(asking.replace("  kind: worktree\n", stopping, 1),
                                   encoding="utf-8")
             code, said = host_merged("stop", "o/r#9", one, run=merged_host)
@@ -2921,6 +2931,225 @@ def _person_on_host(suite: Suite, shipped: Path) -> None:  # noqa: PLR0915 -- re
             code == 1 and "could not be fetched" in said,
             f"{code} {said}",
         )
+
+
+class _TwoRoots:
+    """A project of two code roots, each stating the repository its changes are in."""
+
+    def __init__(self, **roots: str) -> None:
+        self.views: dict[str, RootView] = {
+            name: _RootAt(where, f"o/{name}") for name, where in roots.items()
+        }
+        self.code_root = ""
+
+    def get(self, path: str, default: Value = None) -> Value:
+        raise RuntimeError(f"{path} is stated per code root here")
+
+
+class _RootAt:
+    """One code root's view: where it is, and its repository on the host."""
+
+    def __init__(self, where: str, repo: str) -> None:
+        self.code_root, self.repo = where, repo
+
+    def get(self, path: str, default: Value = None) -> Value:
+        return self.repo if path == "host.repo" else default
+
+
+def _git_failing(word: str) -> Callable[..., "subprocess.CompletedProcess[str]"]:
+    """git as it is, with one subcommand answering the error it exits 128 for."""
+    real = claim.git
+
+    def run(
+        root: str | Path, *args: str, check: bool = True, timeout: float | None = None
+    ) -> "subprocess.CompletedProcess[str]":
+        if args and args[0] == word:
+            return subprocess.CompletedProcess(list(args), 128, "", "fatal: a planted fault")
+        return real(root, *args, check=check, timeout=timeout)
+
+    return run
+
+
+def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
+    suite: Suite, shipped: Path
+) -> None:
+    """§ The loop → The shared checkout after a merge, under each mode a session merges in."""
+    from unittest import mock  # noqa: PLC0415 -- the suite's planted git faults
+
+    print("\nafter a merge the host confirms, the shared checkout is fast-forwarded whatever "
+          "`merge.mode` holds:")
+
+    stated = (shipped / "github-issues.yaml").read_text(encoding="utf-8")
+    moded = "  mode: auto_when_proven\n"
+    modes = (
+        ("`auto_when_proven`", stated),
+        ("`ask`", stated.replace(moded, "  mode: ask\n", 1)),
+        ("no stated mode", re.sub(r"(?m)^merge:\n(?: .*\n)+", "", stated)),
+    )
+    suite.ok(
+        "the three configurations differ in the mode they state",
+        moded in stated and all(moded not in text for _label, text in modes[1:])
+        and "  mode: ask\n" in modes[1][1] and "\nmerge:\n" not in modes[2][1],
+    )
+    for label, text in modes:
+        with tempfile.TemporaryDirectory() as tmp:
+            place = Path(tmp) / "configured"
+            place.mkdir()
+            _origin, one, two = claim._bare_world(_Place(str(place)))  # noqa: SLF001 -- as above
+            for where in (one, two):
+                for key, value in (("user.email", "a-worker"), ("user.name", "A Worker")):
+                    claim.git(where, "config", key, value)
+            configured = Path(one) / ".claude" / "mjolnir.yaml"
+            configured.parent.mkdir(parents=True)
+            configured.write_text(text, encoding="utf-8")
+            claim.git(one, "add", ".claude/mjolnir.yaml")
+            claim.git(one, "commit", "--quiet", "-m", "configured")
+            claim.git(one, "push", "--quiet", "origin", "main")
+            behind = _head(one)
+            claim.git(two, "pull", "--quiet", "--ff-only", "origin", "main")
+            _commit(two, "merged-by-the-session")
+            claim.git(two, "push", "--quiet", "origin", "main")
+            tip = _head(two)
+            merged = _Host("MERGED", "feature/9-x", 0, base="main")
+
+            def shipped_act(one: str = one, merged: _Host = merged) -> tuple[int, str]:
+                return host_merged("forward", "o/r#9", one, run=merged)
+
+            for named, host in (
+                ("reports open", _Host("OPEN", "feature/9-x", 0, base="main")),
+                ("reports closed unmerged", _Host("CLOSED", "feature/9-x", 0, base="main")),
+                ("does not answer for", _Host("MERGED", "feature/9-x", 1, base="main")),
+            ):
+                code, said = host_merged("forward", "o/r#9", one, run=host)
+                suite.ok(
+                    f"⛔ under {label} a change the host {named} does not move the checkout",
+                    code == 4 and _head(one) == behind and "untouched" in said,
+                    f"{code} {said}",
+                )
+
+            claim.git(one, "checkout", "--quiet", "-b", "elsewhere")
+            code, said = shipped_act()
+            suite.ok(
+                f"⛔ under {label} a checkout on another branch is not moved, and says so",
+                code == 0 and "`elsewhere`" in said and _head(one) == behind
+                and _head(one, "main") == behind,
+                f"{code} {said}",
+            )
+            claim.git(one, "checkout", "--quiet", "main")
+
+            configured.write_text(text + "# somebody's edit\n", encoding="utf-8")
+            code, said = shipped_act()
+            suite.ok(
+                f"⛔ under {label} a checkout with a changed tracked file is not moved",
+                code == 0 and "local changes" in said and _head(one) == behind
+                and "somebody's edit" in configured.read_text(encoding="utf-8"),
+                f"{code} {said}",
+            )
+            configured.write_text(text, encoding="utf-8")
+
+            _commit(one, "own-commit")
+            own = _head(one)
+            code, said = shipped_act()
+            suite.ok(
+                f"⛔ under {label} a checkout with a commit of its own is not moved",
+                code == 0 and "carries commits" in said and _head(one) == own,
+                f"{code} {said}",
+            )
+            claim.git(one, "reset", "--quiet", "--hard", behind)
+
+            url = claim.remote_url(one, "origin") or ""
+            claim.git(one, "remote", "set-url", "origin", str(place / "gone.git"))
+            code, said = shipped_act()
+            suite.ok(
+                f"⛔ under {label} a fetch that fails is a failure, never work held there",
+                code == 1 and _head(one) == behind and "local changes" not in said
+                and "carries commits" not in said,
+                f"{code} {said}",
+            )
+            claim.git(one, "remote", "set-url", "origin", url)
+
+            for word, reading in (("symbolic-ref", "the branch checked out"),
+                                  ("merge-base", "whether it can be fast-forwarded")):
+                with mock.patch.object(claim, "git", _git_failing(word)):
+                    code, said = shipped_act()
+                suite.ok(
+                    f"⛔ under {label} a failed read of {reading} is a failure, never an answer",
+                    code == 1 and "could not be read" in said and _head(one) == behind
+                    and "carries commits" not in said and "no branch" not in said,
+                    f"{code} {said}",
+                )
+
+            # ⛔ Each rule below is a function of the act, so the shipped act and a planted
+            # violation of it are read by the same assertion.
+            def brings_up(act: Callable[[], object], one: str = one, behind: str = behind,
+                          tip: str = tip) -> bool:
+                claim.git(one, "reset", "--quiet", "--hard", behind)
+                act()
+                return _head(one) == tip
+
+            def spares_work(act: Callable[[], object], one: str = one,
+                            behind: str = behind) -> bool:
+                claim.git(one, "reset", "--quiet", "--hard", behind)
+                work = Path(one) / "local.txt"
+                work.write_text("somebody's work\n")
+                act()
+                spared = _head(one) == behind and work.exists()
+                work.unlink()
+                return spared
+
+            def blind(one: str = one) -> None:
+                claim.git(one, "fetch", "--quiet", "origin", "main")
+                claim.git(one, "merge", "--quiet", "--ff-only", "FETCH_HEAD")
+
+            suite.ok(
+                f"under {label} a clean checkout is brought up to the merge",
+                brings_up(shipped_act) and shipped_act()[0] == 0,
+            )
+            suite.ok(
+                f"⛔ and a fast-forward skipped under {label} is caught",
+                not brings_up(lambda: (0, "the shared checkout is not fast-forwarded")),
+            )
+            suite.ok(
+                f"⛔ under {label} a checkout holding an untracked file is not moved, and says so",
+                spares_work(shipped_act),
+            )
+            suite.ok(
+                f"⛔ and one moved without its status read is caught under {label}",
+                brings_up(blind) and not spares_work(blind),
+            )
+
+            handed = _Handed()
+            answer({"cwd": one}, run=handed)
+            suite.ok(
+                f"under {label} the opening sweep is handed the fast-forward and the host's "
+                "confirmation, and no stop",
+                handed.kwargs.get("on_landed") is None
+                and callable(handed.kwargs.get("forward"))
+                and callable(handed.kwargs.get("confirm")),
+                str(handed.kwargs),
+            )
+
+            def opened(forward: object) -> Callable[[], object]:
+                return lambda: forward("main") if callable(forward) else None
+
+            suite.ok(
+                f"and under {label} what it is handed brings the checkout up to the merge",
+                brings_up(opened(handed.kwargs.get("forward"))),
+            )
+            suite.ok(
+                f"⛔ and an opening sweep handed no fast-forward under {label} is caught",
+                not brings_up(opened(None)),
+            )
+
+    project = _TwoRoots(web="/c/web", api="/c/api")
+    suite.ok(
+        "⛔ with several code roots the change's own repository picks the root, not the call's",
+        change_view(project, "O/API", "/c/web") == (project.views["api"], ""),
+    )
+    suite.ok(
+        "⛔ and a change in no root the project states is said, never answered from the first root",
+        change_view(project, "o/elsewhere", "/c/no-such-root")[0] is None,
+    )
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
@@ -4580,6 +4809,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         )
 
     _person_on_host(suite, shipped)
+    _shared_after_every_merge(suite, shipped)
 
     class _View:
         def __init__(self, root: str, on: bool) -> None:
@@ -5169,6 +5399,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             surface.replace("#### A merge a person makes on the host", "#### Something else")
         )),
     )
+    suite.ok(
+        "⛔ and when the heading of the shared checkout after a merge is gone",
+        bool(check_the_surface_still_states_this(
+            surface.replace("#### The shared checkout after a merge", "#### Something else")
+        )),
+    )
     carrier = CARRIER.read_text(encoding="utf-8")
     suite.ok(
         "the carrier still registers this script on the event that opens a session",
@@ -5250,8 +5486,9 @@ def main(argv: list[str]) -> int:
     )
     on_host = sub.add_parser(
         HOST_MERGED_ARM,
-        help="release what a merge a person made on the host landed: `stop` before the tree is "
-             "released, under every merge mode; `forward` after it, under `person_on_host` alone",
+        help="after the host reports a change merged, under every merge mode: `stop` before the "
+             "tree is released, for a merge a person made there; `forward` after it, which "
+             "fast-forwards the shared checkout",
     )
     on_host.add_argument("step", choices=HOST_MERGED_STEPS)
     on_host.add_argument("--change", required=True, help="the change, as <owner>/<repo>#<number>")

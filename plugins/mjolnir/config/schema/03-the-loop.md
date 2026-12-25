@@ -385,14 +385,8 @@ is everything before the merge, and the cleanup after it.
      branch's tree holds is stopped, under that subsection's rules;
   3. the tree is removed, under § 10's pruning rules unchanged — the landed reading, the oracle,
      the occupancy reading and the caller's own tree;
-  4. the shared checkout's copy of the base branch is fast-forwarded to the merged state of the
-     base branch on the remote.
-- ⛔ **The fast-forward never moves a shared checkout that holds work.** It is made only where the
-  shared checkout has the base branch checked out and its status is empty, tracked and untracked
-  alike, and only as a fast-forward. A shared checkout standing on another branch, one with local
-  changes, and one whose base cannot be fast-forwarded are each left untouched, and the report
-  says which and why. A fetch or a read that fails moves nothing and is reported unestablished,
-  under [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish).
+  4. the shared checkout is brought up to the merge, by
+     [*The shared checkout after a merge*](#the-shared-checkout-after-a-merge).
 - **A change that is closed unmerged, or not yet merged, releases nothing**: no stop and no
   fast-forward, on either carrier, and a host record that could not be read is reported
   unestablished rather than read as merged. The finishing role removes no tree for it and reports
@@ -401,11 +395,38 @@ is everything before the merge, and the cleanup after it.
 - **A merge ask answered that the person merges on the host runs the same wait**, whatever
   `merge.mode` states. The answer is recorded as *later*, with the words as given, and the session
   makes no merge call. Once the host reports the change merged, the item moves, what the tree holds
-  is stopped where `stop_on_merge` is on, and the tree is released. The shared checkout is not
-  fast-forwarded, as it is not after a merge the session makes under those values.
+  is stopped where `stop_on_merge` is on, the tree is released, and the shared checkout is brought
+  up to the merge.
 - **Nothing else here is read under `ask`, `auto_when_proven` or an unstated key.** The route is the
   one this section states above, and the guard and the sweep behave exactly as they do without this
   subsection.
+
+#### The shared checkout after a merge
+
+**Once the host reports a change merged, the shared checkout's copy of the change's base branch is
+fast-forwarded to that branch on the remote, whoever merged it and whatever `merge.mode` holds.** A
+session opened in the shared checkout reads its rules and its configuration from there, so a
+checkout left behind hands the next session the old ones.
+
+- **Two carriers do it.** The finishing role does, after the tree's release and before the landing's
+  artifact, whether or not the release succeeded. The sweep on the event that opens a session does,
+  after the trees, for each base a landed tree's branch landed on
+  ([§ 10](13-s10-branch-model.md#pruning-a-tree-whose-branch-has-landed)). A list-only sweep does
+  not.
+- ⛔ **It never moves a shared checkout that holds work.** It is made only where the shared checkout
+  has the base branch checked out and its status is empty, tracked and untracked alike, and only as
+  a fast-forward. A shared checkout standing on another branch, one with local changes, and one
+  whose base carries commits the remote's does not are each left untouched, and the report says
+  which and why.
+- **A fetch or a read that fails moves nothing** and is reported unestablished, under
+  [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish), never as a checkout
+  left alone because it holds work.
+- **A change the host does not report merged moves nothing**: one still open, one closed unmerged,
+  and one whose record could not be read.
+- **It answers for the checkout alone.** A checkout that was not moved leaves the landing, the
+  item's move and the tree's release as they were read, and none of them is reported failed for it.
+- **A local merge into a held branch needs none of this**: it moved that branch in the checkout it
+  was made in.
 
 #### The ask names the change by its address on the host
 
