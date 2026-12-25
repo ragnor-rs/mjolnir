@@ -26,8 +26,10 @@ Usage:
                                         [--command CMD --source WHERE] [--reason TEXT] [--root R]
                                                    say which form the criterion is read in
     ledger.py [--skills-root S] brief --item N --criterion ID [--findings F]
-                                     --interface FILE --path P... [--root R]
+                                     --interface FILE --path P... [--comment-asked TEXT]...
+                                     [--root R]
                                                    what the test writer is handed for one criterion,
+                                                   the rule on comments in code included,
                                                    with what a refused test's critic reproduced
                                                    firing; the criterion's own earlier paths given back
     ledger.py [--skills-root S] test --item N --criterion ID --file P... --command CMD
@@ -81,11 +83,13 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+import surface
 
 CITATION = "§ 44"
 FORMAT = 2
 SUBDIR = "ledger"
 WRITER = os.path.join(HERE, "..", "agents", "test-writer.md")
+COMMENT_RULE = "a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it"
 
 # The tools the test writer may hold: it writes a new file and reads nothing,
 # so nothing of the implementation can reach the context the test is written
@@ -994,8 +998,17 @@ def _form_is_test(entry: reader.Block, ident: str, act: str, unclassified: bool 
                       f"({CITATION}).")
 
 
+def comment_rule(skills_root: str) -> str:
+    try:
+        return surface.whole_unit(COMMENT_RULE, skills_root)
+    except LookupError as error:
+        raise LedgerError(f"the rule on comments in code cannot be handed over: {error} "
+                          f"({CITATION}).") from error
+
+
 def brief(ledger: reader.Block, ident: str, interface: str, root: str,
-          paths: list[str], previous: list[reader.Value] | None = None) -> reader.Block:
+          paths: list[str], previous: list[reader.Value] | None = None, *,
+          asked: list[str] | None = None, skills_root: str = ".") -> reader.Block:
     """What the test writer is handed for one criterion, and nothing of the implementation.
 
     The criterion is the ledger's own text, verbatim. ⛔ Each path is a file the
@@ -1003,7 +1016,8 @@ def brief(ledger: reader.Block, ident: str, interface: str, root: str,
     holds, which `hand_out` gives back before the writer runs: the writer holds no
     tool that reads, so it can only create a file. Where a test was refused, what
     its critic reproduced firing goes with the brief, so the next test is written
-    against what the last one missed.
+    against what the last one missed. The surface's rule on comments in code goes
+    with every brief, beside each comment somebody asked for.
     """
     entry = _criterion(ledger, ident)
     _form_is_test(entry, ident, "is briefed to a test writer")
@@ -1032,14 +1046,17 @@ def brief(ledger: reader.Block, ident: str, interface: str, root: str,
             )
         write.append(relative)
     handed: reader.Block = {"item": ledger.get("item"), "criterion": ident,
-                            "text": entry.get("text"), "interface": interface, "write": write}
+                            "text": entry.get("text"), "interface": interface, "write": write,
+                            "comments": {"rule": comment_rule(skills_root),
+                                         "asked": [*(asked or [])]}}
     if previous:
         handed["missed"] = [*previous]
     return handed
 
 
 def hand_out(path: str, item: str, ident: str, interface: str, root: str,
-             paths: list[str], previous: list[reader.Value] | None = None) -> reader.Block:
+             paths: list[str], previous: list[reader.Value] | None = None, *,
+             asked: list[str] | None = None, skills_root: str = ".") -> reader.Block:
     """Brief the writer, giving back the criterion's own paths it is to write again.
 
     ⛔ Only a path this criterion's earlier brief handed out, or its registered
@@ -1050,7 +1067,8 @@ def hand_out(path: str, item: str, ident: str, interface: str, root: str,
     tree = top(root)
     with _locked(path):
         ledger = load(path, item)
-        handed = brief(ledger, ident, interface, root, paths, previous)
+        handed = brief(ledger, ident, interface, root, paths, previous,
+                       asked=asked, skills_root=skills_root)
         entry = _criterion(ledger, ident)
         test_files = {reader.as_text(file.get("path"))
                       for file in reader.as_blocks(reader.as_block(entry.get("test")).get("files"))}
@@ -1585,6 +1603,9 @@ def build_parser() -> argparse.ArgumentParser:
                                  help="a file the writer is to create, once per file")
             command.add_argument("--findings", default=None,
                                  help="the test critic's findings over the test this one replaces")
+            command.add_argument("--comment-asked", action="append", default=None,
+                                 help="a comment the person, the item or a stated practice asks "
+                                      "for, in its own words, once per ask")
         if name == "test":
             command.add_argument("--file", action="append", required=True,
                                  help="a file of the test, once per file")
@@ -1663,7 +1684,9 @@ def main(argv: list[str]) -> int:
                                  f"{error}") from error
             refused_by = _arg(args, "findings")
             previous = missed(critic.load(refused_by)) if refused_by else None
-            _print(hand_out(path, item, ident, stated, root, _args(args, "path"), previous))
+            _print(hand_out(path, item, ident, stated, root, _args(args, "path"), previous,
+                            asked=_args(args, "comment_asked"),
+                            skills_root=resolved.skills_root))
             return 0
         if chosen == "classify":
             _print(classify(path, item, ident, _arg(args, "form") or "", _arg(args, "command"),
@@ -1882,6 +1905,39 @@ def self_test() -> int:
         ok, said = refused(lambda: brief(load(path, "7"), "c1", "x", root, ["../out.sh"]),
                            "outside the tree")
         check_that("⛔ a path outside the tree is refused", ok, said)
+
+        def carries_rule(given: reader.Block) -> bool:
+            stated = surface.whole_unit(COMMENT_RULE)
+            return reader.as_block(given.get("comments")).get("rule") == stated
+
+        check_that("the brief carries the rule on comments in code as the surface states it",
+                   carries_rule(handed), f"{handed}")
+        check_that("⛔ a brief with the rule left out does not carry it",
+                   not carries_rule({key: value for key, value in handed.items()
+                                     if key != "comments"}))
+        check_that("⛔ a brief whose rule was reworded does not carry it",
+                   not carries_rule({**handed, "comments": {
+                       "rule": "Comment every function.\n", "asked": []}}))
+        check_that("with nothing asked for, the brief says so",
+                   reader.as_block(handed.get("comments")).get("asked") == [], f"{handed}")
+        asked_for = brief(load(path, "7"), "c1", "x", root, ["checks/c1.sh"],
+                          asked=["the unit beside each timeout"])
+        check_that("and what somebody asked for goes with it in its own words",
+                   reader.as_block(asked_for.get("comments")).get("asked")
+                   == ["the unit beside each timeout"], f"{asked_for}")
+        surface_project = os.path.join(scratch, "own-surface")
+        own_copy = os.path.join(surface_project, reader.PLUGIN_IN_REPO, "config",
+                                os.path.basename(reader.SURFACE))
+        os.makedirs(os.path.dirname(own_copy))
+        planted_rule = ("### A comment in code is written where somebody asked for it or a tool "
+                        "reads it\n\nplanted\n")
+        with open(own_copy, "w", encoding="utf-8") as handle:
+            handle.write(f"# Planted\n\n{planted_rule}")
+        from_own = brief(load(path, "7"), "c1", "x", root, ["checks/c1.sh"],
+                         skills_root=surface_project)
+        check_that("the rule is read from the skills root's own surface, never from a copy here",
+                   reader.as_block(from_own.get("comments")).get("rule") == planted_rule,
+                   f"{from_own}")
 
         print("\nThe red a test is registered on:")
         plant("check1.sh", "grep -q two a.txt\n")
@@ -2236,6 +2292,12 @@ def self_test() -> int:
         check_that("⛔ a path the tree holds that is not the criterion's own is refused, and "
                    "nothing is given back", ok and os.path.isfile(os.path.join(root, "n1.sh")),
                    said)
+        with open(own_copy, "w", encoding="utf-8") as handle:
+            handle.write("# Planted\n\n### Another rule\n\nplanted\n")
+        ok, said = refused(lambda: hand_out(forms, "9", "c1", "x", root, ["n1.sh"],
+                                            skills_root=surface_project), COMMENT_RULE)
+        check_that("⛔ a surface stating no rule on comments is refused by name, and nothing is "
+                   "given back", ok and os.path.isfile(os.path.join(root, "n1.sh")), said)
         again_out = hand_out(forms, "9", "c1", "x", root, ["n1.sh"])
         check_that("a path an earlier brief handed out is given back for the writer to write",
                    again_out.get("replaced") == ["n1.sh"]

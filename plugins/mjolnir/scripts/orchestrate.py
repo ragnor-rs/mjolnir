@@ -17,6 +17,7 @@ Usage:
     orchestrate.py [--skills-root S] plan --item N [--root R] [--estimate V]
                                                    the stages in order, each with whether it runs here
     orchestrate.py [--skills-root S] leg --stage K --item N [--root R] [--attempt A]
+                                    [--comment-asked TEXT]...
                                                    what one leg is told, for the `subagents` mechanism
     orchestrate.py [--skills-root S] cut --item N [--root R]
                                                    cut the attempt trees, where several attempts run
@@ -25,6 +26,7 @@ Usage:
     orchestrate.py [--skills-root S] discard --item N [--root R]
                                                    remove every attempt tree, carrying nothing
     orchestrate.py [--skills-root S] script --item N [--root R] [--change O/R#N]
+                                    [--comment-asked TEXT]...
                                                    the workflow's name and its arguments
     orchestrate.py goal [--root R]                 the goal at the tree, as the `Stop` hook reads it
     orchestrate.py [--skills-root S] records --item N --change O/R#N [--root R]
@@ -59,6 +61,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the path is set above
+import surface
 
 if TYPE_CHECKING:
     HostRun = Callable[[list[str], int], tuple[int, str]]
@@ -104,6 +107,7 @@ LEG_ORDER: tuple[str, ...] = ("implement", "gate", "critics")
 # once in the claim tree, and the implementing leg carried in one attempt's tree.
 ATTEMPT_LEGS: tuple[str, ...] = ("tests", "attempt")
 LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, *ATTEMPT_LEGS, "goal")
+CODE_LEGS: tuple[str, ...] = ("implement", "tests", "attempt", "gate", "critics")
 PHASES: dict[str, str] = {"implement": "Implementation", "tests": "Tests", "attempt": "Attempts",
                           "gate": "Gate", "critics": "Critics", "goal": "Goal"}
 ROLES: dict[str, str] = {"implement": "implement", "gate": "finish", "critics": "review"}
@@ -379,8 +383,22 @@ def plan(resolved: reader.Config, item: str, root: str, estimate: str | None) ->
     return answer
 
 
+def _comment_rule(skills_root: str, asked: list[str] | None) -> str:
+    import ledger
+
+    try:
+        rule = surface.whole_unit(ledger.COMMENT_RULE, skills_root)
+    except LookupError as error:
+        raise OrchestrateError(f"the rule on comments in code cannot be handed to a leg: {error} "
+                               f"({CITATION}).") from error
+    named = "".join(f"\n- {text}" for text in asked or []) or " none"
+    return (f"\n\nThis rule binds every line of code you write in this leg. What the item and the "
+            f"project's stated practices ask for, you read yourself. Comments in code the person "
+            f"asked for:{named}\n\n{rule}")
+
+
 def leg_prompt(key: str, item: str, root: str, skills_root: str, count: int = 1,
-               number: int | None = None) -> str:
+               number: int | None = None, *, asked: list[str] | None = None) -> str:
     """What one leg is told: the work it carries and the rules every leg is held to.
 
     `root` is the claim tree for every leg; an `attempt` leg is told its own attempt tree,
@@ -404,9 +422,10 @@ def leg_prompt(key: str, item: str, root: str, skills_root: str, count: int = 1,
         # The same top the cut reads, so the tree a leg is told is the tree that was cut.
         tree = str(claim.attempt_tree(_top(root), number))
     work = LEG_WORK[key].format(count=count, number=number, item=item)
-    return LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=tree,
+    told = LEG_RULES.format(item=item, citation=CITATION, skill=SKILLS[key], root=tree,
                             work=work, readers=", ".join(READERS), scripts=HERE,
                             skills_root=skills_root)
+    return told + _comment_rule(skills_root, asked) if key in CODE_LEGS else told
 
 
 def command_prompt(operation: str, item: str, root: str, skills_root: str) -> str:
@@ -419,7 +438,8 @@ def command_prompt(operation: str, item: str, root: str, skills_root: str) -> st
                                  root=root)
 
 
-def script_args(resolved: reader.Config, item: str, root: str, change: str | None) -> reader.Block:
+def script_args(resolved: reader.Config, item: str, root: str, change: str | None, *,
+                asked: list[str] | None = None) -> reader.Block:
     """The workflow's name, the plugin carrying it, and its arguments. ⛔ Refused outside `workflow`."""
     mode, why = _mode(resolved.data, resolved.undeclared())
     if mode != "workflow":
@@ -427,11 +447,11 @@ def script_args(resolved: reader.Config, item: str, root: str, change: str | Non
                                f"mechanism's alone ({CITATION}).")
     _legs_enterable(resolved.data, why)
     return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}",
-            "args": pipeline_args(resolved, item, root, change)}
+            "args": pipeline_args(resolved, item, root, change, asked=asked)}
 
 
 def pipeline_args(resolved: reader.Config, item: str, root: str, change: str | None,
-                  tag: str | None = None) -> reader.Block:
+                  tag: str | None = None, *, asked: list[str] | None = None) -> reader.Block:
     """One item's pipeline arguments: what `item.js` reads, and what `milestone.js` hands each item.
 
     ⛔ The one statement of an item's pipeline, so a grouping's link (§ 51) runs each item exactly
@@ -447,7 +467,8 @@ def pipeline_args(resolved: reader.Config, item: str, root: str, change: str | N
         if _mapped(resolved.data, "review"):
             order.append("critics")
     legs: list[reader.Value] = [
-        {"key": key, "phase": PHASES[key], "prompt": leg_prompt(key, item, root, skills_root)}
+        {"key": key, "phase": PHASES[key],
+         "prompt": leg_prompt(key, item, root, skills_root, asked=asked)}
         for key in (*order, "goal")]
     budget = resolved.get("goal.budget")
     args: reader.Block = {"item": item, "order": list(order), "legs": legs,
@@ -464,14 +485,15 @@ def pipeline_args(resolved: reader.Config, item: str, root: str, change: str | N
     count, _ = attempts(resolved, root, item)
     if count > 1 and not change:
         legs.append({"key": "tests", "phase": PHASES["tests"],
-                     "prompt": leg_prompt("tests", item, root, skills_root, count)})
+                     "prompt": leg_prompt("tests", item, root, skills_root, count, asked=asked)})
         for step in COMMAND_STEPS:
             legs.append({"key": step, "phase": PHASES["attempt"],
                          "prompt": command_prompt(step, item, root, skills_root)})
         args["attempts"] = count
         args["attempt_legs"] = [
             {"key": f"attempt-{number}", "number": number, "phase": PHASES["attempt"],
-             "prompt": leg_prompt("attempt", item, root, skills_root, count, number)}
+             "prompt": leg_prompt("attempt", item, root, skills_root, count, number,
+                                  asked=asked)}
             for number in range(1, count + 1)]
         args["spend"] = spend(count)
     return args
@@ -801,6 +823,14 @@ def _arg(args: argparse.Namespace, name: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
+def comments_asked(args: argparse.Namespace) -> list[str]:
+    given: object = getattr(args, "comment_asked", None)
+    if not isinstance(given, list):
+        return []
+    held: list[object] = given
+    return [entry for entry in held if isinstance(entry, str)]
+
+
 def _print(answer: object) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
@@ -831,6 +861,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--item", required=True)
     run.add_argument("--root", default=".")
     run.add_argument("--change")
+    for node in (told, run):
+        node.add_argument("--comment-asked", action="append", default=None,
+                          help="a comment in code the person asked for, in their own words, "
+                               "once per ask")
     reading = sub.add_parser("goal", help="the goal at the tree, as the Stop hook reads it")
     reading.add_argument("--root", default=".")
     kept = sub.add_parser("records", help="every record the hooks and later legs read")
@@ -874,7 +908,8 @@ def main(argv: list[str]) -> int:
             # it was told before the key, whatever the tree.
             count = attempts(resolved, root, item)[0] if stage in ATTEMPT_LEGS else 1
             print(leg_prompt(stage, item, root, os.path.abspath(resolved.skills_root), count,
-                             number if isinstance(number, int) else None))
+                             number if isinstance(number, int) else None,
+                             asked=comments_asked(args)))
             return 0
         if chosen == "cut":
             _print(cut(resolved, item, root))
@@ -884,7 +919,8 @@ def main(argv: list[str]) -> int:
             _print(settled)
             return 0 if settled["settled"] is True else 1
         if chosen == "script":
-            _print(script_args(resolved, item, root, _arg(args, "change")))
+            _print(script_args(resolved, item, root, _arg(args, "change"),
+                               asked=comments_asked(args)))
             return 0
         held = records(resolved, item, _arg(args, "change") or "", root)
         _print(held)
@@ -1369,6 +1405,45 @@ def _suite() -> int:
         except OrchestrateError as error:
             refused = error
         check("the merge ask is no leg a prompt is written for", refused is not None)
+
+        import ledger
+
+        def carries_rule(told: str) -> bool:
+            return surface.whole_unit(ledger.COMMENT_RULE) in told
+
+        for key in CODE_LEGS:
+            several = key in ATTEMPT_LEGS
+            told = leg_prompt(key, "7", root, EXAMPLES, 2 if several else 1,
+                              1 if key == "attempt" else None)
+            check(f"the {key} leg carries the rule on comments in code as the surface states it",
+                  carries_rule(told))
+            check(f"⛔ and the {key} leg's prompt with the rule cut out does not",
+                  not carries_rule(told.replace(surface.whole_unit(ledger.COMMENT_RULE), "")))
+        check("the goal leg writes no code and is not handed it",
+              not carries_rule(leg_prompt("goal", "7", root, EXAMPLES)))
+        check("with nothing asked for, a code leg is told so",
+              "the person asked for: none\n" in leg_prompt("implement", "7", root, EXAMPLES))
+        unit = "the unit beside each timeout"
+        check("and what the person asked for reaches it in their own words",
+              f"\n- {unit}\n" in leg_prompt("implement", "7", root, EXAMPLES, asked=[unit]))
+        run_legs = reader.as_list(pipeline_args(workflow, "7", root, None, asked=[unit])["legs"])
+        check("and reaches every leg of a workflow's run that writes code",
+              [reader.as_text(reader.as_block(leg).get("key")) for leg in run_legs
+               if unit in reader.as_text(reader.as_block(leg).get("prompt"))]
+              == ["implement", "gate", "critics"])
+        with tempfile.TemporaryDirectory() as elsewhere:
+            own_copy = os.path.join(elsewhere, reader.PLUGIN_IN_REPO, "config",
+                                    os.path.basename(reader.SURFACE))
+            os.makedirs(os.path.dirname(own_copy))
+            with open(own_copy, "w", encoding="utf-8") as handle:
+                handle.write("# Planted\n\n### Another rule\n\nplanted\n")
+            refused = None
+            try:
+                leg_prompt("implement", "7", root, elsewhere)
+            except OrchestrateError as error:
+                refused = error
+            check("⛔ a surface stating no rule on comments is refused by name",
+                  refused is not None and ledger.COMMENT_RULE in str(refused), repr(refused))
 
         print("\nThe workflow's script and arguments:")
         for mode in ("none", "subagents"):
