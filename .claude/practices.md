@@ -125,6 +125,15 @@ a local run keeps executed nothing, affects no test and count unread as separate
 
 Looked up at: https://docs.pytest.org/en/stable/reference/exit-codes.html
 
+## A test that fails by chance is fixed in the branch that meets it, never re-run until it passes
+
+Applies to: a test that fails now and then on unchanged code
+
+the run log's suite rewrote planted files while calls it had started read them, and compared the
+machine's speed; it failed by chance on five branches
+
+Given on: issue 919
+
 ## Test impact analysis runs every test for a change it cannot understand
 
 Applies to: affected-test selection; test impact analysis
@@ -908,6 +917,28 @@ https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-
 issue 863: five headless runs for each case and arm, both arms measured the same way
 
 Looked up at: https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents
+
+## A run's cost is read from the totals that count its subagents, never from the top loop's usage
+
+issue 919: a trial's tokens and price are the totals over the session and its agents; a resumed
+session's totals are cumulative, so a shared prefix is subtracted
+
+Looked up at: https://code.claude.com/docs/en/agent-sdk/cost-tracking
+
+## A replay of a landed change runs in a one-commit repository with no network, the fix unreachable
+
+issue 919: each trial clone holds the base commit's tree alone, a local remote, and the plugin of
+that same base commit
+
+Looked up at: https://cursor.com/blog/reward-hacking-coding-benchmarks
+
+## A judge comparing two variants is not told which one it reads
+
+issue 919: the critic reads each end state under a random name, matched to its arm once every count
+is written
+
+Looked up at:
+https://claude.com/blog/improving-skill-creator-test-measure-and-refine-agent-skills
 
 ## A compaction brings back only a skill's first 5,000 tokens, so long text stays out of its body
 

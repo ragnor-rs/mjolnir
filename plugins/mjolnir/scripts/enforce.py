@@ -188,9 +188,6 @@ class ClaimCarrier(Protocol):
     def remote_ref_sha(self, root: str, remote: str, branch: str,
                        timeout: float | None = None) -> str | None: ...
 
-    def change_in(self, root: str, remote: str,
-                  timeout: float | None = None) -> tuple[str, str, list[str], str | None]: ...
-
 
 if TYPE_CHECKING:
     Loader = Callable[[], Union[ClaimCarrier, None]]
@@ -7763,7 +7760,7 @@ def _two_code_roots_with_suites(where: Path) -> Config:
     for name in ("first", "second"):
         (where / name).mkdir(parents=True)
         roots[name] = {"path": str(where / name), "host": {
-            "repo": f"an-owner/{name}",
+            "repo": f"an-owner/{name}", "run_checks_locally": False,
             "checks": [{"workflow": f"Suite {name}", "mirrors": f"a-runner {name}",
                         "triggers": "pull_request -> *"}]}}
     with open(SURFACE.parent / "examples" / "github-issues.yaml", encoding="utf-8") as handle:
@@ -8084,10 +8081,6 @@ class _OneReadMissing:
     def remote_ref_sha(self, root: str, remote: str, branch: str,
                        timeout: float | None = None) -> str | None:
         return self._real.remote_ref_sha(root, remote, branch, timeout)
-
-    def change_in(self, root: str, remote: str,
-                  timeout: float | None = None) -> tuple[str, str, list[str], str | None]:
-        return self._real.change_in(root, remote, timeout)
 
     def git(self, root: str, *args: str, check: bool = True,
             timeout: float | None = None) -> GitResult:

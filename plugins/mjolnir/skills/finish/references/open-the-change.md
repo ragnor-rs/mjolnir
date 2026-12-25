@@ -43,8 +43,8 @@ state plainly that nothing was stashed or moved, and leave it alone.
 
 ## The tests the change affects, and then the checks this push starts
 
-⛔ **The tests are run on this machine once the change is committed, and no change is opened until they
-are green**, by
+⛔ **The tests are run on this machine once the change is committed, and no change is opened until
+they are green**, by
 [`§ 31 → The tests a session runs on its own machine`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine):
 
 ```bash
@@ -199,7 +199,8 @@ direction that passes. A step that was not run is written as not run.
 ⛔ **A check a `host.checks` workflow mirrors is answered by the host's run on the pushed commit,
 and its line quotes that run** — the workflow, the commit and the conclusion `settle` read. The
 pass before the push and step 3's local tests are written beside those lines, as each was printed,
-and never in the place of one. Any other local line is written only for a command no workflow mirrors, or for a run
+and never in the place of one. Any other local line is written only for a command no workflow
+mirrors, or for a run
 [`§ 18`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)'s escape admits.
 
 **The open items section states that there are none, and that statement is read back.** By

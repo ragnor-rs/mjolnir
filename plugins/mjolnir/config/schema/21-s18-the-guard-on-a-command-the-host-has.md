@@ -28,9 +28,10 @@ probe, which the escape below admits by name. **One exception, for the tests a c
 before it exists for the host to run**: the commands
 [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)
 names for the session's own machine, which are let through with the setting on as well. An edit, a
-fix or an unpushed commit is committed, pushed and read through the runs port's `settle`. Measured on one session before this was a rule: it
-ran its suites, the strict typing gate and every mirror — 68 commands in one sweep — locally before
-each push, then waited for the host to run the same commands on the same code.
+fix or an unpushed commit is committed, pushed and read through the runs port's `settle`. Measured
+on one session before this was a rule: it ran its suites, the strict typing gate and every mirror —
+68 commands in one sweep — locally before each push, then waited for the host to run the same
+commands on the same code.
 
 **Which direction it fails in is already decided.** A local run is a call that can be run again, so
 § 7's [table](10-s7-carrier.md#which-direction-a-guard-fails-in) puts every unestablished fact on the *proceeds*

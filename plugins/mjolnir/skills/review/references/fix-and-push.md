@@ -76,7 +76,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 ```
 
 Where a check fails, fix it and run it by itself with `--check <workflow>` before the next commit.
-Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-checks-this-push-starts-before-it). What `local_checks.py report` says is quoted in this
+Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts). What `local_checks.py report` says is quoted in this
 pass's reply.
 
 ⛔ **Then push, and check the upstream before doing it.** A branch cut without tracking disabled
