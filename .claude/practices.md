@@ -56,6 +56,12 @@ issue 666: surface.py printing the unit a citation of schema.md names; matching 
 
 Looked up at: https://glama.ai/mcp/servers/safiyu/kontexta/tools/files.read_section
 
+## A comment a tool reads is known by that tool's own documented marker, never by its look
+
+issue 914: which new code comments need nobody to ask for them; each tool documents its own markers
+
+Looked up at: https://eslint.org/docs/latest/rules/capitalized-comments
+
 ## A copy report extends shared word windows of a set length into maximal runs, prose only
 
 issue 668: documents.copied_words; fenced code and headings are kept out of the compared words, as

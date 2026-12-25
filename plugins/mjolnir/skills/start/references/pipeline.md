@@ -16,6 +16,8 @@
   its header ending in "go?", by
   [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
   and treat a stop it returns as a stop.
+- ⛔ Each comment in code the person asked for goes to the legs, which cannot see this session:
+  `--comment-asked "<their words>"`, once per ask, on `script` and on every `leg`.
 - **The level each leg runs at** is
   [`§ 57`](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)'s. Under `subagents`, each
   leg's dispatch carries the arguments
