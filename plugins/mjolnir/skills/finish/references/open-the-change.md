@@ -54,7 +54,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 
 - **It exits 0** ⇒ push. That is also the answer where the project turned the setting off.
 - **It exits 1** ⇒ the output names each failed check and what it printed. Fix it in this change,
-  run that check alone with `--check <workflow>`, commit, and take the pass again.
+  run that check alone with `--check <workflow>`, whose exit is that check's alone, commit, and
+  take the pass again.
 - **It exits 2** ⇒ something could not be read, named; the push would be refused on the same
   reading.
 - **It exits 3** ⇒ a check did not finish or got no place. Run it again: what passed is not

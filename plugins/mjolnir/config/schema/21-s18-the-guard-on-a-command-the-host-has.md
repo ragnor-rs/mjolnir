@@ -135,7 +135,9 @@ The host's run answers it, so it does not hold the push. The reasons are these a
 | it is an end-to-end or acceptance tier, or one started only when asked | [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) |
 | it spends money | [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) |
 | no local command is stated for it, or whether the push starts it is not known | § 2 |
-| a tool or a language version it needs is not on this machine | the pass itself, which says what is missing |
+| a tool or a language version it needs is not on this machine, or what it runs with could not be prepared | the pass itself, which says what is missing. A tool the command sets up for itself is not missing: that check runs, and what it exits with is its answer |
+| where it runs is not on this machine, or could not be told: a command root behind a form, one that did not resolve, a directory that is not here | [§ 1](04-s1-roots.md#1-roots) |
+| the machine could not start it | the pass itself, with the error |
 | the machine fails it and the change does not | `excuse`, below |
 
 **What each result is worth.** A result is kept for one commit, one state of the tree and one
@@ -151,18 +153,21 @@ is answered only by results taken at its own commit with nothing uncommitted.
 | not run here, with its reason | lets it go |
 
 **While fixing, the check that failed is run alone**, with `--check <workflow>`, on the edited tree
-if that is quicker. **The full pass is then taken once, over the commit that will be pushed**: it
-runs only what has no green result there. Where the tree carries edits that are not part of the
-push, `--in-a-clean-tree` takes the pass in a clone of the commit. Where the push updates another
-branch than the tree is on, or the tree is on none, `--branch <name>` names the one it updates,
-since that decides which checks it starts.
+if that is quicker, and the exit status is then that check's alone. **The full pass is then taken
+once, over the commit that will be pushed**: it runs only what has no green result there. Where the
+tree carries edits that are not part of the push, `--in-a-clean-tree` takes the pass in a temporary
+clone of the commit, and not in a second worktree: a check may read the branch it is on, and git
+checks one branch out in one worktree only. Where the push updates another branch than the tree is
+on, or the tree is on none, `--branch <name>` names the one it updates, since that decides which
+checks it starts.
 
 **The pass runs checks side by side, on half the machine's processors.** Each takes its places on a
 limited resource as any other command does. A check is started without the variables the harness
 sets for a session, since the host has none and a check reading one would answer about this
 session. One that failed beside others is run again alone, and that second answer stands; a pass
 reached that way is reported as one. A check is stopped at `host.runner.budget_minutes`, or at 30
-minutes where none is stated.
+minutes where none is stated. Whatever a check started in the background is ended with it, as the
+host's machine is thrown away.
 
 **`excuse --check <workflow>` answers a failure the machine causes.** It runs the check at the
 commit the change is based on and reads the host's run of that commit. What it answers holds for

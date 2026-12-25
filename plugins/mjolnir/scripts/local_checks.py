@@ -23,7 +23,8 @@ or on none.
 
 Exit status: 0 the push may go (for `plan` and `report`: the answer was produced), 1 a check
 failed or the call was refused, 2 the configuration, the tree, a record or the host could not be
-read, 3 a check has not run, did not finish or is waiting for a place.
+read, 3 a check has not run, did not finish or is waiting for a place. `run --check` exits by the
+checks it names alone.
 """
 
 from __future__ import annotations
@@ -283,6 +284,13 @@ def load_record(path: str, binding: reader.Block) -> reader.Block:
     return record
 
 
+def _over(kept: reader.Block, result: reader.Block) -> reader.Block:
+    failed = kept if kept.get("state") == FAILED else reader.as_block(kept.get("failed"))
+    if result.get("excused") or result.get("state") in (PASSED, FAILED) or not failed:
+        return result
+    return failed if result.get("state") == NOT_HERE else {**result, "failed": failed}
+
+
 def _keep(path: str, binding: reader.Block, key: str, result: reader.Block | None) -> None:
     with _locked(os.path.dirname(path)):
         record = load_record(path, binding)
@@ -290,7 +298,7 @@ def _keep(path: str, binding: reader.Block, key: str, result: reader.Block | Non
         if result is None:
             checks.pop(key, None)
         else:
-            checks[key] = result
+            checks[key] = _over(reader.as_block(checks.get(key)), result)
         _written_whole(path, {**record, "checks": checks})
 
 
@@ -330,6 +338,23 @@ def _environment() -> dict[str, str]:
             and not name.startswith(SESSION_PREFIX)}
 
 
+def _end_group(process: subprocess.Popen[str] | subprocess.Popen[bytes]) -> None:
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(process.pid, signal.SIGKILL)
+
+
+def _in_its_own_group(command: str, at: str,
+                      told: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    with subprocess.Popen(command, shell=True, cwd=at, env=told, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          start_new_session=True) as process:
+        try:
+            printed, said = process.communicate(timeout=PREPARE_SECONDS)
+        finally:
+            _end_group(process)
+    return subprocess.CompletedProcess(command, process.returncode, printed, said)
+
+
 def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:
     held = {**_environment(),
             STORE_VARIABLE: os.path.join(ledger.common_dir(clone), "mjolnir", "local")}
@@ -338,9 +363,7 @@ def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, s
         return held, None
     named = f"what the checks run with could not be prepared: `{command}`"
     try:
-        ran = subprocess.run(command, shell=True, cwd=_within(resolved, root, resolved.code_root),
-                             capture_output=True, text=True, timeout=PREPARE_SECONDS, env=held,
-                             stdin=subprocess.DEVNULL)
+        ran = _in_its_own_group(command, _within(resolved, root, resolved.code_root), held)
     except (OSError, subprocess.TimeoutExpired) as error:
         return held, f"{named} did not finish ({type(error).__name__})"
     if ran.returncode != 0:
@@ -353,8 +376,13 @@ def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, s
 
 
 def missing_tool(command: str, told: dict[str, str], at: str) -> str | None:
-    chains = [spend.command_chain(segment) for segment in spend.segments(command)]
-    words = [chain[0][0] for chain in chains if chain]
+    words: list[str] = []
+    for segment in spend.segments(command):
+        chain = spend.command_chain(segment)
+        if chain:
+            words.append(chain[0][0])
+        if not chain or chain[0][0] != "cd":
+            break
     named = [word for word in words
              if word and "/" not in word and not word.startswith(("(", "{", "$", "!"))]
     if not named:
@@ -443,8 +471,7 @@ class Launched:
             stderr=subprocess.STDOUT, start_new_session=True, env=told)
 
     def end(self) -> None:
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(self.process.pid, signal.SIGKILL)
+        _end_group(self.process)
         self.process.wait()
 
     def output(self) -> str:
@@ -460,6 +487,16 @@ def _tail(output: str) -> str:
 
 def _ended(signum: int, _frame: FrameType | None) -> None:
     raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def _ended_by_a_signal() -> Iterator[None]:
+    before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
 
 
 class Sweep:
@@ -506,8 +543,7 @@ class Sweep:
             over = status is None and spent > self.timeout
             if status is None and not over:
                 continue
-            if over:
-                one.end()
+            one.end()
             output = one.output()
             self.running.remove(one)
             self.places.give_back(one.command, reader.as_text(one.check["key"]), self._commands())
@@ -641,7 +677,8 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     if binding["worktree"] == CLEAN:
         base, paths = change_at(resolved, root, reader.as_text(binding["head"]), branch, REMOTE)
     else:
-        _branch, base, paths, unread = claim.change_in(root, REMOTE)
+        _branch, base, paths, unread = claim.change_in(
+            root, REMOTE, onto=onto, onto_base=onto and base_of(resolved, root, onto, REMOTE))
         if unread is not None:
             raise Unreadable(f"{unread} ({CITATION}).")
     checks = _wanted(planned(resolved, branch, base, paths), names)
@@ -653,9 +690,6 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     width = at_once or _at_once()
 
     def keep(key: str, result: reader.Block | None) -> None:
-        if (result is not None and result.get("state") == NOT_HERE
-                and reader.as_block(held.get(key)).get("state") == FAILED):
-            return
         if result is not None and "whole" in result:
             log = f"{path[:-len('.json')]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.log"
             with open(log, "w", encoding="utf-8", errors="replace") as out:
@@ -674,8 +708,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                 f"of no commit. Edit nothing during a pass; where a check itself writes files, "
                 f"take it with `--in-a-clean-tree` ({CITATION}).")
 
-    before = {number: signal.signal(number, _ended) for number in (signal.SIGTERM, signal.SIGHUP)}
-    try:
+    with _ended_by_a_signal():
         with contextlib.ExitStack() as stack:
             tree = root
             if in_a_clean_tree:
@@ -702,9 +735,6 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
                                "command": check["command"], "again": True})
             finally:
                 sweep.end()
-    finally:
-        for number, handler in before.items():
-            signal.signal(number, handler)
     answer = evaluated(resolved, root, binding, branch, base, paths)
     if not names:
         spent: reader.Block = {
@@ -752,6 +782,10 @@ def status_of(answer: reader.Block) -> int:
 
 def _names(check: reader.Block) -> str:
     return ", ".join(reader.as_texts(check.get("workflows")))
+
+
+def of_the_named(answer: reader.Block, names: list[str]) -> reader.Block:
+    return {**answer, "checks": [*_wanted(reader.as_blocks(answer.get("checks")), names)]}
 
 
 def report(answer: reader.Block) -> list[str]:
@@ -803,9 +837,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
            host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
            onto: str | None = None) -> tuple[reader.Block, int]:
     branch = onto or branch_of(root)
-    binding = ledger.binding(root, ledger.config_digest(resolved))
-    if binding["worktree"] != CLEAN:
-        raise LocalCheckError(f"the tree carries uncommitted changes; commit them first ({CITATION}).")
+    binding = {**ledger.binding(root, ledger.config_digest(resolved)), "worktree": CLEAN}
     answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
               if workflow in reader.as_texts(check.get("workflows"))]
@@ -814,23 +846,16 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     check = failed[0]
     base = _git(root, "merge-base", f"{REMOTE}/{answer['base']}", "HEAD").strip()
     said: reader.Block = {"check": workflow, "base": base}
-    with clean_tree(resolved, root, base, branch) as at:
+    with _ended_by_a_signal(), clean_tree(resolved, root, base, branch) as at:
         told, unprepared = prepare(resolved, at, root)
         if unprepared is not None:
             raise Unreadable(unprepared)
-        kept: list[reader.Block] = []
-        places = Places(resolved, root)
-        sweep = Sweep(resolved, at, told, _minutes(resolved) * 60,
-                      lambda _key_of, result: kept.append(result) if result else None, places,
-                      lambda: None)
-        before = {number: signal.signal(number, _ended)
-                  for number in (signal.SIGTERM, signal.SIGHUP)}
+        sweep = Sweep(resolved, at, told, _minutes(resolved) * 60, lambda _key_of, _result: None,
+                      Places(resolved, root), lambda: None)
         try:
             _beside, there = sweep.take([check], 1)[reader.as_text(check["key"])]
         finally:
             sweep.end()
-            for number, handler in before.items():
-                signal.signal(number, handler)
     if there.get("state") == PASSED:
         return {**said, "excused": False,
                 "reply": [f"`{workflow}` passes at the base commit {base[:12]}, so this change "
@@ -918,6 +943,7 @@ def main(argv: list[str]) -> int:
             answer, status = excuse(resolved, root, _arg(args, "check") or "", onto=onto)
             _print(answer)
             return status
+        names: list[str] = []
         if chosen == "run":
             listed: object = args.check
             names = [str(name) for name in listed] if isinstance(listed, list) else []
@@ -930,8 +956,17 @@ def main(argv: list[str]) -> int:
         if chosen == "report":
             print("\n".join(report(answer)))
             return 0
+        whole = status_of(answer)
+        lines: list[reader.Value] = []
+        if chosen == "run" and names:
+            answer = of_the_named(answer, names)
+            lines = [f"Not started by this push: {_names(check)}: {check.get('why')}."
+                     for check in in_state(answer, NOT_STARTED)]
+            if status_of(answer) == 0 and whole != 0:
+                lines.append(f"Only the checks named were read. The push still waits for the "
+                             f"others: `{COMMAND} run` without `--check` ({CITATION}).")
         _print({"branch": answer["branch"], "head": answer["head"], "record": answer["record"],
-                "pass": answer.get("pass"), "reply": [*report(answer)]})
+                "pass": answer.get("pass"), "reply": [*report(answer), *lines]})
         return status_of(answer)
     except LocalCheckError as error:
         _print({"reply": [str(error)]})
@@ -1126,9 +1161,11 @@ def self_test() -> int:
                    status == 1 and "real defect" in str(answer["reply"]), answer)
         check_that("one the host has no run of at the base is not excused",
                    *refused(lambda: excuse(ill, machine, "Sound", host(None)), "not known"))
+        write_in(machine, "note.txt", "not part of the push\n")
         answer, status = excuse(ill, machine, "Sound", host("success"))
+        os.unlink(os.path.join(machine, "note.txt"))
         after = _now(ill, machine)
-        check_that("one red here at the base and green on the host is the machine's",
+        check_that("one red here at the base and green on the host is the machine's, edits or none",
                    status == 0 and states(after)["Sound"] == NOT_HERE and status_of(after) == 0
                    and "wrong version" in why(after, "Sound"), report(after))
         check_that("and the next pass over that commit leaves it excused",
@@ -1152,12 +1189,28 @@ def self_test() -> int:
                    states(told)["Compound"] == NOT_HERE
                    and "a-tool-nobody-has" in why(told, "Compound"), report(told))
 
+        made_there = a_project(os.path.join(scratch, "made-there"), [
+            a_check("Its own tool", ". ./env.sh && set_up_there")],
+            files={"env.sh": "set_up_there() { return 1; }\n"})
+        commit_in(made_there, "app/more.txt", "more\n")
+        told = run(reader.load(made_there), made_there, [])
+        check_that("a tool the command itself sets up is not missing, and its failure holds the push",
+                   states(told)["Its own tool"] == FAILED and status_of(told) == 1, report(told))
+
         flag = os.path.join(scratch, "nothing-can-be-prepared")
         kept_red = a_project(os.path.join(scratch, "kept-red"), [
             a_check("Sound", "grep -q sound app/core.txt")],
             host={"local_environment": f"test ! -e {flag} && echo {scratch}"})
         commit_in(kept_red, "app/core.txt", "broken\n")
-        run(reader.load(kept_red), kept_red, [])
+        reads_red = reader.load(kept_red)
+        first_red = in_state(run(reads_red, kept_red, []), FAILED)[0]
+        bound = ledger.binding(kept_red, ledger.config_digest(reads_red))
+        for state in (STARTED, WAITING):
+            _keep(record_path(reads_red, kept_red, bound), bound, reader.as_text(first_red["key"]),
+                  {"state": state, "workflows": first_red["workflows"],
+                   "command": first_red["command"]})
+        check_that("a failed check started again and never ended holds the push as unfinished",
+                   status_of(_now(reads_red, kept_red)) == 3, report(_now(reads_red, kept_red)))
         write_in(scratch, "nothing-can-be-prepared", "")
         told = run(reader.load(kept_red), kept_red, [])
         check_that("a failure kept for a commit outlives a later pass that could prepare nothing",
@@ -1172,6 +1225,42 @@ def self_test() -> int:
         check_that("and the checks that push starts are the named branch's",
                    states(run(reader.load(elsewhere), elsewhere, [], onto="main"))
                    == {"Main only": PASSED})
+        write_in(elsewhere, "app/more.txt", "an edit\n")
+        check_that("one check is run for the named branch on an edited tree too",
+                   states(run(reader.load(elsewhere), elsewhere, ["Main only"], onto="main"))
+                   == {"Main only": PASSED})
+
+        def still_running(noted: str) -> bool:
+            until = time.monotonic() + 5
+            with open(noted, encoding="utf-8") as handle:
+                number = int(handle.read())
+            while time.monotonic() < until:
+                try:
+                    os.kill(number, 0)
+                except ProcessLookupError:
+                    return False
+                time.sleep(0.05)
+            os.kill(number, signal.SIGKILL)
+            return True
+
+        noted = os.path.join(scratch, "left-behind")
+        leaves = a_project(os.path.join(scratch, "leaves"), [a_check("Leaves one", "sh leaves.sh")],
+                           files={"leaves.sh": f"sleep 60 >/dev/null 2>&1 &\necho $! > {noted}\n"})
+        commit_in(leaves, "app/more.txt", "more\n")
+        check_that("what a check started in the background ends with it",
+                   states(run(reader.load(leaves), leaves, []))["Leaves one"] == PASSED
+                   and not still_running(noted))
+        hangs = a_project(os.path.join(scratch, "hangs"), [a_check("Sound", "true")],
+                          host={"local_environment": "sh hangs.sh; echo done"},
+                          files={"hangs.sh": f"echo $$ > {noted}\nexec sleep 60\n"})
+        bound_seconds = PREPARE_SECONDS
+        setattr(sys.modules[__name__], "PREPARE_SECONDS", 1)
+        try:
+            _told, unprepared = prepare(reader.load(hangs), hangs, hangs)
+        finally:
+            setattr(sys.modules[__name__], "PREPARE_SECONDS", bound_seconds)
+        check_that("a preparation that does not finish is ended with all it started",
+                   "did not finish" in (unprepared or "") and not still_running(noted), unprepared)
 
         tools = os.path.join(scratch, "tools")
         write_in(tools, "a-prepared-tool", "#!/bin/sh\nexit 0\n")
@@ -1301,6 +1390,21 @@ def self_test() -> int:
                    [one.returncode for one in declined] == [0, 0, 0]
                    and all("before a push" in one.stdout for one in declined)
                    and not os.path.exists(ran), [one.stdout + one.stderr for one in declined])
+
+        pair_of = a_project(os.path.join(scratch, "pair"), [
+            a_check("Sound", "grep -q sound app/core.txt"), a_check("Other", "false")])
+        commit_in(pair_of, "app/more.txt", "more\n")
+
+        def exits(*words: str) -> tuple[int, str]:
+            ended = subprocess.run(
+                [sys.executable, os.path.abspath(__file__), "run", *words, "--root", pair_of,
+                 "--skills-root", pair_of], capture_output=True, text=True, check=False)
+            return ended.returncode, ended.stdout
+
+        one_named = exits("--check", "Sound")
+        check_that("one check run by name exits by its own result, and says the push still waits",
+                   one_named[0] == 0 and "still waits for the others" in one_named[1], one_named)
+        check_that("and one that fails exits as a failure", exits("--check", "Other")[0] == 1)
 
         two = a_project(os.path.join(scratch, "two"), [
             a_check(f"Check {number}", f"sleep 0.{number}") for number in range(1, 7)])

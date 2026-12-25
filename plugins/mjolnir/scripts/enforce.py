@@ -3094,7 +3094,9 @@ def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
             # ⚠️ `--tags` naming no branch pushes tags alone; naming one, it
             # updates that branch beside them, and the branch is read.
             alone = [current] if current and TAGS_ONLY not in rest else []
-            for spec in named[1:] or alone:
+            for place, spec in enumerate(named[1:] or alone):
+                if place and named[place] == "tag" or spec == "tag" and place + 2 < len(named):
+                    continue
                 plus = spec.startswith("+")
                 source, sep, target = spec.lstrip("+").partition(":")
                 if sep and not source:
@@ -5514,7 +5516,7 @@ def _moves_the_head(verb: str, rest: list[str]) -> bool:
     if verb not in ("reset", "checkout"):
         return verb in MOVING_VERBS
     before_paths = rest[:rest.index("--")] if "--" in rest else rest
-    named = [word for word in before_paths if not word.startswith("-")]
+    named = [word for word in before_paths if word == "-" or not word.startswith("-")]
     return any(word != "HEAD" for word in named) and not (
         verb == "checkout" and "--" in rest)
 
@@ -5591,9 +5593,9 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
                     f"This command pushes `{branch}`, and which commit it carries could not be "
                     f"read. ⛔ A push publishes, so it is refused unread "
                     f"({UNCHECKED_PUSH_CITATION}).")
-            code, held = runner(directory, ["for-each-ref", "--count=1", "--contains", commit,
-                                            f"refs/remotes/{remote}/"])
-            if code == 0 and held.strip():
+            code, _held = runner(directory, ["merge-base", "--is-ancestor", commit,
+                                             f"refs/remotes/{remote}/{branch}"])
+            if code == 0:
                 continue
             try:
                 root = ledger.top(directory)
@@ -8845,7 +8847,8 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     check("a commit and its push in one call are refused as two calls to make",
           "Make it two calls" in reason(asked(root, "git commit -qam fix && git push")))
     pass_.commit_in(root, "app/core.txt", "sound again\n")
-    for before_it in ("git checkout main", "git switch main", "git reset HEAD~1", "git pull"):
+    for before_it in ("git checkout main", "git checkout -", "git switch main",
+                      "git reset HEAD~1", "git pull"):
         check(f"and so is a push after `{before_it}`, whose commit is not the one read here",
               "Make it two calls" in reason(asked(root, f"{before_it} && git push origin HEAD")))
     check("a command that moves no commit asks for no second call",
@@ -8917,14 +8920,24 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
                               now=1000.0, store=fresh("local-pass"), runs=no_host,
                               host=_a_host())))
     _in(root, "tag", "v1")
-    check("a tag starts no check", not denied(asked(root, "git push origin v1")),
-          reason(asked(root, "git push origin v1")))
+    for tagged in ("git push origin v1", "git push origin tag v1"):
+        check(f"a tag starts no check: `{tagged}`", not denied(asked(root, tagged)),
+              reason(asked(root, tagged)))
+    check("and a branch pushed beside a tag is still read",
+          "Sound" in reason(asked(root, "git push origin tag v1 main")),
+          reason(asked(root, "git push origin tag v1 main")))
 
     main_only = pass_.a_project(str(fresh("main-only")), [
         pass_.a_check("Main only", "true", triggers=["push -> main"])])
     pass_.commit_in(main_only, "app/more.txt", "more\n")
     ran(main_only)
+    _in(main_only, "push", "-q", "origin", "HEAD")
     onto_main = "git push origin HEAD:main"
+    check("a commit another branch of the remote holds is still read for the branch it updates",
+          "Main only" in reason(asked(main_only, onto_main)), reason(asked(main_only, onto_main)))
+    check("and pushed again to the branch that holds it, it starts nothing",
+          not denied(asked(main_only, "git push origin HEAD")),
+          reason(asked(main_only, "git push origin HEAD")))
     check("a push onto another branch than the tree's names that branch in the command to run",
           "--branch main" in reason(asked(main_only, onto_main)),
           reason(asked(main_only, onto_main)))

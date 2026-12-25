@@ -574,7 +574,7 @@ or is waiting, and the command to run.
 |---|---|
 | carries a commit every check of which passed here, or is named as not run with its reason | lets it go |
 | carries a commit with a check failed, unfinished, waiting or not run | refuses it |
-| differs from the base by nothing, carries a commit the remote already holds, or is of a tag | lets it go: it starts nothing new |
+| differs from the base by nothing, carries a commit the branch it updates already holds on the remote, or is of a tag | lets it go: it starts nothing new |
 | stands in one call after a git command that makes a commit or moves to one: a commit, merge, cherry-pick, revert, rebase, `am`, pull, checkout, switch, or a reset naming a commit | refuses it, asking for two calls, since which commit it would push is not settled yet |
 | is made from a directory, or carries a commit, a change or a record, that could not be read | refuses it, naming the read: a push publishes, by [the rule below](#which-direction-a-guard-fails-in) |
 
