@@ -18,6 +18,9 @@ Usage:
                         whether a check that fails here fails for the machine and not the change
     local_checks.py --self-test
 
+`--branch B` on all but `plan` names the branch the push updates, where the tree is on another one
+or on none.
+
 Exit status: 0 the push may go (for `plan` and `report`: the answer was produced), 1 a check
 failed or the call was refused, 2 the configuration, the tree, a record or the host could not be
 read, 3 a check has not run, did not finish or is waiting for a place.
@@ -31,8 +34,6 @@ import fcntl
 import hashlib
 import json
 import os
-import re
-import shlex
 import signal
 import subprocess
 import sys
@@ -78,7 +79,8 @@ PLACE_SECONDS = 1.0
 FAILING_PASSES = 3
 KEPT_DAYS = 30
 CLEAN = hashlib.sha256(b"").hexdigest()
-ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+EACH_IS_THERE = ('for each; do command -v -- "$each" >/dev/null 2>&1 || '
+                 '{ printf %s "$each"; exit 1; }; done')
 GIT_LOCATION = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_PREFIX", "GIT_COMMON_DIR")
 SESSION_NAMES = ("AI_AGENT", "CLAUDECODE", "CLAUDE_EFFORT", "CLAUDE_PID", "CLAUDE_PLUGIN_ROOT",
                  "CLAUDE_PROJECT_DIR")
@@ -350,19 +352,18 @@ def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, s
 
 
 def missing_tool(command: str, told: dict[str, str], at: str) -> str | None:
-    try:
-        words = shlex.split(command, comments=False)
-    except ValueError:
+    chains = [spend.command_chain(segment) for segment in spend.segments(command)]
+    words = [chain[0][0] for chain in chains if chain]
+    named = [word for word in words
+             if word and "/" not in word and not word.startswith(("(", "{", "$", "!"))]
+    if not named:
         return None
-    word = next((each for each in words if not ASSIGNMENT.match(each)), "")
-    if not word or "/" in word or word.startswith(("(", "{", "$", "!")):
-        return None
     try:
-        found = subprocess.run(["sh", "-c", 'command -v -- "$1"', "sh", word], cwd=at, env=told,
-                               capture_output=True, timeout=30)
+        found = subprocess.run(["sh", "-c", EACH_IS_THERE, "sh", *named], cwd=at, env=told,
+                               capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
-    return None if found.returncode == 0 else f"`{word}` is not installed on this machine"
+    return f"`{found.stdout}` is not installed on this machine" if found.stdout else None
 
 
 def _within(resolved: reader.Config, root: str, directory: str) -> str:
@@ -608,6 +609,10 @@ def _minutes(resolved: reader.Config) -> float:
     return float(budget) if isinstance(budget, int) else float(DEFAULT_MINUTES)
 
 
+def _settled(kept: reader.Block) -> bool:
+    return kept.get("state") == PASSED or kept.get("excused") is True
+
+
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
     if not names:
         return checks
@@ -620,8 +625,9 @@ def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
 
 
 def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: bool = False,
-        timeout: float | None = None, at_once: int | None = None) -> reader.Block:
-    branch = branch_of(root)
+        timeout: float | None = None, at_once: int | None = None,
+        onto: str | None = None) -> reader.Block:
+    branch = onto or branch_of(root)
     digest = ledger.config_digest(resolved)
     binding = ledger.binding(root, digest)
     if in_a_clean_tree:
@@ -641,11 +647,14 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     path = record_path(resolved, root, binding)
     held = reader.as_block(load_record(path, binding).get("checks"))
     todo = [check for check in checks if check["answer"] == RUNS
-            and reader.as_block(held.get(reader.as_text(check["key"]))).get("state") != PASSED]
+            and not _settled(reader.as_block(held.get(reader.as_text(check["key"]))))]
     began = time.monotonic()
     width = at_once or _at_once()
 
     def keep(key: str, result: reader.Block | None) -> None:
+        if (result is not None and result.get("state") == NOT_HERE
+                and reader.as_block(held.get(key)).get("state") == FAILED):
+            return
         if result is not None and "whole" in result:
             log = f"{path[:-len('.json')]}-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:12]}.log"
             with open(log, "w", encoding="utf-8", errors="replace") as out:
@@ -785,18 +794,18 @@ def read_at(resolved: reader.Config, root: str, commit: str, branch: str,
     return evaluated(resolved, root, binding, branch, base, paths)
 
 
-def _now(resolved: reader.Config, root: str) -> reader.Block:
-    return read_at(resolved, root, ledger.head(root), branch_of(root))
+def _now(resolved: reader.Config, root: str, onto: str | None = None) -> reader.Block:
+    return read_at(resolved, root, ledger.head(root), onto or branch_of(root))
 
 
 def excuse(resolved: reader.Config, root: str, workflow: str,
            host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
-           ) -> tuple[reader.Block, int]:
-    branch = branch_of(root)
+           onto: str | None = None) -> tuple[reader.Block, int]:
+    branch = onto or branch_of(root)
     binding = ledger.binding(root, ledger.config_digest(resolved))
     if binding["worktree"] != CLEAN:
         raise LocalCheckError(f"the tree carries uncommitted changes; commit them first ({CITATION}).")
-    answer = _now(resolved, root)
+    answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
               if workflow in reader.as_texts(check.get("workflows"))]
     if not failed:
@@ -845,7 +854,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
            f"host's run passed, so the machine causes it. It printed: "
            + " ".join(reader.as_text(there.get("output")).split())[-300:])
     _keep(record_path(resolved, root, binding), binding, reader.as_text(check["key"]),
-          {"state": NOT_HERE, "why": why, "workflows": check["workflows"],
+          {"state": NOT_HERE, "excused": True, "why": why, "workflows": check["workflows"],
            "command": check["command"], "here": check.get("output"), "there": there.get("output")})
     return {**said, "excused": True, "reply": [f"Not run on this machine: `{workflow}`: {why}"]}, 0
 
@@ -869,6 +878,10 @@ def main(argv: list[str]) -> int:
         command = sub.add_parser(name)
         command.add_argument("--root", default=None, help="the tree the change is in")
         command.add_argument("--skills-root", default=argparse.SUPPRESS)
+        if name != "plan":
+            command.add_argument("--branch", default=None, metavar="B",
+                                 help="the branch the push updates, where it is another one than "
+                                      "the tree is on")
         if name == "run":
             command.add_argument("--check", action="append", default=no_checks, metavar="WORKFLOW")
             command.add_argument("--in-a-clean-tree", action="store_true")
@@ -899,8 +912,9 @@ def main(argv: list[str]) -> int:
                    f"(`{reader.RUN_CHECKS_LOCALLY}: false`, {CITATION}); the code host's runs answer.")
             print(off) if chosen == "report" else _print({"reply": [off]})
             return 0
+        onto = _arg(args, "branch")
         if chosen == "excuse":
-            answer, status = excuse(resolved, root, _arg(args, "check") or "")
+            answer, status = excuse(resolved, root, _arg(args, "check") or "", onto=onto)
             _print(answer)
             return status
         if chosen == "run":
@@ -909,9 +923,9 @@ def main(argv: list[str]) -> int:
             limit: object = args.timeout
             clean: object = args.in_a_clean_tree
             answer = run(resolved, root, names, clean is True,
-                         limit if isinstance(limit, float) else None)
+                         limit if isinstance(limit, float) else None, onto=onto)
         else:
-            answer = _now(resolved, root)
+            answer = _now(resolved, root, onto)
         if chosen == "report":
             print("\n".join(report(answer)))
             return 0
@@ -1116,6 +1130,8 @@ def self_test() -> int:
         check_that("one red here at the base and green on the host is the machine's",
                    status == 0 and states(after)["Sound"] == NOT_HERE and status_of(after) == 0
                    and "wrong version" in why(after, "Sound"), report(after))
+        check_that("and the next pass over that commit leaves it excused",
+                   states(run(ill, machine, []))["Sound"] == NOT_HERE, report(_now(ill, machine)))
 
         for name, command, said in (
                 ("a wrong language version", "echo needs version 9 >&2; exit 2", "needs version 9"),
@@ -1127,6 +1143,35 @@ def self_test() -> int:
             check_that(f"{name} names every check as not run, with what it printed",
                        states(told)["Sound"] == NOT_HERE and said in why(told, "Sound")
                        and status_of(told) == 0, report(told))
+        compound = a_project(os.path.join(scratch, "compound"), [
+            a_check("Compound", "cd app && a-tool-nobody-has --version")])
+        commit_in(compound, "app/more.txt", "more\n")
+        told = run(reader.load(compound), compound, [])
+        check_that("a tool missing behind another command is named as missing, not as a failure",
+                   states(told)["Compound"] == NOT_HERE
+                   and "a-tool-nobody-has" in why(told, "Compound"), report(told))
+
+        flag = os.path.join(scratch, "nothing-can-be-prepared")
+        kept_red = a_project(os.path.join(scratch, "kept-red"), [
+            a_check("Sound", "grep -q sound app/core.txt")],
+            host={"local_environment": f"test ! -e {flag} && echo {scratch}"})
+        commit_in(kept_red, "app/core.txt", "broken\n")
+        run(reader.load(kept_red), kept_red, [])
+        write_in(scratch, "nothing-can-be-prepared", "")
+        told = run(reader.load(kept_red), kept_red, [])
+        check_that("a failure kept for a commit outlives a later pass that could prepare nothing",
+                   states(told)["Sound"] == FAILED and status_of(told) == 1, report(told))
+
+        elsewhere = a_project(os.path.join(scratch, "elsewhere"), [
+            a_check("Main only", "true", triggers=["push -> main"])])
+        commit_in(elsewhere, "app/more.txt", "more\n")
+        in_repository(elsewhere, "checkout", "-q", "--detach")
+        check_that("a tree on no branch is told which branch the push updates",
+                   *refused(lambda: run(reader.load(elsewhere), elsewhere, []), "is on no branch"))
+        check_that("and the checks that push starts are the named branch's",
+                   states(run(reader.load(elsewhere), elsewhere, [], onto="main"))
+                   == {"Main only": PASSED})
+
         tools = os.path.join(scratch, "tools")
         write_in(tools, "a-prepared-tool", "#!/bin/sh\nexit 0\n")
         os.chmod(os.path.join(tools, "a-prepared-tool"), 0o755)

@@ -48,8 +48,8 @@ refused a build on the strength of a check that only validated a title.
 for this commit, it is **in flight or executed a step**, and it is visibly operational: those three
 are what make the local run a duplicate. How it concluded is not among them — a red run has spent
 the time and answered, and the code it answered about is still the code in the tree. What answers a
-red is the work itself, pushed: the host then runs the edit, and a local run of it is the duplicate
-the next paragraph refuses.
+red is an edit. With the setting off it is pushed, and a local run of it is the duplicate the next
+paragraph refuses; with it on, it is run here before the push.
 
 **The second of those is two states, not one.** § 2's *executed steps* is a test for a run that is
 **over**; a run the host is still working on has executed nothing yet and is the duplicate this
@@ -153,7 +153,9 @@ is answered only by results taken at its own commit with nothing uncommitted.
 **While fixing, the check that failed is run alone**, with `--check <workflow>`, on the edited tree
 if that is quicker. **The full pass is then taken once, over the commit that will be pushed**: it
 runs only what has no green result there. Where the tree carries edits that are not part of the
-push, `--in-a-clean-tree` takes the pass in a clone of the commit.
+push, `--in-a-clean-tree` takes the pass in a clone of the commit. Where the push updates another
+branch than the tree is on, or the tree is on none, `--branch <name>` names the one it updates,
+since that decides which checks it starts.
 
 **The pass runs checks side by side, on half the machine's processors.** Each takes its places on a
 limited resource as any other command does. A check is started without the variables the harness
@@ -163,7 +165,8 @@ reached that way is reported as one. A check is stopped at `host.runner.budget_m
 minutes where none is stated.
 
 **`excuse --check <workflow>` answers a failure the machine causes.** It runs the check at the
-commit the change is based on and reads the host's run of that commit.
+commit the change is based on and reads the host's run of that commit. What it answers holds for
+that commit until an edit, and a later pass there does not take the check again.
 
 | At the base commit, here | At the base commit, on the host | What it says |
 |---|---|---|
