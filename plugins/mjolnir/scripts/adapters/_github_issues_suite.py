@@ -797,11 +797,11 @@ def self_test() -> int:
         and [args[2] for args in edited.edits()] == [str(BLOCKED)],
         f"sent {edited.sent!r}",
     )
-    elsewhere = editing("what somebody wrote since")
+    moved_on = editing("what somebody wrote since")
     check(
         "⛔ a body edited since it was read is refused, with no write call",
-        came_to(elsewhere, "what it says") == "ChangedSince" and not elsewhere.edits(),
-        f"sent {elsewhere.sent!r}",
+        came_to(moved_on, "what it says") == "ChangedSince" and not moved_on.edits(),
+        f"sent {moved_on.sent!r}",
     )
     equal = editing("a new body")
     check(

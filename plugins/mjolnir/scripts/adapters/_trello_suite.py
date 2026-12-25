@@ -1729,9 +1729,9 @@ def self_test() -> int:
     check("⛔ a description travels in the request's body, never in its address",
           asked_for.data == b'{"desc": "a new body"}' and "desc" not in asked_for.full_url
           and A_KEY in asked_for.full_url, f"built {asked_for.full_url!r} with {asked_for.data!r}")
-    plain = under_test._built("PUT", "/cards/card-1", {"name": "a title", "key": A_KEY})
+    in_query = under_test._built("PUT", "/cards/card-1", {"name": "a title", "key": A_KEY})
     check("and every other value stays in the query",
-          plain.data is None and "name=a+title" in plain.full_url, f"built {plain.full_url!r}")
+          in_query.data is None and "name=a+title" in in_query.full_url, f"built {in_query.full_url!r}")
 
     # The last acceptance item, as far as a suite can answer it: a pass over
     # every write, inspecting the parameters that reach the card.

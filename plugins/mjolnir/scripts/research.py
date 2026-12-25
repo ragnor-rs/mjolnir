@@ -2505,7 +2505,8 @@ def self_test() -> int:
             {"old": "a line nobody kept", "new": "x", "where": "y", "changes": "fact"}]}
         reported_at = os.path.join(handbacks, "one.json")
         _replace(reported_at, json.dumps(handed))
-        _replace(reported_at[:-len(".json")] + handback.RECORD, json.dumps({"tree": root}))
+        from_tree: dict[str, object] = {"tree": root}
+        _replace(reported_at[:-len(".json")] + handback.RECORD, json.dumps(from_tree))
         check_that("⛔ a correction a planner reported and nobody kept refuses the plan",
                    *refused(implementing(), "a line nobody kept"))
         _replace(path, "not a record")
