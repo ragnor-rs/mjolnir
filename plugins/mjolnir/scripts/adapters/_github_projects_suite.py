@@ -86,6 +86,7 @@ from adapters.github_projects import (  # noqa: E402
     set_state,
     close_item,
     values_by_field,
+    write_body,
 )
 
 # The id shapes this host hands out for a board, its fields, its cards and a
@@ -1077,6 +1078,7 @@ def self_test() -> int:
             # own short-circuit rather than on the guard -- measured by deleting
             # the guard and watching this one assertion stay green.
             ("set_labels", lambda: set_labels(11, ["infra"])),
+            ("write_body", lambda: write_body(11, "a new body", "what it is")),
             ("assign", lambda: assign(11)),
             ("link_dependency", lambda: link_dependency(11, 12)),
         ):
@@ -1088,6 +1090,41 @@ def self_test() -> int:
                 host.calls == ["Item"],
                 f"called {host.calls}",
             )
+
+    # `write_body`: the body of the issue behind the card, where it is still the one read.
+    def replacing(held: str, before: str, stores: str | None = None) -> tuple[str, list[list[str]]]:
+        """What the write came to, and the edits it made over a host holding `held`."""
+        body = {"held": held}
+
+        def shown(args: list[str]) -> Value:
+            payload = _issue_payload(_asked_for(args))
+            _block_at(payload, "repository", "issueOrPullRequest")["body"] = body["held"]
+            return payload
+
+        def stored(args: list[str]) -> Value:
+            body["held"] = args[args.index("--body") + 1] if stores is None else stores
+            return ""
+
+        _boards.clear()
+        host = _Host({"Item": shown, "issue edit": stored})
+        answer = with_host(host, lambda: ran(lambda: write_body("011", "a new body", before)))
+        said = answer.get("<raised>") if isinstance(answer, dict) else None
+        came = str(at(answer, "body")) if said is None else str(said).split(":", 1)[0]
+        return came, [args for args in host.sent if args[:2] == ["issue", "edit"]]
+
+    came, edits = replacing("what it says\r\n", "what it says")
+    check(
+        "`write_body` replaces the body that was read, on the host's own number, and reads it back",
+        came == "a new body" and [args[2] for args in edits] == ["11"], f"{came!r} after {edits!r}")
+    came, edits = replacing("what somebody wrote since", "what it says")
+    check("⛔ a body edited since it was read is refused, with no write call",
+          came == "ChangedSince" and not edits, f"{came!r} after {edits!r}")
+    came, edits = replacing("a new body", "what it says")
+    check("a body already equal to the new one is written nowhere",
+          came == "a new body" and not edits, f"{came!r} after {edits!r}")
+    came, edits = replacing("what it says", "what it says", stores="what it says")
+    check("a write the host does not show on the read-back is a failed call",
+          came == "HostUnavailable" and bool(edits), f"{came!r} after {edits!r}")
 
     # ⛔ And every write addresses the number the host answered with rather than
     # the argument's spelling. ⚠️ Asked with a **zero-padded** decimal, which is

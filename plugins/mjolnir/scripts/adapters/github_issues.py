@@ -654,6 +654,23 @@ def close_item(number: int | str) -> Block:
     return read_item(_number(item))
 
 
+def write_body(number: int | str, body: str, before: str) -> Block:
+    """The item's body replaced, where it is still the one the caller read (§ 3).
+
+    ⛔ Read first, which is the pull-request guard here too: the client edits a pull
+    request's body through the same number. A body already equal to the new one
+    is written nowhere.
+    """
+    item = read_item(number)
+    if port.same_body(item.get("body"), body):
+        return item
+    port.hold_as_read(item["number"], item.get("body"), before)
+    _gh(["issue", "edit", str(item["number"]), "--repo", _repo(), "--body", body], parse=False)
+    written = read_item(_number(item))
+    port.hold_as_written(item["number"], written.get("body"), body)
+    return written
+
+
 def comment(number: int | str, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
@@ -1385,6 +1402,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "item_number": item_number,
     "set_state": set_state,
     "close_item": close_item,
+    "write_body": write_body,
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,
