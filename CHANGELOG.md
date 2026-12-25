@@ -2,10 +2,10 @@
 
 ## 0.2.0
 
-The loop can now prove an item against its own criteria before it asks for the merge, each role
-runs at a stated model and effort, and a session holds its item from the claim to the landing. What
-an upgrade needs comes first. The rest names the changes a reader would notice, by the part of the
-loop they are in; `git log v0.1.0..v0.2.0` lists every one.
+The loop can now prove an item against its own criteria before it asks for the merge, a project can
+state the model and effort a role runs at, and a session holds its item from the claim to the
+landing. What an upgrade needs comes first. The rest names the changes a reader would notice, by the
+part of the loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 
 ### What an upgrade needs
 
@@ -15,7 +15,10 @@ loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 - A session creates a work item, opens a pull request and merges only through the toolkit's own
   commands. The same act typed by hand is refused.
 - With a tree per item, a commit, a push or a new branch in the shared checkout is refused on a
-  branch no claim holds.
+  branch no claim holds. The integration branch, a protected branch and the branch exempt changes go
+  to stay free.
+- A `done` check a person answers, standing before `merged`, holds the merge until their passing
+  answer is recorded at the commit being merged.
 - An item branch takes its base by a merge. A force push onto a branch with an open pull request is
   refused.
 - Saves with no stated directory, and the records a merge is held to, are kept in the clone's git
@@ -24,7 +27,9 @@ loop they are in; `git log v0.1.0..v0.2.0` lists every one.
   `documents.rules_files.ceiling` sets the limit.
 - A design practice the project's documents do not state is looked up on the web as a general
   question. `practices.lookup: never` turns that off.
-- Work items are written on Opus at high effort unless `levels.composing` states another level.
+- Work items are written on Opus at high effort by default. A session on a lower model family asks
+  first and keeps its own model without your yes, and one on a higher family keeps its own.
+  `levels.composing` states another level.
 - The pipeline workflows are in a second plugin, `mjolnir-orchestration`, needed only by a project
   that sets `orchestration.item` or `orchestration.milestone` to `workflow`.
 
@@ -57,16 +62,16 @@ loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 
 ### Starting and claiming
 
-- A claim reads the tracker first, so an item somebody holds by hand is not claimed over, and one
-  already assigned to you starts without a question.
+- A claim reads the tracker first, so an item somebody holds by hand is not claimed over. An
+  unstarted one assigned only to you starts without a question.
 - Two sessions racing for one item leave one claim. The claim records its session, only that session
   works in the item's tree, and it can hand the claim over.
 - A start is declined in a session that already holds an unfinished item.
 - Taking a claim sets the assignee and moves the item to in flight.
 - A plan you state for the next session is recorded and followed by its start, which asks again once
   other work has landed. You can retire it on your word.
-- An item you write by hand is routed to you, and a readiness label can yield when nothing else in
-  its milestone can be taken.
+- A project can route the items a person writes by hand to that person, by label or type, in
+  `carrier_routes`. A readiness label can yield when nothing else in its milestone can be taken.
 - Statuses can differ by item type, and the project says at which status a blocker clears.
 - Entering a tree waits for the agents the session still has running.
 - Claims and ordering read an item by its tracker key in either form.
@@ -78,8 +83,8 @@ loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 - A local check the host will run anyway is refused before the push.
 - The merge waits for every check a person answers, and for the newest run of a check that reads the
   pull request's body.
-- A person is asked to try a change only after the role has run it, with commands that work as
-  written and each page beside its design frame.
+- Where `try_it.target` names a stack, a person is asked to try a change only after the role has run
+  it there. The commands they are handed work as written, and a page with a design is beside its frame.
 - A project can leave the merge to a person on the host, and an open session notices it.
 - An item that needed no change is closed with its reason. A criterion only a deploy can answer is
   held past the merge.
@@ -106,7 +111,8 @@ loop they are in; `git log v0.1.0..v0.2.0` lists every one.
 - One command lists every script mjolnir runs in a project with its type-check verdict. Scripts that
   fail today can be kept on a list that only shrinks.
 - Past a window size the project states, the session saves and goes on in the same turn.
-- A snapshot is kept before a compaction, and a stop that leaves unsaved work is blocked once.
+- A snapshot is kept before a compaction. Where `context.artifacts.max_age_minutes` is stated, a
+  stop is blocked once over a landing with no save, or over changes no item holds.
 - Skills are shorter, and read the parts only some runs need when their condition holds. The rules a
   session is handed at its start arrive whole.
 - A documents check can report sizes over a recommended budget, and text copied between documents.
