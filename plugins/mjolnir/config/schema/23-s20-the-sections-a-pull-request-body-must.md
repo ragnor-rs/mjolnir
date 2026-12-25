@@ -23,7 +23,7 @@ body_sections:
 ```
 
 **A section belongs here when another role reads it.** [§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)
-rules the body a summary and a test plan and leaves the closing reference to
+rules the body a summary and the change's own plan and leaves the closing reference to
 [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does); this facet adds a section one role
 **writes** and a second **collects**, out of every change a batch carries, and then acts on. ⛔ That
 is the only test for membership: a heading a project merely likes is a convention, and a convention

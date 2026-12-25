@@ -1,6 +1,6 @@
 ---
 name: review
-description: Reviews an open change and drives its gate green. Use as soon as a change is open on the host with no review recorded against its head — the first finishing pass enters this role itself, rather than waiting to be asked — and whenever asked to review a pull request, address review comments, fix what a review found, work a change's test plan, or get the checks green on an open change.
+description: Reviews an open change and drives its gate green. Use as soon as a change is open on the host with no review recorded against its head — the first finishing pass enters this role itself, rather than waiting to be asked — and whenever asked to review a pull request, address review comments, fix what a review found, work the change's own plan, or get the checks green on an open change.
 argument-hint: "[<pull request url or number, item number, or item url>]"
 ---
 
@@ -425,6 +425,9 @@ role writes to: the change's body, a review comment, and this reply.
   the design was read against, every departure found, and every rule recorded from a correction;
 - whether the kept implementation plan was read back or none was kept, and every step the change
   departs from;
+- the same for the kept test plan: every planned test that is missing or checks something else, each
+  added unit test with no reason for being critical, and whether the scenarios were recorded before
+  the first edit;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

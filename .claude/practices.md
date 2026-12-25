@@ -416,6 +416,23 @@ issue 894: the listing asked again judges a removal, and one still printed keeps
 
 Looked up at: https://developer.hashicorp.com/terraform/plugin/framework/resources/delete
 
+## Each acceptance criterion keeps an id and a row of its own, and one with no test says so there
+
+Applies to: a document that maps acceptance criteria to the tests that show them
+
+issue 867: the test plan is keyed by criterion id, and a criterion nothing can test keeps its entry
+with a reason
+
+Looked up at: https://reqlens.com/academy/requirements-traceability-matrix
+
+## Beside a broader suite, a unit test is added only for logic that suite covers badly or at a cost
+
+Applies to: choosing which unit tests to write beside an end-to-end suite
+
+issue 867: with an end-to-end suite, a planned unit test states why its logic is critical
+
+Looked up at: https://shoulditestthat.com/should-i-test/unit-tests-with-integration-tests/
+
 ## A rule picked from a list says what it applies to in specific terms, all a picker reads first
 
 Applies to: entries, rules and skills a model picks from a list
