@@ -37,9 +37,10 @@ axes, reproduction-is-the-score, the containment and the head-from-the-host are 
 delegation, or the delegate applies the confidence cut this step exists to remove. The critic's
 brief carries all of them, together with the use (`diff`), the item's condition, the kept
 implementation plan and the kept test plan where `research.py read` names them, the practice note
-and the files `practices.py read` listed where § 59's step ran, the rule on comments in code as
-`surface.py` prints it for the class below, each comment the person, the item or a stated practice
-asks for, and the format that
+and the files `practices.py read` listed where § 59's step ran — with, where that read answers
+`listed`, what `practices.py list` prints and the entries the note names, whole — the rule on
+comments in code as `surface.py` prints it for the class below, each comment the person, the item or
+a stated practice asks for, and the format that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" form` prints. The critic answers in that format,
 and the hand-back hook keeps the answer in the store: what comes back is its `kept:` path, its
 digest and counts, and that path is the findings file every command below takes. The role writes
@@ -87,6 +88,18 @@ anything is said about it.
   ```bash
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" read --item <the item> --root <work-root>
   ```
+
+  Where it answers `listed`, the project's record is read by the entry: list it, and show each
+  entry the note names and any other that bears on the diff.
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" list --root <work-root>
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" show --rule "<a rule as listed>" --root <work-root>
+  ```
+
+  ⛔ A departure from an entry with no reason in the kept implementation plan is a finding that
+  names the entry by its rule. One whose reason the plan states is no finding: the change's body and
+  the merge ask name the entry and the reason.
 
   What each kind of departure is, what grounds no finding and what a note that was never kept
   means are that section's. An exit of 3 with no note kept is said in the reply, and the project's

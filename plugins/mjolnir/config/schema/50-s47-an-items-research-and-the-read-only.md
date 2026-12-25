@@ -188,8 +188,10 @@ and the test plan the planner kept. Where the harness does not make the dispatch
 the three steps in its own window and its reply names what refused it.
 
 Each step is held where a carrier can hold it. A built check at `implement` is refused once the
-research is kept; the implementation plan is refused before the practice note and where it cites
-none; and the approach ask is refused where its plan is not the kept one. A question the surface
+research is kept; the implementation plan is refused before the practice note, where it cites none,
+and while the note holds
+[a conflict the person has not answered](65-s59-the-practices-a-projects-software-is.md#which-entries-of-the-record-are-read);
+and the approach ask is refused where its plan is not the kept one. A question the surface
 puts to the person about the item's content before the first edit comes before the plan, so the
 plan is built on its answer. The approach go is the one ask after it, since its subject is the
 plan.

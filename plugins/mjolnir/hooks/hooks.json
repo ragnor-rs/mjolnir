@@ -279,6 +279,13 @@
           {
             "type": "command",
             "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--scope", "stated"],
+            "timeout": 10,
+            "statusMessage": "Putting where a stated preference is kept into the session"
+          },
+          {
+            "type": "command",
+            "command": "python3",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/load_the_rules.py", "--scope", "tree"],
             "timeout": 10,
             "statusMessage": "Putting the rule a tree holds into the session"
