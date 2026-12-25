@@ -10,6 +10,11 @@ and its reading for a check a person answers: the run is made and posted where i
 check is put on its own and its answer recorded, and then this step is run again. A reason naming
 a head that moved on the host is the head read again, and this step run at it.
 
+A reason naming the measuring comment sends this role back to step 7 and
+[`performance.md`](performance.md): a comment missing, or written for another head, is measured and
+posted at this one, and a target that holds the merge is what that reference says to fix. Then this
+step is run again.
+
 A reason naming a gate that reads the body is answered by its own kind. A run not yet concluded,
 or no run at the head, is waited out with the `settle` command the reason prints, asked to wait
 for the `edited` event, and then this step is run again. A run that concluded red is the reviewing

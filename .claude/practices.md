@@ -435,6 +435,44 @@ issue 894: nothing a stopped stack left is removed unless the project states res
 
 Looked up at: https://docs.docker.com/reference/cli/docker/compose/down/
 
+## A measurement's runs are fixed in advance, and it is not rerun until the result changes
+
+Applies to: benchmark and performance measurements, repeated runs and reruns
+
+issue 920: a performance target's command takes its own repeats and is run once; a later run is
+shown beside the first and never replaces a miss. The page warns against rerunning until a change
+appears; applying it to a failed check is our inference
+
+Looked up at: https://pkg.go.dev/golang.org/x/perf/cmd/benchstat
+
+## A noisy measurement is compared with a base measured in the same run on the same machine
+
+Applies to: comparing a benchmark or performance figure before and after a change
+
+issue 920: on a miss the same command runs at the merge base in the same pass. The two sides are not
+interleaved, because the base is measured only after a miss
+
+Looked up at: https://bencher.dev/docs/how-to/track-benchmarks/
+
+## A performance budget has a level that only warns and a level that marks a noticeable harm
+
+Applies to: performance budgets and limits, and whether a miss warns or blocks a merge
+
+issue 920: on_miss is report or block for each target. That the second level blocks a merge is
+implied by the page and not said
+
+Looked up at: https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Performance_budgets
+
+## A throwaway checkout of another commit is a detached git worktree, removed by git itself
+
+Applies to: temporary git worktrees that hold another commit
+
+issue 920: the base commit is measured in a temporary worktree removed in a finally by git worktree
+remove, with --force since the run leaves it unclean, and pruned where its directory went another
+way
+
+Looked up at: https://git-scm.com/docs/git-worktree
+
 ## A resource already gone counts as deleted; one still there stays recorded for the next run
 
 issue 894: the listing asked again judges a removal, and one still printed keeps the tree and claim

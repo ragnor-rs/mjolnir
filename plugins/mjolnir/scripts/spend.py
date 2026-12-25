@@ -916,16 +916,55 @@ def _decision(kind: str, reason: str) -> Block:
     }
 
 
+MEASURER = "performance.py"
+
+
+def _agreed_to(segment: list[str]) -> list[str]:
+    at = next((place for place, word in enumerate(segment)
+               if os.path.basename(word) == MEASURER), None)
+    if at is None or "measure" not in segment[at + 1:]:
+        return []
+    named: list[str] = []
+    after = segment[at + 1:]
+    for place, word in enumerate(after):
+        if word == "--spends":
+            named.append(after[place + 1] if place + 1 < len(after) else "")
+        elif word.startswith("--spends="):
+            named.append(word.partition("=")[2])
+    return named
+
+
+def measuring(config: Reads, command: str) -> list[str]:
+    stated = config.get("performance.targets")
+    by_name: dict[str, str] = {}
+    for one in stated if isinstance(stated, list) else []:
+        if isinstance(one, dict):
+            by_name[str(one.get("name"))] = str(one.get("command") or "")
+    lines: list[str] = []
+    for position, segment in enumerate(segments(command, launchers_of(config)), start=1):
+        for name in _agreed_to(segment):
+            if name not in by_name:
+                lines.append(f"segment {position} — measures {name!r} with `--spends`, and no "
+                             "performance target has that name, so what it costs is unread")
+                continue
+            lines.extend(
+                f"segment {position} — measures the performance target {name!r}, whose command "
+                f"runs {found['entry'].get('command')!r}, and this project states what that "
+                f"costs: {found['entry'].get('reason')}"
+                for found in matches(by_name[name], entries(config), launchers_of(config)))
+    return lines
+
+
 def spend_guard(config: Reads, command: str) -> Block:
     """Hold a call that this project says spends, or answer nothing at all."""
     stated = entries(config)
     if not stated:
         return {}
     found = matches(command, stated, launchers_of(config))
-    if not found:
+    lines = measuring(config, command)
+    if not found and not lines:
         return {}
     kind = approval_of(config)
-    lines: list[str] = []
     for match in found:
         entry = match["entry"]
         pattern = entry.get("args_match")
@@ -1570,6 +1609,39 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check(f"no answer for: {command[:56]}", answered == {}, repr(answered)[:120])
     check("and no resume is priced either",
           price_answer(_resume(figure=99.0), config=nothing) == {})
+
+    out.append("A measuring call that names a spending target is held as the spend it is (§ 60):")
+    measuring_config = _a_config([_a_denial(paid)])
+    targets: list[Value] = [{"name": "the paid one", "command": f"{paid} --once"},
+                            {"name": "the free one", "command": "a-free-command"}]
+    measuring_config.data["performance"] = {"targets": targets}
+    carrier = "python3 /a/toolkit/scripts/performance.py"
+    for flag in ("--spends 'the paid one'", "--spends='the paid one'"):
+        answered = guard_answer(_call(f"{carrier} measure --root . --base b {flag}"),
+                                config=measuring_config)
+        check(f"asked, naming the target and what it costs: {flag}",
+              decision(answered) == "ask" and "the paid one" in reason(answered)
+              and "what one call of it costs" in reason(answered), repr(answered)[:200])
+    for pair in ("--spends 'the free one' --spends 'the paid one'",
+                 "--spends 'the paid one' --spends='the free one'"):
+        check(f"a flag given twice is held on either target: {pair}",
+              decision(guard_answer(_call(f"{carrier} measure --base b {pair}"),
+                                    config=measuring_config)) == "ask")
+    measuring_denied = _a_config([_a_denial(paid)], approval="denied")
+    measuring_denied.data["performance"] = {"targets": targets}
+    check("under `approval: denied` it is refused",
+          decision(guard_answer(_call(f"{carrier} measure --base b --spends 'the paid one'"),
+                                config=measuring_denied)) == "deny")
+    check("a name no target carries is held, never let through as free",
+          decision(guard_answer(_call(f'{carrier} measure --base b --spends "$NAME"'),
+                                config=measuring_config)) == "ask")
+    for free in (f"{carrier} measure --base b", f"{carrier} read --base b",
+                 f"{carrier} measure --base b --spends 'the free one'"):
+        check(f"nothing is asked for: {free[-34:]}",
+              guard_answer(_call(free), config=measuring_config) == {})
+    check("and a project that denies nothing is asked nothing",
+          guard_answer(_call(f"{carrier} measure --base b --spends 'the paid one'"),
+                       config=nothing) == {})
 
     # ⛔ The tables themselves, which are a surface nothing else holds: a
     # mistyped runner, a flag written without its dash or a shape whose first

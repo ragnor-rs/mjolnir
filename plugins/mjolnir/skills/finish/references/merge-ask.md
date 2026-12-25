@@ -38,6 +38,10 @@
 - **The ask is not put while the body's plan reads as not run**: `held.py plan --body <the body
   file>` exiting 4 withdraws it, naming each line it printed, since a body edited after the
   reviewing role's `plan_run_by` record is not read again by that record.
+- ⛔ **Where [`performance.md`](performance.md) was read, the ask carries the lines of its comment**,
+  each in plain words: every target missed or unread with its figure and its limit, the figure
+  before the change where one was taken, each target not measured, and each line saying what the
+  change loosens. A target that was not measured is never said to be met.
 - ⛔ **The ask names each design decision the summary states**, by
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - **The item's own move after the merge is asked in the same message where it is the person's.**

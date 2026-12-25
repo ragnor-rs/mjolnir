@@ -413,6 +413,10 @@ try_it:
   # `human_verification`, which is put with the question `try_it.py decide` prints.
   target: none
 
+# § 60's absent case: no command here prints a figure.
+performance:
+  targets: none
+
 # § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
 type_check:
   carrier: none
