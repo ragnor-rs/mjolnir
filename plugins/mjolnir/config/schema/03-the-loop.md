@@ -929,9 +929,18 @@ The condition was wrong and the code was right: a strict wording looks like the 
 and what it produces is correct work reported as failing its own criterion.
 
 **It is not a licence to read a condition down.** A leg that finds the wording and the failure
-apart says so and asks, by [*Nothing is deferred*](#nothing-is-deferred), and the item is rewritten
-by whoever may rewrite it. A reader who decided alone that an unmet condition meant something
-narrower would be the same defect pointed the other way.
+apart says so and asks, by [*Nothing is deferred*](#nothing-is-deferred), and the session holding
+the item rewrites it, after the person's answer where the outcome or a criterion changes. A reader
+who decided alone that an unmet condition meant something narrower would be the same defect pointed
+the other way.
+
+**Anything else the item states wrongly is corrected on the item too**, so that the plan, the
+tests, the review and the person deciding the merge read one text. A correction of fact — a path, a
+name, what the code does today, a figure — is written without a question and named in the reply.
+Either kind is written before the implementation plan. ⛔ A run that cannot reach a person stops at
+a correction that needs an answer, and never answers for them. An item with nothing to correct is
+not written to and raises no question. The record that holds this is
+[§ 47](50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text)'s.
 
 The form is stated and the wording is not. No heading, language or template text comes from here,
 the heading half being [§ 4.4](07-s4-work-item-facets.md#44-template)'s. Whether a sentence is *present*, and whether anybody

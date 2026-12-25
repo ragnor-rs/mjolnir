@@ -1109,6 +1109,7 @@ with no remote claims locally and says so.
 | 18 | A **resource check** that names something, fails, does not finish in time or is left no time keeps the tree and the claim whole, `--force` included; one naming nothing lets the removal through; it is asked after a teardown and read by the release itself | two clones, the check answered each way | computed |
 | 19 | A session **holding an unfinished item** starts no second one, by name, by branch or with nothing named, and nothing of the second is left — planted by taking the reading away, which lets one session claim two; a released or landed item, another session's, and the same grouping run's do not stop it, and an unread identity or record is said as unread | one clone of a bare repository, the command run as each session | computed |
 | 20 | What a **stopped stack left** is removed only where this tree's listing alone prints it; one the project or the person keeps, one another tree or the main checkout prints, one whose owner went unread and one with no removal stated each stay, named with that reason; a listing that ignores the tree removes nothing; an unanswered listing, a removal still printed after it and a run out of time keep the tree and the claim whole, `--force` included; a project stating no listing is told what it always was — [schema § 10 → What a stopped stack leaves](../plugins/mjolnir/config/schema/13-s10-branch-model.md#what-a-stopped-stack-leaves) | real trees, with a directory standing for the machine and one file for each thing left | computed |
+| 21 | A claim taken with a **relative tree** from outside the code root records its holder — planted by reading the path against the process's directory; a holder that could not be recorded, and a cut that failed after it made the tree, give back the ref, the tree and the branch, name the reason found and name what still stands; a brief says an upstream it could not read is unread, never that there is none | one clone of a bare repository, the command run from a directory outside it | computed |
 
 Check 0 is run once per arm. Two sessions claiming one item push the **same** integration tip, so
 git declines to send the push at all — exit zero, no update attempted, the lease requiring the ref
@@ -4664,6 +4665,8 @@ rule it serves is
 The suite plants its own transcripts and holds each figure to a value worked out by hand, a request
 written as several records to one count, a transcript that could not be read to its identifier and a
 fixed reason, a second run to the same bytes, and every exit to printing nothing a transcript says.
+A subagent's transcript is held to its own count, by the type the harness wrote beside it and the
+model, and a request a fork copied from its session is counted once.
 It also holds which shell commands count as reading, for the share of lone consecutive reads: a
 command is one only where every part of it is in a list of what reads, and a redirection into a file
 ends it.
@@ -4681,8 +4684,10 @@ Which role reads a criterion held on sessions is `held.py`'s, in the `Held crite
 - **That a lone read could have been joined.** The figure counts single reads straight after
   another, and a transcript does not say which of them needed the answer before it, so it is an
   upper bound.
-- **What subagents spent.** Their transcripts are counted and not read, and neither is a session on
-  another machine or one whose transcript the harness has deleted.
+- **What was spent where no transcript is.** A session on another machine, or one whose transcript
+  the harness has deleted, is in no figure, and neither are its subagents.
+- **What an issue cost.** Subagents are counted by type and model over a range. The issues landed in
+  it are counted at the tracker, by whoever divides the one by the other.
 
 ## Strict typing
 

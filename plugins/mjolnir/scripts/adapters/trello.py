@@ -176,7 +176,6 @@ ARCHIVED = "archived"
 TEXT, DATE, FLAG = "text", "date", "flag"
 WRITABLE = {
     "name": TEXT,
-    "desc": TEXT,
     "due": DATE,
     "start": DATE,
     "dueComplete": FLAG,
@@ -188,11 +187,14 @@ WRITABLE = {
 # a refusal saying *no such field* would send somebody looking for a field that
 # is right there.
 OWNED_ELSEWHERE = {
+    "desc": "write_body",
     "idList": "set_state",
     "idLabels": "set_labels",
     "idMembers": "assign",
     "closed": "no operation -- archiving a card is not a state this procedure writes",
 }
+
+BODY_LIMIT = 16384
 
 # What a date column holds. ⛔ Held here rather than left to the host: § 4.5's
 # date is a date and this field is a date-time, so the one shape that is not
@@ -376,6 +378,17 @@ def _shown(method: str, path: str, params: dict[str, object]) -> str:
     return f"{method} {BASE}{path}" + (f"?{query}" if query else "")
 
 
+def _built(method: str, path: str, params: dict[str, object]) -> urllib.request.Request:
+    in_body = {"desc": params["desc"]} if method == "PUT" and "desc" in params else None
+    asked = {name: value for name, value in params.items() if not in_body or name not in in_body}
+    url = f"{BASE}{path}?{urllib.parse.urlencode(asked, doseq=True)}"
+    if in_body is None:
+        return urllib.request.Request(url, method=method)
+    return urllib.request.Request(
+        url, data=json.dumps(in_body).encode("utf-8"), method=method,
+        headers={"Content-Type": "application/json"})
+
+
 def _urlopen_request(method: str, path: str, params: dict[str, object]) -> tuple[int, str]:
     """One HTTP call, answering with its status rather than raising on one.
 
@@ -389,8 +402,7 @@ def _urlopen_request(method: str, path: str, params: dict[str, object]) -> tuple
     failures the *caller* has to be able to report against the call it made, and
     a traceback out of here is what the contract exists to keep away from a role.
     """
-    query = urllib.parse.urlencode(params, doseq=True)
-    request = urllib.request.Request(f"{BASE}{path}?{query}", method=method)
+    request = _built(method, path, params)
     opener: object = getattr(urllib.request, "urlopen")
     try:
         answered: object = None
@@ -1267,6 +1279,25 @@ def set_field(number: int, field: str, value: object) -> Block:
     return read_item(number)
 
 
+def write_body(number: int, body: str, before: str) -> Block:
+    if len(body) > BODY_LIMIT:
+        raise ConfigError(
+            "tracker.operations.write_body",
+            f"was handed a body of {len(body)} characters, and a card's description holds "
+            f"{BODY_LIMIT}. Nothing was written.",
+        )
+    _hold_to_policy("write_body", body=port.added_lines(before, body))
+    item = read_item(number)
+    if port.same_body(item.get("body"), body):
+        return item
+    port.hold_as_read(number, item.get("body"), before)
+    card = _card_for(_a_card_number(number))
+    _request("PUT", f"/cards/{card['id']}", {"desc": body})
+    written = read_item(number)
+    port.hold_as_written(number, written.get("body"), body)
+    return written
+
+
 def comment(number: int, body: str) -> Block:
     """A note on the item -- a gate result being the measured case.
 
@@ -1735,6 +1766,7 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "item_number": item_number,
     "set_state": set_state,
     "set_field": set_field,
+    "write_body": write_body,
     "comment": comment,
     "read_comments": read_comments,
     "set_labels": set_labels,

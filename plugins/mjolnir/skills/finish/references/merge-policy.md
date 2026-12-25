@@ -1,8 +1,10 @@
 # Finish: a merge policy that did not exit 3, step 8
 
-- **It exits 0** ⇒ every reading admitted the change and the policy's record is written on it. The
-  merge is not asked: step 8's merge call is made, and the reply quotes the record's tier, bundle
-  digest and critic as the carrier printed them. ⛔ A push after this is a new head the record does
+- **It exits 0** ⇒ every reading that applies admitted the change and the policy's record is written
+  on it. The merge is not asked: step 8's merge call is made, and the reply quotes the record as the
+  carrier printed it: the tier or that none was read, the bundle digest, the critic, and each
+  end-to-end run with where it was made. It names every reading under `not_applied` with its reason,
+  a project with no end-to-end suite among them. ⛔ A push after this is a new head the record does
   not cover, and the guard refuses it.
 - ⛔ **Except where the summary states a design decision carried to the merge ask** — the policy
   reads nothing that would see one. The merge is then asked as step 8 states, with the decision
@@ -12,7 +14,8 @@
   to answer, so the merge is asked as step 8 states, with that move asked beside it.
 - **It exits 1 or 2** ⇒ the policy did not admit the change, or could not read it, and wrote
   nothing. The merge is asked as step 8 states, and the ask names every reason the carrier printed
-  under `fell_back` or `unread`, so the person knows why the setting did not stand in for them.
+  under `fell_back` or `unread`, so the person knows why the setting did not stand in for them. The
+  reply names the readings under `not_applied` too.
 
 ⛔ **Nothing is written by hand in the policy's place.** The record command refuses the policy's
 name, and an `approved` written under any other name is a person's answer, recorded only after the
