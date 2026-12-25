@@ -1,13 +1,15 @@
 # Implement: the item's ledger, step 6
 
-Contents: opening the ledger and classifying each criterion as a test, a check or a reading; the
-brief, the writer, the red and the critic for each test criterion; tying each criterion to what
-exercises it.
+Contents: the contract critic before the planner; opening the ledger and classifying each criterion
+as the test plan reads it; the brief, the writer, the red and the critic for each test criterion;
+tying each criterion to what exercises it.
 
-**Where the project writes criteria before the work, the item's ledger is opened before the first
-edit.** That is `contract.scope` reading `item` or `grouping`
+**Where the project writes criteria before the work, the contract critic reads them before the
+planner is dispatched, and the item's ledger is opened from the test plan before the first edit.**
+That is `contract.scope` reading `item` or `grouping`
 ([§ 46](../../../config/schema/49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
-and the stage is [§ 50](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-stages-and-the-leg-that-carries-each)'s
+and the stage is
+[§ 50](../../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#the-stages-and-the-leg-that-carries-each)'s
 contract stage, which this role carries whether or not a pipeline runs. Where `ledger.py path`
 already reports a ledger kept, the criteria written then stand and nothing is opened again.
 Otherwise, in this order:
@@ -15,19 +17,24 @@ Otherwise, in this order:
 1. The proposed criteria are the condition step 3 read, one bullet each, worded as the item words
    them.
 2. Dispatch `mjolnir:critic` in its `contract` use, handed the item and those criteria
-   ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)). Run its probes as § 45 states, and read
-   `critic.py tally`. Nothing counted ⇒ open the ledger. A counted finding is about the item's own
-   wording, which is the person's, so it is a bullet whose answer is a decision: asked in step 7's
-   form, since this stage runs before the first edit
-   ([§ The loop](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)),
-   and no ledger is opened over criteria a reader showed cannot be read.
-3. Open it: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion
-   <a bullet> --root <work-root>`, with `--criterion` given once per bullet, in the item's order.
-4. ⛔ Classify every criterion before any writer is dispatched, by
-   [§ 44 → The form a criterion is read in](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in).
-   Read the repository's own checks first: the practice note's `enforcement` files where the
-   project names no source, and the sources it names otherwise. A criterion one of them already
-   answers is a `check`; one only a person can judge is a `reading`; only what remains is a `test`.
+   ([§ 45](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-four-uses)). Run
+   its probes as § 45 states, and read `critic.py tally`. Nothing counted ⇒ keep the condition with
+   the findings, `research.py condition … --contract <the findings>`, and dispatch the planner. A
+   counted finding is about the item's own wording, which is the person's, so it is a bullet whose
+   answer is a decision: asked in step 7's form, since this stage runs before the first edit ([§ The
+   loop](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it)),
+   and no condition is kept over criteria a reader showed cannot be read.
+3. Open the ledger once the test plan is kept:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" init --item <the item> --criterion <a bullet> --root <work-root>`, with `--criterion` given once
+   per bullet, in the item's order.
+4. ⛔ Classify every criterion before any writer is dispatched, in the form the test plan gives it,
+   by [§ 44 → The form a criterion is read
+   in](../../../config/schema/47-s44-the-criteria-ledger-and-the-evidence.md#the-form-a-criterion-is-read-in).
+   A criterion planned with a scenario or a unit test is a `test`; otherwise one planned with a
+   check is a `check`, with the plan's command and source; otherwise one planned with a person's
+   reading is a `reading`, its reason naming the person and what they look at. One planned with a
+   reason alone is a `test` that `ledger.py uncover` then stands uncovered. A form that disagrees
+   with the plan is refused, and the plan is changed first where the plan is what is wrong.
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" classify --item <the item> --criterion <id> \
@@ -96,13 +103,16 @@ above has run, reports one kept, this role runs, per criterion classified `test`
      --root <work-root>
    ```
 
-⛔ **Nothing fixes when this happens in the pass**: before the work or after it, a criterion at a
-time or all at once. The order changes only where step 3 takes the red.
+⛔ **Nothing fixes when this happens in the pass for a unit test**: before the work or after it, a
+criterion at a time or all at once. The order changes only where step 3 takes the red. A planned
+end-to-end scenario is written and recorded before any other edit, by
+[`scenarios.md`](scenarios.md).
 
 **Where the item keeps a ledger, each criterion is tied to the tests that exercise it.**
 [`§ 55`](../../../config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) states
 what a criterion may name, what refuses it, and when a criterion has to name a scenario or a
-reason. This role ties them, since it knows which tests exercise the work:
+reason. This role ties them, since it knows which tests exercise the work, and a tie that leaves the
+test plan is refused:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" tie --item <the item> --criterion <id> \

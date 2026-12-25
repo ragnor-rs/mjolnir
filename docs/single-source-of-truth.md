@@ -1298,6 +1298,8 @@ calls it on the event that opens a session.
 | 30 | A landed tree whose resource check names something is kept and the name reported; one whose check failed, or that the bound left no time for, is kept and reported unanswered; one whose check names nothing is removed; the event hands the sweep the configured check | one landed tree, its check answered each way, and the arguments captured at the boundary | computed |
 | 31 | An entry under the tree directory that is no registered tree and holds no file is removed, an empty tree of directories and one of symlinks alike; one holding a file is kept and the file named; a registered tree, a symlink to one and an entry registered between the reading and the removal are untouched; a list-only run lists and removes nothing; an unreadable directory is unread and an absent one is silent — [schema § 10 → A directory under `tree_dir` that is no longer a tree](../plugins/mjolnir/config/schema/13-s10-branch-model.md#a-directory-under-tree_dir-that-is-no-longer-a-tree) | a tree's recreated shell beside a file, a stray file, symlinks and a live tree | computed |
 | 32 | What a landed tree's stack left is removed with the tree and told to the person, or kept and told with the reason; a sweep out of time removes neither; a list-only run names it and removes nothing, and says it is not established where a teardown runs first | one landed tree, a file standing for what is left | computed |
+| 33 | After a merge the host reports, a clean shared checkout on the base is fast-forwarded under `auto_when_proven`, under `ask` and with no mode stated, by the finishing role's command and by what the opening sweep is handed. One on another branch, with a changed or an untracked file, or with a commit of its own is not moved and the case is said; a fetch or a git read that failed is a failure and never work held there; a change open, closed unmerged or unread moves nothing — [schema § The loop → The shared checkout after a merge](../plugins/mjolnir/config/schema/03-the-loop.md#the-shared-checkout-after-a-merge) | one shared checkout and a second clone for each of the three modes, the host's record injected | computed |
+| 34 | A fast-forward skipped, an opening sweep handed none, and a checkout moved without its status read are each caught, by the assertions row 33 reads the shipped acts with | three planted acts for each of the three modes | computed |
 
 Check 16 holds, for the reason § 10 gives about a carrier the harness kills, that the timeout
 covers the budget **plus** what one tree is allowed to cost.
@@ -2517,7 +2519,7 @@ lease's release was registered on six events in one script and on none in the ot
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
 | `guard` (`PreToolUse`) | whether the project states a configuration at all; then a `Bash` command, the record on the change it would merge and that change's head commit, the runs the host made for this commit, and the count a project's probe prints | **computed** for the count and the runs, **forbidding** for the record's verdict and commit | denies the call, or takes a place |
-| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, backgrounded ones excepted; a background launch's process is recorded on its lease |
+| `release` (`PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `SessionEnd`, `SubagentStop`) | the leases this session holds, in this repository's store and in every store several projects share | **computed** | gives each place back, a finished call or subagent its own alone and backgrounded ones excepted; a background launch's process is recorded on its lease |
 | `release` again, at two of those (`Stop`, and a `PostToolUse` whose call merged) | the tree the event names, the head the remote reports for the base, and the base's commits against this branch by patch | **computed** | reports `level`, `behind` with its figure, or `unestablished` — and refuses nothing, there being no call in hand at either point |
 | `record` | nothing | — | writes the answer a guard reads onto the change |
 | `held` | the leases, the probe, and what each project sharing a resource states about it | **computed** | reports what is held and by which project, where two projects differ, and what it could not establish |
@@ -2549,8 +2551,10 @@ guard. Where that is how the mirrored set is run, the duplication is avoided by 
 ([schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)).
 
 Nor can it order a sibling guard in another script — the spend guard below, or the guard #37 asks
-for: a place taken here can be left behind by one of those denying the call. The lease's `ttl`
-bounds that, which is why a short lifetime is the safe direction.
+for: a place taken here can be left behind by one of those denying the call. The same session's next
+claiming call gives it back where the transcript already answers the denied one, the end-of-turn
+sweep does otherwise, and the lease's `ttl` bounds what neither reaches, which is why a short
+lifetime is the safe direction.
 
 **The already-run arm reads the network.** Its rule is
 [schema § 18](../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#18-the-guard-on-a-command-the-host-has-already-run)
@@ -2669,6 +2673,16 @@ ended. Every exit event is driven from the other project, from a directory stati
 and from one whose configuration does not load. The shared directory is planted as a link, a file,
 open to others and of another user, and a damaged record is put in a store of somebody else's.
 
+**Identical commands of one session are run on a resource counted per repository and on a shared
+one**, with the harness's identifier on each call and with none: started together, one ending by
+each exit event, two alike in all a lease shows of them, beside `room`, through several waits, under
+`subject: tree`, put in the background, made by subagents that outlive the turn, and tried again
+after a refusal the transcript does or does not show. Seven breaks are then planted on every run and
+each reddens the cases written for it: identical calls sharing one place, a finished call matched by
+the start of its command, a handed place named by the moment, one taken without its removal deciding
+whose it is, a tree's calls told apart, a background launch giving a place back, and every end
+sweeping the whole session.
+
 Each green plant naming an exclusion reddens when that exclusion is switched off, on the assertion
 written for it: the sum, the backgrounded skip, the expiry, the subject, the record's marker, the
 refusal ordering and the unestablished-count arm, and the already-run arm's eleven — the
@@ -2733,11 +2747,16 @@ can silently disable.
 - **Whether a room answer is right, or its grace long enough.** A command printing `room` wrongly is
   believed, and a `room_grace` shorter than the resource takes to come up admits a second holder on
   room the first is still about to use. Both are the project's measurements of its own machine.
-- **Two identical commands in flight in one session.** A place under `subject: call` is keyed by the
-  session and the command, so two identical commands share one place and the first release gives it
-  back. The harness's identifier of a call is read for one thing only, the release of a place on a
-  resource several projects share. A project whose claiming commands
-  differ by their arguments is unaffected.
+- **Which of several identical commands a call was, where the harness gives it no identifier.** Each
+  still holds a place of its own, and an ending gives back the oldest of them, so the count is right
+  and the place named beside a holder may be its twin's.
+- **Which process belongs to which of several identical background launches.** Each lease takes a
+  process no other has. Where more match than there are launches, or a foreground run of the same
+  command is beside them, none is guessed at and the place counts to its `ttl`, reported.
+- **A call refused before it ran whose answer the transcript does not show.** Its place counts until
+  the turn ends, or the subagent that made it does, and a backgrounded one to its `ttl`, so the same
+  command tried again before then may be refused over it. Every call of a subagent is one: the
+  transcript a hook is handed is the session's own, and holds no answer to it.
 - **A machine-wide resource nobody stated as one.** The store is keyed by the repository, so two
   clones of one project, or two projects, each admit their own full number until every one of them
   states the same `shared_as`. A name one of them spells differently counts apart in silence:

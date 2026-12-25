@@ -62,20 +62,17 @@ Without one the move is reported unmade.
 
 ## Step 10, around the release
 
-**One command comes before the release, and under `merge.mode: person_on_host` one comes after it.**
-Each reads the host's record of the change again, and exits 4 without acting on a change the host
-does not report merged:
+**One command comes before the release.** It reads the host's record of the change again, and
+exits 4 without acting on a change the host does not report merged:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged stop --change <owner>/<repo>#<number> --skills-root <skills-root>
-# leave the tree, then step 10's release; the next command only under person_on_host
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/prune.py" host-merged forward --change <owner>/<repo>#<number> --skills-root <skills-root>
 ```
 
 `stop` is [`stop_on_merge`](../../../config/schema/13-s10-branch-model.md#the-resource-a-merged-changes-tree-holds)'s stop,
-and says so where that key is off. `forward` fast-forwards the shared checkout's copy of the base
-branch, or says why it left the checkout untouched, and exits 3 where the project states another
-value. The lines go in the reply as they came back.
+and says so where that key is off. Its line goes in the reply as it came back. Then the tree is left
+and released, and the shared checkout is brought up to the merge, as step 10 states for every
+landing.
 
 ## Step 11's reply carries
 

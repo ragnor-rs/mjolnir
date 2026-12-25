@@ -2371,8 +2371,8 @@ ANSWERED_BY: dict[str, Answer] = {
         "per item (`contract.scope: item` or `grouping`), and a project keeping none is asked "
         "about each merge. `person_on_host` leaves every merge to "
         "you on the code host: the session waits for your merge up to a stated bound, and "
-        "once the host reports it merged the tree is released and the shared checkout "
-        "fast-forwarded (§ The loop → A merge a person makes on the host).",
+        "once the host reports it merged the tree is released (§ The loop → A merge a "
+        "person makes on the host).",
     ),
     "merge.tiers.name": ask(
         "Should only some changes be allowed to merge without the ask, by path and size? If "

@@ -62,11 +62,14 @@ the person would see. Each misreads ordinary code, and each misreading costs ano
 `ledger.py classify` writes the form. A brief is refused for a criterion classified other than
 `test` and for one nobody classified, since the brief is what dispatches a writer; a registration
 and a confirmation are refused for one classified other than `test`. A `check` is recorded by
-running its command: it was not written from this item's implementation, so no red and no critic
-has anything to tell apart in it, and its state is the exit status like any other. Where the
-project names no practice source, the files the repository's checks read are the ones
-[§ 59](65-s59-the-practices-a-projects-software-is.md#what-the-project-states-about-its-practices) lists as its enforcement, which is
-where a `check` is looked for first. ⚠️ Which form a criterion has is the classifying role's
+running its command: it was not written from this item's implementation, so no red and no critic has
+anything to tell apart in it, and its state is the exit status like any other. Where the project
+names no practice source, the files the repository's checks read are the ones
+[§ 59](65-s59-the-practices-a-projects-software-is.md#what-the-project-states-about-its-practices)
+lists as its enforcement, which is where a `check` is looked for first. The form is taken from [the
+item's test
+plan](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit),
+and one that disagrees with it is refused. ⚠️ Which form a criterion has is the classifying role's
 reading, and the person's to dispute; the carrier holds only that each form carries what reads it.
 
 ### Evidence, and the state of the tree it is bound to
@@ -158,10 +161,12 @@ prose, and a critic reads the implementation, so a claim that quotes what the co
 that into the writer's context. The claims are handed over anyway, since a writer briefed with the
 criterion alone writes the test it wrote before.
 
-**The order is the implementing leg's.** The only thing the order changes is where the red is
-taken. A test written before the work reddens at the head. A test written after it reddens at the
-base, which is read by writing the base commit out with `git archive` rather than registering a
-second work tree. Neither order is preferred, and nothing records which one was taken.
+**The order is the implementing leg's.** The only thing the order changes is where the red is taken.
+A test written before the work reddens at the head. A test written after it reddens at the base,
+which is read by writing the base commit out with `git archive` rather than registering a second
+work tree. Neither order is preferred, and nothing records which one was taken. A planned end-to-end
+scenario is the exception: it is written and recorded before the implementation's first edit, by
+[§ 47](50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit).
 
 ⚠️ Two things fall outside what the carrier holds. Authorship is the first: a test the implementing
 session wrote and registered makes a consistent ledger, and only the test critic's reading can tell
