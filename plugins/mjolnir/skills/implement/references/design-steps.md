@@ -100,7 +100,9 @@ and wherever a criterion's
 entry falls short, naming the criterion. Where it prints disagreements under `ledger`, the
 report carries them, since the session classifies those criteria again. Where the brief asks for the
 test plan alone, the kept research and implementation plan are read and nothing else of these
-steps is run.
+steps is run. Where a test plan was kept before, its lines stand: the new one carries each of them
+that is still right, and what `write` prints under `waiting` is returned under `findings`, for the
+session to put to the person.
 
 A question the person must answer before this plan can be written is answered before the first
 edit and before the plan is kept

@@ -4713,6 +4713,12 @@ fifteen times the tokens of a single chat. The rule is
   four commands. It establishes that the text changed as recorded and that the person answered where
   the condition changed. It does not establish that a correction is right, that the evidence it
   names says so, or that the words recorded as an answer are the person's.
+- **A kept test plan and a written scenario change only on the person's go**, at
+  [`schema.md § 47 → A kept test plan and a written scenario change only on the person's go`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go).
+  The record is `frozen.json`, beside the item's other documents, with each scenario's text under
+  `texts`. It adds no key: which files are scenarios is read from the register facet and the
+  `end_to_end` tiers. It establishes that a change was put to somebody and answered on the item. It
+  does not establish that a stated repair is one, or that the words are the person's.
 - **The fresh context is the documents, not a new process**, at
   [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the

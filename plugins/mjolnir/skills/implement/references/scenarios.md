@@ -27,6 +27,7 @@ is nothing to do here.
 | exit 0 | the scenarios are recorded, and the work begins |
 | a refusal naming files the tree already changes | a fixture or helper of the suite outside its stated root is listed under the test plan's `support`, and the plan is kept again by the planner. Any other file is an edit made too early. Take it out of the tree only where this pass wrote it and can write it again, then record. Where the implementation was already there, on a return for one, the scenarios are written, stay unrecorded, and the reply says they were written after the code |
 | a refusal naming a scenario that is not in the tree | write it, then record |
+| a refusal naming a scenario that stands and was changed | settle it by [`test-change.md`](test-change.md), then record. It is one recorded before, or one the suite already had: where the item changes what that one expects, the person is asked here, before the first edit |
 | exit 2 | the base branch or the tree could not be read. Nothing was recorded: settle what it names and run it again |
 
 ⛔ The scenarios are not run here. A red now shows only that the behaviour is absent. The finishing
@@ -34,5 +35,5 @@ role runs them once the work is committed, before the change is opened, by
 [§ 31](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened).
 ⛔ On a return for one that failed, the code is what changes, and never the scenario to fit it.
 
-A scenario edited after it was recorded reads `changed`. The reply names it and says what it
-asserted before, as [`test-routes.md`](test-routes.md) asks of any test changed in the pass.
+A scenario edited after it was recorded reads `changed`, and is settled by
+[`test-change.md`](test-change.md).

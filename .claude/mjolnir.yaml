@@ -2056,6 +2056,7 @@ documents:
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/skills/implement/references/rules-split.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
@@ -2210,6 +2211,7 @@ documents:
         - "plugins/mjolnir/skills/implement/references/radius.md"
         - "plugins/mjolnir/skills/implement/references/rules-split.md"
         - "plugins/mjolnir/skills/implement/references/scenarios.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
         - "plugins/mjolnir/skills/implement/references/test-reading.md"
         - "plugins/mjolnir/skills/implement/references/test-routes.md"
         - "plugins/mjolnir/skills/implement/references/tree-not-entered.md"
@@ -2241,9 +2243,12 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/kept-design.md"
-      may_name: ["plugins/mjolnir/skills/implement/references/scenarios.md"]
+      may_name:
+        - "plugins/mjolnir/skills/implement/references/scenarios.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/ledger.md"
       may_name:
@@ -2272,7 +2277,9 @@ documents:
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/pipeline-leg.md"
-      may_name: ["plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/practices.md"
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
@@ -2293,7 +2300,7 @@ documents:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/skills/implement/references/ledger.md"
-        - "plugins/mjolnir/skills/implement/references/test-routes.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/test-reading.md"
       may_name:
@@ -2302,11 +2309,19 @@ documents:
       derived_from:
         - "plugins/mjolnir/config/schema.md"
         - "docs/test-first-for-a-model-writer.md"
+    - document: "plugins/mjolnir/skills/implement/references/test-change.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+        - "plugins/mjolnir/skills/implement/references/issue-correction.md"
+        - "plugins/mjolnir/skills/implement/references/pipeline-leg.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/test-routes.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
         - "plugins/mjolnir/skills/implement/references/scenarios.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/tree-not-entered.md"
       may_name:
@@ -2418,6 +2433,7 @@ documents:
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
         - "plugins/mjolnir/skills/review/references/radius.md"
+        - "plugins/mjolnir/skills/implement/references/test-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/item-invocation.md"
       may_name: []

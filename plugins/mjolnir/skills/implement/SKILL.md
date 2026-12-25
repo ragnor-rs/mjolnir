@@ -316,12 +316,13 @@ work starts from the kept research, implementation plan and test plan, which `re
 names, workers or none, and never from a worker's transcript. It follows the two plans, read whole
 in step 3, and opens the research at the part a step needs. A step the work shows is wrong is
 changed in the kept implementation plan, which is kept again, so the plan the reviewing role reads
-is the one the change follows. ⛔ The tests are the ones the test plan names. One it gets wrong is
-changed in the test plan, kept again the same way, and named in the reply, never dropped from the
-change alone. Where the project asks for the go on the approach, a changed plan is put to the person
-again by step 4 before the edit it changes, since an approval is bound to the plan it answered. ⛔ In
-an attempt's tree
-([§ 50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them))
+is the one the change follows. ⛔ The tests are the ones the test plan names, and neither one of its
+lines nor a written scenario is changed on this role's own word. Read
+[`references/test-change.md`](references/test-change.md) as soon as the work shows one is wrong, and
+before the edit that rests on the change. Where the project asks for the go on the approach, a
+changed plan is put to the person again by step 4 before the edit it changes, since an approval is
+bound to the plan it answered. ⛔ In an attempt's tree ([§
+50](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them))
 the kept plan is the claim tree's, shared by every attempt, and is not kept again: a step an attempt
 departs from is named in what the attempt returns.
 
@@ -371,6 +372,18 @@ the reading is `ledger.py grade` instead**, at that tree: an attempt records not
 by [`§ 50 → Several attempts`](../../config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them), so
 `read` reports every tested criterion open there whatever the work does. ⛔ Found work is read
 back with it, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
+
+⛔ **Then what stands of the test plan and the scenarios is read, and nothing is handed over while a
+change waits**
+([`§ 47`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" changed --item <the item> --root <work-root>
+```
+
+Exit 0 ⇒ go on, and the reply names each entry under `repairs` and `notes`. Exit 1 ⇒ read
+[`references/test-change.md`](references/test-change.md) and settle what it prints. Exit 2 ⇒ the
+reading was not taken: a stop naming what could not be read.
 
 **Handed over** ⇒ ⛔ **enter the finishing role in the same pass, as this role's last act.** The
 session holding the item enters it and nobody is asked to —
@@ -432,8 +445,8 @@ The reply carries:
   definition was refused, the refusal;
 - the test plan: that it was made against the item's outcome, where the item states no acceptance
   condition; that the project has no end-to-end suite, said once with the reason it states; whether
-  the scenarios were recorded before the first edit, or written after the code; and each planned
-  test changed since;
+  the scenarios were recorded before the first edit, or written after the code; and each change to
+  a planned line or a scenario since, with both texts and the person's answer, or the repair stated;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
   recorded from a correction or a stated preference, with its wording, or that the project keeps no

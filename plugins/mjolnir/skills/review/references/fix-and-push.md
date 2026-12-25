@@ -36,6 +36,9 @@ rather than asserted here.
 - ⛔ **A finding with two readings is settled or carried to the merge ask, never asked mid-fix**, by
   [`§ The loop → A design question is asked before the first edit`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
   Picking one silently is the same defect as deferring it.
+- ⛔ **A fix that changes a planned line or a written scenario** is settled as the implementing role
+  settles one, by [`test-change.md`](../../implement/references/test-change.md), before it is
+  pushed, and `research.py changed` exits 0 on the fix commit.
 - **A finding that no check would have caught is a gap in the plan**, not only a defect in the
   change: the plan gains the check it should have had.
 

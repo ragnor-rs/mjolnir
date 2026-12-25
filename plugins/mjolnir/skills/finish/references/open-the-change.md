@@ -290,8 +290,12 @@ made by hand is refused at the call, by
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_change.py" --repo <owner>/<repo> \
   --branch <the claim's branch> --title "<the rendered title>" --body-file <the body> \
   --repo-root <code-root> --source-root <the session's opening directory> \
-  --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]]
+  --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
+  [--item <an item the change also closes>]…
 ```
+
+⛔ `--item` names each item the change carries whose number the branch does not, so that its kept
+test plan is held as well.
 
 It derives the base, holds the title to the form and the title and body to the outward check
 before it writes, makes the create once and reads the change back.
@@ -300,7 +304,11 @@ before it writes, makes the create once and reads the change back.
   name. Each field under `unstated` — a milestone, labels, assignees, requested reviewers or a
   draft state the host reads as set — is named in the reply and in the merge ask, and each under
   `differs` is a base, head or title the host holds other than the one given.
-- **It exits 1** ⇒ refused before any host call: the base, the title or the body, named. Nothing
+- **It exits 1** ⇒ refused before anything is sent to the host: the base, the title, the body, or a
+  change to the kept test plan or a scenario with neither the person's go nor a stated repair, named
+  with its lines ([`§
+  47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
+  which goes back to the implementing role. Nothing
   is opened; fix what it names and run it again.
 - **It exits 4** ⇒ read back as not opened, the client's own output named.
 - **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until

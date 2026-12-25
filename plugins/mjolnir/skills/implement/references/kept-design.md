@@ -12,6 +12,10 @@ planner with a brief asking for the test plan alone, and go on once `read` exits
 run again. Where `disagrees` names a criterion, the item's text moved since: keep the condition
 again and have the test plan written again the same way.
 
+Where `waiting` names a change, or a criterion under `disagrees` was corrected, the lines that stood
+are put to the person by [`test-change.md`](test-change.md) once the plan is kept again, before any
+edit that rests on them.
+
 `scenarios` reading `unrecorded` or `stale` is acted on by [`scenarios.md`](scenarios.md), whichever arm above
 applied.
 

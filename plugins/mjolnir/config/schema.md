@@ -386,6 +386,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The plan, then the research, then the implementation plan
   - The design stage, and its order
   - The test plan, and the scenarios written before the first edit
+  - A kept test plan and a written scenario change only on the person's go
   - A correction to the item's own text
   - A deeper round, after every proposal is rejected
   - The implementing leg starts from the documents

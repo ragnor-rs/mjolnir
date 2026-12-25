@@ -33,6 +33,19 @@ Usage:
     research.py [--skills-root S] scenarios --item N [--root R]
                                                    record the planned scenarios by content, before
                                                    the implementation's first edit
+    research.py [--skills-root S] changed --item N [--root R]
+                                                   what of the kept test plan and the written
+                                                   scenarios changed with no go and no repair
+    research.py [--skills-root S] ask-change --item N --change C --why TEXT [--root R]
+                                                   the question about one change, for the
+                                                   question tool
+    research.py [--skills-root S] answer-change --item N --change C
+                                         --as approved|kept|rejected --given WORDS --by WHO
+                                         [--root R]
+                                                   keep the person's answer, on the item too
+    research.py [--skills-root S] repair --item N --path P --why TEXT [--root R]
+                                                   state a scenario edit that changes no step
+                                                   and no expected result
     research.py [--skills-root S] draft --item N --name F --text T [--root R]
                                                    keep a planner's draft in the store
     research.py [--skills-root S] read --item N [--root R]
@@ -66,9 +79,10 @@ Usage:
 Exit status: 0 the answer was produced (for `decide`: workers run; for
 `agent`: every tool list holds; for `read`: the condition and all four documents
 are kept, the test plan states the condition's criteria, and the tree's head
-descends from the plan's), 1 a request was refused, a tool list was refused, or
-`read` found a document missing, stale or apart from the condition, 2 the
-configuration, the tree or a document could not be read, 3 `decide`: no worker
+descends from the plan's; for `changed`: nothing waits for the person), 1 a request was refused, a tool list was refused, or
+`read` found a document missing, stale or apart from the condition, or `changed`
+found a change that waits, 2 the configuration, the tree, a document or a recorded
+answer could not be read, 3 `decide`: no worker
 runs, and the research is done in the role's own window, its documents kept all
 the same; `write-corrections`: the item's text changed since it was read, so
 nothing was written and the text is printed to be read. `write-corrections`
@@ -98,6 +112,7 @@ if HERE not in sys.path:
 
 if TYPE_CHECKING:
     import config as reader
+    import corrections
 
 # ⛔ Nothing at module level imports the reader: the guard arm runs on every
 # shell call of every session, and an import failure there must not turn into a
@@ -177,7 +192,8 @@ KINDS = ("plan", "research", "implementation", "tests")
 PASS_DOCUMENTS: tuple[str, ...] = ("research", "implementation", "tests")
 REJECTED = "rejected"
 CORRECTIONS = "corrections"
-KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS)
+FROZEN = "frozen"
+KEPT_ACROSS: tuple[str, ...] = (REJECTED, CORRECTIONS, FROZEN)
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SUBDIR = "research"
 WORKER_ID = re.compile(r"^w[1-9][0-9]*$")
@@ -937,7 +953,7 @@ def item_dir(store: str, root: str, item: str) -> str:
 FILES = {"plan": "plan.json", "research": "research.md", "implementation": "implementation.md",
          "binding": "binding.json", REJECTED: "rejected.json", "tests": "tests.json",
          "condition": "condition.json", "scenarios": "scenarios.json",
-         CORRECTIONS: "corrections.json"}
+         CORRECTIONS: "corrections.json", FROZEN: "frozen.json"}
 
 
 def _read_text(path: str) -> str:
@@ -1079,9 +1095,10 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
         # A new plan is a new pass: what an earlier pass assembled describes another plan.
         cleared = [name for name in KEPT_ACROSS if name in removes]
         if cleared:
-            raise ResearchError(f"keeping a new plan would remove the rejected-set record or the "
-                                f"record of corrections ({', '.join(cleared)}), which the round "
+            raise ResearchError(f"keeping a new plan would remove the rejected-set record, the "
+                                f"record of corrections or the record of what stands ({', '.join(cleared)}), which the round "
                                 f"keeping that plan is steered by ({CITATION}).")
+        _freeze(directory, item, None)
         for name in removes:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(os.path.join(directory, FILES[name]))
@@ -1148,12 +1165,40 @@ def write(directory: str, root: str, item: str, kind: str, text: str,
                                 f"{'; '.join(waiting)}. Return each as a question with both "
                                 f"texts, and keep the note again with the `answer` "
                                 f"({CITATION}; schema.md § 59).")
+    answer: dict[str, object] = {"item": item, "kept": kind}
     if kind == "tests":
         _hold_tests(directory, item, text, suite)
+        answer["waiting"] = _freeze(directory, item, text)
     path = os.path.join(directory, FILES[kind])
     _replace(path, text)
     drop_draft(directory, source, last=kind == "tests")
-    return {"item": item, "kept": kind, "path": path}
+    answer["path"] = path
+    return answer
+
+
+def _named_only(shown: reader.Block) -> dict[str, object]:
+    return {name: value for name, value in shown.items() if name != "id"}
+
+
+def _freeze(directory: str, item: str, text: str | None) -> list[object]:
+    import config as reader
+    import frozen
+    import test_plan
+
+    new: reader.Block | None = None
+    if text is not None:
+        loaded: object = json.loads(text)
+        new = reader.as_block(reader.as_value(loaded))
+    try:
+        old = _document(directory, "tests")
+        if new is None and old is None:
+            return []
+        record = frozen.freeze(directory, item, old, new)
+        return [_named_only(change.shown()) for change in
+                frozen.plan_changes(record, new, _document(directory, "condition"))] \
+            if new is not None else []
+    except test_plan.Unreadable as error:
+        raise Unreadable(str(error)) from error
 
 
 def _hold_tests(directory: str, item: str, text: str, suite: reader.Block | None) -> None:
@@ -1256,8 +1301,9 @@ def _hold_contract(root: str, contract: str | None) -> None:
                             f"schema.md § 45).")
 
 
-def record_scenarios(directory: str, root: str, item: str, branch: str,
-                     suite: reader.Block) -> dict[str, object]:
+def record_scenarios(directory: str, root: str, item: str, branch: str, suite: reader.Block,
+                     tracker: corrections.Tracker | None = None) -> dict[str, object]:
+    import frozen
     import test_plan
 
     plan = _document(directory, "tests")
@@ -1266,7 +1312,9 @@ def record_scenarios(directory: str, root: str, item: str, branch: str,
                             f"({CITATION}).")
     try:
         record = test_plan.record_of(root, item, branch, plan, suite)
-    except test_plan.PlanError as error:
+        frozen.record_texts(directory, root, frozen.hold_recording(
+            directory, root, item, suite, branch, tracker), suite, branch)
+    except (test_plan.PlanError, frozen.FrozenError) as error:
         raise ResearchError(str(error)) from error
     except test_plan.Unreadable as error:
         raise Unreadable(str(error)) from error
@@ -1345,7 +1393,8 @@ def read(directory: str, root: str, item: str,
 
     `missing` names what is not kept, `disagrees` each criterion the test plan and the kept
     condition do not state alike, and `scenarios` where the planned scenarios stand against their
-    record. The scenarios never decide whether the documents hold.
+    record. `waiting` names each change to the test plan that no answer settles, read
+    without the item's comments: `changed` is the reading that holds the work. Neither decides whether the documents hold.
     """
     import test_plan
 
@@ -1374,6 +1423,7 @@ def read(directory: str, root: str, item: str,
             else test_plan.scenario_state(root, tests, _document(directory, "scenarios"))
     except test_plan.Unreadable as error:
         raise Unreadable(str(error)) from error
+    answer["waiting"] = _waiting(directory, root, item, condition)
     answer["moved"] = moved
     answer["stale"] = stale
     answer["missing"] = missing
@@ -1381,6 +1431,19 @@ def read(directory: str, root: str, item: str,
     answer["corrections"] = _standing_corrections(directory, root, handbacks)
     answer["holds"] = not missing and not disagrees and not stale and not answer["corrections"]
     return answer
+
+
+def _waiting(directory: str, root: str, item: str, condition: object) -> list[object]:
+    import frozen
+    import test_plan
+
+    if condition is None:
+        return []
+    try:
+        held = frozen.reading(directory, root, item, {"stated": False}, None, answered=False)
+        return [_named_only(change.shown()) for change in held.waiting]
+    except test_plan.Unreadable as error:
+        raise Unreadable(str(error)) from error
 
 
 def _descends(root: str, commit: str) -> bool:
@@ -1711,6 +1774,24 @@ def build_parser() -> argparse.ArgumentParser:
     recorded = sub.add_parser("scenarios", help="record the planned scenarios by content")
     recorded.add_argument("--item", required=True)
     recorded.add_argument("--root", default=".")
+    for name, about in (("changed", "what of the test plan and the scenarios changed with no go"),
+                        ("ask-change", "the question about one change, for the question tool"),
+                        ("answer-change", "keep the person's answer about one change"),
+                        ("repair", "state a scenario edit that changes no step and no result")):
+        each = sub.add_parser(name, help=about)
+        each.add_argument("--item", required=True)
+        each.add_argument("--root", default=".")
+        if name in ("ask-change", "answer-change"):
+            each.add_argument("--change", required=True, help="the id `changed` prints")
+        if name == "repair":
+            each.add_argument("--path", required=True)
+        if name in ("ask-change", "repair"):
+            each.add_argument("--why", required=True)
+        if name == "answer-change":
+            each.add_argument("--as", required=True, dest="chosen",
+                              help="approved, kept or rejected")
+            each.add_argument("--given", required=True, help="the person's words")
+            each.add_argument("--by", required=True, help="who answered")
     for name, about in (("reject", "keep the options a design question's rejection turned down"),
                         ("outcome", "hold a deeper round's outcome to the rejected set"),
                         ("answer", "keep the option the person chose after a round"),
@@ -1784,6 +1865,39 @@ def _corrections(chosen: str, args: argparse.Namespace, resolved: reader.Config,
     if came.get("moved") is True:
         return 3
     return 1 if any(came.get(name) for name in ("ask", "write", "gone")) else 0
+
+
+def _changes(chosen: str, args: argparse.Namespace, resolved: reader.Config, item: str,
+             root: str, directory: str) -> int:
+    import frozen
+    import port
+    import test_plan
+
+    suite, tracker = test_plan.suite_of(resolved), port.Port(resolved)
+    try:
+        held = frozen.reading(directory, root, item, suite, frozen.TreeFiles(root),
+                              tracker=tracker)
+        if chosen == "changed":
+            said = frozen.report(item, held)
+            _print(said)
+            if said.get("holds") is not True:
+                print(frozen.refusal(said), file=sys.stderr)
+                return 1
+            return 0
+        if chosen == "ask-change":
+            _print(frozen.ask(held, _arg(args, "change") or "", _arg(args, "why") or ""))
+        elif chosen == "repair":
+            _print(frozen.repair(directory, root, item, held, _arg(args, "path") or "",
+                                 _arg(args, "why") or ""))
+        else:
+            _print(frozen.answer(directory, root, item, held, suite, tracker,
+                                 _arg(args, "change") or "", _arg(args, "chosen") or "",
+                                 _arg(args, "given") or "", _arg(args, "by") or ""))
+    except (frozen.FrozenError, test_plan.PlanError) as error:
+        raise ResearchError(str(error)) from error
+    except test_plan.Unreadable as error:
+        raise Unreadable(str(error)) from error
+    return 0
 
 
 def main(argv: list[str]) -> int:
@@ -1865,8 +1979,10 @@ def main(argv: list[str]) -> int:
             _print({"item": item, "directory": directory})
             return 0
         if chosen in ("draft", "write", "condition", "scenarios", "correction",
-                      "answer-correction", "write-corrections"):
+                      "answer-correction", "write-corrections", "answer-change", "repair"):
             _hold(root, item, chosen)
+        if chosen in ("changed", "ask-change", "answer-change", "repair"):
+            return _changes(chosen, args, resolved, item, root, directory)
         if chosen in ("correction", "corrections", "answer-correction", "write-corrections"):
             return _corrections(chosen, args, resolved, item,
                                 os.path.join(directory, FILES[CORRECTIONS]))
@@ -1879,13 +1995,15 @@ def main(argv: list[str]) -> int:
                                   _ledger_of(resolved, root, item), _arg(args, "contract")))
             return 0
         if chosen == "scenarios":
-            import check_e2e_register
+            import frozen
+            import port
 
             try:
-                branch = check_e2e_register.integration(root)
-            except check_e2e_register.Unreadable as error:
+                branch = frozen.base_branch(root)
+            except test_plan.Unreadable as error:
                 raise Unreadable(str(error)) from error
-            _print(record_scenarios(directory, root, item, branch, test_plan.suite_of(resolved)))
+            _print(record_scenarios(directory, root, item, branch, test_plan.suite_of(resolved),
+                                    port.Port(resolved)))
             return 0
         if chosen == "draft":
             _print(draft(directory, _arg(args, "name") or "", _arg(args, "text") or ""))
@@ -2759,9 +2877,11 @@ def self_test() -> int:
         check_that("a session-scope option citing a worker's report is admitted",
                    kept_session.get("ends") == "options", str(kept_session))
 
-    from _test_plan_suite import cases
+    import _frozen_suite
+    import _test_plan_suite
 
-    cases(check_that)
+    _test_plan_suite.cases(check_that)
+    _frozen_suite.cases(check_that)
     import corrections
     import item_sections
 

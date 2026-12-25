@@ -36,6 +36,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Test plan | `records/research` | `research.py`, for the planner | the implement role; the review role and its critic; `research.py`; `ledger.py` and `ties.py` | design stage, last | |
 | Record of the planned scenarios | `records/research` | `research.py scenarios`, for the implement role | `research.py read`; the review role | before the first edit of anything but a scenario | |
 | Readings of how much a change can break | `records/research` | `levels.py radius`, for the implement and review roles | `levels.py`, which sets a level by the largest one; the review role | design stage, and each push of a review, where the project reads it | |
+| What stands of the test plan and the scenarios, with each answer and repair | `records/research`, the texts under `texts` | `research.py`, for the planner and the implement role | `research.py`; `open_change.py`; the review role and its critic | when the test plan is kept, when the scenarios are recorded, and at each answer or repair | |
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
 | Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
 | Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the test plan is |
@@ -65,6 +66,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
+| Answer to a change of the test plan or a scenario | a comment on the item | `research.py answer-change`, for the implement and review roles | `research.py`; `open_change.py`; the person | when a kept line or a written scenario has to change | |
 | Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |
 | Correction written on the item | the item's body, a dated section of it, or a comment | `research.py write-corrections`, for the implement role | every role that takes the item; the person | design stage, once each open correction is answered | |
 | Source of a duplicate | a comment on the item it was folded into | the filing role | the roles that take the item, through `port.py --invoke read_comments` | a request that repeats an item | |
@@ -84,6 +86,9 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `config.py` | resolves where the stores are |
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
+| `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
+| `open_change.py` | reads what stands of the test plan before it opens a change |
 | `configure.py` | names the store in the questions setup puts |
