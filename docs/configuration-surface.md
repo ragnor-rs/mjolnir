@@ -476,7 +476,7 @@ operations, which is why none of them could be assumed.
 
 Each row is keyed by the operation § 3 states. The rows are the operations the survey measured;
 § 3's list is longer, and `advance_on_merge`, `set_labels`, `assign`, `checklist_read` and
-`checklist_write` are argued below rather than in the table. Six operations added to § 3 after the
+`checklist_write` are argued below rather than in the table. The operations added to § 3 after the
 survey have a table of their own, [below](#the-operations-added-after-the-survey).
 
 `search_items` is the one operation on § 3's list the survey did not reach. Its shapes were
@@ -543,11 +543,12 @@ below and already has a home of its own.
 
 ### The operations added after the survey
 
-Eleven operations joined § 3's list after the survey, each because a role needed a reading or a
+These operations joined § 3's list after the survey, each because a role needed a reading or a
 write no project's copy took: `read_comments`, `read_vocabulary`, `read_closing_list`,
 `grouping_items`, `read_current_grouping`, `open_groupings`, `read_grouping_released`,
-`link_relation`, `read_relations`, `create_label` and `close_item`. No copy's measurement stands behind
-them, so the table records what each implementation in `plugins/mjolnir/scripts/adapters/` does.
+`link_relation`, `read_relations`, `create_label`, `close_item` and `write_body`. No copy's
+measurement stands behind them, so the table records what each implementation in
+`plugins/mjolnir/scripts/adapters/` does.
 An absence is that implementation's, declared in its module with the reason
 ([`schema.md § 3 → Who declares a capability`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#who-declares-a-capability)),
 and § 3's stated fallback is what a role gets there.
@@ -565,8 +566,14 @@ and § 3's stated fallback is what a role gets there.
 | `read_relations` | **absent**, with `link_relation` | **absent**, with `link_relation` | the links that arrive with the item; a type the project maps no name for comes back under `unnamed`, and the dependency's type never appears | **absent**, with `link_relation` |
 | `create_label` | asked for by name first, the name quoted into the path, and created only on the host's `404`; a label already there is left with its colour | **absent**: a board spans repositories, so no one label set exists to add to | **absent**: a label is site-wide and exists once an item carries it | the board read again, and a label it lacks posted with no colour |
 | `close_item` | the issue read first and closed with the reason `completed` only where it is open | the issue behind the card, the same way: a column never closes it | **absent**: the transition into the `terminal` status is the close | **absent**: a card's list is its status, and archiving it hides it |
+| `write_body` | the issue read, its body compared with the one handed as read, edited in one call and read again | the issue behind the card, the same way | the stored document compared as text and written as a document, only where its text form reproduces it; **absent** for a description holding a table, a nested list or a mark inside a sentence | the description sent in the request's body rather than its address, and refused over 16384 characters before any call |
 
-What the table states is the code, and this document records no live run of any of the eleven.
+What the table states is the code, and this document records no live run of any of them. For
+`write_body`, whose rule is
+[`schema.md § 3 → A body is replaced only where it is still the one that was read`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read),
+that leaves unmeasured what each tracker does to a written body beyond line endings and
+trailing whitespace, which its read-back reports as a failure, and whether a live Jira adds
+attributes to a stored description, which would take the comment fallback.
 `link_relation` and `read_relations` in particular were exercised only against the Jira suite's fake
 host: the link-type names a real site uses, and which side of a link each item reads, are
 unmeasured. So is `read_current_grouping` against a live board: the sprint field's schema and its
@@ -1434,7 +1441,8 @@ A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
 grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
 call, the token share of lone consecutive reads and how often a session opened the toolkit's own
-text by hand, each beside its session and request counts.
+text by hand, each beside its session and request counts. What the sessions' subagents were sent is
+printed apart, by the agent's type and the model.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -4678,6 +4686,13 @@ fifteen times the tokens of a single chat. The rule is
   The lead writing its plan first is the research system's own practice: a context that is lost
   shows what was asked of whom. The research is refused where the tree moved since the plan,
   because nothing but a worker was meant to be running, and no worker writes.
+- **What the research finds wrong in the item is corrected on the item, and the plan waits for
+  it**, at
+  [`schema.md § 47 → A correction to the item's own text`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text).
+  The record is `corrections.json`, beside the three documents, and `research.py` carries its four
+  commands. It establishes that the text changed as recorded and that the person answered where the
+  condition changed. It does not establish that a correction is right, that the evidence it names
+  says so, or that the words recorded as an answer are the person's.
 - **The fresh context is the documents, not a new process**, at
   [`schema.md § 47 → The implementing leg starts from the documents`](../plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents).
   The implementing role reads the

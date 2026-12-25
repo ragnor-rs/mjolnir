@@ -142,6 +142,7 @@ resolves to one and the reader reports it**, so one critic runs.
 
 `critic.py` holds the tool list, the format, the reproduction's binding and the count. `form`
 prints the format, `agent` holds a definition's tool list, `probes` lists the probes to be read,
-`reproduce` runs them, and `tally` exits zero only where no finding counts. Whether a finding is
-right, and whether a probe tests what its finding claims, are the dispatching role's reading. The
-carrier holds neither.
+`reproduce` runs them, and `tally` exits zero only where no finding counts. `figures` counts what
+the kept `diff` readings of a time range found, as numbers and by tree, and decides nothing. Whether
+a finding is right, and whether a probe tests what its finding claims, are the dispatching role's
+reading. The carrier holds neither.
