@@ -33,6 +33,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Research | `records/research` | `research.py`, for the planner | the implement role; a fresh planner after an answered question; `built.py` | design stage | |
 | Implementation plan | `records/research` | `research.py`, for the planner, and for the implement role when a step changes | the implement role; `approach.py`; the review role and its critic | design stage | |
 | Rejected-set record | `records/research` | `research.py` | `research.py`; the review role | a deeper round | |
+| Corrections to an item's own text | `records/research` | `research.py`, for the planner and the implement role | `research.py corrections`; the implement role; the planner | design stage, where the research found the text wrong | |
 | Draft of a document | `records/research`, under `drafts` | `research.py`, for the planner | the script that keeps the document | before each keep | Dropped once its document is kept, and every one left once the implementation plan is |
 | Practice note | `records/practices` | `practices.py`, for the planner | `research.py`; the review role and its critic | design stage | |
 | Hand-back report of an agent | `records/handbacks` | `handback.py`; `critic.py reproduce`, which adds the run of each probe | the role that sent the agent; `critic.py`; `research.py`; `merge_policy.py` | when an agent ends | |
@@ -56,6 +57,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
 | Work item, with the questions it was filed with | the tracker | the filing role | every role that takes the item; the gate role | filing, and again on the answers | |
+| Correction written on the item | the item's body, a dated section of it, or a comment | `research.py write-corrections`, for the implement role | every role that takes the item; the person | design stage, once each open correction is answered | |
 | Source of a duplicate | a comment on the item it was folded into | the filing role | the roles that take the item, through `port.py --invoke read_comments` | a request that repeats an item | |
 | Verdict of a failed gate | a comment on the item | the gate role | whoever repairs the item; the gate role, which replaces it on its next run | an item sent back | |
 | Person's go for a move of the item | a comment on the item | the finish and accept roles | `port.py`, as the move's `--approval` | a move that is the person's | |

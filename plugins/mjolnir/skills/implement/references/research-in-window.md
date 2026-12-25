@@ -12,3 +12,6 @@
 3. Keep the research, what was read and what could not be established, with `--kind research`. It
    states facts, each with the file and line it was read at. It copies out no code a line can
    cite, and argues no design: the design is the implementation plan's.
+4. ⛔ Where the research found the item's own text wrong, read
+   [`issue-correction.md`](issue-correction.md) and correct the item by it, before the
+   implementation plan.

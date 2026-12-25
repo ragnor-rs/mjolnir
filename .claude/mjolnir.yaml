@@ -2164,6 +2164,7 @@ documents:
         - "plugins/mjolnir/skills/implement/references/correction.md"
         - "plugins/mjolnir/skills/implement/references/deeper-round.md"
         - "plugins/mjolnir/skills/implement/references/design-steps.md"
+        - "plugins/mjolnir/skills/implement/references/issue-correction.md"
         - "plugins/mjolnir/skills/implement/references/kept-design.md"
         - "plugins/mjolnir/skills/implement/references/ledger.md"
         - "plugins/mjolnir/skills/implement/references/levels.md"
@@ -2197,6 +2198,11 @@ documents:
         - "plugins/mjolnir/skills/implement/references/research-in-window.md"
         - "plugins/mjolnir/skills/implement/references/research-workers.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/implement/references/issue-correction.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/kept-design.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2226,7 +2232,7 @@ documents:
       may_name: ["plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/research-in-window.md"
-      may_name: []
+      may_name: ["plugins/mjolnir/skills/implement/references/issue-correction.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/implement/references/research-workers.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
@@ -2702,6 +2708,7 @@ documents:
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+        - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"

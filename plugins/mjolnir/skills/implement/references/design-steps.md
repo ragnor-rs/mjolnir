@@ -55,6 +55,18 @@ from what they return.
 The research kept either way, the practice note is kept next, before the implementation plan, where
 `practices.py decide` exited 0.
 
+**What the research found wrong in the item's own text is recorded before the plan**, by
+[§ 47 → A correction to the item's own text](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-correction-to-the-items-own-text):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" correction --item <the item> --file <the corrections> --root <work-root>
+```
+
+It prints which corrections wait on the person, under `ask`, and which may be written, under
+`write`. With nothing wrong, run nothing and report an empty `corrections`. With `ask` empty, write
+step 3's plan against the corrected text, leave it with `research.py draft` and name that path
+under `findings`. With anything under `ask`, leave no draft.
+
 **3. The implementation plan, written from the research and the note.** The change, one step to a
 line opening on its number, each step naming `Files:` the files it writes and `Check:` the check
 that shows it done. Where the practices step ran, a line `Practices:` cites the note,
@@ -65,9 +77,9 @@ against both. The plan cites the research and does not repeat it. Keep it:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" write --item <the item> --kind implementation --file <the plan> --root <work-root>
 ```
 
-It is refused before the research, before the note where § 59's step runs, where it cites no
-note, and where a step names no file or no check. A refusal is fixed and the plan kept again; it is
-never worked around by editing first.
+It is refused while a correction is open, before the research, before the note where § 59's step
+runs, where it cites no note, and where a step names no file or no check. A refusal is fixed and the
+plan kept again; it is never worked around by editing first.
 
 A question the person must answer before this plan can be written is answered before the first
 edit and before the plan is kept
