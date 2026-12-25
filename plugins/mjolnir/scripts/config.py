@@ -19059,7 +19059,7 @@ MARKED_UNREAD = [
 
 # The keys the surface marks `# suggested`: optional, offered with a value, and asked of a project
 # because its absence leaves something unread that nobody would notice. Held by the same comparison.
-MARKED_SUGGESTED = [WINDOW_THRESHOLD]
+MARKED_SUGGESTED = [WINDOW_THRESHOLD, RADIUS_MODE]
 
 MARKED_PRIVATE = [
     "day_log.attribute_to",
@@ -32187,12 +32187,12 @@ def _suggested_suite(check: _Check) -> None:
     unread_radius = copy.deepcopy(document)
     _must_block(unread_radius[LEVELS_KEY]).pop("radius", None)
     open_radius = load_text(_dump_yaml(unread_radius, sort_keys=False), EXAMPLES)
-    check("a configuration stating no radius mode loads with nothing applied, and is told how to "
-          "decide it",
-          open_radius.get(RADIUS_MODE) is None
+    check("a configuration stating no radius mode loads, undecided, with nothing applied, and is "
+          "told how to decide it",
+          open_radius.undecided() == [RADIUS_MODE] and open_radius.get(RADIUS_MODE) is None
           and any(RADIUS_MODE in line and declined_by(RADIUS_MODE) in line
                   for line in open_radius.unavailable()),
-          f"said {open_radius.unavailable()!r}")
+          f"undecided {open_radius.undecided()!r}")
 
     def under(window: Block | None) -> Config:
         planted = copy.deepcopy(document)

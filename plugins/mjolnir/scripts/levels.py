@@ -1795,6 +1795,26 @@ def _holds_moves(moves: Mover, counts: Counter) -> bool:
         and counts(1, "large", True) == 1)
 
 
+RADIUS_ROW = re.compile(
+    r"^\| `(small|medium|large)` \| (one step (?:up|down)|as configured) "
+    r"\| (one step (?:up|down)|as configured) \|(.*)\|$", re.M)
+STEPS = {"one step down": -1, "as configured": 0, "one step up": 1}
+
+
+def _holds_radius_rows(text: str) -> bool:
+    rows: list[tuple[str, str, str, str]] = RADIUS_ROW.findall(text)
+    planner = _level("opus", "high", "agent", "planner")
+    critic = _level("opus", "medium", "agent", "critic")
+
+    def step(level: Level, radius: str) -> int:
+        return EFFORTS.index(moved(level, radius)[0]["effort"]) - EFFORTS.index(level["effort"])
+
+    return [row[0] for row in rows] == list(RADII) and all(
+        step(planner, radius) == STEPS[plans] and step(critic, radius) == STEPS[judges]
+        and (critic_count(1, radius, False) == 2) == ("never fewer than two" in count)
+        for radius, plans, judges, count in rows)
+
+
 def _reading(at: str, radius: str, unread: Sequence[str] = ()) -> Reading:
     return {"at": at, "radius": radius, "because": [f"planted {radius}"], "files": ["a.py"],
             "unread": list(unread), "head": "h"}
@@ -1979,6 +1999,13 @@ def _radius_cases(suite: _Suite) -> None:
         suite.ok(f"{label} is caught", not _holds_moves(planted, critic_count))
     suite.ok("each radius moves the planner, the critic and the number of critics as § 57's "
              "table states, and nothing else", _holds_moves(moved, critic_count))
+
+    with open(SURFACE_PART, encoding="utf-8") as handle:
+        surface = handle.read()
+    suite.ok("the moves this carrier makes are the ones § 57's table states",
+             _holds_radius_rows(surface))
+    suite.ok("a row of that table edited alone is caught", not _holds_radius_rows(
+        surface.replace("| `small` | one step down |", "| `small` | as configured |")))
 
     def latest_stands(config: reader.Config, readings: Sequence[Reading]) -> Shown:
         return shown(config, readings[-1:])

@@ -18,7 +18,7 @@ levels:
       model: "<a model, as below>"
       effort: high
   radius:                    # what a change can break, read before a dispatch (below)
-    mode: none | read                  # absent: no radius is read
+    mode: none | read                  # suggested: read
     absent_reason: "…"                 # in place of mode: why no change's radius is read
     guarded: ["<a glob>"]              # required_when: levels.radius.mode = read
     irreversible: ["<a glob>"]         # required_when: levels.radius.mode = read

@@ -4269,6 +4269,9 @@ UNREAD_WITHOUT: dict[str, str] = {
     config.WINDOW_THRESHOLD:
         "nothing would read how full a session's window is, and nobody would be told to save "
         "before it compacts (§ 11)",
+    config.RADIUS_MODE:
+        "every change would be planned and reviewed at the same level, whatever it can break "
+        "(§ 57)",
 }
 
 
