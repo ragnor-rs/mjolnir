@@ -191,13 +191,18 @@ What comes back is the `kept:` report the hand-back hook wrote
 ([§ 45](../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#a-critics-report-is-kept-as-it-is-handed-back)).
 Put it through the ingestion step, then:
 
+- ⛔ **an entry that can end the work, and a built check that stops**, first and alone, the header
+  ending in "go?", by [§ The loop](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest);
+  the others, and the fresh planner, only after an answer that carries the work on;
 - **each entry under `questions`** ⇒ put it to the person through the harness's question tool,
   with its options, before any edit, as a design question carrying the option that rejects them
   all
   ([§ The loop](../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none)).
   Then dispatch a fresh planner whose brief carries the answer,
   and read its report the same way. The planner keeps no implementation plan while a question is
-  open, so the plan kept afterwards is one written with the answer;
+  open, so the plan kept afterwards is one written with the answer. ⛔ A question on a recorded
+  practice that contradicts the specification or a check is put by
+  [`references/correction.md`](references/correction.md) instead, read whole first;
 - **a built check that stops, or lists an unread bullet** ⇒ put the finding to the person, or
   name the bullet in the reply, as
   [`references/built-finding.md`](references/built-finding.md) states;
@@ -229,7 +234,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
   record bound to the plan it answered, and the read that alone lets this role write.
 
 ⛔ Read [`references/correction.md`](references/correction.md) on a return, and wherever the person
-corrects the design in the session.
+corrects the design in the session, says how things are to be built, or answers a question about
+this item in words that would hold for any other.
 
 ## 4. The discipline, read and not carried
 
@@ -300,13 +306,22 @@ A project stating `none`, the default, opens no ledger here, and the reply menti
 Nothing this pass writes carries a record of the pass that wrote it
 ([`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)).
 A stale line is replaced, not annotated beside its replacement, and what this pass did goes in the
-reply. That binds a comment and a document as much as the item's body.
+reply. That binds a comment and a document as much as the item's body. ⛔ A comment in code, a
+docstring included, is written only as
+[`§ A comment in code`](../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it)
+admits it.
 
 **Where the pass runs long, the books are the bookkeeping role's** at [`skills/save/`](../save/),
 and entering it is not reaching the next leg. The hand-over below is on the condition answered,
 never on a boundary the window happened to hit.
 
 ## 7. The hand-over, or the stop
+
+⛔ Before the condition is read back, read the added lines of this pass's own diff, new files
+included, against
+[`§ A comment in code`](../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it):
+remove each comment nobody asked for and no tool reads, correct or remove one the change made
+false, and name in the reply what was removed, without judging its wording.
 
 Read the condition back against the tree, one bullet at a time, and name the command that answers
 each. A bullet nothing was run against is unanswered, by
@@ -377,7 +392,8 @@ The reply carries:
   definition was refused, the refusal;
 - where the practices step ran: the files read, each topic with its answer — stated and where,
   looked up with its source, or unstated with why — and that the note is kept; every rule
-  recorded from a correction, or that the project keeps no record and the rule it would have held;
+  recorded from a correction or a stated preference, with its wording, or that the project keeps no
+  record and the rule it would have held;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
 - what each reference this pass read adds to the reply;

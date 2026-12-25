@@ -46,7 +46,13 @@ refusals are independent, and one answer names each that stands.
 `found_work.question_refusal`'s: while the session holds an item, or has landed one, a question
 offering to file work as an item of its own, or to leave it, is refused, named.
 
-⛔ **One question passes all three unread: the one the filing check writes itself**, over words the
+**A fourth reading, across a call's questions: one that can end the work is put alone.** The rule is
+`schema.md § The loop -> A question that can end the work is put alone, and before the rest`, cited
+and not restated: it fixes the mark a header ends with, and a call putting a question so marked
+beside any other is refused, naming it. ⚠️ An unmarked question is admitted, whatever its options
+offer: a false match on wording would refuse a live question.
+
+⛔ **One question passes all four unread: the one the filing check writes itself**, over words the
 person typed (`found_work.is_its_question`). Its options offer to file by design, and it quotes a
 title and a message as they stand, a bare number in them included. It is told by equality with what
 the check composes, so a role's own menu shaped like it is read as any other.
@@ -84,6 +90,9 @@ DESIGN_CITATION = ("schema § The loop → A design question carries an option r
                    "proposal, and a closed question none")
 DESIGN_ANCHOR = ("a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-"
                  "question-none")
+ENDING_CITATION = ("schema § The loop → A question that can end the work is put alone, and before "
+                   "the rest")
+ENDING_ANCHOR = "a-question-that-can-end-the-work-is-put-alone-and-before-the-rest"
 SURFACE = HERE.parent / "config" / "schema.md"
 CARRIER = HERE.parent / "hooks" / "hooks.json"
 
@@ -418,6 +427,33 @@ def missing_rejection(tool_input: Mapping[str, object]) -> list[str]:
     return found
 
 
+# The mark an ending question's subsection fixes, at the end of the header (ENDING_ANCHOR).
+_ENDING_MARK = re.compile(r"(?i)(?:^|\W)go\?$")
+
+
+def declared_ending(question: Mapping[str, object]) -> bool:
+    """Whether the question's `header` ends with the ending question's mark (ENDING_ANCHOR).
+
+    ⚠️ A header that is absent or not a string declares nothing, and the options are never read.
+    """
+    header = question.get("header")
+    return isinstance(header, str) and bool(_ENDING_MARK.search(header.strip()))
+
+
+def joined_ending(tool_input: Mapping[str, object]) -> list[str]:
+    """Each declared ending question that shares its call, named by its header and its text."""
+    questions = [_block(asked) for asked in _items(tool_input.get("questions"))]
+    if len(questions) < 2:
+        return []
+    found: list[str] = []
+    for question in questions:
+        if declared_ending(question):
+            text = question.get("question")
+            found.append(f'"{question.get("header")}"'
+                         + (f' ("{text}")' if isinstance(text, str) and text else ""))
+    return found
+
+
 def _project_root(cwd: Optional[str]) -> Optional[str]:
     """The root the event's configuration is stated at (§ 7), or None where it states none.
 
@@ -470,8 +506,9 @@ def _is_the_checks_own(payload: Mapping[str, object]) -> bool:
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
-    declared design question carries no option rejecting every proposal, or where an option offers
-    to file work found under the session's item.
+    declared design question carries no option rejecting every proposal, where a question declared
+    able to end the work shares its call, or where an option offers to file work found under the
+    session's item.
 
     ⛔ Silent in a project that states no configuration (§ 7), and on any other tool. ⚠️ A
     payload it cannot read lets the question through: the question is not a safety boundary,
@@ -498,6 +535,13 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
             f"option's label does not open with `None` ({DESIGN_CITATION}). Add the rejection as "
             "the last option, worded for the question -- `None of these: look further` -- with "
             "its cost."
+        )
+    joined = joined_ending(tool_input)
+    if joined:
+        reasons.append(
+            f"A question that can end the work shares its call: {', '.join(joined)}. Its header "
+            f"declares that one of its answers ends the work ({ENDING_CITATION}). Put it alone "
+            "first, and the others only after an answer that carries the work on."
         )
     filing = _filing_refusal(payload)
     if filing:
@@ -601,6 +645,11 @@ def _states_change_forms(unit: str) -> bool:
 def _states_rejection(unit: str) -> bool:
     """Whether the design question's unit states the rejection's mark and names this carrier."""
     return "opens with the word `None`" in unit and "named_work.py" in unit
+
+
+def _states_ending(unit: str) -> bool:
+    """Whether the ending question's unit states the mark and names this carrier."""
+    return "ends with `go?`" in unit and "named_work.py" in unit
 
 
 def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
@@ -896,6 +945,49 @@ def self_test() -> int:
     check("a design question in a project stating no configuration is answered with nothing",
           answer(put(asked("Design", "A")), key=key, configured=False) == {})
 
+    claim = asked("Claim: go?", "Go on with the item", "Release the claim",
+                  question="Go on, or release the claim?")
+    scope = asked("Scope", "Both readers", "One reader", question="Which readers change?")
+    print("\nQuestions that can end the work sharing a call, each to be refused:")
+    for label, payload in (
+        ("a marked question before another", put(claim, scope)),
+        ("a marked question after another", put(scope, claim)),
+    ):
+        said = answer(payload, key=key, configured=True)
+        check(f"{label}: refused, the marked one named with the rule and not the other",
+              _refused(said) and '"Claim: go?"' in _reason(said)
+              and ENDING_CITATION in _reason(said) and '"Scope"' not in _reason(said),
+              json.dumps(said))
+    two = _reason(answer(put(claim, asked("Built: go?", "Stop", "Go on", question="Built?")),
+                         key=key, configured=True))
+    check("two marked questions in one call: refused, both named",
+          '"Claim: go?"' in two and '"Built: go?"' in two, two)
+    bare_go = answer(put(asked("Design: go?", "Approve this plan", "Decline")), key=key,
+                     configured=True)
+    check("a header carrying both marks is still held to the design question's rejection",
+          _refused(bare_go) and DESIGN_CITATION in _reason(bare_go)
+          and ENDING_CITATION not in _reason(bare_go), _reason(bare_go))
+
+    print("\nCalls the ending reading admits, each of which must pass:")
+    for label, payload in (
+        ("a marked question alone", put(claim)),
+        ("both marks in one header, alone, with the rejection last",
+         put(asked("Design: go?", "Approve this plan", "None: decline this plan"))),
+        ("two unmarked questions, one offering to release a claim: no wording is read",
+         put(asked("Claim", "Go on with the item", "Release the claim"), scope)),
+        ("the mark in the middle of a header declares nothing",
+         put(asked("go? Claim", "Go on", "Release"), scope)),
+        ("a longer word ending the header is not the mark",
+         put(asked("Cargo?", "Yes", "No"), scope)),
+        ("a header that is not a string declares nothing", put(asked(7, "Go on", "Stop"), scope)),
+        ("a question with no header declares nothing",
+         put({"question": "Go on?", "options": []}, scope)),
+    ):
+        said = answer(payload, key=key, configured=True)
+        check(label, said == {}, json.dumps(said))
+    check("a shared call in a project stating no configuration is answered with nothing",
+          answer(put(claim, scope), key=key, configured=False) == {})
+
     _hold_filing(check, key)
     _hold_its_question(check, key)
 
@@ -959,6 +1051,12 @@ def self_test() -> int:
     check("and a planted surface whose subsection states no mark is not read as stating it",
           not _states_rejection(_unit(unmarked, DESIGN_ANCHOR)))
 
+    check("the surface states the ending question's mark and names this carrier as what holds it",
+          _states_ending(_unit(surface, ENDING_ANCHOR)), str(SURFACE))
+    markless = surface.replace("ends with `go?`", "says so")
+    check("and a planted surface whose subsection states no such mark is not read as stating it",
+          not _states_ending(_unit(markless, ENDING_ANCHOR)))
+
     print(f"\n{'FAILED' if failures else 'passed'}: {failures} failure(s).")
     return 1 if failures else 0
 
@@ -1003,4 +1101,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

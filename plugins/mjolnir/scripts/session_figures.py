@@ -6,10 +6,10 @@ command and one definition give the figure an item is filed on and the figure re
 
 ⛔ **It prints numbers and nothing a transcript says.** A transcript holds prompts, replies,
 commands, paths and tool results. What leaves here is counts, sizes, times the caller stated,
-session identifiers, harness versions, and the tool and model names the harness and its vendor
-publish; any other name is counted under `other`. A transcript that could not be read is named by
-its identifier with one of the fixed reasons in `REASONS`, and an exception prints its type's name
-alone.
+session identifiers, harness versions, effort levels, and the names of the tools, models and agents
+the harness, its vendor and this toolkit publish; any other name is counted under `other`. A
+transcript that could not be read is named by its identifier with one of the fixed reasons in
+`REASONS`, and an exception prints its type's name alone.
 
 ⛔ **It counts requests, never records.** The harness writes one request as several assistant
 records, each repeating the same usage, so requests are grouped by the message's id.
@@ -43,13 +43,24 @@ What a figure is read over:
                 Requests before any skill are under `none`, and a skill this plugin does not ship is
                 under `other`. ⚠️ The last skill of a session also collects what is talked about
                 after it, so each row says how much came after a later prompt of the person's
+                A subagent's requests are under the skill it entered itself, and before it enters
+                one under the skill in force at the call that started it, which the harness names
+                beside the transcript. One whose call is in no transcript that was read is under
+                `not_linked`. `window_tokens_with_agents` is the session's and its agents' together
     a question  one of the questions an answered `AskUserQuestion` call put. ⚠️ A lower bound: a
                 question written in a reply is not seen
     a copy      a session whose first request another transcript already holds, as a branched
                 session is written. Its own new requests count; it gives no per-session figure
 
-The transcripts of those sessions' subagents are counted and not read, and output tokens are not
-reported: the count the harness writes on a step is a placeholder.
+    a subagent  a transcript of a subagent one of those sessions dispatched, a workflow's
+                included. `subagents` alone counts its requests, by the agent's type and the model,
+                each request once however many files hold it. The type is the one the harness wrote
+                beside the transcript: an agent this toolkit or the harness ships is named, any
+                other is under `other`, and one with no type there is under `unread`. ⚠️ Its window
+                tokens divided by the issues landed in the range, counted at the tracker, are what
+                a range is compared on: this command reads no tracker
+
+Output tokens are not reported: the count the harness writes on a step is a placeholder.
 
 Usage:
     session_figures.py read --root DIR [--root DIR ...] --since TIME [--until TIME]
@@ -60,7 +71,7 @@ Usage:
 Exit status: 0 every transcript in range was read, 1 there is no figure, no session of the range
 having been read, 2 the call was refused, 3 fewer sessions than `--at-least`, 4 the figures leave
 out a transcript that was not read, 5 the reading stopped on an error. 3 is answered over 1 and 4,
-and wherever a transcript was not read it is listed.
+and wherever a transcript was not read it is listed, a subagent's under its session.
 """
 
 from __future__ import annotations
@@ -88,7 +99,8 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import config as reader  # noqa: E402 -- the path is set above
-import entering  # noqa: E402 -- the one walker of a transcript's tool calls, and of its prompts
+import entering  # noqa: E402 -- the one walker of a transcript's tool calls
+import levels  # noqa: E402 -- the effort words a record may carry
 import load  # noqa: E402 -- where the harness keeps a session
 import research  # noqa: E402 -- the toolkit's and git's commands that write nothing
 import window  # noqa: E402 -- what a request is, and what its window sums
@@ -99,6 +111,7 @@ TORN = "a line of it does not parse"
 NO_ID = "a request in it carries no identifier"
 NO_TIME = "a request in it carries no time"
 NO_COUNT = "a request in it carries a usage that is no token count"
+NO_SESSION = "the transcript of its session was not read"
 REASONS = (UNOPENED, NOT_TEXT, TORN, NO_ID, NO_TIME, NO_COUNT)
 
 SESSION_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -148,11 +161,16 @@ TYPED_ROLE = re.compile(r"<command-name>/?mjolnir:([a-z-]+)</command-name>")
 SKILLS = HERE.parent / "skills"
 PREFIX = "mjolnir:"
 NO_SKILL = "none"
+NOT_LINKED = "not_linked"
 ASKS = "AskUserQuestion"
 FAMILY = "(?:fable|haiku|opus|sonnet)"
 MODEL = re.compile(rf"claude-(?:{FAMILY}(?:-[0-9]+){{1,3}}|[0-9](?:-[0-9])?-{FAMILY}(?:-[0-9]+)?)")
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 OTHER = "other"
+UNREAD = "unread"
+HARNESS_AGENTS = frozenset(("claude", "claude-code-guide", "Explore", "fork", "general-purpose",
+                            "Plan", "statusline-setup", "workflow-subagent"))
+PLUGIN = "mjolnir:"
 
 READ_ALL, NOTHING, REFUSED, TOO_FEW, SOME_UNREAD, STOPPED = range(6)
 
@@ -169,12 +187,11 @@ class Request:
     at: datetime
     window: int
     model: str
+    effort: str = UNREAD
     text: bool = False
     # Each call it makes, by the call's identifier, and whether that call only reads.
     calls: dict[str, bool] = field(default_factory=dict)
     disagrees: bool = False
-    # The skill in force when it was sent, and whether the person had sent a prompt since that
-    # skill was entered. The questions it put that were answered, and the calls that were not.
     skill: str = NO_SKILL
     after_prompt: bool = False
     asked: int = 0
@@ -195,12 +212,6 @@ class Request:
 
 @dataclass
 class Run:
-    """One skill entered: the request it was entered at, and the windows it was in force over.
-
-    `opening` is the window before it, so what the run adds holds the skill's own text. At a
-    session's first request there is none before, and its own window stands in.
-    """
-
     skill: str
     entered: str
     opening: int
@@ -208,7 +219,6 @@ class Run:
 
     @property
     def compacted(self) -> bool:
-        """Whether the window fell, so what the run added to it cannot be read off its ends."""
         return any(after < before
                    for before, after in zip([self.opening, *self.windows], self.windows))
 
@@ -237,6 +247,9 @@ class Transcript:
     role_runs: list[str] = field(default_factory=list)
     runs: list[Run] = field(default_factory=list)
     versions: set[str] = field(default_factory=set)
+    agent: str | None = None
+    started_by: str | None = None
+    linked: str = NOT_LINKED
 
 
 # --- one transcript ------------------------------------------------------------
@@ -322,7 +335,6 @@ def reads_toolkit_text(name: str, given: dict[str, object], where: str = "") -> 
 
 
 def _typed_role(record: reader.Block) -> str | None:
-    """The role of this toolkit the person typed in this record, or None."""
     if record.get("type") != "user" or record.get("isMeta") is True:
         return None
     said = reader.as_block(record.get("message")).get("content")
@@ -333,17 +345,11 @@ def _typed_role(record: reader.Block) -> str | None:
 
 
 def shipped_skills(where: Path = SKILLS) -> list[str]:
-    """Every skill this plugin ships, read when asked, so a new one is never missing."""
     return sorted(one.parent.name for one in where.glob("*/SKILL.md"))
 
 
 def attribute(kept: Sequence[dict[str, object]], requests: dict[str, Request],
               calls: Sequence[entering.Call]) -> list[Run]:
-    """Put each request under the skill in force when it was sent, and list the skills entered.
-
-    `kept` is one transcript's records in order, a session's or an agent's. The names are the
-    transcript's own, and `_by_skill` prints only the ones this plugin ships.
-    """
     entered = {call.tool_use_id: str(call.arguments.get("skill") or "").removeprefix(PREFIX)
                for call in calls if call.name == "Skill" and call.error is False
                and str(call.arguments.get("skill") or "").startswith(PREFIX)}
@@ -368,7 +374,6 @@ def attribute(kept: Sequence[dict[str, object]], requests: dict[str, Request],
             opened = [*waiting, *((name, request.id) for name in typed)]
             if opened:
                 runs += [Run(skill, at, before or request.window) for skill, at in opened]
-                # A prompt that came with a typed skill, or before it, is no later one.
                 prompted = prompted and not typed
             waiting, typed, before = [], [], request.window
             if runs:
@@ -474,7 +479,9 @@ def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str])
         return NO_COUNT
     model = message.get("model")
     named = model if isinstance(model, str) and MODEL.fullmatch(model) else OTHER
-    request = into.setdefault(identifier, Request(identifier, at, size, named))
+    beside = record.get("effort")
+    effort = UNREAD if beside is None else beside if beside in levels.EFFORTS else OTHER
+    request = into.setdefault(identifier, Request(identifier, at, size, named, str(effort)))
     if request.window != size:
         request.window, request.disagrees = size, True
     for part in _parts(record):
@@ -490,14 +497,36 @@ def _take(record: reader.Block, into: dict[str, Request], calls: dict[str, str])
     return None
 
 
-def read_one(path: Path, until: datetime) -> Transcript:
+def agent_type(path: Path) -> str:
+    try:
+        loaded: object = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return UNREAD
+    named = reader.as_block(reader.as_value(loaded)).get("agentType")
+    if not isinstance(named, str) or not named:
+        return UNREAD
+    shipped = {PLUGIN + one for one in reader.shipped_agents()}
+    return named if named in HARNESS_AGENTS or named in shipped else OTHER
+
+
+def started_by(path: Path) -> str | None:
+    try:
+        loaded: object = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    use = reader.as_block(reader.as_value(loaded)).get("toolUseId")
+    return use if isinstance(use, str) else None
+
+
+def read_one(path: Path, until: datetime, agent: str | None = None) -> Transcript:
     """One transcript up to the first record stamped at or after `until`.
 
     ⛔ The reading stops there and before any later line is parsed, so what a live session appends
     after `until` changes no figure. After a line that makes the transcript unread, only its
     working directory is still looked for, since that says whose transcript went unread.
     """
-    found = Transcript(path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED, path)
+    found = Transcript(path.stem if SESSION_ID.fullmatch(path.stem) else UNNAMED, path,
+                       agent=agent)
     requests: dict[str, Request] = {}
     calls: dict[str, str] = {}
     stood: dict[str, str] = {}
@@ -530,7 +559,7 @@ def read_one(path: Path, until: datetime) -> Transcript:
                 where = record.get("cwd")
                 if found.cwd is None and isinstance(where, str) and where:
                     found.cwd = where
-                if found.unread or record.get("isSidechain") is True:
+                if found.unread or agent is None and record.get("isSidechain") is True:
                     continue
                 kept.append(pairs)
                 typed += _typed_role(record) is not None
@@ -548,8 +577,12 @@ def read_one(path: Path, until: datetime) -> Transcript:
     except OSError:
         found.unread = UNOPENED
     if found.unread:
-        return Transcript(found.session, path, cwd=found.cwd, unread=found.unread)
+        return Transcript(found.session, path, cwd=found.cwd, unread=found.unread, agent=agent)
     found.requests = list(requests.values())
+    if agent is not None:
+        own = [{**pairs, "isSidechain": False} for pairs in kept]
+        found.runs = attribute(own, requests, entering.turn_calls(own))
+        return found
     # `error` is None where the call has no result in the transcript, so nothing was sent back.
     made = entering.turn_calls(kept)
     found.results = [ToolResult(calls.get(call.tool_use_id, ""), tool_name(call.name),
@@ -578,7 +611,8 @@ class Selection:
     copies: list[Transcript] = field(default_factory=list)
     unread: list[Transcript] = field(default_factory=list)
     begun_before: int = 0
-    subagents: int = 0
+    subagents: list[Transcript] = field(default_factory=list)
+    subagents_unread: list[Transcript] = field(default_factory=list)
 
 
 def _under(cwd: str, roots: Sequence[str]) -> bool:
@@ -599,17 +633,6 @@ def _candidates(roots: Sequence[str], store: str | None) -> list[Path]:
     prefixes = tuple(one.name for one in found)
     return sorted(one for one in found[0].parent.iterdir()
                   if one.is_dir() and one.name.startswith(prefixes))
-
-
-def _begun(path: Path, until: datetime) -> bool:
-    """Whether a subagent's transcript opens before `until`; one that says no time is counted."""
-    with contextlib.suppress(OSError, ValueError, RecursionError), path.open("rb") as handle:
-        for raw in handle:
-            loaded: object = json.loads(raw)
-            at = moment(reader.as_block(reader.as_value(loaded)).get("timestamp"))
-            if at is not None:
-                return at < until
-    return True
 
 
 def _opening(one: Transcript) -> tuple[datetime, str]:
@@ -658,9 +681,31 @@ def select(roots: Sequence[str], since: datetime, until: datetime,
             chosen.copies.append(one)
         else:
             chosen.sessions.append(one)
-    chosen.subagents = sum(
-        _begun(each, until) for one in (*chosen.sessions, *chosen.copies)
-        for each in (one.path.with_suffix("") / "subagents").rglob("agent-*.jsonl"))
+    agents: list[Transcript] = []
+    for one in (*chosen.sessions, *chosen.copies, *chosen.unread):
+        for path in sorted((one.path.with_suffix("") / "subagents").rglob("agent-*.jsonl")):
+            each = read_one(path, until, agent_type(path))
+            each.session, each.started_by = one.session, started_by(path)
+            if one.unread and each.requests:
+                each.unread = NO_SESSION
+            if each.unread:
+                chosen.subagents_unread.append(each)
+            elif each.requests:
+                agents.append(each)
+    in_force = {use: request.skill for one in opened for request in one.requests
+                for use in request.calls}
+    for each in sorted(agents, key=_opening):
+        each.linked = in_force.get(each.started_by or "", NOT_LINKED)
+        for request in each.requests:
+            if request.skill == NO_SKILL:
+                request.skill = each.linked
+            in_force.update((use, request.skill) for use in request.calls)
+        each.requests = [request for request in each.requests if request.id not in counted]
+        counted.update(request.id for request in each.requests)
+        if each.requests:
+            chosen.subagents.append(each)
+    for each in chosen.subagents_unread:
+        each.linked = in_force.get(each.started_by or "", NOT_LINKED)
     return chosen
 
 
@@ -725,24 +770,28 @@ def _hand_reads(read: Sequence[Transcript]) -> reader.Block:
             "alone_per_role_run": round(alone / runs, 2) if runs else None}
 
 
-def _by_skill(read: Sequence[Transcript], skills: Sequence[str]) -> reader.Block:
-    """One row for each shipped skill, run or not, then `other` and `none`."""
+def _by_skill(chosen: Selection, skills: Sequence[str]) -> reader.Block:
     def row_of(name: str) -> str:
-        return name if name in skills or name == NO_SKILL else OTHER
+        return name if name in skills or name in (NO_SKILL, NOT_LINKED) else OTHER
 
+    read = [*chosen.sessions, *chosen.copies]
     table: reader.Block = {}
-    for skill in (*skills, OTHER, NO_SKILL):
+    for skill in (*skills, OTHER, NO_SKILL, NOT_LINKED):
         requests = [each for one in read for each in one.requests if row_of(each.skill) == skill]
         runs = [each for one in read for each in one.runs if row_of(each.skill) == skill]
         ran = [each for each in runs if each.windows]
         whole = [each for each in ran if not each.compacted]
         asked = sum(each.asked for each in requests)
+        sent = sum(each.window for each in requests)
+        held = [[each.window for each in one.requests if row_of(each.skill) == skill]
+                for one in chosen.subagents]
+        by_agents = sum(sum(each) for each in held)
         row: reader.Block = {
             "runs": len(runs),
             "sessions": sum(any(row_of(each.skill) == skill for each in one.requests)
                             for one in read),
             "requests": len(requests),
-            "window_tokens": sum(each.window for each in requests),
+            "window_tokens": sent,
             "window_tokens_after_a_later_prompt": sum(each.window for each in requests
                                                       if each.after_prompt),
             "opening_window": _spread([each.opening for each in ran]),
@@ -750,9 +799,39 @@ def _by_skill(read: Sequence[Transcript], skills: Sequence[str]) -> reader.Block
             "runs_compacted": len(ran) - len(whole),
             "questions": asked,
             "questions_per_run": round(asked / len(runs), 2) if runs else None,
-            "calls_not_answered": sum(each.not_answered for each in requests)}
+            "calls_not_answered": sum(each.not_answered for each in requests),
+            "agent_runs": sum(bool(each) for each in held),
+            "agent_requests": sum(len(each) for each in held),
+            "agent_window_tokens": by_agents,
+            "agents_unread": sum(row_of(one.linked) == skill for one in chosen.subagents_unread),
+            "window_tokens_with_agents": sent + by_agents}
         table[skill] = row
     return table
+
+
+def _by_agent(chosen: Selection) -> reader.Block:
+    table: dict[tuple[str, str], list[tuple[Transcript, Request]]] = {}
+    for one in chosen.subagents:
+        for request in one.requests:
+            table.setdefault((one.agent or UNREAD, request.model), []).append((one, request))
+    rows: list[reader.Value] = []
+    for (agent, model), held in sorted(table.items()):
+        efforts: reader.Block = dict(sorted(Counter(each.effort for _one, each in held).items()))
+        sent = sum(each.window for _one, each in held)
+        row: reader.Block = {
+            "agent": agent, "model": model, "requests_by_effort": efforts,
+            "transcripts": len({one.path for one, _each in held}), "requests": len(held),
+            "window_tokens": sent}
+        rows.append(row)
+    unread: list[reader.Value] = []
+    for one in chosen.subagents_unread:
+        gone: reader.Block = {"session": one.session, "agent": one.agent, "why": one.unread}
+        unread.append(gone)
+    requests = [each for one in chosen.subagents for each in one.requests]
+    return {"transcripts": len(chosen.subagents), "requests": len(requests),
+            "window_tokens": sum(each.window for each in requests),
+            "requests_whose_records_disagree": sum(each.disagrees for each in requests),
+            "by_agent_and_model": rows, "unread": unread}
 
 
 def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> reader.Block:
@@ -779,12 +858,13 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
         row: reader.Block = {"session": one.session, "why": one.unread}
         unread.append(row)
     growth = _spread([top - start for top, start in zip(peak, first, strict=True)])
+    subagents = _by_agent(chosen)
     span = f"{since.isoformat()} to {until.isoformat()}"
     return {
         "roots": roots, "since": since.isoformat(), "until": until.isoformat(),
         "sessions": len(chosen.sessions), "requests": len(requests),
         "sessions_begun_before": chosen.begun_before,
-        "copies": len(chosen.copies), "subagent_transcripts_not_read": chosen.subagents,
+        "copies": len(chosen.copies),
         "first_request_window": _spread(first),
         "peak_window": _spread(peak),
         "window_growth": growth,
@@ -795,7 +875,7 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
             "median_session_percent": round(statistics.median(shares), 1) if shares else None},
         "toolkit_text": _hand_reads(read),
         "questions": sum(one.asked for one in requests),
-        "by_skill": _by_skill(read, shipped_skills()),
+        "by_skill": _by_skill(chosen, shipped_skills()),
         "single_call_requests": {
             "requests": len(requests), "single": single,
             "pooled_percent": _percent(single, len(requests)), "sessions": len(singles),
@@ -805,6 +885,7 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
             "requests": len(lone), "window_tokens": alone, "of_window_tokens": sent,
             "pooled_percent": _percent(alone, sent)},
         "tool_results": _by_tool([each for one in read for each in one.results]),
+        "subagents": subagents,
         "requests_by_model": models, "harness_versions": versions,
         "requests_whose_records_disagree": sum(one.disagrees for one in requests),
         "unread": unread,
@@ -813,7 +894,9 @@ def figures(chosen: Selection, roots: int, since: datetime, until: datetime) -> 
                    f"{_spread(first)['median']}, growth median {growth['median']}, average "
                    f"window per request {average}; {_percent(single, len(requests))} % of requests "
                    f"make one call, {_percent(alone, sent)} % of window tokens are lone "
-                   f"consecutive reads; {len(chosen.unread)} unread",
+                   f"consecutive reads; subagents sent {subagents['window_tokens']} window tokens "
+                   f"over {subagents['requests']} requests; "
+                   f"{len(chosen.unread) + len(chosen.subagents_unread)} unread",
     }
 
 
@@ -856,7 +939,7 @@ def _read(args: _Arguments, now: datetime) -> int:
         print("No figure: no session of these roots that began in the range was read.",
               file=sys.stderr)
         return NOTHING
-    return SOME_UNREAD if chosen.unread else READ_ALL
+    return SOME_UNREAD if chosen.unread or chosen.subagents_unread else READ_ALL
 
 
 def main(argv: Sequence[str], now: datetime | None = None) -> int:
@@ -969,7 +1052,6 @@ def _session_a() -> list[reader.Block]:
 
 
 def _failed(use: str, minute: int) -> reader.Block:
-    """The answer of a call that was refused."""
     record = _answered(use, "refused", minute)
     part = reader.as_blocks(reader.as_block(record["message"])["content"])[0]
     part["is_error"] = True
@@ -977,14 +1059,12 @@ def _failed(use: str, minute: int) -> reader.Block:
 
 
 def _said(what: str, minute: int) -> reader.Block:
-    """A prompt the person sent."""
     message: reader.Block = {"role": "user", "content": what}
     return {"type": "user", "message": message,
             "timestamp": (SINCE + timedelta(days=1, minutes=minute)).isoformat()}
 
 
 def _put(use: str, *questions: str) -> reader.Block:
-    """A call of the question tool, putting `questions`."""
     each: list[reader.Value] = []
     for one in questions:
         option: reader.Block = {"label": MARK, "description": MARK}
@@ -995,7 +1075,6 @@ def _put(use: str, *questions: str) -> reader.Block:
 
 
 def _skilled() -> list[reader.Block]:
-    """A session that types `start`, calls `implement`, then `review` and `save` together."""
     return [_asked("w1", 100, 0),
             _said("<command-name>/mjolnir:start</command-name>", 1),
             _asked("w2", 110, 2, _put("q1", "one", "two")), _answered("q1", "ok", 3),
@@ -1014,7 +1093,6 @@ def _skilled() -> list[reader.Block]:
 
 
 def _calls_belong_to_the_new_skill(chosen: Selection) -> dict[str, int]:
-    """The planted counter: it gives the request that makes the call to the skill it enters."""
     held: Counter[str] = Counter()
     for one in chosen.sessions:
         at = {run.entered: run.skill for run in one.runs}
@@ -1111,9 +1189,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           _ran(store.command())[1] == out)
 
     print("\nby the skill in force:")
-    # Windows: w1 100 none | w2 110, w3 120, w4 130 start | w5 160, w6 170, w7 90, w8 95 implement,
-    # w6 to w8 after a later prompt | w9 125 save. The window falls inside implement, so its run
-    # adds nothing that can be read. start opens at 100 and ends at 130; save opens at 95, ends 125.
     skills = fresh()
     skills.write(_named(1), *_skilled())
     got = _printed(_ran(skills.command())[1])
@@ -1163,13 +1238,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         (shelf / name).mkdir()
         (shelf / name / "SKILL.md").write_text("x", encoding="utf-8")
     (shelf / "no-role").mkdir()
-    planted = _by_skill(chosen.sessions, shipped_skills(shelf))
+    planted = _by_skill(chosen, shipped_skills(shelf))
     check("⛔ a skill added to the plugin has a row with no run, and one not shipped is `other`",
-          list(planted) == ["start", "zq-new", OTHER, NO_SKILL]
+          list(planted) == ["start", "zq-new", OTHER, NO_SKILL, NOT_LINKED]
           and reader.as_block(planted["zq-new"])["runs"] == 0
           and reader.as_block(planted[OTHER])["requests"] == 5, repr(planted))
     check("and the table lists every skill this plugin ships", list(rows) == [
-        *shipped_skills(), OTHER, NO_SKILL] and "start" in rows, repr(list(rows)))
+        *shipped_skills(), OTHER, NO_SKILL, NOT_LINKED] and "start" in rows, repr(list(rows)))
+    failures += _agent_skill_cases()
 
     print("\nrequests by the calls they make:")
     apart = fresh()
@@ -1301,15 +1377,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         store.command())[1])["toolkit_text"])["alone_per_role_run"] is None)
     side = {**_asked("s1", 999, 5, _call("us1", "Bash")), "isSidechain": True}
     synthetic = _asked("s2", 11, 6, _text("API error"), model=window.SYNTHETIC)
-    under = store.write(_named(1), *_session_a(), side, synthetic).with_suffix("") / "subagents"
-    under.mkdir(parents=True)
-    (under / "agent-1.jsonl").write_text("{}\n", encoding="utf-8")
-    (under / "workflows" / "wf_1").mkdir(parents=True)
-    (under / "workflows" / "wf_1" / "agent-2.jsonl").write_text("{}\n", encoding="utf-8")
+    store.write(_named(1), *_session_a(), side, synthetic)
     got = _printed(_ran(store.command())[1])
-    check("a subagent's transcript is counted unread, and its inline records and a synthetic one "
-          "are no request", got["subagent_transcripts_not_read"] == 2 and got["requests"] == 4,
-          repr(got))
+    check("a session's inline side records and a synthetic one are no request",
+          got["requests"] == 4, repr(got))
+    failures += _subagent_cases()
     store = fresh()
     store.write(_named(1), _asked("a1", 100, 0), _asked("a1", 130, 0))
     got = _printed(_ran(store.command())[1])
@@ -1438,6 +1510,152 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     return 0
 
 
+def _spawn(session: Path, stem: str, agent: str | None, *records: reader.Block | str,
+           under: str = "") -> Path:
+    directory = session.with_suffix("") / "subagents" / under
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"agent-{stem}.jsonl"
+    side_chain: reader.Block = {"isSidechain": True}
+    path.write_text("".join(
+        (one if isinstance(one, str) else json.dumps(side_chain | one)) + "\n"
+        for one in records), encoding="utf-8")
+    if agent is not None:
+        meta: reader.Block = {"agentType": agent}
+        path.with_suffix(".meta.json").write_text(json.dumps(meta), "utf-8")
+    return path
+
+
+def _agent_skill_cases() -> int:
+    store = _Store(Path(tempfile.mkdtemp()))
+    session = store.write(
+        _named(1), _asked("s1", 100, 0, _call("g0", "Agent", prompt=MARK)),
+        _said("<command-name>/mjolnir:implement</command-name>", 1),
+        _asked("s2", 110, 2, _call("g1", "Agent", prompt=MARK)))
+
+    def started(stem: str, use: str | None, *records: reader.Block | str) -> None:
+        path = _spawn(session, stem, "general-purpose", *records)
+        if use is not None:
+            path.with_suffix(".meta.json").write_text(json.dumps(
+                {"agentType": "general-purpose", "toolUseId": use, "description": MARK}), "utf-8")
+
+    started("a", "g0", _said(MARK, 1), _asked("t1", 15, 1))
+    started("b", "g1", _said(MARK, 3), _asked("t2", 20, 3, _call("g2", "Agent", prompt=MARK)),
+            _asked("t3", 30, 4, _call("g3", "Skill", skill="mjolnir:review")),
+            _answered("g3", MARK, 5), _asked("t4", 40, 6, _text(MARK)))
+    started("c", "g2", _asked("t5", 15, 7))
+    started("d", MARK, _asked("t6", 17, 8))
+    started("e", "g1", _asked("t7", 500, 9), "{ torn " + MARK)
+    started("f", None, "{ torn")
+    _code, out, err = _ran(store.command())
+    got = _printed(out)
+    rows = {name: reader.as_block(row) for name, row in reader.as_block(got["by_skill"]).items()}
+    names = ("agent_runs", "agent_requests", "agent_window_tokens", "agents_unread",
+             "window_tokens_with_agents")
+    failures = 0
+
+    def check(label: str, held: bool) -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + ("" if held else f" -- {out}"))
+        failures += not held
+
+    print("\nthe agents, by the skill that started them:")
+    for skill, values in ((NO_SKILL, [1, 1, 15, 0, 115]), ("implement", [2, 3, 65, 1, 175]),
+                          ("review", [1, 1, 40, 0, 40]), (NOT_LINKED, [1, 1, 17, 1, 17])):
+        check(f"⛔ under `{skill}`", [rows[skill][name] for name in names] == values)
+    check("⛔ and the rows sum to what the subagents and the sessions sent",
+          sum(int(str(row["agent_window_tokens"])) for row in rows.values())
+          == reader.as_block(got["subagents"])["window_tokens"] == 137
+          and sum(int(str(row["window_tokens_with_agents"])) for row in rows.values()) == 347)
+    check("⛔ and nothing an agent was told or said is printed", "zq" not in (out + err).lower())
+    return failures
+
+
+def _subagent_cases() -> int:
+    failures = 0
+
+    def check(label: str, held: bool, why: str = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if held else 'FAIL'} {label}" + ("" if held else f" -- {why}"))
+        failures += not held
+
+    def spent(store: _Store) -> tuple[int, reader.Block, str]:
+        code, out, err = _ran(store.command())
+        return code, reader.as_block(_printed(out)["subagents"]), out + err
+
+    def at(effort: str, record: reader.Block) -> reader.Block:
+        return {**record, "effort": effort}
+
+    print("\nwhat the subagents spent:")
+    store = _Store(Path(tempfile.mkdtemp()))
+    session = store.write(_named(1), *_session_a())
+    alone = _printed(_ran(store.command())[1])
+    _spawn(session, "c", "mjolnir:critic", at("medium", _asked("q1", 50, 1)),
+           at("medium", _asked("q2", 70, 2)))
+    _spawn(session, "p", "mjolnir:planner", at("high", _asked("p1", 30, 3)),
+           at("high", _asked("p1", 30, 3, _text("On."))),
+           at("high", _asked("p2", 40, 4, model="claude-sonnet-5-6")))
+    _spawn(session, "w", "general-purpose", _asked("w1", 15, 5), under="workflows/wf_1")
+    code, got, out = spent(store)
+    opus, sonnet = "claude-opus-5-5", "claude-sonnet-5-6"
+    check("⛔ by agent and model, a request of two records counted once and a workflow's agent read",
+          code == READ_ALL and got == {
+              "transcripts": 3, "requests": 5, "window_tokens": 205, "unread": [],
+              "requests_whose_records_disagree": 0,
+              "by_agent_and_model": [
+                  {"agent": "general-purpose", "model": opus, "requests_by_effort": {"unread": 1},
+                   "transcripts": 1, "requests": 1, "window_tokens": 15},
+                  {"agent": "mjolnir:critic", "model": opus, "requests_by_effort": {"medium": 2},
+                   "transcripts": 1, "requests": 2, "window_tokens": 120},
+                  {"agent": "mjolnir:planner", "model": opus, "requests_by_effort": {"high": 1},
+                   "transcripts": 1, "requests": 1, "window_tokens": 30},
+                  {"agent": "mjolnir:planner", "model": sonnet, "requests_by_effort": {"high": 1},
+                   "transcripts": 1, "requests": 1, "window_tokens": 40}]}, out)
+    beside = _printed(_ran(store.command())[1])
+    check("⛔ and no figure of the sessions themselves moves",
+          all(beside[key] == alone[key] for key in alone if key not in ("subagents", "summary")),
+          repr(beside))
+    planted = read_one(session.with_suffix("") / "subagents" / "agent-c.jsonl", UNTIL)
+    check("⛔ planted: the same file read as a session's holds no request and says nothing",
+          not planted.requests and planted.unread is None)
+    _spawn(session, "f", "fork", *_session_a(), _asked("f1", 200, 6))
+    _spawn(session, "late", "mjolnir:critic", _asked("l1", 900, 0, day=UNTIL))
+    code, got, out = spent(store)
+    check("⛔ a fork counts its own request alone, and an agent begun at `until` is in no count",
+          got["transcripts"] == 4 and got["window_tokens"] == 405, out)
+    _spawn(session, "o", "zq-private", _asked("o1", 11, 7))
+    _spawn(session, "n", None, _asked("n1", 12, 8))
+    _spawn(session, "t", "mjolnir:critic", _asked("t1", 500, 9), '{"type": "' + MARK)
+    code, got, out = spent(store)
+    named = {str(row["agent"]): row["window_tokens"]
+             for row in reader.as_blocks(got["by_agent_and_model"])}
+    check("⛔ a type somebody chose is under `other`, one nothing states under `unread`",
+          named[OTHER] == 11 and named[UNREAD] == 12 and "zq" not in out.lower(), out)
+    check("⛔ a torn one exits 4, listed under its session, and in no figure",
+          code == SOME_UNREAD and got["window_tokens"] == 428
+          and got["unread"] == [{"session": _named(1), "agent": "mjolnir:critic", "why": TORN}],
+          f"{code} {out}")
+
+    store = _Store(Path(tempfile.mkdtemp()))
+    session = store.write(_named(1), *_session_a())
+    copy = store.write(_named(2), *_session_a(), _asked("n1", 220, 30))
+    shared = _asked("s1", 60, 5)
+    _spawn(session, "s", "mjolnir:critic", shared, _asked("d1", 100, 6), _asked("d1", 130, 6))
+    _spawn(copy, "s", "mjolnir:critic", shared, _asked("s2", 17, 40))
+    code, got, out = spent(store)
+    check("⛔ a request two subagents' files hold is counted once, and one whose records disagree "
+          "is counted at its last window and said",
+          got["requests"] == 3 and got["window_tokens"] == 207
+          and got["requests_whose_records_disagree"] == 1, out)
+    torn = store.write(_named(3), *_session_b(), "{ torn")
+    _spawn(torn, "x", "mjolnir:critic", _asked("x1", 500, 13))
+    code, got, out = spent(store)
+    check("⛔ a subagent whose session was not read is listed, never left out in silence",
+          code == SOME_UNREAD and got["window_tokens"] == 207 and got["unread"] == [
+              {"session": _named(3), "agent": "mjolnir:critic", "why": NO_SESSION}],
+          f"{code} {out}")
+    return failures
+
+
 def _torn_sibling(store: _Store) -> int:
     """A torn transcript whose recorded directory is a sibling's, beside one of the root's."""
     store.write(_named(1), *_session_a())
@@ -1446,4 +1664,6 @@ def _torn_sibling(store: _Store) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

@@ -873,4 +873,6 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

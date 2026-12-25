@@ -227,6 +227,14 @@ def unit_text(text: str, name: str) -> tuple[Optional[str], str]:
     return f"{head}\n\n{own}\nUnder it:\n" + "\n".join(listing) + "\n", ""
 
 
+def whole_unit(name: str, root: str = ".") -> str:
+    path, text, _parts = read_surface(root)
+    unit = next((u for u in units(text) if u.heading.anchor == name), None)
+    if unit is None:
+        raise LookupError(f"`#{name}` names no heading of the surface at {path}")
+    return _ended(text.splitlines(keepends=True)[unit.heading.at:unit.end])
+
+
 def _ended(raw: list[str]) -> str:
     """Lines kept with their endings, joined, with a newline after the last where it has none."""
     joined = "".join(raw)
@@ -510,6 +518,15 @@ def self_test() -> int:
               f"exit {code}, {out!r}")
         code, _out, _err = _captured(scratch, cited[0].split("#")[1] if cited else "x")
         check("the installed copy is not read in its place", code == UNRESOLVED, f"exit {code}")
+        given = whole_unit("1-only-here", scratch)
+        check("a carrier is handed a unit whole, from that same copy",
+              given == "## 1. Only here\n\nplanted text\n", f"{given!r}")
+        try:
+            refusal = f"handed {whole_unit('1-only-her', scratch)!r}"
+        except LookupError as error:
+            refusal = str(error)
+        check("a carrier naming no heading is refused by name",
+              "`#1-only-her` names no heading" in refusal, refusal)
 
     # A copy split into parts: a part's own anchor resolves to its heading, a heading repeated in
     # another part resolves by the part named, and a part's anchor named under another part, or a
@@ -564,4 +581,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

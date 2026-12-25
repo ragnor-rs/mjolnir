@@ -1434,7 +1434,8 @@ A reading of that kind over a project's sessions is taken with
 `plugins/mjolnir/scripts/session_figures.py read`, which prints the first request's window, how it
 grew, tool-result sizes, the share of steps carrying text, the share of requests making one tool
 call, the token share of lone consecutive reads and how often a session opened the toolkit's own
-text by hand, each beside its session and request counts.
+text by hand, each beside its session and request counts. What the sessions' subagents were sent is
+printed apart, by the agent's type and the model.
 [`schema § 11 → A token item is held until its after figure is read`](../plugins/mjolnir/config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)
 states what such a figure is for.
 
@@ -4771,7 +4772,7 @@ showed it and their results. The rule is
   critic's. What a script can hold is that the reading ran at this head, executed something, and
   reached no environment it can see is live.
 
-## The merge policy: a proven change merges unasked, inside a tier and under a record
+## The merge policy: a proven change merges unasked, under a record
 
 Before this, every merge waited on the person's ask, and the one setting the surface admitted in its
 place, `merge.mode: auto_when_proven`, resolved to the ask and was reported. The person's ruling of
@@ -4783,7 +4784,16 @@ counts a bot's review as a review, so the separation has to be held outside it (
 agents press merge*). The rule is
 [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
 
-- **Tiers are deterministic rules over what the host lists**, at
+- **The end-to-end runs are the ones already kept per criterion**, at
+  [`schema.md § 49 → The end-to-end reading`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply).
+  The tie between a criterion and its scenarios already keeps each run with its commit, exit status
+  and executed count, so a second record would have been a second answer. Every criterion is held,
+  and not only those of a change touching a judged tree: nobody is asked, so a criterion no scenario
+  reaches has to say so. The record gained the place a run was made, which is printed and not
+  judged, since which places are acceptable is a separate decision.
+- **A reading that does not apply is said, not passed**, at the same section. A project with no
+  end-to-end suite, or no tier, would otherwise get a record that reads as if the check had run.
+- **Tiers are a limit a project may add, as deterministic rules over what the host lists**, at
   [`schema.md § 49`](../plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes).
   Paths, lines changed and lines deleted, read from the change's file list, and nothing judged. A
   renamed file's old path is held to the tier too, since a rename out of a guarded directory is a
@@ -4829,8 +4839,9 @@ agents press merge*). The rule is
 
 ### What this does not establish
 
-None of the five readings has been taken against a real change, and no `SubagentStop` record has
-been written by a live critic's dispatch: the carrier's suite plants a host and a store. Whether
+No reading has been taken against a real change, and no `SubagentStop` record has been written by a
+live critic's dispatch: the carrier's suite plants a host and a store. The end-to-end reading was
+taken over runs the suite made itself in a scratch repository, never a project's own. Whether
 the harness hands the dispatching role the same agent id it reports to the hook is the first live
 dispatch's to show. The diff critic's and the test critics' passes are not read; only the QA pass
 over the bundle is held to having been a critic's. A `done:` check a person answers, or a gate
@@ -5362,14 +5373,43 @@ rejected the open change in one line. The rule they gave reached no later item. 
   The person chose it over being asked to confirm the wording and over recording only on request:
   the wording is in the diff they read before the merge, so an ask would put the same text in front
   of them twice.
+- **A preference stated up front is a third kind of entry in the same record**, at
+  [`schema.md § 59 → A preference the person states up front`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes).
+  Two stores would be two places to look and a rule for which one wins. The entry closes on the
+  day the person stated it, so a later reader can tell it from a practice somebody looked up, and a
+  lookup may not replace it. The rule reaches a session that runs no role, because such a session is
+  where a preference is often said, so it is handed over when a session opens and not kept in a
+  role's file.
+- **The record is listed and read by the entry**, at
+  [`schema.md § 59 → Which entries of the record are read`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#which-entries-of-the-record-are-read).
+  It grows with every item, and a whole read charges each item for all of it. `Applies to:` is what
+  is picked by, held to a length a list can carry. An older entry has none and stays in the list, so
+  nothing recorded before is lost to a reader.
+- **An entry says what kind it is on its own closing line**, at
+  [`schema.md § 59 → The form of an entry`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-form-of-an-entry).
+  A person reads and edits the file by hand, so the kind stands in words where they see it and not
+  in a field of a second file, and an entry written by hand with no such line is still read.
+- **What a lookup found becomes an entry, once a design follows it**, at
+  [`schema.md § 59 → What a looked-up practice leaves behind`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#what-a-looked-up-practice-leaves-behind).
+  The next item then reads it as stated and sends no question for it. The address stays with it, so
+  a reader can check what the entry rests on.
+- **A contradiction stops the plan and is the person's**, at the same subsection. The record, the
+  specification and a check are each the project's own statement, so a role that picked one would
+  overrule the other two. The plan's carrier refuses it on the note's own field; that an entry and a
+  text contradict each other is the role's reading, and nothing checks a contradiction it missed.
 - **The carrier holds the shape and never reads a practice**, at
   [`schema.md § 59 → The practices carrier`](../plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md#the-practices-carrier-and-what-it-holds).
   What a question may not carry is held only for the shapes a pattern recognises — an item's
   number, a key of the project's own tracker, an address, the repository's own address on its
   host — and the rest is the role's, since no script can tell a client's name from a framework's.
+  Nor can one tell whose words `--said` carries: they are printed back for the reply, and what holds
+  them is that the person reads the wording there and in the diff.
 - **Measured** on the carrier's own suite and on one item of this repository (#655): one lookup was
-  sent to the web reader, its finding was kept in the note, and the practice it found is the one
-  rule `.claude/practices.md` records. No project has yet stated a source a role read.
+  sent to the web reader, its finding was kept in the note, and the practice it found was the first
+  rule `.claude/practices.md` recorded. No project has yet stated a source a role read. The entries
+  were measured in ten trials (#915), which the same subsection gives with what they do not show.
+  Three of the first six opened the record's file whole before listing it, which is why the
+  planner's own definition says the record is never opened as a file.
 
 ## The level a role runs at, and what the harness lets a plugin set
 

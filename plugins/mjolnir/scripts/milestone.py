@@ -30,6 +30,7 @@ Usage:
     milestone.py [--skills-root S] batch --value V [--held N]... [--landed N]... [--grouping G] [--root R]
                                                    the items one link may start, never past the width
     milestone.py [--skills-root S] script --value V --item N=TREE... [--change N=O/R#K]...
+                                   [--comment-asked TEXT]...
                                    [--grouping G]  the link's workflow name and its arguments
     milestone.py [--skills-root S] qa-take --value V --criterion ID --command CMD [--grouping G] [--root R]
                                                    run one reading of a grouping criterion, and keep it
@@ -587,7 +588,8 @@ def claim_reading(root: str, tree_dir: str) -> Taken:
 
 def script_args(resolved: reader.Config, grouping: str, value: str,
                 pairs: list[tuple[str, str]],
-                changes: dict[str, str] | None = None) -> reader.Block:
+                changes: dict[str, str] | None = None, *,
+                asked: list[str] | None = None) -> reader.Block:
     """The link's workflow name and arguments. ⛔ Refused past the width, and over a tree no claim knows."""
     import claim
     import orchestrate
@@ -621,7 +623,7 @@ def script_args(resolved: reader.Config, grouping: str, value: str,
                                  f"({CITATION}).")
         items.append({"item": item, "tree": os.path.abspath(tree),
                       "args": orchestrate.pipeline_args(resolved, item, os.path.abspath(tree),
-                                                        change, tag=f"#{item}")})
+                                                        change, tag=f"#{item}", asked=asked)})
     return {"name": WORKFLOW, "plugin": f"{WORKFLOW_PLUGIN}@{MARKETPLACE}",
             "args": {"grouping": grouping, "value": value, "width": count, "items": items}}
 
@@ -845,6 +847,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="an item this run merged in an earlier link, once each")
     linked = valued("script", "the link's workflow name and arguments")
     linked.add_argument("--item", action="append", required=True, help="N=TREE, once per item")
+    linked.add_argument("--comment-asked", action="append", default=None,
+                        help="a comment in code the person asked for, in their own words, "
+                             "once per ask")
     linked.add_argument("--change", action="append",
                         help="N=OWNER/REPO#NUMBER, the open change of an item this link resumes")
     take = valued("qa-take", "run one reading of a grouping criterion")
@@ -892,12 +897,15 @@ def main(argv: list[str]) -> int:
             _print(plan(resolved, grouping, value))
             return 0
         if chosen == "script":
+            import orchestrate
+
             items: object = getattr(args, "item", None)
             given: object = getattr(args, "change", None)
             _print(script_args(resolved, grouping, value,
                                _pairs([str(i) for i in items] if isinstance(items, list) else []),
                                dict(_pairs([str(c) for c in given]
-                                           if isinstance(given, list) else []))))
+                                           if isinstance(given, list) else [])),
+                               asked=orchestrate.comments_asked(args)))
             return 0
         if chosen == "batch":
             import port as ports
@@ -1407,6 +1415,13 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
               "tagged", [i.get("args") for i in items] == [
                   orchestrate.pipeline_args(running, n, t, None, tag=f"#{n}")
                   for n, t in (("7", tree), ("8", other))], repr(items))
+        unit = "the unit beside each timeout"
+        with_asks = reader.as_block(script_args(running, "grouping", "Sprint 4", [("7", tree)],
+                                                asked=[unit]).get("args"))
+        check("a comment the person asked for reaches each item's pipeline",
+              [reader.as_block(i).get("args") for i in reader.as_list(with_asks.get("items"))]
+              == [orchestrate.pipeline_args(running, "7", tree, None, tag="#7", asked=[unit])]
+              and unit in json.dumps(with_asks), repr(with_asks))
         why = refused(lambda: script_args(_example(orchestration={"milestone": "workflow"}),
                                           "grouping", "Sprint 4", [("7", tree), ("8", other)]))
         check("⛔ more items than the width are refused, and none is handed",
@@ -1478,4 +1493,6 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

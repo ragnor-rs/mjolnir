@@ -76,6 +76,7 @@ comes back, and what this role does with each part:
 | `values` | ⛔ **show the proposal whole, grouped by where each value came from**: `read` from the tree, the host or the tracker, `sibling` naming the project, `default` from the surface, and `answered` or `stated` for what the person or the file already says. A value nobody is shown is a value taken silently |
 | `defaults`, `left_unset` | shown **once, as a group**, and never asked one by one: the keys left at the surface's default, and the optional keys nothing states. ⚠️ Say in one line, with that group, that the composing default costs more per run than the session's own setting may: items and specifications are composed at `levels.composing`, in an agent the filing role dispatches at that level wherever the session falls short of it, never by asking the person to switch ([`§ 57`](../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#57-the-model-and-the-reasoning-effort-a-role-runs-at)). The same line names each shipped agent's row written into `levels.stated`, a lowering included |
 | `refused` | each value the reader refused, with the reader's own reason. It is already out of the proposal and its question is open again |
+| `report` | said as it came back |
 | `to_ask`, `decisions` | the only things asked — step 3 |
 | `plan` | the write's own dry run, taken on every pass: every key still short of a write while a decision stands, and what the write would change once none does — which step 4 performs |
 
@@ -186,7 +187,7 @@ What the written configuration depends on outside its own file, read off that fi
 
 | what comes back | what this role does with it |
 |---|---|
-| `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change |
+| `changes` | ⛔ **shown once, whole, each change listed**: every label to create on the tracker, with the key that names it, and every entry to add to the code root's ignore file, with the key that says the path stays untracked. Then **one** question through the harness's question tool, apply or not, and never one question per change, alone and with the header "Setup: go?" by [`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest) |
 | `red` | each facet check that is red on this tree, with its `cause` and its proposed `remedy`. Shown with the plan, and the remedy is proposed and not made: whether the document or its row is wrong is a reading of the document |
 | `left` | what this step cannot do itself, each with `because`: a label set that could not be read, a label the tracker holds under another case, a private file already tracked. Said with the reason, never as a list of things the person has to do |
 | `report` | said as it came back |
@@ -224,10 +225,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" seed --skills-root <skills
   --root <code-root>
 ```
 
-Exit 0 with a `proposed` list is shown whole and put as one question, write it or not. On the
-person's yes it is written as `type_check.baseline` through step 4's write, key by key. Exit 1 is a
-reading that could not be taken, and exit 3 a configuration stating no checker. Either way its
-`reason` is said and no baseline is proposed.
+Exit 0 with a `proposed` list is shown whole and put as one question, write it or not, alone and
+with the header "Setup: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+On the person's yes it is written as `type_check.baseline` through step 4's write, key by key.
+Exit 1 is a reading that could not be taken, and exit 3 a configuration stating no checker. Either
+way its `reason` is said and no baseline is proposed.
 
 **The always-loaded ceiling arrives with step 2's proposal**, measured from the tree, since step
 4's write refuses a configuration stating none —
@@ -239,7 +242,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" measure-always-loaded --ski
 ```
 
 Its `held`, `parts`, each `parents` file reported and not held, and any `above_target` line are
-shown with the `proposed` block, put as one question, and written on a yes through step 4's write.
+shown with the `proposed` block, put as one question, alone and with the header "Setup: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest),
+and written on a yes through step 4's write.
 
 **What a session here starts with and never called** is read once the configuration is written, by
 [`§ What a session starts with`](../../config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration):
@@ -267,13 +272,34 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/configure.py" session-start --skills-root
 
 ⛔ These names are the person's own: they go in the reply and never on the tracker or the host.
 
+**The preferences the project already has** are asked for once, on the pass that writes the file or
+adds `practices.record`, and on no other: one question, which preferences on how things are built
+should hold for every item, *none* being an answer —
+[`§ 59 → A preference the person states up front`](../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes).
+Where the person names some and the project states no `practices.record`, propose
+a Markdown file beside the configuration for that key and write it through step 4 on their yes; on a
+no, the reply
+carries the wording and nothing is written. Then each preference, one call each:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/practices.py" --skills-root <skills-root> record \
+  --rule "<the rule, as one sentence>" --applies-to "<its subject, in a few words>" \
+  --case "<what it governs and rules out>" --stated <YYYY-MM-DD> --said "<the person's words>" \
+  --root <code-root>
+```
+
+⛔ This role suggests no preference of its own: the toolkit ships none.
+
 **Where a baseline is stated**, whether written now or already there, the burn-down is offered:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/type_check.py" burn-down --skills-root <skills-root>
 ```
 
-Its `items` are shown, one per group with its files, and put as one question: file them or not. ⛔
+Its `items` are shown, one per group with its files, and put as one question: file them or not,
+alone and with the header "Filing: go?" by
+[`§ The loop`](../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+⛔
 Nothing is filed without the person's yes — and where this session holds an item or has landed one,
 without their own request, typed or picked on the port's question, by
 [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#what-holds-found-work-to-its-item). On it, each item is filed through the filing role,
@@ -318,6 +344,8 @@ the content enumerates. Beyond the shared rules, it states:
   and the burn-down items offered and whether the person said to file them;
 - **the always-loaded total**: `held`, each parent file reported, the ceiling and target proposed,
   and whether they were written;
+- **the preferences recorded**, each with its wording, or that there were none, or that the project
+  keeps no record and the wording it would have held;
 - **the window threshold**: the number answered, or that it was declined and the reason;
 - **what a session starts with**: the `said` lines, which ids the person accepted, and the file
   written, or that nothing was;

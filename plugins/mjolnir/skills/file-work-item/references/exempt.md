@@ -17,9 +17,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --exempt-for <the paths the un
   is not run through this and is filed — a guess at the paths would be this role deciding the
   facet's question, and the permissive direction there is work that never gets tracked.
 - **`exempt`** ⇒ the unit is dropped from the split, and **the report says which class and why**;
-  it belongs to the bookkeeping role's commit third instead.
+  it belongs to the bookkeeping role's commit third instead. A preference on how things are built
+  is written into the project's practices record first, in this pass, with
+  `practices.py record --stated`, by
+  [`§ 59`](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#a-preference-the-person-states-up-front-and-where-it-goes):
+  that role commits what is in the tree and writes no entry.
 - **`through_the_loop`** ⇒ the unit stays in the split and is filed, which is every unit's answer
   under a project that states no class.
-- **`ask`** ⇒ the question goes into the same confirmation the split does, with the class and its
-  kinds named. Not resolved by filing anyway, and not resolved by dropping the unit either — both
-  decide the facet's question on a person's behalf, in opposite directions.
+- **`ask`** ⇒ the question is put first and alone, with the header "Exempt: go?" and the class and
+  its kinds named, by [§ The loop](../../../config/schema/03-the-loop.md#a-question-that-can-end-the-work-is-put-alone-and-before-the-rest).
+  Answered exempt, the unit leaves the split as under `exempt`; answered through the loop, it
+  stays. The split is then put for confirmation in the same pass. Not resolved by filing anyway,
+  and not resolved by dropping the unit either — both decide the facet's question on a person's
+  behalf, in opposite directions.

@@ -804,4 +804,6 @@ def main(argv: list[str] | None = None) -> int:
     return 0 if answer["holds"] else 1
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, main))

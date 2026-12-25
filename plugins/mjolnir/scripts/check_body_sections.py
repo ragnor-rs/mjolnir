@@ -871,14 +871,20 @@ def _imports(text: str) -> set[str]:
     return found
 
 
-if __name__ == "__main__":
+def _entry() -> int:
     if "--self-test" in sys.argv[1:]:
-        sys.exit(self_test())
+        return self_test()
     # ⛔ Dispatched here and not inside `main`, which is the half the install step
     # vendors: the collecting reading needs the configuration, and a flag for it
     # above the sentinel would ship an adopting repository a gate that imports
     # this toolkit. Passed to the vendored copy the flag is refused by that
     # parser, which is the direction this split has to fail in.
     if "--collect" in sys.argv[1:]:
-        sys.exit(collect())
-    sys.exit(main())
+        return collect()
+    return main()
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, _entry))

@@ -54,8 +54,11 @@ above has run, reports one kept, this role runs, per criterion classified `test`
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" brief --item <the item> --criterion <id> \
      --interface <a file stating how the behaviour is called> --path <each file to create> \
-     --root <work-root>
+     [--comment-asked "<what is asked for, once per ask>"] --root <work-root>
    ```
+
+   The brief carries the rule on comments in code. Pass each comment the person, the item or a
+   stated practice asks for, since the writer can read none of them.
 
    A path this criterion's earlier brief handed out, or its registered test holds, is given back:
    `brief` removes it and names it under `replaced`, so the writer, which can only create a file,
@@ -109,5 +112,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ties.py" tie --item <the item> --criterio
 A refused tie names why the suites do not hold the test, and the test or the tie is fixed. A
 criterion nothing exercises is tied to a reason and no test. Then
 `ties.py check --item <the item> --root <work-root>` holds every tie to the tree, and on a change
-§ 15 judges a criterion naming neither a scenario nor a reason is a bullet unanswered. Running the
-named tests is not this leg's: the reviewing leg launches them.
+§ 15 judges a criterion naming neither a scenario nor a reason is a bullet unanswered. Where the
+project states `merge.mode: auto_when_proven` and has an end-to-end suite, each criterion is tied to
+a scenario or a reason whatever the change touches, or the merge is asked
+([`§ 49`](../../../config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply)).
+Running the named tests is not this leg's: the reviewing leg launches them.
