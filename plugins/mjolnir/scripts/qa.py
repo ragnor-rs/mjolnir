@@ -1443,7 +1443,7 @@ def main(argv: list[str], *,
                 _print({"item": item, "into": target, "section": SECTION,
                         "summary": rendered.splitlines()[0]})
                 return 0
-            clean = ledger.worktree_digest(root) == hashlib.sha256(b"").hexdigest()
+            clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
             change_head = _arg(args, "head") or ""
             held = done_held(resolved, _arg(args, "change") or "", change_head, host)
             verdict = ask(rendered_from, _body(_arg(args, "body") or ""), change_head,
@@ -2363,4 +2363,6 @@ class _Shim:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

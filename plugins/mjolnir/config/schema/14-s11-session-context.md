@@ -378,6 +378,17 @@ The log of what the `Stop` hooks handed back is kept beside those records, under
 to it, it is found with no configuration resolved, and it is kept six months. It holds no word of a
 reply, and one that cannot be written changes no hook's answer.
 
+The run log is kept there too, under `mjolnir/records/runs`, for every project that states a
+configuration. `run_log.run`, which each shipped script ends in, writes one record a call: when it
+began, its length, its kind and name, the session, the item, how it ended and the rule that refused
+it. `run_log.py note` writes the same for the agents, the skills, the questions put to the person
+and the turns, on the harness's events for them. A hook that passes raises a count and leaves no
+record of its own. `run_log.py show` alone reads it, for a person or a session that asks how an
+item went: no guard, merge or later leg is held to it. ⛔ Its names, results and reasons come out of
+the shipped files and fixed lists, so it holds no prompt, command, output, path or message, and it
+is sent nowhere. It is kept six months. A call waits at most 0.1 s for it, and one that cannot be
+written changes no answer and no exit status.
+
 A save artifact is neither a run record nor such a record: the compaction snapshot of
 [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#when-a-save-is-owed-and-the-boundary-it-names)
 is read and written in the save store, the stated `dir` or the default above, in-tree or not, and

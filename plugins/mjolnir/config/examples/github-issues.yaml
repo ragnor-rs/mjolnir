@@ -624,14 +624,15 @@ verify:
 open_questions:
   mode: ask
 
-# § 46 at its defaults but one, written out so a reader sees each was considered: no criteria are
-# written before the work, one critic reads it at each point a role dispatches one, the goal is the
-# item's condition and may spend three returns, and every leg enters the next in the session
-# holding the item. The one that is not a default is the merge: a change touching documentation
-# alone, small and deleting little, merges without the ask where everything § 49 reads admits it,
-# and every other change is asked about.
+# § 46 at its defaults but two, written out so a reader sees each was considered: one critic reads
+# the work at each point a role dispatches one, the goal is the item's condition and may spend three
+# returns, and every leg enters the next in the session holding the item. The two that are not
+# defaults go together. A proven change merges without the ask where everything § 49 reads admits
+# it, and what it reads is evidence per criterion, so each item keeps a criteria ledger. The tier is
+# an optional limit this project adds: only a small change to documentation alone, and every other
+# change is asked about.
 contract:
-  scope: none
+  scope: item
 critics: 1
 qa_passes: 3
 goal:

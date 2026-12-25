@@ -17,16 +17,17 @@ is exactly the one § The loop states.
 Usage:
     merge_policy.py [--skills-root S] form       the readings, the record and the tier format
     merge_policy.py [--skills-root S] decide --change O/R#N --item I [--root R]
-                                                 the five readings, and whether the policy admits
+                                                 every reading, and whether the policy admits
     merge_policy.py [--skills-root S] admit --change O/R#N --item I [--root R]
                                                  the same, then the record where it admits
     merge_policy.py critic-ran                   the SubagentStop hook: record a critic's ending
     merge_policy.py --self-test                  plant each refused shape and assert the refusal
 
 Exit status: 3 the project states no policy, so the merge is asked; 0 the
-policy admits (for `admit`: and the record was written); 1 it does not, or the
-record could not be written, so the merge is asked; 2 the configuration, the
-tree, the ledger or the bundle could not be read, so the merge is asked.
+policy admits (for `admit`: and the record was written); 1 it does not, the
+item keeps no ledger, or the record could not be written, so the merge is
+asked; 2 the configuration, the tree, a ledger that exists or the bundle could
+not be read, so the merge is asked.
 `critic-ran` exits 0 whatever it found: a hook that fails here would stop a
 subagent for a record nothing has asked for yet.
 """
@@ -44,7 +45,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from typing import Callable, Protocol
+from typing import Callable, NamedTuple, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -71,6 +72,11 @@ HOST_TIMEOUT = 60
 GITHUB = "github"
 GATE_GREEN = "gate_green"
 MERGED = "merged"
+HUMAN = "human"
+REGISTER_KEY = "e2e_register.carrier"
+SUITES_KEY = "test_tiers.tiers"
+END_TO_END = "end_to_end"
+SCOPE_KEY = "contract.scope"
 THREAD_PAGE = 100
 
 # The host's own spellings of a check that finished and did not fail. ⚠️ GitHub's,
@@ -82,16 +88,18 @@ PULL_REQUEST_EVENT = "pull_request"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
-READINGS = ("tier", "bundle", "critic", "done", "threads")
+READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "threads")
 
 # ⛔ Names and a pointer, never a second statement of § 49's table: what each
 # reading admits on is the surface's, and `decide` prints each one's answer.
 FORM: reader.Block = {
     "rule": f"schema.md {CITATION}",
-    "setting": f"`{MODE_KEY}: {AUTO}` with `{TIERS_KEY}`; `{ASK}`, or nothing, reads none of this",
+    "setting": f"`{MODE_KEY}: {AUTO}`, with `{TIERS_KEY}` as an optional limit; `{ASK}`, or "
+               "nothing, reads none of this",
     "readings": list[reader.Value](READINGS),
     "decide": "each reading's `admits`, with what admitted it or `why` it did not, and "
-              "`fell_back` naming every reason",
+              "`fell_back` naming every reason; a reading that does not apply carries "
+              "`applies: false`, and `not_applied` names it",
 }
 
 
@@ -107,6 +115,17 @@ Reading = dict[str, reader.Value]
 
 class Unreadable(Exception):
     """The configuration, the tree, the ledger or the bundle could not be read."""
+
+
+class ItemState(NamedTuple):
+    answer: reader.Block
+    bundle: reader.Block
+    tree_head: str
+    store: str
+    repository: str
+    tied: reader.Block | None = None
+    ties_unread: str = ""
+    no_ledger: str = ""
 
 
 class Readable(Protocol):
@@ -322,10 +341,13 @@ def done_reading(resolved: Reads, change: reader.Block,
         before.append(name)
     others = [name for name in before if name != GATE_GREEN
               and not (name == reader.PERFORMANCE_DONE and performance_why is not None)]
+    persons = [name for name in others if any(
+        entry.get("check") == name and entry.get("answered_by") == HUMAN for entry in checks)]
     if others:
         return {"admits": False,
                 "why": f"`done` states {', '.join(others)} before `{MERGED}`, which the host "
-                       "does not answer"}
+                       "does not answer" + (f"; a person answers {', '.join(persons)}, so the "
+                                            "merge is asked" if persons else "")}
     if not reader.as_list(resolved.get("host.checks")):
         return {"admits": False, "why": "`host.checks` is empty, so the gate's verdict is "
                                        "local and the host answers none of it"}
@@ -470,6 +492,65 @@ def critic_reading(bundle: reader.Block, store: str, repository: str) -> Reading
     return {"admits": True, "agent": agent}
 
 
+def has_suite(resolved: Reads) -> bool:
+    return (reader.as_text(resolved.get(REGISTER_KEY)) == "file"
+            or any(entry.get("tier") == END_TO_END
+                   for entry in reader.as_blocks(resolved.get(SUITES_KEY))))
+
+
+def end_to_end_reading(answer: reader.Block | None, host_head: str) -> Reading:
+    import ledger  # noqa: PLC0415
+
+    if answer is None:
+        return {"admits": False, "why": "the tests tied to the item's criteria went unread"}
+    misses: list[str] = [f"a tie does not hold: {text}"
+                         for text in reader.as_texts(answer.get("refused"))]
+    runs: list[reader.Value] = []
+    uncovered: list[reader.Value] = []
+    criteria = reader.as_blocks(answer.get("criteria"))
+    if not criteria:
+        misses.append("the ledger holds no criterion")
+    for criterion in criteria:
+        ident = reader.as_text(criterion.get("id"))
+        scenarios = [test for test in reader.as_blocks(criterion.get("tests"))
+                     if test.get("tier") == END_TO_END]
+        if not scenarios:
+            if reader.as_text(criterion.get("reason")).strip():
+                uncovered.append(ident)
+            else:
+                misses.append(f"criterion {ident} has no scenario and no written reason for none")
+        for scenario in scenarios:
+            name = reader.as_text(scenario.get("test"))
+            state = reader.as_text(scenario.get("reading"))
+            taken = reader.as_block(scenario.get("run"))
+            at = reader.as_text(taken.get("head"))
+            place = reader.as_text(taken.get("where")).strip()
+            named = f"criterion {ident}'s `{name}`"
+            if not taken:
+                misses.append(f"{named} was not run")
+            elif at != host_head:
+                misses.append(f"{named} was run at {at[:12]}, and the change's head on the host is "
+                              f"{host_head[:12]}")
+            elif state != "passing":
+                why = reader.as_text(scenario.get("why"))
+                misses.append(f"{named} reads {state or 'nothing'}" + (f": {why}" if why else ""))
+            elif taken.get("worktree") != ledger.CLEAN_WORKTREE:
+                misses.append(f"{named} passed over a tree holding uncommitted work, so not at the "
+                              "commit alone")
+            elif reader.as_list(taken.get("skipped")):
+                misses.append(f"{named} passed in a run that skipped a case, and the run does not "
+                              "say which")
+            elif not place:
+                misses.append(f"{named} passed in a run that does not say where it was made")
+            else:
+                runs.append({"criterion": ident, "scenario": name, "head": at,
+                             "executed": taken.get("executed"), "taken": taken.get("taken"),
+                             "where": place})
+    if misses:
+        return {"admits": False, "why": "; ".join(misses)}
+    return {"admits": True, "runs": runs, "uncovered": uncovered}
+
+
 # --- the decision ------------------------------------------------------------
 
 
@@ -477,16 +558,38 @@ def mode_of(resolved: Reads) -> str:
     return reader.as_text(resolved.get(MODE_KEY)) or ASK
 
 
-def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: reader.Block,
-           tree_head: str, store: str, repository: str, host: HostRun,
+def _not_applied(resolved: Reads) -> dict[str, Reading]:
+    out: dict[str, Reading] = {}
+    if not reader.as_blocks(resolved.get(TIERS_KEY)):
+        out["tier"] = {"applies": False,
+                       "why": f"no `{TIERS_KEY}` is stated, so no path or size limit is read"}
+    if not has_suite(resolved):
+        out[END_TO_END] = {"applies": False,
+                           "why": "the project states no end-to-end suite, so no scenario is read"}
+    return out
+
+
+def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host: HostRun
+             ) -> Reading:
+    files, files_unread = read_files(slug, number, host)
+    listed = state.get("changedFiles")
+    if files_unread:
+        return {"admits": False, "why": files_unread}
+    if listed != len(files):
+        return {"admits": False, "why": f"the host listed {len(files)} of {listed!r} files"}
+    return tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
+
+
+def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
            performance_why: Callable[[str], str] | None = None) -> reader.Block:
-    """The five readings, every one taken, and whether together they admit the change."""
+    """Every reading that applies, each one taken, and whether together they admit the change."""
     found = CHANGE.match(change.strip())
     if not found:
         raise Unreadable(f"{change!r} is not a change as a record is keyed, `<owner>/<repo>#<n>` "
                          f"({CITATION}).")
     slug, number = found.group("slug"), found.group("number")
-    readings: dict[str, reader.Value] = {}
+    without = _not_applied(resolved)
+    taken: dict[str, Reading] = {}
     state, unread = read_change(slug, number, host)
     head = reader.as_text(state.get("headRefOid"))
     if reader.as_text(resolved.get("host.kind")) != GITHUB:
@@ -494,39 +597,56 @@ def decide(resolved: Reads, change: str, item_answer: reader.Block, bundle: read
     elif not unread and (state.get("state") != "OPEN" or state.get("isDraft") is True):
         unread = "the change is not open and ready"
     if unread:
-        why: reader.Value = unread
-        readings = {name: {"admits": False, "why": why} for name in READINGS}
+        taken = {name: {"admits": False, "why": unread} for name in READINGS}
     else:
-        files, files_unread = read_files(slug, number, host)
-        listed = state.get("changedFiles")
-        if files_unread:
-            readings["tier"] = {"admits": False, "why": files_unread}
-        elif listed != len(files):
-            readings["tier"] = {"admits": False,
-                                "why": f"the host listed {len(files)} of {listed!r} files"}
+        if "tier" not in without:
+            taken["tier"] = _tier_of(resolved, slug, number, state, host)
+        if held.no_ledger:
+            for name in ("bundle", "critic", END_TO_END):
+                taken[name] = {"admits": False, "why": held.no_ledger}
         else:
-            readings["tier"] = tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
-        readings["bundle"] = bundle_reading(item_answer, bundle, head, tree_head,
-                                            closed_by(state, slug))
-        readings["critic"] = critic_reading(bundle, store, repository)
+            taken["bundle"] = bundle_reading(held.answer, held.bundle, head, held.tree_head,
+                                             closed_by(state, slug))
+            taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
+            taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
+                                 else end_to_end_reading(held.tied, head))
         base = reader.as_text(state.get("baseRefName"))
-        readings["done"] = done_reading(
+        taken["done"] = done_reading(
             resolved, state,
             None if performance_why is None else functools.partial(performance_why, base))
-        readings["threads"] = threads_reading(slug, number, host)
-    fell_back = [f"{name}: {reader.as_text(reader.as_block(readings[name]).get('why'))}"
-                 for name in READINGS if reader.as_block(readings[name]).get("admits") is not True]
+        taken["threads"] = threads_reading(slug, number, host)
+    taken.update(without)
+    fell_back = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
+                 if name not in without and taken[name].get("admits") is not True]
+    not_applied = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
+                   if name in without]
+    readings: reader.Block = {name: taken[name] for name in READINGS}
     return {"mode": AUTO, "change": f"{slug}#{number}", "head": head, "readings": readings,
-            "admits": not fell_back, "fell_back": list[reader.Value](fell_back)}
+            "admits": not fell_back, "fell_back": list[reader.Value](fell_back),
+            "not_applied": list[reader.Value](not_applied)}
 
 
 def record_answer(decision: reader.Block) -> str:
     """The answer the policy's record carries: what admitted the change, by name and digest."""
     readings = reader.as_block(decision.get("readings"))
-    tier = reader.as_text(reader.as_block(readings.get("tier")).get("tier"))
+    tier_read = reader.as_block(readings.get("tier"))
+    tier = ("tier not read, none is stated" if tier_read.get("applies") is False
+            else f"tier {reader.as_text(tier_read.get('tier'))}")
     bundle = reader.as_text(reader.as_block(readings.get("bundle")).get("bundle"))
     agent = reader.as_text(reader.as_block(readings.get("critic")).get("agent"))
-    return f"admitted by {MODE_KEY} {AUTO}; tier {tier}; bundle {bundle}; critic {agent}"
+    scenarios = reader.as_block(readings.get(END_TO_END))
+    if scenarios.get("applies") is False:
+        ran = "end-to-end not read, the project states no suite"
+    else:
+        ran = "end-to-end " + (", ".join(
+            f"{reader.as_text(one.get('criterion'))} {reader.as_text(one.get('scenario'))} "
+            f"(passed at {reader.as_text(one.get('head'))[:12]}, executed {one.get('executed')}, "
+            f"{reader.as_text(one.get('taken'))}, on {reader.as_text(one.get('where'))})"
+            for one in reader.as_blocks(scenarios.get("runs"))) or "no run")
+        reasoned = reader.as_texts(scenarios.get("uncovered"))
+        if reasoned:
+            ran += f", no scenario by a written reason: {', '.join(reasoned)}"
+    return (f"admitted by {MODE_KEY} {AUTO}; {tier}; bundle {bundle}; critic {agent}; {ran}")
 
 
 def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str]] | None = None
@@ -733,21 +853,37 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _item_state(resolved: reader.Config, root: str, item: str
-                ) -> tuple[reader.Block, reader.Block, str, str, str]:
-    """The bundle's reading, the bundle, the tree's head, the store and the repository's name."""
+def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
+    """The bundle and its reading, the ties, and where the tree stands and its records are kept."""
     import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
     import qa  # noqa: PLC0415
+    import ties  # noqa: PLC0415
 
     try:
-        item_ledger = ledger.load(ledger.path_for(resolved, root, item), item)
+        store, repository = ledger.record_store(resolved, root), ledger.repository_key(root)
+        tree_head = ledger.head(root)
+        ledger_path = ledger.path_for(resolved, root, item)
+        if not os.path.exists(ledger_path):
+            scope = reader.as_text(resolved.get(SCOPE_KEY)) or "none"
+            why = (f"the project keeps no criteria ledger (`{SCOPE_KEY}: none`)"
+                   if scope == "none" else f"item {item} keeps no criteria ledger")
+            return ItemState({}, {}, tree_head, store, repository,
+                             no_ledger=f"{why}, and the evidence is read per criterion of one")
+        item_ledger = ledger.load(ledger_path, item)
         bundle = qa.load(qa.path_for(resolved, root, item), item)
         now = ledger.binding(root, ledger.config_digest(resolved))
         answer = qa.read(bundle, item_ledger, now)
-        return (answer, bundle, ledger.head(root), ledger.record_store(resolved, root),
-                ledger.repository_key(root))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
+    if not has_suite(resolved):
+        return ItemState(answer, bundle, tree_head, store, repository)
+    try:
+        tied = ties.current(resolved, root, item)
+    except (ties.Unreadable, ties.TieError, ledger.Unreadable, ledger.LedgerError,
+            OSError) as error:
+        return ItemState(answer, bundle, tree_head, store, repository,
+                         ties_unread=f"the tests tied to the criteria could not be read: {error}")
+    return ItemState(answer, bundle, tree_head, store, repository, tied=tied)
 
 
 def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
@@ -799,10 +935,8 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         return 3
     root = os.path.abspath(_arg(args, "root") or ".")
     try:
-        answer, bundle, tree_head, store, repository = _item_state(
-            resolved, root, _arg(args, "item") or "")
-        decision = decide(resolved, _arg(args, "change") or "", answer, bundle, tree_head,
-                          store, repository, host,
+        held = _item_state(resolved, root, _arg(args, "item") or "")
+        decision = decide(resolved, _arg(args, "change") or "", held, host,
                           functools.partial(_measured, resolved, root,
                                             _arg(args, "skills_root") or "."))
     except Unreadable as error:
@@ -948,11 +1082,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def decided(config: _Settings | None = None, host: HostRun | None = None,
                     answer: reader.Block | None = None, bundle: reader.Block | None = None,
-                    tree_head: str = HEAD) -> reader.Block:
-            return decide(config or _a_config(), "an-owner/a-repo#7",
-                          answer if answer is not None else _held_answer(),
-                          bundle if bundle is not None else _a_bundle(), tree_head, store,
-                          "repo-key", host or _a_host())
+                    tree_head: str = HEAD, tied: reader.Block | None = None,
+                    ties_unread: str = "", no_ledger: str = "",
+                    performance_why: Callable[[str], str] | None = None) -> reader.Block:
+            return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
+                answer if answer is not None else _held_answer(),
+                bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
+                tied, ties_unread, no_ledger), host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -963,7 +1099,121 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "gate and no open thread is admitted", whole.get("admits") is True, str(whole))
         check_that("the record names the policy's tier, the bundle and the critic",
                    record_answer(whole) == f"admitted by {MODE_KEY} {AUTO}; tier docs; bundle "
-                                           f"{DIGEST}; critic agent-1", record_answer(whole))
+                                           f"{DIGEST}; critic agent-1; end-to-end not read, the "
+                                           "project states no suite", record_answer(whole))
+        check_that("a project with no end-to-end suite has that named as not applying, never as "
+                   "passed", whole.get("not_applied") == [
+                       "end_to_end: the project states no end-to-end suite, so no scenario is "
+                       "read"] and "admits" not in reader.as_block(reader.as_block(
+                           whole.get("readings")).get(END_TO_END)), str(whole.get("not_applied")))
+
+        def fileless(args: list[str]) -> tuple[int, str]:
+            if args[:2] == ["api", "--paginate"]:
+                raise AssertionError("the host was asked for files no tier reads")
+            return _a_host()(args)
+
+        untiered = _a_config(merge={"mode": AUTO})
+        free = decided(config=untiered, host=fileless)
+        check_that("a proven change with no tier stated is admitted, whatever it touches",
+                   free.get("admits") is True and any(
+                       text.startswith("tier: no `merge.tiers`")
+                       for text in reader.as_texts(free.get("not_applied"))), str(free))
+        check_that("and its record says no tier was read",
+                   "; tier not read, none is stated; bundle " in record_answer(free),
+                   record_answer(free))
+        unproven = decided(config=untiered, bundle=_a_bundle(agent=None))
+        check_that("and one whose critic nothing recorded still falls back",
+                   unproven.get("admits") is False, str(unproven.get("fell_back")))
+
+        scenario_id = "e2e/a.py::test_a"
+
+        def a_run(**parts: reader.Value) -> reader.Block:
+            made: reader.Block = {"head": HEAD, "worktree": ledger.CLEAN_WORKTREE, "executed": 2,
+                                  "skipped": [], "status": 0, "command": "run",
+                                  "taken": "2026-12-01T00:00:00Z", "where": "the session machine"}
+            made.update(parts)
+            return {part: value for part, value in made.items() if value is not None}
+
+        def a_test(reading: str = "passing", run: reader.Block | None = None,
+                   tier: str = END_TO_END) -> reader.Block:
+            return {"test": scenario_id, "tier": tier, "reading": reading,
+                    **({"run": run} if run is not None else {})}
+
+        def tied_to(tests: list[reader.Block], reason: str | None = None,
+                    refused: str = "") -> reader.Block:
+            criterion: reader.Block = {"id": "c1", "tests": [*tests]}
+            if reason is not None:
+                criterion["reason"] = reason
+            return {"criteria": [criterion], "refused": [refused] if refused else [],
+                    "stale": [], "holds": not refused}
+
+        suited = _a_config(merge={"mode": AUTO}, e2e_register={"carrier": "file"})
+        passed = decided(config=suited, tied=tied_to([a_test(run=a_run())]))
+        check_that("a scenario passed at the change's head admits, and the record names the run "
+                   "and where it was made", passed.get("admits") is True
+                   and record_answer(passed).endswith(
+                       f"; end-to-end c1 {scenario_id} (passed at {HEAD[:12]}, executed 2, "
+                       "2026-12-01T00:00:00Z, on the session machine)"),
+                   record_answer(passed) + str(passed.get("fell_back")))
+        reasoned = decided(config=suited, tied=tied_to([], reason="no interface shows it"))
+        check_that("a criterion with a written reason for no scenario admits, named by its id",
+                   reasoned.get("admits") is True and record_answer(reasoned).endswith(
+                       "; end-to-end no run, no scenario by a written reason: c1"),
+                   record_answer(reasoned) + str(reasoned.get("fell_back")))
+        no_criterion: reader.Block = {"criteria": [], "refused": []}
+        for name, tied, wanted in (
+            ("a scenario run at another commit", tied_to([a_test("stale", a_run(head=OTHER))]),
+             "was run at bbbbbbbbbbbb"),
+            ("a run reading passing at another commit than the host's head",
+             tied_to([a_test("passing", a_run(head=OTHER))]), "was run at bbbbbbbbbbbb"),
+            ("a scenario stale at the head, its tree or configuration moved",
+             tied_to([a_test("stale", a_run())]), "reads stale"),
+            ("a failed scenario", tied_to([a_test("failing", a_run(status=1))]), "reads failing"),
+            ("a scenario never run", tied_to([a_test("not run")]), "was not run"),
+            ("a run that does not say where it was made",
+             tied_to([a_test(run=a_run(where=None))]), "does not say where"),
+            ("a run that skipped a case beside the ones it executed",
+             tied_to([a_test(run=a_run(skipped=[{"count": 1, "wanted": "a browser"}]))]),
+             "skipped a case"),
+            ("a run over uncommitted work", tied_to([a_test(run=a_run(worktree=DIGEST))]),
+             "uncommitted work"),
+            ("a criterion with neither a scenario nor a reason", tied_to([]), "no written reason"),
+            ("a criterion tied to a unit test alone",
+             tied_to([a_test(run=a_run(), tier="unit")]), "no written reason"),
+            ("a failing scenario beside a written reason",
+             tied_to([a_test("failing", a_run(status=1))], reason="flaky"), "reads failing"),
+            ("a tie no suite holds", tied_to([a_test(run=a_run())], refused="gone"),
+             "a tie does not hold: gone"),
+            ("a ledger with no criterion", no_criterion, "no criterion"),
+        ):
+            got = decided(config=suited, tied=tied)
+            check_that(f"{name} falls back to the ask, with the reason",
+                       got.get("admits") is False and wanted in why(got, END_TO_END)
+                       and len(reader.as_list(got.get("fell_back"))) == 1,
+                       str(got.get("fell_back")))
+        for name, got in (
+            ("ties that could not be read", decided(config=suited, ties_unread="gone unread")),
+            ("ties nothing answered for", decided(config=suited)),
+        ):
+            check_that(f"{name} fall back to the ask rather than admit or raise",
+                       got.get("admits") is False and "unread" in why(got, END_TO_END),
+                       str(got.get("fell_back")))
+        check_that("an end-to-end entry in the test tiers is a suite as a register is",
+                   has_suite(_a_config(test_tiers={"tiers": [{"tier": END_TO_END}]}))
+                   and not has_suite(_a_config(test_tiers={"tiers": [{"tier": "unit"}]},
+                                               e2e_register={"carrier": "none"})))
+        ledgerless = decided(config=suited, no_ledger="the project keeps no criteria ledger")
+        check_that("an item keeping no ledger falls back on each reading that needs one, and on "
+                   "no other", [text.split(":")[0] for text in reader.as_texts(
+                       ledgerless.get("fell_back"))] == ["bundle", "critic", END_TO_END],
+                   str(ledgerless.get("fell_back")))
+        person = decided(config=_a_config(merge={"mode": AUTO}, done=[
+            {"check": GATE_GREEN}, {"check": "human_verification", "answered_by": HUMAN},
+            {"check": MERGED}]))
+        check_that("a check a person answers before the merge is still asked about, naming that a "
+                   "person answers it", person.get("admits") is False
+                   and "a person answers human_verification" in why(person, "done"),
+                   why(person, "done"))
 
         # Acceptance 1: outside the tiers.
         code_file: list[reader.Block] = [{"filename": "src/a.py", "additions": 1,
@@ -1026,16 +1276,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             def answer(base: str) -> str:
                 based.append(base)
                 return said
-            return decide(with_figures, "an-owner/a-repo#7", _held_answer(), _a_bundle(), HEAD,
-                          store, "repo-key", _a_host(state={"baseRefName": "a-base"}), answer)
+            return decided(config=with_figures, host=_a_host(state={"baseRefName": "a-base"}),
+                           performance_why=answer)
 
         missed = figures_say("a target is missed")
         check_that("a performance reading that does not clear falls back, with its reason",
                    missed.get("admits") is False and why(missed, "done") == "a target is missed",
                    str(missed))
-        without = decide(_a_config(), "an-owner/a-repo#7", _held_answer(), _a_bundle(), HEAD,
-                         store, "repo-key", _a_host(state={"baseRefName": "a-base"}),
-                         lambda base: "the check was taken away")
+        without = decided(host=_a_host(state={"baseRefName": "a-base"}),
+                          performance_why=lambda base: "the check was taken away")
         check_that("⛔ and it is asked where the change's own `done` carries no such check",
                    without.get("admits") is False
                    and why(without, "done") == "the check was taken away", str(without))
@@ -1191,7 +1440,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         silent = decided(host=_a_host(fails="view"))
         check_that("a host that does not answer for the change admits nothing",
                    silent.get("admits") is False and len(reader.as_list(silent.get("fell_back")))
-                   == len(READINGS), str(silent.get("fell_back")))
+                   == len(READINGS) - 1 and len(reader.as_list(silent.get("not_applied"))) == 1,
+                   str(silent.get("fell_back")))
         draft = decided(host=_a_host(state={"isDraft": True}))
         check_that("a draft change is not admitted", draft.get("admits") is False)
         other_host = decided(config=_a_config(host__kind="gitlab"))
@@ -1227,8 +1477,82 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("the mode a project states nothing for is the ask",
                    mode_of(_Settings({})) == ASK and mode_of(_a_config(merge__mode=ASK)) == ASK)
 
+        import ties  # noqa: PLC0415
+
+        flow = os.path.join(scratch, "flow")
+        os.makedirs(flow)
+        flow_repo = ties._a_repository(flow)  # noqa: SLF001
+        flow_project = ties._a_project(flow, flow_repo, os.path.join(flow, "store"),  # noqa: SLF001
+                                       register_carried=False, e2e_needs="")
+        flow_config = os.path.join(flow_project, ".claude", "mjolnir.yaml")
+        with open(flow_config, encoding="utf-8") as handle:
+            flow_text = handle.read()
+        for key in ("deploy", "verify", "merge"):
+            flow_text = ties._drop_block(flow_text, key)  # noqa: SLF001
+        flow_text = flow_text.replace(
+            "      selects: the register's rows\n",
+            "      selects: the register's rows\n      establish:\n        deploy: here\n")
+        flow_text += (
+            "\ndeploy:\n  - name: here\n    not_live: true\n    invoke: command\n"
+            "    command: \"true\"\n    requires_role: none\n    advances: none\n"
+            "    batch: none\n    grouping: none\n    publishes: false\n"
+            "verify:\n  carrier: list\n  identity:\n    here: \"git rev-parse HEAD\"\n"
+            f"  baseline:\n    ref: main\n    harness: {json.dumps(flow)}\n"
+            f"  breakpoints: [640]\nmerge:\n  mode: {AUTO}\n")
+        with open(flow_config, "w", encoding="utf-8") as out:
+            out.write(flow_text)
+        flowing = reader.load(flow_project)
+        none_kept = _item_state(flowing, flow_repo, "7")
+        check_that("an item with no ledger is answered, naming the key that keeps none",
+                   "`contract.scope: none`" in none_kept.no_ledger, str(none_kept))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            bare_exit = main(["--skills-root", flow_project, "decide", "--change",
+                              "an-owner/a-repo#7", "--item", "7", "--root", flow_repo],
+                             host=_a_host())
+        check_that("and the policy exits 1 over it, the host's readings still taken",
+                   bare_exit == 1 and '"threads": 1' in printed.getvalue(), printed.getvalue())
+        flow_ledger = ledger.init(ledger.path_for(flowing, flow_repo, "7"), "7", ["it signs in"])
+        tie_path = ties.path_for(flowing, flow_repo, "7")
+
+        def ran(test: str) -> Reading:
+            ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [test], None)
+            ties.run(tie_path, flowing, flow_repo, "7", flow_ledger, None, None, None)
+            now_held = _item_state(flowing, flow_repo, "7")
+            return end_to_end_reading(now_held.tied, now_held.tree_head)
+
+        real = ran("e2e/test_flow.py::test_sign_in")
+        real_runs = reader.as_blocks(real.get("runs"))
+        check_that("a scenario § 55's carrier ran and kept at the head admits, with its place",
+                   real.get("admits") is True and len(real_runs) == 1
+                   and real_runs[0].get("where") == ties.HERE_RUN, str(real))
+        ties._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
+        dirty = ran("e2e/test_flow.py::test_sign_in")
+        check_that("and one it ran over uncommitted work at the same head does not",
+                   dirty.get("admits") is False and "uncommitted work" in str(dirty.get("why")),
+                   str(dirty))
+        ties._git(flow_repo, "commit", "-qam", "move the head")  # noqa: SLF001
+        moved_on = _item_state(flowing, flow_repo, "7")
+        at_old = end_to_end_reading(moved_on.tied, moved_on.tree_head)
+        check_that("and the same run does not admit once the head moved",
+                   at_old.get("admits") is False and "was run at" in str(at_old.get("why")),
+                   str(at_old))
+        ties._write(flow_repo, "e2e/test_broken.py", "def test_x():\n    pass\n")  # noqa: SLF001
+        ties._git(flow_repo, "add", "-A")  # noqa: SLF001
+        ties._git(flow_repo, "commit", "-qm", "a broken case")  # noqa: SLF001
+        broken = ran("e2e/test_broken.py::test_x")
+        check_that("and a scenario it ran and kept as failed does not admit",
+                   broken.get("admits") is False and "reads failing" in str(broken.get("why")),
+                   str(broken))
+        with open(tie_path, "w", encoding="utf-8") as out:
+            out.write("not a record")
+        unread_ties = _item_state(flowing, flow_repo, "7")
+        check_that("a ties record that cannot be read is this reading's reason, never an exit",
+                   "could not be read" in unread_ties.ties_unread and unread_ties.tied is None,
+                   str(unread_ties))
+
         # The record, written through § 7's writer and read by its guard.
         written: list[str] = []
+        long_named = decided(config=suited, tied=tied_to([a_test(run=a_run())]))
 
         def recording(args: list[str], _timeout: int) -> tuple[int, str]:
             if "--body-file" in args:
@@ -1239,6 +1563,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         said, code = write(whole, recording)
         check_that("an admitted decision is written as § 7's record", code == 0 and bool(written),
                    said)
+        with_runs: list[str] = []
+
+        def keeping(args: list[str], _timeout: int) -> tuple[int, str]:
+            if "--body-file" in args:
+                with open(args[args.index("--body-file") + 1], encoding="utf-8") as handle:
+                    with_runs.append(handle.read())
+            return 0, "https://example.invalid/comment"
+
+        write(long_named, keeping)
         recorded = enforce.recorded_answer(written, enforce.MERGE_QUESTION) if written else None
         check_that("the record is `approved`, at the head, answered by the policy",
                    recorded is not None and recorded["verdict"] == enforce.APPROVED
@@ -1263,6 +1596,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                          host=guard_host(written))
         check_that("the guard allows a merge the policy's record covers", allowed == {},
                    str(allowed)[:300])
+        run_named = enforce.held_to_record(held_config, "an-owner/a-repo", "7",
+                                           host=guard_host(with_runs))
+        check_that("and one whose record names end-to-end runs and no tier",
+                   run_named == {} and scenario_id in "".join(with_runs), str(run_named)[:300])
         # Acceptance 2: no policy record, so the guard refuses as it refuses any unrecorded merge.
         bare = enforce.held_to_record(held_config, "an-owner/a-repo", "7", host=guard_host([]))
         check_that("the guard refuses an auto-merge with no policy record",
@@ -1484,4 +1821,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

@@ -112,6 +112,18 @@
             "statusMessage": "Bounding what this call would put in the window"
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -176,6 +188,18 @@
             "statusMessage": "Refreshing the lease on the claims this session holds"
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
+          }
+        ]
       }
     ],
     "StopFailure": [
@@ -187,6 +211,17 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "release"],
             "timeout": 10,
             "statusMessage": "Giving back every place the failed turn left held"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
           }
         ]
       }
@@ -261,6 +296,17 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py", "critic-ran"],
             "timeout": 10,
             "statusMessage": "Recording a critic's ending for the merge policy"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
           }
         ]
       }
@@ -358,6 +404,56 @@
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/enforce.py", "release"],
             "timeout": 10,
             "statusMessage": "Giving back every place the turn left held"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/run_log.py", "note"],
+            "timeout": 10,
+            "statusMessage": "Keeping the run log"
           }
         ]
       }

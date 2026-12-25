@@ -670,7 +670,3 @@ def self_test() -> int:  # noqa: PLR0915
         return 1
     print("Every arm of § 60 held.")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(self_test())
