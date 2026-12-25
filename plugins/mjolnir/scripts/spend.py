@@ -1679,14 +1679,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     runner = "python3 /a/toolkit/scripts/scenarios.py --skills-root ."
     paid_run = (f"{runner} run --item 7 --spends 'a paid suite' --scenario e2e/a.py "
                 "--scenario=e2e/b.py")
-    for label, project, wanted in (
+    for label, project, answers in (
         ("where the project lists no spending command", nothing, "ask"),
         ("where it lists one", one, "ask"),
         ("under `approval: denied`", _a_config([], approval="denied"), "deny"),
     ):
         answered = guard_answer(_call(paid_run), config=project)
-        check(f"{label}: {wanted}, naming the suite and each scenario",
-              decision(answered) == wanted and all(
+        check(f"{label}: {answers}, naming the suite and each scenario",
+              decision(answered) == answers and all(
                   reason(answered).count(named) == 1
                   for named in ("a paid suite", "e2e/a.py", "e2e/b.py")), repr(answered)[:300])
     for free in (f"{runner} run --item 7", f"{runner} read --item 7",

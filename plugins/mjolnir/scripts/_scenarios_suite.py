@@ -144,9 +144,10 @@ class _Repository:
             return
         planned: list[reader.Value] = [
             {"does": "signs in", "expects": "is in", "path": path} for path in paths]
+        criterion: reader.Block = {"id": "c1", "text": "it signs in", "scenarios": planned}
+        kept: reader.Block = {"format": 1, "item": ITEM, "criteria": [criterion]}
         with open(at, "w", encoding="utf-8") as handle:
-            json.dump({"format": 1, "item": ITEM, "criteria": [
-                {"id": "c1", "text": "it signs in", "scenarios": planned}]}, handle)
+            json.dump(kept, handle)
 
     def started(self) -> list[str]:
         try:
@@ -324,11 +325,13 @@ def self_test() -> int:  # noqa: PLR0915
         ran(one, resolved)
         check("and the scenarios are started again", len(one.started()) == 2, one.started())
         path = one.passing(resolved, _no_host).path()
-        for name, copy in (("another tree", {"tree": scratch, "head": one.head()}),
-                           ("another commit", {"tree": one.root, "head": "0" * 40})):
+        for name, tree, commit in (("another tree", scratch, one.head()),
+                                   ("another commit", one.root, "0" * 40)):
             with open(path, encoding="utf-8") as handle:
-                record = json.load(handle)
-            record["runs"][-1][ties.RAN_ON] = {"copy": copy}
+                loaded: object = json.load(handle)
+            record = reader.as_block(reader.as_value(loaded))
+            reader.as_blocks(record["runs"])[-1][ties.RAN_ON] = {
+                "copy": {"tree": tree, "head": commit}}
             with open(path, "w", encoding="utf-8") as handle:
                 json.dump(record, handle)
             check(f"⛔ a kept result whose copy came from {name} is refused",
@@ -352,18 +355,18 @@ def self_test() -> int:  # noqa: PLR0915
         check("⛔ with no way to start a copy the stop names both keys, and nothing is recorded",
               answer["exit"] == 6 and "try_it.target" in why(answer)
               and "starts_copy" in why(answer) and not kept(one, one.resolved()), answer)
-        copy: reader.Block = {"services": [{"name": "web", "address": "http://a-copy"}],
-                              "steps": None}
+        web: reader.Block = {"name": "web", "address": "http://a-copy"}
+        a_copy: reader.Block = {"services": [web], "steps": None}
         placed = one.suite(starts_copy=None, named={
             "cases": "e2e/*.py", "command": f"{one.runner} {{address:web}}"})
-        answer = ran(one, one.resolved(placed, copy=copy))
+        answer = ran(one, one.resolved(placed, copy=a_copy))
         check("the target that starts a copy is started from the tree, and its address is placed",
               answer["exit"] == 0 and one.started() == ["up", f"http://a-copy {FLOW}"],
               (answer, one.started()))
         one = planted()
         unplaced = one.suite(starts_copy=None, named={
             "cases": "e2e/*.py", "command": f"{one.runner} {{address:nowhere}}"})
-        answer = ran(one, one.resolved(unplaced, copy=copy))
+        answer = ran(one, one.resolved(unplaced, copy=a_copy))
         check("⛔ a command left with an address nobody states is never started",
               answer["exit"] == 6 and one.started() == ["up"], (answer, one.started()))
 
@@ -438,7 +441,7 @@ def self_test() -> int:  # noqa: PLR0915
                   answer["exit"] == wanted and said in why(answer), answer)
 
         print("\nWhat starts the workflow:")
-        for name, triggers, wanted, said in (
+        starting: tuple[tuple[str, list[reader.Value], int, str], ...] = (
             ("one a push starts waits for the push", ["push -> *", "pull_request -> *"], 4,
              "push the branch"),
             ("one started by hand waits for it too, and says it is asked about",
@@ -449,7 +452,8 @@ def self_test() -> int:  # noqa: PLR0915
              ["push -> main", "pull_request -> *"], 6, "only on a pull request"),
             ("⛔ triggers that cannot be read are a stop of their own", ["gibberish"], 6,
              "could not be read"),
-        ):
+        )
+        for name, triggers, wanted, said in starting:
             one = planted()
             host = _Host(listed=False)
             answer = ran(one, one.resolved(hosted, remote=True, triggers=triggers), host)
@@ -532,10 +536,11 @@ def self_test() -> int:  # noqa: PLR0915
             one = planted()
             answer = ran(one, aimed(one, serves="git rev-parse HEAD", remote=remote, live=True))
             check(f"⛔ a live target is not used with the setting {'on' if remote else 'off'}",
-                  answer["exit"] == 6 and "live" in why(answer) and not one.started(),
+                  answer["exit"] == 6 and "no scenario is run against it" in why(answer)
+                  and not one.started(),
                   (answer, one.started()))
             one = planted()
-            banned = one.resolved(one.suite(starts_copy=None), remote=remote, copy=copy)
+            banned = one.resolved(one.suite(starts_copy=None), remote=remote, copy=a_copy)
             reader.as_blocks(reader.as_block(banned.data["test_tiers"])["tiers"])[0][
                 "refused_on"] = [TARGET]
             answer = ran(one, banned)
@@ -609,8 +614,8 @@ def self_test() -> int:  # noqa: PLR0915
               called("plan")[0] == 0 and FLOW in called("plan")[1] and not one.started())
         check("`run` runs it", called("run")[0] == 0 and one.started() == [FLOW], called("run"))
         check("`read` then holds", called("read")[0] == 0, called("read"))
-        at = json.loads(called("path")[1])["path"]
-        with open(at, "w", encoding="utf-8") as handle:
+        printed: object = json.loads(called("path")[1])
+        with open(reader.as_text(reader.as_block(reader.as_value(printed))["path"]), "w", encoding="utf-8") as handle:
             handle.write("not a record")
         check("⛔ a record that cannot be read is no pass and no failure",
               called("read")[0] == 2 and called("run")[0] == 2, called("read"))

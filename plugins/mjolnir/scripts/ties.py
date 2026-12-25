@@ -654,13 +654,16 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
 # --- reading ----------------------------------------------------------------
 
 
+def _taken_at(taken: reader.Block) -> str:
+    return reader.as_text(taken.get("taken"))
+
+
 def read(record: reader.Block, item_ledger: reader.Block, now: reader.Block,
          refusals: list[str], scenarios: reader.Block | None = None,
          root: str = ".") -> reader.Block:
     """Every criterion of the ledger with its tests and each test's latest run at `now`."""
     runs = sorted([*reader.as_blocks(record.get("runs")),
-                   *reader.as_blocks((scenarios or {}).get("runs"))],
-                  key=lambda taken: reader.as_text(taken.get("taken")))
+                   *reader.as_blocks((scenarios or {}).get("runs"))], key=_taken_at)
     tied = {reader.as_text(entry.get("id")): entry
             for entry in reader.as_blocks(record.get("criteria"))}
     shown: list[reader.Value] = []
@@ -1028,8 +1031,9 @@ def _keep_scenario_runs(resolved: reader.Config, root: str, item: str,
                         *runs: reader.Block) -> None:
     path = scenario_path(resolved, root, item)
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    kept: reader.Block = {"format": FORMAT, "item": item, "runs": [*runs], "refused": []}
     with open(path, "w", encoding="utf-8") as handle:
-        json.dump({"format": FORMAT, "item": item, "runs": [*runs], "refused": []}, handle)
+        json.dump(kept, handle)
 
 
 def self_test() -> int:

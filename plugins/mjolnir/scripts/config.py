@@ -26402,10 +26402,10 @@ def self_test() -> int:
         read_tier = end_to_end_of(mutation)
         check(f"remote end-to-end runs: {label}", read_tier["remote"] is remote, repr(read_tier))
     driven = end_to_end_of(a_driven_suite)
-    first = as_blocks(driven["suites"])[0]
+    driven_suite = as_blocks(driven["suites"])[0]
     check("an end-to-end suite is read with its command for named tests and its copy",
-          driven["carried"] is True and first["starts_copy"] is True
-          and as_block(first["named"]).get("command") == "a-runner", repr(driven))
+          driven["carried"] is True and driven_suite["starts_copy"] is True
+          and as_block(driven_suite["named"]).get("command") == "a-runner", repr(driven))
     undriven = end_to_end_of(_a_unit_suite())
     check("a project with no end-to-end suite reads as carrying none",
           undriven["carried"] is False and undriven["suites"] == [], repr(undriven))

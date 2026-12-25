@@ -788,7 +788,7 @@ def hosted_scenarios_lines(loaded: config.Config) -> list[str]:
             out.append(f"`{suite['name']}` is a host workflow and `{config.REMOTE_END_TO_END}` is "
                        "off, so no change's scenarios run before it is opened: turn the setting "
                        "on, or state the suite's local command under `named`")
-    return list(dict.fromkeys(out))
+    return list(dict.fromkeys(out, True))
 
 
 def performance_targets(loaded: config.Config) -> str:
@@ -1833,12 +1833,13 @@ def self_test() -> int:
 
         hosted: config.Block = {"tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
                                 "selects": "a planted criterion", "workflow": "A scenario run"}
+        also_local: config.Block = {**hosted, "named": {"cases": "e2e/*.py",
+                                                        "command": "a-planted-runner"}}
         for how, suite, setting, named in (
                 ("a host workflow, the setting unset", hosted, None, True),
                 ("a host workflow, the setting off", hosted, False, True),
                 ("a host workflow, the setting on", hosted, True, False),
-                ("one with a local command too", {**hosted, "named": {
-                    "cases": "e2e/*.py", "command": "a-planted-runner"}}, False, False),
+                ("one with a local command too", also_local, False, False),
                 ("no end-to-end suite", a_suite, False, False)):
             driven = os.path.join(stage, f"end-to-end-{len(how)}")
             shutil.copytree(served, driven)

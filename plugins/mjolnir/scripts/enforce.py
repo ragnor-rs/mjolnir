@@ -5894,7 +5894,7 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
                           for one in as_blocks(suite.get("runs")))
         if SCENARIOS_CARRIER in running:
             starts.extend(_scenarios_start(view))
-        launched.extend(one for one in dict.fromkeys(starts) if one and one not in launched)
+        launched.extend(one for one in dict.fromkeys(starts, True) if one and one not in launched)
     return launched
 
 
@@ -12852,7 +12852,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             payload: Block = (_call(command) if command
                               else {"tool_name": "Write", "tool_input": {}})
             answered = guard_answer(payload, config=config, now=1000.0, store=fresh("merge"),
-                                    host=_a_host(comments=[]))
+                                    host=_a_host(comments=[]), git=_a_git("a-work-branch"))
             check(f"{label}: no answer", answered == {}, repr(answered)[:140])
 
         # --- the run the host has already made ------------------------------
@@ -13578,8 +13578,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         def driven(starts_copy: bool) -> Config:
             import config as reader  # noqa: PLC0415
 
+            copied: object = json.loads(json.dumps(with_affected.data))
             data = reader._with_try_it(target_over={"command": "a-copy-starter"})(
-                as_block(as_value(json.loads(json.dumps(with_affected.data)))))
+                as_block(as_value(copied)))
             as_list(as_block(data["test_tiers"])["tiers"]).append({
                 "tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
                 "selects": "a criterion the cases are chosen by", STARTS_COPY: starts_copy,
