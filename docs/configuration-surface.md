@@ -5633,12 +5633,12 @@ measured the same day on Claude Code 2.1.326 where the row says so.
     take from the one read the change gets.
   - Dependents are counted by name in the tracked files, so a file reached another way, through a
     registry or a generated import, reads smaller than it is. `guarded` is what covers it.
-  - This repository's thresholds are 10 and 100, set from its last 30 landed changes. Under the
-    defaults of 5 and 20, 24 of the 30 diffs read large, because each procedure script is named by
-    20 to 145 files, and most changes would have been charged a second critic. At 10 and 100, with
-    seven guarded or irreversible scripts and the documents uncounted, the diffs read 14 large, 14
-    medium and 2 small. The 26 issues that text could be read for read 8 large, 8 medium and 10
-    small.
+  - This repository states higher thresholds than the defaults. Read on 2026-12-25 over its last 30
+    landed changes, the defaults made 27 of the 30 diffs large, since most changes touch a script
+    many other files name, and nearly every change would have been charged a second critic. The
+    values it states made 14 large, 15 medium and 1 small. Read over the text of the issues those
+    changes closed, which is what sets the planner's effort, 8 were large, 11 medium and 7 small,
+    with 4 changes naming no issue that could be read.
   - Whether it costs less with no more rework is not measured yet. The before figures are on the
     item.
 - **Not measured:** a dispatch's effort as the agent ran it; several effort levels against each
