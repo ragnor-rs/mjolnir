@@ -2836,6 +2836,7 @@ class Config:
                     # § 55's way of running exactly the tests an item names,
                     # `null` where the suite states none.
                     "named": entry.get("named"),
+                    "affected": entry.get(AFFECTED_KEY),
                 }
             )
         report: list[Value] = []
@@ -3821,6 +3822,129 @@ class Config:
         """
         self.get("host.checks")
         return mirrored_runs(self.answering.data)
+
+    def local_tests(self) -> Block:
+        whole = self.get(FULL_SUITE_LOCALLY) is True
+        if self.get("test_tiers.carrier") != "list":
+            return {
+                "carried": False,
+                "full_suite_locally": False,
+                "suites": [],
+                "says": "No test tier is carried (`test_tiers.carrier: none`), so no "
+                "suite here has tests a session could run.",
+            }
+        suites: list[Value] = [
+            self._local_suite(index, entry, whole)
+            for index, entry in enumerate(as_blocks(self.get("test_tiers.tiers")))
+        ]
+        unit = any(as_block(suite).get("tier") == "unit" for suite in suites)
+        return {
+            "carried": True,
+            "full_suite_locally": whole,
+            "suites": suites,
+            "says": None if unit else "No `unit` suite is stated (`test_tiers.tiers`), so "
+            "no unit test runs locally on this project's word.",
+        }
+
+    def _local_suite(self, index: int, entry: Block, whole: bool) -> Block:
+        tier = as_text(entry.get("tier"))
+        named = f"the {tier} suite (`test_tiers.tiers[{index}]`)"
+        out: Block = {
+            "suite": index, "tier": tier, "started": entry.get("started"),
+            "needs": list(as_list(entry.get("needs"))), "basis": LOCAL_NOT_COVERED,
+            "workflow": entry.get("workflow"),
+            "runs": [], "admits": [], "key": None, "says": "",
+        }
+        affected = as_block(entry.get(AFFECTED_KEY))
+        if tier not in LOCAL_TIERS or (tier != "unit" and not affected):
+            out["says"] = (
+                f"{named} is not run locally: "
+                + ("it states no affected-tests command." if tier in LOCAL_TIERS
+                   else "it needs a deployed system.")
+            )
+            return out
+        data = self.answering.data
+        workflow = entry.get("workflow")
+        if workflow is not None and workflow not in {run["workflow"] for run in defined_runs(data)}:
+            out["says"] = f"{named} is another code root's: its workflow is not one of this one's."
+            return out
+        whole_runs, unread = self._whole_suite(entry)
+        reached: list[Value] = []
+        if affected:
+            command = as_text(affected.get("command"))
+            resolved = command_in(command_roots(data), affected.get(COMMAND_ROOT_REF), command,
+                                  COMMAND_ROOT_REF)
+            reached = [{
+                "command": command,
+                COMMAND_ROOT_REF: resolved[COMMAND_ROOT_REF],
+                "runs": resolved["command"],
+                "runs_normalised": _normalised_command(as_text(resolved["command"])),
+                "parts_run": [],
+                "runs_in": resolved["path"],
+                "invoke": resolved["invoke"],
+            }]
+        if whole and whole_runs:
+            out.update({"basis": LOCAL_WHOLE_SETTING, "runs": whole_runs,
+                        "admits": [*whole_runs, *reached],
+                        "says": f"{named} runs whole: `{FULL_SUITE_LOCALLY}` is on."})
+        elif reached:
+            out.update({"basis": LOCAL_AFFECTED, "runs": reached, "admits": reached,
+                        "says": f"{named} runs the tests this change affects."
+                        + (f" `{FULL_SUITE_LOCALLY}` is on and the suite states no whole "
+                           "command to run." if whole else "")})
+        elif whole_runs:
+            out.update({"basis": LOCAL_WHOLE_UNSTATED, "runs": whole_runs, "admits": whole_runs,
+                        "says": f"{named} runs whole: no affected-tests command is stated "
+                        f"(`test_tiers.tiers[{index}].{AFFECTED_KEY}.command`)."})
+        else:
+            key = f"test_tiers.tiers[{index}].{AFFECTED_KEY}.command"
+            out.update({"basis": LOCAL_NO_WAY, "key": key,
+                        "says": f"{named} has no way to run locally: {unread}. State `{key}`. "
+                        "It is not passed."})
+        return out
+
+    def _whole_suite(self, entry: Block) -> tuple[list[Value], str]:
+        data = self.answering.data
+        workflow, command = entry.get("workflow"), entry.get("command")
+        if isinstance(workflow, str):
+            roots = command_roots(data)
+            found: list[Value] = [
+                {
+                    "command": record["command"],
+                    COMMAND_ROOT_REF: record[COMMAND_ROOT_REF],
+                    "runs": record["runs"],
+                    "runs_normalised": record["runs_normalised"],
+                    "parts_run": record["parts_run"],
+                    "runs_in": record["runs_in"],
+                    "invoke": as_block(roots.get(as_text(record[COMMAND_ROOT_REF]))).get("invoke")
+                    if record[COMMAND_ROOT_REF] else None,
+                }
+                for record in mirrored_runs(data) if record["workflow"] == workflow
+            ]
+            return found, f"it states no `affected`, and its workflow {workflow!r} mirrors no command"
+        if isinstance(command, str):
+            wanted = _normalised_command(command)
+            stated = [
+                local for local in as_blocks(_get(data, "checks_local"))
+                if _normalised_command(as_text(local.get("command"))) == wanted
+            ]
+            if len(stated) > 1:
+                return [], (f"it states no `affected`, and {len(stated)} `checks_local` entries "
+                            f"state its command {command!r}, so which root it runs in is not "
+                            "established")
+            if stated:
+                resolved = command_in(command_roots(data), stated[0].get(COMMAND_ROOT_REF),
+                                      command, COMMAND_ROOT_REF)
+                return [{
+                    "command": command,
+                    COMMAND_ROOT_REF: resolved[COMMAND_ROOT_REF],
+                    "runs": resolved["command"],
+                    "runs_normalised": _normalised_command(as_text(resolved["command"])),
+                    "parts_run": [],
+                    "runs_in": resolved["path"],
+                    "invoke": resolved["invoke"],
+                }], ""
+        return [], "it states no `affected`, no `workflow` and no `command`"
 
     def command_roots(self) -> dict[str, Block]:
         """§ 1's command roots for this code root, or `{}` where it declares none.
@@ -6267,7 +6391,21 @@ TIER_ENTRY_KEYS = {
     "command",
     "establish",
     "named",
+    "affected",
 }
+
+AFFECTED_KEY = "affected"
+TIER_AFFECTED_KEYS = ("command", "command_root")
+
+LOCAL_TIERS = ("unit", "integration")
+
+FULL_SUITE_LOCALLY = "test_tiers.full_suite_locally"
+
+LOCAL_AFFECTED = "affected"
+LOCAL_WHOLE_UNSTATED = "whole: none stated"
+LOCAL_WHOLE_SETTING = "whole: setting"
+LOCAL_NO_WAY = "no way"
+LOCAL_NOT_COVERED = "not covered"
 
 # The keys of a suite's `named` (§ 55): the files its cases live in, and the
 # command that runs exactly the node ids it is handed. Both are required where
@@ -6444,6 +6582,74 @@ def _validate_named(entry: Block, where: str, tier: str) -> None:
             )
 
 
+def _validate_affected(data: Block, entry: Block, where: str, tier: str) -> None:
+    if AFFECTED_KEY not in entry:
+        return
+    at = f"{where}.{AFFECTED_KEY}"
+    affected = entry[AFFECTED_KEY]
+    if tier not in LOCAL_TIERS:
+        raise ConfigError(
+            at,
+            f"is written on a suite of the `{tier}` tier (§ 31). A session runs "
+            f"only a {' or an '.join(f'`{name}`' for name in LOCAL_TIERS)} suite on "
+            "its own machine: this tier needs a deployed system, so no local run "
+            "answers it.",
+        )
+    if not isinstance(affected, dict):
+        raise ConfigError(
+            at,
+            f"is {affected!r}; § 31 states it as a mapping of `command`, which runs "
+            "the tests a change reaches, and `command_root`, optional.",
+        )
+    unknown = sorted(set(affected) - set(TIER_AFFECTED_KEYS))
+    if unknown:
+        raise ConfigError(
+            at,
+            f"carries {unknown}, which § 31 does not state; its keys are "
+            f"{', '.join(TIER_AFFECTED_KEYS)}. A key nothing reads states a rule "
+            "nothing performs.",
+        )
+    command = affected.get("command")
+    if not isinstance(command, str) or not command.strip():
+        raise ConfigError(
+            f"{at}.command",
+            f"is {command!r}, which states nothing (§ 31): it is the command that "
+            "runs the tests the change reaches, read from the files it is told.",
+        )
+    runs = defined_runs(data)
+    workflow = entry.get("workflow")
+    if workflow is not None and workflow not in {run["workflow"] for run in runs}:
+        return
+    resolved = command_in(command_roots(data), affected.get(COMMAND_ROOT_REF), command,
+                          f"{at}.{COMMAND_ROOT_REF}")
+    import spend  # noqa: PLC0415 -- read only where an affected command is stated
+
+    def ran(texts: list[str]) -> list[list[str]]:
+        return [spend.outermost(segment) for text in texts for segment in spend.segments(text)]
+
+    stated = ran(spend.marked_calls(command))
+
+    def holds(form: str) -> bool:
+        wanted = ran(spend.marked_calls(form)[:1])
+        return bool(wanted) and any(
+            stated[start:start + len(wanted)] == wanted
+            for start in range(len(stated) - len(wanted) + 1))
+
+    for record in mirrored_runs(data):
+        if record[COMMAND_ROOT_REF] != resolved[COMMAND_ROOT_REF]:
+            continue
+        if any(holds(as_text(form)) for form in (record["normalised"], *as_list(record["parts"]))):
+            raise ConfigError(
+                f"{at}.command",
+                f"is {command!r}, which {record['mirrored_by']} already mirrors "
+                "whole (§ 2). An affected-tests command runs a part of a suite chosen "
+                "by the change, and the guard on a mirrored command admits it (§ 18), "
+                "so a whole command here would be admitted with "
+                f"`{FULL_SUITE_LOCALLY}` off. State the narrower command, or that "
+                "setting.",
+            )
+
+
 def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None:
     """§ 31's entries, which no marker on the surface can reach.
 
@@ -6495,8 +6701,21 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
             "with its own reason.",
         )
 
+    whole_locally = _get(data, FULL_SUITE_LOCALLY)
+    if whole_locally is not None and not isinstance(whole_locally, bool):
+        raise ConfigError(
+            FULL_SUITE_LOCALLY,
+            f"is {whole_locally!r}; § 31 states it as true or false.",
+        )
     carrier = _get(data, "test_tiers.carrier")
     if carrier == "none":
+        if whole_locally:
+            raise ConfigError(
+                FULL_SUITE_LOCALLY,
+                "is `true` beside `test_tiers.carrier: none` (§ 31). A project "
+                "stating no suite has none to run whole, so the setting states a run "
+                "nothing performs.",
+            )
         # ⛔ The stated absence that also states a list, refused with the key
         # named -- § 16's arm one facet over, and the same reason: the shape
         # rules below are gated on the carrier, so without this a list of
@@ -6674,6 +6893,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                         "it.",
                     )
             _validate_named(entry, where, tier)
+            _validate_affected(data, entry, where, tier)
             # ⛔ And the answerer it defers to is held to existing. Without this
             # the derivation's second column is a sentence rather than a rail: a
             # project classifying a suite as person-judged while its `done:` list
@@ -6781,6 +7001,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
 
         _validate_establish(data, entry, where, tier, needs)
         _validate_named(entry, where, tier)
+        _validate_affected(data, entry, where, tier)
 
         workflow = _tier_text(
             entry,
@@ -25934,6 +26155,87 @@ def self_test() -> int:
         f"reported {read_establish['report']!r}",
     )
 
+    for label, mutation in (
+        ("a unit suite stating an affected-tests command loads",
+         _a_unit_suite(affected={"command": "a-planted-runner --affected"})),
+        ("an integration suite stating one loads",
+         _a_test_tiers_block(affected={"command": "a-planted-runner --affected"})),
+        ("an affected-tests command extending the mirrored one with a flag loads",
+         _with_a_mirrored_suite(
+             _a_unit_suite(affected={"command": "a-planted-runner whole --affected"}))),
+        ("an affected-tests command adding a substitution to one the host mirrors",
+         _with_a_mirrored_suite(_a_unit_suite(affected={
+             "command": 'a-planted-runner whole $(cat "$MJOLNIR_CHANGED_FILES")'}))),
+        ("the whole-suite setting written as true loads",
+         _with_full_suite(_a_unit_suite(), True)),
+    ):
+        refusal = _refused(mutation(_a_valid_example()))
+        check(label, refusal is None, f"refused on {refusal!r}")
+
+    def local_of(mutation: Mutation) -> Block:
+        return _resolve(mutation(_a_valid_example()), EXAMPLES, facts, False).local_tests()
+
+    def commands_of(suite: Block, key: str) -> list[str]:
+        return [as_text(one["runs"]) for one in as_blocks(suite[key])]
+
+    reaching: dict[str, Value] = {"command": "a-planted-runner --affected"}
+    whole_cmd, reach_cmd = "a-planted-runner whole", "a-planted-runner --affected"
+    planted_name = "A planted suite"
+    for label, mutation, basis, runs, admits in (
+        ("an affected command, the setting unstated: that command and nothing else",
+         _with_a_mirrored_suite(_a_unit_suite(workflow=planted_name, affected=reaching)),
+         LOCAL_AFFECTED, [reach_cmd], [reach_cmd]),
+        ("an affected command, the setting on: the whole suite runs, and both are admitted",
+         _with_a_mirrored_suite(_with_full_suite(
+             _a_unit_suite(workflow=planted_name, affected=reaching), True)),
+         LOCAL_WHOLE_SETTING, [whole_cmd], [whole_cmd, reach_cmd]),
+        ("no affected command: the whole suite, off its workflow",
+         _with_a_mirrored_suite(_a_unit_suite(workflow=planted_name)),
+         LOCAL_WHOLE_UNSTATED, [whole_cmd], [whole_cmd]),
+        ("neither: no way to run, and nothing admitted",
+         _with_a_mirrored_suite(_a_unit_suite()), LOCAL_NO_WAY, [], []),
+        ("an integration suite stating no affected command is not covered",
+         _with_a_mirrored_suite(_a_test_tiers_block(workflow=planted_name)),
+         LOCAL_NOT_COVERED, [], []),
+        ("and the setting does not cover it either",
+         _with_a_mirrored_suite(_with_full_suite(
+             _a_test_tiers_block(workflow=planted_name), True)),
+         LOCAL_NOT_COVERED, [], []),
+    ):
+        local_reading = local_of(mutation)
+        suite = as_blocks(local_reading["suites"])[0]
+        check(f"what a session runs locally: {label}",
+              (suite["basis"], commands_of(suite, "runs"), commands_of(suite, "admits"))
+              == (basis, runs, admits), f"read {suite!r}")
+        if basis == LOCAL_WHOLE_UNSTATED:
+            check("and the reply is told that no affected-tests command is stated",
+                  "no affected-tests command is stated" in as_text(suite["says"])
+                  and local_reading["full_suite_locally"] is False, repr(suite["says"]))
+        if basis == LOCAL_NO_WAY:
+            check("and it names the key that would give the suite a way, and is not passed",
+                  suite["key"] == "test_tiers.tiers[0].affected.command"
+                  and "not passed" in as_text(suite["says"]), repr(suite))
+    two_rooted = _a_single_form_with_command_roots()
+    second_root = next(iter(_must_block(two_rooted[COMMAND_ROOTS])))
+    two_rooted["checks_local"] = [
+        {"command": "a-root-command", "proves": "what one run of it establishes"},
+        {"command": "a-root-command", "proves": "what one run of it establishes",
+         COMMAND_ROOT_REF: second_root},
+    ]
+    in_two = as_blocks(_resolve(
+        _a_unit_suite(command="a-root-command")(two_rooted), EXAMPLES, facts, False,
+    ).local_tests()["suites"])[0]
+    check("a command two package roots state names neither, so its suite has no way to run",
+          in_two["basis"] == LOCAL_NO_WAY and in_two["admits"] == []
+          and "not established" in as_text(in_two["says"]), repr(in_two))
+    absent_locally = local_of(_an_absent_test_tiers_block())
+    check("a project stating no tier has no local reading of one, said as an absence",
+          absent_locally["carried"] is False and absent_locally["suites"] == []
+          and "carrier: none" in as_text(absent_locally["says"]), repr(absent_locally))
+    no_unit = local_of(_a_test_tiers_block())
+    check("a list stating no unit suite says so",
+          "No `unit` suite is stated" in as_text(no_unit["says"]), repr(no_unit["says"]))
+
     # ⛔ The complement, which is the arm that makes the absence a statement
     # rather than silence: a key stated beside `carrier: none` is a judgement
     # somebody configured and nothing performs.
@@ -29850,6 +30152,52 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _an_opt_in_smoke_tier),
         ("a release's runs beside the stated absence",
          "test_tiers.at_release", _at_release_beside_the_absence),
+        ("an affected-tests command that is no mapping",
+         "test_tiers.tiers[0].affected", _a_unit_suite(affected="a-runner")),
+        ("an affected block with no command",
+         "test_tiers.tiers[0].affected.command", _a_unit_suite(affected={})),
+        ("an affected-tests command written blank",
+         "test_tiers.tiers[0].affected.command", _a_unit_suite(affected={"command": "  "})),
+        ("an affected block carrying a key § 31 does not state",
+         "test_tiers.tiers[0].affected",
+         _a_unit_suite(affected={"command": "a-runner --affected", "base": "main"})),
+        ("an affected-tests command in a command root nothing declares",
+         "test_tiers.tiers[0].affected.command_root",
+         _a_unit_suite(affected={"command": "a-runner --affected",
+                                 "command_root": "a-root-nothing-declares"})),
+        ("an affected-tests command on the tier that needs a deploy",
+         "test_tiers.tiers[0].affected",
+         _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+                             affected={"command": "a-runner --affected"})),
+        ("an affected-tests command on the person-judged tier",
+         "test_tiers.tiers[0].affected",
+         _a_test_tiers_block(tier="acceptance", needs=["deploy"], stood_up_by=_DROP,
+                             started=_DROP, affected={"command": "a-runner --affected"})),
+        ("an affected-tests command the host mirrors whole",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(affected={"command": "a-planted-runner  whole"}))),
+        ("an affected-tests command the host mirrors whole, its output redirected",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "A=1 a-planted-runner whole 2>&1"}))),
+        ("an affected-tests command joined to one the host mirrors whole",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "a-planted-runner whole && a-planted-runner --affected"}))),
+        ("an affected-tests command running one the host mirrors in a substitution",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(
+             affected={"command": "echo $(a-planted-runner whole)"}))),
+        ("an affected-tests command that is a part of one the host mirrors",
+         "test_tiers.tiers[0].affected.command",
+         _with_a_mirrored_suite(_a_unit_suite(affected={"command": "a-planted-runner part"}),
+                                parts=["a-planted-runner part"])),
+        ("the whole-suite setting written as a word",
+         "test_tiers.full_suite_locally",
+         _with_full_suite(_a_unit_suite(), "yes")),
+        ("the whole-suite setting on beside the stated absence",
+         "test_tiers.full_suite_locally",
+         _an_absent_test_tiers_block(full_suite_locally=True)),
         # § 55's `named`, each arm a statement nothing could perform.
         ("a way of running named tests that is no mapping",
          "test_tiers.tiers[0].named",
@@ -30279,6 +30627,37 @@ def _an_at_release(
         return data
 
     return mutate
+
+
+def _a_unit_suite(**overrides: Value | _Dropped | _Same | Iterable[Value | _Same]) -> Mutation:
+    stated: dict[str, Value | _Dropped | _Same | Iterable[Value | _Same]] = {
+        "tier": "unit", "needs": [], "stood_up_by": _DROP}
+    stated.update(overrides)
+    return _a_test_tiers_block(**stated)
+
+
+def _with_a_mirrored_suite(mutate: Mutation, parts: list[Value] | None = None) -> Mutation:
+    def composed(data: Block) -> Block:
+        checks = _get(data, "host.checks")
+        if not isinstance(checks, list):
+            raise TypeError("host.checks holds no list to plant an entry in")
+        entry: Block = {"workflow": "A planted suite", "mirrors": "a-planted-runner whole",
+                        "triggers": "pull_request -> *"}
+        if parts is not None:
+            entry["parts"] = parts
+        checks.append(entry)
+        return mutate(data)
+
+    return composed
+
+
+def _with_full_suite(mutate: Mutation, value: Value) -> Mutation:
+    def composed(data: Block) -> Block:
+        data = mutate(data)
+        _block_under(data, "test_tiers")["full_suite_locally"] = value
+        return data
+
+    return composed
 
 
 def _an_opt_in_smoke_tier(data: Block) -> Block:
