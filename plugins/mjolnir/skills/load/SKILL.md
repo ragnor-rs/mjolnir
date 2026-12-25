@@ -228,8 +228,12 @@ compaction boundary comes back.
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brief \
   [--grouping-value "<the value the person is working in>" [--grouping <name>]] \
-  [--open-question "<a question the last save left open>"]… [--all-values]
+  [--open-question "<a question the last save left open>"]… [--all-values] \
+  --session <this session's own identifier, the one step 10's record takes>
 ```
+
+The carrier keeps its whole answer in the session's record and prints what the reply is made of
+([`§ 24`](../../config/schema/27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept)).
 
 | argument | when it is passed |
 |---|---|
@@ -241,11 +245,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" --skills-root <skills-root> brie
 |---|---|
 | `lines` | the three blocks of the reply, said as they stand — in flight, the iteration's progress, the next work. They are written for a reader outside the procedure, so none is reworded into this file's vocabulary, shortened or added to |
 | `in_flight` | every item with a published claim, a work tree or an open change, per code root, each with its holder in the carrier's own word. ⛔ This role improvises no git or host call to find them. An entry whose holder reads `unread` is said as unread, never as free; one reading `starting` is asked again once, one reading `possibly_abandoned` is put to the person in step 10, one reading `ended` is a claim whose session ended or handed it over, and which the next session to go back to its tree takes over, saying so, while this role's readings of that tree take nothing, and one reading `persons` is the person's own by-hand claim and is said, never asked |
-| `iteration` | every value counted, the shown one marked `shown`, each with closed, last-status and open counts, landed items, open items nothing places, and where each open item stands |
-| `next` | where no plan is recorded, the first item the ordering offers that is free to start, with the candidates passed over. ⛔ Named and never entered: taking it is the starting role's |
 | `holds_an_item` | whether this session's own directory is an item's work tree, which decides whether the reply opens with the position statement — step 10 |
-| `record` | what the opening read and does not say: what was checked, every reason a reading went unread, each open value not shown, how the shown one was chosen, each candidate passed over. ⛔ Written to the record whole, under the first reading, and to the reply only by step 10's test |
-| `unread` | `record`'s unread entries alone, each with its reason in the answerer's words |
+| `detail` | the path of the file holding what the opening read and does not say: every value counted and where each open item stands, how the shown one was chosen, what was checked, the item offered next and the candidates passed over. ⛔ Named by its path under the record's first reading and copied nowhere; opened where the person asks, or where a line of the reply needs a fact it holds. ⛔ The item offered next is named and never entered: taking it is the starting role's |
+| `unread` | every reading that went unread, each with its reason in the answerer's words |
+
+⛔ An answer carrying `record` and no `detail` was not kept, and its `unread` says why: it is the
+whole answer, and its `record` entries are written under the record's first reading.
 
 Pass `--here <the directory the session stands in>` where run from another one. The call reaches
 the host and tracker, writes and publishes nothing; its claim reading fetches each claim's commit
@@ -314,7 +319,7 @@ A go is asked for in the pass and a wait waited out, by
 The register is [`§ 8`](../../config/schema/11-s8-language-register-audience--per-artifact.md#the-reply-to-the-person-running-a-role)'s.
 
 **The record first.** Write every reading taken to a file, in the form the carrier
-prints, with every entry of step 5's `record` under the first reading, and hand it over:
+prints, with step 5's `detail` path under the first reading, and hand it over:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --form
@@ -324,12 +329,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/load.py" record --root <code-root> \
 
 One section per reading, each opening with its verdict: taken, unavailable with the absence named,
 or unanswered. A refusal names the section that is missing, empty or opening with no verdict, and
-it is written and handed over again. `--session` is what keeps this record apart from another
-session's on the same branch: the bare name of the transcript this session is writing, which
-step 5 excludes, or any identifier the harness gives the session. The path the record was written
-to comes back from the command. ⛔ It is not in the reply: it is said where the person asks.
+it is written and handed over again. Where the project carries several code roots, `<code-root>`
+in this command is the skills root, where step 5's `detail` stands. `--session` is what keeps this
+record apart from another session's on the same branch: the bare name of the transcript this
+session is writing, which step 5 excludes, or any identifier the harness gives the session. The
+path the record was written to comes back from the command. ⛔ It is not in the reply: it is said
+where the person asks.
 
-The record is where the detail of steps 3 to 9 goes whole: the position and that
+Each section says what was found in a line or two, and ⛔ never retypes what a command printed or
+what `detail` holds: no role reads the record back, so it is kept for a person who asks.
+The record covers what steps 3 to 9 found: the position and that
 nothing was fetched, stashed or moved, the item's state, the claim's reading, the artifact and
 whether it held, the last instruction and the last reply and which the record ends on, every
 compaction and what it dropped, which transcript was excluded, the counts of what was not read,

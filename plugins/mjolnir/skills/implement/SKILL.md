@@ -309,7 +309,8 @@ which [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-d
 item's. How a given project's software is written is the project's to state and no part of this
 procedure: what it states, and what was looked up where it states nothing, is step 3's note. The
 work starts from the kept research, implementation plan and test plan, which `research.py read`
-names, workers or none, and never from a worker's transcript. A step the work shows is wrong is
+names, workers or none, and never from a worker's transcript. It follows the two plans, read whole
+in step 3, and opens the research at the part a step needs. A step the work shows is wrong is
 changed in the kept implementation plan, which is kept again, so the plan the reviewing role reads
 is the one the change follows. ⛔ The tests are the ones the test plan names. One it gets wrong is
 changed in the test plan, kept again the same way, and named in the reply, never dropped from the

@@ -1,0 +1,25 @@
+name: Artifacts table
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions:
+  contents: read
+
+jobs:
+  artifacts-table:
+    name: Artifacts table
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Plant each missing script and row, then hold the table to the tree
+        run: python3 tools/check_artifacts.py --self-test

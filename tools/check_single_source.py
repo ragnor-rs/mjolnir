@@ -99,6 +99,7 @@ ROLE_RULES = [
     ("docs/test-first-for-a-model-writer.md", RECORDS),
     ("CHANGELOG.md", RECORDS),
     (READER, EXPLAINS),
+    ("docs/artifacts.md", EXPLAINS),
     ("docs/build-surface.md", EXPLAINS),
     ("docs/configuration-surface.md", EXPLAINS),
     ("docs/single-source-of-truth.md", EXPLAINS),
