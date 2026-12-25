@@ -248,8 +248,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/approach.py" decide
   record bound to the plan it answered, and the read that alone lets this role write.
 
 ⛔ Read [`references/scenarios.md`](references/scenarios.md) when `research.py read` reports the
-scenarios `unrecorded`: the planned end-to-end scenarios are written and recorded there, before any
-other edit.
+scenarios `unrecorded` or `stale`: the planned end-to-end scenarios are written and recorded there,
+before any other edit.
 
 ⛔ Read [`references/correction.md`](references/correction.md) on a return, and wherever the person
 corrects the design in the session.

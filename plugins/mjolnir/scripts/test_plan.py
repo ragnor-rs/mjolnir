@@ -25,9 +25,7 @@ CITATION = "§ 47 → The test plan"
 FORMAT = 1
 # The directory `research.py` keeps an item's documents under, in § 11's record store.
 SUBDIR = "research"
-CONDITION = "condition.json"
 TESTS = "tests.json"
-SCENARIOS = "scenarios.json"
 
 ACCEPTANCE = "acceptance"
 OUTCOME = "outcome"
@@ -142,6 +140,7 @@ def _in_suite(path: str, suite: reader.Block) -> bool:
     roots, globs = reader.as_texts(suite.get("roots")), reader.as_texts(suite.get("globs"))
     if not roots and not globs:
         return True
+    path = os.path.normpath(path)
     return any(path.startswith(f"{root}/") for root in roots if root) \
         or any(fnmatch.fnmatch(path, glob) for glob in globs)
 
@@ -397,16 +396,18 @@ def other_changes(root: str, branch: str, plan: reader.Block, suite: reader.Bloc
     base = _base_of(top, branch)
     changed = _names(_git(top, "diff", "--name-only", "--no-renames", "-z", base, "HEAD"))
     changed |= _names(_git(top, "diff", "--name-only", "--no-renames", "-z", "HEAD"))
+    changed |= _names(_git(top, "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD"))
     changed |= _names(_git(top, "ls-files", "--others", "--exclude-standard", "-z"))
     return sorted(path for path in changed if not _exempt(path, plan, suite))
 
 
 def _digests(root: str, paths: Iterable[str]) -> dict[str, str]:
+    """Each path as it was given, with its digest: the ledger names a link by what it points at."""
     import ledger  # noqa: PLC0415 -- the one digest of a test file, and it imports this module
 
     try:
-        return {reader.as_text(entry.get("path")): reader.as_text(entry.get("digest"))
-                for entry in reader.as_blocks(ledger.file_digests(root, list(paths)))}
+        return {path: reader.as_text(entry.get("digest")) for path in paths
+                for entry in reader.as_blocks(ledger.file_digests(root, [path]))}
     except ledger.LedgerError as error:
         raise PlanError(str(error)) from error
     except ledger.Unreadable as error:
@@ -529,6 +530,9 @@ def _entry_reasons(planned: reader.Block, entry: reader.Block) -> list[str]:
         return [f"{name} is a person's reading whose reason does not name "
                 f"{', '.join(repr(part) for part in absent)}, as the test plan does"] \
             if absent else []
+    if "test" in entry and not tested:
+        return [f"{name} is read by a test, and the test plan says nothing can show it: change "
+                f"the plan first"]
     if entry.get("state") == "uncovered" and tested:
         return [f"{name} stands uncovered, and the test plan names what shows it: change the "
                 f"plan first"]
@@ -591,12 +595,13 @@ def tie_disagreements(plan: reader.Block, resolved: reader.Config, root: str,
                 unit_tests += 1
         paths = {os.path.normpath(_said(line.get("path")))
                  for line in reader.as_blocks(entry.get("scenarios"))}
-        if paths and end_to_end and not paths & scenario_files:
-            apart.append(f"{_named(entry)} is planned with a scenario in "
-                         f"{', '.join(sorted(paths))} and is tied to none there")
-        if not paths and scenario_files:
+        untied, unplanned = sorted(paths - scenario_files), sorted(scenario_files - paths)
+        if end_to_end and untied:
+            apart.append(f"{_named(entry)} is planned with a scenario in {', '.join(untied)} and "
+                         f"is tied to none there")
+        if unplanned:
             apart.append(f"{_named(entry)} is tied to an end-to-end scenario in "
-                         f"{', '.join(sorted(scenario_files))}, and the test plan names none")
+                         f"{', '.join(unplanned)}, and the test plan names none there")
         if "units" in entry and others and not unit_tests:
             apart.append(f"{_named(entry)} is planned with a unit test and is tied to none")
     return apart

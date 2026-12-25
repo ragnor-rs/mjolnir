@@ -2,8 +2,9 @@
 
 The rule, and what it rests on, is [§ 47 → The test
 plan](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)'s.
-It applies where `research.py read` reports the scenarios `unrecorded`. A plan naming no scenario
-reads `none`, and there is nothing to do here.
+It applies where `research.py read` reports the scenarios `unrecorded`, or `stale`: the branch was
+cut again or rewritten since they were recorded. A plan naming no scenario reads `none`, and there
+is nothing to do here.
 
 1. **After step 4's go where there is one, and before any other edit**, write every scenario the
    test plan names, each in the file the plan names, from what the plan says a user does and what

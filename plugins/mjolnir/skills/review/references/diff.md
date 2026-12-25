@@ -107,7 +107,7 @@ anything is said about it.
   read against its lines. Each of these is a finding: a planned test the change does not carry; a
   test that checks something other than its line says; where the project has an end-to-end suite, an
   added unit test for which the plan gives no reason its logic is critical; and scenarios the read
-  reports `unrecorded` or `changed`, naming the files. A line the plan was kept again to change is
+  reports `unrecorded`, `stale` or `changed`, naming the files. A line the plan was kept again to change is
   read as it stands now. A test plan never kept, on an item designed before it had one or one the
   person wrote by hand, is said in the reply and grounds no finding.
 - **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard

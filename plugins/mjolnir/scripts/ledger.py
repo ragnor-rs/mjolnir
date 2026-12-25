@@ -2504,6 +2504,11 @@ def self_test() -> int:
                    exited == 1 and len(disagrees) == 1 and "make lint" in disagrees[0],
                    repr(disagrees))
         os.remove(plan_file)
+        check_that("⛔ a test held for a criterion the plan says nothing can show disagrees",
+                   any("says nothing can show it" in one for one in test_plan.ledger_disagreements(
+                       {"criteria": [{"id": "c1", "text": "x", "reason": "nothing can"}]},
+                       {"criteria": [{"id": "c1", "text": "x", "form": "test", "state": PASSING,
+                                      "test": {}}]})))
         check_that("with no test plan kept, a form is compared with nothing",
                    classed("c1", "check", "--command", "make lint", "--source", "ci.yml") == 0)
 

@@ -12,16 +12,18 @@ how it ends are that section's; what is here is who runs which command.
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" reject --item <the item> --file <the rejection> --root <work-root>
    ```
 
-2. **Whoever runs the design steps** — a fresh planner, its brief carrying the rejection and the
-   effort the last round ran at, or this session where that dispatch cannot be made — runs step 2
-   of [`design-steps.md`](design-steps.md) as a deeper round. It reads which workers run, keeps the
-   plan as `mode: deeper` with every one of them, and dispatches each with the arguments its raise
-   prints, a raise exiting 5 returned to the session to ask:
+2. **The session** reads which workers run, and the raised arguments of each, asking what a raise
+   exiting 5 asks. A planner cannot run the second command:
 
    ```bash
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/research.py" decide --point implement --deeper
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" dispatch --agent <the worker> --model "<this session's model>" --raise-effort <the last round's effort>
    ```
+
+   **Whoever runs the design steps** — a fresh planner, its brief carrying the rejection and those
+   arguments for each worker, or this session where that dispatch cannot be made — then runs step 2
+   of [`design-steps.md`](design-steps.md) as a deeper round. It keeps the plan as `mode: deeper`
+   with every one of the workers, and dispatches each with its arguments.
 
    The research is kept from what the workers return, as [`research-workers.md`](research-workers.md)
    states, and the new options, or the dead end, come back as the round's outcome.

@@ -12,7 +12,7 @@ planner with a brief asking for the test plan alone, and go on once `read` exits
 run again. Where `disagrees` names a criterion, the item's text moved since: keep the condition
 again and have the test plan written again the same way.
 
-`scenarios` reading `unrecorded` is acted on by [`scenarios.md`](scenarios.md), whichever arm above
+`scenarios` reading `unrecorded` or `stale` is acted on by [`scenarios.md`](scenarios.md), whichever arm above
 applied.
 
 A `read` naming the documents `stale` means the branch was cut again under them, and the stage runs

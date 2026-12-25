@@ -972,6 +972,8 @@ def self_test() -> int:
              {"c1": [unit], "c2": [unit]}, "planned with a scenario"),
             ("a criterion tied to an end-to-end scenario nobody planned",
              {"c1": [flow], "c2": [unit, whole]}, "the test plan names none"),
+            ("an end-to-end scenario nobody planned, beside the planned one",
+             {"c1": [flow, whole], "c2": [unit]}, "e2e/test_whole.py, and the test plan"),
             ("a criterion planned with a unit test and tied to none",
              {"c1": [flow], "c2": []}, "planned with a unit test"),
         ):
@@ -983,9 +985,12 @@ def self_test() -> int:
                                                {"c1": [flow], "c2": [unit]}) == [])
         cli = ["--skills-root", project]
         at = ["--item", item, "--root", root]
-        wrong = [*cli, "tie", *at, "--criterion", "c1", "--test", unit]
+        # Given a reason, so § 15's own rule has nothing to refuse and only the plan can.
+        wrong = [*cli, "tie", *at, "--criterion", "c1", "--test", unit, "--reason", "planted"]
+        based = [*at, "--base", "main"]
         check_that("with no test plan kept, a tie is compared with nothing",
-                   _quiet_main(wrong) == 0)
+                   [_quiet_main(wrong), _quiet_main([*cli, "check", *based]),
+                    _quiet_main([*cli, "run", *based])] == [0, 0, 0])
         plan_file = os.path.join(ledger.record_store(resolved, root), test_plan.SUBDIR,
                                  ledger.repository_key(root), item, test_plan.TESTS)
         os.makedirs(os.path.dirname(plan_file), exist_ok=True)
@@ -993,8 +998,8 @@ def self_test() -> int:
             json.dump(beside, handle)
         check_that("⛔ with one kept, `tie`, `check` and `run` each refuse the same tie",
                    _quiet_main(wrong) == 1
-                   and _quiet_main([*cli, "check", *at, "--base", "main"]) == 1
-                   and _quiet_main([*cli, "run", *at, "--base", "main"]) == 1)
+                   and _quiet_main([*cli, "check", *based]) == 1
+                   and _quiet_main([*cli, "run", *based]) == 1)
         check_that("and `tie` takes the scenario the plan names",
                    _quiet_main([*cli, "tie", *at, "--criterion", "c1", "--test", flow]) == 0
                    and _quiet_main([*cli, "check", *at, "--base", "main"]) == 0)

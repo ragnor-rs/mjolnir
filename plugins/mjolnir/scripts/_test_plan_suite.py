@@ -133,6 +133,9 @@ def _the_form(check_that: Check, condition: reader.Block, suite: reader.Block,
         ("a scenario outside the suite",
          _plan(_first(scenarios=[_scenario("tests/test_new.py")]),
                _second(reason="nothing can")), suite, ("c1", "outside the project's")),
+        ("a scenario whose path only starts inside the suite",
+         _plan(_first(scenarios=[_scenario("e2e/../app/core.py")]),
+               _second(reason="nothing can")), suite, ("c1", "outside the project's")),
         ("a scenario leaving the tree",
          _plan(_first(scenarios=[_scenario("../e2e/test_new.py")]),
                _second(reason="nothing can")), suite, ("c1", "leaves the tree")),
@@ -189,7 +192,10 @@ def _the_condition(check_that: Check, scratch: str, root: str) -> None:
     counted: reader.Block = {"use": "contract", "counted": [{"claim": "c1 cannot be read"}],
                              "stale": []}
     moved: reader.Block = {"use": "contract", "counted": [], "stale": [{"id": "f1", **ran}]}
-    clean: reader.Block = {"use": "contract", "counted": [], "stale": []}
+    unrun: reader.Block = {"use": "contract", "counted": [], "stale": [],
+                           "unreproduced": [{"id": "f1", "why": "probe not run"}]}
+    clean: reader.Block = {"use": "contract", "counted": [], "stale": [],
+                           "unreproduced": [{"id": "f1", "why": "no probe"}]}
     other: reader.Block = {**clean, "use": "diff"}
     given: list[reader.Block] = []
 
@@ -204,6 +210,7 @@ def _the_condition(check_that: Check, scratch: str, root: str) -> None:
     with mock.patch.object(critic, "load", loaded), mock.patch.object(critic, "tally", tallied):
         for name, findings, fragment in (("findings of another use", other, "`contract` use"),
                                          ("a counted finding", counted, "c1 cannot be read"),
+                                         ("a probe never run", unrun, "never run"),
                                          ("a probe run at another state of the tree", moved,
                                           "another state")):
             given.append(findings)
@@ -276,8 +283,8 @@ def _the_order(check_that: Check, scratch: str, root: str, none: reader.Block) -
                    research.refusal(command, root, agent=research.PLANNER) is not None)
     command = (f"python3 {os.path.join(research.HERE, 'research.py')} write --item {ITEM} "
                "--kind tests --file /x/tests.json")
-    check_that("and it may keep the test plan", research.refusal(command, root, agent=research.PLANNER) is None,
-               str(research.refusal(command, root, agent=research.PLANNER)))
+    refused = research.refusal(command, root, agent=research.PLANNER)
+    check_that("and it may keep the test plan", refused is None, str(refused))
 
 
 def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Block) -> None:
@@ -323,6 +330,12 @@ def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Blo
     _put(root, "app/core.py", "VALUE = 2\n")
     ok, detail = _refused(record, "app/core.py")
     check_that("⛔ an uncommitted implementation change refuses the record, named", ok, detail)
+    was = _git(root, "show", "HEAD:app/core.py")
+    _git(root, "add", "app/core.py")
+    _put(root, "app/core.py", was if was.endswith("\n") else was + "\n")
+    ok, detail = _refused(record, "app/core.py")
+    check_that("⛔ one staged and taken back out of the work tree refuses it too", ok, detail)
+    _put(root, "app/core.py", "VALUE = 2\n")
     _git(root, "commit", "-qm", "the work", "--", "app/core.py")
     ok, detail = _refused(record, "app/core.py")
     check_that("⛔ a committed one refuses it too", ok, detail)
@@ -355,6 +368,13 @@ def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Blo
     check_that("a scenario edited since it was recorded reads `changed`, naming it",
                state() == {"state": "changed", "files": ["e2e/test_new.py"]}, repr(state()))
     _git(root, "checkout", "--", "e2e/test_new.py")
+    os.symlink("test_new.py", os.path.join(root, "e2e", "test_link.py"))
+    linked = _plan(_first(scenarios=[_scenario("e2e/test_link.py")]),
+                   support=[{"path": "testlib/browser", "what": "the page helpers"}])
+    check_that("a scenario that is a link is recorded under the name the plan gives it",
+               test_plan.scenario_state(root, linked, test_plan.record_of(
+                   root, ITEM, "main", linked, suite)).get("state") == "recorded")
+    os.remove(os.path.join(root, "e2e", "test_link.py"))
     held = reader.as_block(research._document(directory, "scenarios"))
     check_that("a record over a head the branch does not descend from reads `stale`",
                test_plan.scenario_state(root, plan, {**held, "head": "0" * 40}).get("state")

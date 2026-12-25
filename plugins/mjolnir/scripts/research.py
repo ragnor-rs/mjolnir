@@ -766,15 +766,6 @@ FORM: dict[str, object] = {
                       "`Practices: <the note>` citing the practice note, and a step that departs "
                       "from a practice in it saying why; the steps § 43's ask carries where the "
                       "project asks for one",
-    "tests": "one JSON object, the item's test plan, held to the condition `research.py "
-             "condition` kept: `format`: 1; `item`; `criteria`, one entry for each criterion "
-             "with its `id` and `text` and any of `scenarios` [{does, expects, path}], `units` "
-             "[{checks, critical}], `checks` [{command, source}], `readings` [{who, at}], "
-             "`reason` why nothing can show it, and `no_scenario` why no scenario covers it; "
-             "`no_suite`, the reason the project states for having no end-to-end suite, where "
-             "it has none, and then no scenario, `no_scenario` or `critical` is asked for; "
-             "`support` [{path, what}], optional, the suite's fixtures and helpers outside its "
-             "stated root",
 }
 
 PLAN_KEYS = {"format", "item", "mode", "scripts", "skills_root", "tree", "workers"}
@@ -1187,6 +1178,12 @@ def _hold_contract(root: str, contract: str | None) -> None:
         raise ResearchError(f"the contract critic showed criteria that cannot be read, which is "
                             f"the person's to settle: "
                             f"{'; '.join(reader.as_text(one.get('claim')) for one in counted)} "
+                            f"({CITATION}; schema.md § 45).")
+    unrun = [reader.as_text(one.get("id")) for one in reader.as_blocks(tallied.get("unreproduced"))
+             if one.get("why") == "probe not run"]
+    if unrun:
+        raise ResearchError(f"the contract critic's probes for {', '.join(unrun)} were never run, "
+                            f"so whether they count is unread: run `critic.py reproduce` first "
                             f"({CITATION}; schema.md § 45).")
     if stale:
         raise ResearchError(f"the contract critic's probes ran at another state of the tree, so "
@@ -1655,7 +1652,11 @@ def main(argv: list[str]) -> int:
         return self_test()
     chosen = _arg(args, "operation")
     if chosen == "form":
-        _print(FORM)
+        import test_plan  # noqa: PLC0415 -- the one statement of the test plan's form
+
+        _print({**FORM, "condition": "written by `research.py condition` and by nothing else: the "
+                                     "item's criteria, numbered c1, c2, ...",
+                "tests": test_plan.FORM})
         return 0
     if chosen == "agent":
         reasons = check_definitions()

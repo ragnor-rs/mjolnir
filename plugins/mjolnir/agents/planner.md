@@ -36,8 +36,8 @@ host, the project's practice record, and every edit.
   `Files:` the files it writes and `Check:` the check that shows it done, so an executor at another
   level follows it without reconstructing what you left out. `research.py write` refuses a step
   naming neither.
-- **The test plan's form.** Kept last, one entry for each criterion `research.py read` lists under
-  the kept condition, by `schema.md § 47`, *The test plan, and the scenarios written before the
+- **The test plan's form.** Kept last, one entry for each criterion in the file
+  `research.py read` names under `condition`, by `schema.md § 47`, *The test plan, and the scenarios written before the
   first edit*, in the form `research.py form` prints under `tests`. Write it from the criteria and
   never from code. A refusal names the criterion: fix its entry and keep the plan again. The
   condition and the record of the scenarios are the session's, and the hook refuses you both.
