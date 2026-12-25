@@ -306,6 +306,17 @@ def tree_for(tree_dir: str | Path, item: str | int, title: str) -> Path:
     return Path(tree_dir) / (f"{item}-{slug}" if slug else item)
 
 
+def tree_at(root: str | Path, tree: str | Path) -> str:
+    """`tree` as an absolute path: a relative one is read against `root`, as git reads it.
+
+    ⛔ `git -C <root> worktree add` resolves a relative path against the root it is given, while
+    everything else in a process resolves it against the directory the process stands in. So the
+    path is resolved here, once, and the cut, the holder record, the brief and every line printed
+    use the answer.
+    """
+    return str(tree) if Path(tree).is_absolute() else str((Path(root) / tree).resolve())
+
+
 def item_in_branch(branch: str) -> str | None:
     """The item a branch name carries, where this module can read it without guessing."""
     match = NUMERIC_ITEM.match(branch.rsplit("/", 1)[-1])
@@ -2397,6 +2408,7 @@ def take(
             "a claim needs the tree it is cut into: `--tree-dir` for § 10's derived path, or "
             "`--tree` where the path is stated."
         )
+    tree = tree_at(root, tree)
     # Where the caller named no item, one is recovered from the branch where that can be done
     # without guessing -- so a role that already holds a name still gets the guard.
     item = str(item) if item else item_in_branch(branch)
@@ -2608,12 +2620,16 @@ def take(
     existed = _local_branch(root, branch)
     cut = git(root, "worktree", "add", str(tree), "-b", branch, base, check=False)
     if cut.returncode != 0:
-        if published and _release_on_tree_failure:
-            git(root, "push", remote, "--delete", branch, check=False)
-        if not existed and _release_on_tree_failure and _local_branch(root, branch):
-            git(root, "branch", "-D", branch, check=False)
+        # ⛔ A cut can fail after the tree is made: git answers with a `post-checkout` hook's own
+        # exit status. That tree is this call's only where the branch is, so a branch that stood
+        # before the cut keeps whatever holds it.
+        left = _give_back_cut(
+            root, remote, branch, None if existed else _checked_out_at(root, branch),
+            published=published, made_branch=not existed,
+        ) if _release_on_tree_failure else []
         raise ClaimError(
             f"refused: the ref was claimed but no tree could be cut: {cut.stderr.strip()}"
+            + (f"\n{_not_whole(left)}" if left else "")
         )
     # ⛔ The base is recorded where the grouping composed it, because nothing reading the claim
     # later is handed the item: `status` and the sweep read the record and never derive it again.
@@ -2625,7 +2641,21 @@ def take(
         record_run(root, branch, grouping_run)
     # ⛔ Which session took the claim, recorded in the tree's own metadata so it lives and dies
     # with the tree: every check on the item reads it (§ 10 → The session holding a claim).
-    holding_line = _record_holder(tree, session)
+    try:
+        holding_line = _record_holder(tree, session)
+    except ClaimError as unrecorded:
+        # ⛔ Given back and never kept: the claim would read as held by nobody, and nothing adopts
+        # or hands over a claim that carries no record.
+        left = _give_back_cut(root, remote, branch, _checked_out_at(root, branch) or tree,
+                              published=published, made_branch=True)
+        raise ClaimError(
+            f"refused: the tree for `{branch}` was cut at {tree}, and this session could not be "
+            f"recorded as holding it: {unrecorded}.\n"
+            "A claim with no such record reads as held by nobody "
+            "(schema.md § 10 → The session holding a claim).\n"
+            + (_not_whole(left) if left else "What the start made is given back. Clear the cause "
+               "and take the item again.")
+        ) from unrecorded
 
     where = "published and cut" if published else "cut (local-only: the project has no remote)"
     said = f"claimed `{branch}`: {where} from `{cut_from}`, tree at {tree}."
@@ -2638,8 +2668,44 @@ def take(
     return "\n".join([f"{said} {note}" if note else said, holding_line, *split_lines])
 
 
+def _give_back_cut(
+    root: str | Path, remote: str, branch: str, tree: str | None, *,
+    published: bool, made_branch: bool,
+) -> list[str]:
+    """Give back what a failed start made: the ref, the tree and the branch. What still stands.
+
+    ⛔ Each half is attempted whatever became of the one before it, and read back rather than
+    assumed, so the refusal never says given back over something that is still there.
+    """
+    left: list[str] = []
+    if published:
+        dropped = git(root, "push", remote, "--delete", branch, check=False)
+        if dropped.returncode != 0:
+            left.append(f"the ref `{branch}` on {remote} ({dropped.stderr.strip()})")
+    if tree is not None:
+        removed = git(root, "worktree", "remove", "--force", tree, check=False)
+        git(root, "worktree", "prune", check=False)
+        if Path(tree).exists():
+            left.append(f"the tree {tree} ({removed.stderr.strip()})")
+    if made_branch and _local_branch(root, branch):
+        deleted = git(root, "branch", "-D", branch, check=False)
+        if _local_branch(root, branch):
+            left.append(f"the local branch `{branch}` ({deleted.stderr.strip()})")
+    return left
+
+
+def _not_whole(left: list[str]) -> str:
+    """The line a refusal ends on where something the start made could not be given back."""
+    return (f"It was not given back whole. Still there: {'; '.join(left)}. Clear what is left "
+            "with `claim.py release` before the item is taken again.")
+
+
 def _record_holder(tree: str | Path, session: str | None) -> str:
-    """Record the taking session as the tree's holder, and the `holder:` line saying so."""
+    """Record the taking session as the tree's holder, and the `holder:` line saying so.
+
+    Raises `ClaimError`, carrying the reason found, where a session with an identity could not be
+    recorded.
+    """
     import holder  # noqa: PLC0415 -- the one writer of the holder record
 
     asker = holder.identity() if session is None else session
@@ -2647,9 +2713,17 @@ def _record_holder(tree: str | Path, session: str | None) -> str:
         return (f"holder: none recorded: this session carries no readable identity "
                 f"({holder.SESSION_ENV} unset), so the claim is read as every claim was before a "
                 f"holder was recorded ({holder.CITATION}).")
-    if holder.record(tree, asker) is None:
-        return (f"holder: none recorded: {tree} is not a linked tree, so it has no metadata "
-                f"directory of its own to hold one ({holder.CITATION}).")
+    try:
+        written = holder.record(tree, asker)
+    except OSError as failed:
+        raise ClaimError(
+            f"its record could not be written ({type(failed).__name__}: {failed})"
+        ) from failed
+    if written is None:
+        raise ClaimError(
+            f"{tree} is there, and git's metadata directory for it could not be read"
+            if Path(tree).exists() else f"nothing is at {tree}"
+        )
     return (f"holder: this session ({holder.short(asker)}) is recorded as holding the claim; only "
             f"it enters the tree and writes the item's stores ({holder.CITATION}).")
 
@@ -2867,6 +2941,26 @@ def _configured_commands(configuration: config.Config) -> list[str]:
     return found
 
 
+def _no_upstream(root: str | Path, tree: str, branch: str) -> str:
+    """What the brief says where git named no upstream: that none is set, or that it went unread.
+
+    ⛔ Git fails the same way over a branch tracking nothing, a tree that is not there and an
+    upstream it cannot resolve. Only exit 1 of `git config --get`, in a tree known to hold the
+    branch, says that nothing is configured.
+    """
+    settle = "Settle it before any push."
+    if not tree_holds(root, tree, branch):
+        return (f"unread: `{tree}` could not be read as a tree of this repository with "
+                f"`{branch}` checked out. {settle}")
+    stated = git(tree, "config", "--get", f"branch.{branch}.merge", check=False)
+    if stated.returncode == 1:
+        return "none, which is wanted: the first push names the remote branch below."
+    if stated.returncode == 0:
+        return (f"unread: `{stated.stdout.strip()}` is configured, and git could not resolve it. "
+                f"{settle}")
+    return f"unread: git could not read the configuration: {stated.stderr.strip()}. {settle}"
+
+
 def brief(
     repo_root: str | Path, item: str, branch: str, tree: str, *,
     remote: str = "origin", skills_root: str | Path = ".",
@@ -2878,12 +2972,13 @@ def brief(
     """
     import config  # noqa: PLC0415 -- only the brief needs the configuration
 
+    tree = tree_at(repo_root, tree)
     base, _recorded = base_branch(repo_root, remote, branch)
     upstream = git(tree, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}",
                    check=False)
     tracked = upstream.stdout.strip() if upstream.returncode == 0 else ""
     if not tracked:
-        upstream_line = "none, which is wanted: the first push names the remote branch below."
+        upstream_line = _no_upstream(repo_root, tree, branch)
     elif tracked.split("/", 1)[-1] == branch:
         upstream_line = f"`{tracked}`, this claim's own branch."
     else:
@@ -5356,7 +5451,8 @@ def _hold_in_flight(suite: Suite) -> None:
             _fake_tracker({"assign": assigns, "read_item": _free_item}))
     setattr(this_module, "_sleep", at_once)
     try:
-        for hold in (_hold_second_item, _hold_handed_over, _hold_ended_items, _hold_grouping_run,
+        for hold in (_hold_second_item, _hold_relative_tree, _hold_unrecorded_holder,
+                     _hold_failed_cut, _hold_handed_over, _hold_ended_items, _hold_grouping_run,
                      _hold_unread_flight):
             with tempfile.TemporaryDirectory() as tmp:
                 hold(suite, tmp)
@@ -5507,6 +5603,163 @@ def _hold_second_item(suite: Suite, tmp: str) -> None:
     code, said = world.take(b, "7")
     suite.ok("while the held item is still refused to it, as the session's holding it",
              code == 1 and "this session already holds item 8" in said, said)
+
+
+@contextlib.contextmanager
+def _standing_outside(tmp: str) -> Iterator[None]:
+    """The process standing in a directory that is outside every clone of the suite's world."""
+    outside = Path(tmp) / "outside"
+    outside.mkdir(exist_ok=True)
+    before = os.getcwd()
+    os.chdir(outside)
+    try:
+        yield
+    finally:
+        os.chdir(before)
+
+
+def _hold_relative_tree(suite: Suite, tmp: str) -> None:
+    """Issue 937: a relative tree is the code root's at the cut, in the record and in the line."""
+    import holder  # noqa: PLC0415 -- the suite's
+
+    this_module = sys.modules[__name__]
+    world = _Starts(tmp)
+    world.trees = (Path(world.one) / "trees").resolve()
+    a, b, c, d = (f"session-{name}-937" for name in "abcd")
+
+    def derived(session: str, item: str) -> tuple[int, str]:
+        return world.run(session, "take", "--repo-root", world.one, "--branch-prefix", "feature",
+                         "--item", item, "--title", "x", "--tree-dir", "trees")
+
+    def held_by(item: str) -> object:
+        at = holder.record_path(world.tree(item))
+        return (holder.read_record(at) or {}).get("session") if at else None
+
+    # ⛔ The plant: with the path left as it was handed over, the holder is looked for against the
+    # process's directory. The claim is refused, so nothing passes for held.
+    resolver = tree_at
+
+    def as_handed(_root: str | Path, tree: str | Path) -> str:
+        return str(tree)
+
+    setattr(this_module, "tree_at", as_handed)
+    try:
+        with _standing_outside(tmp):
+            code, said = derived(a, "7")
+    finally:
+        setattr(this_module, "tree_at", resolver)
+    suite.ok("with the resolver planted away the holder is not found (so the resolver is what "
+             "records it)", code == 1 and "nothing is at trees/7-x" in said, said)
+    suite.ok("⛔ and that reads as no claim, with the reason found and nothing left behind",
+             "claimed `" not in said and "not a linked tree" not in said
+             and world.left("7") == [], f"{world.left('7')} {said}")
+
+    with _standing_outside(tmp):
+        code, said = derived(a, "7")
+        suite.ok("⛔ from outside the code root a relative --tree-dir is cut under the root, and "
+                 "the line names it whole",
+                 code == 0 and len(world.left("7")) == 3 and f"tree at {world.tree('7')}." in said,
+                 said)
+        suite.ok("⛔ and its holder is the session that took it", held_by("7") == a, said)
+        answer = holder.guard_answer({
+            "session_id": b, "cwd": str(Path.cwd()), "tool_name": "Edit",
+            "tool_input": {"file_path": str(world.tree("7") / "README.md")},
+        })
+        suite.ok("⛔ another session's edit in that tree is refused", _denies(answer), repr(answer))
+        try:
+            holder.require(world.one, "7", "the ledger", b)
+            refused = ""
+        except holder.HolderError as stopped:
+            refused = str(stopped)
+        suite.ok("⛔ and so is its write to the item's stores", holder.short(a) in refused, refused)
+        code, said = world.run(a, "in-flight")
+        suite.ok("⛔ the taking session reads as holding the item",
+                 code == 1 and "holds item 7" in said, said)
+        code, said = derived(a, "8")
+        suite.ok("⛔ and its second start is declined with nothing left",
+                 code == 1 and world.left("8") == [], said)
+        code, said = world.run(c, "take", "--repo-root", world.one, "--branch", "feature/9-x",
+                               "--tree", str(Path("trees") / "9-x"))
+        suite.ok("⛔ a relative --tree is recorded the same way",
+                 code == 0 and held_by("9") == c and f"tree at {world.tree('9')}." in said, said)
+        code, said = derived("", "11")
+        suite.ok("⛔ a session with no readable identity still takes the claim, and is told no "
+                 "holder is recorded",
+                 code == 0 and "none recorded" in said and holder.SESSION_ENV in said
+                 and f"tree at {world.tree('11')}." in said, said)
+
+    before = os.getcwd()
+    os.chdir(world.one)
+    try:
+        code, said = derived(d, "10")
+    finally:
+        os.chdir(before)
+    suite.ok("a claim taken from the code root is recorded, its line in the same form",
+             code == 0 and held_by("10") == d and f"tree at {world.tree('10')}." in said, said)
+
+
+def _denies(answer: Mapping[str, object]) -> bool:
+    """Whether a tool-call hook's answer refuses the call."""
+    return '"permissionDecision": "deny"' in json.dumps(answer)
+
+
+def _hold_unrecorded_holder(suite: Suite, tmp: str) -> None:
+    """A session with an identity whose holder record fails gets no claim, and is told why."""
+    import holder  # noqa: PLC0415 -- the suite's
+
+    world = _Starts(tmp)
+    a = "session-u-937"
+    recorder = holder.record
+
+    def unwritable(*_args: object, **_named: object) -> Path | None:
+        raise PermissionError("the record's directory is read-only")
+
+    def unreadable(*_args: object, **_named: object) -> Path | None:
+        return None
+
+    def with_record(answer: Callable[..., Path | None], item: str) -> tuple[int, str]:
+        setattr(holder, "record", answer)
+        try:
+            return world.take(a, item)
+        finally:
+            setattr(holder, "record", recorder)
+
+    code, said = with_record(unwritable, "7")
+    suite.ok("⛔ a holder that could not be written refuses the claim, naming the cause",
+             code == 1 and said.startswith("refused") and "could not be written" in said
+             and "read-only" in said and "claimed `" not in said, said)
+    suite.ok("⛔ with the ref, the tree and the branch given back, and nothing written on the item",
+             world.left("7") == [] and "is given back" in said
+             and ASSIGNEE_LINE not in said and STATUS_LINE not in said,
+             f"{world.left('7')} {said}")
+    code, said = with_record(unreadable, "7")
+    suite.ok("⛔ a tree that is there is not called missing, nor said to be no linked tree",
+             code == 1 and "metadata directory for it could not be read" in said
+             and "nothing is at" not in said and "not a linked tree" not in said, said)
+    code, said = world.take(a, "7")
+    suite.ok("⛔ and once the cause is gone the same session takes the same item",
+             code == 0 and len(world.left("7")) == 3, said)
+
+    a = "session-v-937"
+    git(world.origin, "config", "receive.denyDeletes", "true")
+    code, said = with_record(unwritable, "8")
+    suite.ok("⛔ a ref the host keeps is named as still there, never said to be given back",
+             code == 1 and "Still there: the ref `feature/8-x` on origin" in said
+             and "is given back" not in said and world.left("8") == ["ref"],
+             f"{world.left('8')} {said}")
+
+
+def _hold_failed_cut(suite: Suite, tmp: str) -> None:
+    """A cut git reports as failed after it made the tree leaves none of it."""
+    world = _Starts(tmp)
+    hook = Path(world.one) / ".git" / "hooks" / "post-checkout"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 3\n")
+    hook.chmod(0o755)
+    code, said = world.take("session-w-937", "7")
+    suite.ok("⛔ a cut failed by a checkout hook gives back the tree it had made, with the ref and "
+             "the branch", code == 1 and "no tree could be cut" in said and world.left("7") == [],
+             f"{world.left('7')} {said}")
 
 
 def _hold_handed_over(suite: Suite, tmp: str) -> None:
@@ -6141,6 +6394,44 @@ def _hold_person_route(suite: Suite) -> None:
         suite.ok("⛔ a reply missing the tree's path is refused, and one quoting the brief holds",
                  whole == 0 and cut == 1 and "the tree's path" in printed.getvalue(),
                  printed.getvalue())
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, _two = _bare_world(stack)
+        relative = str(Path("trees") / "5-x")
+        take(one, "feature/5-x", relative)
+        whole_path = str((Path(one) / relative).resolve())
+        project = Path(tmp) / "project"
+        _status_project(project, "github-issues.yaml")
+
+        def outside(tree: str, *extra: str) -> tuple[int, str]:
+            with _standing_outside(tmp), contextlib.redirect_stdout(io.StringIO()) as out:
+                code = main(["brief", "--repo-root", one, "--item", "5", "--branch",
+                             "feature/5-x", "--tree", tree, "--skills-root", str(project), *extra])
+            return int(str(code)), out.getvalue()
+
+        wanted = "none, which is wanted"
+        code, said = outside(relative)
+        suite.ok("a brief from outside the code root says none where no upstream is set, and names "
+                 "the tree whole",
+                 code == 0 and wanted in said and f"tree: `{whole_path}`" in said, said)
+        reply = Path(tmp) / "reply.md"
+        reply.write_text(said)
+        code, held = outside(relative, "--reply", str(reply))
+        suite.ok("and a reply quoting it holds by the same relative path", code == 0, held)
+        git(whole_path, "branch", "--set-upstream-to=origin/main")
+        code, said = outside(relative)
+        suite.ok("⛔ an upstream that is the base is warned of from outside the code root",
+                 code == 0 and wanted not in said
+                 and f"clear it with `git -C {whole_path} branch --unset-upstream`" in said, said)
+        git(whole_path, "config", "branch.feature/5-x.merge", "refs/heads/never-fetched")
+        _, said = outside(relative)
+        suite.ok("⛔ an upstream git cannot resolve is unread, naming it, and never none",
+                 "upstream: unread: `refs/heads/never-fetched`" in said and wanted not in said,
+                 said)
+        _, said = outside(str(Path("trees") / "6-x"))
+        suite.ok("⛔ a tree that is not there leaves the upstream unread, and never none",
+                 "upstream: unread:" in said and wanted not in said, said)
 
 
 def _hold_identifier(suite: Suite) -> None:
@@ -9302,17 +9593,18 @@ def main(argv: list[str]) -> int:
             # A caller branches on the exit, never on the wording.
             return ROUTE_EXITS[found.person]
         if args.command == "brief":
+            tree = tree_at(args.repo_root, args.tree) if args.tree else ""
             if args.reply:
                 # ⛔ The reply the starting role composed, held to what the brief carries: a reply
                 # that dropped the tree's path or any line is refused by name before it is sent.
                 with open(args.reply, encoding="utf-8") as handle:
-                    missing = brief_misses(handle.read(), args.tree or "", args.branch or "")
+                    missing = brief_misses(handle.read(), tree, args.branch or "")
                 print("\n".join(f"missing: {what}" for what in missing) or "holds")
                 return 1 if missing else 0
-            said = brief(args.repo_root, args.item or "", args.branch or "", args.tree or "",
+            said = brief(args.repo_root, args.item or "", args.branch or "", tree,
                          remote=args.remote, skills_root=args.skills_root)
             print(said)
-            return 1 if brief_misses(said, args.tree or "", args.branch or "") else 0
+            return 1 if brief_misses(said, tree, args.branch or "") else 0
         if args.command == "keep":
             stated, _ = stated_before_removal(args.skills_root, args.repo_root)
             print(keep_resource(args.repo_root, args.tree or "", args.resource or "",

@@ -135,6 +135,10 @@ value states one directory for every project that copies it, and two projects po
 directory read each other's trees as their own. The role that cuts trees runs in the checkout,
 while the carriers that sweep them routinely run inside one.
 
+A relative tree path handed to the claim is resolved once, against the code root the claim is taken
+in, and never against the directory the command runs from. The cut, the holder record and the brief
+all read that one place, and the claim names the tree by its absolute path.
+
 ⚠️ The rule does not reach a project carrying several code roots. The managed root is resolved from
 the repository owning the session's working directory, so entering a tree of one root from a
 session standing in another resolves the wrong repository and the prompt returns. Nothing here can
@@ -395,7 +399,9 @@ landing that could not be read is not an unlanded one, and no step back is asked
 ⛔ **The ref is claimed before the tree is cut, and a failure after it is claimed releases it.** The
 ref is the only half another machine can see, so it is the half that arbitrates; the local cut is an
 atomic test-and-set too, but only against this machine. A refused start leaves no ref, no branch and
-no tree.
+no tree. A holder that could not be recorded
+([below](#the-session-holding-a-claim)) is such a failure. What could not be given back is named in
+the refusal.
 
 **A refusal names who holds the claim and since when, and names whichever of the two it
 could not establish** — § 11's rule for a report. The ref itself carries neither, so both are read
@@ -629,7 +635,10 @@ dispatched it, never as a second session. ⚠️ A § 50 leg run as a workflow a
 cleared in place, are unmeasured: a leg carrying an id of its own is refused its writes as another
 session's, and a cleared window that ends its session takes the claim over by the end mark below. A
 take by a session with no readable identity records no holder, and its claim is read as every claim
-was before the record existed; what that session already holds is unread, and its take says so.
+was before the record existed; what that session already holds is unread, and its take says so. ⛔ A
+session with an identity whose record could not be written is refused instead, with exit 1, since
+nothing can adopt or hand over a claim that carries no record. Its ref, tree and branch are given
+back, and the refusal names the reason found. It never says that the item is taken.
 
 **What the session took is kept beside it**, one file a session in the clone's common git directory
 (`mjolnir/sessions/`), since the holder record is gone with the tree and what a session landed is
