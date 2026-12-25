@@ -738,6 +738,26 @@ refuses a symlink; the source states the primitives, not one whole procedure
 
 Looked up at: https://docs.python.org/3/library/os.html
 
+## An overridden requirement is recorded with a status of its own, never as satisfied
+
+issue 873: a merge without the person's check is recorded as waived on human_verification, never
+approved, so nothing later reads it as a check somebody made
+
+Looked up at: https://gerrit-review.googlesource.com/Documentation/config-submit-requirements.html
+
+## A bypass is reported as a third result beside pass and fail, naming who made it
+
+issue 873: the change and the reply say that human_verification was not made and who waived it
+
+Looked up at: https://docs.github.com/en/rest/repos/rule-suites
+
+## Records that must stand together are one all-or-nothing write
+
+issue 873: the check's record and the merge's go onto the change in one comment, so a write that
+failed leaves neither
+
+Looked up at: https://www.postgresql.org/docs/current/tutorial-transactions.html
+
 ## Token usage is counted once per message id, never summed over the records of one response
 
 issue 859: session_figures.py groups a transcript's assistant records by message.id and reports no

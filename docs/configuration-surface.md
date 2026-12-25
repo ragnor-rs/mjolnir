@@ -5185,6 +5185,11 @@ the reads before handing over steps that also covered writes and refusals. The r
   one by its `name` and adds only what the hand-over needs: the services and their addresses, and
   steps every run includes. A live target and a dispatch are refused, because the first is somebody
   else's act and the second stands nothing up in the change's tree.
+- **The check and the merge are one question to the person**, at
+  [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  Before #873 a person was asked to verify and then asked to merge. The merge offer carries what
+  this facet's run observed and the steps to repeat, and a merge made without the check is recorded
+  as that.
 - **The procedure's run comes first and is written onto the change**, at
   [`schema.md § 53 → What the finishing role does with it`](../plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md#what-the-finishing-role-does-with-it).
   The person repeats the same steps beside what the run observed. A step the run could not take is

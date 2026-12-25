@@ -257,7 +257,7 @@ project's loop reaches, and what each one asks, is settled there:
 ```yaml
     recorded_answer:
       question: review_depth | plan_run_by | merge_now | human_verification | checklist_ticked
-      verdict: approved | declined | later | unanswered
+      verdict: approved | declined | later | unanswered | waived
 ```
 
 A question outside that list is refused, not written: a record under a name no guard resolves reads
@@ -272,6 +272,11 @@ verdict, or with one outside the list, is refused; so is a verdict offered under
 `unanswered` is an answer and is written down as one. Silence may narrow the work and never license
 an act, so an ask nothing answered is recorded with that verdict, and it holds the merge as
 `declined` and `later` do. What resumes the change is the ask put again and its own answer recorded.
+
+`waived` says that the person merged without making the check, and it is a verdict of
+`human_verification` alone. [The merge offer](#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does)
+is what writes it and states what the guard requires of it. It is never read as a check that was
+made.
 
 ⛔ **The guard on a merge allows one verdict, `approved`, on the last record the merge ask has, and
 refuses everything else** — no record, another verdict, and a record stating none. That ask is put
@@ -564,8 +569,9 @@ outside the session, on the host's interface included, which
 on its own record**, by [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s
 order. Its answer is recorded under the check's own name, with a verdict from the list above and the
 head the check was put about, as the merge ask's is. `approved` at the head being merged passes it;
-`approval_covers: content` widens that as it widens the ask's. Nothing else does: no record, another
-verdict, a record naming no commit, and one given at an earlier head after a push.
+`approval_covers: content` widens that as it widens the ask's. Nothing else does, the waiver below
+apart: no record, another verdict, a record naming no commit, and one given at an earlier head after
+a push.
 
 ⛔ **The guard refuses such a merge naming the check, whatever the merge ask's record says** — an
 `approved` ask and a policy's record included. Under `unrecorded_merge: prompt` it is refused rather
@@ -585,14 +591,59 @@ it as it widens the check's. The refusal names the run first, with the carrier's
 is held to nothing more: the run is what that check is handed with, and nothing else stands one
 up, so holding it without the check would refuse every merge.
 
-⛔ **The finishing role puts the merge ask only once every such check is recorded as passing, and
-never in the same question group as one of them.** An ask offering the merge beside an unanswered
-verification lets one answer stand for both. The enforcement suite holds the shipped skills to this
-by reddening on a sentence that puts the two in one question. The ask's own carrier,
+⛔ **The merge and such a check are put in one question only where its options tell a check that was
+made from one that was not.** An ask offering the merge beside an unanswered verification lets one
+answer stand for both. One question meets this, **the merge offer**, for `human_verification`.
+Every other such check is put on its own and recorded as passing before any merge is asked.
+
+`merge_offer.py compose` writes the offer and the finishing role puts it as printed. It carries the
+change's address, the evidence summary at the head, what the procedure's own run observed, the steps
+to repeat it, and three options:
+
+| the option | the check's record | the merge ask's record | what follows |
+|---|---|---|---|
+| `Checked it, merge` | `approved` | `approved` | the merge |
+| `Merge without checking` | `waived` | `approved` | the merge, the change saying the check was not made and who waived it |
+| `Later` | `later` | `later` | the change stays open |
+
+- ⛔ **The offer fits the question tool.** The tool refuses a question over about 2,000 characters
+  and shows the person nothing (measured 2026-12-25). `compose` holds the offer to 1,900: a longer
+  run is cut at a line, the question says so, and the whole is printed for the message before it.
+  Facts that leave the run no room are refused with the count to shorten them by.
+- **One answer is one comment carrying both records**, at the one commit the offer named.
+  `merge_offer.py record` writes it, and takes no verdict and no words: it reads the option the
+  person picked off this session's transcript, under the question it composed itself.
+- **Only a pick is an answer.** Typed words, a bare *yes* among them, a question closed without an
+  answer, and a result the harness does not mark as the person's record nothing, and the offer is
+  put again. Words saying the change does not work are recorded as `declined` on the check, through
+  the plain recorder. An offer that came back with nobody there is recorded as `unanswered` twice.
+- **The guard passes `waived` only for `human_verification`, only at exactly the commit being
+  merged**, only from one comment that also carries the merge's `approved` by the same person, and
+  only where the merging session's transcript holds that pick. `approval_covers: content` does not
+  widen it. A merge from another session, or after a push, is offered again.
+- ⛔ **It is one act of a person on one change at one commit.** No configuration, prompt or merge
+  policy states it, the plain recorder refuses it for every question, and it is not
+  `waive_review`, which stays a key this surface never declares.
+- **The offer is used where the session asks for the merge and the check has no passing answer at
+  the head.** An answered check leaves the plain merge ask. A check declined at the head sends the
+  change back for the fix, and the offer is put at the head that carries it. Under
+  `merge.mode: person_on_host` the session asks for no merge, so the check is put on its own and
+  cannot be waived there.
+
+Two things hold the wording. The enforcement suite reddens on a sentence of a shipped skill that
+puts a check and the merge in one question without saying that its options tell the two apart, and
+the question hook refuses a question offering the merge beside the check that is not the composed
+offer, or is that offer reworded. ⚠️ What neither holds: a session can write `approved` for the
+check through the plain recorder without the person having made it, as for every record here. It is
+refused only where the last question put on that change was the offer and the option picked was not
+`Checked it, merge`.
+
+The ask's own carrier,
 [`qa.py ask --change`](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
 reads the change on the host through the guard's own reading and withdraws the ask on every reason
-this section names, so the check left unput is caught before the ask is put rather than at the
-merge. A host that does not answer is no pass there either.
+this section names, an unanswered `human_verification` apart: that one it reports as carried by the
+offer. So a check left unput is caught before the ask is put rather than at the merge. A host that
+does not answer is no pass there either.
 
 **A `performance` check standing before `merged` holds every route above as these do**, on the
 comment [§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#how-a-target-is-measured-and-what-each-reading-does-to-the-merge)

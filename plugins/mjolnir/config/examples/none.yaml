@@ -410,7 +410,7 @@ qa_batch:
 
 try_it:
   # § 53's absent case: no not-live target is named, so nothing is stood up for
-  # `human_verification`, which is put with the question `try_it.py decide` prints.
+  # `human_verification`, and the merge offer carries the facts `try_it.py decide` prints.
   target: none
 
 # § 60's absent case: no command here prints a figure.

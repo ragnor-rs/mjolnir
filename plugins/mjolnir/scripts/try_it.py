@@ -22,10 +22,12 @@ Usage:
     try_it.py form                            the run record's format and fields
     try_it.py check --file F --tree T         hold a run record to § 53, and print the
                                               comment the change carries and the
-                                              question the person is asked. The question
-                                              may carry a value the record withholds from
-                                              the change, so it is for the session alone;
-                                              the comment is what is published
+                                              question the person is asked, whose facts
+                                              stand alone under `facts` for the merge
+                                              offer (`merge_offer.py`). Both may carry a
+                                              value the record withholds from the change,
+                                              so they are for the session alone; the
+                                              comment is what is published
     try_it.py --self-test                     plant each refused shape and assert it
 
 `decide` and `start` take `--for finish|review` (default `finish`): the role the
@@ -76,6 +78,11 @@ TAIL_LINES = 20
 # merge ask read a run off the change through it, so a note written by hand is no run (§ 53).
 RUN_MARKER = "<!-- mjolnir:try-it-run {head} -->"
 RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -->$")
+
+RUN_ASK = "Does the change work on the running stack as these steps say?"
+UNSTARTED_ASK = "Have you verified the change yourself, by whatever means you stand it up?"
+DIALOG_CHARS = 1900
+CUT_TO_FIT = "Cut to fit the question. The whole of it is in the message before this question."
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
 # is only the spelling a role writes and this module reads.
@@ -181,9 +188,9 @@ def decide(
             )}
         answer: reader.Block = {"configured": False, "reason": (
             "`try_it.target` is `none`, so no target is configured: the finishing role composes "
-            "no launch and stops or starts nothing to stand the change up, and puts "
-            "`human_verification` with the question this answer carries, passed on as printed "
-            "(§ 53)."
+            "no launch and stops or starts nothing to stand the change up. The merge offer "
+            "carries the `facts` of this answer; its `question` is for `human_verification` put "
+            "alone, passed on as printed (§ 53)."
         )}
         if not tree or not change:
             answer["reason"] = reader.as_text(answer["reason"]) + (
@@ -218,8 +225,30 @@ def decide(
     }
 
 
+def dialog_length(text: str) -> int:
+    return len(text.encode("utf-16-le")) // 2
+
+
+def fitted(text: str, room: int) -> str:
+    if dialog_length(text) <= room:
+        return text
+    kept: list[str] = []
+    left = room - dialog_length(CUT_TO_FIT)
+    for line in text.splitlines():
+        left -= dialog_length(line) + 1
+        if left < 0:
+            break
+        kept.append(line)
+    return "\n".join([*kept, CUT_TO_FIT])
+
+
+def _asked(facts: list[str], ask: str) -> str:
+    room = DIALOG_CHARS - dialog_length(ask) - 2
+    return "\n".join([fitted("\n".join(facts), room), "", ask])
+
+
 def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> reader.Block:
-    """`listing`, `running` and `question` for `human_verification` under `none` (§ 53).
+    """`listing`, `running`, `facts` and `question` for `human_verification` under `none` (§ 53).
 
     What is running is read through § 10's `resources_running`, never assumed: unstated reads
     `unread`, a listing that fails or runs late reads `unanswered` with why. Nothing is started
@@ -244,44 +273,43 @@ def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> r
         for at, resource in pairs:
             this_tree = at == here or at.startswith(here + os.sep)
             running.append({"tree": at, "resource": resource, "this_tree": this_tree})
-    question = [
+    facts = [
         "No target is configured (`try_it.target: none`), so the procedure stands "
         "nothing up for this change, and stops or starts nothing to.",
         "",
     ]
     if listing == "unread":
-        question.append(
+        facts.append(
             "What is running: unread, since the project states no "
             "`branch_model.resources_running` listing. Whatever an address you open serves was "
             "not read by the procedure."
         )
     elif listing == "unanswered":
-        question.append(f"What is running: unanswered, the `resources_running` listing {why}.")
+        facts.append(f"What is running: unanswered, the `resources_running` listing {why}.")
     elif not running:
-        question.append(
+        facts.append(
             "What is running: the `resources_running` listing names nothing, for this "
             "change's tree or any other."
         )
     else:
-        question.append("What is running, by the `resources_running` listing:")
+        facts.append("What is running, by the `resources_running` listing:")
         for one in reader.as_blocks(running):
             whose = "this item's tree" if one["this_tree"] else "another tree, not this change"
-            question.append(f"- {one['resource']}: from {one['tree']} ({whose})")
+            facts.append(f"- {one['resource']}: from {one['tree']} ({whose})")
         if not any(one["this_tree"] for one in reader.as_blocks(running)):
-            question.append("Nothing listed serves this change.")
+            facts.append("Nothing listed serves this change.")
     if unread_lines:
-        question.append("Lines the listing printed naming no tree: " + "; ".join(unread_lines))
-    question += [
+        facts.append("Lines the listing printed naming no tree: " + "; ".join(unread_lines))
+    facts += [
         "",
         "Setting `try_it.target` to a § 33 target is what would make the change runnable here.",
         f"The change: {change}.",
-        "",
-        "Have you verified the change yourself, by whatever means you stand it up?",
     ]
     return {
         "listing": listing,
         "running": running,
-        "question": "\n".join(question),
+        "facts": "\n".join(facts),
+        "question": _asked(facts, UNSTARTED_ASK),
     }
 
 
@@ -1035,7 +1063,8 @@ def _withheld_lines(steps: list[reader.Block]) -> list[str]:
 def _render(change: str, head: str, record: reader.Block, decided: reader.Block) -> reader.Block:
     """The comment, off the steps as recorded, and the question, off the steps filled in.
 
-    ⛔ Only `question` carries a withheld value, so it is put in the session and posted nowhere.
+    ⛔ Only `question` and its `facts` carry a withheld value, so they are put in the session and
+    posted nowhere.
     """
     recorded = reader.as_blocks(record["steps"])
     steps = [_shown(step) for step in recorded]
@@ -1085,7 +1114,7 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
         lines += ["", WITHHELD_ON_CHANGE, "", *withheld]
     # ⛔ In lines and grouped, the ask last and alone (§ 8, a question laid out in lines): what
     # runs, then the steps under their one label, a blank line between the groups.
-    question = [
+    facts = [
         f"The change: {change}.",
         "Running at: " + "; ".join(where) + unread + ".",
         "",
@@ -1094,31 +1123,31 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
     for n, step in enumerate(given, 1):
         seen = (f"observed: {step['observed']}{_route(step)}" if step["ran"]
                 else f"NOT RUN by the procedure: {step['not_run_because']}")
-        question.append(f"{n}. {step['name']}: {step['command']} -- expected {step['expected']}; "
-                        f"{seen}")
+        facts.append(f"{n}. {step['name']}: {step['command']} -- expected {step['expected']}; "
+                     f"{seen}")
     if compare:
-        question += ["", DESIGN_LABEL, *_design_lines(given)]
+        facts += ["", DESIGN_LABEL, *_design_lines(given)]
     if withheld:
-        question += ["", WITHHELD_LABEL, *withheld]
+        facts += ["", WITHHELD_LABEL, *withheld]
     if other_route:
-        question += [
+        facts += [
             "",
             f"{len(other_route)} of {len(steps)} step(s) were run by another route, so the "
             "command given was not itself run by the procedure: "
             + ", ".join(reader.as_text(step["name"]) for step in other_route) + ".",
         ]
     if not_run:
-        question += [
+        facts += [
             "",
             f"{len(not_run)} of {len(steps)} step(s) were not exercised by the procedure: "
             + ", ".join(reader.as_text(step["name"]) for step in given if not step["ran"]) + ".",
         ]
-    question += ["", "Does the change work on the running stack as these steps say?"]
     answer: reader.Block = {
         "all_run": not not_run,
         "not_run": [step["name"] for step in not_run],
         "comment": "\n".join(lines),
-        "question": "\n".join(question),
+        "facts": "\n".join(facts),
+        "question": _asked(facts, RUN_ASK),
     }
     if withheld:
         answer["withheld"] = [
@@ -1817,8 +1846,19 @@ def self_test() -> int:
                    and f"- step 4, `{mark}`: a person's name out of private data" in page, page)
         check_that("and outside a command it stands in backticks, or the host drops it as a tag",
                    f"three lines about `{mark}`" in page, page)
-        rest: reader.Block = {k: v for k, v in kept.items() if k != "question"}
-        check_that("⛔ no part of the answer but the question holds the value",
+        rest: reader.Block = {k: v for k, v in kept.items() if k not in ("question", "facts")}
+        check_that("the facts are the question without its ask, for the merge offer to carry",
+                   put == f"{kept['facts']}\n\n{RUN_ASK}" and RUN_ASK not in
+                   reader.as_text(kept["facts"]), f"{kept}")
+        long = asked_with(expected="three lines, " * 200)
+        check_that("⛔ a question longer than the dialog shows is cut to it at a line, saying "
+                   "where the whole is, and the facts stay whole",
+                   dialog_length(reader.as_text(long["question"])) <= DIALOG_CHARS
+                   and reader.as_text(long["question"]).endswith(f"\n{CUT_TO_FIT}\n\n{RUN_ASK}")
+                   and "three lines, " * 200 in reader.as_text(long["facts"])
+                   and CUT_TO_FIT not in reader.as_text(long["facts"]),
+                   reader.as_text(long["question"]))
+        check_that("⛔ no part of the answer but the question and its facts holds the value",
                    secret not in json.dumps(rest),
                    f"{kept}")
         holding = []
@@ -1978,6 +2018,7 @@ def self_test() -> int:
         plain = check(record(), decided, root)
         check_that("⛔ a record using neither field is answered as it was before either existed",
                    plain == {"all_run": True, "not_run": [], "comment": plain_page,
+                             "facts": plain_ask.removesuffix(f"\n\n{RUN_ASK}"),
                              "question": plain_ask}, f"{plain}")
         for wanted_text in ("`withheld`", "`ran_by`", "in the session alone",
                             "never in a tree"):

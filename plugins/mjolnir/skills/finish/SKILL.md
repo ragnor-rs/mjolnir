@@ -246,6 +246,7 @@ Those whose conditions hold are read in one request
   ([`§ 11`](../../config/schema/14-s11-session-context.md#a-report-names-what-it-could-not-establish)).
 - **The order decides whether the next step happens.** A check before `merged` that failed, or that
   nothing could answer, is a stop: no merge, and the reply names the check and what it wants.
+  `human_verification` that the merge offer carries is answered in step 8 and stops nothing here.
 - **`merged` is answered by step 8, and a check standing *after* it is answered once that read-back
   is in**, by the same rules. The list is walked twice where anything follows `merged`, which § 13
   permits.
@@ -295,6 +296,8 @@ when this pass reaches the merge, before the sixth below.
    before `merged` that has no passing answer at the head, on a `performance` check there that no
    clear measuring comment answers, and on a configured try-it target's run missing there, by
    [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+   `human_verification` with no answer there withdraws nothing: `offer: true` says that the merge
+   is asked as the offer carrying it, by [`references/merge-ask.md`](references/merge-ask.md).
    It withdraws as well where the newest run at the head of a gate reading the body has not
    concluded green, or started before the body's last edit — a body this pass edited after
    step 6 included — by
