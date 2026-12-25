@@ -2501,7 +2501,7 @@ def self_test() -> int:
             implementing()()
         import handback
 
-        handed = {"worker": "planner", "findings": [], "corrections": [
+        handed: dict[str, object] = {"worker": "planner", "findings": [], "corrections": [
             {"old": "a line nobody kept", "new": "x", "where": "y", "changes": "fact"}]}
         reported_at = os.path.join(handbacks, "one.json")
         _replace(reported_at, json.dumps(handed))
@@ -2511,11 +2511,11 @@ def self_test() -> int:
         _replace(path, "not a record")
         try:
             read(directory, root, "7", handbacks)
-            answered = "it was read"
+            unreadable = "it was read"
         except Unreadable as error:
-            answered = str(error)
+            unreadable = str(error)
         check_that("⛔ a record of corrections that cannot be read is named, never passed over",
-                   "could not be read" in answered, answered)
+                   "could not be read" in unreadable, unreadable)
 
     planner_may = f"python3 {os.path.join(HERE, 'research.py')} "
     for operation, who, admitted_to in (

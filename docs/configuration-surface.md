@@ -569,7 +569,9 @@ and § 3's stated fallback is what a role gets there.
 | `write_body` | the issue read, its body compared with the one handed as read, edited in one call and read again | the issue behind the card, the same way | the stored document compared as text and written as a document, only where its text form reproduces it; **absent** for a description holding a table, a nested list or a mark inside a sentence | the description sent in the request's body rather than its address, and refused over 16384 characters before any call |
 
 What the table states is the code, and this document records no live run of any of them. For
-`write_body` that leaves unmeasured what each tracker does to a written body beyond line endings and
+`write_body`, whose rule is
+[`schema.md § 3 → A body is replaced only where it is still the one that was read`](../plugins/mjolnir/config/schema/06-s3-tracker-port.md#a-body-is-replaced-only-where-it-is-still-the-one-that-was-read),
+that leaves unmeasured what each tracker does to a written body beyond line endings and
 trailing whitespace, which its read-back reports as a failure, and whether a live Jira adds
 attributes to a stored description, which would take the comment fallback.
 `link_relation` and `read_relations` in particular were exercised only against the Jira suite's fake

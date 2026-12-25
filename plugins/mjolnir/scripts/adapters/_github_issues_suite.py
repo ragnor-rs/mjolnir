@@ -781,46 +781,46 @@ def self_test() -> int:
         def edits(self) -> list[list[str]]:
             return [args for args in self.sent if args[:2] == ["issue", "edit"]]
 
-    def holding(body: str) -> _Editing:
+    def editing(body: str) -> _Editing:
         return _Editing(issues={BLOCKED: {**_issue(BLOCKED), "body": body}})
 
-    def replacing(host: _Host, before: str, number: int | str = BLOCKED) -> str:
+    def came_to(host: _Host, before: str, number: int | str = BLOCKED) -> str:
         """What the write came to: the body answered, or the class of what it raised."""
         answer = with_host(host, lambda: under_test.write_body(number, "a new body", before))
         said = answer.get("<raised>")
         return str(answer.get("body")) if said is None else str(said).split(":", 1)[0]
 
-    edited = holding("what it says\r\n")
+    edited = editing("what it says\r\n")
     check(
         "`write_body` replaces the body that was read, line endings aside, and reads it back",
-        replacing(edited, "what it says", f"0{BLOCKED}") == "a new body"
+        came_to(edited, "what it says", f"0{BLOCKED}") == "a new body"
         and [args[2] for args in edited.edits()] == [str(BLOCKED)],
         f"sent {edited.sent!r}",
     )
-    elsewhere = holding("what somebody wrote since")
+    elsewhere = editing("what somebody wrote since")
     check(
         "⛔ a body edited since it was read is refused, with no write call",
-        replacing(elsewhere, "what it says") == "ChangedSince" and not elsewhere.edits(),
+        came_to(elsewhere, "what it says") == "ChangedSince" and not elsewhere.edits(),
         f"sent {elsewhere.sent!r}",
     )
-    equal = holding("a new body")
+    equal = editing("a new body")
     check(
         "a body already equal to the new one is written nowhere",
-        replacing(equal, "what it says") == "a new body" and not equal.edits(),
+        came_to(equal, "what it says") == "a new body" and not equal.edits(),
         f"sent {equal.sent!r}",
     )
-    dropping = holding("what it says")
+    dropping = editing("what it says")
     dropping.stores = "what it says"
     check(
         "a write the host does not show on the read-back is a failed call",
-        replacing(dropping, "what it says") == "HostUnavailable" and bool(dropping.edits()),
+        came_to(dropping, "what it says") == "HostUnavailable" and bool(dropping.edits()),
         f"sent {dropping.sent!r}",
     )
-    pull = holding("what it says")
+    pull = editing("what it says")
     pull.issues[BLOCKED]["url"] = f"https://example.invalid/{A_REPO}/pull/{BLOCKED}"
     check(
         "⛔ a pull request's body is never written, the numbers sharing one sequence",
-        replacing(pull, "what it says") == "HostUnavailable" and not pull.edits(),
+        came_to(pull, "what it says") == "HostUnavailable" and not pull.edits(),
         f"sent {pull.sent!r}",
     )
 

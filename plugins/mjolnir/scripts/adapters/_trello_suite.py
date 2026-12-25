@@ -1690,7 +1690,7 @@ def self_test() -> int:
         card["desc"] = held
 
         def update(_path: str, params: Params) -> Reply:
-            card["desc"] = params["desc"] if stores is None else stores
+            card["desc"] = str(params["desc"]) if stores is None else stores
             return {"id": "card-1"}
 
         return host({"cards": [card], "update": update})
@@ -1705,10 +1705,10 @@ def self_test() -> int:
     check("`write_body` replaces the description that was read, and reads it back",
           replacing(edited, "what it says") == "a new body" and edited.writes() == ["update"],
           f"called {edited.calls}")
-    elsewhere = describing("what somebody wrote since")
+    moved_on = describing("what somebody wrote since")
     check("⛔ a description edited since it was read is refused, with no write call",
-          replacing(elsewhere, "what it says") == "ChangedSince" and not elsewhere.writes(),
-          f"called {elsewhere.calls}")
+          replacing(moved_on, "what it says") == "ChangedSince" and not moved_on.writes(),
+          f"called {moved_on.calls}")
     equal = describing("a new body")
     check("a description already equal to the new one is written nowhere",
           replacing(equal, "what it says") == "a new body" and not equal.writes(),
@@ -1725,10 +1725,10 @@ def self_test() -> int:
     check("a barred line the card already carries does not refuse the write that keeps it",
           replacing(carried_over, planted, f"{planted}\nand a line")
           == f"{planted}\nand a line", f"called {carried_over.calls}")
-    built = under_test._built("PUT", "/cards/card-1", {"desc": "a new body", "key": A_KEY})
+    asked_for = under_test._built("PUT", "/cards/card-1", {"desc": "a new body", "key": A_KEY})
     check("⛔ a description travels in the request's body, never in its address",
-          built.data == b'{"desc": "a new body"}' and "desc" not in built.full_url
-          and A_KEY in built.full_url, f"built {built.full_url!r} with {built.data!r}")
+          asked_for.data == b'{"desc": "a new body"}' and "desc" not in asked_for.full_url
+          and A_KEY in asked_for.full_url, f"built {asked_for.full_url!r} with {asked_for.data!r}")
     plain = under_test._built("PUT", "/cards/card-1", {"name": "a title", "key": A_KEY})
     check("and every other value stays in the query",
           plain.data is None and "name=a+title" in plain.full_url, f"built {plain.full_url!r}")

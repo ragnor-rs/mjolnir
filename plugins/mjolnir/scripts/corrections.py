@@ -158,7 +158,7 @@ def criteria_of(body: str, heading: str | None) -> int:
     listed = sum(1 for line in lines if ENTRY.match(line))
     if listed:
         return listed
-    return len([one for one in re.split(r"\n\s*\n", "\n".join(lines)) if one.strip()])
+    return sum(1 for before, line in zip(["", *lines], lines) if line.strip() and not before.strip())
 
 
 def headings_for(configuration: reader.Config, document: dict[str, object],
@@ -281,10 +281,11 @@ def entries_of(record: dict[str, object] | None) -> list[dict[str, object]]:
 
 
 def _keep(path: str, record: dict[str, object], entries: list[dict[str, object]]) -> None:
+    kept: dict[str, object] = {**record, "entries": entries}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
     with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump({**record, "entries": entries}, out, indent=2, ensure_ascii=False)
+        json.dump(kept, out, indent=2, ensure_ascii=False)
     os.replace(temporary, path)
 
 

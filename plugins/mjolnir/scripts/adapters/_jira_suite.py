@@ -2030,10 +2030,10 @@ def self_test() -> int:
     check("a description already equal to the new one is written nowhere",
           replacing(equal, A_BODY) == "a new body" and not equal.writes(),
           f"called {equal.calls}")
-    dropping = host({"update": None})
+    unshown = host({"update": None})
     check("a write the host does not show on the read-back is a failed call",
-          replacing(dropping, A_BODY) == "HostUnavailable" and dropping.writes() == ["update"],
-          f"called {dropping.calls}")
+          replacing(unshown, A_BODY) == "HostUnavailable" and unshown.writes() == ["update"],
+          f"called {unshown.calls}")
     abroad = host()
     check("⛔ a key of another project is refused before any call",
           replacing(abroad, A_BODY, foreign(1)) == "ConfigError" and not abroad.calls,
@@ -2046,11 +2046,12 @@ def self_test() -> int:
     deep: config.Block = {"type": "listItem", "content": [
         {"type": "paragraph", "content": [{"type": "text", "text": "outer"}]},
         *config.as_list(as_document("- inner")["content"])]}
-    for label, block in (
+    shapes: list[tuple[str, config.Block]] = [
         ("a mark inside a sentence", {"type": "paragraph", "content": [bold]}),
         ("a table", {"type": "table", "content": [{"type": "tableRow", "content": [cell]}]}),
         ("a nested list", {"type": "bulletList", "content": [deep]}),
-    ):
+    ]
+    for label, block in shapes:
         stored: config.Block = {"type": "doc", "version": 1, "content": [block]}
         rich = describing(stored)
         check(f"⛔ a description holding {label} is absent for the write, never flattened",

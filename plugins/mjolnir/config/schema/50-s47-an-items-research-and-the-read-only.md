@@ -232,8 +232,9 @@ is [§ The loop](03-the-loop.md#what-an-acceptance-condition-is-written-as)'s ru
   written: the session reads it and runs the command again with the digest it printed. A correction
   whose old text is then gone from the item is closed and named, for the session to read whether the
   item is still wrong. Under `tracker.duplicate: append` the existing text stays as it was and the
-  corrections go in one dated section, their source in a comment. A tracker that writes no body, or does not admit this one,
-  takes them as one comment. A credential in an old text is left out wherever that text is quoted.
+  corrections go in one dated section, their source in a comment. A tracker that writes no body, or
+  does not admit this one, takes them as one comment. A credential in an old text is left out
+  wherever that text is quoted.
 
 ### A deeper round, after every proposal is rejected
 
