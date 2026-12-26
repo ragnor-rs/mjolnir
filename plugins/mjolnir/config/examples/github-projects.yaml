@@ -597,6 +597,11 @@ release:
       replace: 'version = "{version}"'
   publishes_packages: false
   changelog_ci_owned: true
+  # The page alone, from the entry CI writes. No file above is a changelog, so it is named here.
+  announce:
+    tag: "v{version}"
+    page: true
+    changelog: "<the changelog CI writes>"
 
 billing:
   # § 37's stated arm, written the way a project with no § 28 layer has to write it: `private`

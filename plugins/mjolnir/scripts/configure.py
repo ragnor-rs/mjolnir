@@ -1809,6 +1809,31 @@ ANSWERED_BY: dict[str, Answer] = {
         "(`given`), or the released version with its major, minor or patch part "
         "incremented? A version handed in is written whatever this says (§ 34).",
     ),
+    "release.announce.tag": ask(
+        "Should a release also update what a visitor sees: a \"What's new\" section in the "
+        "readme, fresh images, a release page? If so, how is the release's tag written, with "
+        "`{version}` where the version goes? ⚠️ This block may be left out: leaving it out and "
+        "answering no are the same answer, and a release then asks and writes nothing more (§ 34).",
+    ),
+    "release.announce.readme": ask(
+        "Which file carries the \"What's new\" section? Leave it out for no section. ⛔ The file "
+        "needs the pair of marker lines § 34 shows, where the section should stand.",
+    ),
+    "release.announce.images.command": ask(
+        "Which command makes images of the released version, from a demo project or made-up data? "
+        "Leave it out for no images. It writes them to `MJOLNIR_OUT` and prints "
+        "`captured: <version>` (§ 34).",
+    ),
+    "release.announce.images.dir": ask(
+        "And which directory are the images kept in?",
+    ),
+    "release.announce.page": ask(
+        "Should a release page be published on the code host? ⛔ Nothing is made public before "
+        "the person has seen the text and the images.",
+    ),
+    "release.announce.changelog": ask(
+        "Which file is the changelog, where no file above is one -- as where CI writes it?",
+    ),
 
     # --- § 35. The live data step a deploy performs ------------------------
     "deploy.live_data_step.backup.run": ask(

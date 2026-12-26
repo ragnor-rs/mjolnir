@@ -588,6 +588,14 @@ meets a squashed message the first time somebody merges by hand. So § 10's land
 **both** of its tests — content, then the host's own record — and gets no cheaper for the method
 being stated.
 
+### A release page on the host
+
+`host.kind` decides whether the host has release pages. `github` has them, and one is made only by
+the announcing command [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor)
+states, once, with the host's option that refuses a tag that is not there. On any other kind no page
+is attempted: the command says that none was published and names the kind, and the rest of the step
+goes on.
+
 ### Which way history moves between an item branch and its base
 
 **History moves one way: the base is merged into an item branch, and nothing is merged onto a

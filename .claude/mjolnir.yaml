@@ -415,6 +415,9 @@ host:
     - workflow: "Release branch carrier"
       mirrors: "python3 plugins/mjolnir/scripts/release_branch.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Announce carrier"
+      mirrors: "python3 plugins/mjolnir/scripts/announce.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Reply defers nothing"
       mirrors: "python3 plugins/mjolnir/scripts/check_reply_defers_nothing.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1656,7 +1659,13 @@ documents:
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/skills/cut-release/references/announce.md"
         - "plugins/mjolnir/skills/cut-release/references/release-branch.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/cut-release/references/announce.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
+        - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/cut-release/references/release-branch.md"
       may_name: ["plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"]
@@ -2792,6 +2801,7 @@ documents:
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
+        - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
       may_name:
@@ -3235,8 +3245,12 @@ documents:
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
+        - "plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
         - "plugins/mjolnir/config/schema/36-s33-the-deploy-targets-and-what-reaching-one.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md"
       may_name:
@@ -3867,6 +3881,7 @@ levels:
       - "plugins/mjolnir/scripts/performance.py"
       - "plugins/mjolnir/scripts/spend.py"
     irreversible:
+      - "plugins/mjolnir/scripts/announce.py"
       - "plugins/mjolnir/scripts/deploy_run.py"
       - "plugins/mjolnir/scripts/prune.py"
       - "plugins/mjolnir/scripts/release_branch.py"

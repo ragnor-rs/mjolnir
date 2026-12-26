@@ -1,0 +1,27 @@
+name: Announce carrier
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  announce-carrier:
+    name: Announce carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Assert the rules can fail, can pass, and publish nothing unapproved
+        run: python3 plugins/mjolnir/scripts/announce.py --self-test
