@@ -2247,8 +2247,8 @@ def self_test() -> int:
         shapes: tuple[tuple[str, str | None], ...] = (
             ("no review of the documents is kept", None),
             ("a finding of that review is open", "open"))
-        for label, shape in shapes:
-            _product_documents_suite.plant(reader.load(project), repo, "7", review=shape)
+        for label, reviewed in shapes:
+            _product_documents_suite.plant(reader.load(project), repo, "7", review=reviewed)
             check_that(f"⛔ `ask` exits 1 where {label}", asked(head) == 1, "")
         _product_documents_suite.plant(reader.load(project), repo, "7")
         check_that("⛔ `ask` with no `--change` is refused at the command line, exit 2",
