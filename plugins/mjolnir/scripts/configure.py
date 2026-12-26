@@ -4369,6 +4369,13 @@ _NO_CEILING = (
 )
 
 
+_NO_SUITE = (
+    f"This project cuts releases and states neither `{config.FULL_SUITE}` nor "
+    f"`{config.NO_TESTS}`, so every release would be refused. State the list of every test suite "
+    "it has, or why it has none (§ 56). Nothing was written."
+)
+
+
 # What stays unread while a key the surface marks `# suggested` is undecided, by key. ⛔ The
 # suite holds this to the surface's marks, so a key marked later is refused with its own words.
 UNREAD_WITHOUT: dict[str, str] = {
@@ -4432,6 +4439,11 @@ def _left_open(resolved: config.Config) -> list[str]:
     is refused here and never in the reader every role runs.
     """
     said = [_NO_CEILING] if resolved.get(ALWAYS_LOADED_CEILING) is None else []
+    answered = config.as_block(resolved.get(config.AT_RELEASE))
+    if (resolved.get("release.carrier") == "list"
+            and not {config.FULL_SUITE, config.NO_TESTS} & {
+                f"{config.AT_RELEASE}.{key}" for key in answered}):
+        said.append(_NO_SUITE)
     return said + [
         f"`{key}` is not stated and `{config.declined_by(key)}` does not decline it, so "
         f"{UNREAD_WITHOUT.get(key, 'what reads it reads nothing')}. State one of the two. "
@@ -7402,6 +7414,43 @@ def self_test() -> int:
               and any(config.WINDOW_THRESHOLD in line and config.WINDOW_DECLINED in line
                       for line in undecided_write["report"]),
               f"said {undecided_write['report']!r}")
+    for label, on_disk in (("first configuration", False), ("already configured", True)):
+        answers_kept: list[tuple[str, str, Block]] = [
+            ("neither key", "none.yaml", {}),
+            ("the list", "none.yaml", {"full_suite": [{"workflow": "a-suite"}]}),
+            ("the stated absence", "none.yaml", {"no_tests": "a planted reason"}),
+            ("neither key, several code roots", "trello.yaml", {}),
+            ("the list, several code roots", "trello.yaml", {"full_suite": [
+                {"workflow": "Web checks"}, {"workflow": "Api checks"}, {"workflow": "Build"}]}),
+        ]
+        for keeps, example, settled_by in answers_kept:
+            cutting_answers = config.as_block(_copied(_an_example(example)))
+            cutting_answers["release"] = {
+                "carrier": "list", "publishes_packages": False, "changelog_ci_owned": False,
+                "files": [{"path": "CHANGELOG.md", "kind": "changelog"}]}
+            tiers_kept = config.as_block(cutting_answers["test_tiers"])
+            tiers_kept.pop("at_release", None)
+            if example == "none.yaml":
+                tiers_kept = {"carrier": ABSENT, "absent_reason": "a stated reason"}
+                config.as_block(cutting_answers["host"])["checks"] = [
+                    {"workflow": "a-suite", "mirrors": "a-runner test",
+                     "triggers": ["push -> main"]}]
+            if settled_by:
+                tiers_kept["at_release"] = settled_by
+            cutting_answers["test_tiers"] = tiers_kept
+            where_to = _a_tree({})
+            if on_disk:
+                os.makedirs(os.path.join(where_to, ".claude"))
+                with open(os.path.join(where_to, config.CONFIG_PATH), "w", encoding="utf-8") \
+                        as handle:
+                    handle.write(render(surface_text, routed(surface_text, cutting_answers)[0]))
+            suite_write = write(where_to, cutting_answers)
+            named = any(config.FULL_SUITE in line and config.NO_TESTS in line
+                        for line in suite_write["report"])
+            check(f"⛔ a project that cuts releases is written with a suite list or a stated "
+                  f"absence of tests, and refused with neither ({keeps}, {label})",
+                  suite_write["holds"] is bool(settled_by) and named is not bool(settled_by),
+                  f"said {suite_write['report']!r}")
     declined_answers = config.as_block(_copied(undecided_answers))
     _put(declined_answers, config.WINDOW_DECLINED, "a stated reason")
     declined_write = write(_a_tree({}), declined_answers)

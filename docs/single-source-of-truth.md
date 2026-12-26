@@ -116,6 +116,7 @@ renumbered every reference below, and the run stayed green.
 | 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 | 16 | `every design question cites the rejection rule` | Every text that puts a design question cites the rule giving it an option rejecting every proposal | implement and its approach reference, the filing role's split, fit ask and open questions | forbidding |
 | 17 | `every question that can end the work cites the rule` | Every text that puts a question one of whose answers ends the work cites the rule putting it alone and first, and names its mark | the starting, restoring, implementing, filing, gating, deploying, releasing, adoption and setup roles, at each such ask | forbidding |
+| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, and nothing else is | this repository's own configuration | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
@@ -776,6 +777,8 @@ goes where its resolution can be read back
 stating if something reads it. The scope is `pull-requests: read`, the narrowest the host offers;
 nothing writes; the checkout persists no credential, and the token is handed to the one step that
 needs it rather than left in the git config.
+
+On a push the run takes the planted cases alone and says so, there being no pull request to read.
 
 Check 2 is **prospective**. `reviewThreads.totalCount` was zero on every pull request this
 repository had before the gate, every earlier review finding being an issue comment, which the
@@ -1941,6 +1944,8 @@ lives in an ordering document's argument column. A document's fenced blocks and 
 out, and so is
 any marker **shown** rather than used — an inline-code span or a quoted run — because the section of
 the surface that states this rule has to spell out every form it forbids, and so does the check.
+
+On a push the run takes the planted cases alone and says so, a push carrying no added lines.
 
 The kind is **forbidding**, not computed, and the run says so in its own output. Three shapes are
 matched: a dated record of a pass, a figure
@@ -3272,7 +3277,8 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 
 - **That the list names every suite the project has.** A suite § 31 states is refused where it is
   left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
-  from a gate there; setup names what it left out.
+  from a gate there; setup names what it left out. This repository's own list is held, by
+  `tools/check_single_source.py`: it is every check a push starts.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats
   it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.

@@ -772,6 +772,10 @@ def run(change: Change) -> dict[str, list[str]]:
     return {name: check(change) for name, check in CHECKS}
 
 
+def carries_no_change(event: str | None) -> bool:
+    return event == "push"
+
+
 def self_test(change: Change) -> int:
     by_name = dict(CHECKS)
     named = {ARM_OF.get(name, name) for name, _, _ in VIOLATIONS}
@@ -820,6 +824,16 @@ def self_test(change: Change) -> int:
         else:
             print(f"  green on               exempt: {label}")
 
+    for event, alone in (("push", True), ("pull_request", False),
+                         ("pull_request_review", False), (None, False)):
+        if carries_no_change(event) is alone:
+            print(f"  held                   the event {event}: planted cases alone is "
+                  f"{alone}")
+        else:
+            print(f"  DID NOT HOLD           the event {event}: planted cases alone is "
+                  f"{not alone}")
+            failures += 1
+
     if failures:
         print(
             f"\n{failures} assertion(s) did not hold. A check that cannot fail is not a "
@@ -851,6 +865,9 @@ def main(argv: list[str]) -> int:
         if self_test(WHOLE):
             return 1
         print()
+        if carries_no_change(os.environ.get("GITHUB_EVENT_NAME")):
+            print("A push carries no change to hold, so the planted cases are this run.")
+            return 0
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     try:

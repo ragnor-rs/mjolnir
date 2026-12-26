@@ -8,7 +8,8 @@ name: Release carrier
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
 # either is carried here.
 #
-# ⚠️ This run cuts no release: what it holds is the carrier's own suite against planted trees.
+# ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
+# repository's own version files.
 
 on:
   pull_request:
