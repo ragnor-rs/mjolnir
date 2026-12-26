@@ -416,6 +416,8 @@ file a month, readable by this user alone, for six months.
   and the finding stays in its clone's records.
 - **An absent file is no lead, and nothing else is.** One that is damaged, open to other users, a
   symbolic link, another user's or inside a repository is reported as unread, with the cause.
+- **An entry another version kept can name what this one does not ship.** It is reported and not
+  shown, its figures are still held, and it stops no text by itself.
 
 What was reproduced, offered, filed or declined is kept beside the review's own record, in the
 clone of Mjolnir's repository.

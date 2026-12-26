@@ -45,6 +45,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import config  # noqa: E402 -- the one typing of a parsed document
+import holder  # noqa: E402
 
 LANDED = 0
 REFUSED = 1
@@ -312,11 +313,12 @@ def local_merge(args: _Arguments, landing: Landing, run: Runner) -> dict[str, ob
 
 def private_refusal(args: _Arguments, landing: Landing) -> str:
     said = "\n\n".join(one for one in (args.subject, args.body) if one)
-    if not said or not landing["slug"]:
+    if not landing["slug"]:
         return ""
     import boundary  # noqa: PLC0415
 
-    return boundary.kept_back([said], boundary.side_of_repo(str(landing["slug"])))
+    return boundary.sent_refusal([said], boundary.side_of_repo(str(landing["slug"])),
+                                 holder.identity())
 
 
 def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:

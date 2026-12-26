@@ -82,10 +82,10 @@ fact that is a word this surface itself uses — a site labelled `jira`, a home 
 `root`, a private value of `billed_only` — since that word is vocabulary every project's text
 carries; a project key spelled like one is still refused in its issue-key shape. A refusal
 names the kind and the position and never the value, for the credential rule's reason. The role
-rewrites what was refused in general terms — *an adopting project on a tracker of kind `jira`*,
-`tracker.project_key: <KEY>` — keeping the mechanism and the configuration's shape, and no figure
-of the project ([below](#no-figure-and-no-description-of-another-project-leaves-its-machine)). Its
-report names which kinds it generalized. **Where the target or the source cannot
+rewrites what was refused in general terms — *where the tracker's kind is `jira`*,
+`tracker.project_key: <KEY>` — as a condition of the mechanism, and neither describes the project
+nor gives a figure of it
+([below](#no-figure-and-no-description-of-another-project-leaves-its-machine)). Its report names which kinds it generalized. **Where the target or the source cannot
 be resolved, the identity check is reported unread, never passed.** An item in the source's own
 tracker may name the toolkit and the source itself.
 
@@ -114,10 +114,11 @@ nothing reproduces stays private, and so does one on a machine with no checkout 
 
 **A text for Mjolnir's repository is read against the leads before it leaves.** One that names a
 lead's script beside one of its figures is refused, naming the script and never the figure: in the
-outward check, in a shell command, in the tracker port, where a change is opened or merged, and in
-a push, whose commits are read one by one, the message and the added lines. A figure is found
-under a thousands separator, as a percentage or a fraction, in seconds or milliseconds, and
-encoded. Where the file does not read, a text for Mjolnir's own tracker is refused with the cause.
+outward check, in a shell command, in the tracker port, whichever script calls it, in a record
+written on a change, where a change is opened or merged, and in a push, whose commits are read one
+by one, the message and the added lines. A figure is found under a thousands separator, as a
+percentage or a fraction, in seconds or milliseconds, and encoded. Where the file does not read, a
+text for Mjolnir's own tracker is refused with the cause.
 
 ⛔ **A session opened on another project writes nothing to Mjolnir's tracker**, wherever it has
 moved since, because it has seen that project. A request typed there to file a Mjolnir bug is kept
@@ -125,8 +126,9 @@ as a lead, by [§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-i
 
 What this does not hold: free wording that says another project met the fault; a figure too short
 to tell from any other number, which is one of fewer than three digits that count, a round number
-of four digits apart; a text sent by a tool other than the shell; a session that opens the file by
-hand; and a home directory versioned by a repository kept elsewhere.
+of four digits apart; a text sent by a tool other than the shell; a text a shell command puts
+together as it runs, other than out of a file it reads whole; a session that opens the file by hand;
+and a home directory versioned by a repository kept elsewhere.
 
 ### What the shell inherits is a list of names
 

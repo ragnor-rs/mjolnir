@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -36,7 +37,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import throttle  # noqa: E402
 from run_log import _block, _list, _number, _text  # noqa: E402
-from check_no_project_names import another_project_told  # noqa: E402
+from check_no_project_names import LINE_BREAK, another_project_told  # noqa: E402
 
 Entry = dict[str, object]
 Client = Callable[[list[str], str], "tuple[int, str, str]"]
@@ -76,11 +77,11 @@ nodes{number reviews(first:100){totalCount nodes{databaseId url body}}}}}}"""
 
 
 class Unread(Exception):
-    """The host did not give the whole of what was asked for."""
+    pass
 
 
 class Refused(Exception):
-    """Nothing was written, for the reason stated."""
+    pass
 
 
 def _rows(value: object) -> list[Entry]:
@@ -240,6 +241,15 @@ def matches(text: str) -> list[Entry]:
         terms = [name for name, term in WIDE.items() if re.search(term, line, re.IGNORECASE)]
         if terms:
             found.append({"terms": terms, "line": line})
+    rows = text.split("\n")
+    for first, second in zip(rows, rows[1:]):
+        if not first.strip() or not second.strip():
+            continue
+        both = LINE_BREAK.sub(" ", f"{first}\n{second}")
+        terms = [name for name, term in WIDE.items() if re.search(term, both, re.IGNORECASE)
+                 and not any(re.search(term, one, re.IGNORECASE) for one in (first, second))]
+        if terms:
+            found.append({"terms": terms, "line": both})
     if another_project_told(text) and not found:
         found.append({"terms": ["told"], "line": text})
     return found
@@ -285,8 +295,7 @@ def show(place: Path) -> int:
         old, new = _text(row["old"]).splitlines(), _text(row["new"]).splitlines()
         out += [f"## {number}. {row.get('is', row['kind'])}, {row['field']}", "",
                 _text(row.get("url")), "", f"Why: {row['reason']}", "", "```diff",
-                *(f"- {line}" for line in old if line not in new),
-                *(f"+ {line}" for line in new if line not in old), "```", ""]
+                *(line for line in difflib.ndiff(old, new) if line[:1] in "+-"), "```", ""]
     place.joinpath("proposals.md").write_text("\n".join(out), encoding="utf-8")
     told: Entry = {"proposals": len(rows), "mark": bound,
                    "read": os.fspath(place / "proposals.md")}
@@ -317,6 +326,11 @@ def _where(repository: str, row: Entry) -> tuple[str, str]:
     return f"{base}/{folder}/{at}", "PATCH"
 
 
+def _key(row: Entry) -> str:
+    named: list[object] = [row[each] for each in ("kind", "at", "field", "old", "new")]
+    return mark(json.dumps(named))
+
+
 def apply(host: Host, place: Path, at_most: int = 0,
           now: Callable[[], float] = time.time) -> int:
     rows, bound = _proposals(place)
@@ -330,26 +344,26 @@ def apply(host: Host, place: Path, at_most: int = 0,
     wrote = 0
     for row in rows:
         old, new = _text(row["old"]), _text(row["new"])
-        named: list[object] = [row["kind"], row["at"], row["field"], old, new]
-        key = mark(json.dumps(named))
+        key = _key(row)
         if key in finished:
             continue
         if at_most and wrote >= at_most:
             break
         path, method = _where(host.repository, row)
+        _pace(host, [_when(one) for one in done], now)
         current = _text(_block(host.call(path)).get(_text(row["field"])))
         if current != new and current != old:
             skipped.append(f"{_text(row.get('url')) or path}: changed since it was read")
             continue
         if current == old:
-            _pace(host, [_when(one) for one in done], now)
             host.call(path, method, {_text(row["field"]): new})
             wrote += 1
             done.append({"key": key, "at": now()})
         else:
             done.append({"key": key, "at": 0})
+        finished.add(key)
         _write(log, done)
-    left = len(rows) - len(done)
+    left = sum(_key(row) not in finished for row in rows)
     told: Entry = {"written": wrote, "left": left, "skipped": skipped}
     print(json.dumps(told, indent=2))
     return 1 if skipped or left else 0
@@ -368,9 +382,6 @@ def _pace(host: Host, times: list[float], now: Callable[[], float]) -> None:
             host.sleep(within - (at - recent[-allowed]) + 1)
     if times and now() - max(times) < APART:
         host.sleep(APART)
-
-
-# --- the self-test ------------------------------------------------------------------------
 
 
 class Planted:

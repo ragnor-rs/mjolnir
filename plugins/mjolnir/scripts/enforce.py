@@ -78,6 +78,7 @@ from typing import (TYPE_CHECKING, Callable, Iterator, Mapping, NamedTuple, Prot
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import spend as position  # noqa: E402 -- the one reading of where a command is
+import holder  # noqa: E402
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
@@ -108,6 +109,7 @@ import performance  # noqa: E402
 # the one it stands in for.
 
 if TYPE_CHECKING:
+    import leads
     from config import Block, Value
 
     Held = list[tuple[Path, Block]]
@@ -3022,7 +3024,7 @@ PUSH_VALUE_FLAGS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 PUSH_DELETES = {"--delete", "-d", "--all", "--mirror"}
 PUSH_REMOVES = {"--delete", "-d"}
 TAGS_ONLY = "--tags"
-WHOLE_PUSHES = {"--all": "--branches", "--mirror": "--all", TAGS_ONLY: "--tags"}
+WHOLE_PUSHES = {"--all": "--branches", "--branches": "--branches", "--mirror": "--all", TAGS_ONLY: "--tags"}
 LINEAR_MERGE_FLAGS = {"--ff-only", "--squash"}
 LINEAR_PULL_FLAGS = {"--ff-only", "--rebase", "-r"}
 NOT_LINEAR_FLAGS = {"--no-ff", "--no-rebase", "--rebase=false"}
@@ -3111,6 +3113,8 @@ def pushes(command: str, cwd: str, git: GitRun | None = None,
             alone = [current] if current and TAGS_ONLY not in rest else []
             for place, spec in enumerate(named[1:] or alone):
                 if place and named[place] == "tag" or spec == "tag" and place + 2 < len(named):
+                    if every_reference and spec != "tag":
+                        updates.append((f"refs/tags/{spec}", "", False))
                     continue
                 plus = spec.startswith("+")
                 source, sep, target = spec.lstrip("+").partition(":")
@@ -3119,6 +3123,8 @@ def pushes(command: str, cwd: str, git: GitRun | None = None,
                 if not sep:
                     target = current if source == "HEAD" else source
                 if target.startswith("refs/") and not target.startswith("refs/heads/"):
+                    if every_reference:
+                        updates.append((source, "", plus))
                     continue
                 updates.append((source, target.removeprefix("refs/heads/"), plus))
             found.append({"dir": here, "remote": remote,
@@ -5653,13 +5659,54 @@ PUSH_READ_LIMIT = 32 * 1024 * 1024
 COMMIT_MARK = "\x01commit\x01"
 
 
-def _carried_by(directory: str, remote: str, sources: Sequence[str]) -> list[str] | None:
+def _published(directory: str, remote: str, git: GitRun) -> list[str]:
+    def plain(address: str) -> str:
+        return "/".join(re.split(r"[/:]", address.strip().rstrip("/").removesuffix(".git"))[-2:])
+
+    code, listed = git(directory, ["remote"])
+    names = listed.split() if code == 0 else []
+    if remote not in names:
+        same = []
+        for name in names:
+            code, address = git(directory, ["remote", "get-url", name])
+            if code == 0 and plain(address) == plain(remote):
+                same.append(name)
+        names = same
+    else:
+        names = [remote]
+    return ["--not", *(f"--remotes={name}" for name in names)] if names else []
+
+
+def _added(hunk: str, reading: leads.Reading) -> list[str]:
+    import leads  # noqa: PLC0415
+
+    found: list[str] = []
+    paragraph: list[str] = []
+    for line in [*hunk.splitlines(), " "]:
+        if line[:1] not in ("+", " ") or line.startswith("+++ "):
+            continue
+        if line[1:].strip():
+            paragraph.append(line)
+            continue
+        added = [one[1:] for one in paragraph if one[0] == "+"]
+        found += leads.blocks("\n".join(added))
+        prose = [one for one in paragraph if not one[1:].lstrip().startswith("|")]
+        around = "\n".join(one[1:] for one in prose if one[0] == " ")
+        if around and len(around.splitlines()) < len(prose) and not leads.held(
+                [around], reading).names:
+            found.append("\n".join(one[1:] for one in prose))
+        paragraph = []
+    return found
+
+
+def _carried_by(directory: str, remote: str, sources: Sequence[str], reading: leads.Reading,
+                git: GitRun) -> list[str] | None:
     with tempfile.TemporaryFile() as out:
         try:
             done = subprocess.run(
                 ["git", "-C", directory, "log", "-p", "--no-color", "--no-ext-diff", "--text",
-                 "--unified=0", "--diff-merges=remerge", f"--format={COMMIT_MARK}%B%x02", *sources,
-                 "--not", f"--remotes={remote}"],
+                 "--unified=3", "--diff-merges=remerge", f"--format={COMMIT_MARK}%B%x02", *sources,
+                 *_published(directory, remote, git)],
                 stdout=out, stderr=subprocess.DEVNULL, timeout=PUSH_READ_SECONDS, check=False)
         except (OSError, subprocess.SubprocessError):
             return None
@@ -5667,17 +5714,13 @@ def _carried_by(directory: str, remote: str, sources: Sequence[str]) -> list[str
             return None
         out.seek(0)
         said = out.read().decode("utf-8", "replace")
-    import leads  # noqa: PLC0415
-
     found: list[str] = []
     marks = re.compile(r"^(?:@@.*|diff --git .*)$", re.MULTILINE)
     for one in said.split(COMMIT_MARK)[1:]:
         message, _, difference = one.partition("\x02")
         found.append(message)
         for hunk in marks.sub(COMMIT_MARK, difference).split(COMMIT_MARK):
-            found += leads.blocks("\n".join(
-                line[1:] for line in hunk.splitlines()
-                if line.startswith("+") and not line.startswith("+++ ")))
+            found += _added(hunk, reading)
     return found
 
 
@@ -5699,10 +5742,10 @@ def private_push_guard(command: str, cwd: str, *, git: GitRun | None = None) -> 
         if reading.unread and not reading.leads:
             return _deny(f"This push is refused. "
                          f"{leads.refusal(leads.Held(unread=reading.unread), True)}")
-        if not reading.leads:
+        if not reading.leads and not reading.foreign:
             continue
         sources = [source or "HEAD" for source, _branch, _plus in push["updates"]]
-        texts = _carried_by(push["dir"], push["remote"], sources) if sources else []
+        texts = _carried_by(push["dir"], push["remote"], sources, reading, runner) if sources else []
         if texts is None:
             return _deny(
                 f"What this push carries could not be read whole, and a figure kept privately from "
@@ -7032,6 +7075,11 @@ def write_offer(address: str, checked: str, merged: str, given: str, by: str, at
 
 def _post_record(slug: str, number: str, body: str, said: str,
                  runner: HostRun) -> tuple[str, int]:
+    import boundary  # noqa: PLC0415
+
+    private = boundary.sent_refusal([body], boundary.side_of_repo(slug), holder.identity())
+    if private:
+        return f"Refused: {private} Nothing was written.", 2
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as out:
         out.write(body + "\n")
         path = out.name

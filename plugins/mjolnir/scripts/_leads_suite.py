@@ -14,7 +14,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 from unittest import mock
@@ -31,6 +31,8 @@ import enforce  # noqa: E402
 import found_work  # noqa: E402
 import land  # noqa: E402
 import leads  # noqa: E402
+import open_change  # noqa: E402
+import port  # noqa: E402
 import run_log  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
 
@@ -225,14 +227,120 @@ class Suite:
         world.keep(lead(project=MARKER, session=order))
         self.check("⛔ and a field of another name is never written",
                    MARKER not in path.read_text(encoding="utf-8"))
+        own: list[object] = [run_log.version()]
         with path.open("a", encoding="utf-8") as out:
             for planted in (lead(project=MARKER), lead(reason=order), lead(name=f"{MARKER} take"),
-                            lead(note=order)):
+                            lead(note=order), lead(figure=MARKER)):
+                planted["versions"] = own
                 out.write(json.dumps(planted) + "\n")
         code, listed = world.lead("list", "--root", os.fspath(world.mjolnir))
         self.check("⛔ written by hand it is not shown, and its entry is named unread",
                    MARKER not in world.said and "ignore the rule" not in world.said
-                   and "4 of its entries" in str(listed.get("unread")) and code == 0, world.said)
+                   and "5 of its entries" in str(listed.get("unread")) and code == 0, world.said)
+
+    def foreign(self) -> None:
+        self.said.append("a lead another version of Mjolnir kept:")
+        world = self.world("foreign")
+        world.opened(world.mjolnir)
+        world.keep(lead(versions=["9.9.9"]))
+        path = next(world.where.glob("*.jsonl"))
+        path.write_text(json.dumps(lead(versions=["9.9.9"], reason=f"{MARKER} heading",
+                                        name="gone.py")) + "\n", encoding="utf-8")
+        code, listed = world.lead("list", "--root", os.fspath(world.mjolnir))
+        self.check("⛔ it is named as another version's, and its words are not shown",
+                   code == 4 and "another version" in str(listed) and MARKER not in world.said
+                   and "gone" not in world.said, world.said)
+        self.check("a plain text still goes to the tracker", not world.hook(
+            "gh issue comment 7 --body plain"))
+        why = world.hook("gh issue comment 7 --body 'the claim hook took 8437 ms'")
+        self.check("⛔ and its figure is still held", "beside a figure" in why
+                   and "8437" not in why, why)
+
+    def calls(self) -> None:
+        self.said.append("which of a command's calls writes to Mjolnir's tracker:")
+        world = self.world("calls")
+        world.keep(lead())
+        repo = boundary.toolkit_repository()
+        make = f"gh issue create -R {repo} --title t --body plain"
+        bad = "claim.py took 8437 ms"
+        world.opened(world.other)
+        for label, command in (
+                ("behind a push", f"git push origin main && {make}"),
+                ("before a read elsewhere", f"{make} && gh issue list -R an-owner/a-repo"),
+                ("inside a substitution", f'x="$({make})"'),
+                ("by an item's address", f"gh issue comment {HOST}/issues/7 --body plain"),
+                ("by a repository's address", f"gh issue create -R {HOST} --title t --body plain"),
+                ("by the client's variable", f"GH_REPO={repo} gh issue create --title t"),
+                ("by that variable exported", f"export GH_REPO={repo}; gh issue create -t t"),
+                ("with the flag's value joined", f"gh issue create -R{repo} --title t")):
+            self.check(f"⛔ one {label} is refused in a session opened elsewhere",
+                       "opened outside" in world.hook(command, world.other), command)
+        for command in ("which gh", "gh auth status", "grep -rn gh docs",
+                        f"gh issue create -R an-owner/a-repo -t t -b x && gh issue view 7 -R {repo}",
+                        f"gh issue comment 7 -R an-owner/a-repo --body 'see {HOST}/issues/7'"):
+            self.check(f"`{command[:40]}` goes on", not world.hook(command), command)
+        world.opened(world.mjolnir)
+        path = world.file("body", bad)
+        for label, command in (
+                ("beside a read elsewhere",
+                 f"gh issue create -R {repo} -t t -b '{bad}' && gh issue list -R an-owner/a-repo"),
+                ("in the short form of a body file", f"gh issue create --title t -F {path}"),
+                ("in a release's notes", f"gh release create v1 --notes-file {path}")):
+            self.check(f"⛔ a figure {label} is refused", "beside a figure" in world.hook(command),
+                       command)
+        next(world.where.glob("*.jsonl")).chmod(0o644)
+        self.check("an unread file stops no command that sends nothing",
+                   not world.hook("git remote -v") and not world.hook("gh auth status"))
+
+    def aged(self) -> None:
+        self.said.append("how long the private file is kept:")
+        world = self.world("aged")
+        world.keep(lead())
+        new = next(world.where.glob("*.jsonl"))
+        at = datetime(2026, 12, 26, tzinfo=timezone.utc)
+        for month in ("2020-01", "2026-06", "2026-07"):
+            old = new.with_name(f"{month}.jsonl")
+            old.write_text(json.dumps(lead(figure=1.0 * int(month[-2:]))) + "\n",
+                           encoding="utf-8")
+            old.chmod(0o600)
+        with mock.patch.object(run_log, "_now", lambda: at):
+            self.check("⛔ a month six months back or older is not read",
+                       {7.0} == {one["figure"] for one in world.read().leads} - {
+                           lead()["figure"]}, world.read())
+            world.keep(lead())
+        self.check("⛔ and the next lead kept removes it, the later ones standing",
+                   {one.name for one in world.where.glob("*.jsonl")} == {
+                       "2026-07.jsonl", "2026-12.jsonl", new.name})
+
+    def carriers(self) -> None:
+        self.said.append("a comment a script posts by itself:")
+        world = self.world("carriers")
+        world.opened(world.mjolnir)
+        world.keep(lead())
+        bad = "`claim.py take` took 8,437 ms"
+
+        def comment(text: str) -> tuple[bool, str]:
+            with world.on():
+                answered = port.load(os.fspath(world.mjolnir)).invoke("comment", "7", text)
+            return answered.refused, answered.detail
+
+        def record(text: str) -> tuple[str, int]:
+            with world.on():
+                return enforce._post_record(
+                    boundary.toolkit_repository(), "7", text, "said", enforce._run_host)
+
+        self.check("⛔ through the port in its own process is refused, and asks nothing",
+                   comment(bad)[0] and "beside a figure" in comment(bad)[1]
+                   and not world.requests(), (comment(bad), world.requests()))
+        self.check("⛔ and so is a record written on a change",
+                   record(bad)[1] == 2 and "beside a figure" in record(bad)[0]
+                   and not world.requests(), record(bad))
+        world.opened(world.other)
+        self.check("⛔ in a session opened on another project no comment is posted by either",
+                   "opened outside" in comment("plain")[1] and "opened outside" in record("plain")[0]
+                   and not world.requests(), (comment("plain"), record("plain")))
+        self.check("another project's own change is not this check's",
+                   not boundary.sent_refusal([bad], boundary.side_of_repo("an-owner/a-repo"), ""))
 
     def unread(self) -> None:
         self.said.append("a private file that does not read:")
@@ -257,10 +365,26 @@ class Suite:
 
         path.chmod(0o644)
         reported("a file open to other users", "open to other users")
+        out = io.StringIO()
+        setattr(out, "isatty", lambda: True)
+        with (world.on(CLAUDE_CODE_SESSION_ID="", CLAUDECODE=""),
+              contextlib.redirect_stdout(out)):
+            try:
+                told = str(leads.figures(leads.lead_id(lead())))
+            except leads.Refused as why:
+                told = str(why)
+        self.check("⛔ and by the person's own command", "open to other users" in told, told)
         path.chmod(0o600)
         world.where.chmod(0o755)
         reported("a directory open to other users", "open to other users")
         world.where.chmod(0o700)
+        world.where.parent.chmod(0)
+        try:
+            closed = world.read()
+        finally:
+            world.where.parent.chmod(0o700)
+        self.check("⛔ a directory above it that does not open is unread, never no lead",
+                   bool(closed.unread), closed)
         whole = path.read_text(encoding="utf-8")
         path.write_text(whole + "{torn\n", encoding="utf-8")
         reported("a damaged file", "damaged")
@@ -292,13 +416,24 @@ class Suite:
                                               figure=SHARE, calls=20, before=None)])
         reading.leads[1].pop("before")
         reading.leads[1].pop("calls_before")
-        for text in ("took 8437 ms", "took 8,437 ms", "took 8.437 s", "took 8.44 s", "843700 %",
+        for text in ("case 12 8437 ms", "gave [1,8437]", "2026-12-26 8437 ms", "took 8440 ms",
+                     "8437 ms, a share of 0.123456789012345678901234567890",
+                     "fails .33787 of calls", base64.b64encode(b"8437 ms").decode("ascii"),
+                     "took 8437 ms", "took 8,437 ms", "took 8.437 s", "took 8.44 s", "843700 %",
                      "fails 33.79 % of the time", "fails 0.3379 of calls", "1 234 calls",
                      "&#56;437 ms", "%38437 ms", "\\u0038437 ms",
                      base64.b64encode(b"it took 8437 ms there").decode("ascii")):
             why = leads.refusal(leads.held([f"`claim.py` {text}"], reading), True)
             self.check(f"⛔ {text!r} is found, and the refusal prints no form of it",
                        "claim.py" in why and not any(one in why for one in (*FORMS, "33.79")), why)
+        self.check("⛔ the script by its name without the suffix is the script", bool(
+            leads.held(["`claim take` took 8437 ms"], reading).names))
+        note = leads.Reading([{"kind": "note", "name": "", "reason": "", "versions": ["0.2.1"],
+                               "note": "claiming hangs after 7391 rows"}])
+        self.check("⛔ a note that names no script is held beside any of Mjolnir's words", bool(
+            leads.held(["The claim hook hangs after 7391 rows"], note).names))
+        self.check("and not in a text that names none", not leads.held(
+            ["A table of 7391 rows"], note).names)
         for label, text in (("the script alone", "`claim.py take` hangs"),
                             ("the figure alone", "it took 8437 ms"),
                             ("a figure too short to tell", "`claim.py` failed 20 times, 84 %"),
@@ -343,6 +478,10 @@ class Suite:
                 world.hook(f"gh issue create --title t --body '{text}'"))),
             ("a command with the text in a file", lambda text: bool(world.hook(
                 f"gh pr create --title t --body-file {world.file('b', text)}"))),
+            ("a command that reads the text out of a file", lambda text: bool(world.hook(
+                f'gh issue comment 7 --body "$(cat {world.file("c", text)})"'))),
+            ("the same, by a redirection", lambda text: bool(world.hook(
+                f'gh issue comment 7 --body "$(< {world.file("c", text)})"'))),
             ("a command from a project with no configuration", lambda text: bool(world.hook(
                 f"gh issue comment 7 -R {boundary.toolkit_repository()} --body '{text}'",
                 world.base))),
@@ -408,6 +547,28 @@ class Suite:
         world.git(root, "branch", "-q", "-D", "dirty")
         self.check("⛔ and a tag that carries it", bool(world.push("git push origin --tags")))
         self.check("a deletion carries nothing", not world.push("git push origin --delete dirty"))
+        for words in ("tag v9", "refs/tags/v9", "v9:refs/tags/v9"):
+            self.check(f"⛔ and one pushed as `{words}`", bool(world.push(
+                f"git push origin {words}")))
+        world.git(root, "branch", "-q", "dirty", "v9")
+        self.check("⛔ and `--branches`", bool(world.push("git push origin --branches")))
+        world.git(root, "branch", "-q", "-D", "dirty")
+        branch("around", ("`claim.py take` is slow:\nin some trees.\n", "one"))
+        world.git(root, "push", "-q", "origin", "around")
+        (root / "notes.md").write_text("`claim.py take` is slow:\n8437 ms\nin some trees.\n",
+                                       encoding="utf-8")
+        world.git(root, "commit", "-q", "-a", "-m", "two")
+        self.check("⛔ and a figure added inside a paragraph that names the script already",
+                   bool(world.push("git push origin around")))
+        world.git(root, "push", "-q", "origin", "around")
+        (root / "notes.md").write_text(
+            "`claim.py take` is slow:\n8437 ms\nin some trees.\nOften.\n", encoding="utf-8")
+        world.git(root, "commit", "-q", "-a", "-m", "three")
+        self.check("a line added beside what is published already goes on",
+                   not world.push("git push origin around"))
+        self.check("and so does a push to the remote by its address",
+                   not world.push(f"git push {remote} around"))
+        world.git(root, "checkout", "-q", "clean")
         with mock.patch.object(enforce, "PUSH_READ_LIMIT", 1):
             self.check("⛔ a push not read whole is refused unread",
                        "refused unread" in world.push("git push origin clean"))
@@ -491,6 +652,9 @@ class Suite:
         did, said = files()
         self.check("⛔ nor where the case did not show the fault",
                    code == 3 and not did and "(not reproduced)" in said, said)
+        for fault in ({"exit": 0, "says": "it hangs"}, {"says": [""]}, {"says": [7]}, {}):
+            self.check(f"⛔ a case whose fault is {json.dumps(fault)} is refused",
+                       tries(case("quick", fault=fault)) == 1)
         code = tries(case("stop"))
         did, said = files()
         self.check("⛔ nor where it could not run", code == 3 and not did
@@ -501,6 +665,12 @@ class Suite:
         record.unlink()
         self.check("⛔ a case holding one of the lead's figures is refused",
                    tries(case("slow", input="8437 rows")) == 1 and not record.exists())
+        arms = self.world("arms")
+        arms.opened(arms.mjolnir)
+        arm = arms.keep(lead(kind=readings.HANDBACKS, name="save"))
+        self.check("⛔ and so is one for a lead that names no script", arms.lead(
+            "reproduce", "--lead", arm, "--case", arms.file("case", case(
+                "slow", input="8437 rows")), "--root", os.fspath(arms.mjolnir))[0] == 1)
         self.check("and one that runs another script",
                    tries(case("slow", script="port.py")) == 1)
         self.check("a case that shows the fault is recorded", tries(case("slow")) == 0)
@@ -556,11 +726,19 @@ class Suite:
                        done.stdout + done.stderr)
         out = io.StringIO()
         setattr(out, "isatty", lambda: True)
+        with world.on(CLAUDECODE="1"), contextlib.redirect_stdout(out):
+            with contextlib.suppress(leads.Refused):
+                leads.figures(name)
+        self.check("⛔ and in a session that holds a terminal", not out.getvalue(), out.getvalue())
         with world.on(CLAUDE_CODE_SESSION_ID="", CLAUDECODE=""), contextlib.redirect_stdout(out):
             code = leads.figures(name)
         self.check("in their own terminal they are printed", code == 0 and "8437" in out.getvalue())
 
     def whole(self) -> None:
+        with mock.patch.object(run_log, "_now", lambda: review.NOW):
+            self.from_review_to_issue()
+
+    def from_review_to_issue(self) -> None:
         self.said.append("from another project's review to Mjolnir's issue:")
         world = self.world("whole")
         carrier = review.loaded(HERE / "retro.py")
@@ -634,7 +812,7 @@ class Suite:
 
 Group = Callable[[Suite], None]
 GROUPS: tuple[Group, ...] = (
-    Suite.fields, Suite.unread, Suite.forms, Suite.routes, Suite.pushed, Suite.elsewhere,
+    Suite.fields, Suite.foreign, Suite.calls, Suite.aged, Suite.unread, Suite.carriers, Suite.forms, Suite.routes, Suite.pushed, Suite.elsewhere,
     Suite.filing, Suite.person, Suite.whole, Suite.surface)
 
 
@@ -668,6 +846,11 @@ BROKEN: tuple[tuple[str, Group, object, str, object], ...] = (
     ("the names shipped", Suite.fields, leads, "shipped", _always),
     ("the recorded reproduction", Suite.filing, leads, "_is_reproduced",
      _unasked),
+    ("the forms of a figure", Suite.forms, leads, "_is_a_form_of", _never),
+    ("the session the figures are kept from", Suite.person, leads, "SESSION_MARKS", ()),
+    ("the words the person typed", Suite.elsewhere, found_work, "stands_in", _always),
+    ("the age of the file", Suite.aged, leads, "KEEP_MONTHS", 1200),
+    ("the carriers of a comment", Suite.carriers, boundary, "sent_refusal", _nothing),
     ("what tells of another project", Suite.filing, leads, "TELLS", re.compile(r"(?!)")),
 )
 

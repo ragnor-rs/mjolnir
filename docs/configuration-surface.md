@@ -633,7 +633,7 @@ everywhere:
 | whether a comment can be posted | **yes**, and this is the one row that refutes the table above: the connector posts one, lists them, reads one back, and the board's own history names `COMMENT` as an action type | a live board |
 | whether a check item can be removed | the connector has `create`, `add_item` and `update_item` — rename and tick — and **no delete**, which is the table's row exactly; the checklist endpoint documents `DELETE /checklists/{id}/checkItems/{id}` | both, disagreeing |
 | whether labels can be set at creation | the connector creates a card from a list, a name, a description, a due date and a position, then attaches labels one call each — the table's row; the card endpoint documents `idLabels` on the create and on the update | both, disagreeing |
-| what a custom field costs | the board read had no custom field, and the connector addresses one by an option id per type. So the one value § 4.5 names reaches this tracker as the card's own `due`, and a facet pointing anywhere else is refused naming the power-up it would need | a live board |
+| what a custom field costs | a board can have none, and the connector addresses one by an option id per type. So the one value § 4.5 names reaches this tracker as the card's own `due`, and a facet pointing anywhere else is refused naming the power-up it would need | a live board |
 | how a card is addressed by its number | the card endpoints take an id or a short link and **not** the number; the number resolves only as a nested segment of the board's own card path, which is the slot the documented `filter` keyword occupies. So the adapter resolves a number through the board's card index instead — which is also the only route to an **archived** card by number | both, agreeing |
 | whether a collection can be read whole | the card collection names no cursor, and a collection answers at most 1000. So there is no page to follow and nothing to truncate, and the only honest guard is to **refuse** an answer that reaches the ceiling — a board that genuinely holds that many included | the published reference |
 | what a refusal looks like | 429 with the limit named, at 300 requests per 10 seconds per key and 100 per token; the key and the token travel as query parameters, which is why every failure message here names them rather than quoting the call it made | the published reference |
@@ -652,9 +652,9 @@ reference's word and nothing beyond it. What a run of it takes is a board and th
 repository's own roles are handed holds neither, since nothing here is configured for that tracker.
 
 The implementation's own suite cannot answer what the host does with a payload, which is why the
-read half is driven against a live board by hand and recorded on the work item: a board
-past one page read whole, a card's columns out of one query, and the pull-request guard refusing a
-real pull request number.
+read half has to be driven against a live board by hand and recorded on the work item: a
+collection past one page read whole, a card's columns out of one query, and the pull-request guard
+refusing a pull request's number.
 
 ### What building the issue implementation established
 
@@ -1459,7 +1459,7 @@ switched off every account connector and the one uncalled plugin.
   the two sessions differ by 13.2k: a transcript holds no tool's schema.
 - **The reading takes seconds**: 6.1 s over 1.4 GB of stored transcripts.
 - **The harness keeps a count of plugin use of its own, and it is not read.** It is machine-wide,
-  no definition of it was found, and it read 299 for a plugin no transcript here shows called.
+  so it counts uses no transcript of this repository shows, and no definition of it was found.
 - **What a person's organisation forces on or off is not read**, so such a server or plugin can be
   proposed where the setting would not hold. The reading of a later session says so where it does
   not. A hook's record names no plugin, which is why a plugin with hooks is never proposed.

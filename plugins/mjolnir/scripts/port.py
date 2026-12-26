@@ -1463,6 +1463,9 @@ class Port:
         if adapter is None or not adapter.implements(operation):
             return Outcome(operation, performed=False, detail=fallback)
         performs = adapter.operations[operation]
+        private = private_refusal(operation, args, self.config.skills_root)
+        if private:
+            return Outcome(operation, performed=False, refused=True, detail=private)
         try:
             if not callable(performs):
                 raise TypeError(f"{performs!r} is not a callable object")
@@ -6505,10 +6508,8 @@ def private_refusal(operation: str, arguments: Sequence[object], skills_root: st
     import boundary  # noqa: PLC0415
 
     target = boundary.side_of_root(skills_root)
-    if not boundary.is_mjolnir(target):
-        return ""
-    return (boundary.opened_elsewhere(holder.identity())
-            or boundary.kept_back(["\n\n".join(str(one) for one in arguments)], target))
+    return boundary.sent_refusal(["\n\n".join(str(one) for one in arguments)], target,
+                                 holder.identity())
 
 
 def body_write_refusal(item: str, skills_root: str) -> str:

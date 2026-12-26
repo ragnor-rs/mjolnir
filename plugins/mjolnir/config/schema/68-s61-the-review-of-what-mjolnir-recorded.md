@@ -87,8 +87,8 @@ A kept finding is refused whole where one of its fields is not of the fixed ones
 of Mjolnir's on the machine, the answer is the same and no request is made.
 
 **Mjolnir's own review shows the open leads beside its findings**, at most three of both together,
-each by name, reason and version. One that was filed or declined is shown again only when a later
-version met it.
+each by name, reason and version. One that was filed or declined is shown again only when a
+version it was not answered for met it.
 
 ### Whether a fix worked
 

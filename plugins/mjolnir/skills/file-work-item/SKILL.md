@@ -79,6 +79,14 @@ never quoted to raise that question. Every question this role puts then quotes t
 text, in quotation marks, and section 5 passes them. Where there are none, this role is not entered
 and the work is done under that item.
 
+A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
+and so are `file` closing their prompt and a typed yes to a reply that left one question open,
+whether to file named work. ⛔ **The last two file only the work described beside them, or named in
+the question they answer**, and never other work this session found: the port compares a yes's
+question with the title by their words alone, so this role compares what they mean. Each is spent
+once the person types again, so what this role has to ask on one goes through the question tool,
+never into a reply that ends the turn.
+
 ⛔ **A bug of Mjolnir's asked for in a session opened on another project is not filed.** Keep the
 person's words as a lead and end there: nothing is written to Mjolnir's tracker, and the reply says
 the lead stays on this machine until a session opened on Mjolnir's repository reproduces it
@@ -88,14 +96,6 @@ the lead stays on this machine until a session opened on Mjolnir's repository re
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/leads.py" note --text '<their words>' [--name <script>]
 ```
-
-A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
-and so are `file` closing their prompt and a typed yes to a reply that left one question open,
-whether to file named work. ⛔ **The last two file only the work described beside them, or named in
-the question they answer**, and never other work this session found: the port compares a yes's
-question with the title by their words alone, so this role compares what they mean. Each is spent
-once the person types again, so what this role has to ask on one goes through the question tool,
-never into a reply that ends the turn.
 
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.

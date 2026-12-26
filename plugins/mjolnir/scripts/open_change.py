@@ -57,6 +57,7 @@ import boundary  # noqa: E402 -- the outward check on what the change carries
 import claim  # noqa: E402 -- the one derivation of a change's base
 import config  # noqa: E402 -- the one typing of a parsed document
 import frozen  # noqa: E402
+import holder  # noqa: E402
 import test_plan  # noqa: E402
 import title_form  # noqa: E402 -- what a title opens with
 
@@ -264,6 +265,10 @@ def prepared(args: _Arguments,
                                        args.skills_root, args.source_root)
     if code != 0:
         raise Refused(f"the outward check refused the title or the body:\n{said}")
+    private = boundary.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
+                                    holder.identity())
+    if private:
+        raise Refused(private)
     return base, body, notes
 
 

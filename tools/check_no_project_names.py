@@ -245,7 +245,7 @@ TOLD_ALLOWED: dict[str, dict[str, str]] = {
             "published tools, each cited by its public address",
     },
     "tools/public_texts.py": {
-        "surveyed": "the search terms themselves",
+        r'"surveyed": r"\bsurvey(?:s|ed)?\b"': "the search terms themselves",
     },
 }
 

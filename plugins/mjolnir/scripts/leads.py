@@ -75,9 +75,6 @@ class Unread(Exception):
     pass
 
 
-# --- one lead, field by field ----------------------------------------------------
-
-
 def shipped(name: str) -> bool:
     words = name.split(" ")
     hooks = {" ".join((script, *given)) for _event, script, given
@@ -135,18 +132,29 @@ def _checked(loaded: object) -> Record:
     return entry(one)
 
 
+def _foreign(loaded: object) -> Record:
+    one = _block(loaded)
+    versions = [_text(each) for each in _list(one.get("versions"))]
+    if (set(one) - {*STATED, *FIGURES} or one.get("kind") not in KINDS or not versions
+            or not all(map(VERSION.match, versions)) or run_log.version() in versions):
+        return {}
+    try:
+        return entry({**one, "kind": readings.LENGTH, "name": "leads.py",
+                      "reason": ""})
+    except Refused:
+        return {}
+
+
 def lead_id(one: Mapping[str, object]) -> str:
     key = "|".join(_text(one.get(each)) for each in ("kind", "name", "reason", NOTE))
     return f"lead-{hashlib.sha256(key.encode('utf-8')).hexdigest()[:8]}"
-
-
-# --- the private file --------------------------------------------------------------
 
 
 @dataclass
 class Reading:
     leads: list[Record] = field(default_factory=list)
     unread: list[str] = field(default_factory=list)
+    foreign: list[Record] = field(default_factory=list)
 
 
 def place() -> Path:
@@ -193,8 +201,14 @@ def _opened(path: Path, flags: int) -> int:
     return handle
 
 
-def _months(where: Path) -> list[Path]:
-    return sorted(one for one in where.iterdir() if MONTH.match(one.name))
+def _months(where: Path) -> tuple[list[Path], list[Path]]:
+    now = run_log._now()
+    first = now.year * 12 + now.month - KEEP_MONTHS
+    held: tuple[list[Path], list[Path]] = ([], [])
+    for one in sorted(where.iterdir()):
+        if MONTH.match(one.name):
+            held[int(one.name[:4]) * 12 + int(one.name[5:7]) <= first].append(one)
+    return held
 
 
 def _lines(path: Path) -> list[str]:
@@ -217,13 +231,18 @@ def _lines(path: Path) -> list[str]:
 
 def read() -> Reading:
     where, found = place(), Reading()
-    if not os.path.lexists(where):
+    try:
+        os.lstat(where)
+    except (FileNotFoundError, NotADirectoryError):
         return found
+    except OSError as error:
+        return Reading(unread=[f"the private file's directory does not read "
+                               f"({type(error).__name__})"])
     try:
         fault = _place_fault(where)
         if fault:
             return Reading(unread=[fault])
-        months = _months(where)
+        months, _expired = _months(where)
     except OSError as error:
         return Reading(unread=[f"the private file's directory does not read "
                                f"({type(error).__name__})"])
@@ -239,9 +258,17 @@ def read() -> Reading:
                 continue
             try:
                 loaded: object = json.loads(line)
-                found.leads.append(_checked(loaded))
-            except (ValueError, Refused):
+            except ValueError:
                 broken += 1
+                continue
+            try:
+                found.leads.append(_checked(loaded))
+            except Refused:
+                foreign = _foreign(loaded)
+                if foreign:
+                    found.foreign.append(foreign)
+                else:
+                    broken += 1
         if broken:
             found.unread.append(f"the private file is damaged: {broken} of its entries do not read")
     return found
@@ -278,7 +305,7 @@ def keep(one: Mapping[str, object]) -> str:
             raise Unread(fault)
         with _locked(where / ".lock"):
             month = f"{run_log._now():%Y-%m}.jsonl"
-            for old in [each for each in _months(where) if each.name <= month][:-KEEP_MONTHS]:
+            for old in _months(where)[1]:
                 old.unlink()
             handle = _opened(where / month, os.O_APPEND | os.O_CREAT | os.O_RDWR)
             try:
@@ -314,9 +341,9 @@ def joined(leads: Sequence[Record]) -> dict[str, Lead]:
     return found
 
 
-# --- a text read against the leads ------------------------------------------------------
-
-_NUMBER = re.compile(r"(?<![\w.#])\d+(?:[,\u00a0\u202f_' ]\d{3})*(?:\.\d+)?(?![\w]*\.\d)")
+_NUMBER = re.compile(r"(?<![\w.#])(?:\d+(?:[,\u00a0\u202f_' ]\d{3}(?!\d))*(?:\.\d+)?|\.\d+)"
+                     r"(?![\w]*\.\d)")
+LONGEST_NUMBER = 20
 _SCALES = tuple(map(Decimal, ("1", "100", "0.01", "1000", "0.001")))
 _FLAT = re.compile(r"[,\u00a0\u202f_' ]")
 
@@ -343,12 +370,17 @@ def _numbers(text: str) -> set[str]:
 
 
 def _rounded(value: Decimal, like: str) -> Decimal:
-    places = Decimal(1).scaleb(-len(like.partition(".")[2]))
+    whole, _, part = like.partition(".")
+    round_tens = not part and _significant(like) >= 3
+    zeros = len(whole) - len(whole.rstrip("0")) if round_tens else 0
+    places = Decimal(1).scaleb(zeros - len(part))
     return value.quantize(places, rounding=ROUND_HALF_UP)
 
 
 def _is_a_form_of(number: str, figure: Decimal) -> bool:
     stated = Decimal(number)
+    if len(number) > LONGEST_NUMBER:
+        return any(figure * scale == stated for scale in _SCALES)
     return any(_rounded(figure * scale, number) == stated for scale in _SCALES
                if figure * scale < Decimal(10) ** 15)
 
@@ -374,7 +406,7 @@ def _decoded(text: str) -> str:
                   re.sub(r"\\u([0-9a-fA-F]{4})", _escape, text)):
         if other != text:
             forms.append(other)
-    for one in re.finditer(r"(?<![\w+/=-])[\w+/-]{12,}={0,2}(?![\w+/=-])", text):
+    for one in re.finditer(r"(?<![\w+/=-])[\w+/-]{6,}={0,2}(?![\w+/=-])", text):
         coded = one.group(0).replace("-", "+").replace("_", "/")
         with contextlib.suppress(ValueError, binascii.Error):
             said = base64.b64decode(coded + "=" * (-len(coded) % 4), validate=True)
@@ -385,12 +417,16 @@ def _decoded(text: str) -> str:
 def _names(lead: Lead) -> re.Pattern[str]:
     word = lead.name.split(" ", 1)[0]
     if not word:
-        return re.compile(r"mjolnir|(?<![\w.-])[a-z_]+\.py(?![\w-])", re.IGNORECASE)
+        stems = "|".join(sorted({re.escape(one.stem) for one in HERE.glob("[a-z]*.py")}))
+        return re.compile(r"mjolnir|(?<![\w.-])[a-z_]+\.py(?![\w-])"
+                          rf"|(?<![\w-])(?:{stems}|hook|guard|script|skill)s?(?![\w-])",
+                          re.IGNORECASE)
     if lead.kind == readings.HANDBACKS:
         return re.compile(rf"(?<![\w-]){re.escape(lead.name)}(?![\w-])", re.IGNORECASE)
     stem = re.escape(word[:-len(".py")])
-    return re.compile(rf"(?<![\w-]){stem}(?:\.py(?![\w-])|`|\s+(?:script|hook|guard|check)\b)",
-                      re.IGNORECASE)
+    given = "|".join([r"(?:script|hook|guard|check)\b", *(
+        rf"{re.escape(one)}(?![\w-])" for one in lead.name.split(" ", 1)[1:])])
+    return re.compile(rf"(?<![\w-]){stem}(?:\.py(?![\w-])|`|\s+(?:{given}))", re.IGNORECASE)
 
 
 @dataclass
@@ -408,15 +444,19 @@ def _carried(lead: Lead, text: str) -> bool:
 
 
 def _called(lead: Lead) -> str:
-    return f"`{lead.name}`" if lead.name else "a fault the person described"
+    if lead.name:
+        return f"`{lead.name}`"
+    return "a fault the person described" if lead.kind == NOTE else "a fault another version kept"
 
 
 def held(texts: Sequence[str], reading: Reading | None = None) -> Held:
     found = reading if reading is not None else read()
     answer = Held(unread=list(found.unread))
-    if not found.leads:
+    leads = list(joined(found.leads).values())
+    if found.foreign:
+        leads.append(Lead("", readings.LENGTH, "", "", [], found.foreign))
+    if not leads:
         return answer
-    leads = joined(found.leads).values()
     for text in texts:
         whole = _decoded(text)
         for lead in leads:
@@ -457,31 +497,23 @@ def _shown_place() -> str:
     return "~" + where[len(home):] if where.startswith(home + os.sep) else where
 
 
-# --- the figures, for a person -------------------------------------------------------------
-
-
 def _command(*words: str) -> str:
     return " ".join(("python3", f'"{HERE / "leads.py"}"', *words))
 
 
 def figures(name: str) -> int:
-    lead = joined(read().leads).get(name)
     in_session = any(bool(os.environ.get(each)) for each in SESSION_MARKS)
     out: TextIO = sys.stdout
     if in_session or not out.isatty():
         raise Refused("a lead's figures and note are shown to a person, never to a session or into "
                       f"a file ({CITATION}). In a terminal of your own: "
                       + _command("figures", "--lead", name))
-    if lead is None:
-        raise Refused("no lead carries that id")
+    lead = _found(name)
     for one in lead.entries:
         shown: Record = {"name": lead.name, "reason": lead.reason, "versions": one["versions"]}
         shown.update({key: value for key, value in one.items() if key not in STATED})
         print(json.dumps(shown, indent=2, ensure_ascii=False))
     return DONE
-
-
-# --- what the person typed ---------------------------------------------------------------------
 
 
 def note(text: str, name: str) -> tuple[Record, int]:
@@ -500,9 +532,6 @@ def note(text: str, name: str) -> tuple[Record, int]:
                  NOTE: text})
     return {"lead": kept, "kept": "privately on this machine. Nothing is filed or sent. A session "
             "opened on Mjolnir's own repository reproduces it and files it"}, DONE
-
-
-# --- the leads in Mjolnir's own review -------------------------------------------------------------
 
 
 def _own(root: str) -> tuple[Path, Path]:
@@ -542,6 +571,9 @@ def _answered(lead: Lead, record: Record) -> bool:
 def open_leads(where: Path) -> tuple[list[Lead], Record, list[str]]:
     found = read()
     unread = sorted(set(found.unread))
+    if found.foreign:
+        unread.append(f"{len(found.foreign)} of the leads were kept by another version and name "
+                      "what this one does not ship, so they are not shown")
     try:
         recorded = _recorded(where)
     except Unread as why:
@@ -580,9 +612,14 @@ def _case(path: str) -> tuple[Record, str]:
         raise Refused("the case is no JSON") from None
     case = _block(loaded)
     fault = _block(case.get("fault"))
+    says, ends = fault.get("says", []), fault.get("exit", 0)
+    if (not isinstance(says, list) or not all(isinstance(one, str) and one.strip() for one in says)
+            or isinstance(ends, bool) or not isinstance(ends, int)):
+        raise Refused("a case's `says` is a list of words the output holds, and its `exit` a "
+                      "number")
     if (set(case) - {"script", "arguments", "input", "files", "repository", "fault"}
             or not _text(case.get("script")) or set(fault) - {"exit", "says"}
-            or not (isinstance(fault.get("exit"), int) or _list(fault.get("says")))):
+            or not (says or "exit" in fault)):
         raise Refused("a case is `script`, `arguments`, `input`, `files`, `repository` and `fault`, "
                       "whose `exit` or `says` states what the fault looks like")
     return case, text
@@ -634,7 +671,7 @@ def reproduce(name: str, path: str, root: str) -> tuple[Record, int]:
     if lead.name.endswith(".py") or ".py " in lead.name:
         if script != lead.name.split(" ", 1)[0]:
             raise Refused("the case runs another script than the lead names")
-    strange = held([f"{script}\n{text}"])
+    strange = held([f"{lead.name}\n{script}\n{text}"])
     why = refusal(strange, True)
     if why:
         raise Refused(f"the case is not one of invented values. {why}")
@@ -715,9 +752,6 @@ def filed(name: str, item: str, root: str) -> tuple[Record, int]:
     _is_reproduced(name, where)
     _write(where, name, decision="filed" if item else "nowhere", item=item, versions=lead.versions)
     return {"finding": name, "item": item or None}, DONE
-
-
-# --- the command ---------------------------------------------------------------------------
 
 
 class _Asked(argparse.Namespace):
