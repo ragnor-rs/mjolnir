@@ -1,11 +1,11 @@
 ## 24. Session restore — the readings a pass is resumed from
 
-The counterpart of [§ 23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs): that role persists
-what happened at a boundary, this one restores what is in flight at the start of a pass. ⛔ It
-declares no key. Which readings a load takes is procedure: the thirds were measured diverging
-across the projects this surface was derived from, and this role was measured implemented in
-**none** of them, with no implementation anywhere to diverge from
-([the measurement](../../../../docs/configuration-surface.md#the-tenth-role-every-copy-named-and-none-of-them-wrote)).
+The counterpart of [§
+23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs):
+that role persists what happened at a boundary, this one restores what is in flight at the start of
+a pass. ⛔ It declares no key. Which readings a load takes is procedure: which thirds a save runs
+differs between projects, while nothing yet shows that what a pass has to be handed to resume does
+([the reasons](../../../../docs/configuration-surface.md#the-role-that-restores-a-session)).
 
 ```yaml
 # procedure: readings
@@ -65,19 +65,17 @@ nothing. This role reports rather than acts, so what it leaves out is all it can
 
 ### What a person needs to choose the work, and where the rest is kept
 
-A person who calls a load to begin a session is choosing what to work on. Measured on an adopter on
-2026-12-14 (#624): a load called with nothing in flight opened with a position statement naming no
-item, and three quarters of the reply were the readings above with their verdicts. The person asked
-whether any of it was useful for work, and named what was: the items in flight and who holds each,
-how far the current iteration is, and the next work. None of those was a reading the role took.
-That nothing was in flight had been established by calls the role improvised.
+A person who calls a load to begin a session is choosing what to work on. A load called with nothing
+in flight that opens with a position statement naming no item, and goes on with the readings above
+and their verdicts, answers none of that. What is useful for work is the items in flight and who
+holds each, how far the current iteration is, and the next work. Those are readings the role takes,
+never calls it improvises.
 
-Measured again the same day (#634), on a project whose tracker marks no grouping value current and
-holds four open: the opening counted the first three in the tracker's listing order, all future and
-all at nothing closed, and named the one being worked in, fourth, as *not counted*. Its lines
-carried counts only, so which items were open, landed or blocked was read by hand. The ordering's
-first candidates were items no session could start. The reply built on it was rejected twice: too
-long, and missing the current value. The shape below is the one the person accepted.
+Where a tracker marks no grouping value current and holds several open, an opening that counts the
+first few in the tracker's listing order can count only future ones and leave the one being worked
+in uncounted. Lines carrying counts only leave which items are open, landed or blocked to be read by
+hand, and an ordering's first candidates can be items no session can start. The shape below answers
+each of these, and it is short.
 
 ⛔ **The reply is three blocks and a request for a go, and the carrier writes the blocks.** They are
 asked about the whole repository, never about the one tree the session stands in: a session
@@ -211,8 +209,7 @@ A person who says what the next session is for has stated the most important fac
 open with, and before this subsection nothing carried it. A save had no field for it, and a project
 carrying no artifact store wrote no artifact at all. So the plan survived only as a free-form
 memory entry, which a load reads as a fact to check against the tree. On a project mapping no
-restoring role, the load reported *nothing to restore* with a plan sitting in the store. That was
-found on 2026-12-09 (#579).
+restoring role, a load would report *nothing to restore* with a plan sitting in the store.
 
 ⛔ **The bookkeeping role records a plan as a plan**: the person's steps in their words and their
 order, and when they stated it. That time is the person's and is required, since the save's own

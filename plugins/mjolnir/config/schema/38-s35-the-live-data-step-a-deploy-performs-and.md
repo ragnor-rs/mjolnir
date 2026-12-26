@@ -59,19 +59,16 @@ decided on — a verified dump, and a rehearsal's output — does not exist yet 
 
 It states no store, no connection, no credential, no schema and no detection of what is pending.
 Each is [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column
-read against this step: both surveyed copies work out *which* writes a given deploy owes from their
-own history — one from the covered items' commits, the other from the last release tag — and neither
-derivation is a fact any other project shares
-([the measurement](../../../../docs/configuration-surface.md#the-live-data-step-two-copies-and-the-four-stops-they-already-carry)).
-So `apply` is one command stated whole, and whether it has anything to do on a given run is the
-command's own answer.
+read against this step: *which* writes a given deploy owes is worked out from a project's own
+history — from the covered items' commits, or from the last release tag — and neither derivation is
+a fact another project shares ([the reasons](../../../../docs/configuration-surface.md#the-live-data-step-and-the-stops-it-carries)). So `apply` is one command stated whole, and whether
+it has anything to do on a given run is the command's own answer.
 
-The block is a target's and not a project's. On the carrier covering four targets, two have a live
-store and two have none at all, and the two that do detect their pending sets differently.
+The block is a target's and not a project's. One of a project's targets may have a live store and
+another none at all, and two that have one may detect their pending sets differently.
 
-The key is omitted where a target writes no live data, which is the ordinary case. Two of the seven
-surveyed deploying carriers perform such a write and the rest do not — two of those reaching their
-store through the application's own startup, where a deploy performs no step at all. A target
+The key is omitted where a target writes no live data, which is the ordinary case. An application
+may reach its store through its own startup, where a deploy performs no step at all. A target
 stating no block is a deploy exactly as § 33 leaves it, and the role says the step was not
 configured rather than that it found nothing to do.
 
@@ -93,12 +90,11 @@ dump is taken before anything reaches the store, and what says it is a backup is
 reading it back, whose exit status is the whole of the verdict: this section reads no output and
 compares nothing.
 
-⛔ **The artifact's size is not an oracle and this surface offers no key for one.** One copy asserts
-the archive is non-trivial in size, and the other refuses that test by name after a dump came back
-at a quarter of the previous release's bytes, the shrink was read aloud as data loss, and
-the store's own catalogue turned out to be intact — the difference being overhead the dump does not
-write. A project that wants the test states it inside its own `verify` command, where it is that
-project's claim rather than this surface's.
+⛔ **The artifact's size is not an oracle and this surface offers no key for one.** A dump can come
+back at a fraction of the previous one's bytes with the store's own catalogue intact — the
+difference being overhead the dump does not write — and the shrink then reads as data loss. A
+project that wants the test states it inside its own `verify` command, where it is that project's
+claim rather than this surface's.
 
 ⛔ **The backup runs whether or not this deploy has anything to apply.** What a release turns out to
 write against a store is not fully known until it has run, and a dump taken afterwards records the
@@ -109,8 +105,8 @@ step, the deploy — and nothing below it runs.
 
 ⛔ **`backup` is required, and what it may carry instead of a dump is a stated absence**:
 `absent_reason` alone, in place of `run` and `verify`, saying why this step takes none — a staging
-store rebuilt from fixtures is the measured case. The absence is allowed on any target, live or
-not: the reason is what licenses it, and every go on that step reads it.
+store rebuilt from fixtures, for example. The absence is allowed on any target, live or not: the
+reason is what licenses it, and every go on that step reads it.
 
 | what `backup` carries | what the loader does |
 |---|---|
@@ -136,9 +132,8 @@ a placement of nothing.
 ### A rehearsal the project may not have, and what reading it is for
 
 `rehearse` is optional, and an omitted one is reported as no rehearsal rather than as a clean one.
-One of the two copies has one for every write it performs and the other has none at all: the one
-with none shows the writes it is about to make and confirms them instead, which is `preview`'s,
-below.
+A project with none may show the writes it is about to make and confirm them instead, which is
+`preview`'s, below.
 
 ⛔ **The rehearsal is run against the same store the apply will reach, and its output is read.** What
 the output carries is whether the write is still correct for *this* store, which nothing else on
@@ -154,9 +149,9 @@ divergence on standard output while exiting zero states that comparison inside t
 
 ⛔ **`preview.run` is a read-only command printing the writes this deploy would make, and its output
 is in the go.** ⚠️ **It is a key of its own because a rehearsal is optional**: a target stating none
-had nothing showing what was pending, and the measured workaround was a `rehearse` that only
-printed it — a command stated under the key whose output is read as *the write is still correct
-for this store*, which a listing does not establish.
+would have nothing showing what is pending, and the workaround is a `rehearse` that only prints it —
+a command stated under the key whose output is read as *the write is still correct for this store*,
+which a listing does not establish.
 
 | what the step states | what the go shows |
 |---|---|
@@ -220,9 +215,8 @@ pass reads the record the same way.
 | `person` | runs nothing: hands `apply` over verbatim and ⛔ **reports no apply made** |
 
 `person` is a project's ruling about who may perform the act, and is
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by)'s `by_hand` one level down. One surveyed project
-carries exactly that as a standing rule — its live writes are the operator's to perform — and then
-carves an exception for a deploy it has authorised.
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by)'s `by_hand` one level down. A project may hold as a standing rule that its live writes are
+the operator's to perform, and carve an exception for a deploy it has authorised.
 
 ⛔ **The go is asked after the rehearsal has been read and before the apply, and it is not
 configuration.** [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) admits an
@@ -252,17 +246,17 @@ written. What is never done is composing the answer *after* it was given — fil
 person's words left out — which turns a short go into one the person did not give.
 
 ⛔ **A prompt the command puts is not the go, and a command carrying its own answer is refused at the
-load.** On the copy whose writes block on a prompt of their own, a session running such a command
-unattended has to feed it, and the answer it feeds is one it gave on the applicant's behalf. So a
-stated `apply` or `rehearse` that feeds itself an answer is refused with the key named and the
-construct named with it. What satisfies such a prompt is the procedure's own recorded go, and the
-role reports that it answered a prompt rather than that it obtained an approval.
+load.** Where a write blocks on a prompt of its own, a session running such a command unattended has
+to feed it, and the answer it feeds is one it gives on the applicant's behalf. So a stated `apply`
+or `rehearse` that feeds itself an answer is refused with the key named and the construct named with
+it. What satisfies such a prompt is the procedure's own recorded go, and the role reports that it
+answered a prompt rather than that it obtained an approval.
 
 What that refusal matches is narrow: a here-string, and a pipe whose left-hand side is a command
-that only prints. ⚠️ **A file redirected into the command is its payload and not an answer** — the
-surveyed copy whose writes take their statements on standard input does exactly that. A flag that
-suppresses a prompt is not matched either, since one project's *assume yes* is another's ordinary
-argument: what this surface decides mechanically is that an answer was *generated*.
+that only prints. ⚠️ **A file redirected into the command is its payload and not an answer** — a
+write may take its statements on standard input. A flag that suppresses a prompt is not matched
+either, since one project's *assume yes* is another's ordinary argument: what this surface decides
+mechanically is that an answer was *generated*.
 
 No `answered_by` beside the step names who answers the go. It would be the ask made configurable
 under a key that [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
@@ -283,11 +277,11 @@ is either one of the two sides or a choice the run makes
 | `after_invoke` | § 33's invocation, then every phase `sides` does not place elsewhere |
 
 ⛔ **It is a configured default and the go names it, so a person may overrule it for this deploy.**
-One copy holds the order constant and always writes before the image, and the other states that the
-order is a decision — having met a store several writes behind a release whose new code reads
-every one of them on its first call. Which of the two a given deploy wants is a fact about what is
-pending, and that detection is the project's — so the configured value is what the role proposes and
-the go is where it is settled.
+A project may hold the order constant and always write before the image, or treat it as a decision,
+since a store can be several writes behind a release whose new code reads every one of them on its
+first call. Which of the two a given deploy wants is a fact about what is pending, and that
+detection is the project's — so the configured value is what the role proposes and the go is where
+it is settled.
 
 The role does not read the pending writes to decide this: judging whether new code hard-requires a
 schema is knowledge of that project's code, which is
@@ -299,9 +293,9 @@ of its own.
 
 A project whose releases want the write on either side states the side as a choice rather than as
 two targets differing only in `order`, which would duplicate every other key and let the batch be
-advanced under either name. The surveyed copy that decides it per release writes **before** the
-image whenever the new code hard-requires the schema, and **after** it only for writes purely
-additive to code already running — or where the running code still reads what the write drops.
+advanced under either name. A project that decides it per release writes **before** the image
+whenever the new code hard-requires the schema, and **after** it only for writes purely additive to
+code already running — or where the running code still reads what the write drops.
 
 ⛔ **The choice is § 33's, and this section adds no second vocabulary for it.** The target declares
 it under [`choices`](36-s33-the-deploy-targets-and-what-reaching-one.md#a-choice-made-for-one-run-and-how-its-value-reaches-the-target) — its allowed
@@ -367,8 +361,8 @@ write under another.
 ### Several steps on one target, and the side each phase falls on
 
 `live_data_step` is one block or a list of them, and each block's phases may fall on different sides
-of the invocation. One adopter has to take its dump before the deploy and make its write after it;
-another runs several writes against its store, some owed before the new code and some after it.
+of the invocation. A project may have to take its dump before the deploy and make its write after
+it, or run several writes against its store, some owed before the new code and some after it.
 
 | what the block states | what it means |
 |---|---|
@@ -421,10 +415,8 @@ The gate names the file rather than the count, and a `record` command that could
 the change reported unchecked rather than passed — [§ 2](05-s2-code-host.md#2-code-host)'s rule that absence of signal
 is not an answer, met at the one gate whose silence would read as a clean diff.
 
-No copy carries this rule: both surveyed copies warn about re-applying a write and neither forbids
-editing one, so this is this repository's own reading — the position
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) takes for the one of its three review
-classes that came from no copy at all.
+This rule is this repository's own reading: warning about re-applying a write does not forbid
+editing one. It is stated for its reason, with no incident behind it.
 
 ### The ordering, and what the role reports
 

@@ -11,9 +11,9 @@ name: Day log
 # before holding it.
 #
 # ⚠️ What this cannot hold is a measured day. That needs a transcript store, a commit history and a
-# store with entries in it, none of which a runner has, so the acceptance that the extracted script
-# reproduces each project's own total is answered by hand against that project's real evidence and
-# recorded with the change. The residue is stated here rather than left for a reader to assume away.
+# store with entries in it, none of which a runner has, so whether the script reproduces a project's
+# own total is answered by hand, in that project and against its own evidence. The residue is stated
+# here rather than left for a reader to assume away.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

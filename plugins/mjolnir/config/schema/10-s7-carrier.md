@@ -6,10 +6,9 @@ carriers:                                    # required
   start: command
 ```
 
-A role's carrier is an axis beside its name. One project's whole loop is slash commands rather
-than skills, so a sweep of skill directories undercounts it by six roles. Configure the carrier
-independently of the role, or a migration declares that project done with most of it still
-local.
+A role's carrier is an axis beside its name. A project's whole loop may be slash commands rather
+than skills, and a sweep of skill directories undercounts it. Configure the carrier independently of
+the role, or a migration declares such a project done with most of it still local.
 
 ### An item a project routes to a carrier of its own
 
@@ -101,7 +100,7 @@ carrier's own (a skill's directory, a command's file) rather than the role key a
 
 No setting turns this off: a project-level alias would be one file per project per role, the
 duplication this toolkit exists to delete. The namespace also makes a deliberate local override read
-as a *different* name — one **skill** name in the original copies denoted two unrelated roles.
+as a *different* name — one **skill** name can denote two unrelated roles in two projects.
 
 ⚠️ Changing a role's carrier changes the string the harness injects, and anything matching on it
 breaks silently: a command expands into a transcript record carrying its own title, a skill injects
@@ -867,9 +866,9 @@ catches, and it is the only half a check can reach.
 
 **A place on an exclusive resource ([§ 10](13-s10-branch-model.md#exclusive-resources)) is held by a lease, and what
 is compared against that resource's `cap` is the resource's own count plus the leases too young for
-that count to have seen them — a sum, never a maximum of the two.** Measured on one project: a build
-started outside the loop holds the resource with no lease, while one just launched holds a lease the
-resource does not report yet, and reading the two as a maximum let a third through a cap of two.
+that count to have seen them — a sum, never a maximum of the two.** A build started outside the loop
+holds the resource with no lease, while one just launched holds a lease the resource does not report
+yet, and reading the two as a maximum lets one more through than the cap allows.
 
 A lease is too young while it is no older than the resource's `grace`
 ([§ 10](13-s10-branch-model.md#exclusive-resources)), and past that its holder is left to the probe's count, so one that
@@ -991,8 +990,8 @@ first is an inference — a build started outside the loop may still end by itse
 wait for it is the person's call rather than `wait_up_to`'s. The stop names each holder, says
 whether it was stated standing or inferred, and leaves the line. A lease that ends during a wait
 leaves work that may still be ending, so after the first reading only `standing` stops it.
-Measured on one project: a standing stack the probe counted held a cap of one for a full hour's
-wait, and the refusal named only a count.
+Without the stop, a standing stack the probe counts holds the cap for the whole of a wait, and a
+refusal naming only a count does not say so.
 
 What the role does with that wait, and with one that ran out, is
 [§ The loop → A go is asked for in the pass](03-the-loop.md#a-go-is-asked-for-in-the-pass-and-a-wait-is-waited-out).
@@ -1020,9 +1019,9 @@ answer is not established the call takes the place and the report says so.
 ⚠️ Where the resource states no `wait_holds_for`, the wait holds nothing: the call is made again
 afterwards and its own guard takes the place, so another holder may be ahead of it.
 
-So `ttl` bounds what a leak costs. Measured on the same project: two leases left behind by calls
-refused before they ran pinned a cap of two with nothing running, after which every call queued and
-was then refused for the leases' whole lifetime. ⚠️ A long `ttl` is therefore the unsafe direction.
+So `ttl` bounds what a leak costs. Leases left behind by calls refused before they ran can pin a cap
+with nothing running, after which every call queues and is then refused for the leases' whole
+lifetime. ⚠️ A long `ttl` is therefore the unsafe direction.
 
 Where [§ 10](13-s10-branch-model.md#exclusive-resources) states no exclusive resource, a guard
 reads nothing, and an exit event gives back only a place its session took on
@@ -1033,9 +1032,9 @@ absent are the same thing here, as they are for the project that states no confi
 ### A resource several projects share, and the one count they hold it to
 
 **Projects whose resource states one `shared_as` ([§ 10](13-s10-branch-model.md#exclusive-resources))
-hold one count of it and stand in one line.** Counted per repository, three projects stating a cap
-of two on one build daemon admit six. Everything the subsection above states holds for a shared
-resource, over every project's leases rather than one repository's.
+hold one count of it and stand in one line.** Counted per repository, each project stating a cap on
+one build daemon would admit that many again. Everything the subsection above states holds for a
+shared resource, over every project's leases rather than one repository's.
 
 - **Where the count lives.** One fixed directory per user, `/tmp/mjolnir-<uid>`, whatever the
   project and the environment: a location read from `TMPDIR` or `HOME` gives two sessions of one

@@ -7,14 +7,13 @@ every row that must stay work carries more weight than the rows it must catch.
 That is why the corpus below is roughly half `WORK`, and why the loop's own roles
 are in it by name.
 
-Five projects carried five copies of this corpus. What is here is their union,
-plus the rows the extraction itself made necessary and which no surveyed copy
-could have carried:
+The corpus carries the plain forms, and beside them the rows that one shared
+script makes necessary:
 
   * the **namespaced** command form, `/<plugin>:<name>`, measured in this
     project's own transcripts beside the bare form;
-  * the skill preamble at a **plugin** path, which the strictest surveyed anchor
-    silently stops matching;
+  * the skill preamble at a **plugin** path, which an anchor on a project's own
+    skills directory silently stops matching;
   * a **sidecar's** prompt, which is the parent's instruction to a sub-window and
     must never open a bookkeeping turn;
   * the grid read **both ways**, since whether one is asserted at all is now
@@ -64,14 +63,14 @@ PROMPTS = [
     (RITUAL, "<command-name>/model</command-name>"),
     (RITUAL, "<command-name>/save</command-name> <command-args>we pause and resume next session</command-args>"),
     (RITUAL, "<command-message>day-report</command-message> <command-name>/day-report</command-name>"),
-    # ⚠️ Measured in this project's transcripts and on no surveyed copy's list:
-    # a harness command that drives the window or asks about spend.
+    # ⚠️ Measured in this project's transcripts: a harness command that drives
+    # the window or asks about spend.
     (RITUAL, "<command-name>/compact</command-name>"),
     (RITUAL, "<command-name>/usage-credits</command-name>"),
 
     # --- namespacing. ⚠️ Measured: this project's history carries `/mjolnir:save`
     # beside a bare `/start`, so every one of these is a string that really
-    # occurs and that every surveyed copy's pattern misses.
+    # occurs and that a pattern on the bare name alone misses.
     (RITUAL, "<command-name>/mjolnir:save</command-name>"),
     (RITUAL, "<command-message>mjolnir:save</command-message> <command-name>/mjolnir:save</command-name>"),
     (RITUAL, "<command-name>/mjolnir:load</command-name>"),
@@ -143,7 +142,7 @@ PROMPTS = [
     # ⚠️ Every form it is addressed in, because the role is shipped: a
     # project-local carrier, the plugin's, and the namespaced command. A corpus
     # carrying one of them would stop holding the other two the day a project
-    # moved to the shipped carrier, which is the move that produced these rows.
+    # moves to the shipped carrier.
     (WORK, "<command-message>close-out</command-message> <command-name>/close-out</command-name>"),
     (WORK, "<command-name>/mjolnir:close-out</command-name>"),
     (WORK, "<command-name>/mjolnir:adoption</command-name>"),
@@ -647,8 +646,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             print("\na sub-window's minutes are measured, and its prompt is not a typed one:")
             _clear_caches()
             whole = day_log.measure(settings, world.day)
-            # ⛔ The plant that reaches the mechanism: the sidecar glob is made to
-            # match nothing, which is exactly what every surveyed copy did.
+            # ⛔ The plant that reaches the mechanism: the sidecar glob is made
+            # to match nothing, which is a script reading the parent's file
+            # alone.
             sidecars = day_log.SIDECARS
             day_log.SIDECARS = os.path.join("subagents", "nothing-*.jsonl")
             _clear_caches()
@@ -740,7 +740,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             # ⛔ The plant: a timestamp list held over from a parse that read
             # fewer files, bisected against a parse that read more, returns a
             # short slice -- a day measured low with nothing reporting it.
-            # Measured at 4.10 h read as 0.97 h before the two were one call.
             stale = stamps[: len(stamps) // 2]
             start, end = settings.window(world.day)
             suite.ok(
@@ -1028,19 +1027,19 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("\nthis is one copy, which is a property of the file and is held here:")
     with open(os.path.join(_SCRIPTS, "day_log.py"), encoding="utf-8") as handle:
         source = handle.read()
-    # ⛔ The values the five surveyed copies carried, by shape rather than by
-    # name: an expanded home path, a store under it, a chat archive, a host slug.
-    # A value of any of these shapes in this file is a project's fact compiled
-    # into the shared script, which is the defect the extraction exists to delete.
-    # ⚠️ **A home-relative literal of any shape**, rather than one naming a
-    # directory: the rule is that no path on anybody's machine is in this file,
-    # and a search for one particular parent directory would be this suite
-    # knowing which machine wrote the copies it replaced.
+    # ⛔ The values a script written for one project would carry, by shape rather
+    # than by name: an expanded home path, a store under it, a chat archive, a
+    # host slug. A value of any of these shapes in this file is a project's fact
+    # compiled into the shared script, which is the defect one shared copy
+    # exists to delete. ⚠️ **A home-relative literal of any shape**, rather than
+    # one naming a directory: the rule is that no path on anybody's machine is
+    # in this file, and a search for one particular parent directory would be
+    # this suite naming somebody's machine.
     LEAKS = (
         (r"expanduser\(\s*[\"']~", "a path under somebody's home directory"),
         (r"[\"'][^\"']*\.db[\"']", "a chat archive"),
         (r"[\"'][A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+[\"']\s*(?:#|$)", "a host repository slug"),
-        (r"CHAT_PATTERNS|MIXED_CHATS|CALENDAR\s*=|GITHUB_REPO", "a surveyed copy's own constant"),
+        (r"CHAT_PATTERNS|MIXED_CHATS|CALENDAR\s*=|GITHUB_REPO", "one project's own constant"),
     )
     leaks = []
     for pattern, what in LEAKS:
@@ -1053,11 +1052,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         not leaks,
         "\n          ".join(leaks),
     )
-    # ⛔ The plant, run against the **surveyed copies' own opening lines** rather
-    # than against a shape invented here: every one of them began by naming a
-    # path, and each of these is one of their real first constants with the
-    # machine-specific part removed. A search that found none of them would be a
-    # formality.
+    # ⛔ The plant, run against the **opening constants of a script written for
+    # one project**: a store path, an archive, a slug and a chat list, one per
+    # shape above. A search that found none of them would be a formality.
     planted = [
         'STORE = os.path.expanduser("~" + "/a-place")',
         'ARCHIVE = "a-place/an-archive.db"',
@@ -1069,7 +1066,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         if not any(re.search(pattern, line) for pattern, _what in LEAKS)
     ]
     suite.ok(
-        "⛔ and the search finds every shape they carried, so it is a search rather than a formality",
+        "⛔ and the search finds every planted shape, so it is a search rather than a formality",
         not missed,
         "\n          ".join(missed),
     )
@@ -1167,10 +1164,10 @@ def _fetched_under(printed: str) -> tuple[list[day_log.HostRow], Optional[str]]:
 def _in_comment(source: str, position: int) -> bool:
     """Whether a match sits inside a comment or a docstring.
 
-    The leak search is about **code**: a comment naming what a surveyed copy used
-    to carry is this file explaining itself, and a string literal is the value.
-    Decided by the line's own shape, which is as far as a search can go without
-    parsing -- and the limit is why the plant above exists.
+    The leak search is about **code**: a comment naming one of these shapes is
+    this file explaining itself, and a string literal is the value. Decided by
+    the line's own shape, which is as far as a search can go without parsing --
+    and the limit is why the plant above exists.
     """
     line_start = source.rfind("\n", 0, position) + 1
     line = source[line_start:source.find("\n", position)]

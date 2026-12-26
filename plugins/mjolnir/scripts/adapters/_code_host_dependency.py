@@ -10,10 +10,10 @@ and the dependency is a fact about the issues.
 So the address and the shape of the answer live here rather than in either
 module, for the reason `_policy.py` beside this one gives for a grammar two
 implementations share: two copies are two statements allowed to disagree, and the
-one that rots is whichever kind nobody is looking at. ⚠️ The measured instance is
-not hypothetical — the sides of this relation are easy to get backwards, and a
-copy that inverted one while the other stayed right would be a readiness gate
-answering differently per kind on one host.
+one that rots is whichever kind nobody is looking at. ⚠️ The sides of this
+relation are easy to get backwards, and a copy that inverted one while the other
+stayed right would be a readiness gate answering differently per kind on one
+host.
 
 ⛔ **The address, the shaping and the refusal on an answer neither can be read
 from are here; the call and the guard are not.** Which transport a module speaks
@@ -70,7 +70,7 @@ def _word(value: Value) -> str:
 # The relation is recorded on the **blocked** item, and this is the one place
 # that is written down for this host. ⛔ Posting it on the blocker records a real
 # relation the wrong way round and answers as though it had worked -- the
-# inversion `docs/configuration-surface.md` measured -- so the path builder takes
+# inversion `docs/configuration-surface.md` records -- so the path builder takes
 # the blocked item by name rather than taking two numbers in an order a caller
 # could swap.
 def blocked_by_path(repo: str, blocked: int | str) -> str:

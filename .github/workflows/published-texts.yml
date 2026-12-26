@@ -1,0 +1,27 @@
+name: Published texts
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  published-texts:
+    name: Published texts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Read a stand-in host whole, and require a write without a yes to be refused
+        run: python3 tools/public_texts.py --self-test

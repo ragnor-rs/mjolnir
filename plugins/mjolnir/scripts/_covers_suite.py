@@ -32,7 +32,7 @@ FIRST, SECOND, THIRD = ("The export screen lists every order.", "A failed export
                         "The archive section opens from the menu.")
 FOURTH = "The import screen refuses a broken file."
 REQUEST = f"File an item so item {EXPORTS} can be done in full."
-TITLE = "Build the order admin"
+TITLE = "Build the order page"
 WORDS = {FIRST: "The admin has a screen that lists every order.",
          SECOND: "Each failure is shown with its reason.",
          THIRD: "An archive section is opened from the main menu."}
@@ -241,8 +241,8 @@ def _hold_the_rows(check: Check) -> None:
 
 def _hold_what_the_text_leaves_out(check: Check) -> None:
     print("\nan exclusion, a mirror, and a filing that owes nothing:")
-    plain = _judged({"title": TITLE, "pairs": []}, request="File an item for the order admin.")
-    quiet = covers.owed(_tracker(), "File an item for the order admin.", TITLE, FULL, [], [], {})
+    plain = _judged({"title": TITLE, "pairs": []}, request="File an item for the order page.")
+    quiet = covers.owed(_tracker(), "File an item for the order page.", TITLE, FULL, [], [], {})
     check("⛔ an item that unblocks and mirrors nothing owes nothing and asks nothing",
           quiet["owed"] is False and plain.code == covers.HOLDS and not plain.open, json.dumps(quiet))
     for body, said in ((LEFT, LEFT), ("## Out of scope\n\n- the archive\n", "the archive"),
@@ -323,10 +323,10 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
     ).code == covers.HOLDS, "")
     check("⛔ words that stand nowhere are refused", _judged(stated, body=body).code == covers.REFUSED, "")
 
-    asks = "File an item for the shop admin. It mirrors the order admin."
+    asks = "File an item for the invoice page. It mirrors the order page."
     parts: list[object] = [{"part": "the list", "path": "covers.py", "same": "port.py"},
                            {"part": "the archive", "path": "built.py"}]
-    entry: dict[str, object] = {"sentence": "It mirrors the order admin.", "original": "the order admin"}
+    entry: dict[str, object] = {"sentence": "It mirrors the order page.", "original": "the order page"}
     check("⛔ a mirror nobody read is refused", _judged(document, request=asks).code == covers.REFUSED, "")
     ruled = _judged({**document, "mirrors": [{**entry, "parts": parts}]}, request=asks)
     check("⛔ a part whose difference nothing answers is asked about, by name", ruled.code == covers.OPEN

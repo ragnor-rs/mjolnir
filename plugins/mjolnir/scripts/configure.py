@@ -1672,10 +1672,10 @@ ANSWERED_BY: dict[str, Answer] = {
     "deploy.command": ask(
         "Which command?",
     ),
-    # ⛔ Asked rather than inferred, and the quiet wrong guess is the measured
-    # one: the deploying role resolves this entry's command first, a command
-    # root is stated per repository, so a target naming the wrong one of two
-    # resolves a command in a repository its act never reaches (§ 33).
+    # ⛔ Asked rather than inferred, because a wrong guess here is quiet: the
+    # deploying role resolves this entry's command first, a command root is
+    # stated per repository, so a target naming the wrong one of two resolves a
+    # command in a repository its act never reaches (§ 33).
     "deploy.code_root": ask(
         "Which of this project's repositories is this target's act performed in?",
     ),
@@ -1874,7 +1874,7 @@ ANSWERED_BY: dict[str, Answer] = {
     "deploy.live_data_step.backup.verify": ask(
         "And which command reads that dump back? ⛔ Asked as a key of its own "
         "because a dump nothing read is a backup on the strength of an exit "
-        "status alone, which is the measured failure (§ 35).",
+        "status alone, and nothing says it can be restored (§ 35).",
     ),
     "deploy.live_data_step.preview.run": ask(
         "Is there a read-only command that prints the writes this deploy would "
@@ -7353,7 +7353,7 @@ def self_test() -> int:
 
     # ⛔ The always-loaded ceiling (§ 38, the person's ruling on issue 787): setup measures a
     # project's rules file and proposes the ceiling at it, and writes no configuration without
-    # one. The fixture's `CLAUDE.md` is the measured adopting project's size, ~120k characters.
+    # one. The fixture's `CLAUDE.md` is a large one, over the 110,000 characters asserted below.
     section = "## A section of the rules\n\n" + "a rule every session is handed\n" * 400
     rules_body = "# Project rules\n\n" + section * 10
     ruled = _a_tree({"CLAUDE.md": rules_body})

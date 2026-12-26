@@ -46,11 +46,8 @@ roots:
 
 **The grain is per repository and not per project**, for three axes at once: the path above, the
 host with its `checks` ([§ 2](05-s2-code-host.md#2-code-host)), and the branch model ([§ 10](13-s10-branch-model.md#10-branch-model)).
-Measured on a project whose code is two repositories nested inside the checkout its skills run in
-and ignored by it: the two share nothing but the host kind — disjoint check sets, a different
-number of long-lived branches each, and a deploy that takes a ref on one side and no ref at all on
-the other
-([the measurement](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+Two repositories of one project may share nothing but the host kind: the check sets, the number of
+long-lived branches and whether a deploy takes a ref can each differ between them ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
 
 **The single form stays valid and keeps its meaning.** A project with one code repository writes
 the path above, with `host` and `branch_model` at the top level; the reader resolves it to one named
@@ -99,10 +96,9 @@ roots:
 ```
 
 **The directory a command runs in is a fact of its own, and no other key on this surface states
-it.** Measured over six stacks: three run a verdict command somewhere other than the code root, and
-one of the three has **no command valid at the code root at all** — two package roots, each with
-its own manifest, and no manifest at the top
-([the measurement](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+it.** A stack may run a verdict command somewhere other than the code root, and one with two package
+roots, each with its own manifest, and no manifest at the top has **no command valid at the code
+root at all** ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
 
 This is not the collection above. That collection is per *repository*, for the three axes that
 differ with one — the host, its `checks` and the branch model. These roots differ in the directory
@@ -130,7 +126,7 @@ with neither is the code root wearing a name.
   run something other than the command. **A form carrying two is refused as well** — a command run
   twice is a repair performed twice wherever the command is not the pure check it was taken for
   ([§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s distinction).
-- `path` is absent where `invoke` reaches the root. One of the six runs its linters through a
+- `path` is absent where `invoke` reaches the root. A project may run its linters through a
   container exec, against a directory no checkout holds and named inside the image, which no path
   relative to the code root could state.
 
@@ -166,13 +162,12 @@ above several roots being one answer they may legitimately share.
 [§ 2](05-s2-code-host.md#2-code-host)'s `mirrors` carries it, a job of a workflow carries its own, and § 17's
 `command` carries it. **A directory is never a flag buried in a command**: buried, it is a fact no
 consumer can read, and the guard that refuses a local run the host has already made then cannot
-tell two roots' identically-named commands apart — in one of the six, `lint` is a fixer in one
-package root and a pure check in the other, and that project's own guard declines to classify it
-for exactly this reason. The rule is stated at the key and refused by nothing: a flag a project
-writes inside a command is a flag some command legitimately takes, so a reader forbidding one by
-name would refuse a verdict command that needs it. What a role is held to is the sweep that forbids
-a directory flag inside a *role's* own text, whose reach and its limit are in
-[`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#what-this-sweep-deliberately-does-not-check).
+tell two roots' identically-named commands apart — one name, `lint` say, can be a fixer in one
+package root and a pure check in the other, and a guard cannot classify it. The rule is stated at
+the key and refused by nothing: a flag a project writes inside a command is a flag some command
+legitimately takes, so a reader forbidding one by name would refuse a verdict command that needs it.
+What a role is held to is the sweep that forbids a directory flag inside a *role's* own text, whose
+reach and its limit are in [`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#what-this-sweep-deliberately-does-not-check).
 
 **A command stating no `command_root` runs at the code root, and `code_root_runs_nothing: true`
 stops that command with the roots named.** The flag is what makes the omission a question, and it
@@ -192,9 +187,9 @@ there. **A name no root declares is refused at the load on both.**
 
 **The root an entry states is the root that produces the verdict anybody reads**, not merely a
 root the command will run in. This is stated at the key, not refused by the reader — § 17's form
-for its sibling rule that a verdict changes nothing: measured on the project whose linter, run from
-the package root, does not reproduce the finding the host's own invocation reports, and nothing
-tells those two roots apart mechanically.
+for its sibling rule that a verdict changes nothing: a linter run from the package root may not
+reproduce the finding the host's own invocation reports, and nothing tells those two roots apart
+mechanically.
 
 **A command that could not be run in its root is reported against that root, and never retried
 at the code root** — a container that is not up, a form whose target is absent. A root stated as a
@@ -271,7 +266,7 @@ only consumes this surface, the rule above has nothing to prefer: it carries no 
 it is held to the commit the install serves, and a key marked required there invalidates every
 configuration written before it at the instant that commit lands — no install step run, no session
 restarted
-([the measurement](../../../../docs/configuration-surface.md#the-same-failure-in-an-adopter-which-no-resolution-rule-reaches)).
+([the reasons](../../../../docs/configuration-surface.md#the-same-failure-in-an-adopter-which-no-resolution-rule-reaches)).
 A guard saying it cannot read a configuration and a project that never wrote one are the same
 silence to whoever is reading.
 

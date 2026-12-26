@@ -151,5 +151,4 @@ was taken at, with where it was taken: the kind of machine and never its name, o
 What it does not hold: a command that wraps a spending call the project did not list is not
 recognised as one, a person merging on the host passes no guard, and the comment is the procedure's
 word like every record on a change. What was measured: the carrier's own suite, over commands, trees
-and a host it plants, and the shape of one real log line of the host. No adopting project has
-stated a target yet.
+and a host it plants, and the shape of one real log line of the host.

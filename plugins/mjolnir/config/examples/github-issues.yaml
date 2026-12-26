@@ -157,10 +157,10 @@ checks_local: []
 already_run:
   never_guard: []
 
-# § 6. The measured split, written down: the bookkeeping role stages everything because the
-# person asked for the tree as it stands and an unstaged file is simply missing next session,
-# while the two roles that commit onto an item's branch name their paths — a swept-in artifact
-# there lands in the pull request. ⚠️ `all` is no path filtering and never no scanning.
+# § 6. The split by role, written down: the bookkeeping role stages everything because the person
+# asked for the tree as it stands and an unstaged file is simply missing next session, while the two
+# roles that commit onto an item's branch name their paths — a swept-in artifact there lands in the
+# pull request. ⚠️ `all` is no path filtering and never no scanning.
 commit:
   staging:
     session: all
@@ -328,10 +328,10 @@ private:
     calendar's own name becomes one of this project's values.
 
 loop_exempt:
-  # § 30, and the measured case in its simplest shape: one class decided by the changed paths
-  # alone, so nothing here reaches `borderline` and nobody is asked anything. ⛔ `every` changed
-  # path has to be inside the globs — a documentation edit carrying one line of code is not
-  # exempt, which is the case the facet exists against.
+  # § 30 in its simplest shape: one class decided by the changed paths alone, so nothing here
+  # reaches `borderline` and nobody is asked anything. ⛔ `every` changed path has to be inside the
+  # globs — a documentation edit carrying one line of code is not exempt, which is the case the
+  # facet exists against.
   #
   # ⛔ The narrowest globs this project can write, which is § 30's rule and not tidiness: `*`
   # crosses a directory separator, so `docs/*` already covers that subtree whole whatever is in
@@ -438,9 +438,8 @@ context_guard:
   reread: refuse
 
 release:
-  # The copy this facet was read out of: a build file declaring the version, a changelog, and a
-  # readme quoting the current version to a reader. Ordered, because the readme quotes what the
-  # build file declares.
+  # The ordinary set: a build file declaring the version, a changelog, and a readme quoting the
+  # current version to a reader. Ordered, because the readme quotes what the build file declares.
   carrier: list
   files:
     - path: "<the build file the version is declared in>"
@@ -449,8 +448,8 @@ release:
       replace: 'version = "{version}"'
     - path: "<the changelog>"
       kind: changelog
-    # ⚠️ The flag with the measurement behind it: in the copy surveyed this file does not exist,
-    # and a release that stopped on it is a release that cannot be cut.
+    # ⚠️ The flag for a file a project may not carry: where it does not exist, a release that
+    # stopped on it is a release that cannot be cut.
     - path: "<a file quoting the current version to a reader>"
       kind: regex
       pattern: 'Latest: \*\*v(?P<version>\d+\.\d+\.\d+)'

@@ -1454,10 +1454,10 @@ def _plant_an_excluding_filter_the_file_does_not_carry(subject: Subject) -> Subj
 def _plant_an_excluding_filter_the_entry_does_not_carry(subject: Subject) -> Subject:
     """The second direction: the file excludes a path list and the entry states no filter.
 
-    ⛔ The measured shape, and the reason this dimension could be reported as
-    agreeing: with no form for the sense, an entry carrying no filter and a file
-    excluding one agreed, so the facet read as covering every change while the
-    host skipped the ones the file names.
+    ⛔ The shape that a comparison with no form for the sense reports as
+    agreeing: an entry carrying no filter and a file excluding one would agree,
+    so the facet would read as covering every change while the host skips the
+    ones the file names.
     """
     return _excludes_in_the_file("docs/**")(subject)
 
@@ -1555,7 +1555,7 @@ def _plant_a_job_on_another_budget(subject: Subject) -> Subject:
 
 
 def _plant_a_job_with_no_budget(subject: Subject) -> Subject:
-    """The measured hazard: a job on a single-runner account with nothing bounding it."""
+    """The hazard: a job on a single-runner account with nothing bounding it."""
     return _edit("first.yml", "    timeout-minutes: 30\n", "")(_states_a_runner(subject))
 
 
@@ -1633,7 +1633,7 @@ def _plant_a_per_pull_request_group_that_retires_nothing(subject: Subject) -> Su
 
 
 # A workflow filtered on paths for its pull requests and startable by hand, the
-# shape § 2's one-filter rule met in a consuming project's every workflow.
+# shape § 2's one-filter rule has to answer for.
 A_DISPATCHABLE_FILTERED_BLOCK = (
     "on:\n  pull_request:\n    paths: [plugins/**]\n  workflow_dispatch:\n"
 )

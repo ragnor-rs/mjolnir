@@ -3,10 +3,10 @@
 
 `host.pull_request_title` (§ 2) is one fact with two readers: the finishing role
 **writes** a title and a host gate **refuses** one. ⛔ **So the derivation lives
-here and nowhere else.** Before the facet existed, the form lived in a few lines
-of a workflow file in one project and in whatever the role remembered -- two
-statements of one rule, drifting in both directions, and the direction nothing
-reports is the gate passing what it should refuse.
+here and nowhere else.** A form written in a workflow file and again in whatever
+the role remembers is two statements of one rule, free to drift in both
+directions, and the direction nothing reports is the gate passing what it should
+refuse.
 
 ⛔ **It states no rule of its own.** Which keys the facet carries, what each one
 is refused for, and what is procedure rather than configuration are
@@ -26,7 +26,7 @@ owns is the composition none of its readers should perform twice:
 
 ⚠️ **The placeholder is a run of digits, and that is a stated limit rather than
 an assumption about trackers.** Whatever else an identifier carries is constant
-for a project -- a tracker's own project key is the measured case -- and is
+for a project -- a tracker's own project key, for one -- and is
 written into the reference literally, which is what makes one template serve
 `[<number>]` and `[KEY-<number>]` alike. ⛔ **A tracker whose identifier varies
 in more than its digits cannot be stated here, and is reported rather than
@@ -87,9 +87,8 @@ DIGITS = "[0-9]+"
 METACHARACTERS = set(r".[]\()*+?{}|^$")
 
 # What sits between two references, and between the last one and the rest of the
-# title. ⛔ Procedure rather than configuration, per § 2: derived from the one
-# project measured, and a separator key with one observation behind it is a facet
-# invented rather than found.
+# title. ⛔ Procedure rather than configuration, per § 2: a separator key nothing
+# needs is a facet invented rather than found.
 #
 # ⚠️ **The expression states the first of these as a quantifier rather than as a
 # literal**, which is only correct while it is empty: a non-empty separator would

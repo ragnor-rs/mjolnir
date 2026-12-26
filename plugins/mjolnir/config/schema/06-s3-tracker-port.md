@@ -95,14 +95,14 @@ implementation alone: no other tracker here refuses a create for a field.
 **A field a move needs goes with the move, and `transitions.fields` states which.** Each entry
 names a status word from [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer), a field the way
 the site names it, and the value a move to that status sends in it — a resolution on a move to a
-finished status is the measured case. **The move sends the fields stated for its status and no
-other**, and none is chosen for it: a transition whose screen requires a field nobody stated fails
-naming the transition. A field the transition does not offer, or a value outside the ones it lists,
-is refused before the move. The item is then read back with its status and every stated field, and
-a field that did not land is reported rather than the move retried. **The reader refuses an entry
-missing any of the three, a status no entry of `statuses` names, and one field stated twice for one
-status.** A project writing no such list moves an item as it did before the key existed. Read by
-this kind's implementation alone, as `create_fields` is.
+finished status, for example. **The move sends the fields stated for its status and no other**, and
+none is chosen for it: a transition whose screen requires a field nobody stated fails naming the
+transition. A field the transition does not offer, or a value outside the ones it lists, is refused
+before the move. The item is then read back with its status and every stated field, and a field that
+did not land is reported rather than the move retried. **The reader refuses an entry missing any of
+the three, a status no entry of `statuses` names, and one field stated twice for one status.** A
+project writing no such list moves an item as it did before the key existed. Read by this kind's
+implementation alone, as `create_fields` is.
 
 **A field holding several values is written whole: the write replaces the list**, as `set_labels`
 does, and an empty list clears it. Each member takes the shape of the element type the site states,
@@ -132,8 +132,8 @@ The operations are a closed set, stated **once per port**: this table is the tra
 table's port being the `# port:` marker on each `kind` line above, read as
 [§ 26](29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from) states. An operation always exists; its
 **capability** may be absent. **No absence is an error**: it takes the third column's fallback,
-the role is told which, and improvises nothing. The measured rows' shapes, and the operations the
-survey did not reach, are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md).
+the role is told which, and improvises nothing. The shapes of the rows, and the operations no shape
+is stated for, are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md).
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
@@ -158,7 +158,7 @@ survey did not reach, are in [`docs/configuration-surface.md`](../../../../docs/
 | `open_groupings` | every open value of a § 4.8 grouping, **in the tracker's own order** — a version list's position, a milestone's due date — each by what a write takes and the name a person reads; ⛔ never a sort of the names, an open value with no place in that order listed apart as unplaced | a positional default (§ 4.8) has no list to count in, so the grouping is asked for and the report says the open groupings went **unread**; never the position resolved against a list nobody read, by § 2's rule that absence of signal is not an answer |
 | `mark_grouping_released` | a § 4.8 grouping marked published — the one write a release makes that is about the grouping rather than about an item in it. ⛔ It writes the mark, and the date it was made where the tracker takes one, and nothing else the grouping holds; a grouping already marked is reported and left alone | the run names the step and the grouping it is about, by the value this deploy read, **continues**, and the report records the grouping as still open; ⛔ never skipped in silence, and a grouping nothing marked is never reported as marked. The address a person performs it at is the tracker's own and the procedure composes none — the boundary's rule, so where the port cannot supply one the report names the grouping and not a link |
 | `read_grouping_released` | whether one value of a § 4.8 grouping carries the mark `mark_grouping_released` writes; ⛔ never a verdict about its items | the value reads **not released**, so a plan step resting on it stays current (§ 12); never released (§ 2) |
-| `comment` | a note on the item, a gate result being the measured case | it goes into the item's description instead |
+| `comment` | a note on the item, such as a gate result | it goes into the item's description instead |
 | `read_comments` | the item's comments, oldest first and every page of them, each with who wrote it, when, and when it was last edited | the role reports the comments **unread** and never as none, by § 2's rule that absence of signal is not an answer ([below](#an-items-comments-and-what-an-unread-one-is)) |
 | `set_labels` | every label set in one call | one call per label, and a set that is left partial is reported rather than retried silently |
 | `create_label` | one label brought into the tracker's own label set by its name, so a label the configuration names is one an item can be given — ⛔ a label already there is reported and left as it is, its colour and description being somebody's choice | nothing is created, and [setup's preparation](63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into) reports the labels with the absence: a tracker on which a label comes into being when an item first carries it needs none created, and one that holds a label set of its own has it filled where that set is kept |
@@ -293,8 +293,8 @@ Where two projects on the **same** tracker genuinely differ, the difference is a
 here rather than a capability: what carries the type, the estimate, the template or the priority,
 each with its own absent case (§ 4.1, § 4.3, § 4.4, § 4.6); what the tracker may hold at all
 (`policy` below); and who may write a given state (§ 4.2). Two projects on the same plain-issues
-tracker carry their priority as prefixed labels and the prefixes differ, which is a project's fact
-rather than the tracker's.
+tracker may each carry their priority as prefixed labels under different prefixes, which is a
+project's fact rather than the tracker's.
 
 ### The trackerless adapter, and a kind with no implementation
 

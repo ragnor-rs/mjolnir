@@ -503,7 +503,7 @@ def _carrier_texts() -> list[str]:
     """Every shipped carrier's text, for the sweep the first acceptance item asks.
 
     A carrier is a skill, a command or a hook (§ 7), and what this sweeps is the
-    text a role reads -- the place the measured id tables were pasted into. ⚠️ The
+    text a role reads -- the place a table of ids gets pasted into. ⚠️ The
     roots are matched by shape rather than listed, which is the grammar the gate in
     `tools/` already reads carrier roots with.
     """
@@ -1603,7 +1603,7 @@ def self_test() -> int:
     # --- `set_field`: the column's own type decides the value ---------------
     #
     # ⛔ Asserted on the **document** and the **variable** the host is handed, not
-    # on a value this suite rebuilt: the measured defect was a value sent as one
+    # on a value this suite rebuilt: the defect to catch is a value sent as one
     # string where the host wants a typed input, and a case reading the string
     # back would have called that correct.
     columns_written: list[tuple[str, Value, str, str, str | None]] = [

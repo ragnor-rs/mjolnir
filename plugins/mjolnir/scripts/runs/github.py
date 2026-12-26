@@ -168,8 +168,7 @@ LOG_LINES = 200
 
 # The two bounds: one call's timeout, and how long one wait may hold before it
 # says it ran out. ⛔ The wait's is its own, long one: the window from a push to
-# the last conclusion was measured at up to sixteen minutes, and the ordinary one
-# would turn every wait into a timeout.
+# the last conclusion can run to many minutes, and the ordinary one would turn every wait into a timeout.
 CALL_SECONDS = 30
 WATCH_SECONDS = 1800
 
@@ -214,8 +213,8 @@ CHANGE_EVENT = "pull_request"
 # every session on the machine spending the one account's limits together
 # (issue 695). A pass read at this interval is one serial read on a fixed
 # schedule, which is what the host's own guidance asks of a client that polls.
-# ⚠️ The window between a push and the host creating a run was measured at up
-# to sixteen minutes, so a wait is minutes of passes either way, and a run
+# ⚠️ The window between a push and the host creating a run can run to many
+# minutes, so a wait is minutes of passes either way, and a run
 # concluding is seen at most this long after it did.
 LIST_SECONDS = 30
 

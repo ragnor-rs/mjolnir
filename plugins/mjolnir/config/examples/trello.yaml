@@ -14,11 +14,11 @@ roots:
         repo: "APP_OWNER/APP_REPO"      # NOT the outer repository, and not the other root's
         checks:
           # ⚠️ One command text, two verdicts: the two entries below mirror the SAME command in
-          # the two package roots below, which is § 1's measured case — the command name is
-          # present in both roots and means something different in each. What the host mirrors
-          # is therefore keyed on the root as well as on the command, and `command_root` is
-          # what says which. ⛔ A directory flag written into `mirrors` instead is the shape
-          # that facet exists against: buried there, no consumer can tell these two apart.
+          # the two package roots below, which is § 1's case — the command name is present in both
+          # roots and means something different in each. What the host mirrors is therefore keyed on
+          # the root as well as on the command, and `command_root` is what says which. ⛔ A directory
+          # flag written into `mirrors` instead is the shape that facet exists against: buried
+          # there, no consumer can tell these two apart.
           - workflow: "Web checks"
             mirrors: "<the check command>"
             command_root: web-client
@@ -34,9 +34,9 @@ roots:
         # Stated as a directory, relative to the code root above.
         web-client:
           path: "<a package root inside this repository>"
-        # Stated as a form instead, because this root is NOT a directory any checkout holds:
-        # the measured case is a path inside a running container reached through an exec. ⛔ The
-        # form carries `<command>` exactly once, which is where the command goes.
+        # Stated as a form instead, because this root is NOT a directory any checkout holds: it is a
+        # path inside a running container, reached through an exec. ⛔ The form carries `<command>`
+        # exactly once, which is where the command goes.
         api-service:
           invoke: "<the wrapper that reaches this root> <command>"
       # ⛔ And nothing runs at the code root itself: there is no manifest there. A command
@@ -230,9 +230,9 @@ deploy:
     workflow: "Web checks"
     # ⛔ The ref the dispatch is made against — which branch's copy of the workflow runs.
     ref: "<the branch this target serves>"
-    # ⛔ And the input the run checks out, which is NOT the same fact: measured on the project
-    # this shape came from, where the host's own default for it is the other branch, so a run
-    # with the input unsent builds what the live target serves and reports success throughout.
+    # ⛔ And the input the run checks out, which is NOT the same fact: where the host's own default
+    # for it is the other branch, a run with the input unsent builds what the live target serves and
+    # reports success throughout.
     inputs:
       "<the input naming what the run builds>": "<the branch this target serves>"
     # What a run may choose, so this stays one target rather than one per combination. ⛔ The
@@ -280,8 +280,8 @@ deploy:
     requires_role: deployed
     # Nothing to mark, the facet above carrying no grouping.
     publishes: false
-  # The third shape, and the one two targets in the survey make free to run: a command, in one of
-  # the command roots § 1 declares above, reaching a stack this session is the only user of.
+  # The third shape, and one that may be free to run: a command, in one of the command roots § 1
+  # declares above, reaching a stack this session is the only user of.
   - name: "<the stack on this machine>"
     not_live: true
     invoke: command
@@ -544,20 +544,20 @@ private:
     else's home directory.
 
 loop_exempt:
-  # § 30's second measured case, which is the one no path glob can express: an entire release's
-  # tooling work goes direct here — process scripts, measurement harnesses and the documentation
-  # beside them — while every product change in the same release goes through the loop. ⛔ The axis
-  # is *does a user see this*, and it does not line up with the file tree: the tooling lives beside
-  # the product code, so this class states kinds and no paths.
+  # § 30's case no path glob can express: a release's tooling work goes direct here — process
+  # scripts, measurement harnesses and the documentation beside them — while every product change in
+  # the same release goes through the loop. ⛔ The axis is *does a user see this*, and it does not
+  # line up with the file tree: the tooling lives beside the product code, so this class states
+  # kinds and no paths.
   classes:
     - name: release tooling
       kinds: [tooling, documentation, factual_correction]
   # ⛔ The arm this project needs, and the reason it is configuration rather than procedure: a
   # class with no `paths` is decided entirely by what the change is, so under `ask` every one of
-  # these commits would stop for a person — which is the round trip the measured history shows
-  # nobody takes. The session answers, and the run report states the kind it read.
+  # these commits would stop for a person — a round trip per commit, on work no user sees. The
+  # session answers, and the run report states the kind it read.
   borderline: session
-  # The second measured destination: these commits land on the release branch rather than on the
+  # A destination of its own: these commits land on the release branch rather than on the
   # integration branch, which is why this facet exists as a key instead of being derived.
   destination: "release/current"
 

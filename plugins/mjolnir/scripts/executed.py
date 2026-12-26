@@ -784,7 +784,7 @@ def self_test() -> int:
         )
         check("and that run is green", not any(run(live).values()), f"{run(live)}")
         # The same two commands with the report replaced by one that executes
-        # nothing, which is the incident this facet exists for -- reaching it
+        # nothing, which is the case this facet exists for -- reaching it
         # through the commands rather than through a subject.
         with open(os.path.join(root, "report"), "w", encoding="utf-8") as handle:
             handle.write("#!/bin/sh\necho 'executed 0'\necho 'skipped 4 a store nothing created'\n")
@@ -914,8 +914,8 @@ def main(argv: list[str]) -> int:
     # away says what was read and what was *not* judged — and says it loudest in
     # the state the facet exists for, a tier that executed nothing. Found by
     # review on this change: the pass sentence read
-    # "0 of 120 declared case(s) executed, and every skip states what those
-    # cases wanted", which is the incident reported as success in prose.
+    # "0 of N declared case(s) executed, and every skip states what those cases
+    # wanted", which is the failure reported as success in prose.
     if subject.floor is None:
         print(
             f"\n{subject.executed} of {subject.declared} declared case(s) executed. ⛔ Nothing "

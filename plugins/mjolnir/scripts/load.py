@@ -611,11 +611,10 @@ def report_for(configuration: Gets, taken: list[Reading]) -> list[str]:
         # ⛔ The arm that was missing, and the direction it was wrong in: under a
         # derived store the admission § 25 states never runs -- the command that
         # performs it composes no path and writes nothing -- so an entry such a
-        # store holds went through none of it. ⚠️ Measured on this repository,
-        # which is the only project running the memory third: the line below used
-        # to tell this project that each recalled fact carried its provenance,
-        # which is the restatement § 24 refuses stated by the report meant to
-        # prevent it.
+        # store holds went through none of it. ⚠️ Measured on this repository:
+        # the line below used to tell this project that each recalled fact
+        # carried its provenance, which is the restatement § 24 refuses stated
+        # by the report meant to prevent it.
         #
         # ⛔ **An expectation and never a claim about every entry**, which is the
         # second thing it got wrong: nothing stops an entry *in the form* from

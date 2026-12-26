@@ -12,9 +12,9 @@ work_item:
 ```
 
 Native on one tracker, absent on another. The procedure asks for "the type" without knowing which
-carrier answers. A tracker stating native types is not a project carrying its type in them: one
-host states types for every repository measured, whoever owns it, so what it states is offered as
-vocabulary and the carrier stays the project's to state.
+carrier answers. A tracker stating native types is not a project carrying its type in them: a host
+may state types for every repository, whoever owns it, so what it states is offered as vocabulary
+and the carrier stays the project's to state.
 
 **Where the carrier is `native`, the type a filing states goes on with the create, and it is the
 tracker's own word.** On a tracker that also creates items without one, a type it does not state is
@@ -30,9 +30,9 @@ choosing what the work is.
     feature: feature
 ```
 
-The branch prefix is a **function of type**, and its range differs between projects — two
-values in some, five in others, with one type resolving to one of two prefixes by a stated
-test. A map, never a boolean.
+The branch prefix is a **function of type**, and its range differs between projects: how many values
+it has, and whether one type resolves to one of two prefixes by a stated test. A map, never a
+boolean.
 
 **A function is total over `values`, and the reader refuses a gap naming the type.** A type with
 no prefix is an item nobody can cut a branch for, and the gap surfaces once the branch is already
@@ -264,9 +264,9 @@ work_item:
     revisit_when: "…"
 ```
 
-Four carriers observed, plus a deliberate absence. `carrier: none` with a stated reason is a
-first-class setting; an unset carrier is a misconfiguration. Who writes the estimate is covered in
-[§ 4.2 → A commitment written apart from the move](#a-commitment-written-apart-from-the-move).
+Four carriers, plus a deliberate absence. `carrier: none` with a stated reason is a first-class
+setting; an unset carrier is a misconfiguration. Who writes the estimate is covered in [§ 4.2 → A
+commitment written apart from the move](#a-commitment-written-apart-from-the-move).
 
 **One rule here is procedure, not configuration, and holds everywhere:** an estimate is a bound
 written before the work, and a logged hour is a measurement written after. **Never move a number
@@ -309,19 +309,19 @@ the form, and it holds where no template is carried too.
 
 **`sections` is declared once for the project rather than once per template**, so every file
 `by_type` names gives one semantic section the same heading. What differs between two templates is
-**which** of those sections each one carries — a reproduction on the defect template and none on
-the feature template is the measured shape. **That is what identifies the template a body uses**,
-and the filing role's cross-check against the type has nothing else to read: the heading text is
-shared by construction.
+**which** of those sections each one carries — a reproduction on the defect template and none on the
+feature template, for example. **That is what identifies the template a body uses**, and the filing
+role's cross-check against the type has nothing else to read: the heading text is shared by
+construction.
 
 **Every `by_type` key is one of `type.values`, and the reader refuses one that is not.** A
 template keyed to a type the project cannot assign is a template nothing selects.
 
 **A project may require sections of its own beyond those three, and `declared` is where it says
-so.** The measured case is an implementation plan an adopter's filing wrote from a scan of the
-code, which no key asked for and nothing checked. Each entry draws on this vocabulary, stated under
-the key it belongs to for the reason [§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry) gives
-for its own: a member of a list sits at no path a marker can reach.
+so.** Without it, a section a project's filing writes, such as an implementation plan drawn from a
+scan of the code, is one no key asks for and nothing checks. Each entry draws on this vocabulary,
+stated under the key it belongs to for the reason [§ 20](23-s20-the-sections-a-pull-request-body-must.md#20-the-sections-a-pull-request-body-must-carry) gives for its own: a member of a list
+sits at no path a marker can reach.
 
 ```yaml
 work_item:
@@ -418,10 +418,9 @@ asked for one. Whether that role writes it where a person makes the move is cove
 
 `native` is the tracker's own due date and `field` is a named field where the tracker has none.
 **The carrier says where a date is written, never what the date is.** What computes one is not on
-this surface: the one copy of this role that was measured derives it from the item's priority
-through a stated table, and no second project was found to have one. [`§ 4.6`](#46-priority)
-carries the tier and not the table. So a project adopting the gate states the carrier here and
-supplies the date itself, through the ask the role owes it.
+this surface: a table from an item's priority to a date is one project's rule. [`§ 4.6`](#46-priority) carries
+the tier and not the table. So a project adopting the gate states the carrier here and supplies the
+date itself, through the ask the role owes it.
 
 **A date the item already states wins over anything computed for it.** An external commitment is
 recorded when the item is written so the gate can honour it; arithmetic that overwrote it would
@@ -464,11 +463,9 @@ colour — nothing that reads a tracker sees a colour.
 **The writer is stated per project out of
 [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s vocabulary, and no role derives a
 priority.** `procedure` here means a role writes the value it was handed — on its invocation, or
-already on the item — and never one it worked out. The measured answers differ: one project's
-filing role takes a tier as an argument and defaults it, a second parses the same argument and
-writes it nowhere, and on a third whoever ordered the work sets it, which is `orderer`. A procedure
-that inferred a tier would be ranking somebody's work, which is [§ 12](15-s12-ordering.md#12-ordering)'s rule about
-an ordering, one facet over.
+already on the item — and never one it worked out. Whoever ordered the work may set it instead,
+which is `orderer`. A procedure that inferred a tier would be ranking somebody's work, which is
+[§ 12](15-s12-ordering.md#12-ordering)'s rule about an ordering, one facet over.
 
 **A value already on the item is never rewritten, whatever the writer is.** `procedure` licenses
 the first write and not a correction: re-ranking work somebody has already ranked is the orderer's
@@ -476,16 +473,15 @@ call and belongs to no role in the loop. That is [`§ 4.5`](#45-due-date)'s rule
 item already states.
 
 **An item carrying no value is unranked, and is never read as the lowest one** — § 2's
-absence-of-signal rule: one measured axis labels its top tier alone and leaves the rest bare, and
-another states outright that a missing label does not mean the item is unimportant. So
-`queue_position` reports an unranked item as **unanswered** rather than passed
-([`§ 11`](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). A filing role's default is not a value on
-the item: the project with the partial axis defaults its argument to a middle tier
-and writes nothing for it, so the axis holds the one value and `values` says so.
+absence-of-signal rule: an axis may label its top tier alone and leave the rest bare, and a missing
+label does not mean the item is unimportant. So `queue_position` reports an unranked item as
+**unanswered** rather than passed ([`§ 11`](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). A filing role's default is not a value on the item:
+a role that defaults its argument to a middle tier and writes nothing for it leaves the item
+unranked, and `values` states only what the axis holds.
 
 **What this facet does not carry is the arithmetic from a tier to a date**, and § 4.5 is unchanged
-by it existing: the one derivation measured is a four-row table on one project. A tier here and a
-date there stay two statements, and the gating role supplies the date through the ask § 4.5 owes it.
+by it existing: such a table is a project's own. A tier here and a date there stay two statements,
+and the gating role supplies the date through the ask § 4.5 owes it.
 
 `carrier: none` is a first-class setting, on § 4.3's terms. A backlog ordered by its blockers alone
 carries no tier, and so does one whose filing role takes a tier as an argument and has nowhere on
@@ -509,21 +505,19 @@ work_item:
 Which of [§ 1](04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s code roots the work belongs to.
 **It is a property of the work and not of the project**, which is why it is a facet of the item
 rather than a second key beside the roots: the same kind of work lands in either repository
-depending on whose code it is. The one project measured with two roots states exactly that —
-*which of the two a change belongs in is decided by whose code it is, never by which track asked
-for it* — and a counter, a tag set and a consent gate are all one track's need, while their code is
-in the repository that track does not own.
+depending on whose code it is. Which of the two a change belongs in is decided by whose code it is,
+never by which track asked for it: one track may need a thing whose code is in the repository that
+track does not own.
 
 **Nothing else can answer it.** Not the branch — [§ 10](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)
 composes it from the prefix, the number and the title and carries no repository, and it is cut
-after this answer is needed. Not the item's type ([§ 4.1](#41-type)) and not whoever is assigned,
-by the measurement above. Not the project's own first root, which is [§ 2](05-s2-code-host.md#2-code-host)'s
-absence-of-signal rule.
+after this answer is needed. Not the item's type ([§ 4.1](#41-type)) and not whoever is assigned, by the
+rule above. Not the project's own first root, which is [§ 2](05-s2-code-host.md#2-code-host)'s absence-of-signal rule.
 
-**Three carriers, and `native` is not among them.** No tracker measured has a repository of its own
-on an item: `field` is a named field, a custom one or a native one repurposed — a component being
-the measured shape of that — `label` a prefixed axis in a flat label list, and `title_prefix` the
-leading text of the title, which is what a tracker with neither fields nor labels still has.
+**Three carriers, and `native` is not among them.** No tracker this surface carries has a repository
+of its own on an item: `field` is a named field, a custom one or a native one repurposed, such as a
+component, `label` a prefixed axis in a flat label list, and `title_prefix` the leading text of the
+title, which is what a tracker with neither fields nor labels still has.
 
 **No operation is added to [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) for it**,
 on [§ 4.6](#46-priority)'s terms: a label and a field each ride the operations that facet names. A
@@ -569,11 +563,10 @@ item — and the carrier is then `none` for a reason the facet records.
 *is* `none` the check is refused instead, there being nothing on an item for it to read; § 5
 states both directions.
 
-**What this facet does not carry is a writer**: the fact is stated when the work is described, and
-no project was measured carrying it at all. **No role derives the value and a value already on the
-item is never rewritten** — [§ 4.6](#46-priority)'s pair of rules, holding here with no writer for
-them to range over. `revisit_when` is where a project records the trigger: two roles writing this
-value differently is what would make the writer a key.
+**What this facet does not carry is a writer**: the fact is stated when the work is described. **No
+role derives the value and a value already on the item is never rewritten** — [§ 4.6](#46-priority)'s pair of
+rules, holding here with no writer for them to range over. `revisit_when` is where a project records
+the trigger: two roles writing this value differently is what would make the writer a key.
 
 Under the title carrier, the branch name's slug is derived from the item's title under a stated
 bound ([§ 10](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on)), and the root's own word is part of that
@@ -695,13 +688,11 @@ order above and counts the position only where the map answers:
 **`closed_by` is [§ 4.2](#42-status--an-ordered-set-of-name-role-writer)'s writer argument one
 level up: a role that closes a grouping is refused where this is not the writer that role asks
 as.** That vocabulary is read where § 4.2 states it, so a writer added there is accepted here with
-no second edit. The measured answer is a person: one project's grouping is archived by hand in the
-pass that cuts a release. The act that reads it is
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)'s, which marks a
-grouping released and asks as `deploy` — so a project whose answer here is anything else gets the
-close **reported** for that writer to make. The decidable half is held where the configuration is
-read: the writer is checked against § 4.2's vocabulary, and `closes_items` below is refused against
-the terminal status's own writer.
+no second edit. The writer may be a person, who closes the grouping by hand in the pass that cuts a
+release. The act that reads it is [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)'s, which marks a grouping released and asks as `deploy` —
+so a project whose answer here is anything else gets the close **reported** for that writer to make.
+The decidable half is held where the configuration is read: the writer is checked against § 4.2's
+vocabulary, and `closes_items` below is refused against the terminal status's own writer.
 
 **`closes_items` is a second question, and where it is true the item's own terminal writer has to
 be the same actor.** [§ 4.2](#42-status--an-ordered-set-of-name-role-writer) states who writes the
@@ -714,17 +705,15 @@ a subset is § 4.2's legitimate case, and there is then no status for the close 
 **`has_own_acceptance` says where the bar lives, the one key here that changes what an item
 means.** Where a grouping carries criteria of its own it is a work item with children, so an item
 in it does not carry what the whole grouping is judged by; where it is false the bar is each item's
-own. Measured true on one project, which says *milestone-level* beside a gate command of its own;
-the other two readings carry nothing, which is [§ 2](05-s2-code-host.md#2-code-host)'s absence of signal.
+own. A project that says nothing about it has not said false, which is [§ 2](05-s2-code-host.md#2-code-host)'s absence of signal.
 
 **`ref_prefix` makes a ref named after a grouping readable without naming the grouping**, in the
 shape [§ 4.6](#46-priority)'s `label_prefix` has; its check is [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)'s
-`grouping_ref_exists`. A ref held as a grouping's own value is not a carrier: the one project found
-holding one keeps it in a file in a tree, which
-[`§ 3`](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation) declines to grow an adapter
-for. **`ref_absent`** is what a value whose composed branch the remote does not hold is cut from:
-`refuse`, the default, or the remote's `default`, by [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item); it is
-refused without `ref_prefix`, and `default` beside a `grouping_ref_exists` entry for the grouping.
+`grouping_ref_exists`. A ref held as a grouping's own value is not a carrier: it is kept in a file
+in a tree, which [`§ 3`](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation) declines to grow an adapter for. **`ref_absent`** is what a value whose
+composed branch the remote does not hold is cut from: `refuse`, the default, or the remote's
+`default`, by [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item); it is refused without `ref_prefix`, and `default` beside a
+`grouping_ref_exists` entry for the grouping.
 
 ```yaml
 work_item:
@@ -749,12 +738,12 @@ work_item:
 ```
 
 **A project plans in more than one grouping at once, so the collection is the form and not an
-extension of it.** One measured tracker carries an iteration *and* a release scope as two fields
-with two gate checks, each with its own lifecycle and its own closer; another carries one grouping
-that is both the time box and the release scope. So `kind` is a value and not a key name — two
-facets named `iteration` and `version` would hold neither a project with two versions nor a project
-whose single grouping is both — and the lockstep case, where a version tracks an iteration one for
-one, is two entries whose values happen to agree rather than a rule.
+extension of it.** One tracker may carry an iteration *and* a release scope as two fields with two
+gate checks, each with its own lifecycle and its own closer; another may carry one grouping that is
+both the time box and the release scope. So `kind` is a value and not a key name — two facets named
+`iteration` and `version` would hold neither a project with two versions nor a project whose single
+grouping is both — and the lockstep case, where a version tracks an iteration one for one, is two
+entries whose values happen to agree rather than a rule.
 
 **The single form stays valid and keeps its meaning**, by
 [§ 1](04-s1-roots.md#a-projects-code-is-not-always-one-repository)'s rule for the roots collection: a project

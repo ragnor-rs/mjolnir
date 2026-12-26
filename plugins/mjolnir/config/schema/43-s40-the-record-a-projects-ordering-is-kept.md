@@ -32,10 +32,10 @@ writes the key.
 ### The two carriers, and the one thing neither of them is
 
 A tracker that plans in sets already holds the ordering, and a project whose tracker does not keeps
-it in a document. Those are the two measured shapes and the carrier is which one a project is —
-never a branch inside the procedure. The closing-out role names *the record*, and what a read or a
-write of it means is the carrier's: the same pass that moves an item between rows on one project
-moves it between groupings on another.
+it in a document. Those are the two shapes and the carrier is which one a project is — never a
+branch inside the procedure. The closing-out role names *the record*, and what a read or a write of
+it means is the carrier's: the same pass that moves an item between rows on one project moves it
+between groupings on another.
 
 | `carrier` | where the ordering is | what brings one into existence |
 |---|---|---|

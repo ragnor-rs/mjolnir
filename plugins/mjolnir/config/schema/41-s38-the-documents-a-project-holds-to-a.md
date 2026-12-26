@@ -86,7 +86,7 @@ heading, no wording and no style, each being
 [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
 against prose: what varies between projects is a graph, a file set and a list of names, which is the
 shape [§ 34](37-s34-the-files-that-carry-a-version-and-what.md#34-the-files-that-carry-a-version-and-what-cutting-a-release-writes) is carried on —
-the two implementations this facet was read out of arrive already written as data.
+each of the three is data.
 
 This is a facet and no further leg of [§ The loop](03-the-loop.md#the-loop). Nothing is added to that list, no
 `carriers` key answers for it and no role enters it: what is carried is a block of configuration and
@@ -98,9 +98,8 @@ refuse it.
 
 ### The three kinds of check, and the one that is admitted with a warning
 
-Two kinds work and one does not, the division both implementations arrived at independently. A
-project states which of its own rules are forbidding and which sentences it quotes, and the kind
-each check is decides what its green is worth.
+Two kinds work and one does not. A project states which of its own rules are forbidding and which
+sentences it quotes, and the kind each check is decides what its green is worth.
 
 | the kind | what it holds | when it is sound | what it fails on |
 |---|---|---|---|
@@ -155,23 +154,21 @@ a row stating an edge the text dropped stays green for ever.
 An empty `may_name` row may name nothing at all: a filename appearing in such a document is an edge
 running the wrong way.
 
-`may_name: null` is a third state: the edge is not enforced for that document. One of the two
-projects this facet was read out of governs a document set and declares no reference graph at all,
-so under two states its only options were to list every edge its text happens to carry or to be red
-for ever. `[]` is a decision that this document may name nothing; `null` is the absence of a
-decision, and the run reports how many rows carry it. A project where every row is `null` is told
-the graph half holds nothing.
+`may_name: null` is a third state: the edge is not enforced for that document. A project may govern
+a document set and declare no reference graph at all, and under two states its only options would be
+to list every edge its text happens to carry or to be red for ever. `[]` is a decision that this
+document may name nothing; `null` is the absence of a decision, and the run reports how many rows
+carry it. A project where every row is `null` is told the graph half holds nothing.
 
-How a mention is recognised is `named_as`, and a path is only the default. One of the same two
-projects refers to each of its eight role carriers by its slug and never by its filename, so every
-row of its graph would otherwise read as an edge the text dropped — thirty of them. A row stating
-`named_as` is matched by that expression instead; a row stating none is matched by its path, at a
-path boundary, and a link to it resolves either way.
+How a mention is recognised is `named_as`, and a path is only the default. A project may refer to
+its role carriers by slug and never by filename, and every row of its graph would otherwise read as
+an edge the text dropped. A row stating `named_as` is matched by that expression instead; a row
+stating none is matched by its path, at a path boundary, and a link to it resolves either way.
 
-The default form requires a path boundary. The same project carries a root `CLAUDE.md`, a
-`tech/CLAUDE.md` and a `main_website-CLAUDE.md`, and recognises the first with three lookbehinds of
-its own; a plain substring test reports an edge to the root file from every document that
-names either of the others. The boundary reproduces all three, so no key is declared for them.
+The default form requires a path boundary. Where a root `CLAUDE.md` stands beside a `tech/CLAUDE.md`
+and an `a_site-CLAUDE.md`, a plain substring test reports an edge to the root file from every
+document that names either of the others. The boundary tells all three apart, so no key is declared
+for them.
 
 The graph a machine walks and the statement a person maintains are one thing, read from one place,
 which is why the rows are configuration rather than a table inside a document.
@@ -242,11 +239,9 @@ pattern, so no forbidding entry can express it.
 | inside a fenced block that carries a box-drawing character at all | a block drawn only in ASCII (`+`, `-`, `\|`), and a box character written in running prose |
 | columns measured by **display width**: a wide character counts two, a combining mark or a format character counts none, and a tab advances to the next multiple of eight | a character's code point count, which is what a misaligned box is usually drawn against; and an ambiguous-width character's East Asian rendering — `→`, `▶` and the box characters themselves count one, as a terminal outside an East Asian locale draws them |
 
-The red names the line and the column of the junction, and what its arm met. On twelve diagram
-blocks in other repositories three were red, two of them a vertical line one column to the right of
-the tee or corner it hangs from and the third a bracket's end pointing at the gap between two words
-— and none of the twelve, `tree`-shaped listings among them, was red for a reason its author would
-not call a misalignment.
+The red names the line and the column of the junction, and what its arm met. It may be a vertical
+line one column to the side of the tee or corner it hangs from, or a bracket's end pointing at the
+gap between two words. A `tree`-shaped listing whose lines meet is not red.
 
 Which character is a junction is read off the character's own Unicode name and never listed: the
 box-drawing block names each character by its arms — `UP`, `DOWN`, `LEFT`, `RIGHT`, and `VERTICAL`
@@ -357,9 +352,9 @@ and nothing is refused, so the run never reads as holding a size nobody stated.
 
 A rules file is one the harness loads whole into every session before any work: a `CLAUDE.md` at
 the code root, an `AGENTS.md` for a harness reading that name, a `.claude/rules/` file with no path
-condition. Measured on one adopting project, its `CLAUDE.md` of about 121k characters put the
-first request of every session at 86k tokens where this repository's sat at 38k, and every request
-after it carried the file again as a cache read. A total counting frontmatter alone read 0 for it.
+condition. A long `CLAUDE.md` raises the first request of every session by its whole size, and every
+request after it carries the file again as a cache read. A total counting frontmatter alone reads 0
+for it.
 
 - **Counted whole**, frontmatter or not. A file whose frontmatter states `paths` is not counted:
   the harness loads it only once a file it matches is read.

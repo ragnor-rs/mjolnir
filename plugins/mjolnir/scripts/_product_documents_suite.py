@@ -337,7 +337,7 @@ def _bound(where: str, check: Check) -> None:
     one.state(["out.md"])
     status, said = one.keep(_result(read=["out.md"], none_affected=True))
     check("⛔ a link that leaves the project is no document that was read",
-          status == 1 and "leads to no file" in said, said)
+          status == 1 and "leads out of the project" in said, said)
     one.state(["guide.md"])
     one.git("checkout", "-q", BASE)
     one.write("text/real.md", "It prints three lines.\n")
@@ -359,6 +359,54 @@ def _bound(where: str, check: Check) -> None:
     status, said = one.call("review", "--item", ITEM, "--commit", head,
                             given={"item": ITEM, "read": ["guide.md"], "findings": []})
     check("as the review kept for it does", status == 0 and one.asked() == [], one.asked())
+
+    status, said = one.call("review", "--item", ITEM, given={"item": ITEM, "read": ["guide.md"],
+                                                              "findings": []})
+    check("a review over that tree is refused, naming the way to read the commit",
+          status == 1 and "--commit <the commit>" in said, said)
+
+    one.git("branch", "release/x", BASE)
+    one.call("keep", "--item", ITEM, "--base", "release/x", "--commit", head, given=linked)
+    check("⛔ a review read against one base does not stand for a result kept against another",
+          "and the result is against `release/x`" in " ".join(one.asked("release/x")),
+          one.asked("release/x"))
+
+    print("\nA linked folder, a file that became a folder, a stored form, and an odd name:")
+    odd = _World(os.path.join(where, "odd"), ["guide.md"])
+    odd.write("text/real.md", "It prints one line.\n")
+    os.symlink("text", os.path.join(odd.root, "pages"))
+    os.symlink("pages/real.md", os.path.join(odd.root, "guide.md"))
+    os.remove(os.path.join(odd.root, "app.py"))
+    odd.write("app.py/a.py", "print(1)\n")
+    odd.git("add", "-A")
+    blob = odd.git("rev-parse", f"{BASE}:README.md")
+    odd.git("update-index", "--add", "--cacheinfo", f"100644,{blob},caf\udce9.txt")
+    odd.git("commit", "-q", "-m", "the work")
+    head = odd.git("rev-parse", "HEAD")
+    status, said = odd.call("keep", "--item", ITEM, "--base", BASE, "--commit", head, given=linked)
+    path = os.path.join(carrier._directory(odd.resolved, odd.root, ITEM), carrier.RESULT)
+    with open(path, encoding="utf-8") as handle:
+        loaded: object = json.load(handle)
+    record = reader.as_block(reader.as_value(loaded))
+    held = reader.as_block(reader.as_block(record.get("bound")).get("documents"))
+    check("a document reached through a linked folder is read, and bound to each link and the file",
+          status == 0 and {*held} == {"guide.md", "pages", "text/real.md"}, said or str(held))
+    check("a change with a name that is no UTF-8 is kept and holds", odd.why(head) == "", odd.why(head))
+    tree, there = (carrier.Files(odd.root, at).blobs(["app.py"]) for at in (None, head))
+    check("a file that became a folder is gone in the tree and at the commit alike",
+          tree == there == {"app.py": None}, (tree, there))
+
+    odd.state(["docs/*.pdf"])
+    odd.git("config", "filter.stored.clean", "wc -c")
+    odd.write(".gitattributes", "*.pdf filter=stored\n")
+    odd.write("docs/a.pdf", b"\x00\x01\xff")
+    odd.git("rm", "-q", "--cached", "caf\udce9.txt")
+    odd.git("add", ".gitattributes", "docs")
+    odd.git("commit", "-q", "-m", "a document stored in another form")
+    status, said = odd.keep(_result(read=[], unread=[{"document": "docs/a.pdf", "why": "no text"}]))
+    head = odd.git("rev-parse", "HEAD")
+    check("a document git stores in another form is unread in the tree and at the commit alike",
+          status == 0 and odd.why(head) == "", said + odd.why(head))
 
     print("\nWhat setup suggests:")
     found = carrier.patterns(["README.md", "docs/a.rst", "docs/b/c.md", "docs/d.png", "src/docs/e.md"])

@@ -1440,8 +1440,8 @@ def self_test() -> int:
                    and "the check is not put" in reader.as_text(answer["reason"]),
                    f"{answer}")
         print("\nThe running change a review drives its plan against (§ 53):")
-        # The measured case (#760): no target, no ledger, and the pass ran the app host-side
-        # on the main checkout's database. The answer under `none` is a stop naming the key.
+        # The case (#760): with no target and no ledger, a pass composes a launch of its own and
+        # runs it on whatever state it finds. The answer under `none` is a stop naming the key.
         unset = reader.as_text(decide(unstated, REVIEW)["reason"])
         check_that("⛔ with no target, the review answer names `try_it.target` as unset, the "
                    "item reported under step 10, and no composed launch",

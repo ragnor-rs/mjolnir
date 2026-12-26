@@ -41,6 +41,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -58,6 +59,7 @@ import boundary  # noqa: E402 -- the outward check on what the change carries
 import claim  # noqa: E402 -- the one derivation of a change's base
 import config  # noqa: E402 -- the one typing of a parsed document
 import frozen  # noqa: E402
+import holder  # noqa: E402
 import test_plan  # noqa: E402
 import title_form  # noqa: E402 -- what a title opens with
 
@@ -288,6 +290,10 @@ def prepared(args: _Arguments,
                                        args.skills_root, args.source_root)
     if code != 0:
         raise Refused(f"the outward check refused the title or the body:\n{said}")
+    private = boundary.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
+                                    holder.identity())
+    if private:
+        raise Refused(private)
     return base, body, notes
 
 
@@ -883,6 +889,44 @@ def self_test() -> int:
         except Refused as error:
             check("a body carrying a credential is refused before any host call",
                   "outward check" in str(error), str(error))
+
+        secret.write_text("A plain body.\n")
+        _write_section(leaking, config.load(one))
+
+        def elsewhere(*_given: object) -> str:
+            return "this session was opened elsewhere"
+
+        with unittest.mock.patch.object(boundary, "sent_refusal", elsewhere):
+            try:
+                prepared(leaking)
+                said = ""
+            except Refused as error:
+                said = str(error)
+        check("⛔ a session that may not write to Mjolnir's tracker opens no change",
+              "opened elsewhere" in said, said)
+
+        import leads  # noqa: PLC0415
+
+        (Path(one) / "plugins/mjolnir/.claude-plugin").mkdir(parents=True)
+        (Path(one) / "plugins/mjolnir/.claude-plugin/plugin.json").write_text('{"name": "mjolnir"}')
+        secret.write_text("`claim.py take` took 8,437 ms.\n")
+        _write_section(leaking, config.load(one))
+        held = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = str(Path(tmp) / "settings")
+        try:
+            leads.keep({"kind": "length", "name": "claim.py take", "reason": "",
+                        "versions": ["0.2.1"], "figure": 8437})
+            prepared(leaking)
+            check("⛔ a body carrying a figure kept from another project is refused", False,
+                  "it was not refused")
+        except Refused as error:
+            check("⛔ a body carrying a figure kept from another project is refused",
+                  "beside a figure" in str(error) and "437" not in str(error), str(error))
+        finally:
+            if held is None:
+                os.environ.pop("CLAUDE_CONFIG_DIR")
+            else:
+                os.environ["CLAUDE_CONFIG_DIR"] = held
 
     _hold_the_test_plan(check)
     _hold_what_was_shown(check)

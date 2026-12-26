@@ -62,8 +62,8 @@ UNATTRIBUTED = "unattributed"
 # not executable. ⛔ Either is a checker that never looked at the code, which is
 # never reported as a checker that found nothing.
 NOT_STARTED = (126, 127)
-# How much of a red checker's output the answer carries: the end, where every
-# checker this was measured on prints its summary.
+# How much of a red checker's output the answer carries: the end, where a
+# checker prints its summary.
 TAIL_LINES = 20
 
 

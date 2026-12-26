@@ -295,11 +295,10 @@ def _read_preview(outcome: _Outcome, at: str | None) -> tuple[str | None, str]:
 _UNREAD = "<the rehearsal's output could not be read>"
 
 # ⛔ **No word is matched in a rehearsal's output, and the attempt is recorded
-# here rather than left out.** A substring reading was written first and is wrong
-# by construction: the surveyed copy's guarded rehearsal states that it must
-# report *no divergence* to pass, so the **passing** output carries the word the
-# failing one does — and the first run of this module's own suite stopped a clean
-# rehearsal on it.
+# here rather than left out.** A substring reading was written first and is
+# wrong by construction: a guarded rehearsal may have to report *no divergence*
+# to pass, so the **passing** output carries the word the failing one does — and
+# the first run of this module's own suite stopped a clean rehearsal on it.
 #
 # ⚠️ So the verdict is the exit status, which is what § 35 states, and the output
 # is carried verbatim for a person to read before the go. ⛔ What that leaves open

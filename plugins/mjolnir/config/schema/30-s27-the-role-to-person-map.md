@@ -17,14 +17,13 @@ a diff — so that [§ 5](08-s5-readiness-gate--an-ordered-predicate.md#5-readin
 something to compare against, and so that a role writing an assignee writes a person rather than
 whoever happens to be running it.
 
-⛔ The configuration carries a pointer and a shape, and never a value. The maps measured hold
-personal names, handles and tracker member ids, and none of that may enter a toolkit several
-projects share: an identity is a fact about somebody who did not agree to be named in it —
-[§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s reason arriving at a
-different class of value. So `source` addresses the file the project already keeps its map in,
-`key` says how to read an entry out of it, and nothing on this surface holds a name. A tree that
-does not carry the file reads it from the main checkout, by
-[§ 28's rule for an untracked file](31-s28-a-configured-value-a-repository-may-not.md#an-untracked-file-read-from-a-tree-that-does-not-carry-it).
+⛔ The configuration carries a pointer and a shape, and never a value. Such a map holds personal
+names, handles and tracker member ids, and none of that may enter a toolkit several projects share:
+an identity is a fact about somebody who did not agree to be named in it — [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s reason
+arriving at a different class of value. So `source` addresses the file the project already keeps its
+map in, `key` says how to read an entry out of it, and nothing on this surface holds a name. A tree
+that does not carry the file reads it from the main checkout, by [§ 28's rule for an untracked
+file](31-s28-a-configured-value-a-repository-may-not.md#an-untracked-file-read-from-a-tree-that-does-not-carry-it).
 
 Two places a person's name legitimately appears in a toolkit, and neither is this facet: a licence
 names its copyright holder and a plugin manifest names its author, because the format requires it.
@@ -32,13 +31,11 @@ names its copyright holder and a plugin manifest names its author, because the f
 a *role* — `reviewer: <somebody>` — is the map, wherever it is written and whether it is live
 configuration or a fixture.
 
-**Four stores, one map, and each copy argues against being copied.** The survey found this fact in
-four places across the projects — a sibling reference file, a project instructions file, a memory
-index section and a memory fact — each stating its own justification: *two gates on one route that
-each carry their own copy will disagree about the same card*, and *two records of who owns the work
-that are allowed to disagree are worse than one*. So the facet points at the project's single copy
-rather than restating a map here
-([the measurement](../../../../docs/configuration-surface.md#the-role-to-person-map-four-stores-and-one-pointer)).
+**One map, never a second copy of it.** A project may keep this fact in a
+reference file beside a role, in its instructions file, in a memory index section or in a memory
+fact. Two gates on one route that each carry their own copy will disagree about the same card, and
+two records of who owns the work that are allowed to disagree are worse than one. So the facet
+points at the project's single copy rather than restating a map here ([the reasons](../../../../docs/configuration-surface.md#the-role-to-person-map-and-why-it-is-a-pointer)).
 
 ⛔ Never resolve a role through *who am I*. Asking the tracker, the host or the shell who the current
 user is answers *who is running the role*, never *who holds it*. The two coincide while one person
@@ -82,11 +79,11 @@ roles as far as this facet is concerned, or a map this surface cannot resolve: r
 collection as its own text matches nobody on any tracker, so the comparison would answer *the person
 is somebody else* about a map that may have named exactly the right people.
 
-A project whose map lives in prose pays for a mapping beside it. All four measured stores are
-documents, and a reader that parsed one would be guessing at a table's columns — so the pointer
-addresses a mapping, and a project keeping the fact in prose writes one. `revisit_when` is where
-that is recorded: a map the procedure cannot be pointed at in this shape at all is what would make
-a command carrier the answer, as [§ 12](15-s12-ordering.md#12-ordering) already is for the ordering.
+A project whose map lives in prose pays for a mapping beside it. Prose is no mapping, and a reader
+that parsed it would be guessing at a table's columns — so the pointer addresses a mapping, and a
+project keeping the fact in prose writes one. `revisit_when` is where that is recorded: a map the
+procedure cannot be pointed at in this shape at all is what would make a command carrier the answer,
+as [§ 12](15-s12-ordering.md#12-ordering) already is for the ordering.
 
 ⛔ `carrier: none` is an answer and not a stop, and it is the one state in which
 `assignee_matches_role` may not be configured: § 5 refuses that pair and quotes this facet's own

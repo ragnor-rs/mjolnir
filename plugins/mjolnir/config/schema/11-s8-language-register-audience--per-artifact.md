@@ -13,12 +13,12 @@ language:
     work_item:       { language: ru, register: business,  audience: "…", exempt: [plan] }
 ```
 
-One project writes its cards in one language and its repository in another, split by audience; a
+A project may write its cards in one language and its repository in another, split by audience; a
 branch slug there would have to be a **translation** of the item title, never a transliteration, and
 two sessions translate one title two ways, so its branch names carry the item's number alone —
 [§ 10 → The branch name a claim is taken on](13-s10-branch-model.md#the-branch-name-a-claim-is-taken-on).
-Another writes the day log in a technical register for itself where a third writes it in a business
-register for someone outside the build. These are three settings, not one.
+A day log may be written in a technical register for the project itself, or in a business register
+for someone outside the build. These are three settings, not one.
 
 The three roles one name used to cover are three keys here, each with its own reader.
 [§ The loop](03-the-loop.md#the-loop) names the roles apart and this is where each one's audience is stated: the
@@ -41,12 +41,10 @@ are a stop rather than ignored, and so is a resolution outside the two.
 
 **`language.work_item` states the language an item is written in and nothing about its reader.**
 Without a reader, the filing role writes in the register the request arrived in, and a request
-typed by a developer arrives in a technical one. An adopter's own filing command, since retired in
-favour of the filing role, required an item's main sections to be validated by a product owner,
-with no code, file path, API name or implementation detail in them. Its technical content went in
-one trailing plan written from a scan of the code. § 4.4's `declared` can state that plan, but
-nothing could state who the other sections are for, so `language.artifacts.work_item` is the
-item's own triple.
+typed by a developer arrives in a technical one. An item's main sections may be for a product owner
+to validate, with no code, file path, API name or implementation detail in them, and its technical
+content in one trailing plan written from a scan of the code. § 4.4's `declared` can state that plan
+and not who the other sections are for, so `language.artifacts.work_item` is the item's own triple.
 
 - **Its `language` is `language.work_item`'s value, and the reader refuses any other.** The
   language sits in two places only because every triple carries one. Stated differently in the two
@@ -54,9 +52,9 @@ item's own triple.
 - **`register` and `audience` are written on the triple**, as on every other.
 - **`exempt` lists the sections the triple does not govern**, each by its semantic name: one of
   the procedure's three that `work_item.template.sections` maps to a heading, or the `name` of a
-  `declared` entry. The plan with `source: code` is the measured case. **The reader refuses a name
-  that resolves to no heading, and a name listed twice**, since an exemption naming no heading
-  governs nothing and says nothing. `[]` is the default.
+  `declared` entry. A plan with `source: code` is one such section. **The reader refuses a name that
+  resolves to no heading, and a name listed twice**, since an exemption naming no heading governs
+  nothing and says nothing. `[]` is the default.
 - **Every other section a body carries is governed**, its subsections included. Text before the
   first heading is governed too. A section that is exempt takes its subsections with it.
 
@@ -165,15 +163,13 @@ written as its name, a colon and its content, before the outcome sentence and be
 else.** ⛔ One reply opens without it: the restoring role's, where the session holds no item, by
 [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#what-a-person-needs-to-choose-the-work-and-where-the-rest-is-kept). A person whose
 turn ran several legs reads the first lines of the reply it ends on to learn where the item is on
-the route. Measured on an adopter: one pass ran four legs on a bare *start*, what it wrote carried
-the tables each role owes, and nothing in it said which leg the item was in — the person asked
-where they were in the cycle.
+the route. A pass that runs several legs on a bare *start* can write every table each role owes and
+still not say which leg the item is in, and the person has to ask.
 
-**The lines are written for a reader who was not in the session.** Measured on a second adopter:
-the lines named the item and its leg and carried neither a status nor an address, and the person
-asked for the title, each status and each full address, with the route said as steps. On the
-first reply written that way they asked for each address on the line of its subject, and for what
-comes next on a line of its own.
+**The lines are written for a reader who was not in the session.** Lines that name the item and its
+leg and carry neither a status nor an address leave that reader asking for them. So they carry the
+title, each status and each full address, with the route said as steps, each address on the line of
+its subject and what comes next on a line of its own.
 
 | Line | Carries |
 |---|---|
@@ -224,8 +220,8 @@ where a wait is said, and that one states that the pass asks or waits rather tha
 **Below the opening a reply is made of the parts in this table, each in the form its row states
 and in the table's order.** A role writes the parts its pass has and no others: a pass that
 changed nothing writes no list of changes, and a pass that reviewed nothing writes no findings.
-Measured on an adopter: one reply said what changed under labelled bullets, nested each fix under
-its finding and closed on seven notes, and the person asked for each of the forms below in turn.
+A reply that says what changed under labelled bullets, nests each fix under its finding and closes
+on a run of notes is one its reader has to take apart.
 
 | Part | Form |
 |---|---|
@@ -333,8 +329,7 @@ the writer's own line break does.
 **A file in the repository is wrapped at the width that project states**, and that is
 configuration, because wrapping a file buys something: a diff is line-granular, so a reworded
 sentence is one changed line, and a check reports against a line a reader can find. How much that is
-worth differs between projects in fact
-([the measurement](../../../../docs/configuration-surface.md#prose-width-is-a-habit-and-the-habits-differ)).
+worth differs between projects ([the reasons](../../../../docs/configuration-surface.md#prose-width-is-a-habit-and-the-habits-differ)).
 
 **Absent is no limit, and not a default of some number.** A project that writes no
 `prose_width` does not hard-wrap, the commoner habit of the two; a role writing a document there

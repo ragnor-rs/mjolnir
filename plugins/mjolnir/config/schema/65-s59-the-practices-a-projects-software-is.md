@@ -13,12 +13,10 @@ on earlier changes, the idioms of its stack. A leg that reads only those three d
 knowledge, and a reviewer handed only the item and the diff reads a change for defects and for what
 a test could miss, never against a convention it was not given.
 
-Measured on an adopter, on a change that added a second language to a set of outgoing emails: the
-implementing leg added a helper named after one language value and a branch on that value at the top
-of every sender. Four critic passes returned findings about test gaps and edge cases, and none
-raised the design. The person rejected the open change in one line — the letter should be a function
-of the language — and the change was restructured into a registry keyed by language. The rule
-reached no later item.
+A change that adds a second value of a kind can add a helper named after that value and a branch on
+it at every caller. A critic can return findings about test gaps and edge cases and never raise the
+design. The person who rejects the open change in one line has it restructured into a registry keyed
+by the value, and the rule reaches no later item.
 
 A design the person has to correct by reading the diff is a verification question the route left to
 them without asking it, which is what [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)
@@ -61,7 +59,7 @@ too.
 no block at all therefore gets the lookup, which is the one default on this surface that changes
 what a project stating nothing does. The person ruled it on 2026-12-14, over a setting that is off
 until a project turns it on and over an ask per item: a route that waits to be told to look a
-practice up is the route the measurement above was taken on.
+practice up is the route on which that failure happens.
 
 ### What a lookup sends, and what it may not
 

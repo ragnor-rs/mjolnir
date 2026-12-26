@@ -26,6 +26,7 @@ file could not be read; 3 no result is kept.
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -53,6 +54,7 @@ TEXTS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".asciidoc", ".txt")
 AT_ONCE = 200
 LINKS = 40
 LINK_MODE = "120000"
+SUBMODULE_MODE = "160000"
 
 FORM: dict[str, str] = {
     "item": "the item's identifier",
@@ -110,45 +112,66 @@ class Files:
         listed = _split(_git(self.root, "ls-files", "-z", "-c", "-o", "--exclude-standard"))
         return sorted({one for one in listed if os.path.lexists(os.path.join(self.root, one))})
 
-    def _entry(self, path: str) -> list[str]:
-        listed = _split(_git(self.root, "ls-tree", "-z", self.commit or "HEAD", "--", path))
-        return listed[0].partition("\t")[0].split() if listed else []
+    @functools.cached_property
+    def _links(self) -> dict[str, str]:
+        found: dict[str, str] = {}
+        for line in _split(_git(self.root, "ls-tree", "-r", "-z", self.commit or "HEAD")):
+            said, _, name = line.partition("\t")
+            if said.startswith(LINK_MODE):
+                found[name] = said.split()[2]
+        return found
 
     def _link(self, path: str) -> str | None:
         if self.commit is None:
             full = os.path.join(self.root, path)
             return os.readlink(full) if os.path.islink(full) else None
-        entry = self._entry(path)
-        return _git(self.root, "cat-file", "blob", entry[2]) if entry[:1] == [LINK_MODE] else None
+        return _git(self.root, "cat-file", "blob", self._links[path]) if path in self._links else None
 
     def trail(self, path: str) -> list[str]:
-        found = [path]
-        while len(found) <= LINKS:
-            led = self._link(found[-1])
+        passed: list[str] = []
+        at: list[str] = []
+        left = path.split("/")[::-1]
+        while left:
+            part = left.pop()
+            if part in ("", "."):
+                continue
+            if part == "..":
+                if not at:
+                    return []
+                at.pop()
+                continue
+            here = "/".join([*at, part])
+            led = self._link(here)
             if led is None:
-                return found
-            onward = os.path.normpath(os.path.join(os.path.dirname(found[-1]), led))
-            if os.path.isabs(led) or onward.split("/")[0] == "..":
+                at.append(part)
+                continue
+            passed.append(here)
+            if os.path.isabs(led) or len(passed) > LINKS:
                 return []
-            found.append(onward)
-        return []
+            left += led.split("/")[::-1]
+        return [*passed, "/".join(at)]
+
+    def _in_the_tree(self, path: str) -> bool:
+        full = os.path.join(self.root, path)
+        return self.commit is None or (
+            os.path.isfile(full) and not os.path.islink(full)
+            and Files(self.root).blobs([path]) == self.blobs([path]))
 
     def unreadable(self, path: str) -> str | None:
         trail = self.trail(path)
-        if not trail or (self.commit is None and os.path.realpath(os.path.join(self.root, trail[-1]))
-                         != os.path.join(os.path.realpath(self.root), trail[-1])):
-            return "it is a link that leads to no file of the project"
+        if not trail:
+            return "it is a link that leads out of the project"
         path = trail[-1]
         try:
-            if self.commit is not None:
-                shown = subprocess.run(["git", "-C", self.root, "cat-file", "blob",
+            if self._in_the_tree(path):
+                with open(os.path.join(self.root, path), "rb") as handle:
+                    held = handle.read()
+            else:
+                shown = subprocess.run(["git", "-C", self.root, "cat-file", "--filters",
                                         f"{self.commit}:{path}"], capture_output=True, check=False)
                 if shown.returncode != 0:
                     return "it is not a file at that commit"
                 held = shown.stdout
-            else:
-                with open(os.path.join(self.root, path), "rb") as handle:
-                    held = handle.read()
             if b"\0" in held:
                 return "it is not a text file"
             held.decode("utf-8")
@@ -165,7 +188,7 @@ class Files:
                 for line in _split(_git(self.root, "ls-tree", "-z", self.commit, "--",
                                         *paths[at:at + AT_ONCE])):
                     said, _, name = line.partition("\t")
-                    if name in found:
+                    if name in found and said.split()[1] != "tree":
                         found[name] = said.split()[2]
             return found
         plain: list[str] = []
@@ -179,8 +202,9 @@ class Files:
             elif os.path.lexists(os.path.join(full, ".git")):
                 found[path] = _git(full, "rev-parse", "HEAD").strip()
             elif os.path.isdir(full):
-                staged = _split(_git(self.root, "ls-files", "-s", "-z", "--", path))
-                found[path] = staged[0].split()[1] if staged else None
+                for line in _split(_git(self.root, "ls-files", "-s", "-z", "--", path)):
+                    if line.startswith(SUBMODULE_MODE):
+                        found[path] = line.split()[1]
             elif os.path.isfile(full):
                 plain.append(path)
         for at in range(0, len(plain), AT_ONCE):
@@ -463,7 +487,7 @@ def _write(resolved: reader.Config, root: str, item: str, name: str, record: rea
     os.makedirs(os.path.dirname(path), exist_ok=True)
     handle, scratch = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     with os.fdopen(handle, "w", encoding="utf-8") as out:
-        json.dump(record, out, indent=2, ensure_ascii=False)
+        json.dump(record, out, indent=2)
         out.write("\n")
     os.replace(scratch, path)
     return path
@@ -505,13 +529,22 @@ def base_of(root: str, given: str | None) -> str:
                          f"`--base` ({CITATION}).") from error
 
 
+def _said(value: reader.Value) -> str:
+    return _plain(json.dumps(value, indent=2, ensure_ascii=False))
+
+
+def _plain(text: str) -> str:
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def _shown(paths: list[str]) -> str:
+    paths = [_plain(one) for one in paths]
     return ", ".join(paths[:5]) + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
 
 
 def _left_out(commit: str | None) -> str:
-    return "" if commit is None else (f", and `--commit {commit}` where one of them stays uncommitted "
-                                      "in the tree")
+    return (f", and `--commit {commit or '<the commit>'}` where one of them stays uncommitted in the "
+            "tree")
 
 
 def result_missing(resolved: reader.Config, root: str, item: str, commit: str | None = None,
@@ -554,6 +587,10 @@ def review_missing(resolved: reader.Config, root: str, item: str,
     if result is None or held.get("of") != _digest(result.get("result")):
         return (f"the result for item {item} was kept again after the review read it ({CITATION}). "
                 f"{again}.")
+    read, kept = (reader.as_block(one["bound"]).get("base") for one in (held, result))
+    if read != kept:
+        return (f"the review read item {item}'s documents against `{read}`, and the result is against "
+                f"`{kept}` ({CITATION}). {again}.")
     still = [reader.as_text(one.get("what"))
              for one in reader.as_blocks(reader.as_block(held.get("review")).get("findings"))
              if one.get("state") == OPEN]
@@ -663,18 +700,18 @@ def main(argv: list[str]) -> int:
         return 2
     if chosen == "form":
         forms: reader.Block = {"result": {**FORM}, "review": {**REVIEW_FORM}}
-        print(json.dumps(forms, indent=2, ensure_ascii=False))
+        print(_said(forms))
         return 0
     try:
         answer, status = _run(chosen, args)
     except (Refused, ledger.LedgerError) as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
-        print(json.dumps(refusal, indent=2, ensure_ascii=False))
+        print(_said(refusal))
         return 1
     except (Unreadable, ledger.Unreadable, reader.ConfigError, OSError) as error:
-        print(str(error), file=sys.stderr)
+        print(_plain(str(error)), file=sys.stderr)
         return 2
-    print(json.dumps(answer, indent=2, ensure_ascii=False))
+    print(_said(answer))
     return status
 
 

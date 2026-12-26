@@ -89,9 +89,11 @@ anything is said about it.
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/product_documents.py" --skills-root <skills-root> review --item <the item> --file <the reading> --root <work-root>
   ```
 
-  A finding is kept in the state the form names for it before its fix and after, never left out
-  once raised. A change that carries several items has both commands run for each. One that carries
-  none keeps no reading: the documents are read all the same, and each wrong one is a finding.
+  Where a file the person left out of the commit is still in the tree, both commands take
+  `--commit <the change's head>` as well. A finding is kept in the state the form names for it
+  before its fix and after, never left out once raised. A change that carries several items has
+  both commands run for each. One that carries none keeps no reading: the documents are read all
+  the same, and each wrong one is a finding.
 - **The specification the change contradicts.** Where the project keeps a specification of its
   own, [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them) does not cover it, and a change that contradicts, extends or invalidates it is a
   finding by the same three-way test. The role states which ref it read it at rather than

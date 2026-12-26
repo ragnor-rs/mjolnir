@@ -31,9 +31,8 @@ Where a branch is cut, and therefore which working tree every step after the gat
 
 **It is read per code root, like the host above it.** Where
 [§ 1](04-s1-roots.md#a-projects-code-is-not-always-one-repository) carries named roots, an entry's own
-`branch_model` is read key by key over this block — measured on the one project with two code
-repositories, whose roots differ in how many long-lived branches each carries. That section states
-the resolution.
+`branch_model` is read key by key over this block, since two roots of one project may differ in how
+many long-lived branches each carries. That section states the resolution.
 
 Several roles read it, so it is an axis and not each role's own assumption: the dirty-tree
 derivation (§6), where the starting role cuts the branch, which tree a verdict belongs to, and what
@@ -66,10 +65,9 @@ are cut.
 ### Where the work happens
 
 **`kind` says whether a second tree can exist; `work_in_shared_checkout` says whether the shared
-one is ever worked in.** Two questions, and the projects that cut trees answer the second both ways
-([the measurement](../../../../docs/configuration-surface.md#where-the-work-happens)). Under
-`kind: in_place` the question does not arise, the key is `null`, and §6's derivation is the whole
-of that mode's dirty-tree behaviour.
+one is ever worked in.** Two questions, and a project that cuts trees may answer the second either
+way ([the reasons](../../../../docs/configuration-surface.md#where-the-work-happens)). Under `kind: in_place` the question does not arise, the key is `null`, and
+§6's derivation is the whole of that mode's dirty-tree behaviour.
 
 ⛔ **A branch already checked out somewhere is worked in where it is, and never checked out a
 second time**, under either value. Git refuses a second checkout of a branch by name — a **stop**,
@@ -101,9 +99,9 @@ to.
 
 **`tree_dir` states the directory trees are created under, and the leaf is
 the item's own identifier followed by the title's slug** — `<identifier>-<slug>`, the branch name's
-last segment. The directory is a project's fact — one project nests its trees under the skills root
-with a second checkout inside each, another makes them siblings of the shared checkout — and the
-leaf is not: a tree belongs to one item, so deriving it makes the whole path a function of the item.
+last segment. The directory is a project's fact — its trees may be nested under the skills root or
+be siblings of the shared checkout — and the leaf is not: a tree belongs to one item, so deriving it
+makes the whole path a function of the item.
 
 ⛔ **The directory goes one level under the agent harness's own managed root.** A harness that
 moves a session's working directory holds that move to a location it manages: on `claude-code`,
@@ -800,11 +798,11 @@ and the key are one item, and derived apart they would be two refs that neither 
 two sessions could each hold the item. An item the tracker refuses is a stop naming its refusal. A
 tracker with no `item_number` leaves the item as handed, which is that operation's fallback.
 
-**The derivation is performed by the carrier and is not a rule a role applies.** A slug described
-in prose is followed differently by two readers, and the two names it gives one item each **create**
-a ref, so the common arm of the test-and-set above never engages
-([the measurement](../../../../docs/configuration-surface.md#the-branch-name-a-claim-is-taken-on)).
-The divergences that measurement records were length, not spelling, so the bound and what it is
+**The derivation is performed by the carrier and is not a rule a role applies.** A slug described in
+prose is followed differently by two readers, and the two names it gives one item each **create** a
+ref, so the common arm of the test-and-set above never engages ([the
+measurement](../../../../docs/configuration-surface.md#the-branch-name-a-claim-is-taken-on)). Two
+such names can differ in length where every character is mapped alike, so the bound and what it is
 spent on are as much the rule as the character mapping is.
 
 What the derivation does: normalise the title, lowercase it, replace every run of characters that
@@ -829,8 +827,8 @@ configurations two spellings of one item's branch.
 carries no slug**, and the tree's leaf is the number alone. A slug there would have to be a
 translation of the title, never a transliteration
 ([§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)), and two sessions do not
-translate alike: each derived its own name, each push created a ref, and the common arm of the
-test-and-set never engaged. With the number alone, both racers publish one ref and the host's
+translate alike: each derives its own name, each push creates a ref, and the common arm of the
+test-and-set never engages. With the number alone, both racers publish one ref and the host's
 create-or-fail decides. The carrier reads the two languages and drops the title itself, and says so
 on a `slug:` line; a role hands over the title as the tracker holds it.
 
@@ -922,8 +920,8 @@ branch_model:
 ```
 
 - **`name`** — what is held.
-- **`cap`** — how many may be in flight at once, never assumed to be one: caps of one *and* of two
-  were measured side by side in one project.
+- **`cap`** — how many may be in flight at once, never assumed to be one: one project may state a
+  cap of one for one resource and of two for another.
 - **`subject`** — what holds a place: `tree`, where sessions in one tree share one place and trees
   queue against each other, or `call`, where each invocation holds and releases its own, identical
   commands included.
@@ -1033,7 +1031,7 @@ declaring the toolchain on this surface. The capacity rule, the spend guard's ar
 and the deploy script (#13) each know which tools a project builds with, and none of the three is
 derivable from a toolchain name, so a declared toolchain would be a fourth statement beside three
 irreducible ones
-([the measurement](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
+([the reasons](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
 
 ⛔ **A project with no exclusive resource runs no exclusivity check.** `[]` is the common case
 and the procedure must not synthesise a lease for it.
@@ -1062,9 +1060,9 @@ claiming call take it over, never a licence for any other call to.
 refused to recreate. The guard reads one call at a time, so it cannot see that the act in front of
 it is half of a pair whose other half no role here may take; this rule is what holds the pair.
 
-How a step the session is refused reaches the person is § 53's to state. Measured (#818): a
-session stopped a standing stack the probe leaves uncounted, was denied the restart, and the restart
-ran from the person's shell while another tree's claiming call held the one place.
+How a step the session is refused reaches the person is § 53's to state. Without the hand-over, a
+session that stops a standing stack the probe leaves uncounted and is denied the restart leaves the
+person to start it from their own shell, while another tree's claiming call may hold the place.
 
 ### The teardown a removal runs first
 

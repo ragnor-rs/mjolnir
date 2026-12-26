@@ -266,7 +266,7 @@ def exempt(config: Reads, command: str) -> str | None:
     exemption being the one thing in this facet that lets a call through.
 
     ⛔ **And narrowed by the entry's own pattern where it states one**, which is
-    what makes the measured case configurable: a script run through an
+    what makes this case configurable: a script run through an
     interpreter stands in no command position of its own, so the command an
     exemption can name is the interpreter, and without the pattern the project
     would be exempting every call of it. Found by review on this change, where

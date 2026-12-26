@@ -10,8 +10,7 @@ name: Live data carrier
 #
 # ⚠️ This repository states `deploy: []`, so pointed at this tree the carrier finds no target and
 # no step. What this run holds is the carrier's own suite against planted trees and planted
-# commands — which is the only place it can be held, since the projects the facet was measured on
-# are not this one.
+# commands — which is the only place it can be held, since this project deploys nothing.
 
 on:
   pull_request:

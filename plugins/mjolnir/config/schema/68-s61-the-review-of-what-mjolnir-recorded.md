@@ -79,12 +79,16 @@ handed each case as a transcript's path and a line, and returns a verdict and a 
 |---|---|
 | the project | is filed as an issue in that project's tracker, by the filing role |
 | its configuration | the same, with the lines of `.claude/mjolnir.yaml` it proposes. Where the records do not say which value is right, the issue shows the setting as it stands |
-| Mjolnir | in Mjolnir's own repository, is filed there. In any other project it is kept in that clone's own records, and nothing is filed or sent |
+| Mjolnir | in Mjolnir's own repository, is filed there. In any other project it is kept as a lead on this machine, and nothing is filed or sent |
 
-⛔ **Nothing from or about a project leaves its clone**, a figure with no name on it included.
-Mjolnir's repository is public, so what a review found in another project never reaches it. A kept
-finding is built field by field from the names Mjolnir ships, the headings of this surface, counts,
-lengths and Mjolnir's version, and is refused whole where a field is anything else.
+What may leave a project, how a lead is kept and what turns one into an issue are
+[§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)'s.
+A kept finding is refused whole where one of its fields is not of the fixed ones. With no checkout
+of Mjolnir's on the machine, the answer is the same and no request is made.
+
+**Mjolnir's own review shows the open leads beside its findings**, at most three of both together,
+each by name, reason and version. One that was filed or declined is shown again only when a
+version it was not answered for met it.
 
 ### Whether a fix worked
 
@@ -105,7 +109,7 @@ quarter worse than the one it was declined at.
 `plugins/mjolnir/scripts/retro.py` is the one carrier. It reads no tracker and no host. It writes
 under `retro` in the clone's record store
 ([§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)), and the verdict on
-a sampled hand-back into the log of `Stop` hand-backs.
+a sampled hand-back into the log of `Stop` hand-backs. A lead's file is `leads.py`'s.
 
 | command | what it does |
 |---|---|
@@ -113,7 +117,7 @@ a sampled hand-back into the log of `Stop` hand-backs.
 | `collect` | reads the records, reads whether earlier fixes worked, and draws the sample |
 | `form` | the brief the critic is handed with the sample |
 | `judged` | takes the critic's kept report and prints the findings, with the question for each |
-| `answer`, `filed` | keep what the person answered, and the issue it was filed as, or that none was |
+| `answer`, `filed` | keep what the person answered, and the issue it was filed as, or that none was; for a lead too, by its id |
 | `findings --mjolnir` | the findings kept for Mjolnir, as one list |
 
 What it does not hold: whether a verdict is right, which is the critic's reading; whether a figure
