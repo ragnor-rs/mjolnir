@@ -418,7 +418,7 @@ def _branch_held(configuration: _Releasing, version: str) -> str | None:
 
 def _runs_at_head(configuration: _Releasing, version: str,
                   items: list[str] | None) -> list[str]:
-    """Why § 56 refuses this version at the code root's head; empty where it holds or is unstated."""
+    """Why § 56 refuses this version at the code root's head; empty where it holds or none is owed."""
     import release_runs  # noqa: E402 -- imported here, as the runs carrier reads the reader
 
     resolved = configuration if isinstance(configuration, config.Config) else None

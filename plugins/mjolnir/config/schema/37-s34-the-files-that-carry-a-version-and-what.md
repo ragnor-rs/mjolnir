@@ -106,9 +106,8 @@ An entry that says nothing about `optional` names a file that must exist. The ke
 list, so there is no path a default marker could hang on — § 33's position for its own `none` — and
 the reader says in as many words that it is reading a value this section states.
 
-⛔ **No file is written either until the project's full test suite has passed on the commit being
-released, or the project has stated that it has no tests**, by
-[§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
+The plan and the write are held to
+[§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#what-refuses-the-release)'s gate too.
 
 The strict direction is the opposite of § 33's ruling on `not_live`. There, a key read as absent
 would make a live target not live and the failure is silent; here, a file this project does not have

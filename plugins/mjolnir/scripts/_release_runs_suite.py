@@ -6,6 +6,7 @@ import copy
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 from typing import Callable, Protocol
@@ -234,6 +235,15 @@ def hold_the_cut(check: Check) -> None:
             json.dump(record, handle)
         check("a kept suite whose own result is of another commit does not let the plan hold",
               not _holds(listed))
+        both = one.project(listing(FIRST, SECOND), FIRST, SECOND)
+        one.run(both)
+        with open(path, encoding="utf-8") as handle:
+            of_two: object = json.load(handle)
+        record = reader.as_block(reader.as_value(of_two))
+        reader.as_blocks(record["suites"])[1]["head"] = "0" * 40
+        said = release_runs.refusals(record)
+        check("where one suite of two ran at another commit, the refusal names that one alone",
+              len(said) == 1 and SECOND in said[0] and FIRST not in said[0], said)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(kept)
         one.repository.write("app/core.py", "VALUE = 5\n")
@@ -351,6 +361,26 @@ def _hold_the_results(world: Made, check: Check, refuses_the_cut: Refuses) -> No
               (one.ran("second.sh"), one.ran("first.sh")) == wanted, answer)
     check("and the later one's refusal names the smoke suite",
           SECOND in why_of(answer, FIRST) and answer["holds"] is False, answer)
+    one = world()
+    one.repository.write("first.sh", a_suite_script("exit 1\n"))
+    one.repository.commit("a full suite that fails")
+    ordered = one.project({"full_suite": [{"tier": "integration"}, {"tier": "unit"}],
+                           "smoke": "unit"}, FIRST, SECOND,
+                          tiers=[tier("integration", FIRST), tier("unit", SECOND)])
+    answer = one.run(ordered)
+    check("a smoke suite that passes does not stand for a full suite that fails",
+          state_of(answer, SECOND) == "passed" and answer["holds"] is False
+          and SECOND not in refused_by(answer), answer)
+    refuses_the_cut(one, ordered, "a passing smoke suite beside a failing one", FIRST)
+
+    one = world()
+    one.repository.write("second.sh", a_suite_script("[ $# -eq 0 ] || exit 1\necho executed 2\n"))
+    one.repository.commit("one command that two suites state")
+    shared = one.project({"full_suite": [{"tier": "unit"}, {"tier": "end_to_end"}]}, SECOND, tiers=[
+        tier("unit", SECOND),
+        one.repository.suite(named={"cases": "e2e/*.py", "command": SECOND})])
+    check("a suite's kept result is never read as another's that runs the same command",
+          [one.run(shared)["holds"], one.run(shared)["holds"]] == [False, False])
 
 
 def _hold_the_host(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
@@ -451,6 +481,46 @@ def _hold_the_host(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
     check("and a go naming the workflow and the branch starts it once",
           answer["holds"] is True and host.did("dispatch") == 1, answer)
 
+    for printed in ("executed 0\nexecuted 0", "executed 3\nexecuted 0"):
+        one = pushed()
+        answer = one.run(one.project(listed), planted_world._Host(printed))
+        check(f"a green run whose jobs printed {printed.split()[1::2]} executed nothing in one",
+              state_of(answer, WORKFLOW) == "executed_nothing", answer)
+
+    def filtered(one: _World, paths: list[str]) -> reader.Config:
+        data = one.project(listed).data
+        for entry in reader.as_blocks(reader.as_block(data["host"])["checks"]):
+            if entry.get("workflow") == WORKFLOW:
+                entry["paths"] = [*paths]
+        return reader._resolve(data, one.root, one.facts, False)
+
+    one = pushed()
+    late = _Late()
+    check("a run a push starts on the paths this commit changed is waited for",
+          one.run(filtered(one, ["*.sh"]), late)["holds"] is True and late.did("runs_for_ref") > 3)
+    one = pushed()
+    answer = one.run(filtered(one, ["app/**"]), planted_world._Host(listed=False))
+    check("one whose paths this commit does not touch is refused, naming the paths and a way on",
+          "paths" in why_of(answer, WORKFLOW) and "start by hand" in why_of(answer, WORKFLOW),
+          answer)
+
+    def deployed(one: _World, serves: str) -> reader.Config:
+        needing: reader.Block = {
+            "tier": "integration", "needs": ["dependency", "deploy"],
+            "stood_up_by": "run", "started": "automatic",
+            "establish": {"dependency": "true", "deploy": planted_world.TARGET},
+            "selects": "every case", "workflow": WORKFLOW}
+        data = one.repository.resolved(needing, serves=serves).data
+        reader.as_block(data["test_tiers"])["at_release"] = {"full_suite": [{"tier": "integration"}]}
+        return reader._resolve(data, one.root, one.facts, False)
+
+    one = pushed()
+    answer = one.run(deployed(one, "git rev-parse HEAD"), planted_world._Host())
+    check("a host suite run against a target passes where the target serves this commit",
+          state_of(answer, WORKFLOW) == "passed", answer)
+    answer = one.run(deployed(one, "git rev-parse HEAD~1"), planted_world._Host())
+    check("and does not where it serves another", state_of(answer, WORKFLOW) == "not_run", answer)
+
 
 def _hold_the_paid(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
     print("The paid suites:")
@@ -496,6 +566,38 @@ def _hold_the_paid(world: Made, check: Check, refuses_the_cut: Refuses) -> None:
     answer = one.run(paying(one, "denied"), spends=(SECOND, THIRD))
     check("where the project denies spending, no answer starts one, and the release is refused",
           one.ran("second.sh") == 0 and "approval: denied" in refused_by(answer), answer)
+    check("and the way on is not a run the release never reads",
+          "List a workflow" in refused_by(answer) and "A person starts it" not in refused_by(answer),
+          refused_by(answer))
+
+    def needing(**more: reader.Value) -> reader.Block:
+        return {"tier": "integration", "needs": ["dependency", "money"], "stood_up_by": "run",
+                "establish": {"dependency": "true"}, "started": "automatic",
+                "selects": "every case", **more}
+
+    whole: reader.Block = {"full_suite": [{"tier": "integration"}]}
+    one = world()
+    answer = one.run(one.project(whole, SECOND, tiers=[
+        needing(command=SECOND, establish={"dependency": "false"})]))
+    check("a paid suite whose need is unestablished is refused with no question",
+          "question" not in answer and state_of(answer, SECOND) == "not_run"
+          and "`dependency`" in why_of(answer, SECOND), answer)
+
+    one = world()
+    one.repository.push()
+    host = planted_world._Host(listed=False)
+    project = one.project(whole, tiers=[needing(workflow=WORKFLOW)],
+                          triggers=["workflow_dispatch -> *"])
+    go = f"yes, start {WORKFLOW} on {planted_world.BRANCH}"
+    agreed = f"--spends {shlex.quote(WORKFLOW)}"
+    first = reader.as_text(one.run(project, host).get("question"))
+    second = reader.as_text(one.run(project, host, spends=(WORKFLOW,)).get("question"))
+    check("a paid workflow started by hand asks for the go and keeps the yes already given",
+          agreed in first and "--go" in second and agreed in second
+          and host.did("dispatch") == 0, (first, second))
+    check("and the two answers together start it once",
+          one.run(project, host, spends=(WORKFLOW,), go=go)["holds"] is True
+          and host.did("dispatch") == 1)
 
 
 def _hold_the_scenarios(world: Made, check: Check) -> None:
@@ -547,8 +649,20 @@ def _hold_the_commit(world: Made, check: Check) -> None:
     check("the commit that writes the version leaves the results standing",
           release_runs.gate(project, one.root, VERSION) == [],
           release_runs.gate(project, one.root, VERSION))
+    released = one.repository.head()
     one.repository.write("app/core.py", "VALUE = 3\n")
     one.repository.commit("anything else")
+    check("read at the commit that carries the version, the record holds, wherever the tree stands",
+          release_runs.read(project, one.root, VERSION, at=released)["holds"] is True)
+    later = release_runs.read(project, one.root, VERSION, at=one.repository.head())
+    check("and read at a commit another change reached first, it does not",
+          later["holds"] is False and "earlier head" in refused_by(later), later)
+    try:
+        release_runs.read(project, one.root, VERSION, at="f" * 40)
+        unknown = False
+    except release_runs.Unreadable:
+        unknown = True
+    check("a commit this clone does not hold is unreadable", unknown)
     stale = release_runs.gate(project, one.root, VERSION) or []
     check("any other commit makes them out of date, and the suite is named",
           any("earlier head" in said and FIRST in said for said in stale), stale)
@@ -626,6 +740,8 @@ def _hold_the_items(scratch: str, check: Check) -> None:
     check("a failing named test refuses the release, naming the item and the test",
           record["holds"] is False and "item 22" in refused_by(record)
           and "test_broken" in refused_by(record), record)
+    check("and the sentence says the suite passed and the named test did not",
+          reader.as_text(record["says"]).startswith("The full test suite passed at"), record["says"])
     record = taken("1.0.2", ["24"])
     check("a named test whose run executed nothing does not pass",
           record["holds"] is False and "test_empty" in refused_by(record), record)
@@ -673,6 +789,28 @@ def _hold_the_command_line(world: Made, check: Check) -> None:
     ):
         code, printed = exits(project, *words)
         check(f"{label}: exit {wanted}", code == wanted, (code, printed))
+    for words, wanted in ((("read", "--skills-root", "."), 1), (("read", "--at", "HEAD"), 1)):
+        code, printed = exits(one.project(listing(THIRD), THIRD), *words)
+        check(f"{' '.join(words)} is taken", code == wanted, (code, printed))
+    try:
+        exits(paid, "run", "--spend", SECOND)
+        shortened = "taken"
+    except SystemExit:
+        shortened = "refused"
+    check("a shortened `--spends`, which the question's hook does not read, is refused",
+          shortened == "refused")
+    elsewhere: reader.Block = {
+        "head": "a" * 40, "elsewhere": ["a-client-suite"], "items": [],
+        "suites": [{"name": "s", "state": "passed", "head": "a" * 40}]}
+    check("the sentence names a suite of another code root as not run",
+          "a-client-suite" in release_runs.says(elsewhere)
+          and "Not run here" in release_runs.says(elsewhere), release_runs.says(elsewhere))
+    failed: reader.Block = {"head": "a" * 40, "suites": [
+        {"name": "s", "state": "failed", "why": "it exited 1", "head": "a" * 40,
+         "taken_on": "here"}]}
+    check("a failed suite's refusal says what to do and that its result is kept",
+          "new commit" in release_runs.refusals(failed)[0]
+          and "kept" in release_runs.refusals(failed)[0], release_runs.refusals(failed))
 
 
 if __name__ == "__main__":

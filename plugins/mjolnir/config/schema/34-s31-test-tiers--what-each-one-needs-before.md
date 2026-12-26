@@ -279,9 +279,10 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   the person is asked about a run that would measure something, and nothing paid starts on a
   preflight that failed.
 - **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
-  is optional, and its absence is the configuration this subsection replaced. One exception, `money`
-  for a change's scenarios, is [the subsection
-  below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s.
+  is optional, and its absence is the configuration this subsection replaced. One exception, `money`,
+  is [the subsection below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s for a
+  change's scenarios and [§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#the-runs-and-the-launch-they-go-through)'s
+  for a release's suites.
 
 ⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
 blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command

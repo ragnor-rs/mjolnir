@@ -87,6 +87,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
+| `_release_runs_suite.py` | keeps and reads release records in planted repositories, never the project's own |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |

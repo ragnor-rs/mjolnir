@@ -18,8 +18,8 @@ Usage:
                                 [--against-target T] [--timeout S]
                                 [--spends SUITE]... [--go TEXT] [--refused]
                                                  take every run at R's head and keep them
-    release_runs.py [--skills-root S] read --version V [--item N]... [--root R]
-                                                 whether the kept runs hold at R's head
+    release_runs.py [--skills-root S] read --version V [--item N]... [--root R] [--at COMMIT]
+                                                 whether the kept runs hold at R's head, or at COMMIT
     release_runs.py [--skills-root S] path --version V [--root R]
     release_runs.py --self-test
 
@@ -146,7 +146,8 @@ def refusals(record: reader.Block) -> list[str]:
         said = (f"passed at another commit, {reader.as_text(one.get('head'))[:12]}"
                 if state == release_suites.PASSED else state.replace("_", " "))
         out.append(f"suite `{reader.as_text(one.get('name'))}` {said}: "
-                   f"{reader.as_text(one.get('why')) or 'its result is of other code'}")
+                   f"{reader.as_text(one.get('why')) or 'its result is of other code'}"
+                   f"{_remedy(one)}")
     for one in reader.as_blocks(record.get("items")):
         if one.get("state") == PASSING:
             continue
@@ -169,12 +170,28 @@ def refusals(record: reader.Block) -> list[str]:
     return out
 
 
+def _remedy(one: reader.Block) -> str:
+    state, here = one.get("state"), one.get("taken_on") == release_suites.HERE_TAKEN
+    if state in (release_suites.FAILED, release_suites.NOTHING):
+        return (". Fix it in a new commit and take the runs again there"
+                + (": this result is kept for this commit and not taken twice" if here else ""))
+    if state == release_suites.UNESTABLISHED:
+        return ". Take the runs again once it can be read"
+    return ""
+
+
 def says(record: reader.Block) -> str:
     head = reader.as_text(record.get("head"))[:12]
-    names = ", ".join(_named(record))
-    if not refusals(record):
-        return f"The full test suite passed at {head}: {names}."
-    return f"The full test suite did not pass at {head}, so nothing is released."
+    refused = refusals(record)
+    if refused and not refusals({**record, "items": []}):
+        return (f"The full test suite passed at {head}, and a test a carried item names did not, "
+                "so nothing is released.")
+    if refused:
+        return f"The full test suite did not pass at {head}, so nothing is released."
+    elsewhere = [f"`{one}`" for one in reader.as_texts(record.get("elsewhere"))]
+    return (f"The full test suite passed at {head}: {', '.join(_named(record))}."
+            + (f" Not run here, being of another code root: {', '.join(elsewhere)}."
+               if elsewhere else ""))
 
 
 def _no_tests(version: str, why: str) -> reader.Block:
@@ -229,8 +246,8 @@ def run(resolved: reader.Config, root: str, version: str, items: list[str],
                             "elsewhere": owed["elsewhere"], "suites": [], "items": []}
 
     def keep(results: list[reader.Block]) -> None:
-        fresh = {one.get("name") for one in results}
-        shown = [*results, *(one for one in standing if one.get("name") not in fresh)]
+        shown = [*results, *(one for one in standing
+                             if not any(release_suites.same(one, fresh) for fresh in results))]
         _write(path, {**record, "suites": [*shown], "holds": False, "unfinished": True,
                       "refused": ["the runs were not finished; take them again"]})
 
@@ -259,12 +276,12 @@ def run(resolved: reader.Config, root: str, version: str, items: list[str],
     return record if question is None else {**record, "question": question}
 
 
-def _only_the_bump(resolved: reader.Config, root: str, since: str) -> bool:
-    """Whether the tree's head is `since` with nothing but `release.files` written after it."""
-    if subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", since, "HEAD"],
+def _only_the_bump(resolved: reader.Config, root: str, since: str, until: str = "HEAD") -> bool:
+    """Whether `until` is `since` with nothing but `release.files` written after it."""
+    if subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", since, until],
                       capture_output=True, check=False).returncode != 0:
         return False
-    diff = subprocess.run(["git", "-C", root, "diff", "--name-only", since, "HEAD"],
+    diff = subprocess.run(["git", "-C", root, "diff", "--name-only", since, until],
                           capture_output=True, text=True, check=False)
     if diff.returncode != 0:
         return False
@@ -275,7 +292,7 @@ def _only_the_bump(resolved: reader.Config, root: str, since: str) -> bool:
 
 
 def read(resolved: reader.Config, root: str, version: str,
-         items: list[str] | None = None) -> reader.Block:
+         items: list[str] | None = None, at: str | None = None) -> reader.Block:
     """Whether the version's kept runs hold at the tree's state now, for the batch `items`.
 
     ⛔ Where `item_tests` is true the batch is held to the record: runs taken for
@@ -300,8 +317,11 @@ def read(resolved: reader.Config, root: str, version: str,
                else "taken before a release ran its full suite")
             + f"; {take} again ({CITATION})"]}
     now = ledger.binding(root, ledger.config_digest(resolved))
+    if at is not None:
+        now = {**now, "head": _commit(root, at), "worktree": CLEAN}
     moved = ledger.stale_by(record, now)
-    if moved == ["head"] and _only_the_bump(resolved, root, reader.as_text(record.get("head"))):
+    if moved == ["head"] and _only_the_bump(resolved, root, reader.as_text(record.get("head")),
+                                            reader.as_text(now.get("head"))):
         moved = []
     refused = refusals(record)
     if refused != reader.as_texts(record.get("refused")) or record.get("holds") is not (not refused):
@@ -323,6 +343,15 @@ def read(resolved: reader.Config, root: str, version: str,
             "refused": [*refused],
             "says": says(record) if not refused else "The full test suite has not passed at the "
             "commit being released, so nothing is released."}
+
+
+def _commit(root: str, named: str) -> str:
+    found = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "--quiet",
+                            f"{named}^{{commit}}"], capture_output=True, text=True, check=False)
+    if found.returncode != 0:
+        raise Unreadable(f"`{named}` is no commit this clone holds; fetch it and read again "
+                         f"({CITATION}).")
+    return found.stdout.strip()
 
 
 def gate(resolved: reader.Config, root: str, version: str,
@@ -351,16 +380,21 @@ def _args(args: argparse.Namespace, name: str) -> list[str]:
 
 def main(argv: list[str], host: performance.HostRead | None = None,
          clock: scenarios.Clock | None = None) -> int:
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0],
+                                     allow_abbrev=False)
     parser.add_argument("--skills-root", default=".")
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     for name in ("run", "read", "path"):
-        command = sub.add_parser(name)
+        command = sub.add_parser(name, allow_abbrev=False)
+        command.add_argument("--skills-root", default=argparse.SUPPRESS)
         command.add_argument("--version", required=True)
         command.add_argument("--root", default=None, help="the tree whose head is released")
         if name in ("run", "read"):
             command.add_argument("--item", action="append", default=None)
+        if name == "read":
+            command.add_argument("--at", default=None,
+                                 help="the commit to read at, where it is not the tree's head")
         if name == "run":
             command.add_argument("--against-target", default=None)
             command.add_argument("--timeout", type=float, default=None)
@@ -409,7 +443,8 @@ def main(argv: list[str], host: performance.HostRead | None = None,
         else:
             given: object = getattr(args, "item", None)
             answer = read(resolved, root, version,
-                          _args(args, "item") if isinstance(given, list) else None)
+                          _args(args, "item") if isinstance(given, list) else None,
+                          _arg(args, "at"))
         print(json.dumps(answer, indent=2, ensure_ascii=False))
         return ASKED if "question" in answer else 0 if answer.get("holds") is True else 1
     except reader.ConfigError as error:

@@ -3287,6 +3287,8 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
   from a gate there; setup names what it left out.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.
+- **That the role reads the record again before it tags.** `read --at` answers for that commit; the
+  call is the role's.
 - **That a live host behaves as the planted one does.** Its answers have the runs port's form.
 
 ## The context half: a call bounded where it is made, and what comes back

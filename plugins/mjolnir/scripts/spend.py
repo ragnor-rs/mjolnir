@@ -968,8 +968,30 @@ def running_scenarios(config: Reads, command: str) -> list[str]:
     return lines
 
 
+def _suite_cost(config: Reads, name: str) -> str:
+    runs = re.sub(r" \(in [^()]+\)$", "", name)
+    tiers = config.get("test_tiers.tiers")
+    for one in tiers if isinstance(tiers, list) else []:
+        if not isinstance(one, dict):
+            continue
+        named = one.get("named")
+        if runs not in (one.get("workflow"), one.get("command"),
+                        named.get("command") if isinstance(named, dict) else None):
+            continue
+        needs = one.get("needs")
+        if isinstance(needs, list) and "money" in needs:
+            return "the suite states that it needs `money`"
+        if one.get("started") == "asked":
+            return "the suite is started only when asked for"
+    found = matches(runs, entries(config), launchers_of(config))
+    if found:
+        return f"this project states what it costs: {found[0]['entry'].get('reason')}"
+    return "a command it starts spends, and the release's own question says which"
+
+
 def running_a_release(config: Reads, command: str) -> list[str]:
-    return [f"segment {position} — runs the paid suite {name!r} for a release"
+    return [f"segment {position} — runs the paid suite {name!r} for a release, which costs money: "
+            f"{_suite_cost(config, name)}"
             for position, segment in enumerate(segments(command, launchers_of(config)), start=1)
             for name in _agreed_to(segment, RELEASE_RUNNER, "run")]
 
@@ -1713,6 +1735,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               decision(answered) == answers and all(
                   reason(answered).count(named) == 1 for named in ("a paid suite", "another")),
               repr(answered)[:300])
+    priced = _a_config([{"command": "a-paid-suite", "reason": "two dollars a run"}])
+    answered = guard_answer(_call(f"{releasing} run --version 1.0.0 --spends a-paid-suite"),
+                            config=priced)
+    check("and the question carries what the suite costs, as the project states it",
+          "two dollars a run" in reason(answered), repr(answered)[:300])
     for free in (f"{releasing} run --version 1.0.0", f"{releasing} read --version 1.0.0",
                  f"{releasing} run --version 1.0.0 --refused"):
         check(f"nothing is asked for: {free[-34:]}",

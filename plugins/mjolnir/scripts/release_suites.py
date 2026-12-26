@@ -3,6 +3,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import shlex
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import Callable
@@ -123,27 +124,40 @@ def _judged(suite: reader.Block, status: int, count: int | None, skipped: list[r
     return PASSED, ""
 
 
-def _from_here(taking: Taking, suite: reader.Block) -> reader.Block:
+def _target_of(taking: Taking, suite: reader.Block) -> str | None:
+    if suite.get("kind") == reader.RELEASE_END_TO_END:
+        return scenarios._deployed(taking.this, suite)
+    if reader.ESTABLISHED_BY_IDENTITY not in reader.as_texts(suite.get("needs")):
+        return None
+    way = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
+    if not isinstance(way, str):
+        raise scenarios.Halt(scenarios.STOP, "it needs a deployed copy and names no target "
+                             "that serves one (`establish.deploy`)")
+    return way
+
+
+def _ready(taking: Taking, suite: reader.Block) -> tuple[str, str, str | None]:
     this = taking.this
     end_to_end = suite.get("kind") == reader.RELEASE_END_TO_END
-    try:
-        command, at = _call(taking, suite)
-    except scenarios.Halt as halted:
-        return _said(NOTHING if halted.exit_status == scenarios.FAILED else NOT_RUN, halted.why)
+    command, at = _call(taking, suite)
     scenarios._hold_the_command(this, command)
-    target = scenarios._deployed(this, suite) if end_to_end else None
-    if not end_to_end and reader.ESTABLISHED_BY_IDENTITY in reader.as_texts(suite.get("needs")):
-        way = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
-        if not isinstance(way, str):
-            raise scenarios.Halt(scenarios.STOP, "it needs a deployed copy and names no target "
-                                 "that serves one (`establish.deploy`)")
-        target = way
+    target = _target_of(taking, suite)
     if target is not None:
         scenarios._hold_the_target(this, suite, target)
         scenarios._serves(this, target, taking.head)
     elif end_to_end:
         scenarios._starts_the_copy(this, suite)
     scenarios._hold_the_needs(this, suite)
+    return command, at, target
+
+
+def _from_here(taking: Taking, suite: reader.Block) -> reader.Block:
+    this = taking.this
+    end_to_end = suite.get("kind") == reader.RELEASE_END_TO_END
+    try:
+        command, at, target = _ready(taking, suite)
+    except scenarios.Halt as halted:
+        return _said(NOTHING if halted.exit_status == scenarios.FAILED else NOT_RUN, halted.why)
     before = this.now()
     seconds = this.asked.timeout
     invalidate = suite.get("invalidate")
@@ -183,7 +197,7 @@ def _started(taking: Taking, workflow: str) -> reader.Block:
         raise scenarios.Halt(scenarios.STOP, f"the host holds no run of it at {head[:12]}, and "
                              f"`{branch}` does not stand at that commit there. Push it, then take "
                              "the runs again")
-    how, _why = scenarios.how_started(this, workflow, branch, [])
+    how, why = scenarios.how_started(this, workflow, branch, _touched(this.root, head))
     if how == scenarios.BY_HAND_WORDS:
         if not scenarios._go_names(this, workflow):
             if taking.asked.refused:
@@ -192,28 +206,44 @@ def _started(taking: Taking, workflow: str) -> reader.Block:
                          f"{head[:12]}, where it has no run")
         scenarios._host(this, "dispatch", workflow, branch, this.asked.go or "")
     elif how != host_checks.PUSH_EVENT:
-        raise scenarios.Halt(scenarios.STOP, f"it has no run at {head[:12]}, and neither a push of "
-                             f"`{branch}` nor a person's hand is known to start it. Give the "
-                             "workflow one of the two triggers under `host.checks`")
+        if "could not be read" in why:
+            raise scenarios.Halt(scenarios.STOP, why)
+        raise scenarios.Halt(scenarios.STOP, f"it has no run at {head[:12]}: the triggers and the "
+                             f"paths `host.checks` states for it start none on a push of this "
+                             f"commit to `{branch}`, and it states no start by hand. Give the "
+                             "workflow a start by hand and state it there. Where the push held "
+                             "earlier commits it does start on, take the runs again once the host "
+                             "shows its run")
     return scenarios._appearing(this, workflow, head)
+
+
+def _touched(root: str, head: str) -> list[str]:
+    listed = subprocess.run(
+        ["git", "-C", root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z",
+         "-m", "--first-parent", head], capture_output=True, text=True, check=False)
+    return [one for one in listed.stdout.split("\0") if one]
 
 
 def _on_the_host(taking: Taking, suite: reader.Block) -> reader.Block:
     this, workflow = taking.this, reader.as_text(suite.get("workflow"))
     end_to_end = suite.get("kind") == reader.RELEASE_END_TO_END
-    driven = reader.as_block(suite.get("establish")).get(reader.ESTABLISHED_BY_IDENTITY)
-    if end_to_end and isinstance(driven, str):
-        scenarios._hold_the_target(this, suite, driven)
+    target = _target_of(taking, suite)
+    if target is not None:
+        scenarios._hold_the_target(this, suite, target)
     listed = _listed(taking, workflow)
     newest = max(listed, key=performance._made_at) if listed else _started(taking, workflow)
     ended = scenarios.ended_run(this, workflow, taking.head, newest)
-    target = scenarios._deployed(this, suite) if end_to_end else None
     if target is not None:
         scenarios._serves(this, target, taking.head)
     count, skipped = ended.counted
     more: reader.Block = {"run": ended.run, "event": ended.event, "executed": count,
                           "skipped": [*skipped],
                           "where": f"the host's run {ended.run} of the workflow {workflow}"}
+    if ended.green and 0 in ended.counts:
+        return _said(NOTHING, f"run {ended.run}: a job of it executed nothing, and a run that "
+                     "executed nothing is not a pass", **{**more, "executed": 0})
+    if ended.green and ended.uncounted and len(ended.counts) == 1:
+        return _said(FAILED, f"run {ended.run}: {ended.uncounted}", **more)
     if ended.green and ended.uncounted and not end_to_end:
         return _said(PASSED, "", uncounted=ended.uncounted, **more)
     state, why = _judged(suite, 0 if ended.green else 1, count, skipped, HOST_TAKEN)
@@ -241,12 +271,16 @@ def _taken(taking: Taking, suite: reader.Block) -> reader.Block:
     return {**out, **answer, "taken": ledger._now()}
 
 
+def same(one: reader.Block, other: reader.Block) -> bool:
+    return (one.get("name"), one.get("suite")) == (other.get("name"), other.get("suite"))
+
+
 def _held(taking: Taking, suite: reader.Block) -> reader.Block | None:
     if _hosted(taking, suite):
         return None
     now = taking.this.now()
     return next((one for one in taking.standing
-                 if one.get("name") == _name(suite) and one.get("taken_on") == HERE_TAKEN
+                 if same(one, suite) and one.get("taken_on") == HERE_TAKEN
                  and one.get("state") in FINISHED and not ledger.stale_by(one, now)), None)
 
 
@@ -271,6 +305,8 @@ def _the_question(taking: Taking, paid: list[tuple[reader.Block, str]]) -> str:
         f"The go names {', '.join(f'`{one}`' for one in taking.asked.spends)}, which are not the "
         "paid suites owed, so none was started. ")
     flags = " ".join(f"--spends {shlex.quote(name)}" for name in names)
+    if taking.this.asked.go:
+        flags += " --go <the answer already given>"
     return (f"{given}This release needs its paid suites run at {taking.head[:12]}: {costs}. Run "
             f"again with `{flags}`: that call is what asks the person, so put no other question. "
             "Where they decline, run again with `--refused`, and the release is refused.")
@@ -280,6 +316,7 @@ def take(taking: Taking, suites: list[reader.Block], keep: Keep) -> tuple[list[r
                                                                           str | None]:
     results: dict[int, reader.Block] = {}
     waiting: list[str] = []
+    waiting_paid: list[str] = []
 
     def kept(place: int, result: reader.Block) -> None:
         results[place] = result
@@ -291,6 +328,8 @@ def take(taking: Taking, suites: list[reader.Block], keep: Keep) -> tuple[list[r
                 kept(place, _taken(taking, suites[place]))
             except _Waits as waits:
                 waiting.append(str(waits))
+                if costs[place] is not None:
+                    waiting_paid.append(_name(suites[place]))
                 kept(place, _unstarted(taking, suites[place], f"it waits for the go to {waits}"))
 
     def stopped_by(places: list[int]) -> list[str]:
@@ -320,15 +359,42 @@ def take(taking: Taking, suites: list[reader.Block], keep: Keep) -> tuple[list[r
             question = _take_the_paid(taking, suites, paid, costs, run_all, kept)
             if question is not None:
                 return [results[one] for one in sorted(results)], question
-    asked = None if not waiting else _by_hand(taking, waiting)
+    asked = None if not waiting else _by_hand(taking, waiting, waiting_paid)
     return [results[one] for one in sorted(results)], asked
 
 
-def _by_hand(taking: Taking, waiting: list[str]) -> str:
+def _by_hand(taking: Taking, waiting: list[str], paid: list[str]) -> str:
     branch = scenarios._branch(taking.this.root)
+    kept = "".join(f" `--spends {shlex.quote(name)}`" for name in paid)
+    beside = f" Beside it give{kept} again, which they already agreed to." if paid else ""
     return (f"Ask the person for the go to {'; and to '.join(waiting)}. On a yes, run again with "
-            f"`--go` and their answer, which names each workflow and `{branch}`; on a no, with "
-            "`--refused`, and the release is refused.")
+            f"`--go` and their answer, which names each workflow and `{branch}`.{beside} On a no, "
+            "run again with `--refused`, and the release is refused.")
+
+
+def _unready(taking: Taking, suite: reader.Block) -> str:
+    try:
+        if not _hosted(taking, suite):
+            _ready(taking, suite)
+            return ""
+        target = _target_of(taking, suite)
+        if target is not None:
+            scenarios._hold_the_target(taking.this, suite, target)
+            scenarios._serves(taking.this, target, taking.head)
+    except (scenarios.Halt, scenarios.Unread, ledger.Unreadable, register.Unreadable,
+            reader.ConfigError) as error:
+        return error.why if isinstance(error, scenarios.Halt) else str(error)
+    return ""
+
+
+def _denied(taking: Taking, suite: reader.Block) -> str:
+    said = ("it costs money and the project states `spend_guard.approval: denied`, so no session "
+            "starts it. ")
+    if _hosted(taking, suite):
+        return said + "A person starts it on the host at this commit, and its run is then read"
+    return said + ("It runs from here alone, where no run a person makes is read. List a workflow "
+                   "of the host that runs it and that a person starts, or state "
+                   "`spend_guard.approval: per_invocation`")
 
 
 def _take_the_paid(taking: Taking, suites: list[reader.Block], paid: list[int],
@@ -338,10 +404,19 @@ def _take_the_paid(taking: Taking, suites: list[reader.Block], paid: list[int],
     run_all([place for place in paid if place not in owed])
     if not owed:
         return None
+    unready = {place: said for place in owed for said in [_unready(taking, suites[place])] if said}
+    if unready:
+        short = [_name(suites[place]) for place in unready]
+        for place in owed:
+            kept(place, _unstarted(taking, suites[place], unready.get(place) or (
+                "it was not started, "
+                f"{', '.join(f'`{one}`' for one in short)} being unable to run")))
+        return None
     if taking.this.resolved.get("spend_guard.approval") == "denied":
-        why = ("it costs money and the project states `spend_guard.approval: denied`, so no "
-               "session starts it. A person runs it on the host at this commit")
-    elif taking.asked.refused:
+        for place in owed:
+            kept(place, _unstarted(taking, suites[place], _denied(taking, suites[place])))
+        return None
+    if taking.asked.refused:
         why = DECLINED
     elif sorted(taking.asked.spends) == sorted(_name(suites[place]) for place in owed):
         run_all(owed)

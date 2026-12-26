@@ -336,7 +336,7 @@ def _hold_the_target(this: Pass, suite: reader.Block, target: str) -> None:
                    "(`refused_on`), so nothing was started against it")
     if needs.live_target(this.resolved, target):
         raise Halt(STOP, f"the target `{target}` is not stated `not_live: true`, so it is live and "
-                   "no scenario is run against it")
+                   "nothing is run against it")
 
 
 def _hold_the_needs(this: Pass, suite: reader.Block) -> None:
@@ -493,7 +493,7 @@ def _from_here(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
 def _serves(this: Pass, target: str, head: str) -> None:
     answer = needs.establish_deploy(this.resolved, target, head, exact=True)
     if not answer["established"]:
-        raise Halt(STOP, f"no scenario result counts: {answer['reading']}")
+        raise Halt(STOP, f"no result counts: {answer['reading']}")
 
 
 def _pushed(this: Pass, branch: str, head: str) -> bool:
@@ -626,6 +626,7 @@ class Ended:
     green: bool
     counted: tuple[int | None, list[reader.Value]]
     uncounted: str
+    counts: list[int]
 
 
 def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> Ended:
@@ -653,7 +654,10 @@ def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> End
                else "it printed no `executed N` line" if not stated
                else f"it printed `executed N` {stated} times" if stated > 1
                else "a skip it printed does not say what it wanted")
-    return Ended(run, listed.get("event"), reading == host_checks.GREEN, counted, why)
+    stated_counts = [int(found.group("count")) for line in printed.splitlines()
+                     for found in [executed.EXECUTED_LINE.match(line.strip())] if found is not None]
+    return Ended(run, listed.get("event"), reading == host_checks.GREEN, counted, why,
+                 stated_counts if whole else [])
 
 
 def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,

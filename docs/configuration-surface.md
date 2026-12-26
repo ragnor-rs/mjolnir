@@ -5564,12 +5564,13 @@ whole, and #586 reads a record taken at another head as stale (#611). The rule i
   hold. Its count is read from its log, and a green run printing none is kept as uncounted.
 - **`smoke` and `item_tests` keep one use each**: the smoke tier runs first, so a broken build stops
   before a long or a paid suite, and the named tests say which item a failure belongs to.
-- **Paid suites are asked about once, after every other suite passed**, so nobody is asked to pay for
-  a release that is already refused.
+- **Paid suites are asked about once, after every other suite passed and once each can start**, so
+  nobody is asked to pay for a release that is already refused.
 - **A run that did not pass refuses the release before anything is written**, at
   [`schema.md § 56 → What refuses the release`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-refuses-the-release). That includes a run
-  that could not run, one that executed nothing, one the person declined, and runs from another head. The cutting role's
-  plan holds the gate, so the files and the tag never move over a refused run.
+  that could not run, one that executed nothing, one the person declined, and runs from another
+  head. The cutting role's plan holds the gate, and the role reads it again at the commit it tags,
+  since a fix can land between the runs and the version.
 - **The record is the carrier's, per version**, at
   [`schema.md § 56 → The carrier`](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-the-release-runs-carrier-holds). Each run carries its
   head and its executed count, which is what a later reader of a release's evidence reads.

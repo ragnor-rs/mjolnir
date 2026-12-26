@@ -5551,18 +5551,20 @@ def proposed_full_suite(proposal: Block) -> tuple[list[Value], list[str]]:
     workflows = {spelled(one.get("workflow")) for one in tiers if one.get("workflow")}
     commands = {spelled(one.get("command")) for one in tiers if one.get("command")}
     left_out: list[str] = []
+    mirrored: set[str] = set()
     for check in config.as_blocks(_at(proposal, "host.checks")):
-        name, mirrors = spelled(check.get("workflow")), spelled(check.get("mirrors"))
-        if not name or name in workflows or mirrors in commands:
+        name = spelled(check.get("workflow"))
+        runs = {spelled(one.get("mirrors")) for one in [check, *config.as_blocks(check.get("jobs"))]
+                if spelled(one.get("mirrors"))}
+        mirrored |= runs
+        if not name or name in workflows or (runs and runs <= commands):
             continue
         workflows.add(name)
-        if _tests(name, mirrors):
+        if _tests(name, *sorted(runs)):
             listed.append({"workflow": check.get("workflow")})
-            commands.add(mirrors)
+            commands |= runs
         else:
             left_out.append(f"`{name}`")
-    mirrored = {spelled(check.get("mirrors"))
-                for check in config.as_blocks(_at(proposal, "host.checks"))}
     for local in config.as_blocks(_at(proposal, "checks_local")):
         command = spelled(local.get("command"))
         if not command or command in commands or command in mirrored:
@@ -8550,6 +8552,13 @@ def self_test() -> int:
           proposed_full_suite(of_a_host) == ([{"tier": "integration"}, {"workflow": "UnitTests"},
                                               {"command": "an-e2e-runner"}], ["`Lint`"]),
           f"proposed {proposed_full_suite(of_a_host)!r}")
+    unmirrored: Block = {"host": {"checks": [
+        {"workflow": "Unit tests"}, {"workflow": "Browser tests"}, {"workflow": "Lint"},
+        {"workflow": "Build", "jobs": [{"job": "one", "mirrors": "a-runner test"}]}]}}
+    check("⛔ each workflow that mirrors nothing is listed or named, and one read by its jobs too",
+          proposed_full_suite(unmirrored) == (
+              [{"workflow": "Unit tests"}, {"workflow": "Browser tests"}, {"workflow": "Build"}],
+              ["`Lint`"]), f"proposed {proposed_full_suite(unmirrored)!r}")
     suite, asked_of_it, _said = suite_of({"release": a_release, "test_tiers": no_tier})
     both_ways = " ".join(config.as_text(one.get("owed_because")) for one in asked_of_it)
     check("⛔ with nothing that runs tests it is asked, with both ways to answer",

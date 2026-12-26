@@ -40,8 +40,13 @@ anything. ⛔ Refused at the load:
 suites, and nothing tells the two apart. Setup names the entries it left out of the list it
 proposes, so the person sees them.
 
+A project of several code roots (§ 1) states one list, and a release is of one root. It runs the
+suites of its own root, and `says` names the others as not run there. Each root's own release runs
+its own.
+
 `smoke` and `item_tests` keep one use each, and neither stands for the full suite. The suites of
-the smoke tier run first, so a broken build stops before a long or a paid suite starts. The named
+the smoke tier run first, so a broken build stops before a long or a paid suite starts. ⚠️ A smoke suite that costs money
+waits with the paid ones instead. The named
 tests say which carried item a failure belongs to.
 
 ### The runs, and the launch they go through
@@ -55,18 +60,26 @@ A tree carrying changes beyond its head is refused, since a run there is not of 
 | a host workflow | on the host | the newest run of it at exactly this commit that no pull request started, waited for while it goes, green by [§ 2](05-s2-code-host.md#2-code-host), and the count in its log |
 | an `end_to_end` suite | here, against a copy of this commit; on the host where `test_tiers.remote_end_to_end` is true and it states a workflow ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)) | the same as its kind above, a count and no skip required, and the target serving exactly this commit |
 
-- **Each suite's needs are established first**, by
+- **The needs of a suite run here are established first**, by
   [§ 31 → How a need is established](34-s31-test-tiers--what-each-one-needs-before.md#how-a-need-is-established-before-a-suite-is-launched).
+  `money` with no `establish` entry is met by the person's go. A host run establishes its own needs,
+  and `deploy` alone is read for it here. Whichever side a suite runs on, a target it is run against
+  is never a live or a refused one and serves exactly this commit.
 - **A workflow with no run at the commit** is waited for where a push starts it. One a person
   starts by hand is started on the person's go, which names the workflow and the branch (§ 29). One
-  neither starts is not run, and the refusal names the trigger to add.
-- **The order is the smoke tier, then every other suite that costs nothing, then the paid ones.**
+  neither starts, its stated `paths` read against this commit, is not run, and the refusal names the
+  trigger to add.
+- **The order is the free smoke suites, then every other suite that costs nothing, then the paid
+  ones.**
   A failure in one group leaves the next unstarted.
 - ⛔ **A paid suite waits for one answer.** A suite is paid where it needs `money`, is opt-in, or
-  runs a command § 19 says spends. Once every other suite has passed, one question names every paid
-  suite owed and its cost, and nothing paid starts without a yes to exactly that set. A no is kept
-  as the reason and refuses the release. Where the project states `spend_guard.approval: denied` no
-  question is put, and a person runs the suite on the host at this commit.
+  runs a command § 19 says spends. Once every other suite has passed and every paid suite owed can
+  start, one question names each of them and its cost, and nothing paid starts without a yes to
+  exactly that set. Where one cannot start, the release is refused and nobody is asked. A paid
+  workflow started by hand needs the go above too, given beside the yes. A no is kept as the reason
+  and refuses the release. Where the project states `spend_guard.approval: denied` no question is
+  put: a person starts a host workflow themselves at this commit, and a suite that runs only here
+  has no way on until a workflow is listed for it or that key changes.
 - **A finished local result is not taken twice.** One at the same commit, tree and configuration is
   read again whether it passed or failed. One that could not run, was declined or never finished is
   no result and is taken again. A host run is read afresh every time.
@@ -90,7 +103,7 @@ tagged or marked released.** Each refusal names the suite, what was read, and wh
 |---|---|
 | `failed` | it exited other than zero, the host's run is not green, or a skip does not say what it wanted (§ 48) |
 | `not_run` | it was refused, short of a need, declined, waiting for an answer, or left unstarted by an earlier failure |
-| `executed_nothing` | its readable count is zero |
+| `executed_nothing` | its readable count is zero, or one job of its host run printed `executed 0` |
 | `not_established` | the result could not be read, a local run printed no count, or the tree moved while it ran |
 
 A green host run whose log prints no readable count passes and is kept as uncounted, except for an
@@ -103,14 +116,17 @@ ancestor of, whose commits since touch only the files `release.files` lists, is 
 version written, and the runs stand for it. That is how the deploying role reads them at the commit
 a target serves.
 
-One gate is read in two places. The cutting role's plan and its write read it before any file is
-written, so a refused version writes nothing. ⛔ Where `item_tests` is true the plan is handed the
+One gate is read in three places. The cutting role's plan and its write read it before any file is
+written, so a refused version writes nothing. That role reads it again at the commit the tag belongs
+on, before it publishes or tags, since another change can land between the runs and the version. ⛔ Where `item_tests` is true the plan is handed the
 batch it cuts, and a record whose items are not that batch is refused. The deploying role reads it
 at the commit the target serves before it marks a grouping released.
 
-**What a reader of the release is told is one sentence, and the carrier composes it.** `says`
-names the commit and every suite that passed there, or states `This project has no tests:` and the
-reason. The changelog entry and the reply carry it as printed, and nothing else about the suite.
+**What a reader of the release is told comes from the carrier.** `says` names the commit and every
+suite that passed there, with any of another code root that did not run, or states `This project has
+no tests:` and the reason. On a refusal it says that the suite did not pass, or that it passed and a
+test a carried item names did not. The changelog entry and the reply carry it as printed, and
+nothing else about the suite.
 
 ### What the release runs carrier holds
 
@@ -119,7 +135,7 @@ reason. The changelog entry and the reply carry it as printed, and nothing else 
 | Operation | What it does | Exits |
 |---|---|---|
 | `run` | takes every run at the head and keeps the record | 0 every suite passed, 1 refused, 5 the person is asked, the question printed |
-| `read` | reports whether the kept record holds at the head now | 0 it holds, 1 not |
+| `read` | reports whether the kept record holds at the head now, or at the commit `--at` names | 0 it holds, 1 not |
 | `path` | names where the record is kept | — |
 
 `run` and `read` exit 0 where the project states `no_tests`, running nothing, and 3 where it cuts

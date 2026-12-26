@@ -35,15 +35,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" develop --branched <the versi
 Steps 4 and 5 run in a tree at the branch's remote tip: a tree cut from it, as a claim on an item of
 that version is. Anywhere else the plan refuses naming the branch, and that refusal is a stop with
 nothing written. Step 3's full test suite is run in that same tree, at that commit: a run on the
-default is of other code. The write lands on the branch as a change through the finishing role. Once it has
-landed, the commit the tag belongs on is read off the remote:
+default is of other code. The write lands on the branch as a change through the finishing role. Once
+it has landed, the commit the tag belongs on is read off the remote:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_branch.py" tag-commit --version <the version> \
   --skills-root <the skills root>
 ```
 
-The reply names that commit. The tag is still step 8's, the project's own act. Step 9's
+The reply names that commit. ⛔ Step 7's reading of the suite is made at it, under `--at`, before
+anything is published or tagged: a fix can have landed on the branch after the runs. The tag is
+still step 8's, the project's own act. Step 9's
 development step then runs in a tree at the branch's remote tip as well: there it moves the branch
 by a patch, and anywhere else it refuses naming the branch.
 

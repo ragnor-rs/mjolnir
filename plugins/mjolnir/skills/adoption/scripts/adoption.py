@@ -801,8 +801,9 @@ def performance_targets(loaded: config.Config) -> str:
 
 
 def release_tests_lines(loaded: config.Config) -> list[str]:
-    owed = loaded.release_suites()
-    if loaded.get("release.carrier") != "list" or owed["stated"] is True:
+    views = [loaded.root(key) for key in loaded.root_keys]
+    if not any(view.get("release.carrier") == "list" and view.release_suites()["stated"] is not True
+               for view in views):
         return []
     return [f"neither stated (`{config.FULL_SUITE}`, `{config.NO_TESTS}`), so every release there is "
             "refused until one of the two is; setup proposes the list"]
@@ -1796,6 +1797,15 @@ def self_test() -> int:
                   code == 0 and "VERDICT                   READY" in said_there
                   and (f"release tests             neither stated (`{config.FULL_SUITE}`"
                        in said_there) is refused_there)
+        for cuts, lines in ((False, 0), (True, 1)):
+            several = config.as_block(config._a_collection_example())
+            if cuts:
+                several["release"] = {"carrier": "list", "publishes_packages": False,
+                                      "changelog_ci_owned": False,
+                                      "files": [{"path": "CHANGELOG.md", "kind": "changelog"}]}
+            read = config.load_text(json.dumps(several, default=str), ".", check_paths=False)
+            check(f"several code roots are read root by root, a release {'cut' if cuts else 'not cut'}",
+                  len(release_tests_lines(read)) == lines)
 
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",

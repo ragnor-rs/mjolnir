@@ -3901,8 +3901,10 @@ class Config:
                 if workflow is not None and workflow not in here:
                     elsewhere.append(workflow)
                     continue
-                suites.extend(self._released(index, tier, smoke is not None
-                                             and tier.get("tier") == smoke))
+                found = self._released(index, tier, smoke is not None and tier.get("tier") == smoke)
+                suites.extend(found)
+                if not found:
+                    elsewhere.append(tier.get("command"))
         out["suites"], out["elsewhere"] = suites, elsewhere
         return out
 
@@ -3931,6 +3933,9 @@ class Config:
                   == _normalised_command(command)]
         found: list[Value] = []
         for local in stated:
+            if local.get(COMMAND_ROOT_REF) is not None \
+                    and local.get(COMMAND_ROOT_REF) not in self.command_roots():
+                continue
             resolved = command_in(self.command_roots(), local.get(COMMAND_ROOT_REF), command,
                                   COMMAND_ROOT_REF)
             root = resolved[COMMAND_ROOT_REF]
@@ -26633,6 +26638,20 @@ def self_test() -> int:
           len(twice) == 2 and twice[0]["name"] != twice[1]["name"]
           and twice[0]["invalidate"] == "a-cleaner" and twice[1]["invalidate"] is None
           and twice[1]["runs_in"] is not None, repr(twice))
+
+    def of_another_root(data: Block) -> Block:
+        data = _must_block(_a_collection_example())
+        data["checks_local"] = [
+            {"command": "a-client-suite", "proves": "planted", COMMAND_ROOT_REF: "web-client"}]
+        _block_under(data, "test_tiers")["at_release"] = {
+            "full_suite": [{"workflow": "Build"}, {"command": "a-client-suite"}]}
+        return data
+
+    other_root = released_by(of_another_root, "site")
+    check("a local command of another code root is set aside, as a workflow of one is",
+          "a-client-suite" in as_list(other_root["elsewhere"])
+          and "a-client-suite" not in [one["name"] for one in as_blocks(other_root["suites"])],
+          repr(other_root))
 
     def end_to_end_of(mutate: Mutation) -> Block:
         return _resolve(mutate(_a_valid_example()), EXAMPLES, facts, False).end_to_end()

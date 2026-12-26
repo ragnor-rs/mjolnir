@@ -193,6 +193,22 @@ Where CI owns the changelog the sentence goes in the reply alone.
 
 ## 7. Ask, once, where the act is the person's
 
+⛔ **Before anything is published or tagged, step 3's record is read again at the commit being
+released**, by
+[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-refuses-the-release):
+the version can land after another change did. That commit is the one carrying step 5's write, once
+it has landed and been fetched:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" read --skills-root <the skills root> \
+  --root <the tree being released> --version <the version> --at <that commit> \
+  --item <each item the batch carries>
+```
+
+Exits 0 and 3 let this step and step 8 go on. ⛔ Exit 1 publishes and tags nothing, and the reply
+names every refusal: step 3's `run` is taken again in a clean tree at that commit, then this read.
+Exit 2 is the same stop, naming what could not be read.
+
 ⛔ **One question, for this release, and `publishes_packages` decides whether it is put.**
 The test is
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
