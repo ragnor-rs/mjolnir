@@ -1154,6 +1154,8 @@ test_tiers:
       - workflow: "Local tests carrier"
       - workflow: "Scenarios carrier"
       - workflow: "Artifacts table"
+      - workflow: "Private leads"
+      - workflow: "Published texts"
       - workflow: "Run log"
       - workflow: "Records review"
       - workflow: "Rules loaded"
