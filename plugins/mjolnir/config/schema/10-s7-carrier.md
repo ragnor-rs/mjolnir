@@ -539,15 +539,17 @@ marked as not run: a test that was owed and did not run has not passed.
 | the item's end-to-end scenarios | the runs [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened) keeps, wherever each ran | `scenarios.py` |
 
 What is owed follows from what the project configures. One with no end-to-end suite owes no
-scenario, one with no unit suite owes no unit test, and the section says which.
+scenario, one with no unit suite owes no unit test, and the section says which. An `integration`
+suite that states an `affected` command is owed as a unit suite is.
 
 | The record at the commit | The opening |
 |---|---|
 | passed, with a count above zero | holds |
 | the change `affects no test`, in the suite's own words | holds |
-| the suite is not covered, or its check is not one this change starts | not owed, and shown with its reason |
-| missing, failed, unfinished, `executed nothing`, or taken at another commit | refuses |
-| its count could not be read, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
+| no count, from a command beside another of its suite that printed one above zero | holds: a workflow's lint job runs no test |
+| the suite is not covered, or its check is one this change does not start or starts for another workflow alone | not owed, and shown with its reason |
+| missing, failed, unfinished, `executed nothing`, or taken at another commit or under another configuration | refuses |
+| no command of the suite printed a readable count, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
 | a scenario the commit does not contain | refuses |
 | a criterion the test plan leaves to a person, or gives a reason for | shown with that person or that reason, and never refuses |
 
@@ -557,9 +559,14 @@ scenario, one with no unit suite owes no unit test, and the section says which.
   `--no-item`, and an issue the person implemented by hand keeps no test plan. Both owe the unit
   tests, and the section says why no plan is shown. The branch names the issue otherwise, `--item`
   names one it does not, and a branch naming none with neither flag is refused. ⛔ `--no-item` is
-  refused on the branch of an issue that keeps a test plan.
-- **The tree of the branch stands at the published commit.** Edits beside it are not read, since a
-  result is bound to the commit alone.
+  refused on the branch of an issue that keeps a test plan or a criteria ledger.
+- **A change that carries several items** owes each one's scenarios, and the worst result kept for a
+  scenario is the one shown. Their scenarios are run with `scenarios.py run --item <that item>
+  --carried-by <the branch's item>`.
+- **The tree of the branch stands at the published commit.** A result is bound to
+  that commit, to a tree with nothing uncommitted when it ran, and to the configuration. Edits made
+  beside the commit later are not read, except the configuration's: an edit there puts every result
+  out of date.
 - **The section is compared with the records**, by
   [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
   and a body whose section is not what they render opens nothing.

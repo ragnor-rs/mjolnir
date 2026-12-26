@@ -2812,8 +2812,9 @@ written whole and then replaced, under a lock, and says *started* before a comma
 a killed pass is read as unfinished and never as passed.
 
 **One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
-record says and derives nothing itself, and the suite of that guard asserts that nothing on the
-merge path names the module: a green pass here is no part of what admits a merge.
+record says and derives nothing itself, and the suite of that guard asserts that nothing
+admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
+the merge ask and the merge policy, and only to withhold them: a green pass here admits nothing.
 
 The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
 started by a marker file it would have written, and checks sharing one place to be apart by the

@@ -302,11 +302,13 @@ commit
 ([`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and
 the merge is not offered over a section that is not the render
 ([`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
-Write the body as the host holds it to a file outside the tree, run this, and write the file back to
-the change:
+Write the body as the host holds it to a file outside the tree, run this, hold the file to the
+outward check below, and write it back to the change:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" render --item <each item the change carries> --into <that file> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <that file> --surface "the change" \
+  --target-root <skills-root> --source-root <the session's opening directory>
 ```
 
 `--no-item` stands in place of `--item` for a change with no item behind it. A result the section
@@ -466,7 +468,8 @@ role writes to: the change's body, a review comment, and this reply.
 - where the item keeps a ledger, 8b's bundle as `qa.py read` returned it: every criterion with its
   reading, command, executed count, head and artifact, every one uncovered with its reason, every
   one refused or open, and whether the QA critic's pass is confirmed at this head; where it keeps
-  none, that 8b did not run;
+  none, that no reading was taken; and either way, that the `Evidence` section was rendered, at which
+  head;
 - every environment failure, as such, and that it consumed no fix cycle;
 - what this role answered about its own pass — 4a's depth and 9a's — and where each was recorded,
   and that no question about this pass's own thoroughness was put to a person; an ask another

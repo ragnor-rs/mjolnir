@@ -416,13 +416,134 @@ def self_test() -> int:
         check("⛔ planted: with the reading left as the ledger has it, two counts would be shown",
               planted[0][3] == "1" and planted[1][4] == "5", planted)
 
-        def by_hand(proven: proof.Proof) -> list[str]:
-            return [line.replace("| 5 |", "| 6 |") for line in render(proven)]
+        def a_constant(_value: reader.Value) -> int:
+            return 77
 
-        render = proof.rendered
-        with mock.patch.object(proof, "rendered", by_hand):
-            check("⛔ planted: a result no longer taken from the record is seen in its row",
-                  rows_of(five.section(), "c1")[0][4] == "6")
+        five.flows(count=9)
+        recorded = rows_of(five.section(), "c1")[0][4]
+        with mock.patch.object(proof, "_count", a_constant):
+            check("⛔ planted: a count no longer taken from the record is seen in its row",
+                  recorded == "9" and rows_of(five.section(), "c1")[0][4] != "9")
+        old = {**answered(UNIT, "stale", 8), "holds": False}
+        proven = five.proven()
+        check("a reading that was out of date already shows no count beside the record's",
+              rows_of(qa.section([qa.reconciled(old, proven)], proven), "c1")[0][3] == "—")
+
+        print("Several issues on one change, and an issue named another way:")
+        six = a_change(AFFECTED, END_TO_END)
+        for item in ("1", "2"):
+            six.plan(a_line(scenarios=[flow]), item=item)
+        six.tests()
+        six.flows()
+        six.flows(status=1, item="2")
+        refusals = six.proven("1", "2").refusals
+        check("⛔ a scenario that passed for one issue and failed for the other is refused",
+              len(refusals) == 1 and "failed at" in refusals[0], refusals)
+        other = a_change(AFFECTED, END_TO_END)
+        other.plan(a_line(scenarios=[flow]), item="2")
+        other.tests()
+        refusals = other.proven("2").refusals
+        check("⛔ a second issue's scenario is refused with a command its branch admits",
+              len(refusals) == 1 and "--item 2 --carried-by 1" in refusals[0], refusals)
+        keyed = "-".join(("PROJ", "1"))
+        seven = a_change(AFFECTED, END_TO_END)
+        seven.plan(a_line(scenarios=[flow]), item=keyed)
+        seven.tests()
+        refusals = seven.proven().refusals
+        check("⛔ a plan kept under a keyed name is found from a branch carrying its number alone",
+              len(refusals) == 1 and f"--item {keyed}" in refusals[0], refusals)
+        check("⛔ and `--no-item` is refused on that branch",
+              keyed in stopped(lambda: seven.proven(no_item=True)))
+        eight = a_change(AFFECTED)
+        ledger.init(ledger.path_for(eight.resolved(), eight.root, "1"), "1", ["it signs in"])
+        check("⛔ and on the branch of an issue that keeps a ledger and no plan",
+              "criteria ledger" in stopped(lambda: eight.proven(no_item=True)))
+
+        print("What is owed is read from the commit, and each result keeps its own:")
+        nine = a_change(END_TO_END)
+        stated = Path(nine.root) / ".claude" / "mjolnir.yaml"
+        settings = reader.as_block(reader.as_value(json.loads(stated.read_text(encoding="utf-8"))))
+        settings["e2e_register"] = {
+            "carrier": "file", "suite": "e2e", "cases": "*.py", "register": "docs/e2e.md",
+            "heading": "Scenarios", "exemptions": "Uncovered", "judged": ["app"],
+            "covers": "Covers"}
+        heading = "# E2E\n\n## Scenarios\n\n| Scenario | Covers |\n|---|---|\n"
+        stated.write_text(json.dumps(settings), encoding="utf-8")
+        nine.write("docs/e2e.md", f"{heading}| `{FLOW}` | `app` |\n")
+        nine.write("app/more.txt", "x\n")
+        nine.commit()
+        before = nine.proven().refusals
+        nine.write("docs/e2e.md", heading)
+        check("⛔ a register edited beside the commit drops no scenario the commit owes",
+              len(before) == 1 and FLOW in before[0] and nine.proven().refusals == before,
+              nine.proven())
+        ten = a_change(AFFECTED, END_TO_END)
+        ten.plan(a_line(scenarios=[{**flow, "path": f"./{FLOW}"},
+                                   {**flow, "path": "e2e/absent.py"}]))
+        ten.tests()
+        ten.flows()
+        refusals = ten.proven().refusals
+        check("⛔ one missing scenario is refused alone, and one that passed is not hidden by it",
+              len(refusals) == 1 and "e2e/absent.py" in refusals[0], refusals)
+        check("a path written with `./` shows the result its scenario has",
+              rows_of(ten.section(), "c1")[0][3] == "passing"
+              and "beside its plan" not in ten.section(), ten.section())
+
+        print("One command of several workflows, and a workflow of several commands:")
+        shared = a_change(PUSHED, checks=[
+            local_checks.a_check("Units", UNIT, paths=["docs/**"]),
+            local_checks.a_check("Everything", UNIT)])
+        shared.pushed_checks()
+        check("a suite whose shared check runs for another workflow alone is not owed, and says so",
+              not shared.proven().refusals and "for another workflow" in shared.section(),
+              shared.section())
+        jobs = a_change(PUSHED, checks=[{
+            "workflow": "Units", "triggers": local_checks.ON_EVERY_CHANGE, "jobs": [
+                {"job": "lint", "mirrors": "echo sound"}, {"job": "cases", "mirrors": UNIT}]}])
+        jobs.pushed_checks()
+        check("a command that prints no count passes beside one that counted",
+              not jobs.proven().refusals and proof.NO_COUNT in jobs.section(), jobs.section())
+        jobs.write("affected.sh", "echo done\n")
+        jobs.commit()
+        jobs.pushed_checks()
+        check("⛔ and with none that counted, each is refused",
+              len(jobs.proven().refusals) == 2, jobs.proven())
+        based = a_change(AFFECTED)
+        local_checks.in_repository(based.root, "update-ref", "-d", "refs/remotes/origin/main")
+        based.tests()
+        refusals = based.proven().refusals
+        check("⛔ a suite not established here is refused with what to settle, not the run alone",
+              len(refusals) == 1 and "settle what it names" in refusals[0], refusals)
+
+        print("The section on an outward surface, and the commands a change with no issue takes:")
+        check("⛔ a refusal shown in the section names no path of this machine",
+              one.root not in other.section("2") and other.root not in other.section("2"),
+              other.section("2"))
+        loose = a_change(AFFECTED, END_TO_END)
+        local_checks.in_repository(loose.root, "checkout", "-q", "-b", "version-notes")
+        loose.tests()
+        check("with no issue behind it, the section says why no scenario is owed",
+              "No end-to-end scenario is owed" in loose.section(no_item=True),
+              loose.section(no_item=True))
+        file = os.path.join(scratch, "body.md")
+        Path(file).write_text("# A change\n", encoding="utf-8")
+
+        def command(*argv: str) -> int:
+            import contextlib  # noqa: PLC0415
+            import io  # noqa: PLC0415
+
+            with (contextlib.redirect_stdout(io.StringIO()),
+                  contextlib.redirect_stderr(io.StringIO())):
+                return qa.main(["--skills-root", loose.root, *argv, "--root", loose.root],
+                               host=enforce._a_host(head=loose.head()))
+
+        ask = ("ask", "--body", file, "--head", loose.head(), "--change", "an-owner/a-repository#7")
+        check("⛔ `render` and `ask` with no issue stated either way are refused",
+              command("render") == 1 and command(*ask) == 1)
+        check("with `--no-item` the section is written, and the ask is put over it",
+              command("render", "--no-item", "--into", file) == 0
+              and proof.NO_ISSUE in Path(file).read_text(encoding="utf-8")
+              and command(*ask, "--no-item") == 0)
 
     print(f"{'FAILED' if failures else 'passed'}: {len(failures)} failure(s).")
     return 1 if failures else 0

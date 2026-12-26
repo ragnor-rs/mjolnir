@@ -96,7 +96,10 @@ An argument disagreeing with the branch is a stop printing both: *finish the ite
 
 Where neither states a number, the port's `item_number` fallback
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does))
-is the answer and a stop: a role with no number invents none.
+is the answer and a stop: a role with no number invents none. ⛔ A change this role was told has no
+item behind it, such as the one that writes a version, is no stop: it goes on with `--no-item`
+where a command below takes it, by
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 
 ⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change.
 
@@ -311,7 +314,7 @@ states what it reads and the record it writes:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py" admit --change <owner>/<repo>#<number> \
-  --item <the item> --root <the tree>
+  --item <the item> [--item <another the change carries>]… --root <the tree>
 ```
 
 - **It exits 3** ⇒ the project states no policy. The merge is asked as below, and the reply

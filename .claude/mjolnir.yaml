@@ -2091,7 +2091,9 @@ documents:
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/person-route.md"
-      may_name: ["plugins/mjolnir/config/schema/10-s7-carrier.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/10-s7-carrier.md"
+        - "plugins/mjolnir/skills/finish/references/open-the-change.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/pre-merge.md"
       may_name:

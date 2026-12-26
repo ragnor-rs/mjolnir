@@ -19,13 +19,8 @@ typed per pass. The title is held to the project's form and the title and body t
 before anything is written; a refusal opens nothing. So are the kept test plan of each item the branch
 carries, or `--item` names, and its written scenarios as the branch has them: a change to either
 that neither the person's recorded go nor a stated repair settles is refused with what changed
-(§ 47). Before either, and before the host or the tracker is asked for anything, the test results the
-change owes are read from the records kept on this machine, and one that is missing, failed, ran
-nothing or was taken at another commit opens nothing (§ 7). The body's `Evidence` section has to be
-what `qa.py render --into` writes from those records. The branch names the item, `--item` names one
-it does not, and `--no-item` states that no item is behind the change. No word sets any other field: a milestone, a
-label, an assignee, a reviewer, a project or a draft state is refused on the command line, since no
-step states when a change carries one.
+(§ 47). No word sets any other field: a milestone, a label, an assignee, a reviewer, a project or a
+draft state is refused on the command line, since no step states when a change carries one.
 
 The change is read back from the host after the create and never from the call's exit status, and
 the create is never retried: a call that died after the host opened the change is read back by its
@@ -232,31 +227,19 @@ def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
 def prepared(args: _Arguments,
              tracker: Optional[corrections.Tracker] = None) -> tuple[str, str, list[str]]:
     """`(the base, the body's text, notes)`, or `Refused` before anything is sent to the host."""
-    try:
-        base, note = claim.change_base(
-            str(args.repo_root), args.remote, branch=args.branch,
-            grouping_value=args.grouping_value, grouping=args.grouping,
-            skills_root=args.skills_root,
-        )
-    except claim.ClaimError as error:
-        raise Refused(f"the base: {error}") from None
-    notes = [note] if note else []
-    if config.configured(args.skills_root):
-        try:
-            loaded = config.load(args.skills_root)
-        except (config.ConfigError, OSError) as error:
-            raise Refused(f"the configuration did not resolve, so the title's form is "
-                          f"unread: {error}") from None
-        verdict, why = title_form.holds(loaded, str(args.title))
-        if verdict is False:
-            raise Refused(f"the title: {why}")
-        notes.append(f"the title: {why}")
-        shown = hold_what_was_shown(args, loaded)
-        notes.extend(hold_what_stands(args, loaded, base, tracker))
-    else:
+    if not config.configured(args.skills_root):
         raise Refused(f"`{args.skills_root}` states no configuration, so the title's form and what "
                       "stands of the item's test plan are unread: name the project with "
                       "`--skills-root` (§ 2, § 47)")
+    try:
+        loaded = config.load(args.skills_root)
+    except (config.ConfigError, OSError) as error:
+        raise Refused(f"the configuration did not resolve, so the title's form is "
+                      f"unread: {error}") from None
+    verdict, why = title_form.holds(loaded, str(args.title))
+    if verdict is False:
+        raise Refused(f"the title: {why}")
+    shown = hold_what_was_shown(args, loaded)
     try:
         body = Path(str(args.body_file)).read_text(encoding="utf-8")
     except OSError as error:
@@ -266,6 +249,16 @@ def prepared(args: _Arguments,
     apart = qa.differs(body, shown)
     if apart:
         raise Refused(apart)
+    try:
+        base, note = claim.change_base(
+            str(args.repo_root), args.remote, branch=args.branch,
+            grouping_value=args.grouping_value, grouping=args.grouping,
+            skills_root=args.skills_root,
+        )
+    except claim.ClaimError as error:
+        raise Refused(f"the base: {error}") from None
+    notes = [*([note] if note else []), f"the title: {why}",
+             *hold_what_stands(args, loaded, base, tracker)]
     said, code = boundary.write_report(f"{args.title}\n\n{body}", SURFACE,
                                        args.skills_root, args.source_root)
     if code != 0:
@@ -492,6 +485,19 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
               "neither the host nor the tracker asked",
               code == REFUSED and asked == 0 and planted.UNIT in said and planted.FLOW in said
               and "local_tests.py run" in said and "scenarios.py run" in said, said)
+        git = claim.git
+        seen: list[str] = []
+
+        def noting(root: str | Path, *args: str, check: bool = True,
+                   timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+            seen.append(args[0])
+            return git(root, *args, check=check, timeout=timeout)
+
+        with unittest.mock.patch.object(claim, "git", noting):
+            code, said, asked = attempt(one, "--grouping-value", "x", tracker=Unasked())
+        check("⛔ and with a grouping value the remote is not asked for the base first",
+              code == REFUSED and asked == 0 and planted.UNIT in said
+              and not {"fetch", "ls-remote"} & {*seen}, repr(seen))
         for label, script, status, count, fragment in (
                 ("a failed unit run", "exit 1\n", 0, 5, "failing"),
                 ("a unit run that executed nothing", "echo executed 0\n", 0, 5,

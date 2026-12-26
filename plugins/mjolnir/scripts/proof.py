@@ -27,6 +27,7 @@ NONE = "—"
 NO_ISSUE = "No issue is behind this change, so there is no test plan to show."
 ON_THE_HOST = "answered by the code host's run"
 OTHER_COMMIT = "taken at another commit"
+NO_COUNT = "passing, and prints no count"
 
 UNREADABLE = (reader.ConfigError, ledger.Unreadable, ledger.LedgerError, local_checks.Unreadable,
               local_tests.Unreadable, scenarios.Unread, ties.Unreadable, ties.TieError,
@@ -73,6 +74,7 @@ class Proof:
     plans: tuple[Planned, ...] = ()
     owes_no: tuple[str, ...] = ()
     refusals: tuple[str, ...] = ()
+    tree: str = ""
 
 
 @dataclass
@@ -95,18 +97,35 @@ class _Subject:
         return self.checks
 
 
+def _kept_on(resolved: reader.Config, root: str, branch: str) -> list[str]:
+    plans = os.path.join(ledger.record_store(resolved, root), test_plan.SUBDIR,
+                         ledger.repository_key(root))
+    ledgers = os.path.dirname(ledger.path_for(resolved, root, "any"))
+    names = {name for name in (os.listdir(plans) if os.path.isdir(plans) else [])
+             if os.path.exists(os.path.join(plans, name, test_plan.TESTS))}
+    names |= {name.removesuffix(".json")
+              for name in (os.listdir(ledgers) if os.path.isdir(ledgers) else [])
+              if name.endswith(".json")}
+    return sorted(name for name in names if claim.ref_is_for_item(branch, name))
+
+
 def items_of(resolved: reader.Config, root: str, branch: str, given: list[str],
              no_item: bool) -> list[str]:
-    named = holder.item_of(branch)
+    named, kept = holder.item_of(branch), _kept_on(resolved, root, branch)
     if no_item:
         if given:
             raise ProofError("`--no-item` and `--item` contradict each other: a change has an issue "
                              "behind it or has none")
-        if named and test_plan.kept(resolved, root, named) is not None:
+        if kept:
             raise ProofError(f"`--no-item` states that no issue is behind this change, and "
-                             f"`{branch}` is issue {named}'s, which keeps a test plan")
+                             f"`{branch}` is issue {kept[0]}'s, which keeps a test plan or a "
+                             "criteria ledger")
         return []
-    items = sorted({*given, *([named] if named else [])})
+    if kept and named not in kept:
+        given = [one for one in given if one != named]
+    elif not kept and named and not any(claim.ref_is_for_item(branch, one) for one in given):
+        kept = [named]
+    items = sorted({*given, *kept})
     if not items:
         raise ProofError(f"`{branch}` names no issue: name the one behind this change with "
                          "`--item`, or state that there is none with `--no-item`")
@@ -132,6 +151,9 @@ def _unpassed(subject: _Subject, result: str, carrier: str) -> str:
     if result == local_tests.COUNT_UNREAD:
         return ("its command has to print how many tests ran, as `executed N` on a line of its own "
                 f"(§ 16), and then {_run_here(subject, carrier)}")
+    if result == local_tests.NOT_ESTABLISHED:
+        return ("settle what it names, or state under `test_tiers` a suite that can run here "
+                f"(§ 31), and then {_run_here(subject, carrier)}")
     if result in (local_tests.FAILING, local_tests.EXECUTED_NOTHING):
         return f"mend it, commit, and then {_run_here(subject, carrier)}"
     return _run_here(subject, carrier)
@@ -139,6 +161,13 @@ def _unpassed(subject: _Subject, result: str, carrier: str) -> str:
 
 def _count(value: reader.Value) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _beside_a_count(rows: list[Row]) -> list[Row]:
+    if not any(row.holds and row.executed for row in rows):
+        return rows
+    return [replace(row, result=NO_COUNT, holds=True)
+            if row.result == local_tests.COUNT_UNREAD else row for row in rows]
 
 
 def _check_row(subject: _Subject, check: reader.Block) -> Row:
@@ -166,7 +195,12 @@ def _check_row(subject: _Subject, check: reader.Block) -> Row:
 def _pushed_rows(subject: _Subject, suite: reader.Block, name: str) -> list[Row]:
     mine = [check for check in subject.started()
             if suite.get("workflow") in reader.as_texts(check.get("workflows"))]
-    return [_check_row(subject, check) for check in mine] or [
+    if not mine:
+        for check in subject.started():
+            if suite.get("workflow") in reader.as_texts(check.get("not_reached")):
+                return [Row(name, f"{local_checks.NOT_STARTED}: `{check.get('command')}` runs for "
+                                  "another workflow", owed=False)]
+    return _beside_a_count([_check_row(subject, check) for check in mine]) or [
         Row(name, "has no result at this commit", produce=_run_here(subject, "local_checks.py"))]
 
 
@@ -196,7 +230,8 @@ def _suite_rows(subject: _Subject, suite: reader.Block, record: reader.Block, na
             ties.HERE_RUN if one.get("ran") is True else "",
             holds=result in (local_tests.PASSING, local_tests.AFFECTS_NO_TEST),
             produce=_unpassed(subject, result, "local_tests.py")))
-    return rows or [Row(name, "has no result at this commit", produce=produce)]
+    return _beside_a_count(rows) or [
+        Row(name, "has no result at this commit", produce=produce)]
 
 
 def _units(subject: _Subject) -> tuple[list[Row], list[str]]:
@@ -231,18 +266,16 @@ def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str]:
     this = scenarios.Pass(subject.resolved, subject.tree, item, None, _no_host,
                           bound=subject.binding())
     answer = scenarios.read(this)
-    produce = _run_here(subject, "scenarios.py", f" --item {item}")
+    ours = holder.item_of(subject.branch)
+    carried = f" --carried-by {ours}" if ours and not claim.ref_is_for_item(
+        subject.branch, item) else ""
+    produce = _run_here(subject, "scenarios.py", f" --item {item}{carried}")
     if answer["exit"] == scenarios.NOTHING:
         return [], reader.as_text(answer.get("why"))
     missing = reader.as_texts(answer.get("missing"))
-    if missing:
-        rows = [Row(one, "missing from the commit", produce=f"write it, commit, and then {produce}")
-                for one in missing]
-        rows += [Row(one, "has no result at this commit", produce=produce)
-                 for one in reader.as_texts(answer.get("owed")) if one not in missing]
-        return rows, ""
+    rows = [Row(one, "missing from the commit", produce=f"write it, commit, and then {produce}")
+            for one in missing]
     runs = reader.as_blocks(this.record().get("runs"))
-    rows = []
     for one in reader.as_blocks(answer.get("results")):
         name, passed = reader.as_text(one.get("scenario")), one.get("state") == ties.PASSING
         last = scenarios._latest(runs, name)  # noqa: SLF001
@@ -273,7 +306,7 @@ def _planned_check(subject: _Subject, command: str, units: list[Row]) -> tuple[R
                     and check.get("state") != local_checks.NOT_HERE:
                 row = _check_row(subject, check)
                 if row.result == local_tests.COUNT_UNREAD:
-                    row = replace(row, result="passing, and prints no count")
+                    row = replace(row, result=NO_COUNT)
                 return (row,)
     return (Row(command, ON_THE_HOST),)
 
@@ -289,7 +322,7 @@ def _planned(subject: _Subject, item: str, units: list[Row], ran: dict[str, Row]
     for entry in reader.as_blocks(plan.get("criteria")):
         named = f"{reader.as_text(entry.get('id'))}: {reader.as_text(entry.get('text'))}"
         for one in reader.as_blocks(entry.get("scenarios")):
-            path = reader.as_text(one.get("path"))
+            path = os.path.normpath(reader.as_text(one.get("path")))
             lines.append(Line(named, f"scenario: {reader.as_text(one.get('does'))}; expects "
                               f"{reader.as_text(one.get('expects'))}",
                               (ran.get(path, Row(path, "has no result at this commit")),)))
@@ -309,6 +342,10 @@ def _planned(subject: _Subject, item: str, units: list[Row], ran: dict[str, Row]
     return Planned(item, tuple(lines), no_suite=reader.as_text(plan.get("no_suite")))
 
 
+def _weight(row: Row) -> int:
+    return (1 if row.holds else 2) if row.commit and row.result != OTHER_COMMIT else 0
+
+
 def _refusal(kind: str, row: Row) -> str:
     at = f" {row.commit[:12]}" if row.result == OTHER_COMMIT else ""
     return f"{kind} `{row.test}`: {row.result}{at}. To answer it: {row.produce}."
@@ -325,7 +362,7 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
         return Proof(commit, refusals=(
             f"the tree of `{branch}`, {tree}, is at {stands[:12]} and the change is at "
             f"{commit[:12]}: push the branch or bring the tree to that commit, and take the results "
-            "there.",))
+            "there.",), tree=tree)
     try:
         subject = _Subject(resolved.standing_in(tree), ledger.top(tree), branch, commit)
         units, owes_no = _units(subject)
@@ -336,20 +373,24 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
             if why and why not in nothing:
                 nothing.append(why)
             for row in rows:
-                if row.test not in ran or not ran[row.test].holds:
+                if row.test not in ran or _weight(row) > _weight(ran[row.test]):
                     ran[row.test] = row
         plans = [_planned(subject, item, units, ran) for item in items] or [
             Planned("", why_no_plan=NO_ISSUE)]
+        if not items:
+            nothing.append("no issue is behind this change, so none is planned"
+                           if subject.resolved.end_to_end()["carried"] is True
+                           else "the project states no end-to-end suite")
     except UNREADABLE as error:
         return Proof(commit, refusals=(f"what this change's tests showed could not be read: "
-                                       f"{error}",))
+                                       f"{error}",), tree=tree)
     refusals = [_refusal(f"the {row.label} tests", row) for row in units
                 if row.owed and not row.holds]
     refusals += [_refusal("the end-to-end scenario", row) for row in ran.values() if not row.holds]
     if not ran:
         owes_no += [f"No end-to-end scenario is owed: {why}." for why in nothing]
     return Proof(commit, tuple(units), tuple(ran.values()), tuple(plans), tuple(owes_no),
-                 tuple(refusals))
+                 tuple(refusals), tree)
 
 
 def refused(proof: Proof) -> str:
@@ -393,10 +434,14 @@ def _table(first: list[str], rows: list[list[str]]) -> list[str]:
             *[f"| {' | '.join(row)} |" for row in rows], ""]
 
 
+def _placed(text: str, tree: str) -> str:
+    return text.replace(tree, "<the tree of the branch>") if tree else text
+
+
 def rendered(proof: Proof) -> list[str]:
     out: list[str] = []
     if proof.refusals:
-        out += [*[f"- {' '.join(one.split())}" for one in proof.refusals], ""]
+        out += [*[f"- {' '.join(_placed(one, proof.tree).split())}" for one in proof.refusals], ""]
     for plan in proof.plans:
         if plan.why_no_plan:
             out += [plan.why_no_plan, ""]

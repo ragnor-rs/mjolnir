@@ -168,7 +168,7 @@ the result and the count those records keep, and one they contradict is stale. T
 criteria is the ledger's, so the section is no second statement of them.
 
 ⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
-covers the cases below, the last two with or without a ledger, and § 55 adds two where the item
+covers the cases below, the last three with or without a ledger, and § 55 adds two where the item
 ties its criteria to tests (a tie that does not hold, and a named test's latest run taken at
 another state):
 
@@ -189,8 +189,9 @@ the blank lines around it folded, and nothing else. A hand edit, text added unde
 a section left over from an earlier head all differ from the render, and each withdraws the ask
 until the section is rendered again. Rendering replaces the whole section, subheadings included.
 Rendering again does not cure a stale bundle: the render shows the readings as stale, and they are
-taken again at the head. An open, failing or uncovered criterion withdraws nothing. It is shown in
-the section, and the person reads it there.
+taken again at the head. An open, failing or uncovered criterion withdraws nothing by itself. It is
+shown in the section, and the person reads it there; a test result it rests on that the change owes
+is held by the case above.
 
 ⛔ **Nor is it put while a check the merge waits on is unanswered at the change's head.** A done
 check a person answers standing before `merged`, and a configured try-it target's run, hold the ask

@@ -21,7 +21,9 @@ offer is put again.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -678,6 +680,24 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         ):
             check(f"{label}: no offer is composed, saying why",
                   attempt[0] is None and fragment in attempt[1], f"{attempt}")
+
+        none_behind = qa.into("# A change\n", qa.section(
+            *qa.proven_at(reader.load(project), [], repo, True)))
+        put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind, _FACTS,
+                               host=enforce._a_host(head=head), no_item=True)  # noqa: SLF001
+        check("a change with no item behind it is offered over the section that says so",
+              read_offer(put) is not None, str(put))
+        body_file, facts_file = Path(where) / "body.md", Path(where) / "facts.md"
+        body_file.write_text(none_behind, encoding="utf-8")
+        facts_file.write_text(_FACTS, encoding="utf-8")
+        with (mock.patch.object(sys.modules[__name__], "compose", return_value=({}, "")) as asked,
+              contextlib.redirect_stdout(io.StringIO())):
+            main(["--skills-root", project, "compose", "--change", _CHANGE, "--head", head,
+                  "--no-item", "--root", repo, "--body", str(body_file), "--facts",
+                  str(facts_file)])
+        check("and `compose --no-item` hands that over, with no item named",
+              asked.call_args.args[3] == [] and asked.call_args.kwargs == {"no_item": True},
+              str(asked.call_args))
 
         ran: dict[str, object] = {"head": head}
         named: dict[str, object] = {"configured": True}

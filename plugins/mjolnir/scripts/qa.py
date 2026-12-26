@@ -1207,6 +1207,8 @@ def reconciled(answer: reader.Block, proven: proof.Proof) -> reader.Block:
     for entry in reader.as_blocks(answer.get("criteria")):
         evidence = reader.as_block(entry.get("evidence"))
         rows = _shown_by(reader.as_text(evidence.get("command")), proven)
+        if rows and entry.get("reading") == STALE:
+            entry = {**entry, "evidence": {**evidence, "executed": None}}
         if not rows or entry.get("reading") not in READING_STATES:
             criteria.append(entry)
             continue
@@ -1318,12 +1320,11 @@ def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head
     but the head about to merge with nothing beyond it (`clean`). Withdrawn too
     where the body's section is not what the ledger and the bundle render now,
     since a section written by hand, or rendered at an earlier state, shows the
-    person something other than the evidence. Withdrawn too over every test result
-    the change owes that has not passed at its head (§ 7), with a ledger or without. Where the item ties its criteria
+    person something other than the evidence. Where the item ties its criteria
     to tests (§ 55), withdrawn too over a tie that does not hold and over a
     named test whose latest run is stale. An open, failing or uncovered
-    criterion withdraws nothing: it is shown in the section, and the person
-    reads it there. `held` is every reason the change's done checks hold the ask,
+    criterion withdraws nothing by itself: it is shown in the section, and the
+    person reads it there. `held` is every reason the change's done checks hold the ask,
     read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):

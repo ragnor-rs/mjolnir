@@ -49,6 +49,7 @@ import check_e2e_register as register  # noqa: E402
 import claim  # noqa: E402
 import config as reader  # noqa: E402
 import executed  # noqa: E402
+import holder  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
@@ -102,6 +103,7 @@ class Asked:
     refused: str | None = None
     go: str | None = None
     timeout: float = SECONDS
+    carried_by: str | None = None
 
 
 @dataclass
@@ -150,7 +152,9 @@ def _covered(this: Pass) -> tuple[list[str], list[str], str | None]:
                         "planned scenarios are owed")
     try:
         start = None if this.base is None else register.merge_base(this.root, this.base)
-        reach = register.reaches(register.read_subject(this.root, facet, start))
+        reach = register.reaches(register.read_subject(
+            this.root, facet, start,
+            None if this.bound is None else reader.as_text(this.bound.get("head"))))
     except register.Unreadable as error:
         raise Unread(f"which scenarios this change reaches could not be read: {error}") from error
     if reach is None:
@@ -261,9 +265,11 @@ def _keep(this: Pass, **more: reader.Block) -> None:
 
 def _hold_the_tree(this: Pass) -> None:
     branch = _branch(this.root)
-    if not claim.ref_is_for_item(branch, this.item):
-        raise Halt(STOP, f"{this.root} is on `{branch}`, which is not item {this.item}'s branch, so "
-                   "a copy started from it is another item's")
+    ours = this.asked.carried_by or this.item
+    if holder.item_of(branch) and not claim.ref_is_for_item(branch, ours):
+        raise Halt(STOP, f"{this.root} is on `{branch}`, which is not item {ours}'s branch, so "
+                   "a copy started from it is another item's. Where that branch carries item "
+                   f"{this.item} too, name the item it is cut for with `--carried-by`")
     dirt = _git(this.root, "status", "--porcelain", "--untracked-files=normal")
     if dirt:
         raise Halt(STOP, "the tree carries changes its commit does not, so a run here is of no "
@@ -716,9 +722,11 @@ def run(this: Pass) -> reader.Block:
 
 def read(this: Pass) -> reader.Block:
     answer = owed(this)
-    if answer["exit"] != PASSED:
+    if answer["exit"] == NOTHING:
         return answer
-    scenarios = [*this.asked.scenarios] or reader.as_texts(answer["owed"])
+    missing = reader.as_texts(answer["missing"])
+    scenarios = [*this.asked.scenarios] or [
+        one for one in reader.as_texts(answer["owed"]) if one not in missing]
     standing = _standing(this, scenarios)
     shown: list[reader.Value] = [
         {"scenario": one, "state": standing[one].get("state") if one in standing else None,
@@ -727,7 +735,7 @@ def read(this: Pass) -> reader.Block:
          "executed": standing.get(one, {}).get("executed"),
          "where": standing.get(one, {}).get("where")} for one in scenarios]
     held = all(reader.as_block(one).get("state") == ties.PASSING for one in shown)
-    return {**answer, "results": shown, "exit": PASSED if held else FAILED}
+    return {**answer, "results": shown, "exit": PASSED if held and not missing else FAILED}
 
 
 def _arg(args: argparse.Namespace, name: str) -> str | None:
@@ -755,6 +763,9 @@ def _parser() -> argparse.ArgumentParser:
                                  "to read")
         if name == "run":
             command.add_argument("--timeout", type=float, default=SECONDS)
+            command.add_argument("--carried-by", default=None, metavar="ITEM",
+                                 help="the item the branch is cut for, where its change carries "
+                                 "this one too")
             command.add_argument("--spends", default=None, metavar="SUITE",
                                  help="the suite whose cost the person agreed to")
             command.add_argument("--refused", default=None, metavar="SUITE",
@@ -770,7 +781,7 @@ def _asked(args: argparse.Namespace) -> Asked:
     named: list[object] = listed if isinstance(listed, list) else []
     return Asked(_arg(args, "spends"), tuple(one for one in named if isinstance(one, str)),
                  _arg(args, "refused"), _arg(args, "go"),
-                 timeout if isinstance(timeout, float) else SECONDS)
+                 timeout if isinstance(timeout, float) else SECONDS, _arg(args, "carried_by"))
 
 
 def main(argv: list[str], host: performance.HostRead | None = None,

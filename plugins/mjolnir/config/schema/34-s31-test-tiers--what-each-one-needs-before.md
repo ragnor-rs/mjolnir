@@ -356,9 +356,9 @@ tier.
 
 ### The end-to-end scenarios a change runs before it is opened
 
-⛔ **An item's end-to-end scenarios are run at its commit, and pass, before its change is opened.**
-A scenario first run in review finds a broken feature on a change that is already open. The
-finishing role runs them after the checks before a push and opens nothing until they pass. The
+⛔ **An item's end-to-end scenarios are run at its commit before its change is opened**, and what a
+result does to the opening is [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s. A scenario first run in review finds a broken feature on
+a change that is already open. The finishing role runs them after the checks before a push. The
 reviewing role reads the results at the change's head and runs again only what a fix put out of
 date.
 
@@ -458,7 +458,8 @@ suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
 | 5 | the person is asked, the question printed |
 | 6 | a stop, for the printed reason |
 
-⛔ A change is opened on 0 and 3 alone.
+A change that carries two items runs each one's scenarios on the one branch: `run --item <the
+second> --carried-by <the item the branch is cut for>`.
 
 ### Where a tier's verdict comes from, and the tier that has none
 

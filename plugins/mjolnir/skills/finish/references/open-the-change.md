@@ -58,7 +58,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-roo
   over the new commit.
 - **It exits 2** ⇒ a stop, reported as it printed it.
 - **It exits 3** ⇒ nothing failed, and a suite was not answered. One reading `run before the push` is
-  answered by the next command: go on. ⛔ Any other opens nothing, by
+  answered by the next command: go on. So is a project no covered suite is stated for, which the
+  output says: it owes no such test. ⛔ Any other suite left unanswered opens nothing, by
   [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened):
   a stop naming the suite, why, and what the project has to configure. Never written as passed.
 
@@ -91,6 +92,8 @@ printed no count does.
 
 ## The item's end-to-end scenarios, before the change is opened
 
+A change with no item behind it has none planned, and this step is skipped for it.
+
 ⛔ **The item's end-to-end scenarios are run at the same commit, and no change is opened until they
 pass**, by
 [`§ 31 → The end-to-end scenarios a change runs before it is opened`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened). It
@@ -99,6 +102,9 @@ starts in the background, and this role goes on when it ends:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root> run --item <the item> --root <work-root>
 ```
+
+Where the change carries a second item, the command is run for that one too, with `--carried-by <the
+item the branch is cut for>`.
 
 | Exit | What this role does |
 |---|---|
