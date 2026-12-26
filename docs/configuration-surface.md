@@ -5613,7 +5613,7 @@ closed the few tests a change touches with them, so a change was opened with non
 - **A base that cannot be read runs nothing for an affected command**, rather than the whole suite:
   widening would run what the setting is off for.
 - **Measured** on the carrier's, the guard's and the reader's own suites, over repositories they
-  build. No project states either key yet.
+  build. This repository states an affected command, and no project states the other key yet.
 
 ## The practices a design is read against, which no leg collected
 

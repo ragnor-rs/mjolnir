@@ -116,7 +116,7 @@ renumbered every reference below, and the run stayed green.
 | 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 | 16 | `every design question cites the rejection rule` | Every text that puts a design question cites the rule giving it an option rejecting every proposal | implement and its approach reference, the filing role's split, fit ask and open questions | forbidding |
 | 17 | `every question that can end the work cites the rule` | Every text that puts a question one of whose answers ends the work cites the rule putting it alone and first, and names its mark | the starting, restoring, implementing, filing, gating, deploying, releasing, adoption and setup roles, at each such ask | forbidding |
-| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, and nothing else is | this repository's own configuration | computed |
+| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, nothing else is, and an entry no push starts is named beside the list with its reason | this repository's own configuration | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
@@ -2832,8 +2832,19 @@ it, and keeps one built environment per set of them. It asserts, over planted re
 two builders install once, that a half-built environment is built again, and that a changed pin
 gives another one.
 
+`tools/affected_tests.py --self-test` runs in the `Affected tests` workflow. It is this
+repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`
+mirrors, so it carries no list of them, and which script imports which is read from the source,
+imports inside a function included. It asserts, over planted trees, which self-tests a change
+reaches, that a planted defect turns the run red, and that another Python version stops the run
+with nothing reported as failed.
+
 ### What these checks deliberately do not hold
 
+- **That the affected run finds every break a change makes.** It stops at the first importer with a
+  self-test of its own, because followed further nearly every script reaches every other. It reads
+  imports, so a script that starts another one, or reads its text, is not found, and a document
+  counts as reaching nothing. The pass before the push runs every self-test and finds these.
 - **That a check passing here passes on the host.** Another operating system, a base that moved, or
   a tool of another version than the workflow installs, wherever a project's `local_environment`
   does not prepare it, each end in a red the pass could not show.
@@ -3247,7 +3258,7 @@ guard admits by it, the carrier runs it and the adoption check reports it. The g
 sides of the exception, is held by `enforce.py --self-test`, with every combination of
 `host.run_checks_locally`, `full_suite_locally` and an affected command: nothing asks for a run the
 guard refuses. How a command is launched, and what it is not told of the session, is
-`local_checks.py`'s for both carriers.
+`local_checks.py`'s for both carriers, and so is what `host.local_environment` prepares for it.
 
 ### What this check deliberately does not hold
 
@@ -3292,7 +3303,9 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 - **That the list names every suite the project has.** A suite § 31 states is refused where it is
   left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
   from a gate there; setup names what it left out. This repository's own list is held, by
-  `tools/check_single_source.py`: it is every check a push starts.
+  `tools/check_single_source.py`: it is every check a push starts, and a check no push starts is
+  named beside it, in a comment of the form `# left out: "<workflow>": <reason>`. A reason is held
+  to being there and not to being true.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats
   it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.
