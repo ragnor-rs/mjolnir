@@ -79,6 +79,16 @@ never quoted to raise that question. Every question this role puts then quotes t
 text, in quotation marks, and section 5 passes them. Where there are none, this role is not entered
 and the work is done under that item.
 
+⛔ **A bug of Mjolnir's asked for in a session opened on another project is not filed.** Keep the
+person's words as a lead and end there: nothing is written to Mjolnir's tracker, and the reply says
+the lead stays on this machine until a session opened on Mjolnir's repository reproduces it
+([§ 14](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
+`--text` is a passage of theirs exactly as typed, `--name` the shipped script where they named one:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/leads.py" note --text '<their words>' [--name <script>]
+```
+
 A project's own noun with no article, *file mjolnir bug*, is such words too, by the same section,
 and so are `file` closing their prompt and a typed yes to a reply that left one question open,
 whether to file named work. ⛔ **The last two file only the work described beside them, or named in

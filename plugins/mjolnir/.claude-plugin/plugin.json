@@ -5,6 +5,7 @@
   "author": {
     "name": "Renat Sarymsakov"
   },
+  "repository": "https://github.com/ragnor-rs/mjolnir",
   "license": "MIT",
   "keywords": [
     "process",

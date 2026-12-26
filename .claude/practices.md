@@ -1038,3 +1038,20 @@ Applies to: tests tied to a corrected acceptance criterion
 only the corrected criterion's lines and scenarios are put to the person again; the others stand
 
 Looked up at: https://reqlens.com/academy/requirements-change-impact-analysis
+
+## Many edits of GitHub texts are made one at a time, at least one second apart
+
+Applies to: bulk edits through the GitHub API
+
+public_texts.py apply writes one text, waits a second, and goes on from where it stopped
+
+Looked up at:
+https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
+
+## Content-creating requests to GitHub stay under 80 a minute and 500 an hour
+
+Applies to: bulk writes through the GitHub API
+
+public_texts.py apply counts its writes of the last minute and hour before each one
+
+Looked up at: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api

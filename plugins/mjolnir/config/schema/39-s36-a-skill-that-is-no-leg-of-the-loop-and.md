@@ -11,9 +11,8 @@ configuration stating one is refused with the key named.
 
 What decides it is the scope and not the duplication. The de-duplication test is how a candidate is
 *found* — more than one copy, already diverging, nothing in the procedure that belongs to any one
-project — and passing it admits nothing. Of the two measured candidates one failed that test and one
-passed it cleanly, and the answer for both is the same
-([the measurement](../../../../docs/configuration-surface.md#two-skills-outside-the-loop-counted-rather-than-taken-on-the-claim)).
+project — and passing it admits nothing. A candidate that fails that test and one that passes it
+cleanly get the same answer ([the reasons](../../../../docs/configuration-surface.md#skills-outside-the-loop-and-why-none-is-carried)).
 
 The list that decides is [§ The loop](03-the-loop.md#the-loop)'s, and it is closed. A role is on it because the
 route needs a leg there, which is a statable reason and the same one every time; a utility admitted
@@ -41,8 +40,8 @@ and § 38's, under the condition the next paragraph states.
 ⛔ **Data-shaped values are that shape only where a role or a check *reads* them.** The five sections
 above each meet that condition. A candidate whose values nothing reads is a template with a
 configuration wrapper, which is what § 38 refuses for prose by declaring no document's content, no
-heading, no wording and no style. The measured candidate is a role that writes a specification from
-raw sources: its per-project values are a document set, a section list per document, a directory
+heading, no wording and no style. Such a candidate is a role that writes a specification from raw
+sources: its per-project values are a document set, a section list per document, a directory
 convention and a validation pass per document, every one of them arriving as data. Legs of the
 route do read a specification: § 39's corpus is read by
 [the roles that section names](42-s39-the-specification-corpus-and-which-copy.md#the-roles-that-read-it-while-the-work-is-done-and-what-narrows-their-read),
@@ -55,7 +54,7 @@ pass, and § 39 reports a project keeping no corpus as a stated absence and proc
 once those values are configuration is a role that asks the configured questions and writes the
 configured headings, which is the pointer
 [the subsection below](#why-a-utility-has-no-home-on-this-surface-from-either-direction) forecloses
-([the measurement](../../../../docs/configuration-surface.md#the-role-that-writes-a-specification-two-implementations-and-the-half-already-carried)).
+([the reasons](../../../../docs/configuration-surface.md#the-role-that-writes-a-specification-and-the-half-already-carried)).
 A project that writes its specification by a procedure of its own routes to it, as
 [the last subsection](#a-project-that-writes-its-own-specification-routes-to-a-carrier-of-its-own)
 states.

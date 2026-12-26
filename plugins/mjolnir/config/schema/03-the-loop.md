@@ -42,8 +42,8 @@ hours-breakdown role's lines and never the history behind them
 other's half. **Each is reconciled on its own**, no copy of one being merged with a copy of
 another.
 
-A project maps a subset — an absent role is a legitimate configuration, not a partial install;
-one adopting project runs a single role. Each role's carrier (skill, command or hook) is §7's
+A project maps a subset — an absent role is a legitimate configuration, not a partial install,
+down to a single role. Each role's carrier (skill, command or hook) is §7's
 axis.
 
 Gating is a role of its own, not a step of filing or of starting: it owns the date (§4.5) and the
@@ -457,8 +457,8 @@ the question's own text.** The same holds for every `done:` check a person answe
 ([§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)) that the
 finishing role puts to them, before the merge or after it. A question may reach the person as a
 dialog with nothing of the reply around it, so an address given earlier in the reply is not in the
-ask. Measured on an adopter: an ask naming its change only as `owner/repo#number` and a head commit
-was refused by the person for that alone, since nothing in front of them opened the change.
+ask. An ask naming its change only as `owner/repo#number` and a head commit leaves the person
+nothing in front of them that opens the change.
 
 ⛔ **The address is the host's statement, read through the port and never composed.** It is the
 `url` [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)'s `merge_state` hands back for the
@@ -477,8 +477,8 @@ sections above and below already make the person's — a spend
 family above the session's ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)), a command a guard holds —
 and this adds none. The question states what the act spends and what it unblocks, beside
 [*Nothing is deferred*](#nothing-is-deferred)'s form, since a go asked without either is a go
-given blind. Measured on an adopter: a role that needed a spend-guarded run asked, was told yes,
-ended its turn on a wait and named the command for the person to run themselves.
+given blind. A role that asks for a run, is told yes, then ends its turn on a wait and names the
+command for the person to run themselves has not used the go it was given.
 
 ⛔ **Where this subsection has a role ask or wait, the pass does not end by naming a command for
 the person to run instead.** It ends that way in two cases, and the reply says which it is:
@@ -592,9 +592,8 @@ merge over it.
 looks like where it shows: a pinned dependency that cannot reach a local service reads exactly like
 the environment failure § 2 keeps outside the diff, and its fix is one line in a build file. An
 override set on each command — a variable, a flag, a path — is a way around the failure and never
-its remedy, so a role that carries on under one has parked the fix. Measured on #709, where a
-container-test library's pin was routed around on every command and the reply then offered the bump
-to the reader.
+its remedy, so a role that carries on under one has parked the fix, and so has a reply that offers
+the reader the fix it routed around (#709).
 
 **So found work is read back with the condition.** The hand-over is not reached while any of it is
 unfixed, and the role's reply names what was found beside the condition and fixed — the finishing
@@ -626,8 +625,8 @@ review.
 ### What holds found work to its item
 
 **Three mechanisms hold *There is no exception for separate work*, one at each route the work was
-measured leaving by** — a create made mid-item, a question offering to file, and a hand-back over a
-landed item, in 289 tracker creates across nine projects. Each reads the item the session holds or
+found leaving by** — a create made mid-item, a question offering to file, and a hand-back over a
+landed item. Each reads the item the session holds or
 has landed off the claims it took
 ([§ 10](13-s10-branch-model.md#the-session-holding-a-claim)), so the item is still known once its
 tree and its claim are gone.
@@ -666,6 +665,11 @@ that closed with nobody answering, and an answer nothing marks admit nothing: th
 again, and after the third the same words are refused, `file it` typed as a prompt being what files
 there. The question hook admits this question in its exact form alone, over words the person typed;
 one changed in any part is read as a role's own menu.
+
+⛔ **One request is not filed where it is typed**: a bug of Mjolnir's, asked for in a session opened
+on another project. Its words are kept as a lead, `leads.py note`, and the port and the shell's hook
+refuse that session every text for Mjolnir's tracker
+([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
 
 **Three short wordings are requests too.** A filing verb with a project's own noun and no article,
 *file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and
@@ -725,9 +729,8 @@ and not again until the merge ask.** Before that edit the questions are the desi
 approach where a project asks for one
 ([§ 43](46-s43-the-persons-go-on-the-approach-before.md#43-the-persons-go-on-the-approach-before-the-first-edit)),
 and the contract stage's questions about the item's own wording, which run before any writer does.
-Measured on an adopter: a reviewing pass, fixing a critic's finding with two readings, stopped
-mid-fix to ask whether a self-service data delete keeps a patient's confirmed bookings, and the
-person answered that the question did not belong there.
+A pass that stops in the middle of a fix to ask what the product should do has put the question
+where the person can no longer weigh it with the design.
 
 ⛔ **From the first edit to the merge ask, no leg puts a design question to the person** through
 the harness's question tool or in a reply — the implementing leg, a return, and a reviewing pass
@@ -959,8 +962,8 @@ figure is wanted it is read from its source at that moment: a part's size is
 [`surface.py`](14-s11-session-context.md#a-citation-of-this-surface-is-read-through-its-reader)'s
 answer, never a line of the index.
 
-Three figures are not this. A **recorded measurement** — dated, or about another project — states
-what was true when it was taken. A **configured limit**, such as § 38's size ceilings, does not
+Three figures are not this. A **recorded measurement**, dated, states what was
+true when it was taken. A **configured limit**, such as § 38's size ceilings, does not
 follow a file's edits. A **figure a carrier prints** is read the moment it is wanted.
 
 The surface's index is the measured case: each entry carried its part's size, so every change to
@@ -1118,7 +1121,7 @@ the defect is.
 [§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 **a coverage figure**, **the naming a case file carries**, **the layout cases sit in**, and **the
 suffix that marks a tier**. Each is a real decision and none of them generalises
-([the measurement](../../../../docs/configuration-surface.md#the-unit-tier-six-files-of-rulings-and-no-role-reading-any-of-them)).
+([the measurement](../../../../docs/configuration-surface.md#the-unit-tier-and-why-its-rules-are-on-the-surface)).
 The suffix is also a tier boundary, so a project leaving it unwritten has a tier nothing downstream
 can see and its own build cannot run unaided.
 

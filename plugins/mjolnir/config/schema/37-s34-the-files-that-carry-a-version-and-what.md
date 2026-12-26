@@ -41,16 +41,14 @@ release:
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes) states what a target is; this section
 states where a version is written. The two are different roles and the preconditions are the test: a
 deploy names a target environment and is refused without an explicit go for a live one, while a
-release names a version and is refused without landed work to carry it. The ruling is recorded
-against the copy this facet was read out of
-([the measurement](../../../../docs/configuration-surface.md#the-release-half-one-copy-that-arrives-as-data)).
+release names a version and is refused without landed work to carry it. The ruling is recorded ([the
+reasons](../../../../docs/configuration-surface.md#the-release-half-which-is-configuration-as-data)).
 
 It states no version scheme, no build file's syntax, no tag format, no package registry and no
 publishing command. The one exception is `development.next`'s increment rules, which a project
 opts into and which apply only to three dotted numbers. Each is
 [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
-against this role: the one copy this facet was extracted from arrives already written as data, so
-what varies here is a project's file list and not its process.
+against this role: what varies here is a project's file list and not its process.
 
 The facet is absent-capable rather than required, which is where it differs from § 33's list. A
 project that ships continuously cuts no version at all, and `carrier: none` with a stated reason is
@@ -92,10 +90,9 @@ matches the version without capturing it leaves the role able to write a version
 which one it replaced.
 
 The expression is the carrier's own engine's, so the spelling of a named capture is
-`(?P<version>…)`. The copy this facet was read out of wrote the same capture in its own stack's
-spelling, which this surface translates rather than accepts — the rule
-[§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project) states for a slug. It is compiled
-at the load, so an expression no engine can parse is refused where it is written.
+`(?P<version>…)`. A stack may spell the same capture another way, which this surface translates
+rather than accepts — the rule [§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project) states for a slug. It is compiled at the load, so an
+expression no engine can parse is refused where it is written.
 
 ⛔ **A pattern matching nothing in the file it names is a stop, and it stops before any file is
 written.** A release with half
@@ -109,8 +106,8 @@ the reader says in as many words that it is reading a value this section states.
 The strict direction is the opposite of § 33's ruling on `not_live`. There, a key read as absent
 would make a live target not live and the failure is silent; here, a file this project does not have
 and did not mark gets the release stopped with the file named, which is loud. The permissive reading
-would let a path typo pass as a file that happens not to exist; one of three files in the copy
-surveyed is absent in that project outright.
+would let a path typo pass as a file that happens not to exist, and a file a project does not carry
+is marked optional.
 
 ### The development version a cut is followed by
 
@@ -197,8 +194,7 @@ is earlier than meeting the contradiction with a version already spent.
 [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s only admitted test for an
 ask. A published package version cannot be reused, so the go is asked for per release, for this
 release, with a previous one clearing nothing — the reasoning
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by) states for the one surveyed target that spends a
-version for ever.
+[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-three-shapes-a-target-is-reached-by) states for a target that spends a version for ever.
 
 The tag is not what the ask is about. A tag can be moved and a published artifact cannot, so a
 project that publishes nothing reaches no ask here — not a claim that a tag is reversible, only that
@@ -210,9 +206,9 @@ Three things this section does not carry:
   [§ 8](11-s8-language-register-audience--per-artifact.md#8-language-register-audience--per-artifact-not-per-project)'s, per artifact, and this facet
   states no default for them.
 - **Closing whatever the release corresponds to** is
-  [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s question. In the copy surveyed a
-  release and an iteration closed together, one to one — one project's coincidence, so this facet
-  carries no vocabulary for the subset a release closes and the role reports what it did not close.
+  [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s question. A release and an iteration closing together, one to one, is a project's
+  coincidence, so this facet carries no vocabulary for the subset a release closes and the role
+  reports what it did not close.
 - **Which work a release carries** is read where a deploy's batch is read, by
   [§ 33 → The batch](36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s rule: the
   tracker's answer and the project's own command, neither alone.

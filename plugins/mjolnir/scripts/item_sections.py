@@ -3,13 +3,12 @@
 
 § 4.4 names the semantic sections the procedure depends on -- the outcome, the
 acceptance condition, the reproduction -- and `work_item.template.declared` is
-where a project requires sections of its own, an implementation plan written
-from a scan of the code being the measured case. ⛔ **This module states no
-rule of its own.** Which sections a template carries, the keys an entry
-carries, and what a body owes a section are `../config/schema.md` § 4.4's,
-read through the shared reader; what this module owns is reading a body
-against them, once, for the filing role that writes a body and for anyone
-reading one back.
+where a project requires sections of its own, such as an implementation plan
+written from a scan of the code. ⛔ **This module states no rule of its own.**
+Which sections a template carries, the keys an entry carries, and what a body
+owes a section are `../config/schema.md` § 4.4's, read through the shared
+reader; what this module owns is reading a body against them, once, for the
+filing role that writes a body and for anyone reading one back.
 
 What it refuses, under `template.carrier: file`, of the semantic sections --
 each template's set read off the file `by_type` names, through the headings
@@ -654,7 +653,7 @@ def _write(path: str, text: str) -> bool:
 
 # The example's two template files, as a project carrying them would write them:
 # the defect template carries a reproduction and the feature template does not,
-# which is § 4.4's measured shape.
+# which is the shape § 4.4 states.
 TEMPLATE_FILES = {
     "bug.md": "### Reproduction\n\n1.\n\n### Outcome\n\n\n### Acceptance check\n\n- \n",
     "feature.md": "### Outcome\n\n\n### Acceptance check\n\n- \n",
@@ -955,7 +954,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               main(["check", "--skills-root", undecodable, "--body-file", body_file]) == 2)
 
         print()
-        print("the adopter shape the defect was measured on, planted")
+        print("templates whose headings are in the project's own language, planted")
         adopter = _a_project(os.path.join(tmp, "adopter"), [
             {"name": "desired", "heading": "Желаемое поведение", "fills": "x",
              "source": "request", "required": False},

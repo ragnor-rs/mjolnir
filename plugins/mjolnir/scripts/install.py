@@ -427,10 +427,10 @@ def permission_lines(checks_out: bool) -> list[str]:
     `contents: read` and nothing more; one reading only the event payload holds
     no scope at all.
 
-    ⚠️ Measured on a private repository: an empty block beside a checkout gave
-    the token no contents scope, every fetch answered *Repository not found*,
-    and the gate failed before its check ran. A public repository masks it,
-    since anonymous fetch succeeds.
+    ⚠️ On a private repository an empty block beside a checkout gives the token
+    no contents scope, every fetch answers *Repository not found*, and the gate
+    fails before its check runs. A public repository masks it, since anonymous
+    fetch succeeds.
     """
     if checks_out:
         return ["# Read access to the repository's contents, which the checkout needs, and",
@@ -2000,9 +2000,8 @@ A_RUNNER: Block = {
 # The same runner retiring an older run per workflow and per pull request (§ 2).
 A_PER_PULL_REQUEST_RUNNER: Block = {**A_RUNNER, "supersedes": {"per": "pull_request"}}
 
-# The five hand-written workflows of the consuming project the per-pull-request
-# group was asked for by: three part workflows, a formatter and a README check,
-# each filtered on paths for its pull requests and startable by hand.
+# Hand-written workflows for the per-pull-request group, each filtered on paths
+# for its pull requests and startable by hand.
 HAND_WRITTEN: tuple[tuple[str, str, str], ...] = (
     ("part-one.yml", "Part one", "part-one/**"),
     ("part-two.yml", "Part two", "part-two/**"),

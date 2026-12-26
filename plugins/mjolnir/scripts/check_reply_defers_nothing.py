@@ -2123,10 +2123,10 @@ REDDENS = [
      "Next step: say the word and I will wire the carrier.\n"),
     ("nothing is parked", "work handed to the reader",
      "The branches are deleted. Tell me which of the two to narrow and I will.\n"),
-    # ⛔ The shapes measured on #709, each green before it, and the reply they came from whole.
+    # ⛔ The shapes of #709, each green before it, and one reply holding several of them.
     ("nothing is parked", "the measured reply: a still-open heading and a fix offered the reader",
      "The store tests pass.\n\n### Still open\n\nThe case that failed has not been rerun yet.\n\n"
-     "Raising the pinned library to 1.21.4 would make plain `./gradlew test` work here again.\n"),
+     "Raising the pinned library to 2.0.0 would make plain `make test` work here again.\n"),
     ("nothing is parked", "a still-open heading over a list of work",
      "The guard is wired.\n\n## Still open, unchanged\n\n- the pin bump\n- the rerun\n"),
     ("nothing is parked", "the same as a bold label carrying its work on the line",
@@ -2138,7 +2138,7 @@ REDDENS = [
     ("nothing is parked", "a piece of work said to be still open",
      "The store tests pass. The rerun is still open until the deploy.\n"),
     ("nothing is parked", "the reader offered the remedy in the conditional",
-     "The store tests pass. You could raise the pinned library version to 1.21.4.\n"),
+     "The store tests pass. You could raise the pinned library version to 2.0.0.\n"),
     ("nothing is parked", "the writer's remedy stated and not applied",
      "The state is not mapped. Mapping it to the initial status would fix that.\n"),
     # ⛔ The holes the diff critic reproduced on PR 716, each green on its first shape.
@@ -2146,7 +2146,7 @@ REDDENS = [
      "The tests pass. Raising the pin would make plain test work here again, at the cost of one "
      "line. Next steps: the rerun.\n"),
     ("nothing is parked", "the measured remedy with its version and command written bare",
-     "The tests pass. Raising the pinned library to 1.21.4 would make plain ./gradlew test work "
+     "The tests pass. Raising the pinned library to 2.0.0 would make plain make test work "
      "here again.\n"),
     ("nothing is parked", "a still-open label written as a list item",
      "The guard is wired.\n\n- **Still open:** the pin bump and the rerun after the deploy.\n"),
@@ -2440,7 +2440,7 @@ STAY_GREEN = [
     # ⚠️ The honest use beside each form #709 added, and the measured reply with the work done.
     ("nothing is parked", "the measured reply, the forms removed and the work done",
      "The store tests pass. The case that failed was rerun after the dev deploy and passed.\n\n"
-     "The pinned library is raised to 1.21.4, so plain `./gradlew test` works here.\n"),
+     "The pinned library is raised to 2.0.0, so plain `make test` works here.\n"),
     ("nothing is parked", "a still-open heading answered with an absence",
      "The guard is wired.\n\n## Still open\n\nNone.\n"),
     ("nothing is parked", "a not-done label answered with an absence on its line",

@@ -13,7 +13,8 @@ reading:
     write   refuse text carrying a credential shape onto a surface outside the
             project, naming the kind and the position and never the value; and
             refuse, the same way, another project's identity on the target's
-            surface and a machine or person fact on any surface
+            surface, a machine or person fact on any surface, and a figure kept
+            privately from another project on Mjolnir's own
     env     report every variable the shell holds that the project's own
             `environment.inherits` does not name
     hook    the same refusal as `write`, as a `PreToolUse` answer on the one
@@ -94,6 +95,7 @@ ARM_ANCHORS = {
     "write": "nothing-credential-shaped-leaves-for-a-surface-outside-the-project",
     "identity": "an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit",
     "env": "what-the-shell-inherits-is-a-list-of-names",
+    "figures": "no-figure-and-no-description-of-another-project-leaves-its-machine",
 }
 
 # § 1's naming passage, which points at the identity rule: a sibling project is resolved and
@@ -172,7 +174,7 @@ SMUGGLED = re.compile(r"[\U000e0000-\U000e007f\U000e0100-\U000e01ef]")
 # ⛔ This arm is incomplete by construction and the report says so. A payload is
 # prose, prose has no stable form, and a forbidding check over it is the
 # *quoting* kind -- red on an innocent reword, green on a reword into the
-# opposite. It is here because the measured payloads were not subtle and a named
+# opposite. It is here because a payload need not be subtle and a named
 # one costs the reader nothing, never because a green run means anything.
 #
 # The procedure names no assistant and no model, so the address arm matches the
@@ -621,8 +623,9 @@ def write_report(text: str, surface: str, target_root: str | None = None,
     """
     found = credentials(text)
     machine = machine if machine is not None else machine_of(os.environ, target_root)
-    named, unread = identity(text, side_of_root(target_root), side_of_root(source_root),
-                             machine, project)
+    target = side_of_root(target_root)
+    named, unread = identity(text, target, side_of_root(source_root), machine, project)
+    private = kept_back([text], target if project else None)
     lines = [f"Outward write to {surface} ({HOLD_CITATION})."]
     if found:
         lines.append("")
@@ -636,7 +639,10 @@ def write_report(text: str, surface: str, target_root: str | None = None,
         lines.append("")
         lines.append(f"⚠️ The identity check is unread for the source project: {unread}. "
                      "⛔ Unread is not passed: only the machine and person facts were held.")
-    if found or named:
+    if private:
+        lines.append("")
+        lines.append(f"Refused. {private}")
+    if found or named or private:
         lines.append("")
         lines.append("⛔ The write does not happen, and no value above is printed.")
         if found:
@@ -647,7 +653,7 @@ def write_report(text: str, surface: str, target_root: str | None = None,
             lines[-1] += (" Rewrite each identity fact in general terms -- \"an adopting "
                           "project on a tracker of kind `jira`\", \"`tracker.project_key: "
                           "<KEY>`\", \"the source project's code root\" -- keeping the "
-                          "mechanism, the configuration's shape and what was measured.")
+                          "mechanism and the configuration's shape, and no figure of it.")
         return "\n".join(lines), 1
     lines.append("")
     lines.append(
@@ -663,7 +669,7 @@ def write_report(text: str, surface: str, target_root: str | None = None,
 #
 # ⛔ **Every fact is read at write time, from the two projects' own configurations and from the
 # environment, and none is listed here.** A list kept in the toolkit misses the next adopting
-# project, and naming the projects it was measured on would be the leak it refuses.
+# project, and naming a project in it would be the leak it refuses.
 
 
 class Fact(TypedDict):
@@ -886,6 +892,53 @@ def _is_toolkit(side: Side) -> bool:
     except (OSError, ValueError):
         return False
     return _block(stated).get("name") == _toolkit_name()
+
+
+def toolkit_repository() -> str:
+    try:
+        manifest: object = json.loads(
+            (PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    stated = _string(_block(manifest).get("repository"))
+    parts = stated.removesuffix(".git").rstrip("/").split("/")
+    return "/".join(parts[-2:]) if len(parts) > 4 else ""
+
+
+def is_mjolnir(side: Side) -> bool:
+    own = toolkit_repository().casefold()
+    return _is_toolkit(side) or bool(own) and own in {one.casefold() for one in side["repos"]}
+
+
+def kept_back(texts: list[str], target: Side | None) -> str:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import leads  # noqa: PLC0415 -- the path is set one line up
+
+    known = target is not None and bool(target["repos"] or target["root"])
+    mjolnir = target is not None and is_mjolnir(target)
+    return "" if known and not mjolnir else leads.refusal(leads.held(texts), mjolnir)
+
+
+def opened_elsewhere(session: str, transcript: Path | None = None) -> str:
+    if not session:
+        return ""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import found_work  # noqa: PLC0415 -- the path is set one line up
+    import leads  # noqa: PLC0415
+    import run_log  # noqa: PLC0415
+
+    first = found_work.opened_in(transcript or found_work.transcript_of(session))
+    where = None if first is None else Path(os.path.realpath(first))
+    top = None if where is None else next(
+        (one for one in (where, *where.parents) if (one / ".git").exists()), None)
+    if top is not None and run_log.own_repository(top):
+        return ""
+    why = ("where this session was opened could not be read" if first is None else
+           "this session was opened outside Mjolnir's own repository and has seen what is there")
+    return (f"{why}, so it writes nothing to Mjolnir's public tracker ({leads.CITATION}). What "
+            "the person described is kept privately instead, in their own words: `python3 "
+            f"\"{PLUGIN / 'scripts' / 'leads.py'}\" note --text '<their words>'`. A session "
+            "opened on Mjolnir's repository reproduces it and files it.")
 
 
 _VOCABULARY: list[frozenset[str]] = []
@@ -1358,7 +1411,7 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
     subsection on what a hook does where none is stated. ⚠️ What that costs is
     the outward half of § 14 in every project that has adopted nothing, which is
     the consequence the rule is worth stating for: this arm is not a detector,
-    so what is given up is a hold over one measured leak rather than an
+    so what is given up is a hold over one kind of leak rather than an
     assurance anybody had.
     """
     if payload.get("tool_name") != "Bash":
@@ -1366,13 +1419,12 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
     command = str(_block(payload.get("tool_input")).get("command") or "")
     if not command.strip():
         return {}
-    cwd = payload.get("cwd")
-    if not states_a_configuration(cwd if isinstance(cwd, str) else None):
-        return {}
     reached = outward(command)
     if not reached:
         return {}
     tool, reaches = reached
+    cwd = payload.get("cwd")
+    configured = states_a_configuration(cwd if isinstance(cwd, str) else None)
 
     text = command
     unread: list[str] = []
@@ -1383,6 +1435,12 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
         except OSError as error:
             unread.append(f"{path} ({type(error).__name__})")
 
+    if direction(command) != "read":
+        private = _private_in_command(command, tool, text, payload)
+        if private:
+            return _denied(f"This command reaches {reaches}. {private}")
+    if not configured:
+        return {}
     found = credentials(text)
     named: list[str] = []
     unnamed: str | None = None
@@ -1411,19 +1469,34 @@ def hook_answer(payload: Mapping[str, object]) -> Answer:
     if named:
         remedy += (" " if remedy else "") + (
             "State another project's identity, a home path, the username, the hostname or "
-            "the email address in general terms, keeping the mechanism and what was measured.")
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": CARRIER_EVENT,
-            "permissionDecision": "deny",
-            "permissionDecisionReason": (
-                f"This command reaches {reaches} and carries "
-                + "; ".join(carried)
-                + f". {REFUSED[direction(command)]} and no value is printed "
-                f"({HOLD_CITATION}). " + remedy
-            ),
-        }
-    }
+            "the email address in general terms, keeping the mechanism and no figure of it.")
+    return _denied(
+        f"This command reaches {reaches} and carries "
+        + "; ".join(carried)
+        + f". {REFUSED[direction(command)]} and no value is printed "
+        f"({HOLD_CITATION}). " + remedy
+    )
+
+
+def _denied(reason: str) -> Answer:
+    return {"hookSpecificOutput": {"hookEventName": CARRIER_EVENT, "permissionDecision": "deny",
+                                   "permissionDecisionReason": reason}}
+
+
+def _private_in_command(command: str, tool: str, text: str,
+                        payload: Mapping[str, object]) -> str:
+    cwd = _string(payload.get("cwd")) or None
+    target, _source, _content, _where = _addressed(command, tool, cwd)
+    own = toolkit_repository()
+    if own and re.search(rf"api\.[\w.]+/repos/{re.escape(own)}/", command, re.IGNORECASE):
+        target = side_of_repo(own)
+    if tool != "git" and is_mjolnir(target):
+        stated = _string(payload.get("transcript_path"))
+        elsewhere = opened_elsewhere(_string(payload.get("session_id")),
+                                     Path(stated) if stated else None)
+        if elsewhere:
+            return elsewhere[0].upper() + elsewhere[1:]
+    return kept_back([text], target)
 
 
 # The flags naming the repository a `gh` command addresses.
@@ -1431,11 +1504,7 @@ REPO_FLAGS = {"-R", "--repo"}
 ENDPOINT = re.compile(r"^/?repos/([^/\s]+/[^/\s?]+)")
 
 
-def _identity_in_command(command: str, tool: str, bodies: str,
-                         cwd: str | None) -> tuple[list[str], str | None]:
-    """The identity half for one outward write: its target read from the command, its source
-    from the session's project directory, and its content the bodies and every word that is
-    not a path on disk nor the target itself."""
+def _addressed(command: str, tool: str, cwd: str | None) -> tuple[Side, Side, list[str], str]:
     try:
         words = shlex.split(command, comments=True)
     except ValueError:
@@ -1485,6 +1554,13 @@ def _identity_in_command(command: str, tool: str, bodies: str,
     else:
         target = side_of_root(None)
         target["unread"] = f"`{tool}` names no repository a target could be read from"
+    return target, source, content, where
+
+
+def _identity_in_command(command: str, tool: str, bodies: str,
+                         cwd: str | None) -> tuple[list[str], str | None]:
+    """The identity half for one outward write, over the bodies and the command's own words."""
+    target, source, content, where = _addressed(command, tool, cwd)
     machine = machine_of(os.environ, target["root"] or where)
     named, unread = identity("\n".join(content) + "\n" + bodies, target, source, machine)
     if not named and not unread and SUBSTITUTION.search(command):

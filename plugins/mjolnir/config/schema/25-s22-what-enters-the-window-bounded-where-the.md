@@ -169,12 +169,11 @@ and it is configured and stated the way [§ 2](05-s2-code-host.md#2-code-host) s
 as a special case inside a hook.
 
 An entry's keys are `unbounded`'s two, matched the same way — the command at a command position,
-the pattern against the arguments joined by single spaces. `args_match` is what makes the measured
-case configurable: a script invoked through an interpreter stands in no command position of its own
-([§ 19 → The command position](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)), so the
-only command an exemption could name is the interpreter, which would exempt every call of it. The
-pattern narrows the interpreter back down to the one script; an entry stating a bare interpreter is
-a project exempting a language.
+the pattern against the arguments joined by single spaces. `args_match` is what makes that case
+configurable: a script invoked through an interpreter stands in no command position of its own
+([§ 19 → The command position](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one)), so the only command an exemption could name is the interpreter,
+which would exempt every call of it. The pattern narrows the interpreter back down to the one
+script; an entry stating a bare interpreter is a project exempting a language.
 
 ⛔ It names commands and never paths. A guard that exempted paths would be deciding which of a
 project's files are allowed to be large.

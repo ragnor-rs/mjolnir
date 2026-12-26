@@ -45,12 +45,10 @@ What it implements, and what it deliberately does not:
     modules next door need one because issues and pull requests share one
     sequence on the code host, while nothing but a card lives in this sequence.
   * **The number is read from the field and parsed from the URL, in that order.**
-    Measured on live cards: the URL is `/c/<shortLink>/<number>-<slug>`, and one
-    real interface over this tracker answers a card with no short-id field at all
-    -- which is what `docs/configuration-surface.md`'s survey recorded. The
-    reference documents `idShort` on the card object, so the field is preferred
-    and the URL is the arm that stays correct for an answer that omits it, a
-    `fields=` narrowed read included.
+    The URL is `/c/<shortLink>/<number>-<slug>`, and an answer may carry no
+    short-id field at all. The reference documents `idShort` on the card object,
+    so the field is preferred and the URL is the arm that stays correct for an
+    answer that omits it, a `fields=` narrowed read included.
   * **Filing resolves the `initial` role, because a card cannot exist with no
     state.** `idList` is required to create one. The two implementations beside
     this one leave the column empty and let the filing role's own advance set it;
@@ -170,9 +168,9 @@ ARCHIVED = "archived"
 # own fields and nothing else: a value anywhere else on this tracker lives in a
 # custom field, which needs a power-up on the board and whose write shape is
 # unmeasured here -- so a facet pointing there is refused naming what it would
-# need rather than written somewhere plausible. ⚠️ The live board the survey was
-# taken from carries **no** custom field at all, which is why the one value
-# § 4.5 names reaches this tracker as the card's own `due`.
+# need rather than written somewhere plausible. ⚠️ A board may carry **no**
+# custom field at all, which is why the one value § 4.5 names reaches this
+# tracker as the card's own `due`.
 TEXT, DATE, FLAG = "text", "date", "flag"
 WRITABLE = {
     "name": TEXT,
@@ -225,10 +223,10 @@ START_OF_DAY = "T00:00:00.000Z"
 # would be checking the host against itself.
 REDIRECTS_THE_CALL = re.compile(r"[/?#%]")
 
-# A card's URL, and the number inside it. ⚠️ Measured on live cards: the slug is
-# percent-encoded wherever the title is not ASCII, so the number is read as the
-# digits that open the last path segment rather than by splitting on a dash --
-# a title that opens with a year would otherwise take the slug's digits.
+# A card's URL, and the number inside it. ⚠️ The slug is percent-encoded
+# wherever the title is not ASCII, so the number is read as the digits that open
+# the last path segment rather than by splitting on a dash -- a title that opens
+# with a year would otherwise take the slug's digits.
 CARD_NUMBER_IN_URL = re.compile(r"/c/[^/]+/(?P<number>\d+)(?:-|$)")
 
 # --- what a policy bars -----------------------------------------------------
@@ -858,8 +856,8 @@ def read_item(number: object) -> Block:
     ⚠️ **Two calls, and the second one is deliberate.** This tracker will nest a
     card's checklists into the card read, and that nested collection carries a
     bound the answer does not say it hit -- so a card past it answers short and
-    reads as a card with fewer check items than it has. The survey recorded a
-    separate read for this tracker; the bound is why it stays one.
+    reads as a card with fewer check items than it has. The bound is why the
+    checklists are a separate read.
 
     ⛔ **No pull-request guard, and that is by construction.** Nothing but a card
     is numbered in this sequence, so there is no shape in which a pull request
@@ -886,14 +884,13 @@ def item_number(item: object) -> int:
 
     ⚠️ Makes **no host call**, so an `int` is returned as given.
 
-    ⛔ **Two readings of a card, in this order, and both are measured.** The
-    reference documents `idShort` on a card, so it is read where it carries one; a
-    real interface over this tracker answers a card with no short-id field at all
-    -- which is the survey's own row -- and a `fields=` narrowed read is the same
-    shape, so the URL is parsed where it does not. ⚠️ The URL's number is the
-    digits that **open** the last path segment: the slug after them is
-    percent-encoded wherever the title is not ASCII, and a split on the dash
-    would take a title's own digits on an answer whose slug begins with a year.
+    ⛔ **Two readings of a card, in this order.** The reference documents
+    `idShort` on a card, so it is read where the card carries one; an answer may
+    carry no short-id field at all, a `fields=` narrowed read among them, so the
+    URL is parsed where it does not. ⚠️ The URL's number is the digits that
+    **open** the last path segment: the slug after them is percent-encoded
+    wherever the title is not ASCII, and a split on the dash would take a
+    title's own digits on an answer whose slug begins with a year.
     """
     # ⛔ An identifier, which the port passes as text as readily as an `int`, and
     # positive because this tracker counts from one. ⚠️ Every shape that is not
@@ -1163,13 +1160,12 @@ def create_item(title: str, body: str, labels: list[str] | None = None) -> Block
     """A new card, from the body the filing role wrote.
 
     ⚠️ **The labels go on at creation, and that is the reference's answer rather
-    than a measured one.** The survey's row for this tracker records a create
-    followed by one attach per label, and the interface that row was taken from
-    does exactly that -- but the card endpoint documents `idLabels` on the
-    create, so one call is what this sends. ⛔ The read-back below is what makes
-    the difference visible either way: a card that came back carrying fewer
-    labels than were asked for is a failure naming them rather than a filing that
-    looks finished.
+    than a measured one.** An interface over this tracker may create the card
+    and then attach each label in a call of its own -- but the card endpoint
+    documents `idLabels` on the create, so one call is what this sends. ⛔ The
+    read-back below is what makes a miss visible: a card that came back carrying
+    fewer labels than were asked for is a failure naming them rather than a
+    filing that looks finished.
     """
     _hold_to_policy("create_item", title=title, body=body)
     in_list = _initial_list()
@@ -1299,13 +1295,12 @@ def write_body(number: int, body: str, before: str) -> Block:
 
 
 def comment(number: int, body: str) -> Block:
-    """A note on the item -- a gate result being the measured case.
+    """A note on the item, such as a gate result.
 
-    ⚠️ **Present, against the survey's own row for this tracker.** That row
-    records no comment action at all, and one copy writes its gate result into
-    the description because of it -- but this tracker holds comments as
-    first-class actions on a card, measured through a live interface that reads
-    them, writes them and names them in a board's own history. So the capability
+    ⚠️ **Present, though an interface over this tracker may offer no comment
+    action.** A gate result written into the description for want of one buries
+    it in the body -- and this tracker holds comments as first-class actions on
+    a card, read, written and named in a board's own history. So the capability
     is declared and `comment`'s stated fallback is not what happens here.
     """
     _hold_to_policy("comment", body=body)
@@ -1643,11 +1638,10 @@ def checklist_write(
 def checklist_item_delete(number: int, item: str, *, checklist: str | None = None) -> Block:
     """A check item removed.
 
-    ⚠️ **The one operation here the reference and the survey disagree about.**
-    The survey's row records this as impossible on this tracker -- reword and tick
-    instead -- and the interface it was taken from has no delete at all, while the
-    checklist endpoint documents one. ⛔ It is implemented because the adapter
-    speaks the endpoint rather than that interface, and the direction of the two
+    ⚠️ **The one operation here an interface over this tracker may lack.** Such
+    an interface leaves a role to reword and tick instead, while the checklist
+    endpoint documents a delete. ⛔ It is implemented because the adapter speaks
+    the endpoint rather than that interface, and the direction of the two
     mistakes decides it: an operation declared absent that exists leaves a role
     rewording for ever with nothing reporting it, while one declared present that
     does not comes back as a failure naming the call.

@@ -171,10 +171,9 @@ PRICED_SOURCES = {"resume", "fork"}
 
 # --- the shape of a call ----------------------------------------------------
 #
-# ⛔ Positions, never the text. The defect this closes was paid for once: an
-# earlier version searched the raw command and refused a text edit whose prose
-# happened to contain a denied script's path, and a guard that blocks honest
-# work is a guard somebody turns off.
+# ⛔ Positions, never the text. A search of the raw command refuses a text edit
+# whose prose happens to contain a denied script's path, and a guard that blocks
+# honest work is a guard somebody turns off.
 
 # A token that ends one command and starts another.
 SEPARATORS = set(";&|()\n")
@@ -205,10 +204,10 @@ DESCRIPTOR_STARTS = set(" \t\r\n;&|()")
 
 # A here-document, whose body is **text and not commands**. ⛔ Its lines are
 # newline-separated like any other, so a parse that did not skip them refused a
-# document that merely quoted the denied command -- the same defect as the one
-# this guard was extracted carrying, one construct over, and measured by review.
-# ⚠️ The delimiter of the dash form arrives with the dash attached, which is why
-# the comparison strips it rather than the token.
+# document that merely quoted the denied command -- the same defect as a search
+# of the raw text, one construct over, and measured by review. ⚠️ The delimiter
+# of the dash form arrives with the dash attached, which is why the comparison
+# strips it rather than the token.
 HEREDOC = "<<"
 
 # A here-document whole, for the one reading that has no lexer under it: what
@@ -1891,10 +1890,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
           repr(guard_answer(_call(f"{base} --the-paid-tier 2>&1"), config=anchored))[:140])
 
     out.append("")
-    out.append("The two refusals the guard this was extracted from paid for, reproduced:")
-    # ⛔ The first incident: the original matched its interpreter arm by glob, so
-    # a *longer* name beginning with the one it denied was refused too — the
-    # repository's own linter, whenever the file it was linting carried the
+    out.append("What an entry's command and arguments have to tell apart:")
+    # ⛔ An interpreter matched by glob refuses a *longer* name beginning with
+    # the denied one too — a linter, whenever the file it is linting carries the
     # denied script's name. A rail that blocks a lint it cannot possibly spend
     # money on is a rail somebody turns off.
     interpreted = _a_config([_a_denial("a-shell", args_match="a-paid-script")])
@@ -1903,9 +1901,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("and a longer name beginning with the interpreter's is not",
           guard_answer(_call("a-shell-linter a-paid-script"), config=interpreted) == {},
           repr(guard_answer(_call("a-shell-linter a-paid-script"), config=interpreted))[:140])
-    # ⚠️ The second: the original denied one subcommand of a command whose other
-    # subcommands are free reads, which is the shape the arguments have to carry
-    # because the command is the same either way.
+    # ⚠️ One subcommand of a command may spend while its others are free reads,
+    # which is the shape the arguments have to carry because the command is the
+    # same either way.
     subcommanded = _a_config(
         [_a_denial("a-stack-command", args_match=r"^a-subcommand (up|start)\b")])
     check("the subcommand that spends is refused",

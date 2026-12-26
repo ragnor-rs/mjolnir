@@ -111,9 +111,9 @@ pass did not count the finding. `confirm` over that same pass, while it is still
 keeps the finding as answered with no further pass, and is the one pass judged past the cap. No
 other pass is cleared by the binding. A critic that names the answer as one a finding contradicts
 is read as for any settled answer, on any pass. ⚠️ The answer comes after the route has read the
-finding it clears, so a merge policy admits no change whose pass keeps one. Measured on an adopter:
-the person ruled that a component's stated design prevailed over a criterion's wording, and nothing
-could record that short of two more passes and a carry.
+finding it clears, so a merge policy admits no change whose pass keeps one. Without it, a person's
+ruling that a component's stated design prevails over a criterion's wording could be recorded only
+by further passes and a carry.
 
 ⛔ **A probe reproduces a finding against the running work or an artifact a reading kept**, never
 against the text of the command a reading ran or of the bundle. A probe that searches the reading's

@@ -2398,8 +2398,8 @@ class Port:
         """Mark one of § 4.8's groupings released, as a writer (§ 33).
 
         ⛔ **The writer read is § 4.8's `closed_by` and never § 4.2's.** They are
-        two writers on two objects, and a project states them apart: one measured
-        release is marked by hand while its items advance programmatically in the
+        two writers on two objects, and a project states them apart: a
+        release may be marked by hand while its items advance programmatically in the
         same pass. A close that read the items' writer would be answering about
         the wrong half, and the independence is the whole reason this is an
         operation of its own rather than part of the advance.
@@ -2409,7 +2409,7 @@ class Port:
         else, which is a refusal naming that writer; the writer is `never`, which
         hands the close to nobody, there being no writer to hand it to; or the
         mark goes through `mark_grouping_released` and its capability decides --
-        and ⛔ **the absence there is the measured one**, a tracker with no tool
+        and ⛔ **the absence there is a real one**, a tracker with no tool
         for this at all, so § 3's fallback has the run name the step and carry on.
 
         ⛔ **A project planning in no grouping raises rather than answering**, and
@@ -3526,7 +3526,7 @@ class _Check(Protocol):
 def _hold_by_type(check: _Check, spec: PortSpec, stated: dict[str, str]) -> None:
     """§ 4.2's workflow per item type, and the move a person writes made on their go.
 
-    The fixture is the measured case: a Task's workflow has its own in-flight and terminal
+    The fixture: a Task's workflow has its own in-flight and terminal
     statuses, both the person's, while every other type keeps the project-wide list whose
     terminal status a merge's automation writes.
     """
@@ -4997,7 +4997,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
                 f"got {str(outcome)!r}",
             )
     # ⛔ The two writers honoured **independently**, which is the whole reason this
-    # is an operation of its own: one measured release is marked by hand while its
+    # is an operation of its own: a release may be marked by hand while its
     # items advance programmatically, in the same pass. ⚠️ A single arm asserting
     # both halves, because the failure is them sharing an answer -- a port reading
     # one writer for both would be green on either half alone.
@@ -5060,7 +5060,7 @@ def _hold_port(check: _Check, surface_text: str, spec: PortSpec) -> None:
         claimed.refused and "may ask as" in claimed.detail,
         f"got {str(claimed)!r}",
     )
-    # ⛔ The capability absence, which is the measured one for this operation: a
+    # ⛔ The capability absence of this operation: a
     # tracker with no tool for it at all. ⚠️ Not refused and not failed -- the
     # stated fallback is what comes back, and § 33 has the run carry on.
     unmarkable = Port(
@@ -6496,6 +6496,21 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
+TEXT_WRITES = ("create_item", "comment", "write_body", "close_item", "create_grouping")
+
+
+def private_refusal(operation: str, arguments: Sequence[object], skills_root: str) -> str:
+    if operation not in TEXT_WRITES:
+        return ""
+    import boundary  # noqa: PLC0415
+
+    target = boundary.side_of_root(skills_root)
+    if not boundary.is_mjolnir(target):
+        return ""
+    return (boundary.opened_elsewhere(holder.identity())
+            or boundary.kept_back(["\n\n".join(str(one) for one in arguments)], target))
+
+
 def body_write_refusal(item: str, skills_root: str) -> str:
     import claim
 
@@ -7210,7 +7225,7 @@ def main(argv: list[str]) -> int:
             f"Refused: `{MARK_RELEASED}` is reached through `--mark-released "
             "[<grouping>]`, which reads § 4.8's `closed_by` for that grouping and "
             "is where its writer guard sits. Naming the operation instead would "
-            "mark a release past the guard -- and on the one project measured, "
+            "mark a release past the guard -- and, where a person writes it, "
             "past a writer that is a person.",
             file=sys.stderr,
         )
@@ -7572,6 +7587,10 @@ def main(argv: list[str]) -> int:
 
         import covers  # noqa: PLC0415
 
+        private = private_refusal(invoked, arguments, skills_root)
+        if private:
+            print(f"Refused: {private}", file=sys.stderr)
+            return 2
         filing = found_work.Verdict()
         covered: dict[str, object] = {}
         if invoked == LINK_DEPENDENCY and covers_reading is None:

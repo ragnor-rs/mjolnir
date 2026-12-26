@@ -43,10 +43,10 @@ not undone.
 
 **What it reads.** **No consumer carries a workflow name, a trigger pattern or a path filter, this
 one included**: which run mirrors the command in hand is § 2's facet, read by the [workflow name and
-never a job name](05-s2-code-host.md#2-code-host), and whether that run reaches a given change is the
-[four answers](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is) — of which only **reached** is a run to
-read. Two unrelated workflows named their job identically, and a job-keyed version of this guard
-refused a build on the strength of a check that only validated a title.
+never a job name](05-s2-code-host.md#2-code-host), and whether that run reaches a given change is
+the [four answers](05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is) — of which only
+**reached** is a run to read. Two unrelated workflows can name their job identically, and a guard
+keyed on the job would refuse a build on the strength of a check that only validates a title.
 
 **Three of § 2's four preconditions are read here and the fourth is not.** A run exists
 for this commit, it is **in flight or executed a step**, and it is visibly operational: those three
@@ -204,22 +204,23 @@ system, on a base that moved meanwhile, or because it was one named as not run.
 
 ### What may be guarded, and the two ways a refusal stands down
 
-**Only a command that produces a verdict and changes nothing may be refused.** That is
-[§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s rule at its own `command`
-key: a command that repairs what it judges is work, not a duplicated verdict, and refusing it
-refuses the fix. The surface cannot tell the two apart mechanically — one measured command name is a
-verdict under one root and a rewrite under another — so `never_guard` is where a project states the
-ones this guard leaves alone. Three kinds were measured on the project that runs this: the fixing
-variants of its checks, one command that is a fix in one package and a pure check in another, and
-the paid suites its host never runs at all.
+**Only a command that produces a verdict and changes nothing may be refused.** That is [§
+17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)'s
+rule at its own `command` key: a command that repairs what it judges is work, not a duplicated
+verdict, and refusing it refuses the fix. The surface cannot tell the two apart mechanically — one
+command name can be a verdict under one root and a rewrite under another — so `never_guard` is where
+a project states the ones this guard leaves alone. Among them: the fixing variants of a project's
+checks, a command that is a fix in one package and a pure check in another, and paid suites the host
+never runs at all.
 
 **The match is on the command's position and never on the text of the call.** A call whose *prose*
 carries a guarded command — a search for it, a message naming it — runs something else, and a
-predicate matching the raw string took a build slot for a text search. The comparison itself is §
+predicate matching the raw string takes a build slot for a text search. The comparison itself is §
 17's, the command as both sides wrote it with only its runs of whitespace normalised, and where in
-the call it has to appear is [§ 19's](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one), read
-at the outermost position of each segment: a command behind a wrapper is not read as the mirrored
-one.
+the call it has to appear is [§
+19's](22-s19-a-command-that-spends-and-the.md#the-command-position-and-why-the-whole-call-is-not-one),
+read at the outermost position of each segment: a command behind a wrapper is not read as the
+mirrored one.
 
 **A compound command is matched as the commands it runs, in order and with nothing between them.**
 Cut at its separators it is several segments, and a call running the same ones one after another is
@@ -262,16 +263,16 @@ so an inline assignment read from the environment alone stood nothing down.
 |---|---|
 | `probe: <the defect planted>` | a planted-defect probe — the run is wanted red against a defect no pushed commit carries, so no host run can answer it |
 
-⛔ **Nothing else stands a refusal down**, and what is left off the list is the measured defect: an
-escape honoured whatever it said was set to *the tree changed since the host's run* on every call,
-and the guard recorded overrides instead of preventing duplicates. A tree that changed, a commit
-not pushed and a run not created yet are the states the guard refuses in, so none of them is a
-reason. A run a person wants is not one either: the guard is on a session's calls, so that run is
-the person's to make. A blank value, a kind with nothing after it and a kind not in the list
-stand nothing down, and the refusal names the value with the one that would. The escape keeps the
-guard from being deleted the first time a probe needs the local run, and a guard somebody deletes
-holds nothing at all afterwards. **It stands down one call and is not a configuration key that
-turns the guard off** — that key is the one § 7 refuses by name, one guard over.
+⛔ **Nothing else stands a refusal down**, and what is left off the list is the defect: an escape
+honoured whatever it says is set to *the tree changed since the host's run* on every call, and the
+guard records overrides instead of preventing duplicates. A tree that changed, a commit not pushed
+and a run not created yet are the states the guard refuses in, so none of them is a reason. A run a
+person wants is not one either: the guard is on a session's calls, so that run is the person's to
+make. A blank value, a kind with nothing after it and a kind not in the list stand nothing down, and
+the refusal names the value with the one that would. The escape keeps the guard from being deleted
+the first time a probe needs the local run, and a guard somebody deletes holds nothing at all
+afterwards. **It stands down one call and is not a configuration key that turns the guard off** —
+that key is the one § 7 refuses by name, one guard over.
 
 **`operational_when` is the one condition a project may answer in place of the host.** Where a
 project already owns a probe answering *can the host run these jobs*, pointing at it keeps one

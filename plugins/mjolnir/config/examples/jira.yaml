@@ -233,8 +233,8 @@ deploy:
     invoke: command
     command: "<the whole command, with its project and configuration arguments>"
     requires: ["<a credential this repository may not hold>"]
-    # § 33's tree conditions, in both of the shapes measured: a tree that is not clean or not on
-    # the release branch stops the deploy, and one behind its remote tip lets it run and holds the
+    # § 33's tree conditions, in both of their shapes: a tree that is not clean or not on the
+    # release branch stops the deploy, and one behind its remote tip lets it run and holds the
     # advance. ⚠️ The tip is read as last fetched, so the fetch stays this project's own command.
     tree:
       - { condition: clean, holds: deploy }
@@ -253,9 +253,9 @@ deploy:
     live_data_step:
       backup:
         run: "<the command that dumps the live store>"
-        # ⛔ A command and not a size: the artifact's bytes are not an oracle, which § 35 states
-        # against the copy that asserts them and the measured incident behind the other one. A
-        # project wanting a size test states it inside this command, where it is its own claim.
+        # ⛔ A command and not a size: the artifact's bytes are not an oracle, by § 35's rule: a
+        # sound dump can shrink from one release to the next. A project wanting a size test states
+        # it inside this command, where it is its own claim.
         verify: "<the command that reads the dump back>"
       # The pending writes, shown whole in the go before the write. Read-only, and never reported
       # as the rehearsal below: it runs nothing against the store (§ 35).
@@ -626,11 +626,10 @@ executed:
     - "the credential that store is created with, in the environment the run inherits"
 
 test_tiers:
-  # The facet at its fullest, and the project it was extracted from: three suites that can fail to
-  # run, two of them classified under one tier. ⛔ Which is why an entry is a suite rather than a
-  # tier — keyed on the tier, this project would have had to state its end-to-end scenarios or its
-  # graded set and not both, and they differ in what they need and in whether they start
-  # themselves.
+  # The facet at its fullest: three suites that can fail to run, two of them classified under one
+  # tier. ⛔ Which is why an entry is a suite rather than a tier — keyed on the tier, this project
+  # would have had to state its end-to-end scenarios or its graded set and not both, and they differ
+  # in what they need and in whether they start themselves.
   #
   # ⚠️ The unit tier is not a row. It needs only what the build already starts, and § 31 states the
   # list as the suites that need something rather than an inventory.
@@ -670,11 +669,11 @@ test_tiers:
       # ⛔ § 15's comparison is this tier's holder **because** the criterion above is the register
       # itself — the condition that section's own rule states. It is named rather than described.
       selection_held_by: "the e2e_register comparison configured above"
-      # The target this suite is never run against, and the measured reason: it writes to a real
-      # third-party account. ⛔ The name is one `deploy` above states, word for word, and § 31
-      # resolves it against that list. ⚠️ A third name here would be refused rather than read as
-      # a target this project might acquire: a tier refused on a word nothing deploys to reads as
-      # refused somewhere and is run against every target there is.
+      # The target this suite is never run against, and the reason: it writes to a real third-party
+      # account. ⛔ The name is one `deploy` above states, word for word, and § 31 resolves it
+      # against that list. ⚠️ A third name here would be refused rather than read as a target this
+      # project might acquire: a tier refused on a word nothing deploys to reads as refused
+      # somewhere and is run against every target there is.
       refused_on: ["<the environment a verified release is shipped to>"]
       command: "<the acceptance scenario command>"
     - tier: end_to_end
@@ -703,10 +702,10 @@ test_tiers:
         money: "<the command exiting non-zero once the evaluation budget is spent>"
 
 spend_guard:
-  # The facet at the shape it was extracted from: one runner invokes this project's cheap suites
-  # and its paid tier alike, so ⛔ the command decides nothing and the arguments decide everything.
-  # Both entries name the same binary and are two entries rather than one pattern, because the
-  # costs differ and `reason` is what a refusal names.
+  # The facet at the shape its arguments decide: one runner invokes this project's cheap suites and
+  # its paid tier alike, so ⛔ the command decides nothing and the arguments decide everything. Both
+  # entries name the same binary and are two entries rather than one pattern, because the costs
+  # differ and `reason` is what a refusal names.
   deny:
     - command: "<the runner that runs every tier of this project>"
       args_match: "<the pattern that selects the tier drawing the model quota>"
@@ -857,7 +856,7 @@ spec_corpus:
   revisit_when: >-
     The specification moves into the repository — the first moment a release branch carries the
     copy that governs its own version — or a port is grown for the wiki, which § 3 declines to do
-    for one measured shape.
+    today.
 
 # § 42 at its defaults, written out so a reader sees the step was considered: no role reads the code
 # for whether an item is already built.

@@ -172,11 +172,11 @@ host:
           not_locally: "<why>" # why this job's command is not run on a session's machine
 ```
 
-**The form is for a project whose workflows are not the toolkit's to reshape.** One project in the
-migration set runs four jobs behind one workflow name, sharing one checkout and one build. Against
-one `mirrors` per entry a consumer can answer only about the workflow: it cannot refuse a local run
-of one of the four while letting another through, and a change touching one subtree reads as
-covered on the strength of the three jobs that never ran for it.
+**The form is for a project whose workflows are not the toolkit's to reshape.** Such a workflow runs
+several jobs behind one name, sharing one checkout and one build. Against one `mirrors` per entry a
+consumer can answer only about the workflow: it cannot refuse a local run of one job while letting
+another through, and a change touching one subtree reads as covered on the strength of jobs that
+never ran for it.
 
 **`mirrors` and `jobs` are exclusive, and an entry carrying both is refused.** An entry carrying
 **neither** is a run the host makes that duplicates no local command, and is read as mirroring
@@ -259,8 +259,8 @@ host:
 watches, the other names the paths it does not and runs on everything else. **The sense is the
 value's shape and never a second key** — a list is the watching sense and a mapping under
 `excluding:` is the other — so a level states exactly one of them and no consumer composes
-anything. Two workflows of one project in the migration set filter in the excluding sense and in no
-other, so without it every consumer read both as running on every change.
+anything. A workflow may filter in the excluding sense and in no other, and without it every
+consumer would read that workflow as running on every change.
 
 Two keys would be two filters free to disagree, the shape `mirrors` beside `jobs` is refused as one
 subsection up. A translation is not available either: the complement of a glob list is not a glob
@@ -336,13 +336,13 @@ host:
       per: pull_request   # the one value it takes
 ```
 
-The account's capacity is on the surface because of a measurement on a project whose host account
-carries its own runners: they take **one job at a time**, and a job's budget is then spent
-**queued** as well as running. A short job at the back of the line is **cancelled having never
-started** — no runner recorded, no step run, and a conclusion on the pull request that reads exactly
-like a failing check. **So `concurrent_jobs` is what gives `budget_minutes` its meaning**: at one,
-the key is a queue budget and not a run budget, and a consumer meeting a cancelled run on such a
-project is meeting the queue rather than the change. The reading itself is the subsection below's.
+The account's capacity is on the surface because a host account may carry its own runners: where
+they take **one job at a time**, a job's budget is spent **queued** as well as running. A short job
+at the back of the line is **cancelled having never started** — no runner recorded, no step run, and
+a conclusion on the pull request that reads exactly like a failing check. **So `concurrent_jobs` is
+what gives `budget_minutes` its meaning**: at one, the key is a queue budget and not a run budget,
+and a consumer meeting a cancelled run on such a project is meeting the queue rather than the
+change. The reading itself is the subsection below's.
 
 On a single-runner account the **number of jobs** a workflow splits into decides how long the queue
 is, so one workflow per mirrored command is not free there: each checkout is also a place in the
@@ -654,22 +654,21 @@ and a reader collapsing them refuses a title that is correct under both rules.
 
 **Stated, the block states all three, and none is defaulted** — § 2's rule at
 [`runner`](#where-the-hosts-jobs-run) one subsection up: each is a fact about a project rather than
-a preference about it. The project carrying this gate closes **two items at once** on one pull
-request, so its titles open with two references in sequence; a `repeated` defaulted to one would
-refuse what the finishing role there legitimately writes. `into` is required for the reason a
-trigger's ref is: that project holds titles on its release branches only, so a pull request into
-the trunk gets no title gate at all.
+a preference about it. A project may close **two items at once** on one pull request, and its titles
+then open with two references in sequence; a `repeated` defaulted to one would refuse what the
+finishing role there legitimately writes. `into` is required for the reason a trigger's ref is: a
+project may hold titles on its release branches only, and a pull request into the trunk then gets no
+title gate at all.
 
 **The arrangement is procedure, and only the reference is configuration.** References come in
-sequence with nothing between them, then one space, then at least one further character, derived
-from the one project measured; a project needing another arrangement states a `reference` the
-arrangement still composes.
+sequence with nothing between them, then one space, then at least one further character; a project
+needing another arrangement states a `reference` the arrangement still composes.
 
 **`<number>` is a run of digits, a stated limit.** Whatever else an identifier carries is constant
-for a project — a tracker's own project key is the measured case — and is written into the
-`reference` literally, which is what makes one value serve `[<number>]` and `[KEY-<number>]` alike.
-**A tracker whose identifier varies in more than its digits cannot be stated here and is reported
-rather than approximated**: a form that nearly matches is a gate refusing titles that are correct.
+for a project — a tracker's own project key, for one — and is written into the `reference`
+literally, which is what makes one value serve `[<number>]` and `[KEY-<number>]` alike. **A tracker
+whose identifier varies in more than its digits cannot be stated here and is reported rather than
+approximated**: a form that nearly matches is a gate refusing titles that are correct.
 
 **Which events the gate listens for is procedure too**, and not a list a project writes: a title
 changes under `edited`, the commit a run answers about changes under `synchronize`, and `opened`,
@@ -748,9 +747,9 @@ executes.
   is never derived from the file's path — a host that names an unnamed workflow by its path states
   that rule itself.
 - **A key the event block carries that no trigger pattern has a form for** — a set of refs
-  *excluded* rather than named is the measured case. The dimension is undeterminable rather than
-  compared on the part the facet can state: reporting drift against such a workflow is red forever
-  with no edit that clears it.
+  *excluded* rather than named, for one. The dimension is undeterminable rather than compared on the
+  part the facet can state: reporting drift against such a workflow is red forever with no edit that
+  clears it.
 - **An event block stating both of the host's path keys**, each sense of one filter written
   beside the other. [The subsection above](#the-two-senses-a-path-filter-states-and-why-they-are-one-key)
   makes an entry's filter one sense or the other, so such a file states something no entry has a

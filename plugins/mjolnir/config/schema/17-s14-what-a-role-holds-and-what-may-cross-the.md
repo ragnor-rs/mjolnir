@@ -83,10 +83,50 @@ fact that is a word this surface itself uses — a site labelled `jira`, a home 
 carries; a project key spelled like one is still refused in its issue-key shape. A refusal
 names the kind and the position and never the value, for the credential rule's reason. The role
 rewrites what was refused in general terms — *an adopting project on a tracker of kind `jira`*,
-`tracker.project_key: <KEY>` — keeping the mechanism, the configuration's shape and what was
-measured, and its report names which kinds it generalized. **Where the target or the source cannot
+`tracker.project_key: <KEY>` — keeping the mechanism and the configuration's shape, and no figure
+of the project ([below](#no-figure-and-no-description-of-another-project-leaves-its-machine)). Its
+report names which kinds it generalized. **Where the target or the source cannot
 be resolved, the identity check is reported unread, never passed.** An item in the source's own
 tracker may name the toolkit and the source itself.
+
+### No figure and no description of another project leaves its machine
+
+⛔ **Nothing measured in another project, and nothing that describes one, reaches a public place of
+this toolkit**: no file, commit, issue, change, comment or web request, and no later reading of
+whether a fix worked. It holds with every name taken out, for a bare count, and on a person's yes:
+no question offers to send it. That another project met a fault, or how many did, is such a
+description.
+
+**A fault of Mjolnir's that showed in another project is kept as a lead**, in the private file
+[§ 11](14-s11-session-context.md#the-private-file-of-leads) states. A lead says where to look and
+nothing more. It becomes an issue in Mjolnir's own tracker in this order:
+
+1. A session opened on Mjolnir's repository sees its name, reason and version, and that figures or
+   a note are kept. ⛔ Never what they are: `leads.py figures` prints those in the person's own
+   terminal, and refuses in a session and into a file.
+2. `leads.py reproduce` runs a case of invented values against the script in this checkout, and
+   records whether the case showed the fault.
+3. Only a reproduced lead is offered. `leads.py offer` prints the question, which carries the whole
+   text of the issue, and a text changed since is offered again before it is filed.
+
+The issue, and every text after it, carries that case and Mjolnir's own figures alone. A lead
+nothing reproduces stays private, and so does one on a machine with no checkout of Mjolnir's.
+
+**A text for Mjolnir's repository is read against the leads before it leaves.** One that names a
+lead's script beside one of its figures is refused, naming the script and never the figure: in the
+outward check, in a shell command, in the tracker port, where a change is opened or merged, and in
+a push, whose commits are read one by one, the message and the added lines. A figure is found
+under a thousands separator, as a percentage or a fraction, in seconds or milliseconds, and
+encoded. Where the file does not read, a text for Mjolnir's own tracker is refused with the cause.
+
+⛔ **A session opened on another project writes nothing to Mjolnir's tracker**, wherever it has
+moved since, because it has seen that project. A request typed there to file a Mjolnir bug is kept
+as a lead, by [§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item).
+
+What this does not hold: free wording that says another project met the fault; a figure too short
+to tell from any other number, which is one of fewer than three digits that count, a round number
+of four digits apart; a text sent by a tool other than the shell; a session that opens the file by
+hand; and a home directory versioned by a repository kept elsewhere.
 
 ### What the shell inherits is a list of names
 

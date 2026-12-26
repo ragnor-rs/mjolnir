@@ -175,7 +175,7 @@ does not remain as a mechanism one line away from reuse. The project is then hel
 alone.
 
 What was measured: the carrier's and the reader's own suites, against a planted checker and planted
-bases in a scratch repository. No adopter has seeded a baseline yet.
+bases in a scratch repository.
 
 ### What setup proposes
 
@@ -279,5 +279,4 @@ above the code root reads with a leading `../`. No checker entry's paths cover i
 
 What was measured: the carrier's and the reader's own suites, and this repository's configuration
 with mypy installed. All 62 scripts passed, and one planted type error read as `fails` on the one
-script carrying it. Two adopters' trees were listed with `--no-check`, and no checker ran there: 4
-and 8 shell scripts, all `uncovered` since neither states a shell entry.
+script carrying it.

@@ -27,11 +27,10 @@ rules the body a summary and the change's own plan and leaves the closing refere
 [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does); this facet adds a section one role
 **writes** and a second **collects**, out of every change a batch carries, and then acts on. ⛔ That
 is the only test for membership: a heading a project merely likes is a convention, and a convention
-enforced by a gate is this surface's own defect class arriving as continuous integration. The
-measured instance is a deployment's own preparation — what a change needs done to an environment
-before it can ship — collected by the role that deploys a batch and performed where `when` puts it;
-the section was enforced by a gate and stated on no surface
-([the measurement](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
+enforced by a gate is this surface's own defect class arriving as continuous integration. One such
+section is a deployment's own preparation — what a change needs done to an environment before it can
+ship — collected by the role that deploys a batch and performed where `when` puts it ([the
+reasons](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
 
 `[]` is the stated absence and means no section beyond § 6's. A reader reports it as unavailable
 and no gate is installed for it — a gate that holds nothing would report green while asserting
@@ -84,10 +83,8 @@ not carry the edit event.
 The step is carried by the change and by nothing else. A step a change owes an environment is
 discovered while the change is written, and the other places each hold it worse: an item's body is
 written before the work and states a prediction, a facet of the item ([§ 4](07-s4-work-item-facets.md#4-work-item-facets)) is
-written through `set_field`, which [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) reports
-unavailable on a measured tracker, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s
-grouping is a *set* and cannot say which change owes what
-([the measurement](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
+written through `set_field`, which [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) may report unavailable, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s grouping is a
+*set* and cannot say which change owes what ([the reasons](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
 
 **`when`, and what each value holds.** The act named is the collecting role's own — the one
 `read_by` exists to name — so this key is read without this section knowing what that act is:
@@ -99,20 +96,19 @@ grouping is a *set* and cannot say which change owes what
 
 ⛔ Required of every entry, not defaulted — [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#which-target-and-what-makes-one-live)'s
 argument for `not_live`: a step whose timing nobody stated is one the collector performs wherever is
-convenient, and the convenient place is after the act. The step this facet was extracted from is a
-pair of schema changes that must reach a live database *before* the image carrying the code which
-reads them, and the role collecting it ran it after the invocation.
+convenient, and the convenient place is after the act. A schema change that must reach a live
+database *before* the image carrying the code which reads it is the step such a role would run after
+the invocation.
 
 **`answered_by`, and the ask.** `procedure` means the collecting role performs what the section
 states; `human` means it does not, and asks. Silence is not a yes
 ([§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)), so a `human` step nothing
 answered is an unperformed step and holds whatever its `when` says it holds.
 
-Required, not derived from `when`. The two measured steps are one `before`/`human` and one
-`after`/`procedure` — a correlation across two observations, not one axis collapsing into the other.
-The key is load-bearing because of the first: the procedure holds no credential for the database
-that step is about, so without it the measured instance is expressible only as a step the collector
-would try to run itself.
+Required, not derived from `when`. A `before` step may be a person's and an `after` step the
+procedure's, and neither axis collapses into the other. The key is load-bearing because of the
+first: where the procedure holds no credential for the database a step is about, without the key
+that step is expressible only as one the collector would try to run itself.
 
 ⛔ An answered step is recorded with the answer, and never inferred from the act having succeeded.
 The collecting role reports the step, the change it was collected out of, and the answer as it came

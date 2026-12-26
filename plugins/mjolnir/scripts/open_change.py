@@ -39,6 +39,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -825,6 +826,29 @@ def self_test() -> int:
         except Refused as error:
             check("a body carrying a credential is refused before any host call",
                   "outward check" in str(error), str(error))
+
+        import leads  # noqa: PLC0415
+
+        (Path(one) / "plugins/mjolnir/.claude-plugin").mkdir(parents=True)
+        (Path(one) / "plugins/mjolnir/.claude-plugin/plugin.json").write_text('{"name": "mjolnir"}')
+        secret.write_text("`claim.py take` took 8,437 ms.\n")
+        _write_section(leaking, config.load(one))
+        held = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = str(Path(tmp) / "settings")
+        try:
+            leads.keep({"kind": "length", "name": "claim.py take", "reason": "",
+                        "versions": ["0.2.1"], "figure": 8437})
+            prepared(leaking)
+            check("⛔ a body carrying a figure kept from another project is refused", False,
+                  "it was not refused")
+        except Refused as error:
+            check("⛔ a body carrying a figure kept from another project is refused",
+                  "beside a figure" in str(error) and "437" not in str(error), str(error))
+        finally:
+            if held is None:
+                os.environ.pop("CLAUDE_CONFIG_DIR")
+            else:
+                os.environ["CLAUDE_CONFIG_DIR"] = held
 
     _hold_the_test_plan(check)
     _hold_what_was_shown(check)

@@ -100,7 +100,7 @@ taken against, reported by the role and not refused by the reader.
 
 ⛔ **The command reads a file inside the running target.** Two readings that look like the answer are
 refused by the rule rather than by a key
-([the measurement](../../../../docs/configuration-surface.md#the-two-wrong-readings-of-a-deployed-commit-and-why-neither-is-a-key)):
+([the reasons](../../../../docs/configuration-surface.md#the-two-wrong-readings-of-a-deployed-commit-and-why-neither-is-a-key)):
 
 - **An artefact's digest is not the commit.** A reproducible build yields the same artefact from a
   different commit, so an identical digest is no evidence that a deploy is current.
@@ -165,10 +165,10 @@ rediscovered by trial on every pass.
 **The command is handed the reading it is to take through its environment**, never through its
 arguments: `MJOLNIR_ORIGIN`, `MJOLNIR_WIDTH`, `MJOLNIR_OUT` (the file to write the screenshot to)
 and, where a gate is stated, `MJOLNIR_GATE_CREDENTIAL`, which carries the variable's name. How the
-gate is answered is the command's own: one measured gate hung a browser library's built-in
-credentials and answered only to a header sent on the frontend origin, which is a fact the project
-writes into its command once. A reading is one width. Its file and what the command printed are kept
-under `baseline.harness`, which is durable by the rule above.
+gate is answered is the command's own: a gate can hang a browser library's built-in credentials and
+answer only to a header sent on the frontend origin, which is a fact the project writes into its
+command once. A reading is one width. Its file and what the command printed are kept under
+`baseline.harness`, which is durable by the rule above.
 
 ⛔ **The credential is named and never valued.** § 28 states that a credential is not a private
 value to move out of the tracked file, and § 14 holds every credential out of every configured

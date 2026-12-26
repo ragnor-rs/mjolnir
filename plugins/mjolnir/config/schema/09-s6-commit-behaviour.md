@@ -19,12 +19,11 @@ commit:
 **`staging` is per role, and a single value for a project is refused.** The entries the block
 above shows are the roles that commit; the block is the statement, and no prose here repeats them.
 
-One project holds both positions in two of its own carriers: one of them stages every change with
-no exceptions, the other names the paths it means, both are correct for what they are, and a
-project-level key cannot express that project without making one of the two wrong. The two copies
+One project may hold both positions in two of its own carriers: one stages every change with no
+exceptions, the other names the paths it means, both are correct for what they are, and a
+project-level key cannot express that project without making one of the two wrong. The two positions
 and the reason each is right are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#staging-is-per-role-measured-inside-one-project),
-beside the other measurements on this surface.
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#staging-is-per-role), beside the other reasons behind this surface.
 
 One of those roles reaches a commit only where it is configured to — the bookkeeping role, whose
 commit is a third of itself ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)) — so
@@ -58,8 +57,8 @@ to disagree about it.
 ### What a commit may contain on a given branch
 
 `staging` says how a role picks its paths. `branch_rules` says which paths a commit may carry at
-all, by the branch it lands on. The measured case is a bookkeeping commit that has to keep code
-off a release branch while documents may go there, which no per-role value can express.
+all, by the branch it lands on. A bookkeeping commit that has to keep code off a release branch
+while documents may go there is a case no per-role value can express.
 
 - **A rule applies to a commit whose branch matches one of its `branches` globs.** The branch is
   the one the commit lands on, read in the tree, never composed.
@@ -223,9 +222,9 @@ reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with))
   Where open and closed are the tracker's only record, it is withheld while the item holds a
   criterion answered only after the merge, by
   [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge).
-- **Title and body are written in the repository's language and register (§8)** — which one
-  project's split-by-audience rule makes different from its tracker's — and neither is
-  hard-wrapped, by [§ 8 → Prose line width](11-s8-language-register-audience--per-artifact.md#prose-line-width).
+- **Title and body are written in the repository's language and register (§8)** — which a rule
+  splitting by audience can make different from the tracker's — and neither is hard-wrapped, by [§ 8
+  → Prose line width](11-s8-language-register-audience--per-artifact.md#prose-line-width).
 - **The authorship rule above binds the pull request as it binds the commit**: no generated-by
   marker, no tool credited. ⚠️ **Nothing enforces it here.**
   [The rail](#the-rail-under-the-authorship-rule-and-the-three-halves-it-cannot-reach) is a

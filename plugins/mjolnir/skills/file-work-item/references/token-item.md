@@ -31,5 +31,5 @@ command prints it under, pooled or per session; the way it has to move, and the 
 asked; the before value with its range and its session and request counts; and the least number of
 sessions the after reading needs, where it is other than the number the before reading covered.
 
-⛔ The body carries numbers alone: no text, command or path out of a transcript, and an adopting
-project's figure is given without naming the project.
+⛔ The body carries numbers alone: no text, command or path out of a transcript, and no figure of
+another project is given, named or not.

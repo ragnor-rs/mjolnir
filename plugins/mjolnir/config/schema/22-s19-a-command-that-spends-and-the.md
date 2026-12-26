@@ -31,15 +31,15 @@ sits at no path a marker or a condition can reach.
   searched for in the text of the call. It is compared as a path: one command is spelled absolutely,
   relatively and bare, so what matches is equality or a suffix at a path separator in either
   direction. A name that merely ends in the configured one is a different command.
-- `args_match` is the pattern the arguments carry. The measured case is one runner that runs a
-  project's cheap suites and its paid tier alike, so the binary decides nothing and the arguments
-  decide everything. It is searched against the arguments joined by single spaces — the one shape
-  that can state a flag together with its value — and the arguments are the shell's own parse, so a
-  quoted one is matched without its quotes. Absent, the command alone decides. ⚠️ The join starts at
-  the first argument, so a pattern anchored with `^` matches only the call whose paid argument comes
-  first: a global flag written before it moves it off the anchor. ⚠️ A pattern with no word boundary
-  matches across the join, one argument's end running into the next one's start — so a narrowing
-  that has to hold is written with `\b` or `(^| )`.
+- `args_match` is the pattern the arguments carry. Where one runner runs a project's cheap suites
+  and its paid tier alike, the binary decides nothing and the arguments decide everything. It is
+  searched against the arguments joined by single spaces — the one shape that can state a flag
+  together with its value — and the arguments are the shell's own parse, so a quoted one is matched
+  without its quotes. Absent, the command alone decides. ⚠️ The join starts at the first argument,
+  so a pattern anchored with `^` matches only the call whose paid argument comes first: a global
+  flag written before it moves it off the anchor. ⚠️ A pattern with no word boundary matches across
+  the join, one argument's end running into the next one's start — so a narrowing that has to hold
+  is written with `\b` or `(^| )`.
 - `reason` is what the call costs, in the project's own terms, and it is stated, not derived. It is
   what a refusal names; a refusal that cannot say what the call would have cost leaves whoever meets
   it to guess — the argument [§ 17](20-s17-the-local-verdict-and-the-conditions.md#17-the-local-verdict-and-the-conditions-under-which-it-counts)
@@ -91,13 +91,12 @@ configuration that is absent is silent instead, by
 [§ 7](10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration).
 
 The answer carries the reader's own stop. The guard has just asked the reader and the reader named
-the key; a message saying *could not be read* with that fact discarded is what
-[§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration) measured costing a day. It is the first
-refusal and not a diagnosis — a configuration with several faults answers with whichever was reached
-first — so the answer carries it as the reader's stop and never as *the* repair. It is cut to a
-length, because a refusal interpolates the project's own stated value; the cut takes the
-explanation, not the key at the head of it. How often that answer is sent is the subsection below,
-and it is not *every call*.
+the key; a message saying *could not be read* with that fact discarded is the silence [§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)
+states. It is the first refusal and not a diagnosis — a configuration with several faults answers
+with whichever was reached first — so the answer carries it as the reader's stop and never as *the*
+repair. It is cut to a length, because a refusal interpolates the project's own stated value; the
+cut takes the explanation, not the key at the head of it. How often that answer is sent is the
+subsection below, and it is not *every call*.
 
 ### The launchers a project lists, and what each one runs
 
@@ -162,12 +161,11 @@ is a property of the session, not of the process.
 ### What an approval is per, and the one price stated before a turn runs
 
 ⛔ `per_invocation` puts the call to the person every time, and nothing is remembered between
-calls. The legitimate uses of a paid command are frequent — the measured project runs the same
-command, differently scoped, several times a week — so an approval that outlived its call would be a
-go for calls nobody saw. What an unanswered ask becomes is the harness's: a session nobody is
-watching gets no answer and the call does not run, which is where *unsupervised* is decided —
-[§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s rule about an ask nothing
-answered, arriving at a call.
+calls. The legitimate uses of a paid command are frequent — the same command may run, differently
+scoped, several times a week — so an approval that outlived its call would be a go for calls nobody
+saw. What an unanswered ask becomes is the harness's: a session nobody is watching gets no answer
+and the call does not run, which is where *unsupervised* is decided — [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s rule about an
+ask nothing answered, arriving at a call.
 
 ⛔ `denied` refuses the call outright, for a spend no approval inside a session should be able to
 release: the remedy a refusal names is then a person running the command themselves, outside every

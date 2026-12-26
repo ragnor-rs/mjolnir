@@ -264,6 +264,21 @@ def read_transcript(path: Path | None) -> list[dict[str, object]] | None:
     return entering.records(lines) or None
 
 
+def opened_in(path: Path | None) -> str | None:
+    if path is None:
+        return None
+    try:
+        with path.open(encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                for record in entering.records([line]):
+                    where = _text(record.get("cwd"))
+                    if where:
+                        return where
+    except OSError:
+        return None
+    return None
+
+
 # --- whether the words ask for a filing ---------------------------------------
 #
 # ⚠️ English, apart from the slash command. A request in another language, in a wording not known

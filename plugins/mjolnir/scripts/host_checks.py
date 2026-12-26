@@ -985,7 +985,7 @@ FOUR_JOBS: list[config.Value] = [{
     ],
 }]
 
-# § 1's measured case, as a facet this module answers about: one command name in
+# § 1's case, as a facet this module answers about: one command name in
 # two command roots, each mirrored by a workflow of its own. ⚠️ The two entries
 # are identical but for the root, which is the whole point -- keyed on the text
 # alone, one of them is unreachable.
@@ -1212,10 +1212,10 @@ def self_test() -> int:
     # banner the suite opens with, and what is scanned is every line a run of
     # `conclusion` can reach.
     #
-    # § 2 states that the host's vocabulary is the host's, and the measured
-    # hazard is specific: one `cancelled` arrives on two of these readings, so a
-    # map keyed on that word answers one of the two for both -- and does it
-    # while looking like a careful reading.
+    # § 2 states that the host's vocabulary is the host's, and the hazard is
+    # specific: one `cancelled` arrives on two of these readings, so a map keyed
+    # on that word answers one of the two for both -- and does it while looking
+    # like a careful reading.
     answering_half = own_source.split("# --- the self-test")[0]
     check(
         "the split that scan reads is the banner this suite opens with",
@@ -1690,7 +1690,7 @@ def self_test() -> int:
     names = list(TWO_ROOTS)
     # ⛔ The discrimination is the assertion. Keyed on the command text alone,
     # the second entry is unreachable and both of these answers come back as the
-    # first entry's -- which is § 1's measured defect: one command name is a
+    # first entry's -- which is the defect § 1 names: one command name is a
     # verdict in one package root and work in the other.
     rooted_answers = [mirrors(rooted, "a-mirrored-command", name) for name in names]
     check(

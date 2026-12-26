@@ -403,10 +403,7 @@ host:
     - workflow: "Prose width"
       mirrors: "python3 tools/check_prose_width.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading the three guards above carry: `release` below is `none`, so pointed at
-    # this tree the carrier answers that no file here carries a version and exits without a
-    # subject. What this run holds is the carrier's own suite against planted trees, which is the
-    # only place it can be held — the project the facet was measured on is not this one.
+    # ⚠️ This run cuts no release: what it holds is the carrier's own suite against planted trees.
     - workflow: "Release carrier"
       mirrors: "python3 plugins/mjolnir/scripts/release.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -435,6 +432,12 @@ host:
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Records review"
       mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Private leads"
+      mirrors: "python3 plugins/mjolnir/scripts/leads.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Published texts"
+      mirrors: "python3 tools/public_texts.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules loaded"
       mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
@@ -499,8 +502,7 @@ host:
     # ⚠️ The same reading as the entries above whose facet this project does not state:
     # `host.pull_request_title` is absent below, so pointed at this tree the module answers that
     # there is no form and the installer writes no gate. This run holds the derivation against
-    # planted forms, which is the only place it can be held — the project the facet was measured
-    # on is not this one.
+    # planted forms, which is the only place it can be held, this project stating no form.
     - workflow: "Title form"
       mirrors: "python3 plugins/mjolnir/scripts/title_form.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -740,9 +742,9 @@ carriers:
   finish: skill
   review: skill
   session: skill
-  # § 24's counterpart of the role above it, mapped here because this project is where the gap it
-  # closes was measured: the phrase every one of the surveyed projects' tooling already classified
-  # as a bookkeeping turn, with no implementation anywhere.
+  # § 24's counterpart of the role above it, mapped here because a session that opens on work
+  # already started has no other carrier to restore it: the phrase that asks for it is a bookkeeping
+  # turn, and one with nothing behind it is answered by whatever the session decides.
   load: skill
   # § 40's role, mapped because this project keeps its order of work in the record that facet
   # states and runs this role over it — `ordering.command` below is this carrier's own queue read.
@@ -951,8 +953,8 @@ loop_exempt:
   #
   # ⚠️ And the reason the convention holds is that this repository's own content *is* its
   # behaviour: the surface, the skills and the documents beside them are what every consuming
-  # project runs on, so a prose edit here is a behavioural change to six projects and has nothing
-  # in common with the documentation edit the measured case exempted.
+  # project runs on, so a prose edit here is a behavioural change to all of them and has nothing in
+  # common with an edit that changes documentation alone.
   classes: []
   borderline: ask
   destination: null
@@ -1056,8 +1058,8 @@ test_tiers:
       # fail to run — nothing is deployed, reached, indexed or metered.
       needs: []
       started: automatic
-      # The criterion, which is a discovery rather than a list — one of the three measured
-      # mechanisms, and the one that goes stale without saying so.
+      # The criterion, which is a discovery rather than a list — one of the mechanisms a tier may
+      # state, and the one that goes stale without saying so.
       selects: >-
         every module under a port's implementation directory whose name does not begin with an
         underscore and which declares a `KIND`, each contributing the suite it exposes
@@ -1377,6 +1379,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
@@ -2663,6 +2666,7 @@ documents:
     - document: "plugins/mjolnir/skills/start/references/held-reading.md"
       may_name:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/in-flight.md"
@@ -2702,6 +2706,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/review-due.md"
       may_name:
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2768,6 +2773,7 @@ documents:
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/15-s12-ordering.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
@@ -2992,7 +2998,9 @@ documents:
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
-      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
       may_name:
@@ -3673,6 +3681,7 @@ documents:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
       derived_from: []
   forbidden: []

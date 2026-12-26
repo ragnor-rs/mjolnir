@@ -310,8 +310,21 @@ def local_merge(args: _Arguments, landing: Landing, run: Runner) -> dict[str, ob
     return report
 
 
+def private_refusal(args: _Arguments, landing: Landing) -> str:
+    said = "\n\n".join(one for one in (args.subject, args.body) if one)
+    if not said or not landing["slug"]:
+        return ""
+    import boundary  # noqa: PLC0415
+
+    return boundary.kept_back([said], boundary.side_of_repo(str(landing["slug"])))
+
+
 def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:
     """Make the landing and say what follows it in the finishing role."""
+    private = private_refusal(args, landing)
+    if private:
+        return {"landed": False, "exit": REFUSED, "refused": private, "item": landing["item"],
+                "next": ["nothing was asked of the host: take what is refused out of the text"]}
     report = host_merge(args, landing, run) if landing["slug"] else local_merge(args, landing, run)
     report["item"] = landing["item"]
     item = landing["item"]

@@ -1665,10 +1665,10 @@ def occupancy(entry: Block, leases: Held, counted: int | None,
     `counted` is `None` where the count could not be established, and then no
     lease is left out: nothing reported the holder a lease would be left out for.
 
-    ⛔ A sum and never a maximum of the two. Measured on one project: a build
+    ⛔ A sum and never a maximum of the two: a build
     started outside the loop holds the resource with no lease, while one just
     launched holds a lease the resource does not report yet, and reading the two
-    as a maximum let a third through a cap of two.
+    as a maximum lets a third through a cap of two.
 
     ⛔ Distinct keys rather than lease files, which is what `subject` decides: two
     sessions in one tree share one place, and two calls each hold their own.
@@ -3019,7 +3019,9 @@ PUSH = "push"
 FORCE_FLAGS = {"--force", "--force-with-lease", "--force-if-includes"}
 PUSH_VALUE_FLAGS = {"--repo", "-o", "--push-option", "--receive-pack", "--exec"}
 PUSH_DELETES = {"--delete", "-d", "--all", "--mirror"}
+PUSH_REMOVES = {"--delete", "-d"}
 TAGS_ONLY = "--tags"
+WHOLE_PUSHES = {"--all": "--branches", "--mirror": "--all", TAGS_ONLY: "--tags"}
 LINEAR_MERGE_FLAGS = {"--ff-only", "--squash"}
 LINEAR_PULL_FLAGS = {"--ff-only", "--rebase", "-r"}
 NOT_LINEAR_FLAGS = {"--no-ff", "--no-rebase", "--rebase=false"}
@@ -3059,12 +3061,15 @@ def _forced(word: str) -> bool:
     return word.startswith("-") and not word.startswith("--") and "f" in word[1:]
 
 
-def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
+def pushes(command: str, cwd: str, git: GitRun | None = None,
+           every_reference: bool = False) -> list[Push]:
     """Every `git push` the call makes, with the branches each one updates.
 
     ⚠️ A push naming no refspec is read as its branch pushed to the same name,
     which is git's `simple` default; a deletion, `--all`, `--mirror` and
-    `--tags` update no branch this reads and are not claimed covered.
+    `--tags` update no branch this reads and are not claimed covered. With
+    `every_reference`, the last three are read too, as the `rev-list` flag
+    naming what they send in the source's place.
     """
     runner = git if git is not None else _run_git
     found: list[Push] = []
@@ -3086,9 +3091,13 @@ def pushes(command: str, cwd: str, git: GitRun | None = None) -> list[Push]:
             if index >= len(args) or args[index] != PUSH:
                 break
             rest = args[index + 1:]
+            whole = [flag for word, flag in WHOLE_PUSHES.items() if word in rest]
+            named = _positionals(rest, PUSH_VALUE_FLAGS)
+            if every_reference and whole and not PUSH_REMOVES & set(rest):
+                found.append({"dir": here, "remote": named[0] if named else REMOTE,
+                              "forced": False, "updates": [(flag, "", False) for flag in whole]})
             if any(word in PUSH_DELETES for word in rest):
                 break
-            named = _positionals(rest, PUSH_VALUE_FLAGS)
             code, current = runner(here, ["symbolic-ref", "--short", "-q", "HEAD"])
             current = current if code == 0 else ""
             remote = named[0] if named else ""
@@ -4787,8 +4796,8 @@ def unread_merge_guard(command: str, stop: str, cwd: str = ".",
 def in_command_position(call: str, wanted: str, launchers: Sequence[Block] = ()) -> bool:
     """Does this call run `wanted`, as a command rather than as text?
 
-    ⛔ **The measured defect this exists for**: a predicate matching the raw
-    string took a build slot for a text search whose prose merely contained the
+    ⛔ **The defect this exists for**: a predicate matching the raw
+    string takes a build slot for a text search whose prose merely contains the
     build command. Where a command stands in a call is § 19's one statement of
     it, read through the parser the sibling guards read, so what a listed
     launcher runs is read here too.
@@ -5146,7 +5155,7 @@ def _call_is_in_the_root(config: Configuration, record: Block, cwd: str | None) 
       a guess about where a call was made is the expensive mistake.
     - A root reached through an **invoke** form carries none: the form is in the
       call's own text, so the text match already discriminated. The directory is
-      not asked about, the measured case being a path no checkout holds.
+      not asked about: it can be a path no checkout holds.
     - **No root at all** carries none either, which is the code root: every
       project whose commands run there, answered exactly as this guard answered
       before the facet existed.
@@ -5635,6 +5644,73 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
                 f"`{_runner_command(owner, *runs)}` in the "
                 f"background and push once it ends with 0. A failure this machine causes and the "
                 f"change does not is answered by the same command's `excuse --check <workflow>`.")
+    return {}
+
+
+PUSH_READ_SECONDS = 25
+PUSH_READ_LIMIT = 32 * 1024 * 1024
+COMMIT_MARK = "\x01commit\x01"
+
+
+def _carried_by(directory: str, remote: str, sources: Sequence[str]) -> list[str] | None:
+    with tempfile.TemporaryFile() as out:
+        try:
+            done = subprocess.run(
+                ["git", "-C", directory, "log", "-p", "--no-color", "--no-ext-diff", "--text",
+                 "--unified=0", "--diff-merges=remerge", f"--format={COMMIT_MARK}%B%x02", *sources,
+                 "--not", f"--remotes={remote}"],
+                stdout=out, stderr=subprocess.DEVNULL, timeout=PUSH_READ_SECONDS, check=False)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if done.returncode != 0 or out.tell() > PUSH_READ_LIMIT:
+            return None
+        out.seek(0)
+        said = out.read().decode("utf-8", "replace")
+    import leads  # noqa: PLC0415
+
+    found: list[str] = []
+    marks = re.compile(r"^(?:@@.*|diff --git .*)$", re.MULTILINE)
+    for one in said.split(COMMIT_MARK)[1:]:
+        message, _, difference = one.partition("\x02")
+        found.append(message)
+        for hunk in marks.sub(COMMIT_MARK, difference).split(COMMIT_MARK):
+            found += leads.blocks("\n".join(
+                line[1:] for line in hunk.splitlines()
+                if line.startswith("+") and not line.startswith("+++ ")))
+    return found
+
+
+def private_push_guard(command: str, cwd: str, *, git: GitRun | None = None) -> Block:
+    import boundary  # noqa: PLC0415
+    import leads  # noqa: PLC0415
+
+    runner = git if git is not None else _run_git
+    reading: leads.Reading | None = None
+    for push in pushes(command, cwd, git=runner, every_reference=True):
+        code, top = runner(push["dir"], ["rev-parse", "--show-toplevel"])
+        code_url, url = runner(push["dir"], ["remote", "get-url", push["remote"]])
+        own = boundary.toolkit_repository().casefold()
+        address = (url if code_url == 0 else push["remote"]).strip().removesuffix(".git").casefold()
+        if not (code == 0 and boundary.is_mjolnir(boundary.side_of_root(top))
+                or own and address.replace(":", "/").endswith("/" + own)):
+            continue
+        reading = reading if reading is not None else leads.read()
+        if reading.unread and not reading.leads:
+            return _deny(f"This push is refused. "
+                         f"{leads.refusal(leads.Held(unread=reading.unread), True)}")
+        if not reading.leads:
+            continue
+        sources = [source or "HEAD" for source, _branch, _plus in push["updates"]]
+        texts = _carried_by(push["dir"], push["remote"], sources) if sources else []
+        if texts is None:
+            return _deny(
+                f"What this push carries could not be read whole, and a figure kept privately from "
+                f"another project may be in it, so it is refused unread ({leads.CITATION}).")
+        why = leads.refusal(leads.held(texts, reading), True)
+        if why:
+            return _deny(f"A commit this push carries is refused, in its message or in the lines it "
+                         f"adds. {why} A later commit that removes it does not: rewrite the commit "
+                         "that added it, which is not pushed yet.")
     return {}
 
 
@@ -6185,7 +6261,9 @@ def _resolved_answer(loaded: Configuration, payload: Block, command: str, tool_i
             f"{held.get('permissionDecisionReason')} And separately: "
             f"{as_block(shared['hookSpecificOutput'])['permissionDecisionReason']}")
     if as_block(refused.get("hookSpecificOutput")).get("permissionDecision") != "deny":
-        unchecked = local_pass_guard(loaded, command, str(payload.get("cwd") or "."), git=git)
+        unchecked = private_push_guard(
+            command, str(payload.get("cwd") or "."), git=git) or local_pass_guard(
+            loaded, command, str(payload.get("cwd") or "."), git=git)
         if unchecked:
             asked.clear()
             refused = unchecked
@@ -7731,7 +7809,7 @@ A_MIRRORED_JOB: list[Value] = [{
     "jobs": [{"job": "a-job", "mirrors": "a-mirrored-command"}],
 }]
 
-# § 1's measured case as this guard meets it: one command name in two package
+# § 1's case as this guard meets it: one command name in two package
 # roots, each mirrored by a workflow of its own, and only one of the two with a
 # run for this commit. ⚠️ `a-root-that-has-run` is the root whose workflow the
 # fixtures below give a run -- the name says which arm it is for and nothing
@@ -9715,7 +9793,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         standing, keys, _added = occupancy(
             as_blocks(config.get("branch_model.exclusive_resources"))[0], leases, 1, 1000.0)
         check("the sum is what reached the cap", standing == 2, f"was {standing}")
-        check("and a maximum would have left a place free, which is the measured defect",
+        check("and a maximum would have left a place free",
               max(1, len(keys)) < 2, f"maximum was {max(1, len(keys))}")
 
         out.append("")
@@ -11970,8 +12048,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         out.append("")
         out.append("No skill folds a setup step into a person-answered check's question:")
-        # The measured case (#732): the stack the plan's tests stopped, its restart put to the
-        # person inside the check, so the answer could not be recorded and the check came twice.
+        # The case (#732): a stopped stack's restart put to the person inside the check leaves
+        # the answer unrecordable, and the check comes twice.
         for prose in (
             "Put `human_verification` asking the person to start the stack and then check the bot.",
             "Fold the restart of the containers into the `human_verification` question.",
@@ -12002,8 +12080,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         out.append("")
         out.append("No skill stands the change up under `none` (§ 53, #818):")
-        # The measured case (#818): no target, the person asked to read the change, and the
-        # session stood the tree's stack up itself.
+        # The case (#818): with no target and the person asked to read the change, a session
+        # must not stand the tree's stack up itself.
         for prose in (
             "Under `none`, where the person asks, start the stack from the tree and then put "
             "`human_verification`.",
@@ -13032,9 +13110,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               not denied(already("a-mirrored-command", change=A_CHANGE_IT_REACHES,
                                  runs=[_a_run(conclusion="startup_failure")])))
 
-        # ⛔ The measured defect this arm exists against: a predicate matching the
-        # raw string took a build slot for a text search whose prose merely
-        # carried the command.
+        # ⛔ The defect this arm exists against: a predicate matching the
+        # raw string takes a build slot for a text search whose prose merely
+        # carries the command.
         out.append("")
         out.append("A call whose prose merely carries that command is not that command:")
         for label, command in (
