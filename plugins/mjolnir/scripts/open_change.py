@@ -834,8 +834,11 @@ def self_test() -> int:
 
         secret.write_text("A plain body.\n")
         _write_section(leaking, config.load(one))
-        with unittest.mock.patch.object(boundary, "sent_refusal",
-                                        lambda *_given: "this session was opened elsewhere"):
+
+        def elsewhere(*_given: object) -> str:
+            return "this session was opened elsewhere"
+
+        with unittest.mock.patch.object(boundary, "sent_refusal", elsewhere):
             try:
                 prepared(leaking)
                 said = ""
