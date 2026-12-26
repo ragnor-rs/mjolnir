@@ -1463,7 +1463,8 @@ class Port:
         if adapter is None or not adapter.implements(operation):
             return Outcome(operation, performed=False, detail=fallback)
         performs = adapter.operations[operation]
-        private = private_refusal(operation, args, self.config.skills_root)
+        private = (private_refusal(operation, args, self.config.skills_root)
+                   if operation in TEXT_WRITES else "")
         if private:
             return Outcome(operation, performed=False, refused=True, detail=private)
         try:
