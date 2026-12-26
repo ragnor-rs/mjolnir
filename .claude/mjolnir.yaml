@@ -433,6 +433,9 @@ host:
     - workflow: "Run log"
       mirrors: "python3 plugins/mjolnir/scripts/run_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Records review"
+      mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules loaded"
       mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]

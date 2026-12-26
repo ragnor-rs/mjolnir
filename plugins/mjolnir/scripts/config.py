@@ -18009,6 +18009,32 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 "and reads no call (§ 19).",
             )
 
+    review = _get(data, "context.review")
+    if isinstance(review, dict):
+        for key in ("every_days", "every_landings"):
+            often = review.get(key)
+            if key in review and (isinstance(often, bool) or not isinstance(often, int)
+                                  or often <= 0):
+                raise ConfigError(
+                    f"context.review.{key}",
+                    f"is {often!r}; § 61 states it as a positive whole number, and absent where "
+                    "the default holds.",
+                )
+            if key in review and "absent_reason" in review:
+                raise ConfigError(
+                    "context.review.absent_reason",
+                    f"is stated beside `context.review.{key}`; § 61 states it in their place, as "
+                    "why this project runs no review. Delete whichever is not meant.",
+                )
+        declined_review = review.get("absent_reason")
+        if "absent_reason" in review and (not isinstance(declined_review, str)
+                                          or not declined_review.strip()):
+            raise ConfigError(
+                "context.review.absent_reason",
+                f"is {declined_review!r}; § 61 states it as the sentence saying why this project "
+                "runs no review.",
+            )
+
     # § 19's other key. The bar is compared against a figure the harness states in
     # its own units, so what is refused here is a value that cannot be compared to
     # one. ⚠️ The boolean arm runs first, for the reason § 16's floor states: a
@@ -30577,6 +30603,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("spend_guard.resume_bar_usd", "expensive")),
         ("a resume bar below nothing", "spend_guard.resume_bar_usd",
          at("spend_guard.resume_bar_usd", -1)),
+        ("a review interval written as a flag", "context.review.every_days",
+         at("context.review", {"every_days": True})),
+        ("a review interval of no days", "context.review.every_days",
+         at("context.review", {"every_days": 0})),
+        ("a review interval in landings that is no count", "context.review.every_landings",
+         at("context.review", {"every_landings": "10"})),
+        ("a review declined beside its interval", "context.review.absent_reason",
+         at("context.review", {"every_landings": 5, "absent_reason": "a planted reason"})),
+        ("a review declined with a blank reason", "context.review.absent_reason",
+         at("context.review", {"absent_reason": " "})),
         ("a window threshold written as a flag, which reads as one token",
          "context.window.save_at", at("context.window.save_at", True)),
         ("a window threshold that is no count", "context.window.save_at",

@@ -36,7 +36,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --facets work_item readiness b
 ```
 
 ⛔ In the same request as the reader, each a call of its own: `claim.py in-flight`,
-`boundary.py env` and `qa_batch.py decide` below, and the references the invocation already
+`boundary.py env`, `qa_batch.py decide` and `retro.py decide` below, and the references the invocation already
 selects, read whole. Those are
 [`references/grouping-run.md`](references/grouping-run.md) where it names a grouping value, and
 [`references/nothing-named.md`](references/nothing-named.md) with
@@ -97,6 +97,17 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa_batch.py" decide
 states each answer; exits 3 and 4 put nothing in the reply.
 ⛔ Read [`references/qa-batch.md`](references/qa-batch.md) when it exits 0 or 5, or lists an item
 under `owed`.
+
+Whether a review of what Mjolnir recorded here is due is read before an item is taken, by
+[`§ 61`](../../config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#when-a-review-is-due-and-when-it-is-skipped):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" decide --root <skills-root>
+```
+
+Exit 3 ⇒ nothing is due, and the reply says nothing of it. ⛔ Read
+[`references/review-due.md`](references/review-due.md) when it exits 0. Any other exit ⇒ the reply
+names each record listed under `unread`, or the refusal, and the start goes on: it is never a stop.
 
 Throughout, `<code-root>` is the root the reader resolved for **this item** — one of several where
 § 1's collection carries several, read off the item in step 3 by

@@ -1270,6 +1270,16 @@ ANSWERED_BY: dict[str, Answer] = {
         "`context.window.absent_reason` with why, in place of this key (§ 11).",
     ),
 
+    "context.review.every_days": ask(
+        "How many days pass before Mjolnir reviews its own records of this project again, at a "
+        "start? Unanswered, 7. The review runs once this and the landings below have both passed. "
+        "A project that wants no review answers `context.review.absent_reason` with why, in place "
+        "of both (§ 61).",
+    ),
+    "context.review.every_landings": ask(
+        "And how many landed changes? Unanswered, 10 (§ 61).",
+    ),
+
     # --- § 14. What a role holds -------------------------------------------
     "environment.inherits": ask(
         "Which environment variables does a role here inherit? ⛔ A list of names "

@@ -274,7 +274,9 @@ after the merge could read it.
 `--on sessions` in the target's place: a token item's after figure, by
 [§ 11](14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read). The starting
 role reads it, so the hold names that role, or says that this project maps none. It is admitted
-whatever targets the project states, and refused where one of them is itself named `sessions`.
+whatever targets the project states, and refused where one of them is itself named `sessions`. An issue
+filed from a review of the records is not held: the review reads its after figure
+([§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)).
 
 ⛔ **The item does not read as complete while a held criterion is unread**, which is said per
 tracker:
