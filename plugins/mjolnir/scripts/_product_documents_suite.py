@@ -469,7 +469,7 @@ def _split(where: str, check: Check) -> None:
     for form in ("guide/two%20words.md", "/docs/guide/two%20words.md"):
         one.write(GUIDE, f"A guide.\n\n- [Two words]({form})\n")
         check(f"an index that links a part as `{form}` is an index",
-              GUIDE in _answer(one.call("decide")[1])["indexes"], form)
+              GUIDE in reader.as_block(_answer(one.call("decide")[1])["indexes"]), form)
     one.write(GUIDE, "A guide.\n\n- [Printing](guide/printing.md)\n- [Saving](guide/saving.md)\n")
     os.remove(os.path.join(one.root, encoded))
     one.write(saving, "It saves two lines.\n")
