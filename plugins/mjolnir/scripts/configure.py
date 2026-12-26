@@ -1651,6 +1651,12 @@ ANSWERED_BY: dict[str, Answer] = {
         "run in (§ 31)? Leave it out where `try_it.target` names what starts a copy, and on "
         "every other tier.",
     ),
+    "test_tiers.tiers.smoke_scenarios": ask(
+        "Which few scenarios of this end-to-end suite cover the main paths (§ 31)? Where the "
+        "project reads how much a change can break (`levels.radius.mode: read`), a change of a "
+        "medium radius runs them beside its own before it is opened. Leave it out and such a "
+        "change runs its own scenarios alone, and says that no smoke set is stated.",
+    ),
     "test_tiers.tiers.establish.*": ask(
         "For this need, how is it established before the suite starts? For "
         "`deploy`, the target whose `verify.identity` command prints the commit "
@@ -7010,10 +7016,11 @@ def self_test() -> int:
           and "test_tiers.tiers.affected.command_root" in asked,
           f"carried {asked.get('test_tiers.full_suite_locally')!r}")
     check("the setting for remote end-to-end runs is put as off (§ 31), and the suite's own copy "
-          "is asked about",
+          "and its smoke set are asked about",
           asked["test_tiers.remote_end_to_end"]["has_default"]
           and asked["test_tiers.remote_end_to_end"]["default"] is False
-          and "test_tiers.tiers.starts_copy" in asked,
+          and "test_tiers.tiers.starts_copy" in asked
+          and "test_tiers.tiers.smoke_scenarios" in asked,
           f"carried {asked.get('test_tiers.remote_end_to_end')!r}")
     offered = {one["key"]: one["offered"] for one in questions(
         surface_text, detected={"host.repo": "an-owner/a-name"})}

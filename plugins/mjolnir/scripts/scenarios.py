@@ -8,7 +8,8 @@ Usage:
     scenarios.py [--skills-root S] plan --item N [--root R] [--base B]
                                               what is owed, each missing scenario named
     scenarios.py [--skills-root S] run --item N [--root R] [--base B] [--timeout S]
-                 [--spends SUITE --scenario FILE_OR_ID...] [--refused SUITE] [--go TEXT]
+                 [--spends SUITE --scenario FILE_OR_ID... [--radius TEXT]]
+                 [--refused SUITE] [--go TEXT]
                                               run what has no result at this commit
     scenarios.py [--skills-root S] read --item N [--root R] [--base B] [--scenario FILE_OR_ID...]
                                               the kept results at this commit; starts nothing.
@@ -49,6 +50,7 @@ import check_e2e_register as register  # noqa: E402
 import claim  # noqa: E402
 import config as reader  # noqa: E402
 import executed  # noqa: E402
+import globs  # noqa: E402
 import holder  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
@@ -56,6 +58,7 @@ import local_checks  # noqa: E402
 import needs  # noqa: E402
 import performance  # noqa: E402
 import qa  # noqa: E402
+import radius  # noqa: E402
 import test_plan  # noqa: E402
 import throttle  # noqa: E402
 import ties  # noqa: E402
@@ -71,6 +74,11 @@ RANKED = (UNREAD, FAILED, STOP, ASK, PUSH, PASSED)
 MONEY = "money"
 BY_HAND_WORDS = "started by hand"
 CHANGE_EVENTS = ("pull_request", "pull_request_target")
+SMALL, MEDIUM, LARGE = range(len(radius.RADII))
+REASONS_SHOWN = 3
+NAMES_SHOWN = 10
+BEYOND = "beyond"
+DECLINED = "not run, declined by the person"
 
 
 class Unread(Exception):
@@ -90,6 +98,10 @@ class Halt(Exception):
         self.why = why
 
 
+class Declined(Exception):
+    pass
+
+
 @dataclass
 class Clock:
     now: Callable[[], float] = time.monotonic
@@ -104,6 +116,7 @@ class Asked:
     go: str | None = None
     timeout: float = SECONDS
     carried_by: str | None = None
+    radius: str | None = None
 
 
 @dataclass
@@ -116,6 +129,9 @@ class Pass:
     asked: Asked = field(default_factory=Asked)
     clock: Clock = field(default_factory=Clock)
     bound: reader.Block | None = None
+    added: tuple[str, ...] = ()
+    radius_text: str | None = None
+    started_by_hand: tuple[str, ...] = ()
 
     def path(self) -> str:
         return ties.scenario_path(self.resolved, self.root, self.item)
@@ -194,6 +210,204 @@ def _suite_of(scenario: str, suites: list[reader.Block]) -> reader.Block:
                "suite so that exactly one holds it")
 
 
+def _reads_radius(this: Pass) -> bool:
+    return this.resolved.get(reader.RADIUS_MODE) == reader.RADIUS_READ
+
+
+def _item_dir(this: Pass) -> str:
+    return os.path.join(ledger.record_store(this.resolved, this.root), test_plan.SUBDIR,
+                        ledger.repository_key(this.root), this.item)
+
+
+def _against(this: Pass, run: radius.Runner) -> tuple[str, str]:
+    name = this.base
+    if name is None:
+        try:
+            name = claim.base_branch(this.root, REMOTE, _branch(this.root))[0]
+        except claim.ClaimError as error:
+            return "", f"the branch this change is against: {error}"
+    for ref in (f"{REMOTE}/{name}", name):
+        if radius.listed(run, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]):
+            return ref, ""
+    return "", f"the branch this change is against: `{name}` is not in this clone"
+
+
+def _radius_at(this: Pass, head: str) -> tuple[list[radius.Reading], radius.Reading, bool]:
+    try:
+        kept = radius.kept_readings(_item_dir(this))
+    except ValueError as error:
+        raise Unread(str(error)) from error
+    here = next((one for one in reversed(kept) if one["at"] == "diff" and one["head"] == head
+                 and not one["unread"]), None)
+    if here is not None:
+        return kept, here, False
+    run = radius.git_runner(this.root)
+    base, unread = _against(this, run)
+    signals = (radius.signals_of(run, this.resolved, [], [], head, None, [unread]) if unread
+               else radius.read_at(run, this.resolved, "diff", "", base, head))
+    read_as, because = radius.radius_of(signals, radius.thresholds_of(this.resolved))
+    taken: radius.Reading = {"at": "diff", "radius": read_as, "because": because,
+                             "files": signals["files"], "unread": signals["unread"], "head": head}
+    return [*kept, taken], taken, True
+
+
+def _keep_the_radius(this: Pass) -> None:
+    if not _reads_radius(this) or this.resolved.end_to_end()["carried"] is not True:
+        return
+    _readings, taken, fresh = _radius_at(this, ledger.head(this.root))
+    if not fresh:
+        return
+    try:
+        holder.guard_write(this.root, this.item, "`scenarios.py run`")
+        radius.keep_reading(_item_dir(this), taken)
+    except holder.HolderError as error:
+        raise Unread(str(error)) from error
+
+
+def _register_path(this: Pass) -> str:
+    return reader.as_text(reader.as_block(this.resolved.get("e2e_register")).get("register"))
+
+
+def _stated_in(root: str, head: str, path: str) -> set[str] | None:
+    if not path.endswith(".py"):
+        return None
+    text = register.text_at(root, head, path)
+    return None if text is None else register.scenarios_in(text)
+
+
+def _listed(this: Pass, head: str, suite: reader.Block, alone: bool) -> list[str]:
+    cases = reader.as_block(suite.get("named")).get("cases")
+    if isinstance(cases, str):
+        files = sorted(one for one in register.tracked_at(this.root, head)
+                       if fnmatch.fnmatch(one, cases) and one != _register_path(this))
+    else:
+        stated = test_plan.suite_of(this.resolved)
+        if not alone or not test_plan.patterned(stated):
+            raise Halt(STOP, f"which scenarios the suite `{suite['name']}` holds cannot be listed. "
+                       "State `named.cases` on it, the glob its case files match")
+        files = test_plan.suite_files(this.root, head, stated)
+    return [one for one in files if _stated_in(this.root, head, one) != set()]
+
+
+def _beyond(small: list[str], more: list[str]) -> list[str]:
+    return [one for one in _once(more) if one not in small and _file(one) not in small]
+
+
+def _declined(this: Pass, head: str, added: list[str]) -> list[str]:
+    refused = {scenario: reader.as_text(one.get("suite"))
+               for one in reader.as_blocks(this.record().get("refused")) if one.get("head") == head
+               for scenario in reader.as_texts(one.get(BEYOND))}
+    found = [one for one in added if one in refused and one not in this.started_by_hand]
+    ran = _standing(this, found) if found else {}
+    return [one for one in found if one not in ran and not _go_names(this, refused[one])
+            and not (this.asked.spends == refused[one] and one in this.asked.scenarios)]
+
+
+def _left_out(this: Pass, head: str, every: list[str], named: list[str]) -> list[str]:
+    out: list[str] = []
+    for path in every:
+        if path in named:
+            continue
+        inside = {one.partition("::")[2] for one in named if _file(one) == path}
+        stated = _stated_in(this.root, head, path) if inside else None
+        if not inside:
+            out.append(path)
+        elif stated is None:
+            out.append(f"the rest of {path}")
+        else:
+            out.extend(f"{path}::{one}" for one in sorted(stated - inside))
+    return out
+
+
+def _count(number: int) -> str:
+    return f"{number} scenario{'' if number == 1 else 's'}"
+
+
+def _shortened(names: list[str]) -> str:
+    more = len(names) - NAMES_SHOWN
+    return ", ".join(names[:NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def _quoted(names: list[str]) -> str:
+    return ", ".join(f"`{one}`" for one in names)
+
+
+def _by_radius(this: Pass, head: str, small: list[str], unreached: list[str],
+               unrecorded: bool) -> tuple[list[str], reader.Block, str]:
+    readings, here, _fresh = _radius_at(this, head)
+    standing = radius.standing(readings)
+    suites = reader.as_blocks(this.resolved.end_to_end()["suites"])
+    uncounted = [globs.glob(one)
+                 for one in reader.as_texts(this.resolved.get(reader.RADIUS_UNCOUNTED))]
+    own = {_register_path(this), *(_file(one) for one in small)}
+    uncovered = [path for path in (here["files"] if unrecorded else unreached)
+                 if path not in own and not any(one.fullmatch(path) for one in uncounted)]
+    smoke = [one for suite in suites for one in reader.as_texts(suite[reader.SMOKE_SCENARIOS])]
+    row = radius.RADII.index(standing["radius"])
+    if uncovered:
+        row = min(row + 1, LARGE)
+        if row == MEDIUM and not _beyond(small, smoke):
+            row = LARGE
+    every: list[str] = []
+    unlisted: list[str] = []
+    stop = ""
+    for suite in suites:
+        try:
+            every += _listed(this, head, suite, len(suites) == 1)
+        except Halt as halted:
+            unlisted.append(reader.as_text(suite["name"]))
+            stop = stop or halted.why
+    every = _once(every)
+    added = _beyond(small, {SMALL: [], MEDIUM: smoke, LARGE: [*every, *smoke]}[row])
+    declined = _declined(this, head, added)
+    owed_now = _once([*small, *(one for one in added if one not in declined)])
+    left = _left_out(this, head, every, [*owed_now, *declined])
+    bare = [reader.as_text(one["name"]) for one in suites if not one[reader.SMOKE_SCENARIOS]]
+    unread = radius.once([*standing["unread"], *here["unread"]])
+
+    name = radius.RADII[row]
+    because = [*standing["because"][:REASONS_SHOWN]]
+    if len(standing["because"]) > REASONS_SHOWN:
+        because.append(f"{len(standing['because']) - REASONS_SHOWN} more")
+    reasons = "; ".join(because)
+    text = f"{standing['radius']}, {reasons}"
+    said = [f"The change's radius is {standing['radius']}, read at the {standing['at']}: "
+            f"{reasons}."]
+    if unread:
+        said.append(f"Not read, so the change is not taken for a small one: {'; '.join(unread)}.")
+        text += f"; not read: {'; '.join(unread[:REASONS_SHOWN])}"
+    if uncovered:
+        said.append(f"No scenario is recorded as covering {_quoted(uncovered)}, so more run: the "
+                    f"scenarios of a {name} radius.")
+        text += (f"; run as {name}, since no scenario is recorded as covering "
+                 f"{', '.join(uncovered[:REASONS_SHOWN])}")
+        if len(uncovered) > REASONS_SHOWN:
+            text += f" and {len(uncovered) - REASONS_SHOWN} more"
+    out: reader.Block = {
+        "radius": {"row": name, "read": standing["radius"], "at": standing["at"],
+                   "because": [*standing["because"]], "unread": [*unread]},
+        "widened_by": [*uncovered], "added": [*added], "declined": [*declined],
+        "smoke_missing": [*bare] if row == MEDIUM else [], "smoke": [*smoke]}
+    if row == MEDIUM and bare:
+        said.append(f"No smoke set is stated for {_quoted(bare)} "
+                    f"(`test_tiers.tiers[].{reader.SMOKE_SCENARIOS}`), so no smoke scenario of it "
+                    "ran, and that is not a pass.")
+    if left:
+        reason = f"a {name} radius does not ask for {'it' if len(left) == 1 else 'them'}"
+        out["left_out"] = {"count": len(left), "scenarios": [*left], "reason": reason}
+        said.append(f"Not run: {_count(len(left))}, since {reason}: {_shortened(left)}.")
+    if unlisted and row != LARGE:
+        said.append(f"How many scenarios of {_quoted(unlisted)} were not run is unknown: the suite "
+                    "states no `named.cases` to list them by.")
+    if declined:
+        said.append(f"Not run, declined by the person: {_count(len(declined))}: "
+                    f"{', '.join(declined)}.")
+    out["reply"] = [*said]
+    this.added = tuple(added)
+    this.radius_text = " ".join(text.replace("`", "").split())
+    return owed_now, out, stop if row == LARGE else ""
+
+
 def owed(this: Pass) -> reader.Block:
     stated = this.resolved.end_to_end()
     nothing: reader.Block = {"item": this.item, "owed": [], "missing": [], "exit": NOTHING}
@@ -205,24 +419,39 @@ def owed(this: Pass) -> reader.Block:
     out: reader.Block = {"item": this.item, "planned": [*planned], "reached": [*reached],
                          "reaches_no_scenario": [*unreached], "coverage": uncounted}
     every = _once([*planned, *_tied(this), *reached])
-    if not every:
-        return {**nothing, **out, "why": (
-            "no test plan is kept for the item" if plan is None
-            else "the test plan names no end-to-end scenario")
-            + ", none is tied to its criteria and the change reaches none"}
+    stop, smoke = "", list[str]()
+    if _reads_radius(this):
+        every, by_radius, stop = _by_radius(this, ledger.head(this.root), every, unreached,
+                                            uncounted is not None)
+        smoke = [one for one in reader.as_texts(by_radius.pop("smoke")) if one in every]
+        out.update(by_radius)
+    if not every and not stop:
+        why = ("no test plan is kept for the item" if plan is None
+               else "the test plan names no end-to-end scenario") + (
+                   ", none is tied to its criteria and the change reaches none")
+        if out.get("declined"):
+            why += ", and the person declined the ones its radius adds"
+        elif out.get("widened_by"):
+            why += (", and the suites hold no scenario to run for "
+                    f"{_quoted(reader.as_texts(out['widened_by']))}, which none covers")
+        return {**nothing, **out, "why": why}
     head = ledger.head(this.root)
     held = register.tracked_at(this.root, head)
     missing = [one for one in planned if one not in held]
+    lacking = [one for one in smoke if _file(one) not in held and one not in missing]
     if plan is not None and planned:
-        recorded = test_plan._load(os.path.join(
-            ledger.record_store(this.resolved, this.root), test_plan.SUBDIR,
-            ledger.repository_key(this.root), this.item, "scenarios.json"))
+        recorded = test_plan._load(os.path.join(_item_dir(this), "scenarios.json"))
         out["against_their_record"] = test_plan.scenario_state(this.root, plan, recorded)
-    out.update({"head": head, "owed": [*every], "missing": [*missing],
-                "remote": stated["remote"], "exit": FAILED if missing else PASSED})
-    if missing:
-        out["why"] = (f"the commit {head[:12]} does not contain {', '.join(missing)}, which the "
-                      "test plan names")
+    out.update({"head": head, "owed": [*every], "missing": [*missing, *lacking],
+                "remote": stated["remote"],
+                "exit": FAILED if missing or lacking else STOP if stop else PASSED})
+    if missing or lacking:
+        out["why"] = "; and ".join(
+            f"the commit {head[:12]} does not contain {', '.join(names)}, which {who}"
+            for names, who in ((missing, "the test plan names"),
+                               (lacking, f"`{reader.SMOKE_SCENARIOS}` names")) if names)
+    elif stop:
+        out["why"] = f"the change's radius asks for every end-to-end scenario, and {stop}"
     return out
 
 
@@ -303,20 +532,55 @@ def _cost(this: Pass, suite: reader.Block, *commands: str) -> str | None:
     return next((one for one in spends if one is not None), None)
 
 
+def _wide(this: Pass, scenarios: list[str]) -> list[str]:
+    return [one for one in scenarios if one in this.added]
+
+
+def _decline(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
+    wide = _wide(this, scenarios)
+    _keep(this, refused={"suite": suite["name"], "scenarios": [*wide], BEYOND: [*wide],
+                         "head": ledger.head(this.root), "taken": ledger._now()})
+    raise Declined
+
+
+def _refuse(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
+    _keep(this, refused={"suite": suite["name"], "scenarios": [*scenarios],
+                         "head": ledger.head(this.root), "taken": ledger._now()})
+
+
+def _why_these(this: Pass, scenarios: list[str]) -> str:
+    if this.radius_text is None:
+        return ""
+    wide = _wide(this, scenarios)
+    after = (f" The radius alone adds {', '.join(wide)}: a no is a no to those, and the others "
+             "stay owed." if wide else "")
+    return f" The change's radius: {this.radius_text}.{after}"
+
+
 def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], *commands: str) -> None:
     why = _cost(this, suite, *commands)
+    name = reader.as_text(suite["name"])
+    if this.asked.refused == name and _wide(this, scenarios):
+        if why is None:
+            raise Halt(STOP, f"the suite `{name}` costs nothing and nobody starts it by hand, so a "
+                       "no does not leave its scenarios out: they are owed for the change's "
+                       "radius. Run again without `--refused`")
+        _decline(this, suite, scenarios)
     if why is None:
         return
-    name = reader.as_text(suite["name"])
-    if this.asked.spends == name and sorted(this.asked.scenarios) == sorted(scenarios):
+    same = sorted(this.asked.scenarios) == sorted(scenarios)
+    if this.asked.spends == name and same and this.asked.radius == this.radius_text:
         return
     flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
+    if this.radius_text is not None:
+        flags += f" --radius {shlex.quote(this.radius_text)}"
     given = "" if this.asked.spends != name else (
         f"The go names {', '.join(this.asked.scenarios) or 'no scenario'}, which are not the ones "
-        "owed, so nothing was started. ")
+        "owed, so nothing was started. " if not same else
+        "The go names another radius than the one the change has now, so nothing was started. ")
     raise Halt(ASK, (
         f"{given}Running the end-to-end suite `{name}` costs money: {why}. It would run "
-        f"{', '.join(scenarios)}. Run again with `--spends {shlex.quote(name)} {flags}`: that call "
+        f"{', '.join(scenarios)}.{_why_these(this, scenarios)} Run again with `--spends {shlex.quote(name)} {flags}`: that call "
         "is what asks the person, so put no other question. Where they refuse it, run again with "
         f"`--refused {shlex.quote(name)}`."))
 
@@ -330,9 +594,11 @@ def _hold_the_refusal(this: Pass, suite: reader.Block, scenarios: list[str]) -> 
     name, head = reader.as_text(suite["name"]), ledger.head(this.root)
     if this.asked.spends == name or _go_names(this, reader.as_text(suite.get("workflow"))):
         return
-    if any(one.get("suite") == name and one.get("head") == head
+    if any(one.get("suite") == name and one.get("head") == head and not one.get(BEYOND)
            for one in reader.as_blocks(this.record().get("refused"))):
         flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
+        if this.radius_text is not None:
+            flags += f" --radius {shlex.quote(this.radius_text)}"
         raise Halt(STOP, f"the person refused to have the suite `{name}` started at this commit, so "
                    f"{', '.join(scenarios)} did not run and the change is not opened. Where they "
                    f"agree after all, run again with `--spends {shlex.quote(name)} {flags}`, or, for "
@@ -602,6 +868,11 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
         if why:
             raise Halt(STOP, why)
         by_hand = started == BY_HAND_WORDS
+        if this.asked.refused == suite["name"]:
+            if by_hand:
+                _decline(this, suite, scenarios)
+            _refuse(this, suite, scenarios)
+            _hold_the_refusal(this, suite, scenarios)
         if not pushed:
             if not by_hand:
                 _ask_the_cost(this, suite, scenarios)
@@ -620,7 +891,8 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
                     f"The go given does not name `{workflow}` and `{branch}`, so it was not "
                     "started. ")
                 raise Halt(ASK, f"{other}Start the workflow `{workflow}` by hand against `{branch}` at "
-                           f"{head}? It would run {', '.join(scenarios)}.{priced} On a yes, run "
+                           f"{head}? It would run {', '.join(scenarios)}.{priced}"
+                           f"{_why_these(this, scenarios)} On a yes, run "
                            "again with `--go` and the answer, which names the workflow and the "
                            f"branch; on a no, with `--refused {shlex.quote(workflow)}`.")
             _host(this, "dispatch", workflow, branch, this.asked.go)
@@ -693,9 +965,8 @@ def _one_suite(this: Pass, suite: reader.Block, scenarios: list[str]) -> reader.
     out["read_from_the_record"] = [one for one in scenarios if one not in todo]
     if todo:
         try:
-            if this.asked.refused == suite["name"]:
-                _keep(this, refused={"suite": suite["name"], "scenarios": [*todo],
-                                     "head": ledger.head(this.root), "taken": ledger._now()})
+            if this.asked.refused == suite["name"] and not _wide(this, todo):
+                _refuse(this, suite, todo)
             remote = this.resolved.end_to_end()["remote"] is True
             (_on_the_host if remote and suite.get("workflow") else _from_here)(this, suite, todo)
         except Halt as halted:
@@ -726,13 +997,56 @@ def _result(taken: reader.Block | None) -> str:
     return f"failed at {reader.as_text(taken.get('head'))[:12]}, {taken.get('where')}"
 
 
+def _ran_on_the_host(this: Pass, declined: list[str]) -> list[str]:
+    if this.resolved.end_to_end()["remote"] is not True:
+        return []
+    head, branch = ledger.head(this.root), _branch(this.root)
+    try:
+        parts = _by_suite(this, declined)
+    except Halt:
+        return []
+    return [one for suite, scenarios in parts if suite.get("workflow")
+            and _pushed(this, branch, head)
+            and _runs_of(this, reader.as_text(suite["workflow"]), head) for one in scenarios]
+
+
 def run(this: Pass) -> reader.Block:
-    answer = owed(this)
+    _keep_the_radius(this)
+    while True:
+        answer = owed(this)
+        declined = reader.as_texts(answer.get("declined"))
+        this.started_by_hand += tuple(_ran_on_the_host(this, declined)) if declined else ()
+        if set(this.started_by_hand) & set(declined):
+            answer = owed(this)
+        try:
+            return _run_what_is_owed(this, answer)
+        except Declined:
+            this.asked.refused = None
+
+
+def _in_order(this: Pass, parts: list[tuple[reader.Block, list[str]]]
+              ) -> list[tuple[reader.Block, list[str]]]:
+    last = [part for part in parts if len(_wide(this, part[1])) == len(part[1])]
+    return [*(part for part in parts if part not in last), *last]
+
+
+def _after_the_rest(this: Pass, suite: reader.Block, scenarios: list[str],
+                    before: list[reader.Block]) -> reader.Block:
+    todo = [one for one in scenarios if one not in _standing(this, scenarios)]
+    if todo and len(_wide(this, scenarios)) == len(scenarios) and any(
+            one["exit"] == FAILED for one in before):
+        return {"suite": suite["name"], "scenarios": [*scenarios], "exit": STOP,
+                "why": f"the suite `{suite['name']}` was not started, a scenario before it having "
+                       f"failed, so {', '.join(todo)} did not run"}
+    return _one_suite(this, suite, scenarios)
+
+
+def _run_what_is_owed(this: Pass, answer: reader.Block) -> reader.Block:
     if answer["exit"] != PASSED:
         return answer
     try:
         _hold_the_tree(this)
-        parts = _by_suite(this, reader.as_texts(answer["owed"]))
+        parts = _in_order(this, _by_suite(this, reader.as_texts(answer["owed"])))
         names = {reader.as_text(one["name"]) for one, _scenarios in parts}
         for given in (this.asked.spends, this.asked.refused):
             if given is not None and given not in names:
@@ -740,7 +1054,9 @@ def run(this: Pass) -> reader.Block:
                            f"are in {', '.join(f'`{one}`' for one in sorted(names))}")
     except Halt as halted:
         return {**answer, "exit": halted.exit_status, "why": halted.why}
-    suites = [_one_suite(this, suite, scenarios) for suite, scenarios in parts]
+    suites: list[reader.Block] = []
+    for suite, scenarios in parts:
+        suites.append(_after_the_rest(this, suite, scenarios, suites))
     exits = {int(str(one["exit"])) for one in suites}
     return {**answer, "suites": [*suites],
             "exit": next(one for one in RANKED if one in exits),
@@ -763,6 +1079,8 @@ def read(this: Pass) -> reader.Block:
          "executed": standing.get(one, {}).get("executed"),
          "where": standing.get(one, {}).get("where")} for one in scenarios]
     held = all(reader.as_block(one).get("state") == ties.PASSING for one in shown)
+    if answer["exit"] == STOP and not this.asked.scenarios:
+        return {**answer, "results": shown}
     return {**answer, "results": shown, "exit": PASSED if held and not missing else FAILED}
 
 
@@ -798,6 +1116,9 @@ def _parser() -> argparse.ArgumentParser:
                                  help="the suite whose cost the person agreed to")
             command.add_argument("--refused", default=None, metavar="SUITE",
                                  help="the suite whose cost the person refused")
+            command.add_argument("--radius", default=None, metavar="TEXT",
+                                 help="with `--spends`, what the change can break, as the question "
+                                 "printed it")
             command.add_argument("--go", default=None,
                                  help="the person's go for a workflow started by hand")
     return parser
@@ -809,7 +1130,8 @@ def _asked(args: argparse.Namespace) -> Asked:
     named: list[object] = listed if isinstance(listed, list) else []
     return Asked(_arg(args, "spends"), tuple(one for one in named if isinstance(one, str)),
                  _arg(args, "refused"), _arg(args, "go"),
-                 timeout if isinstance(timeout, float) else SECONDS, _arg(args, "carried_by"))
+                 timeout if isinstance(timeout, float) else SECONDS, _arg(args, "carried_by"),
+                 _arg(args, "radius"))
 
 
 def main(argv: list[str], host: performance.HostRead | None = None,

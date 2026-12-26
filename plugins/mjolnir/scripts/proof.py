@@ -75,6 +75,10 @@ class Proof:
     owes_no: tuple[str, ...] = ()
     refusals: tuple[str, ...] = ()
     tree: str = ""
+    notes: tuple[str, ...] = ()
+
+    def declined(self) -> tuple[str, ...]:
+        return tuple(row.test for row in self.scenarios if not row.owed)
 
 
 @dataclass
@@ -262,7 +266,7 @@ def _no_host(operation: str, _arguments: list[str], _root: str | None) -> reader
     raise scenarios.Unread(f"the kept results are read without the host, and {operation} was asked")
 
 
-def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str]:
+def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str, list[str]]:
     this = scenarios.Pass(subject.resolved, subject.tree, item, None, _no_host,
                           bound=subject.binding())
     answer = scenarios.read(this)
@@ -270,11 +274,17 @@ def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str]:
     carried = f" --carried-by {ours}" if ours and not claim.ref_is_for_item(
         subject.branch, item) else ""
     produce = _run_here(subject, "scenarios.py", f" --item {item}{carried}")
+    notes = reader.as_texts(answer.get("reply"))
+    rows = [Row(one, scenarios.DECLINED, owed=False)
+            for one in reader.as_texts(answer.get("declined"))]
     if answer["exit"] == scenarios.NOTHING:
-        return [], reader.as_text(answer.get("why"))
+        return rows, reader.as_text(answer.get("why")), notes
+    if answer["exit"] == scenarios.STOP:
+        rows.append(Row("every end-to-end scenario", reader.as_text(answer.get("why")),
+                        produce=f"state `named.cases` on the suite, and then {produce}"))
     missing = reader.as_texts(answer.get("missing"))
-    rows = [Row(one, "missing from the commit", produce=f"write it, commit, and then {produce}")
-            for one in missing]
+    rows += [Row(one, "missing from the commit", produce=f"write it, commit, and then {produce}")
+             for one in missing]
     runs = reader.as_blocks(this.record().get("runs"))
     for one in reader.as_blocks(answer.get("results")):
         name, passed = reader.as_text(one.get("scenario")), one.get("state") == ties.PASSING
@@ -289,7 +299,7 @@ def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str]:
             _count(one.get("executed")), subject.commit if one.get("state") else "",
             reader.as_text(one.get("where")), holds=passed,
             produce=produce if one.get("state") is None else f"mend it, commit, and then {produce}"))
-    return rows, ""
+    return rows, "", notes
 
 
 def _same_command(one: str, other: str) -> bool:
@@ -343,6 +353,8 @@ def _planned(subject: _Subject, item: str, units: list[Row], ran: dict[str, Row]
 
 
 def _weight(row: Row) -> int:
+    if not row.owed:
+        return -1
     return (1 if row.holds else 2) if row.commit and row.result != OTHER_COMMIT else 0
 
 
@@ -368,8 +380,10 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
         units, owes_no = _units(subject)
         ran: dict[str, Row] = {}
         nothing: list[str] = []
+        notes: list[str] = []
         for item in items:
-            rows, why = _scenario_rows(subject, item)
+            rows, why, noted = _scenario_rows(subject, item)
+            notes += [one if len(items) == 1 else f"Issue {item}: {one}" for one in noted]
             if why and why not in nothing:
                 nothing.append(why)
             for row in rows:
@@ -386,11 +400,12 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
                                        f"{error}",), tree=tree)
     refusals = [_refusal(f"the {row.label} tests", row) for row in units
                 if row.owed and not row.holds]
-    refusals += [_refusal("the end-to-end scenario", row) for row in ran.values() if not row.holds]
-    if not ran:
+    refusals += [_refusal("the end-to-end scenario", row) for row in ran.values()
+                 if row.owed and not row.holds]
+    if not any(row.owed for row in ran.values()):
         owes_no += [f"No end-to-end scenario is owed: {why}." for why in nothing]
     return Proof(commit, tuple(units), tuple(ran.values()), tuple(plans), tuple(owes_no),
-                 tuple(refusals), tree)
+                 tuple(refusals), tree, tuple(notes))
 
 
 def refused(proof: Proof) -> str:
@@ -406,14 +421,15 @@ def _counted(number: int, what: str) -> str:
 def summary(proof: Proof) -> str:
     owed_units = [row for row in proof.units if row.owed]
     owed = [_counted(len(owed_units), "unit test run")] if owed_units else []
-    owed += [_counted(len(proof.scenarios), "end-to-end scenario")] if proof.scenarios else []
+    owed_scenarios = [row for row in proof.scenarios if row.owed]
+    owed += [_counted(len(owed_scenarios), "end-to-end scenario")] if owed_scenarios else []
     if proof.refusals:
         said = f"{_counted(len(proof.refusals), 'test result')} owed did not pass."
     elif owed:
         said = f"every test result this change owes passed: {' and '.join(owed)}."
     else:
         said = "this change owes no test result."
-    return f"At `{proof.commit}`, {said}"
+    return " ".join([f"At `{proof.commit}`, {said}", *proof.notes])
 
 
 def _cells(rows: tuple[Row, ...]) -> list[str]:
@@ -457,6 +473,9 @@ def rendered(proof: Proof) -> list[str]:
     if proof.units:
         out += ["The unit tests the change affects:", ""]
         out += _table(["Tier"], [[row.label, *_cells((row,))] for row in proof.units])
+    if proof.notes:
+        out += ["The end-to-end scenarios its radius asks for:", "",
+                *[f"- {' '.join(one.split())}" for one in proof.notes], ""]
     in_a_plan = {row.test for plan in proof.plans for line in plan.lines for row in line.shown}
     beside = [row for row in proof.scenarios if row.test not in in_a_plan]
     if beside:

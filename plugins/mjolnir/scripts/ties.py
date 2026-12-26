@@ -278,6 +278,11 @@ def validate_scenarios(value: reader.Value) -> reader.Block:
             raise TieError(f"the record's {key} are not a list ({CITATION}).")
     for index, taken in enumerate(reader.as_list(value.get("runs"))):
         _validate_run(taken, f"runs[{index}]", {*RUN_KEYS, RAN_ON})
+    for index, refused in enumerate(reader.as_list(value.get("refused"))):
+        beyond = refused.get("beyond", []) if isinstance(refused, dict) else None
+        if not isinstance(beyond, list) or not all(isinstance(one, str) for one in beyond):
+            raise TieError(f"refused[{index}] names no list of scenarios beyond the small row "
+                           f"({CITATION}).")
     return value
 
 

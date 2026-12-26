@@ -53,6 +53,7 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import critic  # noqa: E402 -- the agent id's shape and the findings digest, never a second copy
+from globs import glob as glob  # noqa: E402, PLC0414
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 
 # The class this hook carrier declares beside itself (§ Whether a project can adopt
@@ -130,6 +131,8 @@ class ItemState(NamedTuple):
     items: tuple[str, ...] = ()
     section: str = ""
     documents: Callable[[str], list[str]] | None = None
+    declined: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 class Readable(Protocol):
@@ -139,29 +142,6 @@ class Readable(Protocol):
 
 
 # --- the tiers ---------------------------------------------------------------
-
-
-def glob(pattern: str) -> re.Pattern[str]:
-    """A path glob as a pattern over a whole path: `*` and `?` within a directory, `**` across."""
-    out: list[str] = []
-    index = 0
-    while index < len(pattern):
-        if pattern.startswith("**/", index):
-            out.append("(?:.*/)?")
-            index += 3
-        elif pattern.startswith("**", index):
-            out.append(".*")
-            index += 2
-        elif pattern[index] == "*":
-            out.append("[^/]*")
-            index += 1
-        elif pattern[index] == "?":
-            out.append("[^/]")
-            index += 1
-        else:
-            out.append(re.escape(pattern[index]))
-            index += 1
-    return re.compile("".join(out))
 
 
 def _whole(value: reader.Value) -> int | None:
@@ -633,6 +613,12 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
+            if held.notes:
+                taken[END_TO_END]["radius"] = list[reader.Value](held.notes)
+            if held.declined:
+                taken[END_TO_END] = {**taken[END_TO_END], "admits": False, "why": (
+                    f"the person declined {', '.join(held.declined)}, which the change's radius "
+                    "asks for, so the merge is theirs to decide")}
         base = reader.as_text(state.get("baseRefName"))
         taken["done"] = done_reading(
             resolved, state,
@@ -666,6 +652,9 @@ def record_answer(decision: reader.Block) -> str:
             f"(passed at {reader.as_text(one.get('head'))[:12]}, executed {one.get('executed')}, "
             f"{reader.as_text(one.get('taken'))}, on {reader.as_text(one.get('where'))})"
             for one in reader.as_blocks(scenarios.get("runs"))) or "no run")
+        noted = reader.as_texts(scenarios.get("radius"))
+        if noted:
+            ran += f"; {' '.join(noted)}"
         reasoned = reader.as_texts(scenarios.get("uncovered"))
         if reasoned:
             ran += f", no scenario by a written reason: {', '.join(reasoned)}"
@@ -911,7 +900,8 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
         carried, proven = qa.proof_at(resolved, [*items], root, False)
         answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
         shown = ItemState(answer, bundle, tree_head, store, repository,
-                          unproven=proven.refusals, items=tuple(carried),
+                          unproven=proven.refusals, declined=proven.declined(),
+                          notes=proven.notes, items=tuple(carried),
                           documents=functools.partial(_documents_wrong, resolved, root, carried,
                                                       tree_head))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
@@ -1132,11 +1122,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     performance_why: Callable[[str], str] | None = None,
                     unproven: tuple[str, ...] = (), items: tuple[str, ...] = (),
                     section: str = "",
-                    documents: Callable[[str], list[str]] | None = None) -> reader.Block:
+                    documents: Callable[[str], list[str]] | None = None,
+                    declined: tuple[str, ...] = (), notes: tuple[str, ...] = ()) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger, unproven, items, section, documents),
+                tied, ties_unread, no_ledger, unproven, items, section, documents,
+                declined, notes),
                 host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
@@ -1209,6 +1201,22 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    reasoned.get("admits") is True and record_answer(reasoned).endswith(
                        "; end-to-end no run, no scenario by a written reason: c1"),
                    record_answer(reasoned) + str(reasoned.get("fell_back")))
+        large = tied_to([a_test(run=a_run())])
+        for name, refused_as, turned_down in (
+            ("declined", (), ("e2e/b.py",)),
+            ("failed", ("the end-to-end scenario `e2e/b.py`: failed at the head",), ()),
+            ("missing", ("the end-to-end scenario `e2e/b.py`: has no result at this commit",), ()),
+        ):
+            got = decided(config=suited, tied=large, unproven=refused_as, declined=turned_down)
+            check_that(f"⛔ a large change with one {name} scenario its radius asks for is not "
+                       "admitted, and it is named", got.get("admits") is False
+                       and len(reader.as_list(got.get("fell_back"))) == 1
+                       and "e2e/b.py" in str(got.get("fell_back")), str(got.get("fell_back")))
+        noted = decided(config=suited, tied=large, notes=("No smoke set is stated for `a`.",))
+        check_that("and with every scenario passed it is admitted, its record naming a missing "
+                   "smoke set", noted.get("admits") is True
+                   and "No smoke set is stated for `a`." in record_answer(noted),
+                   record_answer(noted) + str(noted.get("fell_back")))
         no_criterion: reader.Block = {"criteria": [], "refused": []}
         for name, tied, wanted in (
             ("a scenario run at another commit", tied_to([a_test("stale", a_run(head=OTHER))]),
