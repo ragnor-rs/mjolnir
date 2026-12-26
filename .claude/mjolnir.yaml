@@ -1151,6 +1151,7 @@ test_tiers:
       - workflow: "Stop log"
       - workflow: "Local tests carrier"
       - workflow: "Scenarios carrier"
+      - workflow: "Product documents carrier"
       - workflow: "Artifacts table"
       - workflow: "Run log"
       - workflow: "Records review"
