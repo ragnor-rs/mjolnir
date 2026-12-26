@@ -1484,12 +1484,40 @@ def done_held(resolved: Reading, change: str, head: str,
     return held, offer
 
 
+def documents_held(resolved: reader.Config, root: str, items: list[str], head: str, base: str
+                   ) -> list[str]:
+    import product_documents  # noqa: PLC0415
+
+    if head != ledger.head(root):
+        return []
+    try:
+        return [why for item in items
+                for why in product_documents.withheld(resolved, root, item, head, base)]
+    except product_documents.Unreadable as error:
+        raise Unreadable(f"the reading of the documents that describe the product is unread: {error}"
+                         ) from error
+
+
+def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | None) -> str:
+    import enforce  # noqa: PLC0415
+
+    slug, _, number = change.rpartition("#")
+    _head, base, unread = enforce.change_head(slug, number, run=host)
+    if unread:
+        raise Unreadable(f"the branch `{change}` is against could not be read on the host: {unread} "
+                         "(§ 62)")
+    return base
+
+
 def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None,
           no_item: bool = False) -> reader.Block:
     answers, proven = proven_at(resolved, items, root, no_item, head)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
+    carried = [plan.item for plan in proven.plans if plan.item]
+    if carried:
+        held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
     return ask(answers, proven, body, head, ledger.head(root), clean, held, offer)
 
 
@@ -1619,6 +1647,7 @@ def _quiet(call: Callable[[], int]) -> int:
 
 
 def self_test() -> int:
+    import _product_documents_suite  # noqa: PLC0415
     import critic  # noqa: E402
 
     failures = 0
@@ -2210,7 +2239,18 @@ def self_test() -> int:
             except SystemExit as stopped:
                 return stopped.code if isinstance(stopped.code, int) else 2
 
+        check_that("⛔ `ask` exits 1 where nobody read the documents that describe the product (§ 62)",
+                   asked(head) == 1, "")
+        for each in ("7", "70"):
+            _product_documents_suite.plant(reader.load(project), repo, each)
         check_that("`ask` exits 0 where the ask may be put", asked(head) == 0, "")
+        shapes: tuple[tuple[str, str | None], ...] = (
+            ("no review of the documents is kept", None),
+            ("a finding of that review is open", "open"))
+        for label, reviewed in shapes:
+            _product_documents_suite.plant(reader.load(project), repo, "7", review=reviewed)
+            check_that(f"⛔ `ask` exits 1 where {label}", asked(head) == 1, "")
+        _product_documents_suite.plant(reader.load(project), repo, "7")
         check_that("⛔ `ask` with no `--change` is refused at the command line, exit 2",
                    asked(head, change=None) == 2, "")
         check_that("⛔ `ask` exits 2 where the host does not answer, never 0",

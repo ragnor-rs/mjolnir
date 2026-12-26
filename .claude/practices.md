@@ -1078,6 +1078,15 @@ URL
 
 Looked up at: https://developer.atlassian.com/cloud/trello/rest/api-group-cards/
 
+## User documentation is changed in the same change as the code that makes it wrong
+
+Applies to: user documentation describing behaviour a code change alters
+
+The implementing role corrects the listed or found documents on the branch before the pull request
+opens, and the reviewer checks them again (#954)
+
+Looked up at: https://google.github.io/styleguide/docguide/best_practices.html
+
 ## A Trello card description holds up to 16384 characters
 
 Applies to: writes to a Trello card

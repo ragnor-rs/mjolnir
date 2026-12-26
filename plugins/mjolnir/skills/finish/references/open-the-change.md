@@ -143,6 +143,9 @@ The commit and the push are made in the item's tree. What the shared checkout ta
 ⛔ **A conflict step 6 found, or a base that moved ahead, is taken by merging the base into the
 item branch and pushing.** Never a rebase of the pushed branch and a force push, which the guard
 refuses: [`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base).
+A base that changed a file the change or its documents touch puts the reading of the documents out
+of date: take [`product-documents.md`](../../implement/references/product-documents.md) again over
+the merged tree, before the push.
 
 ## 5. The pull request
 
@@ -308,8 +311,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_change.py" --repo <owner>/<repo> \
   --item <the item> [--item <an item the change also closes>]…
 ```
 
-⛔ `--item` names each item the change carries, so that its test plan and its results are held, and
-`--no-item` stands in its place for a change with none.
+⛔ `--item` names each item the change carries, so that its test plan, its results and its reading of
+the project's documents
+([`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-is-refused-while-an-answer-is-missing))
+are held, and `--no-item` stands in its place for a change with none.
 
 It holds what the change's tests have shown, by
 [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened),
@@ -326,6 +331,10 @@ before it writes, makes the create once and reads the change back.
   the kept test plan or a scenario with neither the person's go nor a stated repair, named with
   its lines ([`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)), which goes back to the implementing role. Nothing is opened; fix what it
   names and run it again.
+  A reading of the project's documents that is missing, incomplete or out of date is refused the
+  same way: take [`product-documents.md`](../../implement/references/product-documents.md) again,
+  and commit and push what it corrects. The reading is kept for each item the change carries. Where
+  the refusal names a file left out of the commit, keep it with the `--commit` it prints.
 - **It exits 4** ⇒ read back as not opened, the client's own output named.
 - **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until
   `gh pr list --head <the claim's branch>` is read: a create the host took and a read that failed

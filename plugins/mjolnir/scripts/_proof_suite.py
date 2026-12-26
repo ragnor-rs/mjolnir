@@ -98,6 +98,12 @@ class Change:
         scenarios._taken(this, suite, [FLOW], FLOWS, this.now(), status, (count, []), "",
                          ties.HERE_RUN, {})
 
+    def documents(self, base: str = "", item: str = "1") -> None:
+        import _product_documents_suite  # noqa: PLC0415
+
+        _product_documents_suite.plant(self.resolved(), self.root, item,
+                                       base or _product_documents_suite.HOST_BASE)
+
     def proven(self, *items: str, no_item: bool = False) -> proof.Proof:
         return qa.proven_at(self.resolved(), [*items], self.root, no_item)[1]
 
@@ -325,6 +331,7 @@ def self_test() -> int:
             return qa.asked(three.resolved(), [], three.root, body, "an-owner/a-repository#7",
                             three.head(), host)["put"] is True
 
+        three.documents()
         put_first = on_host()
         three.flows(status=1)
         failed_put = on_host()

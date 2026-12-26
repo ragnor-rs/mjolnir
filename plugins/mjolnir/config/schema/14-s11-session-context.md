@@ -358,7 +358,8 @@ under `dir`**: the criteria ledger and its iteration count
 the evidence bundle, an item's research, practice note, critic records and kept reports, its ties,
 a grouping's records, a branch's local test runs
 ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine))
-and a change's performance figures. One resolver, `ledger.record_store`, answers the directory for
+a change's performance figures and the reading of a project's documents
+([§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them)). One resolver, `ledger.record_store`, answers the directory for
 all of them: `mjolnir/records` under the directory `git rev-parse --git-common-dir` names, beside
 the plans a save keeps there. Four properties decide it, each one a way `dir` failed:
 

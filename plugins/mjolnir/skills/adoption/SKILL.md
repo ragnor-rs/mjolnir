@@ -77,6 +77,11 @@ Its `performance` line counts the figures the project holds a change to, or says
 by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
 It changes no verdict.
 
+Its `product documents` line names the documents the project lists, or says that none is listed and
+what each change does then, by
+[`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it).
+It changes no verdict.
+
 Its `release tests` line, printed only where the project cuts releases and states neither its full
 suite nor that it has no tests, says that every release there is refused until it does, by
 [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states).

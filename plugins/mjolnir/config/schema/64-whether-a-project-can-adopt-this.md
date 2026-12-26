@@ -83,6 +83,8 @@ runs without one, and what tells a project already adopted is the session's own 
 
 **How many performance targets a project states, or that it states none, is reported the same
 way** ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it)).
+So is whether it lists the documents that describe its product
+([§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it)).
 
 **A project that cuts releases and states neither its full test suite nor that it has no tests is
 told that every release is refused until it does, and is no less ready**

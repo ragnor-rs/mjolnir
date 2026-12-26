@@ -30,5 +30,12 @@ pushed.
   commit is read by the command above, and the results are taken again at it.
 - Then step 4's push and step 5's pull request run as for any item, over the person's
   commits. The upstream check of step 4 is unchanged.
+- ⛔ The documents that describe the product are read by this role before step 5, since no
+  implementing role ran, by
+  [`product-documents.md`](../../implement/references/product-documents.md) and
+  [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them).
+  It corrects none of them: each wrong document is named to the person with what is wrong, through
+  the same question, and the result is kept once their commit corrects it. Where a path stays
+  uncommitted on their word, it is kept with `--commit <their commit>`.
 
 The reply names the route and says no commit of this role's is in the change.
