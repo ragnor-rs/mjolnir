@@ -174,7 +174,7 @@ The plan first, then the write. Nothing is written unless every answer holds, an
 - **A refusal is a refusal.** The report names every key that is short, all of them at once. Answer
   them and run again; nothing is written in between. A configuration that neither states nor
   declines the window threshold, or the radius mode, is refused here, though every role still reads
-  it.
+  it. So is one that cuts releases and states neither its test suites nor why it has none (§ 56).
 - **A key new to a file that already exists is placed inside the block it belongs to**, or at the
   end of the file where its whole block is absent — which is how a question left open on the first
   run is answered on a later one. A key the carrier could not place is named, not appended, and the
