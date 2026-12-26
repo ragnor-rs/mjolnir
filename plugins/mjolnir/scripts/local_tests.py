@@ -171,8 +171,21 @@ def _unrun(resolved: reader.Config, one: reader.Block, suite: reader.Block,
     return reader.as_text(where.get("runs_at")), ""
 
 
+class Prepared:
+    def __init__(self, resolved: reader.Config, root: str) -> None:
+        self.config = resolved
+        self.root = root
+        self.taken: tuple[dict[str, str], str | None] | None = None
+
+    def answer(self) -> tuple[dict[str, str], str | None]:
+        if self.taken is None:
+            self.taken = local_checks.prepare(self.config, self.root, self.root)
+        return self.taken
+
+
 def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
-           told: dict[str, str], unread: str | None, timeout: float | None) -> reader.Block:
+           told: dict[str, str], unread: str | None, timeout: float | None,
+           prepared: Prepared) -> reader.Block:
     basis = reader.as_text(suite.get("basis"))
     out: reader.Block = {"suite": suite.get("suite"), "tier": suite.get("tier"), "basis": basis,
                          "says": suite.get("says"), "key": suite.get("key"), "runs": []}
@@ -190,12 +203,17 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
                            f"{unread}. Fetch the base and run again")
         else:
             at, why = _unrun(resolved, one, suite, head)
+        held: dict[str, str] = {}
+        if not why:
+            held, unprepared = prepared.answer()
+            why = unprepared or ""
         if why:
             kept.update({"ran": False, "why": why, "reading": NOT_ESTABLISHED})
         else:
             within = os.path.normpath(os.path.join(root, os.path.relpath(
                 os.path.realpath(at), os.path.realpath(ledger.top(resolved.code_root)))))
-            status, output = _launch(reader.as_text(one.get("runs")), within, told, timeout)
+            status, output = _launch(reader.as_text(one.get("runs")), within,
+                                     {**held, **told}, timeout)
             count, skipped = qa.counts(output)
             said_none = says_none(output, count)
             kept.update({"ran": True, "status": status, "executed": count,
@@ -249,6 +267,7 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
     if unread is None and any("\n" in name or "\r" in name for name in paths):
         unread = "a changed path holds a line break, which a file of one path to a line cannot carry"
     suites: list[reader.Value] = []
+    prepared = Prepared(resolved, root)
     with tempfile.TemporaryDirectory() as beside:
         told: dict[str, str] = {}
         if unread is None:
@@ -257,7 +276,8 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
                 handle.writelines(f"{name}\n" for name in paths)
             told = {BASE_VARIABLE: f"{REMOTE}/{base}", FILES_VARIABLE: listed}
         for suite in reader.as_blocks(local.get("suites")):
-            suites.append(_suite(resolved, root, suite, head, told, unread, timeout))
+            suites.append(_suite(resolved, root, suite, head, told, unread, timeout,
+                                 prepared))
     after = ledger.binding(root, config)
     moved = ledger.stale_by(before, after)
     if moved:
@@ -427,6 +447,15 @@ def _a_stated(where: str, root: str, tiers: str) -> reader.Config:
     return reader.load(project)
 
 
+def _preparing(where: str, root: str, tiers: str, command: str) -> reader.Config:
+    path = os.path.join(_a_stated(where, root, tiers).skills_root, ".claude", "mjolnir.yaml")
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text.replace("\nhost:\n", f"\nhost:\n  local_environment: \"{command}\"\n", 1))
+    return reader.load(os.path.dirname(os.path.dirname(path)))
+
+
 def _tiers(affected: str | None = AFFECTED, whole: bool = True, setting: bool = False,
            started: str = "automatic") -> str:
     return ("test_tiers:\n  carrier: list\n"
@@ -518,6 +547,31 @@ def self_test() -> int:
                        repr(report(record)))
             check_that("and the kept record answers with the same exit",
                        read(reaching, root)[1] == exits)
+
+        def preparing(name: str, tiers: str, command: str) -> reader.Config:
+            return _preparing(os.path.join(scratch, name), root, tiers, command)
+
+        tools, asked_of = os.path.join(scratch, "tools"), os.path.join(scratch, "asked-of")
+        os.makedirs(tools)
+        with open(os.path.join(tools, "a-runner"), "w", encoding="utf-8") as handle:
+            handle.write("#!/bin/sh\necho executed 4\n")
+        os.chmod(os.path.join(tools, "a-runner"), 0o755)
+        write("affected.sh", "a-runner\n")
+        found = only(run(preparing("prepared", _tiers(), f"echo {tools}"), root))
+        check_that("a command finds its tool in the directory `host.local_environment` prepares",
+                   found.get("reading") == PASSING, repr(found))
+        write("affected.sh", f"touch {asked_of}.ran\necho executed 2\n")
+        record = run(preparing("unprepared", _tiers(),
+                               "echo Python 3.999 is not installed >&2; exit 2"), root)
+        check_that("a preparation that cannot find the stated version is not established, naming "
+                   "it, and starts nothing",
+                   only(record).get("reading") == NOT_ESTABLISHED and status_of(record) == 3
+                   and "Python 3.999" in report(record)[0]
+                   and not os.path.exists(f"{asked_of}.ran"), repr(record))
+        run(preparing("idle", _tiers(affected=None, whole=False), f"touch {asked_of}; echo /"),
+            root)
+        check_that("nothing is prepared where no suite has a command to run",
+                   not os.path.exists(asked_of))
 
         write("affected.sh", "echo executed 2\n")
         unstated = stated("unstated", _tiers(affected=None))

@@ -67,9 +67,10 @@ answered by the host alone. A value that is neither is refused.
 
 **`local_environment` is the command that prepares what those checks run with**: a language
 version, a checker, a package. It is run once before a pass, at the code root, and prints one
-directory, which is put first on `PATH` for every check. The versions it installs are stated where
-the host's own workflows read them, and this key repeats none. Omitted, the checks run with what
-the machine has. A blank command is refused.
+directory, which is put first on `PATH` for every check. The tests a session runs on its own
+machine (§ 31) are prepared by it the same way. The versions it installs are stated where the host's
+own workflows read them, and this key repeats none. Omitted, both run with what the machine has. A
+blank command is refused.
 
 **`not_locally` is the reason one command cannot be run on a session's machine**, written beside the
 `mirrors` it is about, on the entry or on the job member. The reason is shown wherever the check is
