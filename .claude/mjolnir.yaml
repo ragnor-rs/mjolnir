@@ -3998,7 +3998,11 @@ performance:
   targets: none
 
 product_documents:
-  files: none
+  files:
+    - "README.md"
+    - "docs/artifacts.md"
+    - "docs/single-source-of-truth.md"
+    - "docs/working-on-the-toolkit.md"
 
 qa_batch:
   # § 58's default, and a measurement rather than a choice left unmade: what this repository
