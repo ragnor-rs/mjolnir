@@ -3314,6 +3314,10 @@ rule. The setting is held by `config.py --self-test`, the refusal at the open by
 `open_change.py --self-test`, and the ones at the merge ask, the merge offer and a merge a policy
 admits by `qa.py --self-test`, `merge_offer.py --self-test` and `merge_policy.py --self-test`.
 
+This repository is a subject of the rule. `product_documents.files` in `.claude/mjolnir.yaml` lists
+its documents, this one among them, so an item's change here is read against each of them before its
+pull request opens and again in the review.
+
 ### What this check deliberately does not hold
 
 - **Whether a reading was right.** A result naming a document as unaffected is held to have named
