@@ -420,6 +420,10 @@ try_it:
 performance:
   targets: none
 
+# § 62's absent case: each change searches the project for the documents it makes wrong.
+product_documents:
+  files: none
+
 # § 54's opt-out, stated rather than left unset: unset is refused wherever a command calls Python.
 type_check:
   carrier: none

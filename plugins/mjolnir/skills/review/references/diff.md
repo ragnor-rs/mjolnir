@@ -72,12 +72,34 @@ anything is said about it.
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
   against *this* change, and the document moves on this branch rather than in a later item. The
   test is three-way — whether the change **contradicts, extends or invalidates** what a document
-  states. Which documents those are is the project's own fact and the surface carries no key for
-  it, so the role states which ref it read them at rather than defaulting to the tree: the work tree
-  answers about unreleased behaviour. The ref half does have a key —
-  [`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix`
-  joined onto the grouping's own value, where the project carries a grouping of that kind — so the
-  role reads it there rather than asking, and asks only where the facet names no prefix.
+  states. [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#the-review-reads-the-documents-again)
+  states which documents those are and that they are read as they stand on the change's own branch.
+  What the implementing role found is read first, and its output goes into the critic's brief:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/product_documents.py" --skills-root <skills-root> read --item <the item> --root <work-root>
+  ```
+
+  ⛔ The result is a claim, not a verdict: read each document it names and each listed one again,
+  and where no list is stated, search for one it missed. A document still wrong, new behaviour it
+  leaves out, and a result that is missing or out of date are each a finding. Then keep this role's
+  own reading, in the fields `product_documents.py form` prints, once the result holds at the head:
+
+  ```bash
+  python3 "${CLAUDE_PLUGIN_ROOT}/scripts/product_documents.py" --skills-root <skills-root> review --item <the item> --file <the reading> --root <work-root>
+  ```
+
+  Where a file the person left out of the commit is still in the tree, both commands take
+  `--commit <the change's head>` as well. A finding is kept in the state the form names for it
+  before its fix and after, never left out once raised. A change that carries several items has
+  both commands run for each. One that carries none keeps no reading: the documents are read all
+  the same, and each wrong one is a finding.
+- **The specification the change contradicts.** Where the project keeps a specification of its
+  own, [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them) does not cover it, and a change that contradicts, extends or invalidates it is a
+  finding by the same three-way test. The role states which ref it read it at rather than
+  defaulting to the tree, since the work tree answers about unreleased behaviour. The ref is
+  [`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` joined onto the grouping's own value, where the project carries a
+  grouping of that kind: the role reads it there, and asks only where the facet names no prefix.
 - **A layering or boundary rule the change crosses.** These are the findings most likely to be
   waved through, because each looks local and reads as style. The tier most likely to break on a
   review fix is the one the finding never mentioned — a type moved between packages, for one — so a

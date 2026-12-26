@@ -1,0 +1,27 @@
+name: Product documents carrier
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions: {}
+
+jobs:
+  product-documents-carrier:
+    name: Product documents carrier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Plant each result and review that must be refused, and assert each reading
+        run: python3 plugins/mjolnir/scripts/product_documents.py --self-test

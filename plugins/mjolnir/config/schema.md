@@ -529,3 +529,11 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - What each cause leads to
   - Whether a fix worked
   - The review's carrier, and what it holds
+- 62. The documents that describe what a project does, kept true by the change that alters them
+  [69-s62-the-documents-that-describe-what-a-project-does.md](schema/69-s62-the-documents-that-describe-what-a-project-does.md)
+  - The step, and what it answers
+  - What the result is bound to
+  - The review reads the documents again
+  - What is refused while an answer is missing
+  - What setup and the adoption check say about it
+  - The carrier, and what it does not hold

@@ -19,8 +19,10 @@ typed per pass. The title is held to the project's form and the title and body t
 before anything is written; a refusal opens nothing. So are the kept test plan of each item the branch
 carries, or `--item` names, and its written scenarios as the branch has them: a change to either
 that neither the person's recorded go nor a stated repair settles is refused with what changed
-(§ 47). No word sets any other field: a milestone, a label, an assignee, a reviewer, a project or a
-draft state is refused on the command line, since no step states when a change carries one.
+(§ 47). And so is the reading of the documents that describe the product: an item's change with none
+kept, or one that no longer matches the pushed commit, is refused (§ 62). No word sets any other
+field: a milestone, a label, an assignee, a reviewer, a project or a draft state is refused on the
+command line, since no step states when a change carries one.
 
 The change is read back from the host after the create and never from the call's exit status, and
 the create is never retried: a call that died after the host opened the change is read back by its
@@ -226,6 +228,28 @@ def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
     return notes
 
 
+def hold_the_documents(args: _Arguments, resolved: config.Config, base: str) -> list[str]:
+    import ledger  # noqa: PLC0415
+    import product_documents  # noqa: PLC0415
+    import proof  # noqa: PLC0415
+
+    root, branch = str(args.repo_root), str(args.branch)
+    try:
+        top = ledger.top(root)
+        items = proof.items_of(resolved, top, branch, args.item, args.no_item)
+        commit = _published(root, args.remote, branch) if items else ""
+        refused = [why for why in (product_documents.result_missing(resolved, top, one, commit, base)
+                                   for one in items) if why]
+    except (test_plan.Unreadable, product_documents.Unreadable, ledger.Unreadable,
+            ledger.LedgerError, proof.ProofError, OSError) as error:
+        raise Refused("which documents the change made wrong is unread, so nothing is opened: "
+                      f"{error}") from None
+    if refused:
+        raise Refused("\n".join(refused))
+    return [] if items else ["no item is behind this change, so no reading of the documents that "
+                             "describe the product is held (§ 62); its review reads them"]
+
+
 def prepared(args: _Arguments,
              tracker: Optional[corrections.Tracker] = None) -> tuple[str, str, list[str]]:
     """`(the base, the body's text, notes)`, or `Refused` before anything is sent to the host."""
@@ -260,7 +284,8 @@ def prepared(args: _Arguments,
     except claim.ClaimError as error:
         raise Refused(f"the base: {error}") from None
     notes = [*([note] if note else []), f"the title: {why}",
-             *hold_what_stands(args, loaded, base, tracker)]
+             *hold_what_stands(args, loaded, base, tracker),
+             *hold_the_documents(args, loaded, base)]
     said, code = boundary.write_report(f"{args.title}\n\n{body}", SURFACE,
                                        args.skills_root, args.source_root)
     if code != 0:
@@ -432,6 +457,9 @@ def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
     stated.parent.mkdir()
     shipped = HERE.parent / "config" / "examples" / "github-issues.yaml"
     stated.write_text(shipped.read_text())
+    claim.git(one, "add", "-f", ".claude/mjolnir.yaml")
+    claim.git(one, "commit", "--quiet", "-m", "the configuration")
+    claim.git(one, "push", "--quiet", "origin", "feature/7-x")
     return one, stack
 
 
@@ -469,6 +497,8 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
             if body is None:
                 body = qa.into("A summary.\n", one.section(no_item="--no-item" in more))
             file.write_text(body)
+            if "--no-item" not in more:
+                one.documents("main")
             calls: list[Sequence[str]] = []
 
             def host(argv: Sequence[str], _timeout: int) -> tuple[int, str]:
@@ -580,8 +610,10 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
+    import _product_documents_suite  # noqa: PLC0415
     import corrections  # noqa: PLC0415
     import ledger  # noqa: PLC0415
+    import product_documents  # noqa: PLC0415
     import qa  # noqa: PLC0415
     import ties  # noqa: PLC0415
 
@@ -709,10 +741,35 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
               not opened_so and "unread" in said, said)
         approve()
         opened_so, said = made(resolved.skills_root)
-        check("and goes on once the person approved it", opened_so, said)
+        check("⛔ once the person approved it, an item with no reading of its documents is refused, "
+              "and never as none affected", not opened_so and "no result says" in said
+              and "product_documents.py keep" in said, said)
+        _product_documents_suite.plant(resolved, root, "7", "main")
+        opened_so, said = made(resolved.skills_root)
+        check("and with a reading that matches the pushed commit it goes on", opened_so, said)
+        with unittest.mock.patch.object(product_documents, "result_missing", return_value=None):
+            commit("def test_new():\n    return 2\n")
+            planted = hold_the_documents(args, resolved, "main")
+        try:
+            hold_the_documents(args, resolved, "main")
+            said = "it was not refused"
+        except Refused as error:
+            said = str(error)
+        check("⛔ content committed after the reading is refused, naming what moved, and with that "
+              "comparison left out it would have opened",
+              planted == [] and "e2e/test_new.py" in said and "changed" in said, said)
+        args.item = ["8"]
+        try:
+            hold_the_documents(args, resolved, "main")
+            said = "it was not refused"
+        except Refused as error:
+            said = str(error)
+        check("⛔ an item the branch does not name is held by `--item`", "item 8" in said, said)
 
 
 def self_test() -> int:
+    import _product_documents_suite  # noqa: PLC0415
+
     failures = 0
 
     def check(label: str, ok: bool, detail: str = "") -> None:
@@ -775,6 +832,7 @@ def self_test() -> int:
                      "--body-file", str(body), "--repo-root", one, "--source-root", one,
                      "--grouping-value", "x", "--skills-root", one])
         _write_section(args, config.load(one))
+        _product_documents_suite.plant(config.load(one), one, "7", "release/x")
         try:
             base, _body, _notes = prepared(args)
         except Refused as error:
