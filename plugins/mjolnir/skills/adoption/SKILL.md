@@ -82,6 +82,11 @@ what each change does then, by
 [`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it).
 It changes no verdict.
 
+Its `release tests` line, printed only where the project cuts releases and states neither its full
+suite nor that it has no tests, says that every release there is refused until it does, by
+[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states).
+It changes no verdict. ⛔ The reply names each target it is printed for, with the two keys.
+
 The `local tests` lines say what each unit suite of a target can run on a session's own machine,
 by [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine). They change no verdict. ⛔ The reply names each suite that has no way to run
 locally, with the key the line names. A line on what holds a change's opening says which unit

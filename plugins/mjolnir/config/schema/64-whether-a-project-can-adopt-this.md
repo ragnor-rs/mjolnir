@@ -86,6 +86,11 @@ way** ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-
 So is whether it lists the documents that describe its product
 ([§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it)).
 
+**A project that cuts releases and states neither its full test suite nor that it has no tests is
+told that every release is refused until it does, and is no less ready**
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states)). A project stating
+either, or cutting none, gets no line.
+
 **What a session of the target starts with and never called is reported beside that total**, by
 [§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).
 ⛔ It moves no verdict and no exit status, an unread store included: it is one person's harness on

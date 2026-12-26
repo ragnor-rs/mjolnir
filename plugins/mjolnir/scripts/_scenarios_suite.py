@@ -674,7 +674,7 @@ def self_test() -> int:  # noqa: PLR0915
               answer)
         for label, serves, live, wanted, said in (
             ("⛔ a workflow that drives a live target is neither started nor read",
-             "git rev-parse HEAD", True, 6, "no scenario is run against it"),
+             "git rev-parse HEAD", True, 6, "nothing is run against it"),
             ("⛔ nor is its run a result where the target serves another commit",
              f"echo {later}", False, 6, "exactly its commit"),
             ("and where the target serves the commit, its run is read",
@@ -691,7 +691,7 @@ def self_test() -> int:  # noqa: PLR0915
             one = planted()
             answer = ran(one, aimed(one, serves="git rev-parse HEAD", remote=remote, live=True))
             check(f"⛔ a live target is not used with the setting {'on' if remote else 'off'}",
-                  answer["exit"] == 6 and "no scenario is run against it" in why(answer)
+                  answer["exit"] == 6 and "nothing is run against it" in why(answer)
                   and not one.started(),
                   (answer, one.started()))
             one = planted()

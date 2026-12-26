@@ -189,6 +189,9 @@ A paid end-to-end suite is run the same way, by a call of `scenarios.py run` nam
 ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)).
 The guard answers that call from the names in it alone, under this facet's `approval`, and so
 answers it where the project lists no command here: a suite can state that it needs `money`.
+A release's paid suites are asked about the same way, in one question for all of them, by a call of
+`release_runs.py run` naming each under `--spends`
+([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).
 
 `resume_bar_usd` is the one price the harness states before a turn runs, and a session priced above
 it is reported with the figure. Resuming a long session after a gap pays to rewrite the prompt
