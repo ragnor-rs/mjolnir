@@ -11,15 +11,20 @@ It runs over the finished work, committed or not, and again on a return that cha
    ```
 
    - **Exit 0 with a list** ⇒ those files are the ones to read.
+   - **A document under `indexes`** ⇒ it is split into parts
+     ([`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#a-document-split-into-parts)).
+     Read it whole, choose from its list each part the change concerns, and read those whole. Search
+     the parts for each name the change altered before leaving one out.
    - **Exit 0 with no list stated** ⇒ look for them. Start from the README files and documentation
      folders it prints, then search the project for each name the change altered: a command, a
      setting, a screen, a message.
    - **Exit 1** ⇒ a listed pattern matches no file. ⛔ Nothing is handed over: correct the pattern
      where the change moved or removed the file, and otherwise ask the person what it should be.
    - **Exit 2** ⇒ a stop naming what could not be read.
-2. Read each document whole against the change's diff. Correct on this branch every sentence the
-   change made wrong, and write what is missing where a reader of that document needs the new
-   behaviour. A document that cannot be read is named with the reason, and the step goes on.
+2. Read each document, and each part chosen, whole against the change's diff. Correct on this branch
+   every sentence the change made wrong, and write what is missing where a reader of that document
+   needs the new behaviour. A document that cannot be read is named with the reason, and the step
+   goes on.
 3. Write the result to a file outside the tree, in the fields `product_documents.py form` prints,
    and keep it:
 

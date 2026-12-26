@@ -25,11 +25,25 @@ are not these.
 ⛔ An empty list, a glob that is absolute or leaves the tree, and an entry that is no text are each
 refused when the configuration is read.
 
+### A document split into parts
+
+A listed document is an index where a directory of its own name stands beside it, `guide/` beside
+`guide.md`, and it links a file in there with its own extension. The files of that extension in the
+directory are its parts. An index is read whole, and then each part the change concerns, so a long
+document costs a change its list and a few parts and never all of it.
+
+⛔ Which parts those are is an answer and never an assumption: the result and the review each state,
+for every index, the parts read and what they were chosen by, and an empty choice says why none is
+concerned. A part the branch changes is always one of them. The review chooses again, and a part the
+result left out and the change concerns is a finding. A part a pattern lists itself is a listed
+document, read whole with the others.
+
 ### The step, and what it answers
 
 The implementing role takes it once the work is done and before the hand-over
-([§ 47](50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents)). It reads each document whole against the change, corrects on
-the branch what the change made wrong or incomplete, keeps the result, and says it in its reply:
+([§ 47](50-s47-an-items-research-and-the-read-only.md#the-implementing-leg-starts-from-the-documents)). It reads each document whole against the change, an
+[index](#a-document-split-into-parts) with the parts the change concerns, corrects on the branch what
+the change made wrong or incomplete, keeps the result, and says it in its reply:
 
 | what it found | what the result and the reply state |
 |---|---|
@@ -92,6 +106,7 @@ and `read` says whether what is kept still holds.
 
 ⛔ **It does not hold whether a reading was right.** It holds that each document was named, that
 one said to be read can be and one said to be unread cannot, that one said to be updated was
-changed on the branch, and that nothing moved since. Whether a sentence still describes the old
-behaviour is read by the implementing role and then by the review. A person who merges on the host
+changed on the branch, that every index has its choice of parts, and that nothing moved since.
+Whether a sentence still describes the old behaviour, and whether the right parts were chosen, is
+read by the implementing role and then by the review. A person who merges on the host
 passes neither refusal.

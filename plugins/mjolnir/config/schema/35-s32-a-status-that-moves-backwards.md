@@ -38,7 +38,7 @@ performed. What would close it is an entry naming both ends, which no rule on th
 ⛔ The failure it prevents is an item that ships invisibly. A role that deploys a batch reads each
 item's role to decide what the batch carries, so an item left in a role its code no longer answers
 for is in no batch and named in no batch report
-([the reasons](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-and-who-moves-it)).
+([the reasons](../../../../docs/configuration-surface/35-a-status-that-moves-backwards-and-who.md#a-status-that-moves-backwards-and-who-moves-it)).
 
 ⛔ A reverse edge is configured and never derived, and `[]` means no reverse move. A role does not
 step an item back on its own judgement, and a project that rules none has a procedure that performs
@@ -68,7 +68,7 @@ by no invocation; what is stated for it is the rule.
 
 **The trigger set is closed on the cases known to happen in a project's work**, ruled or not, and on
 the cases the procedure's own acts create, stated below ([the
-reasons](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-and-who-moves-it)).
+reasons](../../../../docs/configuration-surface/35-a-status-that-moves-backwards-and-who.md#a-status-that-moves-backwards-and-who-moves-it)).
 Ruled is not the test: a tracker's own automation can perform a case the project's process rules
 nowhere. A set closed on *ruled* would exclude the one case with no rule, which is the one that
 needs a key.
@@ -98,7 +98,7 @@ rules neither
 The excluded case is the deploying role's, whose order is stated in [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is
 **unreachable by construction**: the advance is written after the deploy it advances on has been
 verified, so no failure meets an advance already written. What would admit the word is a project
-whose advance runs first ([the reasons](../../../../docs/configuration-surface.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
+whose advance runs first ([the reasons](../../../../docs/configuration-surface/36-what-a-deploy-role-has-to-do-and-what-its.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
 
 ⛔ A `to_role` no status maps is refused with the key named — a reader's refusal, not a role's
 report: § 4.2's absent-role case is a legitimate configuration met against an item, and this one is

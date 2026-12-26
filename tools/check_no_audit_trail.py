@@ -14,7 +14,7 @@ file and the line a reader can open.
 What is in scope: tracked markdown, including table rows -- a row's argument
 column is exactly where the measured habit lived. What is out of scope, and why,
 is stated once in
-docs/single-source-of-truth.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds.
+docs/single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds.
 
 ⚠️ **The forbidden shapes are lexical, and this is a forbidding check rather
 than a computed one.** A record phrased without any of the markers below passes.

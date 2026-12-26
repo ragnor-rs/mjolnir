@@ -35,7 +35,7 @@ check of [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-
 other is mirrored as a host check like any other (§ 2), and the install step writes it as a gate
 wherever this facet is carried
 ([§ What the toolkit installs](62-what-the-toolkit-installs-into-a-project.md#what-the-toolkit-installs-into-a-project-and-what-takes-it-out)).
-The two comparisons can run in a workflow that cannot start the suite itself ([the reasons](../../../../docs/configuration-surface.md#the-register-nothing-compared-to-the-suite)).
+The two comparisons can run in a workflow that cannot start the suite itself ([the reasons](../../../../docs/configuration-surface/15-the-register-nothing-compared-to-the-suite.md#the-register-nothing-compared-to-the-suite)).
 
 **Both directions of the first comparison are held.** A case with no row is coverage nobody
 recorded; a row naming a file that is not there is a record of coverage that is gone. The run prints

@@ -105,7 +105,7 @@ drifts the moment an axis is added. The measurements that forced each to be inde
 the route runs on. A role that waits to be asked is skipped whenever nobody asks, and a skipped
 role reads exactly like one that ran — the change lands either way, and what is lost is every
 check the skipped role owns, as measured on this repository
-([the measurement](../../../../docs/configuration-surface.md#the-loop-does-not-continue-itself)).
+([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#the-loop-does-not-continue-itself)).
 
 | leg | entered by | on |
 |---|---|---|
@@ -194,7 +194,7 @@ the stops the starting role's step 7 states, is handed back once, read from the 
 and never from the reply, an unmapped implementing leg reading as entered by a file written. It is
 none of the three readings above, so it spends nothing of `goal.budget`; its bound is the one
 hand-back per turn it shares with the reply's own check. Its reading and its limits are
-[the single-source record's](../../../../docs/single-source-of-truth.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply).
+[the single-source record's](../../../../docs/single-source-of-truth/15-the-reply-defers-nothing-held-in-the.md#the-entry-arm-read-from-the-turns-tool-calls-never-from-the-reply).
 
 **What follows a return is the route from the hand-over again**: the implementing leg hands over on
 the whole condition, the first finishing pass pushes to the same change, and the reviewing role is
@@ -232,7 +232,7 @@ reading of criteria, and an outcome is not one.
 acts on** — so neither the end of the returns nor a merge nobody was asked about rests on the
 session's reading of its own work. Agents grading their own output skew positive, and the
 self-reading was admissible only while it merged nothing
-([the measurement](../../../../docs/configuration-surface.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
+([the measurement](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#three-rulings-a-verified-loop-could-not-pass-and-what-each-one-kept)).
 **An asked merge is not held to it**: the person decides on what the merge ask discloses, exactly as
 below, and a project stating no merge setting has its merge asked whether or not its change has
 reached this state. In a project mapping no reviewing role and carrying no other critic, the gate is
@@ -1059,7 +1059,7 @@ cannot tell the break from any other uncommitted edit to the same file and takes
 a file nothing tracks it does nothing at all — so the break survives into the tree with every check
 green. Confirming the red is not the whole of it: a break the assertion reddens on by another route
 leaves the test believed and unexercised, as measured on this repository's own checks
-([the measurement](../../../../docs/single-source-of-truth.md#a-check-that-carries-the-mode-is-asserted-to-redden-on-a-violation)).
+([the measurement](../../../../docs/single-source-of-truth/52-a-check-that-carries-the-mode-is-asserted.md#a-check-that-carries-the-mode-is-asserted-to-redden-on-a-violation)).
 The same rule for the checks a document role ships is #28's.
 
 **A test is read off what was asked for, never off the implementation it is about to judge.**
@@ -1068,7 +1068,7 @@ wants, the behaviour somebody described — and a test derived from the code ins
 behaviour that code **has**. The failure is error propagation, measured on a model writer: where
 the implementation is already wrong, the fault is copied into the assertion, after which the two
 agree and the defect is masked, so the suite reddens on nothing it was written to catch
-([the reading](../../../../docs/test-first-for-a-model-writer.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
+([the reading](../../../../docs/test-first-for-a-model-writer/04-what-the-model-writer-evidence-says.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
 An assertion weakened until it passes fails this rule too: a case that prints what the code
 returned, or that asserts only that a call came back, has been derived from the run rather than
 from what was wanted, and the same reading measures that shape as the majority of what a model
@@ -1080,7 +1080,7 @@ guarantee: a writer that already holds the implementation it intends — the ord
 session that has read the code before writing anything — satisfies the sequence and has lost the
 only thing the sequence stood in for. Isolating the sequence as such moves nothing on either
 writer, while isolating what the test was conditioned on moves a great deal
-([the reading](../../../../docs/test-first-for-a-model-writer.md#what-the-model-writer-evidence-says)).
+([the reading](../../../../docs/test-first-for-a-model-writer/04-what-the-model-writer-evidence-says.md#what-the-model-writer-evidence-says)).
 This and *proved to bite* above are two rules — that one plants a violation against a test that
 already exists and confirms the red, this one says where the test's content came from, and either
 can hold with the other broken.
@@ -1101,7 +1101,7 @@ A unit test's code that no longer checks what its line says is a reviewer's find
 mechanism behind it. The **design** claim usually made for writing the test first — that wanting to
 call something that is not there is what exposes a bad interface — rests on an experience a model
 writer does not have, is unmeasured for one, and is not what this rules on ([the
-gaps](../../../../docs/test-first-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
+gaps](../../../../docs/test-first-for-a-model-writer/06-what-no-source-answers-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)).
 Where an item keeps no ledger, nothing decides this rule: no check reads where a test's text came
 from, the one record of what a session has already read is [§
 22](25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)'s
@@ -1121,7 +1121,7 @@ the defect is.
 [§ What the procedure models](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls):
 **a coverage figure**, **the naming a case file carries**, **the layout cases sit in**, and **the
 suffix that marks a tier**. Each is a real decision and none of them generalises
-([the measurement](../../../../docs/configuration-surface.md#the-unit-tier-and-why-its-rules-are-on-the-surface)).
+([the measurement](../../../../docs/configuration-surface/14-the-unit-tier-and-why-its-rules-are-on-the.md#the-unit-tier-and-why-its-rules-are-on-the-surface)).
 The suffix is also a tier boundary, so a project leaving it unwritten has a tier nothing downstream
 can see and its own build cannot run unaided.
 

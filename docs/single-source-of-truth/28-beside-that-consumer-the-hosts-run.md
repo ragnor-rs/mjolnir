@@ -1,0 +1,103 @@
+## Beside that consumer: the host's run operations behind a port
+
+`plugins/mjolnir/scripts/runs/` holds the implementations of
+[schema § 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s port, and the
+`Adapter suites` workflow runs each one's suite with no gate entry of its own, the runner asking
+the surface which ports there are and sweeping each one's package.
+
+**It exists so that no role invokes a host client for a run.** The consumer above made the *facet* a
+single reading and the *conclusion* a single function; this port does the same for the calls. The
+tree held one call written twice — `gh pr checks <number> --watch`, in the finishing role and in
+the reviewing role — and the deploying role reaches the dispatch, the log and the conclusion
+through this port with no client of its own. The shapes are the ones
+[§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions) refuses one
+key over: a dispatch with inputs, a listing keyed on a commit, a log retrieval and a gate on a
+run are each a host kind's shape rather than a universal.
+
+**The kind is a second key inside the host block.** A port's kind set carries the word for
+*addresses nothing*, and `host.kind: none` would be a project with no code host — which `repo`,
+`checks` and `landing` each contradict by being required of every project. So `host.kind` says who
+holds the code and `host.runs.kind` says who can be asked about a run, and § 29 states the pair
+with `checks: []` that is legitimate in both directions.
+
+What the implementation holds, and the suite beside it is where each can fail:
+
+- **Every operation but the dispatch and the re-run writes nothing**
+  ([§ 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does)),
+  asserted over the calls a read actually made: every host call declares whether it writes, and the
+  listing, the conclusion, the log and the wait for a merge are held to making none that does. The
+  dispatch is asserted to be one that does, so the relation is held in both directions.
+- **An empty step list is *unavailable* and never zero.** The host answers with no job list for a
+  run it has not expanded and with a job carrying no step list at all, and zero executed steps is
+  § 2's never-started reading. Both shapes come back with the reading withheld and precondition 3
+  named, and each is planted beside an assertion that the never-started reading is **not** what
+  came back.
+- **A run the host has not concluded is precondition 4 and not a reading either**, and asked to
+  wait the operation reads the run again on a fixed schedule, within § 29's request budget, and
+  never in the host's own watching client. The suite asserts that no watch is asked of the client,
+  that each pass is paced at the stated interval, and that a wait that runs out says so.
+- **A refusal for a rate limit is read whatever the exit**, off the host's own refusal and never a
+  body, and is the port's throttled failure carrying the wait the refusal names. The suite plants
+  the refusal one level under the transport: a pass's read refused twice is paused out twice inside
+  the bound, each pause straight after its refusal, and a throttle standing at the bound ends
+  `throttled` rather than `timed_out`.
+- **A wait for a merge ends as what the host reported, and never as merged on anything less.** The
+  suite plants a change merged on a later pass, one closed unmerged, one never merged, a throttle,
+  reads that fail and recover, reads that keep failing, and a body stating no merged flag. It holds
+  each end, the pace, the bound and the count of reads. It also compares § 29's budget row with the
+  code's own figures, and reads that § The loop's subsection names the operation: each comparison
+  is first shown a planted copy that must fail.
+- **A supersession is read only where the project states a group.** § 2 makes an absent
+  `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
+  *call* and not only on the reading.
+- **The host's conclusion word does not leave the implementation.** One word arrives on two of
+  § 2's four readings, so the three facts are read here and the reading comes from the consumer
+  above; the suite asserts the word appears nowhere in what a caller is handed.
+- **A log is a tail with both counts beside it**, because a cut log that did not say so reads as
+  the whole of what a run printed. The ingestion step stays the caller's: a role handed pre-cleared
+  text has no step of its own to report.
+- **A dispatch is refused without an approval that names it** — the workflow, the ref and every
+  input value — and every refusal is asserted to have started **nothing**. The refusal names what
+  was missing and does not compose the sentence that would satisfy it.
+- **A dispatch takes a branch or a tag and a listing takes a commit**, each refusing the other's
+  form. That is this host's own shape: its dispatch endpoint rejects a commit, and precondition 2
+  asks about a commit rather than about whatever a branch points at now.
+
+**Forbidding, in the sweep**: no carrier — skill, command or hook — invokes the host client for a
+run, in four shapes (the client's own run subcommand, a dispatch, a pull request's runs, and the
+endpoint behind all three) and in both spellings (a command line, and a list of quoted words as an
+interpreted carrier writes one). The client itself stays permitted, being how a pull request is
+opened, read and merged, and the green side of that narrowing is asserted: three plants that must
+stay green, verified by widening the grammar to the client alone, and one for a script a carrier
+calls, verified by widening the scope instead.
+
+What it deliberately does not check:
+
+- **That any of it reaches the host.** Every case answers through the transport the implementation
+  names, so no suite here establishes that a dispatch lands, that a run listing's filter is the one
+  the host honours, or that a log comes back for a run still in progress. That half is driven by
+  hand and recorded on the work item.
+- **The client reached through an indirection.** The sweep's arms are anchored at the client's own
+  name, so an alias the carrier set earlier and the client's name held in a variable are each one
+  step out of reach: a grammar chasing either would be reading the shell rather than the call, the
+  false-positive direction this sweep may not err in.
+- **A role naming the forbidden call in order to forbid it.** That reddens, the one false positive
+  this check has, so both edited roles describe the call rather than quoting it. An exemption keyed
+  on a marker in the same line would be a hole in the shape most likely to be written by somebody
+  arguing for the call.
+- **Which dispatches reach a live target.** Every dispatch carries an approval here, the strict
+  reading. Narrowing it to a live target alone needs the statement of which targets are live —
+  configured and never inferred from a name — which is #13's and no facet's yet.
+- **A go replayed against a byte-identical dispatch.** The workflow, the ref and the inputs are the
+  whole of what either side can name, so two dispatches identical in all three are one dispatch to
+  this rail, a limit § 29 states.
+- **A supersession group keyed on anything but the workflow and the commit.** The concurrency
+  expression lives in the workflow file and the host publishes no *retired by* field. A supersession
+  this misses reads as never-started rather than as green — the wrong remedy, and not coverage.
+- **Which of the host's two records a reader is looking at.** Measured: a run reported `completed`
+  with its conclusion set while the job behind it was still `in_progress` with none, and the pull
+  request's own check view — which reads that second record — showed the check pending for the same
+  commit at the same moment. The operation answers about the **run**, § 2's preconditions being
+  about one, and it reconciles nothing: whether a change may merge is the host's own merge state,
+  which the finishing role reads separately, so a consumer told green here and refused by the host
+  is meeting that lag rather than a disagreement.

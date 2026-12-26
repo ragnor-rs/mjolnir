@@ -23,7 +23,7 @@ One project may hold both positions in two of its own carriers: one stages every
 exceptions, the other names the paths it means, both are correct for what they are, and a
 project-level key cannot express that project without making one of the two wrong. The two positions
 and the reason each is right are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#staging-is-per-role), beside the other reasons behind this surface.
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md#staging-is-per-role), beside the other reasons behind this surface.
 
 One of those roles reaches a commit only where it is configured to — the bookkeeping role, whose
 commit is a third of itself ([§ 23](26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)) — so

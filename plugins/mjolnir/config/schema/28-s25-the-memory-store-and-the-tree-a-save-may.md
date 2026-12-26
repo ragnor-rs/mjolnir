@@ -65,7 +65,7 @@ must not assume survived.
 A store outside the tree is outside `.gitignore` as well, so the argument that two copies of a thing
 are safe when both are ignored does not reach it: these facts are neither committed nor ignored,
 they are elsewhere. The measurements are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-memory-store-is-derived-from-the-working-directory).
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory).
 
 ### The carriers, and what each of them closes
 
@@ -98,7 +98,7 @@ A `store` naming a folder the harness derived is reported, by
 - ⛔ `derived` with `any_tree` is refused. Under a derived store, *wherever the session is standing*
   is a different store, so that pair is the hazard above written as a permission. A project that has
   made every tree's derived directory resolve to one store has made the store **pinnable**, so it
-  names that path under `carrier: path` and every tree writes it ([the reasons](../../../../docs/configuration-surface.md#what-a-memory-step-rests-on)), and the refused
+  names that path under `carrier: path` and every tree writes it ([the reasons](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#what-a-memory-step-rests-on)), and the refused
   pair is the other case: a project that has done nothing.
 - ⛔ Either the one store was written or the third refused, and the reply names which
   ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). A third that quietly wrote nothing reads
@@ -125,7 +125,7 @@ recalled fact is checked or reported unchecked — and this is the half that mak
   and its premise is decidable, and whether the premise still holds is read. Filtering a store that
   is already wrong at the point of reading it is reportedly where this fails, which is the argument
   for spending the rule at write time
-  ([the reading](../../../../docs/configuration-surface.md#the-memory-store-is-derived-from-the-working-directory)).
+  ([the reading](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory)).
 
 ⛔ The contents stay in the project. A memory store holds hosts, names and operational facts, and
 none of that crosses into the toolkit: this facet carries a pointer and a shape — the boundary § 1
@@ -158,7 +158,7 @@ its rules fails in the direction that under-claims:
   carry is named: the reader is left with the fact **and** the knowledge that it is neither
   provenanced nor checkable. Which shape it is, is the carrier's — a store's own layout is the
   harness's fact, and the one measured here is recorded in
-  [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#what-the-admission-costs-a-store-it-cannot-reach).
+  [`docs/configuration-surface.md`](../../../../docs/configuration-surface/29-the-memory-store-is-derived-from-the.md#what-the-admission-costs-a-store-it-cannot-reach).
   ⛔ Anything outside it is refused: a file with no structure could be anything, and reading its
   whole text as a fact asserts a fact nobody wrote. A project whose store writes some other layout
   gets its entries refused rather than misread, and the reply says they were.

@@ -58,7 +58,11 @@ PARTS_NAME = os.path.basename(PARTS)
 READER = "README.md"
 RULINGS = "docs/divergences-and-rulings.md"
 # The document that records what each gate checks, this one included.
-RECORD = "docs/single-source-of-truth.md"
+RECORD = "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md"
+# A document split into parts is an index at its own path and the parts in the directory of that
+# name (schema.md § 38). Everything above this heading is the document's own; below it is a render.
+SPLIT_DOCUMENTS = "docs"
+PARTS_HEADING = "## The parts"
 # Where a carrier of the loop lives, stated once: the classification rule below
 # reads it, and so do both halves of check 11. ⛔ Written a second time it would
 # be the restated fact this file's own review lens names, one directory over.
@@ -95,14 +99,19 @@ ROLE_RULES = [
     # A subagent a role dispatches is procedure for that dispatch, by the same boundary rule.
     ("plugins/mjolnir/agents/*.md", PROCEDURE),
     (RULINGS, RECORDS),
+    ("docs/divergences-and-rulings/*.md", RECORDS),
     ("docs/building-itself.md", RECORDS),
     ("docs/test-first-for-a-model-writer.md", RECORDS),
+    ("docs/test-first-for-a-model-writer/*.md", RECORDS),
     ("CHANGELOG.md", RECORDS),
     (READER, EXPLAINS),
     ("docs/artifacts.md", EXPLAINS),
     ("docs/build-surface.md", EXPLAINS),
+    ("docs/build-surface/*.md", EXPLAINS),
     ("docs/configuration-surface.md", EXPLAINS),
+    ("docs/configuration-surface/*.md", EXPLAINS),
     ("docs/single-source-of-truth.md", EXPLAINS),
+    ("docs/single-source-of-truth/*.md", EXPLAINS),
     ("docs/working-on-the-toolkit.md", EXPLAINS),
     # ⛔ **And no catch-all.** One was written here and it silently retired this
     # file's own first check: with every `*.md` falling under a default, a new
@@ -754,17 +763,64 @@ def index_of(tree: Tree) -> str:
     title = tree.text[SURFACE].split("\n", 1)[0] if tree.text.get(SURFACE) else "#"
     out = [title, "", *textwrap.wrap(INDEX_LEAD, INDEX_WIDTH), ""]
     for part in tree.parts:
-        text = tree.text[part]
-        marks = outline(text)
+        marks = outline(tree.text[part])
         top = next((m[2] for m in marks if m[1] == 2), INDEX_OPENING)
         name = os.path.basename(part)
         out.extend(textwrap.wrap(top, INDEX_WIDTH, initial_indent="- ", subsequent_indent="  "))
         out.append(f"  [{name}]({PARTS_NAME}/{name})")
-        for mark in marks:
-            if mark[1] == 3:
-                out.extend(textwrap.wrap(mark[2], INDEX_WIDTH, initial_indent="  - ",
-                                         subsequent_indent="    "))
+        out.extend(_subsections(marks))
     return "\n".join(out) + "\n"
+
+
+def _subsections(marks: tuple[tuple[int, int, str, str], ...]) -> list[str]:
+    return [line for mark in marks if mark[1] == 3
+            for line in textwrap.wrap(mark[2], INDEX_WIDTH, initial_indent="  - ",
+                                      subsequent_indent="    ")]
+
+
+def split_documents(tree: Tree) -> dict[str, list[str]]:
+    """Every document under `docs/` with a directory of its own name, and the parts in it."""
+    held: dict[str, list[str]] = {}
+    for path in tree.prose:
+        directory = os.path.dirname(path)
+        if os.path.dirname(directory) == SPLIT_DOCUMENTS:
+            held.setdefault(f"{directory}.md", []).append(path)
+    return {index: sorted(parts) for index, parts in held.items()}
+
+
+def document_index_of(tree: Tree, index: str, parts: list[str]) -> str | None:
+    """The index a split document's parts render to, under its own opening; None with no list."""
+    opening, heading, _ = tree.text.get(index, "").partition(f"\n{PARTS_HEADING}\n")
+    if not heading:
+        return None
+    directory = os.path.basename(index).removesuffix(".md")
+    out = [f"{opening}\n{PARTS_HEADING}", ""]
+    for part in parts:
+        name = os.path.basename(part)
+        marks = outline(tree.text[part])
+        top = next((mark[2] for mark in marks if mark[1] == 2), name)
+        out.append(f"- [{top}]({directory}/{name})")
+        out.extend(_subsections(marks))
+    return "\n".join(out) + "\n"
+
+
+def check_every_split_documents_index_lists_its_parts(tree: Tree) -> list[str]:
+    """The surface's index check, over each document that is split the same way."""
+    problems = []
+    for index, parts in split_documents(tree).items():
+        if index not in tree.text:
+            problems.append(f"{index}: is not there, and {len(parts)} part(s) of it are, so nothing "
+                            "lists them. A split document keeps its index at its own path.")
+            continue
+        wanted = document_index_of(tree, index, parts)
+        if wanted is None:
+            problems.append(f"{index}: has parts and no `{PARTS_HEADING}` heading, so it lists "
+                            "none of them.")
+        elif tree.text[index] != wanted:
+            problems.append(f"{index}: its list is not what its parts render to: a part was added, "
+                            "removed or given another heading. `python3 "
+                            "tools/check_single_source.py --write-index` writes it.")
+    return problems
 
 
 def check_the_index_lists_every_part_as_it_stands(tree: Tree) -> list[str]:
@@ -872,8 +928,13 @@ def check_citations_between_documents_resolve(tree: Tree) -> list[str]:
     return problems
 
 
-def ruling_rows(tree: Tree) -> tuple[list[str], list[tuple[int, str]]]:
-    """Every rulings table's rows, each with its 1-based line number, or why there are none.
+def ruling_files(tree: Tree) -> list[str]:
+    """The decision record: its index, then the parts its tables sit in."""
+    return [RULINGS, *split_documents(tree).get(RULINGS, [])]
+
+
+def ruling_rows(tree: Tree) -> tuple[list[str], list[tuple[str, int, str]]]:
+    """Every rulings table's rows, each with its file and 1-based line, or why there are none.
 
     ⛔ The one reading of those tables, shared by every check that holds them: a table is
     found by its column header and runs to the first line that is not a row, and a second
@@ -882,24 +943,26 @@ def ruling_rows(tree: Tree) -> tuple[list[str], list[tuple[int, str]]]:
     beside a table at its size ceiling (schema § 38), is a ruling checks 3 and 12 hold too,
     and an ordinal read from one table only would be handed out twice.
     """
-    lines = tree.text[RULINGS].splitlines()
-    # A table shown inside a fence is an example of the form, never a ruling.
-    shown = fenced_lines(tree.text[RULINGS])
-    headers = [
-        i for i, l in enumerate(lines)
-        if i not in shown and l.strip().startswith("|") and OUTCOME_COLUMN in l
-    ]
-    if not headers:
+    headed = False
+    rows: list[tuple[str, int, str]] = []
+    for path in ruling_files(tree):
+        lines = tree.text[path].splitlines()
+        # A table shown inside a fence is an example of the form, never a ruling.
+        shown = fenced_lines(tree.text[path])
+        for header, opening in enumerate(lines):
+            if header in shown or not opening.strip().startswith("|") \
+                    or OUTCOME_COLUMN not in opening:
+                continue
+            headed = True
+            for index, line in enumerate(lines[header + 2:], start=header + 3):
+                if not line.strip().startswith("|"):
+                    break
+                rows.append((path, index, line))
+    if not headed:
         return [
             f"{RULINGS}: no table has a `{OUTCOME_COLUMN}` column, so no ruling's outcome "
             "is held to anything."
         ], []
-    rows = []
-    for header in headers:
-        for index, line in enumerate(lines[header + 2:], start=header + 3):
-            if not line.strip().startswith("|"):
-                break
-            rows.append((index, line))
     if not rows:
         return [f"{RULINGS}: the rulings table has no rows."], []
     return [], rows
@@ -909,17 +972,15 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
     refusal, numbered = ruling_rows(tree)
     if refusal:
         return refusal
-    rows = [line for _index, line in numbered]
-
     sections = tree.sections()
     section_of = tree.section_of()
     unnumbered_of = tree.unnumbered_of()
     unnumbered_titles = set(unnumbered_of.values())
     problems = []
-    for row in rows:
+    for path, _index, row in numbered:
         cells = split_row(row)
         if len(cells) < 2:
-            problems.append(f"{RULINGS}: a ruling row has too few cells to read: {row.strip()!r}")
+            problems.append(f"{path}: a ruling row has too few cells to read: {row.strip()!r}")
             continue
         ruling, cell = cells[0], cells[-1]
         found = False
@@ -928,20 +989,20 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
             section = match.group("section")
             target, slug = match.group("path"), match.group("anchor")
             resolved = os.path.normpath(
-                os.path.join(os.path.dirname(RULINGS), target)
+                os.path.join(os.path.dirname(path), target)
             ).replace(os.sep, "/")
             ordinal = LEADING_ORDINAL.match(section)
             if ordinal:
                 number = ordinal.group("number")
                 if number not in sections:
                     problems.append(
-                        f"{RULINGS}: ruling {ruling} names schema § {section}, "
+                        f"{path}: ruling {ruling} names schema § {section}, "
                         f"whose § {number} is not a section of the surface."
                     )
                 elif resolved in tree.parts and section_of.get(tree.whole(resolved, slug) or "") \
                     != number:
                     problems.append(
-                        f"{RULINGS}: ruling {ruling} names schema § {section} but links "
+                        f"{path}: ruling {ruling} names schema § {section} but links "
                         f"`{slug}`, which belongs to "
                         f"§ {section_of.get(slug) or 'no numbered section'}. "
                         "The number and the link must name the same home."
@@ -955,7 +1016,7 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
             # heading's own title is what ties the cell to the section.
             elif section not in unnumbered_titles:
                 problems.append(
-                    f"{RULINGS}: ruling {ruling} names schema § {section}, which is "
+                    f"{path}: ruling {ruling} names schema § {section}, which is "
                     "neither a numbered section of the surface nor one of its "
                     "unnumbered `##` headings."
                 )
@@ -963,7 +1024,7 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
                     and unnumbered_of.get(tree.whole(resolved, slug) or "") != section:
                 here = unnumbered_of.get(tree.whole(resolved, slug) or "")
                 problems.append(
-                    f"{RULINGS}: ruling {ruling} names schema § {section} but links "
+                    f"{path}: ruling {ruling} names schema § {section} but links "
                     f"`{slug}`, which belongs to "
                     f"§ {here or 'no unnumbered section'}. "
                     "The heading and the link must name the same home."
@@ -972,7 +1033,7 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
             found = True
         if not found:
             problems.append(
-                f"{RULINGS}: ruling {ruling} names no home this check recognises: {cell!r}. "
+                f"{path}: ruling {ruling} names no home this check recognises: {cell!r}. "
                 "An outcome lives in the surface, or in a numbered work item marked "
                 "`until extracted`, and nowhere else."
             )
@@ -983,7 +1044,7 @@ def check_outcomes_live_in_one_of_two_places(tree: Tree) -> list[str]:
         residue = re.sub(r"[\s,.]", "", residue)
         if residue:
             problems.append(
-                f"{RULINGS}: ruling {ruling} names a home outside the surface: {residue!r}. "
+                f"{path}: ruling {ruling} names a home outside the surface: {residue!r}. "
                 "A document that states a ruling's outcome is a second authority for it."
             )
     return problems
@@ -1321,8 +1382,8 @@ def check_ruling_ordinals_are_unique_and_contiguous(tree: Tree) -> list[str]:
     if refusal:
         return refusal
     problems = []
-    first_on: dict[int, int] = {}
-    for index, line in rows:
+    first_on: dict[int, str] = {}
+    for path, index, line in rows:
         cells = split_row(line)
         ordinal = cells[0].strip() if cells else ""
         # ⛔ ASCII digits with no leading zero, and never `str.isdigit`: measured, a
@@ -1330,7 +1391,7 @@ def check_ruling_ordinals_are_unique_and_contiguous(tree: Tree) -> list[str]:
         # gate's verdict belongs. A `0` or a `07` is a number no reference is written as.
         if not RULING_ORDINAL.fullmatch(ordinal):
             problems.append(
-                f"{RULINGS}: line {index} is a row of the rulings table carrying no ordinal "
+                f"{path}: line {index} is a row of the rulings table carrying no ordinal "
                 f"-- {ordinal!r}. A ruling is cited by its number, so a row without one "
                 "is a ruling nothing can cite."
             )
@@ -1338,13 +1399,13 @@ def check_ruling_ordinals_are_unique_and_contiguous(tree: Tree) -> list[str]:
         number = int(ordinal)
         if number in first_on:
             problems.append(
-                f"{RULINGS}: ruling {number} is stated twice -- first on line "
+                f"{path}: ruling {number} is stated twice -- first on "
                 f"{first_on[number]}, again on line {index}. Every `({number})` elsewhere "
                 "in the table now names two rulings; the row that landed later takes the "
                 "next free ordinal."
             )
             continue
-        first_on[number] = index
+        first_on[number] = f"line {index} of {path}"
     if first_on:
         for number in range(1, max(first_on) + 1):
             if number not in first_on:
@@ -1672,6 +1733,9 @@ CHECKS = [
      check_every_ending_question_cites_the_rule),
     ("the release suite lists every check a push starts",
      check_the_release_suite_lists_every_check_a_push_starts),
+    # ⛔ Appended for the record check's reason.
+    ("every split document's index lists its parts",
+     check_every_split_documents_index_lists_its_parts),
 ]
 
 
@@ -2196,7 +2260,13 @@ def _plant_uncited_container(tree: Tree) -> Tree:
     return tree
 
 
-def _outcome_table(tree: Tree) -> tuple[str, str]:
+def _outcome_files(tree: Tree) -> list[str]:
+    """The files of the record a rulings table sits in, in order."""
+    held = {path for path, _index, _line in ruling_rows(tree)[1]}
+    return [path for path in ruling_files(tree) if path in held]
+
+
+def _outcome_table(tree: Tree, path: str) -> tuple[str, str]:
     """The rulings document split at its outcome table, so a plant breaks a cell.
 
     ⚠️ The plants below substituted into the whole document, on the unstated
@@ -2213,7 +2283,7 @@ def _outcome_table(tree: Tree) -> tuple[str, str]:
     The split is derived the same way the check derives it -- the header carrying
     the outcome column -- so a renumbered or moved table needs no edit here.
     """
-    lines = tree.text[RULINGS].splitlines(keepends=True)
+    lines = tree.text[path].splitlines(keepends=True)
     header = next(
         i for i, line in enumerate(lines)
         if line.strip().startswith("|") and OUTCOME_COLUMN in line
@@ -2256,20 +2326,21 @@ def _plant_in_an_outcome_cell(tree: Tree, mutate: Callable[[str], Optional[str]]
     one this plant is about -- so a plant filtered to a numbered or a named cell
     skips the rest rather than landing on whichever row comes first.
     """
-    above, table = _outcome_table(tree)
-    lines = table.splitlines(keepends=True)
-    for i, line in enumerate(lines[2:], start=2):
-        if not line.strip().startswith("|"):
-            break
-        span = _outcome_cell(line)
-        if span is None:
-            continue
-        start, end = span
-        planted = mutate(line[start:end])
-        if planted is not None and planted != line[start:end]:
-            lines[i] = line[:start] + planted + line[end:]
-            tree.text[RULINGS] = above + "".join(lines)
-            return True
+    for path in _outcome_files(tree):
+        above, table = _outcome_table(tree, path)
+        lines = table.splitlines(keepends=True)
+        for i, line in enumerate(lines[2:], start=2):
+            if not line.strip().startswith("|"):
+                break
+            span = _outcome_cell(line)
+            if span is None:
+                continue
+            start, end = span
+            planted = mutate(line[start:end])
+            if planted is not None and planted != line[start:end]:
+                lines[i] = line[:start] + planted + line[end:]
+                tree.text[path] = above + "".join(lines)
+                return True
     return False
 
 
@@ -2373,8 +2444,9 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
     if named is None:
         # The surface carries no unnumbered `##` section at all, so the branch
         # has nothing to be wrong about. Said, not skipped in silence.
-        above, table = _outcome_table(tree)
-        tree.text[RULINGS] = above + table + (
+        path = _outcome_files(tree)[0]
+        above, table = _outcome_table(tree, path)
+        tree.text[path] = above + table + (
             "\n<!-- the surface has no unnumbered `##` section, so this plant "
             "synthesised nothing -->\n"
         )
@@ -2414,7 +2486,8 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
         return tree
     # No ruling names one today. Synthesise the row rather than stopping: what is
     # under test is the branch, not the table's present contents.
-    above, table = _outcome_table(tree)
+    path = _outcome_files(tree)[0]
+    above, table = _outcome_table(tree, path)
     other = next(
         (slug for slug, title in elsewhere.items() if title != named),
         next(a for _, _, a in headings(tree.surface) if a != anchor(named)),
@@ -2423,7 +2496,7 @@ def _plant_outcome_named_section_against_wrong_anchor(tree: Tree) -> Tree:
         f"| planted | A synthesised divergence | Planted "
         f"| [schema § {named}]({SURFACE_NAME}#{other}) |\n"
     )
-    tree.text[RULINGS] = above + table.rstrip("\n") + "\n" + row
+    tree.text[path] = above + table.rstrip("\n") + "\n" + row
     return tree
 
 
@@ -2534,7 +2607,7 @@ def _plant_a_command_shown_inside_a_fence(tree: Tree) -> Tree:
 
 
 def _renumber_a_ruling(
-    tree: Tree, which: int, to: Callable[[list[tuple[int, str]]], Union[str, int]]
+    tree: Tree, which: int, to: Callable[[list[tuple[str, int, str]]], Union[str, int]]
 ) -> Tree:
     """Rewrite the ordinal cell of the rulings table's row `which` (0-based, negative
     from the end) to `to(rows)`, the rows read through the check's own reader.
@@ -2544,13 +2617,13 @@ def _renumber_a_ruling(
     """
     refusal, rows = ruling_rows(tree)
     assert not refusal, refusal
-    index, line = rows[which]
+    path, index, line = rows[which]
     first = line.index("|")
     second = line.index("|", first + 1)
-    lines = tree.text[RULINGS].split("\n")
+    lines = tree.text[path].split("\n")
     assert lines[index - 1] == line, "the reader's line numbers do not address the text"
     lines[index - 1] = f"{line[:first + 1]} {to(rows)} {line[second:]}"
-    tree.text[RULINGS] = "\n".join(lines)
+    tree.text[path] = "\n".join(lines)
     return tree
 
 
@@ -2565,13 +2638,13 @@ def _plant_a_repeated_ruling_ordinal(tree: Tree) -> Tree:
     reading -- the sequence runs to the largest ordinal stated -- so the duplicate is
     the only arm that fires, which is the arm this plant is for.
     """
-    return _renumber_a_ruling(tree, -1, lambda rows: _ordinal_of(rows[-2][1]))
+    return _renumber_a_ruling(tree, -1, lambda rows: _ordinal_of(rows[-2][2]))
 
 
 def _plant_a_skipped_ruling_ordinal(tree: Tree) -> Tree:
     """The last row skips one ordinal, which is what a branch computing its number from
     a stale base does when the row it was counting on is withdrawn."""
-    return _renumber_a_ruling(tree, -1, lambda rows: int(_ordinal_of(rows[-1][1])) + 1)
+    return _renumber_a_ruling(tree, -1, lambda rows: int(_ordinal_of(rows[-1][2])) + 1)
 
 
 def _plant_a_ruling_with_no_ordinal(tree: Tree) -> Tree:
@@ -2592,7 +2665,7 @@ def _plant_a_unit_ruling_repeating_a_table_ordinal(tree: Tree) -> Tree:
     """A ruling in its own unit numbered as the table's first row: read from both, a duplicate."""
     refusal, rows = ruling_rows(tree)
     assert not refusal, refusal
-    return _plant_a_ruling_in_its_own_unit(tree, _ordinal_of(rows[0][1]), "nowhere")
+    return _plant_a_ruling_in_its_own_unit(tree, _ordinal_of(rows[0][2]), "nowhere")
 
 
 def _plant_a_ruling_shown_inside_a_fence(tree: Tree) -> Tree:
@@ -2602,7 +2675,7 @@ def _plant_a_ruling_shown_inside_a_fence(tree: Tree) -> Tree:
     assert not refusal, refusal
     tree.text[RULINGS] += (
         f"\n```\n| # | Divergence | Ruling | {OUTCOME_COLUMN} |\n|---|---|---|---|\n"
-        f"| {_ordinal_of(rows[0][1])} | shown | shown | nowhere |\n```\n"
+        f"| {_ordinal_of(rows[0][2])} | shown | shown | nowhere |\n```\n"
     )
     return tree
 
@@ -2611,7 +2684,7 @@ def _plant_a_unit_ruling_with_no_home(tree: Tree) -> Tree:
     """A ruling in its own unit, numbered next, whose outcome names no home."""
     refusal, rows = ruling_rows(tree)
     assert not refusal, refusal
-    after = max(int(_ordinal_of(line)) for _i, line in rows) + 1
+    after = max(int(_ordinal_of(line)) for _path, _i, line in rows) + 1
     return _plant_a_ruling_in_its_own_unit(tree, str(after), "nowhere")
 
 
@@ -2709,6 +2782,25 @@ def _plant_an_ending_ask_naming_no_mark(tree: Tree) -> Tree:
     """An ask that cites the rule and leaves out the mark the question hook reads."""
     path = ENDING_CITERS[3]
     tree.text[path] = tree.text[path].replace("go?", "a mark")
+    return tree
+
+
+def _plant_a_part_of_a_document_its_index_omits(tree: Tree) -> Tree:
+    path = f"{RULINGS.removesuffix('.md')}/99-planted.md"
+    tree.prose.append(path)
+    tree.text[path] = "## A planted part\n\nIt is in the directory and in no list.\n"
+    return tree
+
+
+def _plant_an_index_with_no_list(tree: Tree) -> Tree:
+    tree.text[RULINGS] = tree.text[RULINGS].partition(f"\n{PARTS_HEADING}\n")[0]
+    return tree
+
+
+def _plant_parts_with_no_index(tree: Tree) -> Tree:
+    index = next(one for one in split_documents(tree) if one != RULINGS)
+    del tree.text[index]
+    tree.prose.remove(index)
     return tree
 
 
@@ -2872,6 +2964,12 @@ VIOLATIONS = [
      _plant_a_part_the_index_omits),
     ("the index lists every part as it stands", "a subsection the index does not list",
      _plant_a_subsection_the_index_omits),
+    ("every split document's index lists its parts", "a part of a document its index does not list",
+     _plant_a_part_of_a_document_its_index_omits),
+    ("every split document's index lists its parts", "an index that lists no part at all",
+     _plant_an_index_with_no_list),
+    ("every split document's index lists its parts", "parts whose index is gone",
+     _plant_parts_with_no_index),
     ("no leg asks a design question after the first edit", "a review line asking mid-fix",
      _plant_a_review_line_asking_mid_fix),
     ("no leg asks a design question after the first edit", "an ask wrapped across two lines",
@@ -3086,6 +3184,14 @@ def main(argv: list[str]) -> int:
         with open(os.path.join(root, SURFACE), "w", encoding="utf-8") as handle:
             handle.write(index_of(tree))
         print(f"{SURFACE}: written from the {len(tree.parts)} parts under {PARTS}/.")
+        for index, parts in split_documents(tree).items():
+            wanted = document_index_of(tree, index, parts)
+            if wanted is None:
+                print(f"{index}: has no `{PARTS_HEADING}` heading, so its list was not written.")
+                continue
+            with open(os.path.join(root, index), "w", encoding="utf-8") as handle:
+                handle.write(wanted)
+            print(f"{index}: its list written from {len(parts)} parts.")
         return 0
 
     if "--self-test" in argv:

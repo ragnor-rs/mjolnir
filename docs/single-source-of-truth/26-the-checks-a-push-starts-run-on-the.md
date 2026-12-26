@@ -1,0 +1,40 @@
+## The checks a push starts, run on the session's machine first
+
+`plugins/mjolnir/scripts/local_checks.py --self-test` runs in the `Local checks` workflow, with no
+credential and no network. The rule is
+[schema § 18 → The checks a push starts, run here before it](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it).
+
+**It states no check of its own.** Which checks a push starts is `host.checks`, read through
+`host_checks.py`; which of them spend money, need an exclusive resource or are an end-to-end tier is
+read through the readers those rules already have. What it adds is the run, and the record of it.
+
+**A result is keyed on what produced it**: the commit, a digest of what the tree holds uncommitted,
+and a digest of the configuration, the same three a criterion's reading is bound to. A record is
+written whole and then replaced, under a lock, and says *started* before a command is launched, so
+a killed pass is read as unfinished and never as passed.
+
+**One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
+record says and derives nothing itself, and the suite of that guard asserts that nothing
+admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
+the merge ask and the merge policy, and only to withhold them: a green pass here admits nothing.
+
+The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
+started by a marker file it would have written, and checks sharing one place to be apart by the
+times they wrote.
+
+`tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
+own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
+packages out of the workflows' own install lines, so a version stays stated where the host reads
+it, and keeps one built environment per set of them. It asserts, over planted repositories, that
+two builders install once, that a half-built environment is built again, and that a changed pin
+gives another one.
+
+### What these checks deliberately do not hold
+
+- **That a check passing here passes on the host.** Another operating system, a base that moved, or
+  a tool of another version than the workflow installs, wherever a project's `local_environment`
+  does not prepare it, each end in a red the pass could not show.
+- **A push the guard cannot read**: one a script makes, `--all`, `--mirror`, or one made outside the
+  session.
+- **That a pin was installed.** The suite plants the installer; that the real one gives the versions
+  the workflows state is read when a pass runs.

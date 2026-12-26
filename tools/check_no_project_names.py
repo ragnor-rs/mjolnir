@@ -240,7 +240,7 @@ TOLD_ALLOWED: dict[str, dict[str, str]] = {
     "plugins/mjolnir/scripts/_leads_suite.py": {
         "Another project met it.": "a planted text the suite requires to be refused",
     },
-    "docs/configuration-surface.md": {
+    "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md": {
         "The surveyed implementations all ship it off by default":
             "published tools, each cited by its public address",
     },
@@ -2341,8 +2341,8 @@ def _plant_told_on_the_surface(tree: Tree) -> Tree:
 
 
 def _plant_told_and_no_longer_there(tree: Tree) -> Tree:
-    tree.text["docs/configuration-surface.md"] = tree.text["docs/configuration-surface.md"].replace(
-        "surveyed implementations", "implementations")
+    path = "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md"
+    tree.text[path] = tree.text[path].replace("surveyed implementations", "implementations")
     return tree
 
 

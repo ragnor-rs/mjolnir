@@ -29,7 +29,7 @@ has — **a person**.
 
 **A green gate is not a definition of done**, and projects split that rule differently enough that
 one could not be configured as another — hence a list with an answerer per check rather than a flag
-([the reasons](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)). A procedure that demanded a person everywhere would be the check somebody turns
+([the reasons](../../../../docs/configuration-surface/07-what-is-an-ordered-list-of-named-checks.md#a-green-gate-is-not-a-definition-of-done)). A procedure that demanded a person everywhere would be the check somebody turns
 off, the reasoning [§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)'s spend guard rests on.
 
 The two vocabularies an entry draws on, written under the key they belong to rather than bare,

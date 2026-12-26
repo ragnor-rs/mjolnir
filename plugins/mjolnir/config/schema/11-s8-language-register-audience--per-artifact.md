@@ -144,7 +144,7 @@ this file at run time, so a row edited here is a row every later session is hand
 six of these rows over finished replies for three days never reached the writer from its reporting
 arms, and its hand-back arms bought a second reply each; over thirty hand-backs it was right three
 times, all on the Completeness row. The record is
-[`docs/single-source-of-truth.md § The reply defers nothing`](../../../../docs/single-source-of-truth.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
+[`docs/single-source-of-truth.md § The reply defers nothing`](../../../../docs/single-source-of-truth/14-the-reply-defers-nothing-held-in-the.md#the-reply-defers-nothing-held-in-the-session-not-on-the-gate).
 
 The Completeness row is the one exception. Work a reply names and the turn does not do is an act,
 not a property of prose, so it is held by a check in the session —
@@ -329,7 +329,7 @@ the writer's own line break does.
 **A file in the repository is wrapped at the width that project states**, and that is
 configuration, because wrapping a file buys something: a diff is line-granular, so a reworded
 sentence is one changed line, and a check reports against a line a reader can find. How much that is
-worth differs between projects ([the reasons](../../../../docs/configuration-surface.md#prose-width-is-a-habit-and-the-habits-differ)).
+worth differs between projects ([the reasons](../../../../docs/configuration-surface/04-prose-width-is-a-habit-and-the-habits.md#prose-width-is-a-habit-and-the-habits-differ)).
 
 **Absent is no limit, and not a default of some number.** A project that writes no
 `prose_width` does not hard-wrap, the commoner habit of the two; a role writing a document there
@@ -351,4 +351,4 @@ rewrapped when it is edited anyway, and not before.
 
 Whether a project holds this mechanically is its own business. This repository holds it on the
 gate, and what that check does not reach is stated in
-[`docs/single-source-of-truth.md § Prose line width`](../../../../docs/single-source-of-truth.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies).
+[`docs/single-source-of-truth.md § Prose line width`](../../../../docs/single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies).

@@ -69,11 +69,16 @@ FORM: dict[str, str] = {
     "found_none": "`true` where the project states no list and the search found no document",
     "unread": "every document that no text can be read from: {document, why}. One that can be read is "
     "refused here",
+    "parts": "one entry for each listed document `decide` names under `indexes`, and only there: {index, "
+    "read, why}, the parts of it the change concerns and what they were chosen by. Those parts are "
+    "read whole and need no place in `read`. An empty `read` says that none is concerned",
 }
 REVIEW_FORM: dict[str, str] = {
     "item": "the item's identifier",
     "read": "every document read again: each one the result names, and each listed one",
     "unread": "every one of those that no text can be read from: {document, why}",
+    "parts": "the same as in the result, chosen again by the reviewing role: a part the result left "
+    "out and the change concerns is a finding",
     "findings": "each document still wrong and each new behaviour the result leaves out: {what, "
     "document where there is one, state: open | fixed | dismissed, answer}. `[]` says there is none. "
     "`answer` is how it was fixed or why it is none. A finding once kept stays in every later reading, "
@@ -158,9 +163,15 @@ class Files:
             and Files(self.root).blobs([path]) == self.blobs([path]))
 
     def unreadable(self, path: str) -> str | None:
+        return self._read(path)[1]
+
+    def text(self, path: str) -> str:
+        return self._read(path)[0]
+
+    def _read(self, path: str) -> tuple[str, str | None]:
         trail = self.trail(path)
         if not trail:
-            return "it is a link that leads out of the project"
+            return "", "it is a link that leads out of the project"
         path = trail[-1]
         try:
             if self._in_the_tree(path):
@@ -170,16 +181,15 @@ class Files:
                 shown = subprocess.run(["git", "-C", self.root, "cat-file", "--filters",
                                         f"{self.commit}:{path}"], capture_output=True, check=False)
                 if shown.returncode != 0:
-                    return "it is not a file at that commit"
+                    return "", "it is not a file at that commit"
                 held = shown.stdout
             if b"\0" in held:
-                return "it is not a text file"
-            held.decode("utf-8")
+                return "", "it is not a text file"
+            return held.decode("utf-8"), None
         except OSError as error:
-            return error.strerror or "it could not be opened"
+            return "", error.strerror or "it could not be opened"
         except UnicodeDecodeError:
-            return "it is not a text file"
-        return None
+            return "", "it is not a text file"
 
     def blobs(self, paths: list[str]) -> dict[str, str | None]:
         found: dict[str, str | None] = dict.fromkeys(paths)
@@ -261,6 +271,16 @@ def patterns(names: list[str]) -> list[str]:
     return found
 
 
+def parts_of(index: str, names: list[str], files: Files) -> list[str]:
+    stem, extension = os.path.splitext(index)
+    held = [name for name in names if name.startswith(f"{stem}/") and name.endswith(extension)]
+    if not extension or not held:
+        return []
+    linked = {os.path.normpath(os.path.join(os.path.dirname(index), target.partition("#")[0]))
+              for _line, target in documents.links(files.text(index))}
+    return held if linked & {*held} else []
+
+
 def decide(resolved: reader.Config, files: Files) -> reader.Block:
     listed, names = stated(resolved), files.names()
     if not listed:
@@ -283,9 +303,15 @@ def decide(resolved: reader.Config, files: Files) -> reader.Block:
     unreadable: list[reader.Value] = [
         {"document": name, "why": why} for name in matched
         if (why := files.unreadable(name)) is not None]
-    return {"listed": True, "files": [*matched], "unreadable": unreadable,
-            "reason": f"every file is read against the change, and one that is unreadable is named "
-            f"({CITATION})."}
+    indexes: reader.Block = {}
+    for name in matched:
+        parts = [part for part in parts_of(name, names, files) if part not in matched]
+        if parts:
+            indexes[name] = [*parts]
+    return {"listed": True, "files": [*matched], "indexes": indexes, "unreadable": unreadable,
+            "reason": f"every file is read against the change, and one that is unreadable is named. "
+            f"One under `indexes` is a list of parts: it is read whole, then each part the change "
+            f"concerns ({CITATION})."}
 
 
 def _words(value: reader.Value, what: str) -> str:
@@ -365,6 +391,32 @@ def _held_as_read(files: Files, names: list[str], read: list[str]) -> None:
                           f"({CITATION}).")
 
 
+def _parts(given: reader.Block, indexes: reader.Block, changed: list[str],
+           unread: list[str]) -> list[str]:
+    chosen: dict[str, list[str]] = {}
+    for one in _entries(given, "parts", "index", "read", "why"):
+        index = _words(one.get("index"), "the `index` of a `parts` entry")
+        if index not in indexes or index in chosen:
+            raise Refused(f"`parts` names `{index}`, which is "
+                          f"{'named twice' if index in chosen else 'no listed index'} ({CITATION}).")
+        chosen[index] = _paths(one.get("read"), f"the parts read of `{index}`")
+        _words(one.get("why"), f"how the parts of `{index}` were chosen")
+        strange = [part for part in chosen[index] if part not in reader.as_texts(indexes[index])]
+        if strange:
+            raise Refused(f"{strange} are no parts of `{index}` ({CITATION}).")
+    left = [index for index in indexes if index not in chosen]
+    if left:
+        raise Refused(f"{left} are indexes, and `parts` does not say which of their parts the change "
+                      f"concerns. A missing answer is never read as none ({CITATION}).")
+    read = _once([part for parts in chosen.values() for part in parts])
+    missed = [part for index in indexes for part in reader.as_texts(indexes[index])
+              if part in changed and part not in {*read, *unread}]
+    if missed:
+        raise Refused(f"this branch changes {missed} and `parts` does not name them as read "
+                      f"({CITATION}).")
+    return read
+
+
 def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
           changed: dict[str, str | None]) -> reader.Block:
     result = _shaped(given, FORM, item, ("item", "read", "updated", "new_behaviour"))
@@ -401,7 +453,8 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
         if path not in changed:
             raise Refused(f"`{path}` is given as updated and this branch does not change it. Correct "
                           f"the document, or the result ({CITATION}).")
-    covered = _once([*read, *written])
+    parts = _parts(result, reader.as_block(decided.get("indexes")), [*changed], unread)
+    covered = _once([*read, *parts, *written])
     _held_as_read(files, names, covered)
     left = [path for path in reader.as_texts(decided.get("files")) if path not in {*covered, *unread}]
     if left:
@@ -428,11 +481,13 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
             "unread": [*unread]}
 
 
-def check_review(given: reader.Value, item: str, covers: list[str], listed: list[str],
-                 earlier: reader.Block | None, files: Files) -> reader.Block:
+def check_review(given: reader.Value, item: str, covers: list[str], decided: reader.Block,
+                 changed: list[str], earlier: reader.Block | None, files: Files) -> reader.Block:
     review = _shaped(given, REVIEW_FORM, item, ("item", "read", "findings"))
     names = files.names()
-    read, unread = _paths(review["read"], "`read`"), _unread(review, files, names)
+    unread, listed = _unread(review, files, names), reader.as_texts(decided.get("files"))
+    chosen = _parts(review, reader.as_block(decided.get("indexes")), changed, unread)
+    read = _once([*_paths(review["read"], "`read`"), *chosen])
     _held_as_read(files, names, read)
     left = [path for path in _once([*covers, *listed]) if path not in {*read, *unread}]
     if left:
@@ -667,11 +722,10 @@ def _run(chosen: str, args: argparse.Namespace) -> tuple[reader.Block, int]:
         if missing or kept is None:
             raise Refused(f"there is no standing result to review, which is a finding: {missing}")
         before = _kept(resolved, root, item, REVIEW)
-        decided = decide(resolved, files)
-        answer = check_review(given, item,
-                              reader.as_texts(kept.get("covers")), reader.as_texts(decided.get("files")),
-                              None if before is None else reader.as_block(before.get("review")), files)
         base = reader.as_text(reader.as_block(kept["bound"]).get("base"))
+        answer = check_review(given, item, reader.as_texts(kept.get("covers")),
+                              decide(resolved, files), [*files.changed(base)],
+                              None if before is None else reader.as_block(before.get("review")), files)
         bound = _bound(files, base, reader.as_texts(answer["covers"]))
         path = _write(resolved, root, item, REVIEW, {
             "review": given, "of": _digest(kept.get("result")), "bound": bound})

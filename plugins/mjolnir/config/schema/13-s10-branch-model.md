@@ -66,7 +66,7 @@ are cut.
 
 **`kind` says whether a second tree can exist; `work_in_shared_checkout` says whether the shared
 one is ever worked in.** Two questions, and a project that cuts trees may answer the second either
-way ([the reasons](../../../../docs/configuration-surface.md#where-the-work-happens)). Under `kind: in_place` the question does not arise, the key is `null`, and
+way ([the reasons](../../../../docs/configuration-surface/75-the-branch-model-measured.md#where-the-work-happens)). Under `kind: in_place` the question does not arise, the key is `null`, and
 §6's derivation is the whole of that mode's dirty-tree behaviour.
 
 ⛔ **A branch already checked out somewhere is worked in where it is, and never checked out a
@@ -108,7 +108,7 @@ moves a session's working directory holds that move to a location it manages: on
 the tool's own permission check answers *allow* for a path resolving under
 `<checkout>/.claude/worktrees/` and *ask* for every other path, and the ask is returned before any
 permission rule is read, so a project cannot clear it by configuring one
-([the measurement](../../../../docs/configuration-surface.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#where-a-tree-is-created-and-how-the-session-comes-to-be-in-it)).
 Three properties of that reading: the test is a **prefix** one, so a directory below the managed
 root qualifies and the leaf need not sit at its top; the managed root must exist and **must not be
 a symlink**, so pointing its name at a sibling directory does not work; and the prompt it raises
@@ -235,7 +235,7 @@ reports the tree as left to remove, with its path.**
 verifiably inside it, and a command it cannot verify is refused whole.** Procedure with no key, for
 the same reason entering has none: the pinning is the harness's operation and what belongs here is
 what the procedure asks of a role working under it
-([the measurement](../../../../docs/configuration-surface.md#what-a-session-standing-in-a-tree-can-run)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#what-a-session-standing-in-a-tree-can-run)).
 
 **The refusal is on verifiability, and never on risk or on complexity** — the one thing the refusal
 itself claims. A pipeline, a `;` list, a conditional, a `for` loop, a glob, an arithmetic
@@ -292,7 +292,7 @@ where it is long enough to want lines of its own, it is written through the file
 **The pinning reaches every agent the session dispatched, and it reaches them at the moment of the
 entry, wherever they were started.** From the entry on, every shell call such an agent makes from
 outside the tree is refused as resolving outside it
-([the measurement](../../../../docs/configuration-surface.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#what-entering-a-tree-does-to-the-agents-a-session-dispatched)).
 An agent holding no shell tool loses nothing, since the file tools are held by none of the table
 above.
 
@@ -358,7 +358,7 @@ role is absent on the cheapest real tracker and unwritable wherever the configur
 ⛔ **The carrier that takes the claim writes the assignee after it, and the write is outside the
 claim.** A write left to the session is a write a session skips, and then the tracker shows a held
 item as unstarted
-([the measurement](../../../../docs/configuration-surface.md#the-claim-on-a-work-item)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#the-claim-on-a-work-item)).
 The identity is § 27's answer for the role the gate's `assignee_matches_role` names, or
 for a role the start states, and the identity the tracker authenticates as wherever that lookup
 stops. Where `assign` is unavailable or the write fails, the claim stands and the carrier says so;
@@ -801,7 +801,7 @@ tracker with no `item_number` leaves the item as handed, which is that operation
 **The derivation is performed by the carrier and is not a rule a role applies.** A slug described in
 prose is followed differently by two readers, and the two names it gives one item each **create** a
 ref, so the common arm of the test-and-set above never engages ([the
-measurement](../../../../docs/configuration-surface.md#the-branch-name-a-claim-is-taken-on)). Two
+measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#the-branch-name-a-claim-is-taken-on)). Two
 such names can differ in length where every character is mapped alike, so the bound and what it is
 spent on are as much the rule as the character mapping is.
 
@@ -1031,7 +1031,7 @@ declaring the toolchain on this surface. The capacity rule, the spend guard's ar
 and the deploy script (#13) each know which tools a project builds with, and none of the three is
 derivable from a toolchain name, so a declared toolchain would be a fourth statement beside three
 irreducible ones
-([the reasons](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
+([the reasons](../../../../docs/build-surface/08-the-toolchain-version-is-a-non-goal-and.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
 
 ⛔ **A project with no exclusive resource runs no exclusivity check.** `[]` is the common case
 and the procedure must not synthesise a lease for it.
@@ -1251,7 +1251,7 @@ that opens a session.** The first drops the tree in the pass that merged; the se
 every case the first cannot reach — a change merged in the host's web interface, in another session,
 or before this rule existed. Without the sweep trees accumulate, each holding a checkout of the
 repository
-([the measurement](../../../../docs/configuration-surface.md#pruning-a-tree-whose-branch-has-landed)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#pruning-a-tree-whose-branch-has-landed)).
 Procedure with
 no key, like § 7's invocation rule and the claim above. A third carrier, on a merge the session
 makes with a bare command, is a project's to turn on, and so is a sweep that lists rather than
@@ -1502,7 +1502,7 @@ branch_model:
   procedure knows: a build directory, a dependency cache, an editor's directory and a log are
   four unrelated names, and a carrier shipping any of them would be this toolkit carrying a
   project's value — which
-  [the check that holds this toolkit to naming none](../../../../docs/single-source-of-truth.md#the-second-sweep-naming-no-other-project)
+  [the check that holds this toolkit to naming none](../../../../docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project)
   refuses. `[]` is a stated absence and the safe one: a project stating it keeps every tree
   holding any ignored file at all, which costs disk rather than data.
 - **Each entry is a path matched with the shell's own glob rules, anchored at the *end* of the
@@ -1519,7 +1519,7 @@ branch_model:
 and an entry holding no file is removed.** The removal above and the release act on the trees git
 lists, so a directory git no longer lists is outside both. Whatever recreates one after its tree is
 removed leaves it there for good
-([the measurement](../../../../docs/configuration-surface.md#a-directory-under-tree_dir-that-is-no-longer-a-tree)).
+([the measurement](../../../../docs/configuration-surface/75-the-branch-model-measured.md#a-directory-under-tree_dir-that-is-no-longer-a-tree)).
 The cause is a project's own tooling, and stopping it before a removal would also stop
 the daemons other sessions use. So the carrier is a sweep over what the directory holds, which does
 not depend on what recreated it.

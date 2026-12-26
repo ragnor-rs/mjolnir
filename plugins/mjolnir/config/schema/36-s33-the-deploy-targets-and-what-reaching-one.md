@@ -90,7 +90,7 @@ is the ordinary case.
 [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) states who may write a status; this section
 states what a *target* is. It states no host, no service, no credential, no build step and no health
 check — each is [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read against this role, and local to a project
-([the reasons](../../../../docs/configuration-surface.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
+([the reasons](../../../../docs/configuration-surface/36-what-a-deploy-role-has-to-do-and-what-its.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
 
 ⛔ **The key is required, so a configuration that does not state it stops loading** —
 [§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)'s case of a change that makes a key
@@ -894,7 +894,7 @@ repository a *work item* belongs to and is read off the item; this answers where
 names is performed, and is read off the target. One deploy's batch may carry items from both
 repositories, where one board is kept over the two.
 
-The key is not a list per root: what a target resolves against is not a directory ([the reasons](../../../../docs/build-surface.md#where-a-deploy-lives)),
+The key is not a list per root: what a target resolves against is not a directory ([the reasons](../../../../docs/build-surface/07-where-a-deploy-lives.md#where-a-deploy-lives)),
 which holds the classification. Nesting the list under the directory would key it on an axis targets
 do not divide on, and the one-name-per-target rule above would have to hold across two lists rather
 than inside one — [§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root)'s own rule for a command root's name.

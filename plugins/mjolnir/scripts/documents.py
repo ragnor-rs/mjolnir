@@ -33,7 +33,7 @@ request shapes each have a home in its layout is a property of that project's
 subject matter, which § 38 leaves in that project's own script.
 
 What is deliberately not held is stated once, with the rule, in
-docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks.
+docs/single-source-of-truth/53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks.
 
 Usage:
     documents.py                  hold this project's documents

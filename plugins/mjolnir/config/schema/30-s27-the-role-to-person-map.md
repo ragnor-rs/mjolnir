@@ -35,7 +35,7 @@ configuration or a fixture.
 reference file beside a role, in its instructions file, in a memory index section or in a memory
 fact. Two gates on one route that each carry their own copy will disagree about the same card, and
 two records of who owns the work that are allowed to disagree are worse than one. So the facet
-points at the project's single copy rather than restating a map here ([the reasons](../../../../docs/configuration-surface.md#the-role-to-person-map-and-why-it-is-a-pointer)).
+points at the project's single copy rather than restating a map here ([the reasons](../../../../docs/configuration-surface/32-the-role-to-person-map-and-why-it-is-a.md#the-role-to-person-map-and-why-it-is-a-pointer)).
 
 ⛔ Never resolve a role through *who am I*. Asking the tracker, the host or the shell who the current
 user is answers *who is running the role*, never *who holds it*. The two coincide while one person

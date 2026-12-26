@@ -28,7 +28,7 @@ the whole of what this file claims: **it never runs a case and never asks
 whether one passes.**
 
 What is deliberately not held is stated once, with the rule, in
-docs/single-source-of-truth.md#the-end-to-end-register-against-the-suite-and-the-change-against-both.
+docs/single-source-of-truth/21-the-end-to-end-register-against-the-suite.md#the-end-to-end-register-against-the-suite-and-the-change-against-both.
 
 Usage:
     check_e2e_register.py                 hold the register and this change

@@ -100,7 +100,7 @@ taken against, reported by the role and not refused by the reader.
 
 ⛔ **The command reads a file inside the running target.** Two readings that look like the answer are
 refused by the rule rather than by a key
-([the reasons](../../../../docs/configuration-surface.md#the-two-wrong-readings-of-a-deployed-commit-and-why-neither-is-a-key)):
+([the reasons](../../../../docs/configuration-surface/46-the-stage-between-a-deploy-and-a-release.md#the-two-wrong-readings-of-a-deployed-commit-and-why-neither-is-a-key)):
 
 - **An artefact's digest is not the commit.** A reproducible build yields the same artefact from a
   different commit, so an identical digest is no evidence that a deploy is current.
