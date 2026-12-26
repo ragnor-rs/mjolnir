@@ -16,7 +16,8 @@ points into**: a role settling one sentence against the schema pays for every li
 ⛔ **Neither carries a threshold in this script** — the local half of
 [`schema § 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#11-session-context), whose statement that the
 window degrades before it fills carries no number either. A budget is a judgement, and a judgement
-hardcoded in a check is the copy the section below rules out.
+hardcoded in a check is the copy
+[the next section](04-the-check-must-not-become-one-more-copy-of.md#the-check-must-not-become-one-more-copy-of-the-principles) rules out.
 
 A threshold on the **window** is a key since #788, because a hook can read it as it fills: every
 transcript record carries its request's usage, and the number lives in a project's configuration

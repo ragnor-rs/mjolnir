@@ -24,7 +24,7 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 | no document leaves a fence open | an opening delimiter with no matching close | computed |
 | a box diagram keeps its edges | where a project turns it on, every corner, tee and cross in a fenced box-character diagram meeting a line that reaches back, columns counted by display width | computed |
 | a quoted sentence is still in its document | the kind that does not work, performed as configured and warned about on every run | quoting |
-| a document keeps its budget | where a project states a budget, a file two classes match, a governed document no class holds, and a file or command the budget could not read; every size above a target or ceiling is printed as recommended and never refused | computed |
+| a document keeps its budget | where a project states a budget, a file two classes match, a governed document no class holds, and a file or command the budget could not read; every size above a target or ceiling, a section's and a whole file's, is printed as recommended and never refused | computed |
 | the budget's base is read | where a project states a budget, the configuration at the merge base read, so what a change does to the budget is never read as nothing; a value raised, an entry added or a glob dropped against it is printed as recommended and never refused | computed |
 
 The quoting kind is admitted and not refused, as that section rules: refusing it would leave a
@@ -32,6 +32,11 @@ project already carrying such a check unable to state what holds its documents a
 and every run names both of its failure modes — red on an innocent reword, green when the claim is
 reworded into its opposite ([`schema.md § 38 → The three
 kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)).
+
+This repository states a target for the whole file beside the one for a section, in each class of
+`documents.budget`. A document over it is split into an index and parts, by
+[`schema.md § 38 → A document's size`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states),
+or named in the baseline with its size.
 
 Two runs, each answering one question. `Documents carrier` reads a project built for it and answers
 about the **carrier**: every arm reddens on its planted violation and every exemption stays green,

@@ -2,7 +2,7 @@
 
 ### 105. Whether a long document is split, and what a whole file is held to
 
-| # | Divergence | Decision | Now stated in |
+| # | Divergence | Ruling | Outcome lives in |
 |---|---|---|---|
 | 105 | A document of `docs/` had a recommended size for each section and none for the file, so three grew to several times what a session can read at once, and the step that reads documents against a change would read one of them whole on every change (#954) | **Every document has a recommended size for the whole file, and one over it is split into an index and parts.** The person's words, 2026-12-26: "repo shouldn't have large docs" and "the large documents should be split as part of #954. budgets should be set". A split moves text and drops none. The sizes stay recommended, by (92): a file kept over its target is named in the baseline with its size. Reading every part of a split document on every change was declined, since the split would then save nothing: the index is read and the parts the change concerns, and the choice is stated and made again by the review | [schema § 38 → A document's size](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states), [schema § 62 → A document split into parts](../../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#a-document-split-into-parts) |
 

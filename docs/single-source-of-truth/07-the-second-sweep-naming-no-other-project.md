@@ -48,7 +48,7 @@
   comment is prose, and sweeping it would redden on an ordinary English sentence. A command the
   procedure actually runs is not in a comment.
 - **A directory change, a directory flag or an absolute path written in prose.** Rule 1's
-  code-only scope is stated above for stack tokens, and the other three arms of the same check
+  code-only scope is stated [for stack tokens](06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project), and the other three arms of the same check
   inherit it — they read `code()` regions too, so an absolute path in a sentence is not read.
 - **A *relative* directory name written into a role.** The three arms above reach a directory
   reaching a command by a change of directory, by a flag, or absolutely; what none of them reaches

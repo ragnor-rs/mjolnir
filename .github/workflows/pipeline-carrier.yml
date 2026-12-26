@@ -10,7 +10,8 @@ name: Pipeline carrier
 #
 # ⚠️ The repository and the host's answers are ones the suite builds. What stays unheld is stated
 # rather than assumed away: what a leg holds inside a workflow and what the hooks see from inside
-# one are live readings, taken once and recorded in docs/configuration-surface.md, and no run here
+# one are live readings, taken once and recorded in
+# docs/configuration-surface/58-the-item-pipeline-legs-run-as-agents-of.md, and no run here
 # repeats them.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of

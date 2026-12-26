@@ -130,7 +130,7 @@ independent:
    costs are stated in that section: the naming requirement is a statement rather than a stop, and
    the argument form stays, because a role has to be able to address a project it is not standing
    in.
-4. **Carrier.** See above. A project can also run process hooks.
+4. **Carrier.** See [the carrier as an axis](02-what-a-role-is-keyed-on-and-what-a-status.md#a-roles-carrier-is-an-axis-beside-its-name). A project can also run process hooks.
 5. **Audience and language.** A project can write its items in one language and its repository in
    another, split by audience. Where the item title and the branch slug are in different languages,
    a **translated** slug is not stable: two sessions can translate one title two ways and claim one

@@ -1013,7 +1013,8 @@ def surface_keys(surface_text: str) -> set[str]:
 # ⛔ A token, and never the English beside it: the prose says why a key is
 # retired and this clause is what this reader performs, which is the division
 # every other marker on the surface already has. The surface states the rule and
-# `docs/configuration-surface.md` carries the measurement behind it; neither is
+# `docs/configuration-surface/21-the-revision-key-never-moved-and-the.md` carries the
+# measurement behind it; neither is
 # restated here.
 RETIRED_CLAUSE = re.compile(r"^#\s*retired:\s*(?P<key>[A-Za-z0-9_.]+)$")
 

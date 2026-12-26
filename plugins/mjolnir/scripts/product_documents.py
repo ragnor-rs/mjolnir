@@ -276,7 +276,7 @@ def parts_of(index: str, names: list[str], files: Files) -> list[str]:
     held = [name for name in names if name.startswith(f"{stem}/") and name.endswith(extension)]
     if not extension or not held:
         return []
-    linked = {os.path.normpath(os.path.join(os.path.dirname(index), target.partition("#")[0]))
+    linked = {documents.resolved_link(index, target)[0]
               for _line, target in documents.links(files.text(index))}
     return held if linked & {*held} else []
 

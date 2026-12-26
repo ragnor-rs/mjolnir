@@ -88,7 +88,8 @@ DEFAULT_MODE = "none"
 
 # The agent types a leg may have dispatched for it, each a reader the surface
 # ships. ⛔ No other type is dispatched: a leg run inside a workflow holds no
-# agent tool of its own (measured, docs/configuration-surface.md), so what it
+# agent tool of its own (measured,
+# docs/configuration-surface/58-the-item-pipeline-legs-run-as-agents-of.md), so what it
 # asks for is dispatched by the pipeline, and a leg naming a general agent would
 # be handed tools no reader holds.
 READERS: tuple[str, ...] = ("mjolnir:researcher", "mjolnir:web-reader", "mjolnir:test-writer",

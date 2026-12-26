@@ -43,7 +43,8 @@ An unstated limit reads later as coverage, so every section of this document sta
   citing each other is reported. Two fragments are accepted without being resolved, by both
   citation readers: `#L12`, a fragment the host answers and no heading carries; and an absolute
   address, which names a **ref** this tree has not got.
-- **What the remaining cells of this table say.** Check 9 holds each row's number and its name
+- **What the remaining cells of
+  [the table of checks](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent) say.** Check 9 holds each row's number and its name
   against the script's list. A row whose scope or kind has gone stale reads correctly to it. A row
   carrying no name cell is refused rather than compared.
 - **What the front page *says* about a carrier.** Check 11 holds membership of its two lists in

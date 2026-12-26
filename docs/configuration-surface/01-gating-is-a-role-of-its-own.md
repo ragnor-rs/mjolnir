@@ -13,12 +13,15 @@ had none, so the role that owns both could state where one of them goes and not 
 carrier, and it is deliberately narrow. It says where a date is written and not what the date is: a
 date can be derived from an item's priority through a table, and the table is each project's own, so
 a facet absorbing the arithmetic would generalise one habit. Priority has a carrier of its own
-([`§ 4.6`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority), below), and the
+([`§ 4.6`](../../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#46-priority), and
+[why it has one](09-the-work-item-facets-and-the-absent-case.md#the-work-item-facets-and-the-absent-case)), and the
 division holds: the derivation stays the project's.
 
 **Why the gate's own checks are not a third ordered list.** The readiness gate and what counts as
 done are configured lists because projects answer them differently: what makes an item ready to
-start is a project's own (below), and the statements of done cannot be configured as each other
+start is a project's own
+([the readiness gate](07-what-is-an-ordered-list-of-named-checks.md#the-readiness-gate)), and the
+statements of done cannot be configured as each other
 ([`schema.md §
 13`](../../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)).
 Nothing yet shows projects answering the gating checks differently. What it checks is the facets the

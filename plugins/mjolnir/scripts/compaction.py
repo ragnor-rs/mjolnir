@@ -225,7 +225,8 @@ def hook(stream: IO[str], out: IO[str] | None = None,
         if said:
             # ⚠️ Plain text, not a JSON answer: on PreCompact the harness makes stdout
             # instructions for the summary, measured reaching it on 2026-12-20
-            # (docs/configuration-surface.md). ⛔ Inside the guard too: a pipe that fails while
+            # (docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md).
+            # ⛔ Inside the guard too: a pipe that fails while
             # this is written is not a reason to fail the compaction.
             print(said, file=out)
     except Exception:  # noqa: BLE001 -- a compaction must not be stopped by this

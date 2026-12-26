@@ -205,7 +205,7 @@ already reads it — the spend guard's own bar at
 which reports a resume priced above it and reports no figure where the harness gave none — and
 [`schema § 24 → The window's own reading`](../../plugins/mjolnir/config/schema/27-s24-session-restore--the-readings-a-pass-is.md#the-windows-own-reading)
 reads the context half of the same payload on a resume. Both arms are written around that payload
-carrying nothing, for the reason below.
+carrying nothing, for [the reason measured there](19-the-window-is-a-resource-the-loop-spends.md#what-a-resumed-session-is-actually-handed).
 
 A budget on the **files** a window is filled from passes the test too: every size is read from the
 tree at build time, where nothing is missing. The documents facet holds that budget where a project

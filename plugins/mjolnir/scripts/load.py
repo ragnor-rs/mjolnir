@@ -53,7 +53,8 @@ that the asking is reported rather than hidden.
 the replay answer below rests on it: a compaction **appends** two records to the
 same transcript file -- a `system` record carrying `compactMetadata` and a `user`
 record flagged `isCompactSummary` -- and every record before the boundary stays in
-the file. The figures behind that are in `docs/configuration-surface.md`.
+the file. The figures behind that are in
+`docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md`.
 
 Usage:
     load.py [--skills-root DIR]        the readings this project's load takes
@@ -1436,7 +1437,7 @@ def replay(missing: str | Path, transcript_path: str | Path) -> Replay:
 # carrying them is reported, and a payload carrying none of them is reported as
 # that. ⚠️ **Measured absent on the harness this was written against**, which is
 # why the arm is shaped around their absence rather than around their arrival:
-# the figures are in `docs/configuration-surface.md`.
+# the figures are in `docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md`.
 
 PRICE_EVENT = "SessionStart"
 TOKENS = "context_tokens"

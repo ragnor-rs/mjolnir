@@ -308,8 +308,12 @@ ruling is recorded at [ruling
 
 **A document over its file target is split, never trimmed.** Its text moves unchanged into a
 directory of its own name, one file for a `##` section, and the document stays at its path as the
-list of them, so a reader opens the list and one part. A link into a section moves to the part that
-holds it. The step that reads a project's documents against a change reads
+list of them, so a reader opens the list and one part. A section too long for one file becomes
+several, cut between its subsections or its table's rows, each under the section's heading and what
+tells it from the others. A link into a section moves to the part that holds it, a reference by
+position to text that is now in another part becomes a link, and a setting that named the document
+to have its text read names the parts too. The step that reads a project's documents against a
+change reads
 [an index and its parts](69-s62-the-documents-that-describe-what-a-project-does.md#a-document-split-into-parts)
 that way too.
 

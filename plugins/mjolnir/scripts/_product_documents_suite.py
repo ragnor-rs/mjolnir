@@ -464,10 +464,24 @@ def _split(where: str, check: Check) -> None:
     status, said = one.review({**clear, "parts": [choice]})
     check("one that reads a part the result left out is kept", status == 0
           and _answer(said)["covers"] == [GUIDE, printing, saving], said)
+    encoded = "docs/guide/two words.md"
+    one.write(encoded, "Two words.\n")
+    for form in ("guide/two%20words.md", "/docs/guide/two%20words.md"):
+        one.write(GUIDE, f"A guide.\n\n- [Two words]({form})\n")
+        check(f"an index that links a part as `{form}` is an index",
+              GUIDE in _answer(one.call("decide")[1])["indexes"], form)
+    one.write(GUIDE, "A guide.\n\n- [Printing](guide/printing.md)\n- [Saving](guide/saving.md)\n")
+    os.remove(os.path.join(one.root, encoded))
     one.write(saving, "It saves two lines.\n")
     check("⛔ a part changed since makes the result stale", saving in one.why(), one.why())
     status, said = one.keep(parts(printing))
     check("⛔ and a changed part left out of the choice is refused",
+          status == 1 and saving in said and "changes" in said, said)
+    status, said = one.keep(parts(printing, saving))
+    check("one that names it is kept", status == 0, said)
+    short: reader.Block = {"index": GUIDE, "read": [printing], "why": "printing"}
+    status, said = one.review({**clear, "read": [GUIDE, printing, saving], "parts": [short]})
+    check("⛔ and a review whose choice leaves out a changed part is refused",
           status == 1 and saving in said and "changes" in said, said)
     one.write(asking, "It asks.\n")
     check("a part the index does not link is still named", asking in one.call("decide")[1], "")

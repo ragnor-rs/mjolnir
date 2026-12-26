@@ -2100,7 +2100,8 @@ def _plant_a_configured_command_root(tree: Tree) -> Tree:
     ⚠️ **The sweep cannot reach the other spelling of the same mistake** -- a
     relative directory name written straight into a role, which is
     indistinguishable from a role's own citation of a configured path. That limit
-    is stated in `docs/single-source-of-truth.md` rather than left to be inferred
+    is stated in `docs/single-source-of-truth/07-the-second-sweep-naming-no-other-project.md`
+    rather than left to be inferred
     from this plant being the only one.
     """
     document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))

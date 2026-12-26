@@ -1412,6 +1412,7 @@ documents:
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/build-surface/02-what-a-pass-does-not-prove-six-shapes.md"
       may_name:
+        - "docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md"
         - "docs/configuration-surface/16-a-tier-that-executed-nothing-and-the-build.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
@@ -1556,6 +1557,8 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/01-gating-is-a-role-of-its-own.md"
       may_name:
+        - "docs/configuration-surface/07-what-is-an-ordered-list-of-named-checks.md"
+        - "docs/configuration-surface/09-the-work-item-facets-and-the-absent-case.md"
         - "docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -1575,6 +1578,7 @@ documents:
     - document: "docs/configuration-surface/03-the-axes-and-why-each-is-independent.md"
       may_name:
         - "docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md"
+        - "docs/configuration-surface/02-what-a-role-is-keyed-on-and-what-a-status.md"
         - "docs/configuration-surface/04-prose-width-is-a-habit-and-the-habits.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
@@ -1590,6 +1594,7 @@ documents:
     - document: "docs/configuration-surface/05-the-tracker-port.md"
       may_name:
         - "docs/configuration-surface/06-the-tracker-port-part-2.md"
+        - "docs/configuration-surface/09-the-work-item-facets-and-the-absent-case.md"
         - "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -1669,6 +1674,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
       may_name:
+        - "docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md"
         - "docs/single-source-of-truth.md"
         - "docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -1965,6 +1971,8 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/61-a-tiers-needs-established-before-the-suite.md"
       may_name:
+        - "docs/configuration-surface/62-an-items-end-to-end-scenarios-run-before.md"
+        - "docs/configuration-surface/69-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
       derived_from: []
     - document: "docs/configuration-surface/62-an-items-end-to-end-scenarios-run-before.md"
@@ -2324,6 +2332,7 @@ documents:
     - document: "docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md"
       may_name:
         - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
+        - "docs/single-source-of-truth/04-the-check-must-not-become-one-more-copy-of.md"
         - "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
@@ -2338,6 +2347,7 @@ documents:
       may_name:
         - "README.md"
         - "docs/divergences-and-rulings/10-4-the-rulings-part-7.md"
+        - "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md"
         - "docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md"
         - "docs/single-source-of-truth/18-the-file-prose-floor-retired.md"
         - "docs/single-source-of-truth/53-the-documents-against-the-graph-the.md"
@@ -4065,6 +4075,7 @@ documents:
       may_name:
         - "docs/configuration-surface.md"
         - "docs/configuration-surface/01-gating-is-a-role-of-its-own.md"
+        - "docs/configuration-surface/03-the-axes-and-why-each-is-independent.md"
         - "docs/configuration-surface/14-the-unit-tier-and-why-its-rules-are-on-the.md"
         - "docs/single-source-of-truth/15-the-reply-defers-nothing-held-in-the.md"
         - "docs/single-source-of-truth/52-a-check-that-carries-the-mode-is-asserted.md"
@@ -4137,7 +4148,9 @@ documents:
     - document: "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
       may_name:
         - "docs/configuration-surface.md"
+        - "docs/configuration-surface/05-the-tracker-port.md"
         - "docs/single-source-of-truth.md"
+        - "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -4194,7 +4207,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/10-s7-carrier.md"
       may_name:
-        - "docs/divergences-and-rulings.md"
+        - "docs/divergences-and-rulings/07-4-the-rulings-54-to-72.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
@@ -5211,7 +5224,7 @@ fit_check:
   # standing ruling was nearly filed as build work. The rulings and the surface are the design; there
   # is no corpus to read (`spec_corpus.carrier: none` above).
   runs: at_filing
-  sources: ["docs/divergences-and-rulings.md", "plugins/mjolnir/config/schema.md"]
+  sources: ["docs/divergences-and-rulings.md", "docs/divergences-and-rulings/*.md", "plugins/mjolnir/config/schema.md", "plugins/mjolnir/config/schema/*.md"]
   corpus: skip
 
 practices:

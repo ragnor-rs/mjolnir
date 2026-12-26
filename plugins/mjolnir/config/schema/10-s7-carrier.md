@@ -847,7 +847,7 @@ and the re-run; a read stopped at its bound names the bound in seconds and the r
 row and a reversible call proceeds, saying which read it could not make.
 
 ⛔ **A guard never waits.** A hook ended at its own time limit lets its call through unheld, which is
-[ruling 56](../../../../docs/divergences-and-rulings.md)'s reason, so the guard makes one host call
+[ruling 56](../../../../docs/divergences-and-rulings/07-4-the-rulings-54-to-72.md#4-the-rulings-54-to-72)'s reason, so the guard makes one host call
 per read, refuses on the throttle with the wait named, and leaves the wait to the call's re-run.
 Where a wait is served at all, it is inside the run operation that made the call, by
 [§ 29](32-s29-the-hosts-run-operations.md#the-run-operations-and-what-each-absence-does), never a role and

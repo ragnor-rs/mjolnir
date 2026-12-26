@@ -60,8 +60,6 @@ READER = "README.md"
 RULINGS = "docs/divergences-and-rulings.md"
 # The document that records what each gate checks, this one included.
 RECORD = "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md"
-# A document split into parts is an index at its own path and the parts in the directory of that
-# name (schema.md § 38). Everything above this heading is the document's own; below it is a render.
 SPLIT_DOCUMENTS = "docs"
 PARTS_HEADING = "## The parts"
 # Where a carrier of the loop lives, stated once: the classification rule below
@@ -780,7 +778,6 @@ def _subsections(marks: tuple[tuple[int, int, str, str], ...]) -> list[str]:
 
 
 def split_documents(tree: Tree) -> dict[str, list[str]]:
-    """Every document under `docs/` with a directory of its own name, and the parts in it."""
     held: dict[str, list[str]] = {}
     for path in tree.prose:
         directory = os.path.dirname(path)
@@ -790,7 +787,6 @@ def split_documents(tree: Tree) -> dict[str, list[str]]:
 
 
 def document_index_of(tree: Tree, index: str, parts: list[str]) -> str | None:
-    """The index a split document's parts render to, under its own opening; None with no list."""
     opening, heading, _ = tree.text.get(index, "").partition(f"\n{PARTS_HEADING}\n")
     if not heading:
         return None
@@ -806,7 +802,6 @@ def document_index_of(tree: Tree, index: str, parts: list[str]) -> str | None:
 
 
 def check_every_split_documents_index_lists_its_parts(tree: Tree) -> list[str]:
-    """The surface's index check, over each document that is split the same way."""
     problems = []
     for index, parts in split_documents(tree).items():
         if index not in tree.text:
@@ -887,7 +882,8 @@ def check_no_citation_names_a_container(tree: Tree) -> list[str]:
 
     Every other coarse citation — a section that has subsections *and* states
     something itself — is counted by `coarse_citations` and held by nobody. That
-    limit is stated in `docs/single-source-of-truth.md` rather than left to be
+    limit is stated in
+    `docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md` rather than left to be
     inferred from a green run.
     """
     shape = tree.section_shape()
@@ -930,7 +926,6 @@ def check_citations_between_documents_resolve(tree: Tree) -> list[str]:
 
 
 def ruling_files(tree: Tree) -> list[str]:
-    """The decision record: its index, then the parts its tables sit in."""
     return [RULINGS, *split_documents(tree).get(RULINGS, [])]
 
 
@@ -1763,7 +1758,6 @@ CHECKS = [
      check_every_ending_question_cites_the_rule),
     ("the release suite lists every check a push starts",
      check_the_release_suite_lists_every_check_a_push_starts),
-    # ⛔ Appended for the record check's reason.
     ("every split document's index lists its parts",
      check_every_split_documents_index_lists_its_parts),
 ]
@@ -2291,7 +2285,6 @@ def _plant_uncited_container(tree: Tree) -> Tree:
 
 
 def _outcome_files(tree: Tree) -> list[str]:
-    """The files of the record a rulings table sits in, in order."""
     held = {path for path, _index, _line in ruling_rows(tree)[1]}
     return [path for path in ruling_files(tree) if path in held]
 

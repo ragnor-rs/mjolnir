@@ -97,7 +97,7 @@ absent-reviewing-role bullet below).
 root (§1), each role's carrier (§7), language/register/audience per artifact (§8), and the branch
 model (§10). The list is the statement; it carries no count, because a count restated elsewhere
 drifts the moment an axis is added. The measurements that forced each to be independent are in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md).
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/03-the-axes-and-why-each-is-independent.md#the-axes-and-why-each-is-independent).
 
 ### What carries the item forward, and where it stops to ask
 

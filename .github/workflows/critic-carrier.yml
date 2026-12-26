@@ -9,7 +9,8 @@ name: Critic carrier
 #
 # ⚠️ The repository is one the suite builds. What stays unheld is stated rather than assumed away:
 # that the harness gives the agent exactly the tools its definition names is a live reading, taken
-# once and recorded in docs/configuration-surface.md, and no run here repeats it.
+# once and recorded in docs/configuration-surface/50-the-critic-a-reader-that-cannot-write-and.md,
+# and no run here repeats it.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of

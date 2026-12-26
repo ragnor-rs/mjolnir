@@ -13,7 +13,9 @@ after the paid run has started. The rule is
   reads from, and the two readings of it that are wrong. A second command for the same fact would
   be a second definition free to disagree, so `establish.deploy` names a target and is held to a
   `verify.identity` entry at load. A launch of the reviewing leg is held to *contains*. A change's own
-  scenarios and every suite of a release are held to *equals*, by the sections below.
+  scenarios and every suite of a release are held to *equals*, by the sections on
+  [the scenarios](62-an-items-end-to-end-scenarios-run-before.md#an-items-end-to-end-scenarios-run-before-its-change-is-opened) and
+  [the release](69-the-runs-a-release-takes-at-the-head-it.md#the-runs-a-release-takes-at-the-head-it-releases).
 - **Every other need is a preflight's exit status.** A credential, a budget or a project-specific
   precondition is something only the project's own command can read. The surface states that the
   command's exit answers, and keeps the tail of its output for the report. One command named for
