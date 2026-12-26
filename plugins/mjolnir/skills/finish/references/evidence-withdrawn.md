@@ -5,6 +5,13 @@ and a QA pass that is stale or was never recorded, are the reviewing role's to t
 enters that role on the change. A section that only differs from the render is rendered again with
 `qa.py render --into` and written back to the change, and this step is run again.
 
+A reason naming a unit suite or an end-to-end scenario is a test result the change owes that is
+failed, missing or taken at another commit, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). The
+command it names is run on the head as it stands, the section is rendered again and written back to
+the change, and this step is run again. A failed one is the reviewing role's to fix, entered on the
+change. ⛔ The change is never closed for it.
+
 A reason naming a done check a person answers, or the try-it run, sends this role back to step 7
 and its reading for a check a person answers: the run is made and posted where it is missing, a
 check the offer does not carry is put on its own and its answer recorded, and then this step is run

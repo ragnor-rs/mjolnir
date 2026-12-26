@@ -310,7 +310,12 @@ def _held_to_itself(record: reader.Block, path: str) -> None:
 
 
 def read(resolved: reader.Config, root: str) -> tuple[reader.Block, int]:
-    branch = branch_of(root)
+    return read_at(resolved, root, branch_of(root),
+                   ledger.binding(root, ledger.config_digest(resolved)))
+
+
+def read_at(resolved: reader.Config, root: str, branch: str,
+            binding: reader.Block) -> tuple[reader.Block, int]:
     path = path_for(resolved, root, branch)
     try:
         with open(path, encoding="utf-8") as handle:
@@ -325,7 +330,7 @@ def read(resolved: reader.Config, root: str) -> tuple[reader.Block, int]:
     if record.get("format") != FORMAT or record.get("branch") != branch:
         raise Unreadable(f"the record at {path} is not {branch}'s in this format ({CITATION}).")
     _held_to_itself(record, path)
-    moved = ledger.stale_by(record, ledger.binding(root, ledger.config_digest(resolved)))
+    moved = ledger.stale_by(record, binding)
     lines = report(record)
     if moved:
         lines = [f"The kept run was taken at another {', '.join(moved)} "

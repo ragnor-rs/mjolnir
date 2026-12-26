@@ -52,6 +52,7 @@ import config as reader  # noqa: E402
 import enforce  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
+import qa  # noqa: E402
 import spend  # noqa: E402
 
 CITATION = "§ 18"
@@ -550,6 +551,9 @@ class Sweep:
             result: reader.Block = {
                 "state": STARTED if over else PASSED if status == 0 else FAILED,
                 "status": UNFINISHED if over else status, "seconds": round(spent, 1)}
+            if not over:
+                count, skipped = qa.counts(output)
+                result.update({"executed": count, "skipped": [*skipped]})
             if over:
                 result["why"] = f"it did not finish in {self.timeout:g} seconds"
             if result["state"] != PASSED:
@@ -647,7 +651,7 @@ def _minutes(resolved: reader.Config) -> float:
 
 
 def _settled(kept: reader.Block) -> bool:
-    return kept.get("state") == PASSED or kept.get("excused") is True
+    return (kept.get("state") == PASSED and "executed" in kept) or kept.get("excused") is True
 
 
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:

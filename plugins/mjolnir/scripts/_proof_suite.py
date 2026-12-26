@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+
+_SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+
+import adapter_suites  # noqa: E402
+import config as reader  # noqa: E402
+import corrections  # noqa: E402
+import enforce  # noqa: E402
+import frozen  # noqa: E402
+import ledger  # noqa: E402
+import local_checks  # noqa: E402
+import local_tests  # noqa: E402
+import proof  # noqa: E402
+import qa  # noqa: E402
+import scenarios  # noqa: E402
+import test_plan  # noqa: E402
+import ties  # noqa: E402
+
+BRANCH = "feature/1-a-change"
+FLOW = "e2e/test_flow.py"
+UNIT, FLOWS = "sh affected.sh", "sh scenarios.sh"
+AFFECTED: reader.Block = {
+    "tier": "unit", "needs": [], "started": "automatic", "selects": "every case",
+    "affected": {"command": UNIT}}
+PUSHED: reader.Block = {
+    "tier": "unit", "needs": [], "started": "automatic", "selects": "every case",
+    "workflow": "Units"}
+END_TO_END: reader.Block = {
+    "tier": "end_to_end", "needs": ["deploy"], "started": "automatic", "selects": "every scenario",
+    "named": {"cases": "e2e/*.py", "command": FLOWS}, "starts_copy": True}
+
+
+def a_line(**lines: reader.Value) -> reader.Block:
+    return {"id": "c1", "text": "it signs in", **lines}
+
+
+class Change:
+    def __init__(self, where: str, *tiers: reader.Block,
+                 checks: list[reader.Block] | None = None) -> None:
+        more: reader.Block = {"test_tiers": {"carrier": "list", "tiers": [*tiers]}} if tiers else {}
+        self.root = local_checks.a_project(where, checks or [], more=more)
+        self.write("affected.sh", "echo executed 3\n")
+        self.write(FLOW, "def test_flow():\n    pass\n")
+        self.commit()
+
+    def write(self, name: str, text: str) -> None:
+        local_checks.write_in(self.root, name, text)
+
+    def commit(self) -> str:
+        local_checks.in_repository(self.root, "add", "-A")
+        local_checks.in_repository(self.root, "commit", "-q", "--allow-empty", "-m", "the change")
+        return self.head()
+
+    def head(self) -> str:
+        return ledger.head(self.root)
+
+    def resolved(self) -> reader.Config:
+        return reader.load(self.root)
+
+    def plan(self, *criteria: reader.Block, item: str = "1") -> None:
+        directory = Path(ledger.record_store(self.resolved(), self.root)) / test_plan.SUBDIR \
+            / ledger.repository_key(self.root) / item
+        directory.mkdir(parents=True, exist_ok=True)
+        kept: reader.Block = {"format": 1, "item": item, "criteria": [*criteria]}
+        (directory / "condition.json").write_text(json.dumps(test_plan.condition_of(
+            item, "acceptance", [reader.as_text(one.get("text")) for one in criteria])),
+            encoding="utf-8")
+        frozen.freeze(str(directory), item, None, kept)
+        (directory / test_plan.TESTS).write_text(json.dumps(kept), encoding="utf-8")
+        suite = test_plan.suite_of(self.resolved())
+        reading = frozen.reading(str(directory), self.root, item, suite,
+                                 frozen.TreeFiles(self.root), "main",
+                                 tracker=corrections.FakeTracker("the item"))
+        frozen.record_texts(str(directory), self.root, reading, suite, "main")
+
+    def tests(self) -> None:
+        local_tests.run(self.resolved(), self.root)
+
+    def pushed_checks(self) -> None:
+        local_checks.run(self.resolved(), self.root, [])
+
+    def flows(self, status: int = 0, count: int | None = 5, item: str = "1") -> None:
+        this = scenarios.Pass(self.resolved(), self.root, item, None, proof._no_host)
+        suite = reader.as_blocks(this.resolved.end_to_end()["suites"])[0]
+        scenarios._taken(this, suite, [FLOW], FLOWS, this.now(), status, (count, []), "",
+                         ties.HERE_RUN, {})
+
+    def proven(self, *items: str, no_item: bool = False) -> proof.Proof:
+        return qa.proven_at(self.resolved(), [*items], self.root, no_item)[1]
+
+    def section(self, *items: str, no_item: bool = False) -> str:
+        return qa.section(*qa.proven_at(self.resolved(), [*items], self.root, no_item))
+
+    def asked(self, body: str, *items: str, no_item: bool = False) -> tuple[bool, str]:
+        answers, proven = qa.proven_at(self.resolved(), [*items], self.root, no_item)
+        verdict = qa.ask(answers, proven, body, self.head(), self.head(), True)
+        return verdict["put"] is True, "\n".join(reader.as_texts(verdict["withdrawn"]))
+
+
+def rows_of(section: str, first: str) -> list[list[str]]:
+    import qa_batch  # noqa: PLC0415
+
+    return [qa_batch._cells(line) for line in section.splitlines() if line.startswith(f"| {first}")]
+
+
+def self_test() -> int:
+    failures: list[str] = []
+
+    def check(name: str, ok: bool, detail: object = "") -> None:
+        print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+        if not ok:
+            failures.append(name)
+
+    with tempfile.TemporaryDirectory() as made:
+        scratch = os.path.realpath(made)
+        count = [0]
+
+        def a_change(*tiers: reader.Block, checks: list[reader.Block] | None = None) -> Change:
+            count[0] += 1
+            return Change(os.path.join(scratch, str(count[0])), *tiers, checks=checks)
+
+        print("What the unit tests a change affects have shown (§ 7):")
+        one = a_change(AFFECTED)
+        proven = one.proven()
+        check("⛔ a run nobody took is refused, naming the command that takes it",
+              len(proven.refusals) == 1 and "no result at this commit" in proven.refusals[0]
+              and "local_tests.py run" in proven.refusals[0], proven)
+        one.tests()
+        proven = one.proven()
+        check("a run that passed at the commit holds, with its count, its commit and its place",
+              not proven.refusals and [(row.test, row.result, row.executed, row.commit, row.where)
+                                       for row in proven.units]
+              == [(UNIT, "passing", 3, one.head(), ties.HERE_RUN)], proven)
+        one.write("loose.txt", "x\n")
+        check("an edit beside the commit does not move what the commit showed",
+              not one.proven().refusals, one.proven())
+        earlier = one.head()
+        one.commit()
+        proven = one.proven()
+        check("⛔ one taken at another commit is refused, naming that commit",
+              len(proven.refusals) == 1 and proof.OTHER_COMMIT in proven.refusals[0]
+              and earlier[:12] in proven.refusals[0], proven)
+        for label, script, fragment in (
+                ("failed", "echo executed 3\nexit 1\n", "failing"),
+                ("executed nothing", "echo executed 0\n", "executed nothing"),
+                ("printed no count", "echo done\n", "executed N")):
+            one.write("affected.sh", script)
+            one.commit()
+            one.tests()
+            proven = one.proven()
+            check(f"⛔ one that {label} is refused",
+                  len(proven.refusals) == 1 and fragment in proven.refusals[0], proven)
+        one.write("affected.sh", "echo affects no test\n")
+        one.commit()
+        one.tests()
+        check("a change that affects no test holds, in those words",
+              not one.proven().refusals and "affects no test" in one.section(), one.section())
+
+        nothing = a_change()
+        check("a project with no suite owes nothing, and the section says so",
+              not nothing.proven().refusals and "owes no test result" in nothing.section()
+              and "No test tier is carried" in nothing.section(), nothing.section())
+        no_way = a_change({key: value for key, value in AFFECTED.items() if key != "affected"})
+        check("⛔ a suite with no way to run here is refused, naming the key to state",
+              "affected.command" in "".join(no_way.proven().refusals), no_way.proven())
+
+        print("A suite the checks before a push run:")
+        units = [local_checks.a_check("Units", UNIT),
+                 local_checks.a_check("Lint", "echo sound")]
+        two = a_change(PUSHED, checks=units)
+        check("⛔ not run yet is refused, naming the command that runs it",
+              "local_checks.py run" in "".join(two.proven().refusals), two.proven())
+        two.pushed_checks()
+        proven = two.proven()
+        check("passed at the commit it holds, with the count its output printed",
+              not proven.refusals and [row.executed for row in proven.units] == [3], proven)
+        kept = local_checks.record_path(two.resolved(), two.root, ledger.binding(
+            two.root, ledger.config_digest(two.resolved())))
+        older = Path(kept).read_text(encoding="utf-8")
+        loaded: object = json.loads(older)
+        record = reader.as_block(reader.as_value(loaded))
+        for entry in reader.as_block(record["checks"]).values():
+            reader.as_block(entry).pop("executed", None)
+        Path(kept).write_text(json.dumps(record), encoding="utf-8")
+        check("⛔ a record that keeps no count does not hold",
+              len(two.proven().refusals) == 1, two.proven())
+        two.pushed_checks()
+        check("and the next pass runs that check again, once", not two.proven().refusals,
+              two.proven())
+        again = local_checks.run(two.resolved(), two.root, [])
+        check("while a pass whose count is kept is not run again",
+              reader.as_block(again.get("pass")).get("ran") == 0, again.get("pass"))
+        two.write("affected.sh", "exit 1\n")
+        two.commit()
+        two.pushed_checks()
+        check("⛔ a failed one is refused", "failing" in "".join(two.proven().refusals), two.proven())
+        absent = a_change(PUSHED, checks=[local_checks.a_check("Units", "a-tool-nobody-has")])
+        absent.pushed_checks()
+        check("⛔ one this machine cannot run is refused rather than left to the host",
+              "is not installed" in "".join(absent.proven().refusals), absent.proven())
+        beside = a_change(PUSHED, checks=[local_checks.a_check("Units", UNIT, paths=["docs/**"])])
+        check("one this change does not start is not owed, and is shown with its reason",
+              not beside.proven().refusals and "not started by this change" in beside.section(),
+              beside.section())
+
+        def ran() -> int:
+            return 0
+
+        def printed(suites: dict[tuple[str, str], object]) -> str:
+            import contextlib  # noqa: PLC0415
+            import io  # noqa: PLC0415
+
+            said = io.StringIO()
+            with (mock.patch.object(adapter_suites, "installed_suites", return_value=suites),
+                  mock.patch.object(adapter_suites.port, "surface_ports", return_value={"a": None}),
+                  contextlib.redirect_stdout(said)):
+                adapter_suites.main([])
+            return said.getvalue()
+
+        check("the adapter suites print how many ran, and one with no suite is not counted",
+              qa.counts(printed({("a", "x"): ran, ("a", "y"): ran, ("a", "z"): None}))[0] == 2)
+
+        print("The end-to-end scenarios of a plan:")
+        flow: reader.Block = {"does": "signs in", "expects": "is in", "path": FLOW}
+        three = a_change(AFFECTED, END_TO_END)
+        three.plan(
+            a_line(scenarios=[flow], units=[{"checks": "a half is rounded", "critical": "money"}],
+                   checks=[{"command": "a-host-check", "source": "the workflows"}]),
+            {**a_line(readings=[{"who": "the designer", "at": "the spacing"}],
+                      no_scenario="spacing is judged by eye"), "id": "c2", "text": "it looks right"},
+            {**a_line(reason="nothing here can show it"), "id": "c3", "text": "it is calm"})
+        three.tests()
+        refusals = three.proven().refusals
+        check("⛔ one with no result is refused, naming the command and the issue",
+              len(refusals) == 1 and FLOW in refusals[0]
+              and "scenarios.py run --item 1" in refusals[0], refusals)
+        three.write("affected.sh", "exit 1\n")
+        three.commit()
+        three.tests()
+        refusals = three.proven().refusals
+        check("⛔ with several owed results not passing, each is named with its command",
+              len(refusals) == 2 and "local_tests.py run" in refusals[0]
+              and "scenarios.py run" in refusals[1], refusals)
+        three.write("affected.sh", "echo executed 3\n")
+        three.commit()
+        three.tests()
+        for label, status, printed_count, fragment in (
+                ("failed", 1, 5, "failed at"), ("executed nothing", 0, 0, "executed nothing"),
+                ("printed no count", 0, None, "no readable count")):
+            three.flows(status, printed_count)
+            refusals = three.proven().refusals
+            check(f"⛔ a scenario that {label} is refused",
+                  len(refusals) == 1 and fragment in refusals[0], refusals)
+        three.flows()
+        check("once each passed, nothing is refused", not three.proven().refusals, three.proven())
+
+        section = three.section()
+        at = f"`{three.head()[:12]}`"
+        lines = rows_of(section, "c")
+        check("the section has a row for each planned line, in the plan's order, with its test, "
+              "result, count, commit and place",
+              [row[1:] for row in lines] == [
+                  ["scenario: signs in; expects is in", f"`{FLOW}`", "passing", "5", at,
+                   ties.HERE_RUN],
+                  ["unit test: a half is rounded", f"`{UNIT}`", "passing", "3", at, ties.HERE_RUN],
+                  ["check, from the workflows", "`a-host-check`", proof.ON_THE_HOST, "—", "—", "—"],
+                  ["read by a person: the spacing", "—", "left to the designer", "—", "—", "—"],
+                  ["no scenario", "—", "spacing is judged by eye", "—", "—", "—"],
+                  ["no test", "—", "nothing here can show it", "—", "—", "—"]], lines)
+        check("and opens on the commit and whether every owed result passed",
+              three.head() in section.splitlines()[0]
+              and "every test result this change owes passed" in section.splitlines()[0], section)
+        check("rendering twice from the same records gives the same text",
+              section == three.section())
+        three.flows(count=9)
+        check("a changed record changes its row",
+              rows_of(three.section(), "c")[0][4] == "9", three.section())
+
+        print("The merge offer, after a push:")
+        body = qa.into("# A change\n", three.section())
+        check("with every owed result shown at the head, it is put", three.asked(body)[0],
+              three.asked(body))
+        edited = body.replace("| 9 |", "| 10 |", 1)
+        check("⛔ one figure changed by hand withholds it",
+              edited != body and not three.asked(edited)[0]
+              and "written by hand" in three.asked(edited)[1], three.asked(edited))
+        three.write("more.txt", "a fix\n")
+        three.commit()
+        put, why = three.asked(body)
+        check("⛔ a fix makes each result out of date, and each is named",
+              not put and UNIT in why and FLOW in why and why.count(proof.OTHER_COMMIT) == 2, why)
+        three.tests()
+        three.flows()
+        put, why = three.asked(body)
+        check("⛔ with the results taken again and the section not, it is still withheld",
+              not put and "is not what the kept records render" in why, why)
+        body = qa.into(body, three.section())
+        check("with both done at the new commit it is put", three.asked(body)[0], three.asked(body))
+        calls: list[list[str]] = []
+
+        def on_host() -> bool:
+            answers = enforce._a_host(head=three.head())
+
+            def host(args: list[str], timeout: int) -> tuple[int, str]:
+                calls.append(args)
+                return answers(args, timeout)
+
+            return qa.asked(three.resolved(), [], three.root, body, "an-owner/a-repository#7",
+                            three.head(), host)["put"] is True
+
+        put_first = on_host()
+        three.flows(status=1)
+        failed_put = on_host()
+        three.commit()
+        moved_put = on_host()
+        writes = {"create", "edit", "close", "merge", "comment", "review", "ready", "-X",
+                  "--method", "-f", "-F", "--input"}
+        check("⛔ a failed result and an out-of-date one each withhold it, and nothing is written to "
+              "the host, so the change stays open",
+              put_first and not failed_put and not moved_put and bool(calls)
+              and not any(writes & set(args) for args in calls), calls)
+        three.tests()
+        three.flows(status=1)
+        put, why = three.asked(qa.into(body, three.section()))
+        check("⛔ a failed result withholds it, however the section is rendered",
+              not put and "failed at" in why, why)
+
+        print("A change with no plan:")
+        four = a_change(AFFECTED)
+        check("⛔ with no issue behind it, it still owes its unit tests",
+              len(four.proven(no_item=True).refusals) == 1, four.proven(no_item=True))
+        four.tests()
+        check("and once they passed the section says that no issue is behind it",
+              not four.proven(no_item=True).refusals
+              and proof.NO_ISSUE in four.section(no_item=True), four.section(no_item=True))
+        check("an issue with no plan kept is shown as having none",
+              not four.proven().refusals and "No test plan is kept for issue 1" in four.section()
+              and proof.NO_ISSUE not in four.section(), four.section())
+
+        def stopped(call: Callable[[], object]) -> str:
+            try:
+                call()
+            except qa.QAError as error:
+                return str(error)
+            return ""
+
+        four.plan(a_line(reason="nothing can"))
+        check("⛔ stated to have no issue, on a branch of one that keeps a plan, is refused",
+              "issue 1's" in stopped(lambda: four.proven(no_item=True)))
+        local_checks.in_repository(four.root, "checkout", "-q", "-b", "release-notes")
+        check("⛔ a branch that names no issue, with neither stated, is refused with both flags",
+              "--item" in stopped(four.proven) and "--no-item" in stopped(four.proven))
+        elsewhere = proof.read(four.resolved(), four.root, BRANCH, four.head(), [])
+        check("⛔ a branch no tree here is on is refused", "no tree here is on"
+              in "".join(elsewhere.refusals), elsewhere)
+        moved_on = proof.read(four.resolved(), four.root, "release-notes", "a" * 40, [])
+        check("⛔ and so is a tree at another commit than the change's",
+              "a" * 12 in "".join(moved_on.refusals), moved_on)
+
+        print("One value for one result, where a ledger is kept:")
+        five = a_change(AFFECTED, END_TO_END)
+        five.plan(a_line(scenarios=[flow]))
+        five.tests()
+        five.flows()
+
+        def answered(command: str, reading: str, executed: int) -> reader.Block:
+            return {"item": "1", "at": {"head": five.head()}, "open": [], "refused": [],
+                    "holds": True, "critic": {
+                        "confirmed": True,
+                        "dormant": [{"id": "f1", "claim": "a finding", "dormancy": "rare"}]},
+                    "criteria": [{"id": "c1", "text": "it signs in", "reading": reading,
+                                  "evidence": {"command": command, "executed": executed}}]}
+
+        def both(command: str, reading: str = "passing", executed: int = 1) -> str:
+            proven = five.proven()
+            return qa.section([qa.reconciled(answered(command, reading, executed), proven)], proven)
+
+        by_flow = f"python3 scenarios.py read --item 1 --scenario {shlex.quote(FLOW)}"
+        shown = both(by_flow)
+        check("the ledger's criterion and the critic's finding are still shown",
+              "c1: it signs in" in shown and "dormant finding f1" in shown, shown)
+        ledger_row = next(row for row in rows_of(shown, "c1") if len(row) == 5)
+        check("a scenario the ledger reads too has one count, the test record's",
+              ledger_row[3] == "5" and rows_of(shown, "c1")[1][4] == "5", shown)
+        unit_row = rows_of(both(UNIT, executed=8), "c1")[0]
+        check("and so has a unit run", unit_row[3] == "3", unit_row)
+        five.flows(status=1)
+        contradicted = both(by_flow)
+        stale_row = rows_of(contradicted, "c1")[0]
+        check("⛔ a reading the test record contradicts is out of date, with no second count",
+              stale_row[1].startswith("stale") and stale_row[3] == "—", contradicted)
+
+        def unread(answer: reader.Block, _proven: proof.Proof) -> reader.Block:
+            return answer
+
+        five.flows()
+        with mock.patch.object(qa, "reconciled", unread):
+            planted = rows_of(both(by_flow), "c1")
+        check("⛔ planted: with the reading left as the ledger has it, two counts would be shown",
+              planted[0][3] == "1" and planted[1][4] == "5", planted)
+
+        def by_hand(proven: proof.Proof) -> list[str]:
+            return [line.replace("| 5 |", "| 6 |") for line in render(proven)]
+
+        render = proof.rendered
+        with mock.patch.object(proof, "rendered", by_hand):
+            check("⛔ planted: a result no longer taken from the record is seen in its row",
+                  rows_of(five.section(), "c1")[0][4] == "6")
+
+    print(f"{'FAILED' if failures else 'passed'}: {len(failures)} failure(s).")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(self_test())

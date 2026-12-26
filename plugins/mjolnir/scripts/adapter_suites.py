@@ -153,6 +153,7 @@ def main(argv: list[str]) -> int:
         shortfall = failed + [f"nothing installed for {name}" for name in missing]
         print(f"\n{len(shortfall)} implementation(s) did not hold: {', '.join(shortfall)}.")
         return 1
+    print(f"executed {len(suites) - len(without)}")
     return 0
 
 

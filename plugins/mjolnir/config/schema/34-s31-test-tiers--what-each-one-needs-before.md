@@ -350,8 +350,8 @@ The record carries each command, its exit status, the commit and the count it ex
 | `run before the push` | the checks before a push run it whole, or name it as not run: neither a pass nor a failure here |
 | `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, one whose command root is reached through an `invoke` form, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
 
-The finishing role runs it between the commit and the push, and opens no change over a suite that
-failed or executed nothing. The implementing role may run it while it works. Neither act launches a
+The finishing role runs it between the commit and the push. Which of these readings a change opens
+over is [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s. The implementing role may run it while it works. Neither act launches a
 tier.
 
 ### The end-to-end scenarios a change runs before it is opened

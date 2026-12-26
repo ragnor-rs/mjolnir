@@ -126,6 +126,7 @@ class ItemState(NamedTuple):
     tied: reader.Block | None = None
     ties_unread: str = ""
     no_ledger: str = ""
+    unproven: tuple[str, ...] = ()
 
 
 class Readable(Protocol):
@@ -607,6 +608,8 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
         else:
             taken["bundle"] = bundle_reading(held.answer, held.bundle, head, held.tree_head,
                                              closed_by(state, slug))
+            if held.unproven and taken["bundle"].get("admits") is True:
+                taken["bundle"] = {"admits": False, "why": "; ".join(held.unproven)}
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
@@ -872,18 +875,21 @@ def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
         item_ledger = ledger.load(ledger_path, item)
         bundle = qa.load(qa.path_for(resolved, root, item), item)
         now = ledger.binding(root, ledger.config_digest(resolved))
-        answer = qa.read(bundle, item_ledger, now)
+        proven = qa.proof_at(resolved, [item], root, False)[1]
+        answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
+        unproven = proven.refusals
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):
-        return ItemState(answer, bundle, tree_head, store, repository)
+        return ItemState(answer, bundle, tree_head, store, repository, unproven=unproven)
     try:
         tied = ties.current(resolved, root, item)
     except (ties.Unreadable, ties.TieError, ledger.Unreadable, ledger.LedgerError,
             OSError) as error:
         return ItemState(answer, bundle, tree_head, store, repository,
-                         ties_unread=f"the tests tied to the criteria could not be read: {error}")
-    return ItemState(answer, bundle, tree_head, store, repository, tied=tied)
+                         ties_unread=f"the tests tied to the criteria could not be read: {error}",
+                         unproven=unproven)
+    return ItemState(answer, bundle, tree_head, store, repository, tied=tied, unproven=unproven)
 
 
 def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
@@ -1084,11 +1090,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     answer: reader.Block | None = None, bundle: reader.Block | None = None,
                     tree_head: str = HEAD, tied: reader.Block | None = None,
                     ties_unread: str = "", no_ledger: str = "",
-                    performance_why: Callable[[str], str] | None = None) -> reader.Block:
+                    performance_why: Callable[[str], str] | None = None,
+                    unproven: tuple[str, ...] = ()) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger), host or _a_host(), performance_why)
+                tied, ties_unread, no_ledger, unproven), host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -1207,6 +1214,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "no other", [text.split(":")[0] for text in reader.as_texts(
                        ledgerless.get("fell_back"))] == ["bundle", "critic", END_TO_END],
                    str(ledgerless.get("fell_back")))
+        unproven = decided(unproven=("the unit tests `a-runner`: failing",))
+        check_that("⛔ a test result the change owes that did not pass falls back, naming it",
+                   unproven.get("admits") is False
+                   and "`a-runner`: failing" in why(unproven, "bundle"), str(unproven))
         person = decided(config=_a_config(merge={"mode": AUTO}, done=[
             {"check": GATE_GREEN}, {"check": "human_verification", "answered_by": HUMAN},
             {"check": MERGED}]))

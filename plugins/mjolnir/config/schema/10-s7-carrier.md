@@ -493,7 +493,8 @@ refusal names the finishing role and its command as the route.
 - **The command sets nothing a step does not state.** Its grammar takes the repository, the
   claim's branch as the head, the title, the body file, the code root, the session's opening
   directory and the root the configuration resolves at, with the remote, and the grouping value
-  the item carries and that grouping's name; it refuses a word naming any other field. A root
+  the item carries and that grouping's name, and the items the change carries or that it has none;
+  it refuses a word naming any other field. A root
   stating no configuration leaves the title's form unread, which it says.
 - **It derives the base itself**, by the same derivation `claim.py integration-branch` prints
   ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)), so the change is opened against the
@@ -504,6 +505,8 @@ refusal names the finishing role and its command as the route.
   outward check
   ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)),
   which the hook cannot hold on a call naming no host client. A refusal opens nothing.
+- **It holds what the change's tests have shown**, by [the next
+  subsection](#what-a-changes-tests-have-shown-before-it-is-opened).
 - **It reads the change back from the host**, never from the call's exit status, and never retries
   the create: a call that failed or ran out its bound is read back by its head, and a throttled
   read names the reset the host states. What it prints names the change, the five fields no step
@@ -521,6 +524,54 @@ nor a dotted name; a field set by a later edit of the open change, which this ar
 project the change is added to, which the read-back does not ask for, that reading needing a scope
 a token may not hold; and a change a person opens outside the session, on the host's interface
 included.
+
+### What a change's tests have shown before it is opened
+
+⛔ **No change is opened until every test result it owes has passed at the commit it opens with, and
+its body shows those results.** `open_change.py` reads them from the records kept on this machine,
+before the host or the tracker is asked for anything, and one refusal names every result that does
+not hold and the command that would produce it. ⛔ There is no word that opens a change with a test
+marked as not run: a test that was owed and did not run has not passed.
+
+| What is owed | Read from | By |
+|---|---|---|
+| the unit tests the change affects | the runs [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine) keeps, or, for a suite read as `run before the push`, the results [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it) keeps | `local_tests.py`, `local_checks.py` |
+| the item's end-to-end scenarios | the runs [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened) keeps, wherever each ran | `scenarios.py` |
+
+What is owed follows from what the project configures. One with no end-to-end suite owes no scenario,
+one with no unit suite owes no unit test, and the section says which.
+
+| The record at the commit | The opening |
+|---|---|
+| passed, with a count above zero | holds |
+| the change `affects no test`, in the suite's own words | holds |
+| the suite is not covered, or its check is not one this change starts | not owed, and shown with its reason |
+| missing, failed, unfinished, `executed nothing`, or taken at another commit | refuses |
+| its count could not be read, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
+| a scenario the commit does not contain | refuses |
+| a criterion the test plan leaves to a person, or gives a reason for | shown with that person or that reason, and never refuses |
+
+- **A check that cannot run here lets a push go and holds the opening** where it is an owed unit
+  suite: the host's run answers a push, and an opening asks for a test that has passed.
+- **A change with no issue behind it**, such as the one that writes a version, states that with
+  `--no-item`, and an issue the person implemented by hand keeps no test plan. Both owe the unit
+  tests, and the section says why no plan is shown. The branch names the issue otherwise, `--item`
+  names one it does not, and a branch naming none with neither flag is refused. ⛔ `--no-item` is
+  refused on the branch of an issue that keeps a test plan.
+- **The tree of the branch stands at the published commit.** Edits beside it are not read, since a
+  result is bound to the commit alone.
+- **The section is compared with the records**, by
+  [§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),
+  and a body whose section is not what they render opens nothing.
+- **A push to an open change puts every result out of date.** The change stays open, whatever a
+  result says. The merge is not offered, and the merge policy admits nothing, until the results are
+  taken again at the new commit and the section is rendered again.
+
+`plugins/mjolnir/scripts/proof.py` is the one reading: the opening, the section, the merge ask and
+the merge policy each take it, so they cannot answer apart. No key configures it.
+
+⚠️ What it does not prevent: a record edited by hand on this machine, a unit suite that runs and
+does not test what the plan's line says, and a change a person opens outside the session.
 
 ### A merge made outside the finishing role's command, held at the call
 

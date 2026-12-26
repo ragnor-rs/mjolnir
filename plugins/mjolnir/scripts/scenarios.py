@@ -113,6 +113,7 @@ class Pass:
     host: performance.HostRead
     asked: Asked = field(default_factory=Asked)
     clock: Clock = field(default_factory=Clock)
+    bound: reader.Block | None = None
 
     def path(self) -> str:
         return ties.scenario_path(self.resolved, self.root, self.item)
@@ -121,6 +122,8 @@ class Pass:
         return ties.load_scenarios(self.path(), self.item)
 
     def now(self) -> reader.Block:
+        if self.bound is not None:
+            return self.bound
         return ledger.binding(self.root, ledger.config_digest(self.resolved))
 
 

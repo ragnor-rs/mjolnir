@@ -4916,13 +4916,13 @@ with the accepting half at
 [`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
 
 - **A section rendered, not written, and compared with a fresh render.** `qa.py render` produces
-  the section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
+  the section from the records of the tests, the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
   body's section with a fresh render line by line, folding only line endings, trailing whitespace
   and the blank lines around it. The section runs to the next heading at its own level or above,
   so text added under a subheading inside it is compared too. A hand edit, an added subheading and
   a section left from an earlier head read the same way: as not the render. That comparison is
-  what makes "cannot disagree" hold, because the section carries no fact the ledger and the bundle
-  do not.
+  what makes "cannot disagree" hold, because the section carries no fact the
+  records do not.
 - **The ask, not a host gate, holds it.** A § 20 gate runs with what a checkout holds and nothing
   else, and the bundle lives in § 11's store, outside every checkout. So the section is procedure's,
   like the open-items section, rather than a `body_sections` entry, and the finishing role runs

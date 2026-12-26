@@ -289,10 +289,13 @@ when this pass reaches the merge, before the sixth below.
    whole, and the change's address:
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <the item> --body <the body file> \
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <each item the change carries> --body <the body file> \
      --head <the change's head commit> --change <owner>/<repo>#<number> --root <work-root>
    ```
 
+   `--item` repeats, and `--no-item` stands in its place for a change with no item behind it. With a
+   ledger or without one, it withdraws on each test result the change owes that has not passed at the
+   head, by [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
    It reads the change on the host too, and withdraws on every done check a person answers
    before `merged` that has no passing answer at the head, on a `performance` check there that no
    clear measuring comment answers, and on a configured try-it target's run missing there, by
