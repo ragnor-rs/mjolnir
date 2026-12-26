@@ -119,7 +119,7 @@ import port  # noqa: E402
 from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
-from config import Block, ConfigError, Value  # noqa: E402
+from _values import Block, ConfigError, Value
 from port import HostUnavailable  # noqa: E402
 
 KIND = "trello"

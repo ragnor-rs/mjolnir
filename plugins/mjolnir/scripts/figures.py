@@ -261,7 +261,7 @@ def _where_kept(root: str) -> Path | None:
 
 
 def keep(verdict: Verdict, root: str) -> str | None:
-    import stop_log  # noqa: PLC0415 -- its locked monthly append
+    import _hand_back_store as hand_backs  # noqa: PLC0415 -- its locked monthly append
 
     try:
         where = _where_kept(root)
@@ -274,7 +274,7 @@ def keep(verdict: Verdict, root: str) -> str | None:
             {"at": at, "target": verdict["target"], "commit": head.stdout.strip(),
              "check": one["check"], "figure": one["figure"], "value": one["value"],
              "bound": one["bound"]} for one in verdict["figures"]]
-        return None if stop_log._append(where, lambda _read: lines) else "its log is held"
+        return None if hand_backs._append(where, lambda _read: lines) else "its log is held"
     except Exception as exc:  # noqa: BLE001 -- keeping a figure never changes what it decides
         return type(exc).__name__
 
@@ -498,14 +498,14 @@ def _self_test() -> int:
 
     print()
     print("§ 61, a figure is kept for the review:")
-    import stop_log  # noqa: PLC0415 -- the suite's reading of what was kept
+    import _hand_back_store as hand_backs  # noqa: PLC0415 -- the suite's reading of what was kept
     with tempfile.TemporaryDirectory() as scratch:
         subprocess.run(["git", "init", "-q", scratch], check=True)
         verdict = judge(entry(bounds=[{"figure": "cases", "min": 10}]), {},
                         {"smoke": {"cases": 12}})
         why = keep(verdict, scratch)
         where = Path(scratch, ".git", "mjolnir", "records", KEPT)
-        lines = stop_log.events(where)[0]
+        lines = hand_backs.events(where)[0]
         check("each figure is kept with its bound, one nobody printed as unread",
               why is None and [(one.get("figure"), one.get("value"), one.get("bound"))
                                for one in lines]

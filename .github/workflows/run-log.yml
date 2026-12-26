@@ -24,4 +24,4 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
       - name: Plant each kind of call and each damaged store, and assert what is kept and shown
-        run: python3 plugins/mjolnir/scripts/run_log.py --self-test
+        run: python3 plugins/mjolnir/scripts/_run_log_suite.py --self-test

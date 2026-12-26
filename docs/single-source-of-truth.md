@@ -34,6 +34,11 @@ Like the gate above, its scope is a **diff** rather than a tree, and it has no `
 typing admitted and no module skipped. It has its own `Strict typing`
 workflow and `host.checks` entry, and is recorded in [its own section](single-source-of-truth/64-strict-typing.md#strict-typing).
 
+`tools/check_imports.py` holds the scripts to importing one another in one direction, and a test file
+to being imported by no script. It has its own `Imports` workflow and `host.checks` entry, and is
+recorded in
+[its own section](single-source-of-truth/65-the-scripts-import-one-another-in-one.md#the-scripts-import-one-another-in-one-direction).
+
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
 somebody else wrote, and holds a place on what a project says contends. What runs on the gate is
 its assertion suite, in an `Enforcement` workflow with its own `host.checks` entry; it is recorded
@@ -183,4 +188,6 @@ written down, here or anywhere: a count in prose is a copy, and goes stale green
 - [What a project's sessions spent, read as numbers](single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md)
   - What this check deliberately does not hold
 - [Strict typing](single-source-of-truth/64-strict-typing.md)
+  - What this check deliberately does not hold
+- [The scripts import one another in one direction](single-source-of-truth/65-the-scripts-import-one-another-in-one.md)
   - What this check deliberately does not hold

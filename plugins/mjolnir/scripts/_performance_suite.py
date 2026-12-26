@@ -16,6 +16,7 @@ _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
+import _planted_configs as planted_configs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
@@ -90,7 +91,7 @@ def _target(**keys: reader.Value) -> reader.Block:
 
 
 def _stating(*stated: reader.Block, **blocks: reader.Value) -> reader.Block:
-    data = reader._a_valid_example()
+    data = planted_configs._a_valid_example()
     data["done"] = [{"check": reader.PERFORMANCE_DONE, "answered_by": "procedure",
                      "stop": "a figure misses its limit"},
                     *[one for one in reader.as_blocks(data.get("done"))
@@ -379,12 +380,12 @@ def self_test() -> int:  # noqa: PLR0915
             ("the change's commit before the run and another after it",
              f"cat {shlex.quote(served)}", performance.UNREAD),
         ):
-            stage = reader._a_deploy_target()
+            stage = planted_configs._a_deploy_target()
             data = _stating(
                 _target(command=f"echo elsewhere > {shlex.quote(served)}; {MEASURE}",
                         against=stage["name"]),
                 deploy=[stage],
-                verify=reader._a_verify_of(
+                verify=planted_configs._a_verify_of(
                     identity={reader.as_text(stage["name"]): prints}))
             one = planted(data)
             with open(served, "w", encoding="utf-8") as handle:
@@ -402,11 +403,11 @@ def self_test() -> int:  # noqa: PLR0915
             if addresses:
                 over["addresses"] = 'printf "web\\t%s\\n" "$MJOLNIR_TREE"'
             over["steps"] = None
-            data = reader._with_try_it(
+            data = planted_configs._with_try_it(
                 target_over={"command": f"echo up >> {shlex.quote(one.log)}"},
                 try_it_over=over)(_stating(_target(
                     command=f'echo "{FIGURE} $(cat {{address:web}}/size.txt)"',
-                    against=reader.TRY_IT_PLANTED_TARGET)))
+                    against=planted_configs.TRY_IT_PLANTED_TARGET)))
             reader.as_block(data["branch_model"])["teardown"] = (
                 f"echo down >> {shlex.quote(one.log)}")
             return data
@@ -482,7 +483,7 @@ def self_test() -> int:  # noqa: PLR0915
         print("\n§ 60, a target a host run measures:")
         by_host = _target(workflow=WORKFLOW, on_miss=reader.PERFORMANCE_BLOCK)
         host_blocks: reader.Block = {}
-        example_host = reader.as_block(reader._a_valid_example()["host"])
+        example_host = reader.as_block(planted_configs._a_valid_example()["host"])
         host_blocks["host"] = {**example_host, "checks": [
             *reader.as_list(example_host.get("checks")),
             {"workflow": WORKFLOW, "mirrors": MEASURE, "triggers": ["pull_request -> *"]}]}
@@ -615,7 +616,7 @@ def self_test() -> int:  # noqa: PLR0915
                     status = stop.code if isinstance(stop.code, int) else 1
             return status, out.getvalue()
 
-        stated_nothing = reader._a_valid_example()
+        stated_nothing = planted_configs._a_valid_example()
         stated_nothing.pop(reader.PERFORMANCE_KEY, None)
         stated_nothing["done"] = [one_check for one_check in
                                   reader.as_blocks(stated_nothing.get("done"))

@@ -56,7 +56,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import documents  # noqa: E402 -- the path is set one line up
 
 if TYPE_CHECKING:
-    from config import Block, Config, Value
+    from _values import Block, Value
+    from config import Config
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.

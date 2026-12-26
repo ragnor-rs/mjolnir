@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import hashlib
 import io
 import json
 import os
@@ -48,263 +47,33 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-KIND = "stops"
-KEEP_MONTHS = 6
-# What a record may cost the hook that writes it: one git call, and the wait for the lock.
-GIT_SECONDS = 1.0
-LOCK_SECONDS = 0.5
-LOCK_STEP = 0.02
-RECORD_SECONDS = GIT_SECONDS + LOCK_SECONDS
+from _hand_backs import (  # noqa: E402
+    Event, HandBack as HandBack, REASONS as REASONS, _list, _moment, _months, _object, _text,
+    events as events, fold as fold,
+)
+from _hand_back_store import (  # noqa: E402
+    KEEP_MONTHS, LOCK, RECORD_SECONDS as RECORD_SECONDS, UNNAMED, _append as _append, _now,
+    record as record, store as store,
+)
+
 # How old a hand-back is before a transcript that simply ends is read as a session that is over.
 SETTLED_AFTER = timedelta(days=1)
 # How many judged hand-backs an arm, and one form of the grammar arm, needs before it is judged.
 ARM_FLOOR = 20
 FORM_FLOOR = 10
-MONTH_FILE = re.compile(r"^\d{4}-\d{2}\.jsonl$")
-LOCK = ".lock"
-UNNAMED = "unnamed"
 
-OUTCOMES = ("tool", "text", "nothing", "unread", "pending")
 JUDGES = ("session", "person")
-# Every reason an arm can give, by arm. The grammar arm's are its pattern's own group names, and
-# `check_reply_defers_nothing.py --self-test` holds the two lists to each other.
-REASONS: dict[str, tuple[str, ...]] = {
-    "goal": ("open_goal",),
-    "entry": ("no_next_leg",),
-    # No arm gives `claim_held`: records written while a held claim was itself asked for a save
-    # carry it, and a name left out of this list is printed as unnamed.
-    "save": ("uncommitted_changes", "landed_unsaved", "claim_held", "tree_unread", "store_unread",
-             "claims_unread"),
-    "window": ("past_threshold", "window_unread"),
-    "grammar": (
-        "open_item", "deliberately", "stated_plainly", "left_later", "left_undone", "left_out",
-        "left_open", "what_is_left", "left_unfixed", "next_step", "follow_up", "yet_to",
-        "remains_to", "out_of_scope", "later_pass", "later_session", "say_the_word", "tell_me",
-        "if_you_want", "have_not", "which_have_not", "work_still_open", "you_could",
-        "would_run_again", "would_fix", "source_marker", "open_items_section",
-        "still_open_section", "leftover_handed", "leftover_asked"),
-}
 ARMS: tuple[str, ...] = tuple(REASONS)
-
-Event = dict[str, object]
-
-
-@dataclass
-class HandBack:
-    """One hand-back, folded out of every line written about it."""
-
-    id: str
-    at: datetime
-    session: str
-    turn: str
-    transcript: str
-    arms: dict[str, list[str]]
-    outcome: str | None = None
-    # By arm: whether it was judged right, and by whom. The last verdict written stands.
-    verdicts: dict[str, tuple[bool, str]] = field(default_factory=dict)
-
-
-def _object(loaded: object) -> Event | None:
-    if isinstance(loaded, dict):
-        pairs: Event = loaded
-        return pairs
-    return None
-
-
-def _text(value: object) -> str:
-    return value if isinstance(value, str) else ""
-
-
-def _list(value: object) -> list[object]:
-    if isinstance(value, list):
-        items: list[object] = value
-        return items
-    return []
-
-
-def _moment(value: object) -> datetime | None:
-    """The time `value` states with its zone, or None. ⚠️ A trailing Z is spelled out, because the
-    interpreter a hook runs on may be one whose parser refuses it."""
-    text = _text(value)
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    try:
-        at = datetime.fromisoformat(text)
-    except ValueError:
-        return None
-    return at if at.tzinfo is not None else None
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
-# --- the store -----------------------------------------------------------------
-
-
-def store(cwd: str | None) -> Path | None:
-    """Where this clone's hand-backs are kept, or None where `cwd` is in no repository."""
-    import config  # noqa: PLC0415 -- the path is set at import time
-    import ledger  # noqa: PLC0415
-
-    if not cwd:
-        return None
-    common = config.common_directory(cwd, GIT_SECONDS)
-    return Path(common) / ledger.RECORDS / KIND if common else None
-
-
-def _months(where: Path) -> list[Path]:
-    return sorted(path for path in where.iterdir() if MONTH_FILE.match(path.name))
-
-
-def events(where: Path) -> tuple[list[Event], int]:
-    """Every event the store holds in order, and how many lines did not parse. Raises OSError.
-
-    A store that does not exist holds none; one that cannot be read is never an empty one.
-    """
-    if not os.path.lexists(where):
-        return [], 0
-    found: list[Event] = []
-    torn = 0
-    for path in _months(where):
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-            if not line.strip():
-                continue
-            try:
-                loaded: object = json.loads(line)
-            except ValueError:
-                torn += 1
-                continue
-            event = _object(loaded)
-            if event is None:
-                torn += 1
-            else:
-                found.append(event)
-    return found, torn
-
-
-def _append(where: Path, lines: Callable[[list[Event]], Sequence[Event]]) -> bool:
-    """Append what `lines` answers over the events already kept; False where the lock was not taken.
-
-    ⛔ Under one exclusive lock, because two `Stop` scripts write at once and a system promises no
-    whole lines from appends that overlap. The wait is bounded, so a held lock loses a record and
-    delays no stop. Raises OSError where the store cannot be written.
-    """
-    import fcntl  # noqa: PLC0415 -- a platform without it keeps no log, and says so to no hook
-
-    where.mkdir(mode=0o700, parents=True, exist_ok=True)
-    held = os.open(where / LOCK, os.O_CREAT | os.O_RDWR, 0o600)
-    try:
-        deadline = time.monotonic() + LOCK_SECONDS
-        while True:
-            try:
-                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    return False
-                time.sleep(LOCK_STEP)
-        added = lines(events(where)[0])
-        if not added:
-            return True
-        path = where / f"{_now():%Y-%m}.jsonl"
-        opened = not path.exists()
-        text = "".join(json.dumps(event, sort_keys=True) + "\n" for event in added)
-        if not opened and not path.read_bytes().endswith(b"\n"):
-            text = "\n" + text
-        handle = os.open(path, os.O_APPEND | os.O_CREAT | os.O_WRONLY, 0o600)
-        try:
-            os.write(handle, text.encode("utf-8"))
-        finally:
-            os.close(handle)
-        if opened:
-            for old in _months(where)[:-KEEP_MONTHS]:
-                with contextlib.suppress(OSError):
-                    old.unlink()
-        return True
-    finally:
-        os.close(held)
-
-
-def _when(back: HandBack) -> datetime:
-    return back.at
-
-
-def fold(read: Sequence[Event]) -> list[HandBack]:
-    """The hand-backs `read` holds, oldest first, each with its outcome and its verdicts."""
-    kept: dict[str, HandBack] = {}
-    for event in read:
-        name, kind = _text(event.get("id")), event.get("event")
-        back = kept.get(name)
-        if kind == "handed":
-            at = _moment(event.get("at"))
-            arms = {arm: [_text(one) for one in _list(reasons)]
-                    for arm, reasons in (_object(event.get("arms")) or {}).items()}
-            if not name or at is None:
-                continue
-            if back is None:
-                kept[name] = HandBack(name, at, _text(event.get("session")),
-                                      _text(event.get("turn")), _text(event.get("transcript")),
-                                      arms)
-            else:
-                back.arms.update(arms)
-        elif back is not None and kind == "outcome" and event.get("outcome") in OUTCOMES:
-            back.outcome = _text(event.get("outcome"))
-        elif back is not None and kind == "judged" and isinstance(event.get("right"), bool):
-            back.verdicts[_text(event.get("arm"))] = (event.get("right") is True,
-                                                      _text(event.get("by")))
-    return sorted(kept.values(), key=_when)
 
 
 # --- what the hooks call -------------------------------------------------------
-
-
-def record(payload: Mapping[str, object], script: str, arms: Mapping[str, Sequence[str]],
-           answer: str) -> None:
-    """Write one hand-back `script` is about to make. ⛔ Raises nothing and answers nothing.
-
-    `answer` is `block`, or `context` where the hook only added text the session goes on for. Two
-    scripts answering one stop share an identifier, taken over the session, the turn and the reply,
-    so what they wrote folds into one hand-back naming both arms. An arm the latest one under it
-    already names is handing back again, and opens the next.
-    """
-    try:
-        cwd = _text(payload.get("cwd"))
-        where = store(cwd)
-        if where is None or not arms:
-            return
-        session = _text(payload.get("session_id"))
-        turn = _text(payload.get("prompt_id"))
-        reply = _text(payload.get("last_assistant_message"))
-        digest = hashlib.sha256("\0".join((session, turn, reply)).encode("utf-8")).hexdigest()[:24]
-        named = {arm if arm in REASONS else UNNAMED:
-                 [one if one in REASONS.get(arm, ()) else UNNAMED
-                  for one in dict.fromkeys(reasons, True)]
-                 for arm, reasons in arms.items()}
-        event: Event = {"event": "handed", "at": _now().isoformat(timespec="microseconds"),
-                        "session": session, "turn": turn,
-                        "transcript": _text(payload.get("transcript_path")),
-                        "script": script, "arms": named, "answer": answer}
-
-        def numbered(read: list[Event]) -> list[Event]:
-            under = {one.id: one for one in fold(read) if one.id.startswith(digest + "-")}
-            number = max(len(under), 1)
-            latest = under.get(f"{digest}-{number}")
-            if latest is not None and set(latest.arms) & set(named):
-                number += 1
-            return [{**event, "id": f"{digest}-{number}"}]
-
-        _append(where, numbered)
-    except Exception:  # noqa: BLE001 -- a log is never why a stop is answered otherwise
-        return
 
 
 def outcome_of(back: HandBack, until: datetime | None, stopped: bool, now: datetime) -> str:

@@ -55,7 +55,7 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import port  # noqa: E402
-from config import ConfigError  # noqa: E402
+from _values import ConfigError
 
 
 @runtime_checkable

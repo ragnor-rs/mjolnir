@@ -38,7 +38,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
-from config import Block, Value  # noqa: E402
+from _values import Block, Value
 
 # A repository's own address, as this host writes it in an answer: a base, the
 # collection segment, and **exactly two** segments after it. ⛔ Anchored at both

@@ -964,9 +964,9 @@ def _log(payload: Mapping[str, object], arms: Mapping[str, Sequence[str]], answe
     """Record one hand-back in the log beside the clone's records. ⛔ Never changes an answer."""
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import stop_log  # noqa: PLC0415 -- the path is set one line up
+        import _hand_back_store  # noqa: PLC0415 -- the path is set one line up
 
-        stop_log.record(payload, Path(__file__).name, arms, answer)
+        _hand_back_store.record(payload, Path(__file__).name, arms, answer)
     except Exception:  # noqa: BLE001 -- a hand-back stands whether or not it could be written down
         return
 

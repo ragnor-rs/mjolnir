@@ -80,7 +80,7 @@ import claim  # noqa: E402 -- § 10's derivation of the integration branch, not 
 import config as reader  # noqa: E402 -- the one reader of the surface
 import port as ports  # noqa: E402 -- the one door to a tracker and to a day log's store
 import title_form  # noqa: E402 -- § 2's title form, read beside the closing reference
-from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
+from _values import Block, Value
 
 DISTRIBUTED, STOPPED, OFFERED, UNREADABLE = 0, 1, 3, 4
 

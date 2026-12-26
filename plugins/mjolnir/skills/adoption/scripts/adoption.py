@@ -1428,6 +1428,8 @@ def self_test() -> int:
     would be asserted against whatever those projects happen to hold today, which is a test that
     passes or fails for reasons outside this repository.
     """
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     import shutil                                      # noqa: PLC0415 - the suite's own, not the
     import tempfile                                    # noqa: PLC0415 - check's
     import contextlib
@@ -1840,7 +1842,7 @@ def self_test() -> int:
                   and (f"release tests             neither stated (`{config.FULL_SUITE}`"
                        in said_there) is refused_there)
         for cuts, lines in ((False, 0), (True, 1)):
-            several = config.as_block(config._a_collection_example())
+            several = config.as_block(planted_configs._a_collection_example())
             if cuts:
                 several["release"] = {"carrier": "list", "publishes_packages": False,
                                       "changelog_ci_owned": False,

@@ -1,0 +1,28 @@
+name: Imports
+
+on:
+  pull_request:
+  push:
+    branches: [main, "release/*"]
+
+permissions:
+  contents: read
+
+jobs:
+  imports:
+    name: Imports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install PyYAML
+        run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
+
+      - name: Plant each import that is refused, then hold the scripts to theirs
+        run: python3 tools/check_imports.py --self-test

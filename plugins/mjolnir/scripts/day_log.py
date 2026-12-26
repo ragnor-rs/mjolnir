@@ -86,7 +86,7 @@ import config  # noqa: E402
 import load  # noqa: E402
 import port  # noqa: E402
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
-from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
+from _values import Block, Value
 
 # The port § 26 declares, named by the key carrying its kind. ⛔ Read from the
 # surface through `port` rather than written as a string here: the name is the

@@ -814,4 +814,6 @@ def _hold_the_command_line(world: Made, check: Check) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

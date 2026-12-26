@@ -1277,6 +1277,8 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
     in the entry. ⚠️ The command root is a directory that exists, so the read
     runs under the reader's path checks as `main` does.
     """
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     import tempfile  # noqa: PLC0415 -- a fixture's dependency, not the check's
 
     stated = copy.deepcopy(STATED)
@@ -1284,7 +1286,7 @@ def _read_from_a_project(shape: str, root: str | None) -> str:
         "a-package-root"
     )
     blocks: reader.Block = {reader.COMMAND_ROOTS: {"a-package-root": {"path": "a-package"}}}
-    data = reader._a_valid_example()
+    data = planted_configs._a_valid_example()
     host = reader.as_block(data["host"])
     host["kind"] = "github"
     host["checks"] = stated

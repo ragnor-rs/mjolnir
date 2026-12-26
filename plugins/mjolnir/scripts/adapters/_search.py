@@ -28,7 +28,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-from config import Block, ConfigError, Value, as_list  # noqa: E402
+from _values import Block, ConfigError, Value, as_list
 
 TEXTS_KEY = "tracker.search.texts"
 FIELDS_KEY = "tracker.search.fields"

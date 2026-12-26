@@ -40,7 +40,7 @@ if _SUITE_SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import ConfigError  # noqa: E402
+from _values import ConfigError
 from port import HostUnavailable  # noqa: E402
 
 from adapters import jira as under_test  # noqa: E402

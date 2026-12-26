@@ -14,6 +14,7 @@ _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
+import _planted_configs as planted_configs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
@@ -27,7 +28,7 @@ FLOW, OTHER = "e2e/test_flow.py", "e2e/test_other.py"
 BRANCH = f"feature/{ITEM}-a-change"
 WORKFLOW = "A scenario workflow"
 STAMP = "2026-01-01T00:00:00.1234567Z"
-TARGET = reader.TRY_IT_PLANTED_TARGET
+TARGET = planted_configs.TRY_IT_PLANTED_TARGET
 RUNNER = """\
 echo "$@" >> "$0.log"
 case "$*" in *hang*) sleep 60;; esac
@@ -173,9 +174,9 @@ class _Repository:
                  triggers: reader.Value = None, copy: reader.Block | None = None,
                  serves: str | None = None, live: bool = False,
                  guard: reader.Block | None = None) -> reader.Config:
-        data = reader._with_try_it(
+        data = planted_configs._with_try_it(
             target_over={"command": f"echo up >> {shlex.quote(self.log)}"},
-            try_it_over=copy or {})(reader._a_valid_example())
+            try_it_over=copy or {})(planted_configs._a_valid_example())
         if copy is None:
             data["try_it"] = {"target": "none"}
         tiers: reader.Block = {"carrier": "list", "tiers": [*(suites or (self.suite(),))]}
@@ -197,7 +198,7 @@ class _Repository:
                 data["checks_local"] = [*reader.as_list(data.get("checks_local")),
                                         {"command": one["command"], "proves": "planted"}]
         if serves is not None:
-            judged = reader._judging_one_target()
+            judged = planted_configs._judging_one_target()
             data["verify"] = {**reader.as_block(judged["verify"]), "identity": {TARGET: serves}}
         if live:
             for entry in reader.as_blocks(data["deploy"]):
@@ -811,4 +812,6 @@ def self_test() -> int:  # noqa: PLR0915
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

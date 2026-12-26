@@ -49,7 +49,7 @@ from typing import IO, TYPE_CHECKING, TypedDict
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if TYPE_CHECKING:
-    from config import Block, Value
+    from _values import Block, Value
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -224,9 +224,9 @@ def _log(payload: Block, event: str, reason: str) -> None:
     if event != "Stop":
         return
     try:
-        import stop_log  # noqa: PLC0415 -- the path is set at import time
+        import _hand_back_store as hand_backs  # noqa: PLC0415 -- the path is set at import time
 
-        stop_log.record(payload, Path(__file__).name, {"window": [reason]}, "context")
+        hand_backs.record(payload, Path(__file__).name, {"window": [reason]}, "context")
     except Exception:  # noqa: BLE001 -- the answer stands whether or not it could be written down
         return
 
@@ -614,18 +614,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     print("\nthe log of what a stop is told:")
     import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
 
-    import stop_log  # noqa: PLC0415
+    import _hand_back_store as hand_backs  # noqa: PLC0415
 
     logged = where / "logged"
     subprocess.run(["git", "init", "-q", str(logged)], check=True, capture_output=True)
-    log = stop_log.store(str(logged))
+    log = hand_backs.store(str(logged))
 
     def there(event: str, transcript: str, session: str) -> Block:
         return window_answer({**_payload(event, transcript, session), "cwd": str(logged)},
                              threshold=limit)
 
     def kept() -> list[dict[str, list[str]]]:
-        return [one.arms for one in stop_log.fold(stop_log.events(log)[0])] if log else []
+        return [one.arms for one in hand_backs.fold(hand_backs.events(log)[0])] if log else []
 
     there("PostToolUse", above, "l1")
     there("Stop", below, "l2")

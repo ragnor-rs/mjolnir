@@ -68,7 +68,8 @@ import claim  # noqa: E402
 import throttle  # noqa: E402
 
 if TYPE_CHECKING:
-    from config import Block, Config, Value
+    from _values import Block, Value
+    from config import Config
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all. ⛔ The class is the hook's own and not
@@ -1806,7 +1807,7 @@ def hook(
     out = out if out is not None else sys.stdout
     answering = answering if answering is not None else answer
     try:
-        from config import as_value  # noqa: PLC0415 -- the path is set at import time above
+        from _values import as_value
 
         parsed: object = json.load(stream)
         payload = as_value(parsed)
@@ -1918,7 +1919,7 @@ def merged_change(
                           f"({type(error).__name__})")
     if code != 0:
         return None, "", _unread(out, f"the host's record of {named} could not be read")
-    from config import as_block, as_value  # noqa: PLC0415 -- the path is set at import time
+    from _values import as_block, as_value
 
     try:
         parsed: object = json.loads(out or "{}")
@@ -2322,7 +2323,7 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
     one, which is the failure the budget exists to convert into a sentence. ⚠️ The merge arm's
     budget is the same total, its host confirmation being taken off the sweep's share.
     """
-    from config import as_block, as_blocks, as_list, as_value  # noqa: PLC0415 -- set above
+    from _values import as_block, as_blocks, as_list, as_value
 
     try:
         parsed: object = json.loads(text)

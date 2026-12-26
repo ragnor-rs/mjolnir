@@ -1,12 +1,12 @@
 ## What a run did, read from its log
 
-`plugins/mjolnir/scripts/run_log.py --self-test`, mirrored by the `Run log` run that
+`plugins/mjolnir/scripts/_run_log_suite.py --self-test`, mirrored by the `Run log` run that
 [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states and
 [`.github/workflows/run-log.yml`](../../.github/workflows/run-log.yml) defines. The rule it serves is
 in
 [`schema.md § 11 → The store, and when an in-tree store is safe`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
-The suite is `_run_log_suite.py` beside it. It plants hooks, scripts and repositories of its own and
-runs them as the harness does. It holds:
+The suite plants hooks, scripts and repositories of its own and runs them as the harness does. It
+holds:
 
 - a failure, a refusal, a slow step and a killed call to being found in the timeline;
 - two sessions on one item to one timeline, and two items at once to two;
@@ -15,9 +15,9 @@ runs them as the harness does. It holds:
 - a call's output, error stream and exit to what they are with no log, where the log is unwritable
   or damaged, and to the same answer within the stated wait where it is locked;
 - each record or file lost to being named;
-- every shipped script, each harness event the log is taken from and every shipped agent to leaving
-  a record. A script that does not end in `run_log.run` reddens it, and so does an agent whose
-  stated name is not its file's.
+- every shipped script, a test file run as a command included, each harness event the log is taken
+  from and every shipped agent to leaving a record. A script that does not end in `run_log.run`
+  reddens it, and so does an agent whose stated name is not its file's.
 
 ### What this check deliberately does not hold
 

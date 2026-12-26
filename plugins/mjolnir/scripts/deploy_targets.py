@@ -51,7 +51,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
-from config import Block, Value, as_blocks, as_text  # noqa: E402
+from _values import Block, Value, as_blocks, as_text
 
 HELD = 4
 NONE_ADVANCES = 3

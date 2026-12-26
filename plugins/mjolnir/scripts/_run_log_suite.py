@@ -118,7 +118,8 @@ class World:
         self.scripts = self.base / "plugin" / "scripts"
         self.root = Path(os.path.realpath(self.base)) / "repository"
         self.scripts.mkdir(parents=True)
-        shutil.copy(HERE / "run_log.py", self.scripts / "run_log.py")
+        for shipped in ("run_log.py", "_log_store.py"):
+            shutil.copy(HERE / shipped, self.scripts / shipped)
         (self.scripts / "worker.py").write_text(WORKER, encoding="utf-8")
         (self.scripts / "guard.py").write_text(GUARD, encoding="utf-8")
         hooks: dict[str, object] = {event: [{"hooks": [{"type": "command", "command": "python3",
@@ -244,7 +245,7 @@ def uncovered(plugin: Path) -> list[str]:
     hooked = {script for _event, script, _words in hooks}
     for path in shipped:
         source = path.read_text(encoding="utf-8")
-        if path.name == "run_log.py" or (path.name.startswith("_") and path.name not in hooked):
+        if path.name == "run_log.py":
             continue
         if (path.name in hooked or _has_entry(source)) and not _wrapped(source):
             found.append(path.name)
@@ -715,7 +716,10 @@ class Suite:
             'import sys\nif __name__ == "__main__":\n    sys.exit(0)\n', encoding="utf-8")
         self.check("⛔ a new script without the wrapper reddens it",
                    uncovered(copied) == ["planted.py"], uncovered(copied))
-        (copied / "scripts" / "planted.py").unlink()
+        (copied / "scripts" / "planted.py").rename(copied / "scripts" / "_planted_suite.py")
+        self.check("⛔ and a new test file run as a command without it",
+                   uncovered(copied) == ["_planted_suite.py"], uncovered(copied))
+        (copied / "scripts" / "_planted_suite.py").unlink()
         carrier.write_text(text.replace("scripts/window.py", "scripts/absent.py"),
                            encoding="utf-8")
         self.check("⛔ and a hook on a script that is not shipped",
@@ -813,4 +817,4 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    sys.exit(run_log.run(__file__, self_test))

@@ -454,6 +454,8 @@ class _Stated:
 
 
 def self_test() -> int:
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     failures: list[str] = []
 
     def check(label: str, held: object, detail: str = "") -> None:
@@ -675,7 +677,7 @@ def self_test() -> int:
         try:
             with config.open_surface(config.SURFACE) as handle:
                 facts = config.surface_facts(handle.read())
-            real = config._resolve(config._establishing(), config.EXAMPLES, facts, False)
+            real = config._resolve(planted_configs._establishing(), config.EXAMPLES, facts, False)
             read = config.as_blocks(real.tier("end_to_end")["suites"])[0]
             check("the reader's suite carries every key this module reads",
                   {"establish", "refused", "needs", "started", "verdict"} <= set(read),

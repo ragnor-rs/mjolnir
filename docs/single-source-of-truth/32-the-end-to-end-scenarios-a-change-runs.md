@@ -3,9 +3,9 @@
 `plugins/mjolnir/scripts/scenarios.py --self-test`, whose cases are in `_scenarios_suite.py`, runs
 as the `Scenarios carrier` workflow and holds
 [schema § 31](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s
-rule. The settings are `Config.end_to_end`, held by `config.py --self-test`. The record's shape,
-its path and what puts a result out of date are `ties.py`'s, so the evidence and the merge policy
-read it with no reading of their own. The question over a paid suite is `spend.py`'s, and the
+rule. The settings are `Config.end_to_end`, held by `_config_suite.py --self-test`. The record's
+shape, its path and what puts a result out of date are `ties.py`'s, so the evidence and the merge
+policy read it with no reading of their own. The question over a paid suite is `spend.py`'s, and the
 resources a run claims are `enforce.py`'s.
 
 ### What this check deliberately does not hold
