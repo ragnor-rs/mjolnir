@@ -912,7 +912,7 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
         answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
         shown = ItemState(answer, bundle, tree_head, store, repository,
                           unproven=proven.refusals, items=tuple(carried),
-                          documents=functools.partial(_documents_wrong, resolved, root, [*carried],
+                          documents=functools.partial(_documents_wrong, resolved, root, carried,
                                                       tree_head))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
@@ -1256,10 +1256,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "no other", [text.split(":")[0] for text in reader.as_texts(
                        ledgerless.get("fell_back"))] == ["bundle", "critic", END_TO_END],
                    str(ledgerless.get("fell_back")))
-        for named, unheld in (("nobody read", ["no review of the documents"]), ("were read", [])):
-            read_docs = decided(documents=lambda _base, said=unheld: said)
-            check_that(f"an item whose documents {named} {'falls back' if unheld else 'is admitted'}",
-                       read_docs.get("admits") is not bool(unheld), str(read_docs.get("fell_back")))
+
+        def nobody_read(_base: str) -> list[str]:
+            return ["no review of the documents"]
+
+        def all_read(_base: str) -> list[str]:
+            return []
+
+        undocumented, documented = decided(documents=nobody_read), decided(documents=all_read)
+        check_that("⛔ an item whose documents nobody read falls back, and one read is admitted (§ 62)",
+                   undocumented.get("admits") is False and "no review" in str(
+                       undocumented.get("fell_back")) and documented.get("admits") is True,
+                   str(undocumented.get("fell_back")))
         unproven = decided(unproven=("the unit tests `a-runner`: failing",))
         check_that("⛔ a test result the change owes that did not pass falls back, naming it",
                    unproven.get("admits") is False

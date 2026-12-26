@@ -2244,8 +2244,10 @@ def self_test() -> int:
         for each in ("7", "70"):
             _product_documents_suite.plant(reader.load(project), repo, each)
         check_that("`ask` exits 0 where the ask may be put", asked(head) == 0, "")
-        for label, shape in (("no review of the documents is kept", None),
-                             ("a finding of that review is open", "open")):
+        shapes: tuple[tuple[str, str | None], ...] = (
+            ("no review of the documents is kept", None),
+            ("a finding of that review is open", "open"))
+        for label, shape in shapes:
             _product_documents_suite.plant(reader.load(project), repo, "7", review=shape)
             check_that(f"⛔ `ask` exits 1 where {label}", asked(head) == 1, "")
         _product_documents_suite.plant(reader.load(project), repo, "7")
