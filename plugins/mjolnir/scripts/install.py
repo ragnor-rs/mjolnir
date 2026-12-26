@@ -2080,6 +2080,7 @@ def _a_project(tmp: str, checks: Sequence[Value] | None = None, title: Block | N
     # example the fixture is built from is free to carry either facet.
     for gate in FACET_GATES:
         data[gate.facet] = {"carrier": "none", "absent_reason": "Not this arm's subject."}
+    config.as_block(data["test_tiers"]).pop("at_release", None)
     data.update(facets or {})
     os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
     with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:

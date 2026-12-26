@@ -248,8 +248,8 @@ https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collab
 Applies to: which test results let a release be tagged
 
 issue 872: a release counts only results at the exact commit it releases, the version bump aside.
-That an earlier pass never counts is inferred from the source's re-run practice, not stated there in
-those words
+That a result of earlier code never counts is inferred from the source's re-run practice, not
+stated there in those words
 
 Looked up at: https://sre.google/sre-book/release-engineering/
 
