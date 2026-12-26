@@ -63,6 +63,10 @@ person typed (`found_work.is_its_question`). Its options offer to file by design
 title and a message as they stand, a bare number in them included. It is told by equality with what
 the check composes, so a role's own menu shaped like it is read as any other.
 
+⛔ **And so does the one a release's announcement is put by** (`announce.is_its_question`). It shows
+the changelog entry as it stands, an item's bare number in it included, and is told by equality
+with the question `announce.py compose` kept.
+
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
     named_work.py check --file PATH [--root DIR]

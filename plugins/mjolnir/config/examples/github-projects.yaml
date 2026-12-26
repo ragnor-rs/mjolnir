@@ -586,9 +586,9 @@ context_guard:
   reread: refuse
 
 release:
-  # A version in the build file and nothing else carrying one: no changelog in the repository,
-  # because CI composes the release notes from the merged pull requests. ⛔ So the role does not
-  # write one here, and says so rather than skipping silently — § 34.
+  # A version in the build file and no other file the role writes: CI composes the changelog from
+  # the merged pull requests and commits it. ⛔ So the role does not write one here, and says so
+  # rather than skipping silently — § 34.
   carrier: list
   files:
     - path: "<the build file the version is declared in>"

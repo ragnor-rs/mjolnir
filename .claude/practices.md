@@ -242,7 +242,7 @@ https://docs.github.com/en/repositories/working-with-files/using-files/getting-p
 
 Applies to: images shown on a code host
 
-the images of a release are still SVG files
+announce.py takes an SVG as an image of a release, and a moving picture has to be of another kind
 
 Looked up at:
 https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files

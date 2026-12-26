@@ -3473,9 +3473,10 @@ makes configuration.
 
 One copy is thin evidence for a facet, as ruling (31) states for the grouping axis. It is admissible
 because the copy carries the facet's whole shape: every key the file list and the three switches
-declare is a key that copy writes, and none was invented to round the list out. `development` is the
-one key that copy does not write, and its source is a different measurement
-([below](#the-development-version-measured-on-this-repository-rather-than-on-the-copy)).
+declare is a key that copy writes, and none was invented to round the list out. `development` and
+`announce` are the two keys that copy does not write, and their source is a different measurement
+([the first](#the-development-version-measured-on-this-repository-rather-than-on-the-copy),
+[the second](#the-announcement-measured-on-this-repository-as-well)).
 
 ### The three switches, and the one of them that is not a key
 
@@ -3542,9 +3543,8 @@ adopting project resolves the plugin from the marketplace's working tree rather 
 code developed after the release reported itself as the release, and nothing told the two apart.
 
 `development` is optional and absent by default, so every configuration written before it behaves
-as before. It is the one key in the facet whose evidence is this repository's rather than an
-adopter's. The suffix goes inside the capture because only a capture is what a cut reads the current
-version out of:
+as before. Its evidence is this repository's rather than an adopter's. The suffix goes inside the
+capture because only a capture is what a cut reads the current version out of:
 [`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
 
 ### The announcement, measured on this repository as well

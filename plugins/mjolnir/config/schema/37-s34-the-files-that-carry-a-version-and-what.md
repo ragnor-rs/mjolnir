@@ -209,7 +209,7 @@ would without the key. Stated, it names the tag's format and at least one of the
 | part | what the step does |
 |---|---|
 | `readme` | writes the two or three changes a user would notice most, and every breaking one, in place of the section of the release before |
-| `images` | runs the project's command on the released code, and keeps what it made in a directory of its own for each version under `dir` |
+| `images` | runs the project's command on the released code, and keeps what it made in a directory of its own for each version under `dir`. The images the replaced section showed are removed |
 | `page` | publishes the changelog entry for the tag, with the same images. A project whose host has no release pages can state it, and is told each time that none was published |
 
 `images` needs one of the other two to be shown in. A command that spends or reaches a live
@@ -223,13 +223,14 @@ the step, and nothing here creates it.
 
 **The command runs in a clean copy of the tagged code**, and two variables tell it where it is:
 `MJOLNIR_OUT` is an empty directory it writes the images to, and `MJOLNIR_CODE_ROOT` is the
-checkout the release runs from. It prints one line, `captured: <version>`, naming the version it
+checkout the release runs from. Beside them it is handed the variables `environment.inherits` names,
+less every name that reads as a credential. It prints one line, `captured: <version>`, naming the version it
 read from the copy. ⛔ It is never told the version being released, since a command told it could
 print it back. The images are of a demo project or made-up data.
 
 | what came back | what the step does |
 |---|---|
-| the command failed, ran out of time, or left no image | stops, naming the command and what it printed |
+| the command failed, ran out of time, left no image, or left a file named as one that holds none | stops, naming the command and what it printed |
 | a version other than the released one, or no such line | stops, naming both |
 | no changelog entry for the version | stops. Where CI owns the changelog the entry is read on the default branch, and none is written here |
 
@@ -256,12 +257,14 @@ The step replaces what is between them and writes the version into the first, so
 leaves one section. A file with no pair, half of one or two of them is a stop, never a place to
 append. A section naming a newer version is left alone, as a fix release of an older version would
 otherwise replace it. Where either version is not three dotted numbers, which one is newer is not
-established and the section is left alone too: a person who wants it replaced empties the pair.
+established and the section is left alone too: a person who wants it replaced takes the version out
+of the first line.
 
 **A page already there is named in the question** and changed only where the person picks that. One
-that changed on the host after the approval is not overwritten. An image on a page is addressed at
-the commit that landed it and never at a branch, so a later release that removes it from the tree
-leaves the earlier page as it was.
+that changed on the host after the approval is not overwritten. Where the readme's section is left
+to another version, a new page is not marked as the latest release, and the question says so. An
+image on a page is addressed at the commit that landed it and never at a branch, so a later release
+that removes it from the tree leaves the earlier page as it was.
 
 ### What a release publishes, and what this section does not carry
 

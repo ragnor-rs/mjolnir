@@ -1,6 +1,6 @@
 ---
 name: cut-release
-description: Turns landed work into a released version. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, or publish a version of this project.
+description: Turns landed work into a released version. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, publish a version of this project, or announce one that is already tagged.
 argument-hint: "[<the version to cut>]"
 ---
 
@@ -59,6 +59,12 @@ several roots has a release per root, and the reply names which one was edited.
 ## 2. Which version
 
 **Named on the invocation** — the argument is the version, as the project writes it.
+
+**A version already cut and tagged**, where the project states `release.announce` ⇒ this run is the
+announcement alone. Steps 3 to 8 and the development version are done and are not entered again: go
+straight to [step 9's announcement](#the-release-announced-to-a-visitor), and the reply says that
+nothing was cut. A tag pushed later, a changelog entry CI had not written yet and a second run for
+one version all arrive this way.
 
 **Nothing named** — ⛔ **ask, showing what every file carries now.** The reading is the carrier's:
 

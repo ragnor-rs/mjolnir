@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import contextlib
+import dataclasses
 import importlib
 import io
 import json
@@ -49,6 +50,8 @@ if mode == "text":
     (out / "notes.txt").write_text("no picture")
 elif mode != "none":
     (out / ("list.png" if mode == "misnamed" else "list.svg")).write_text(os.environ.get("PICTURE", "%s"))
+if mode == "broken":
+    (out / "chart.png").write_text("")
 if mode == "other":
     version = "1.9.0"
 if mode != "silent":
@@ -59,6 +62,16 @@ sys.exit(3 if mode == "fails" else 0)
 """ % PICTURE.replace('"', '\\"').replace("\n", "\\n")
 
 Check = Callable[[str, bool, str], None]
+
+
+@contextlib.contextmanager
+def _held(**names: str) -> Iterator[None]:
+    os.environ.update(names)
+    try:
+        yield
+    finally:
+        for name in names:
+            del os.environ[name]
 
 
 @runtime_checkable
@@ -82,9 +95,12 @@ class _Host:
     def __init__(self, root: str) -> None:
         self.root = root
         self.pages: dict[str, dict[str, str]] = {}
+        self.drafts: set[str] = set()
         self.calls: list[list[str]] = []
         self.down = False
         self.dies = False
+        self.loses = False
+        self.writes_before = 0
 
     @property
     def writes(self) -> list[list[str]]:
@@ -99,7 +115,13 @@ class _Host:
         tag = args[3]
         if args[2] == "view":
             found = self.pages.get(tag)
-            return (0, json.dumps(found)) if found else (1, "release not found")
+            answer: reader.Block = {"isDraft": tag in self.drafts}
+            answer.update(found or {})
+            return (0, json.dumps(answer)) if found else (1, "release not found")
+        if self.loses:
+            return 124, "stopped at its bound"
+        if "--draft=false" in args:
+            self.drafts.discard(tag)
         if "--verify-tag" not in args:
             _run(self.root, "push", "--quiet", "origin", f"HEAD:refs/tags/{tag}")
         body = Path(args[args.index("--notes-file") + 1]).read_text(encoding="utf-8")
@@ -149,7 +171,7 @@ class _World:
         return Path(self.root, name).read_text(encoding="utf-8")
 
     def state(self, stated: reader.Block | None, ci_owned: bool = False,
-              kind: str = "github") -> None:
+              kind: str = "github", slug: str = SLUG, live: str = "") -> None:
         data = reader._a_valid_example()
         files: list[reader.Value] = [{"path": "VERSION", "kind": "regex", "replace": "{version}",
                                       "pattern": r"(?P<version>\d+\.\d+\.\d+)"}]
@@ -161,7 +183,13 @@ class _World:
             release["announce"] = stated
         data["release"] = release
         host = reader.as_block(data["host"])
-        data["host"] = {**host, "repo": SLUG, "kind": kind}
+        data["host"] = {**host, "repo": slug, "kind": kind}
+        data["environment"] = {"inherits": ["PATH", "HOME", "A_LIVE_TOKEN"]}
+        if live:
+            data["deploy"] = [{"name": "production", "command": live, "not_live": False,
+                               "invoke": "command", "advances": "terminal",
+                               "batch": "a-batch", "grouping": "none", "requires_role": "none",
+                               "publishes": False}]
         self.write(".claude/mjolnir.yaml", reader._dump_yaml(data))
 
     def land(self, message: str) -> str:
@@ -272,13 +300,18 @@ def _captures(module: _Carrier, check: Check) -> None:
         check("an image command that works is captured, with the entry at the tag",
               made["entry"] == "- Lists can be exported.\n\n### Fixed\n\n- A crash."
               and len(made["images"] if isinstance(made["images"], list) else []) == 1, str(made))
+        with _held(A_LIVE_TOKEN="made-up", UNSTATED="made-up"):
+            world.capture()
         seen = world.text("seen")
         check("c3: the command is not told the version being released",
               VERSION not in seen and "MJOLNIR_OUT" in seen, seen)
+        check("and is handed no credential and no variable the project does not state",
+              "made-up" not in seen and "'PATH'" in seen, seen)
         for mode, wanted in (("fails", "exited 3"), ("none", "left no image"),
                              ("text", "left no image"), ("slow", "was ended after"),
                              ("other", "reported 1.9.0"), ("silent", "reported no version"),
-                             ("twice", "reported 1.10.0, 1.9.0"), ("misnamed", "'list.png' is refused")):
+                             ("twice", "reported 1.10.0, 1.9.0"), ("misnamed", "'list.png' is refused"),
+                             ("broken", "left 'chart.png', which holds no image")):
             world.write("mode", "")
             world.capture()
             world.write("mode", mode)
@@ -304,6 +337,12 @@ def _captures(module: _Carrier, check: Check) -> None:
             with mock.patch("spend.entries", new=_spending):
                 said = world.stops(world.capture)
         check("a command that spends is refused before it runs", "spends money" in said, said)
+        world.state(_stated(images={"command": "put-it-live now", "dir": "docs/images"}),
+                    live="put-it-live now")
+        with mock.patch.object(module, "_run_images", side_effect=AssertionError("it ran")):
+            said = world.stops(world.capture)
+        check("and one that reaches a live environment", "was not run: the command runs deploy" in said,
+              said)
 
 
 def _approvals(module: _Carrier, check: Check) -> None:
@@ -341,6 +380,16 @@ def _approvals(module: _Carrier, check: Check) -> None:
         world.answer(put, announce.PUBLISH)
         world.stops(lambda: world.answer(put, announce.PRIVATE))
         check("c4: a later no takes back an earlier yes", "no approval" in world.stops(world.apply), "")
+        other = world.compose(section="- Another text.")
+        world.compose()
+        asked, again = _block(put["question"]), _block(other["question"])
+        records = [found_work.put_question(asked, "o1"),
+                   found_work.answered(asked, announce.PUBLISH, "o1"),
+                   found_work.put_question(again, "o2"),
+                   found_work.answered(again, announce.PRIVATE, "o2")]
+        said = world.stops(lambda: module.record(world.of(), "a-person", records))
+        check("c4: and so does a later no to another text, once the first is composed again",
+              said.startswith("NothingOwed"), said)
 
 
 def _changed(module: _Carrier, check: Check) -> None:
@@ -357,6 +406,11 @@ def _changed(module: _Carrier, check: Check) -> None:
             check(f"c5: {old!r} changed after the approval is asked about again",
                   "after the person approved it" in said and "ask the person again" in said, said)
             (store / name).write_text(kept, encoding="utf-8")
+        world.state(_stated(), slug="an-owner/another")
+        said = world.stops(world.apply)
+        check("c5: an approval for one repository is none for another",
+              "an-owner/another" in said and "ask the person again" in said, said)
+        world.state(_stated())
         commit = world.merge()
         check("a commit carrying what was approved is held",
               world.stops(lambda: module.held(world.of(), commit)) == "",
@@ -416,6 +470,16 @@ def _again(module: _Carrier, check: Check) -> None:
         check("c6: and one approved is replaced, not added to",
               world.host.writes[-1][2] == "edit" and len(world.host.pages) == 1
               and "person's own" not in world.host.pages[TAG]["body"], str(world.host.writes))
+        world.host.drafts.add(TAG)
+        world.capture()
+        put = world.compose()
+        world.answer(put, announce.KEEP_PAGE)
+        shown = world.page(later)
+        check("a draft is called one in the question, and is never reported as published",
+              "a draft of a release page" in _asked(put)[0] and shown["published"] is False, str(shown))
+        world.answer(put, announce.REPLACE)
+        check("and one approved to be replaced is published",
+              world.page(later)["published"] is True and not world.host.drafts, "")
         for label, text in (("no marks", "# A tool\n"),
                             ("half a pair", "<!-- mjolnir:whats-new -->\n"),
                             ("two pairs", README + README),
@@ -435,10 +499,16 @@ def _unsure(module: _Carrier, check: Check) -> None:
         shown = world.page(commit)
         check("a call that died after the host took it is read back and not sent again",
               shown["published"] is True and len(world.host.writes) == 1, str(shown))
+        world.host.dies, world.host.loses = False, True
+        world.host.pages.clear()
+        said = world.stops(lambda: world.page(commit))
+        check("a call ended before it answered, with no page to see, is unknown and not a refusal",
+              said.startswith("Unread") and "is unknown" in said, said)
+        world.host.writes_before = len(world.host.writes)
         world.host.down = True
         said = world.stops(lambda: world.page(commit))
         check("a host that does not answer is unread, never a page that is missing",
-              said.startswith("Unread") and len(world.host.writes) == 1, said)
+              said.startswith("Unread") and len(world.host.writes) == world.host.writes_before, said)
 
 
 def _older(module: _Carrier, check: Check) -> None:
@@ -459,7 +529,8 @@ def _older(module: _Carrier, check: Check) -> None:
               world.text("README.md") == announced
               and Path(world.root, "docs/images", VERSION, "list.svg").exists(), "")
         world.page(fix, "1.2.4")
-        check("c7: and its page is not marked the latest", "--latest=false" in world.host.writes[-1],
+        check("c7: and its page is not marked the latest, which the question says",
+              "--latest=false" in world.host.writes[-1] and announce.NOT_LATEST in _asked(put)[0],
               str(world.host.writes[-1]))
         world.write("CHANGELOG.md", CHANGES + "\n## 2026-spring\n\n- A name.\n")
         world.release("2026-spring")
@@ -496,6 +567,96 @@ def _later(module: _Carrier, check: Check) -> None:
         said = world.stops(lambda: world.page(aside, "1.11.0"))
         check("c8: a commit that is not on the default branch is refused",
               "not on the default branch" in said, said)
+
+
+def _files(module: _Carrier, check: Check) -> None:
+    with _world(module) as world:
+        world.approve()
+        world.merge()
+        mine = f"docs/images/{VERSION}/guide.md"
+        world.write(mine, "a person's own")
+        world.write("CHANGELOG.md", CHANGES.replace("## 1.10.0", "## 1.11.0\n\n- New.\n\n## 1.10.0"))
+        world.release("1.11.0")
+        world.approve("1.11.0")
+        shown = world.apply("1.11.0")
+        check("only the images the replaced section showed are removed, and each is named",
+              shown["removed"] == [f"docs/images/{VERSION}/list.svg"]
+              and Path(world.root, mine).exists(), str(shown))
+        said = world.stops(lambda: module.apply(world.of("1.11.0"), world.root))
+        check("applying twice leaves the same files", said == "", said)
+    with _world(module) as world:
+        path = Path(world.root, "README.md")
+        path.write_bytes(README.replace("\n", "\r\n").encode())
+        world.land("line endings of another system")
+        world.approve()
+        commit = world.merge()
+        data = path.read_bytes()
+        check("a readme's line endings stay as they are, and the commit is held",
+              data.count(b"\r\n") == data.count(b"\n")
+              and world.stops(lambda: module.held(world.of(), commit)) == "", "")
+    with _world(module) as world:
+        version = "1.11.0"
+        for name, text in (("README.md", README), ("CHANGELOG.md", CHANGES.replace(VERSION, version)),
+                           ("images.py", IMAGES), ("VERSION", version + "\n")):
+            world.write("app/" + name, text)
+        world.release(version)
+        inner = dataclasses.replace(world.of(version), root=os.path.join(world.root, "app"))
+        module.capture(inner, 30.0)
+        world.answer(module.compose(inner, SECTION, CAPTIONS, world.host), announce.PUBLISH, version)
+        _run(world.root, "checkout", "--quiet", "-B", "a-branch")
+        module.apply(inner, world.root)
+        check("a code root below the top of the repository is the one written in",
+              version in world.text("app/README.md") and world.text("README.md") == README
+              and Path(world.root, "app/docs/images", version, "list.svg").exists(), "")
+
+
+def _moved(module: _Carrier, check: Check) -> None:
+    with _world(module) as world:
+        world.capture()
+        Path(world.of().store, "images", "list.svg").write_text("<svg></svg>", encoding="utf-8")
+        said = world.stops(world.compose)
+        check("an image changed since the capture is not composed", "changed since the capture" in said,
+              said)
+        world.approve()
+        commit = world.merge()
+
+        def moved() -> None:
+            _run(world.root, "tag", "--force", TAG, commit)
+            _run(world.root, "push", "--quiet", "--force", "origin", TAG)
+
+        moved()
+        said = world.stops(lambda: world.page(commit))
+        check("a tag moved after the approval stops the page", "moved after the approval" in said
+              and not world.host.writes, said)
+        said = world.stops(world.compose)
+        check("and one moved since the capture stops the question", "moved since the capture" in said,
+              said)
+        world.capture()
+        world.answer(world.compose(), announce.PUBLISH)
+        newer = world.text("README.md").replace("whats-new 1.10.0", "whats-new 1.12.0")
+        world.write("README.md", newer)
+        said = world.stops(world.apply)
+        check("a section that moved to a newer version after the approval is not replaced",
+              "moved on since the approval" in said and world.text("README.md") == newer, said)
+
+
+def _outward(module: _Carrier, check: Check) -> None:
+    secret = "ghp_" + "a1B2" * 9
+    with _world(module) as world:
+        world.state(_stated(readme=None))
+        world.write("images.py", IMAGES.replace("A list", secret))
+        world.release("1.9.0")
+        world.capture("1.9.0")
+        said = world.stops(lambda: world.compose("1.9.0"))
+        check("an SVG that holds a credential is refused", said.startswith("Stop") and "Refused. Credential" in said
+              and "list.svg" in said, said)
+        world.write("images.py", IMAGES)
+        world.write("CHANGELOG.md", f"# Changelog\n\n## 1.8.0\n\n- The token {secret}.\n")
+        world.release("1.8.0")
+        world.capture("1.8.0")
+        said = world.stops(lambda: world.compose("1.8.0"))
+        check("and a changelog entry that holds one", said.startswith("Stop") and "Refused. Credential" in said
+              and "release page" in said, said)
 
 
 def _untagged(module: _Carrier, check: Check) -> None:
@@ -599,6 +760,12 @@ def _parts(module: _Carrier, check: Check) -> None:
         _run(world.root, "checkout", "--quiet", "main")
         said = world.stops(lambda: module.apply(world.of(), world.root))
         check("the default branch itself is never written to", "a branch of its own" in said, said)
+        _run(world.root, "checkout", "--quiet", "-B", "another-branch")
+        other = README.replace("whats-new -->\n<!-- /", "whats-new 1.9.0 -->\n![x](images.py)\n<!-- /")
+        world.write("README.md", other)
+        shown = module.apply(world.of(), world.root)
+        check("a file a section shows from anywhere else is never removed",
+              shown["removed"] == [] and Path(world.root, "images.py").exists(), str(shown))
         long = world.compose(section="\n".join(f"- change {one} of many" for one in range(300)))
         text, _, _ = _asked(long)
         check("a text too long for the question is cut there and owed whole before it",
@@ -624,7 +791,8 @@ def _kinds(module: _Carrier, check: Check) -> None:
     check("2.0.0 is not read as the entry of 2.0", module.entry_of(fenced, "2.0") == "", "")
 
 
-GROUPS = (_unstated, _captures, _approvals, _changed, _again, _unsure, _older, _later, _untagged,
+GROUPS = (_unstated, _captures, _approvals, _changed, _again, _unsure, _older, _later, _files,
+          _moved, _outward, _untagged,
           _pageless, _ci_owned, _guarded, _parts, _kinds)
 
 REMOVED: tuple[tuple[str, str, Callable[[_Carrier, Check], None]], ...] = (
@@ -647,6 +815,29 @@ REMOVED: tuple[tuple[str, str, Callable[[_Carrier, Check], None]], ...] = (
     ("\"--verify-tag\", ", "", _untagged),
     ("\"\" if kind == PAGED_KIND else (", "\"\" if kind else (", _pageless),
     ("    if not entry:\n", "    if False:\n", _ci_owned),
+    ("if spend.matches(", "if False and spend.matches(", _captures),
+    ("        qa.refuse_live(release.resolved, command)", "        pass", _captures),
+    ("**qa.handed(release.resolved, dict(os.environ))", "**os.environ", _captures),
+    ("if not suffixes and one.suffix.lower() in SUFFIXES:", "if False:", _captures),
+    ("return \"another\" if", "return None if", _approvals),
+    ("if (bundle.get(\"repository\"), bundle.get(\"tag\")) != (_slug(release), release.tag):",
+     "if False:", _changed),
+    ("read.get(\"isDraft\") is True)", "False)", _again),
+    ("if code == TIMED_OUT:", "if False:", _unsure),
+    ("if page[\"latest\"] is not True and not found:", "if False:", _older),
+    ("if posixpath.dirname(name) == kept]", "if True or kept]", _parts),
+    (".replace(\"\\n\", ending) + last]", " + last]", _files),
+    ("tree = os.path.join(_git(tree, \"rev-parse\", \"--show-toplevel\").strip(), prefix)", "pass", _files),
+    ("if commit != captured.get(\"tag_commit\"):", "if False:", _moved),
+    ("if tag_commit(release) != bundle[\"tag_commit\"]:", "if False:", _moved),
+    ("if wrong := _images_on_disk(release, captured.get(\"images\")):", "if wrong := []:", _moved),
+    ("raise Stop(f\"the section in {path} moved on", "str(f\"the section in {path} moved on", _moved),
+    ("    _hold_outward(release, whole, release.readme)\n", "", _parts),
+    ("    _hold_outward(release, text, \"the release page\")\n", "", _outward),
+    ("        if name.endswith(\".svg\"):", "        if False:", _outward),
+    ("if not isinstance(said, str) or not said.strip():", "if not isinstance(said, str) and (said := name) is None:", _parts),
+    ("if not same or branch in (\"HEAD\", default):", "if not same:", _parts),
+    ("if local and local != commit:", "if False:", _untagged),
 )
 LOCAL_OF = ("\n\ndef local_of(release: Release, ref: str) -> str:\n"
             "    return claim.git(release.root, 'rev-parse', ref, check=False).stdout.strip()\n")

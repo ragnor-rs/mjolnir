@@ -62,7 +62,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills ro
 ```
 
 Exit **3** ⇒ the page alone was approved and there is no change: go to step 5. Otherwise commit what
-it wrote, and ⛔ before the push hold the commit to the approval:
+it `wrote`, and with it the deletions under `removed`: the images of the section before, which the
+readme no longer shows. ⛔ Before the push hold the commit to the approval:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills root> \

@@ -3919,9 +3919,10 @@ states the facet, so a release cut against one that does is the first exercise o
 the `Announce carrier` workflow and holds
 [schema § 34](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor)'s
 rule against repositories and a bare remote of its own making, with a planted host client and no
-network. It then removes each refusal in turn and requires the cases to fail. The block's shape is
-`config.py --self-test`'s. The question is admitted by `named_work.py` only as the one composed, so
-a changelog entry that names an item by its number can still be shown.
+network. It then removes the refusals its own list names, one at a time, and requires the cases to
+fail each time. The block's shape is `config.py --self-test`'s. The question is admitted by
+`named_work.py` only as the one composed, so a changelog entry that names an item by its number can
+still be shown.
 
 ### What this check deliberately does not hold
 

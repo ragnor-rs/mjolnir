@@ -63,6 +63,7 @@ CODE_ROOT = "MJOLNIR_CODE_ROOT"
 IMAGE_SECONDS = 900.0
 TAIL = 2000
 HOST_SECONDS = 120
+TIMED_OUT = 124
 
 VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*")
 CAPTURED = re.compile(r"^captured: (\S+)[ \t]*$", re.MULTILINE)
@@ -70,6 +71,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 IMAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 OPENS = re.compile(r"^<!-- mjolnir:whats-new(?: (?P<version>\S+))? -->$")
 CLOSES = "<!-- /mjolnir:whats-new -->"
+SHOWN = re.compile(r"!\[[^\]\n]*\]\(([^)\s]+)\)")
 MARKED = "mjolnir:whats-new"
 MERGED = "MERGED-COMMIT"
 SVG = re.compile(r"\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--.*?-->\s*|<!DOCTYPE[^>]*>\s*)*<svg[\s>]", re.DOTALL)
@@ -80,12 +82,16 @@ KINDS: tuple[tuple[bytes, tuple[str, ...]], ...] = (
     (b"GIF89a", (".gif",)),
 )
 
+SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+
 HEADER = "Public: go?"
 THE_ASK = "Is all of this right to make public?"
 PUBLISH = "Make it public"
 KEEP_PAGE = "Public, keep the page"
 REPLACE = "Public, replace the page"
 PRIVATE = "Keep it private"
+NOT_LATEST = ("The page is not marked as the latest release, because the readme's section is left to "
+              "another version.")
 APPROVED, REPLACING, DECLINED = "approved", "replacing", "declined"
 PICKS = {PUBLISH: APPROVED, KEEP_PAGE: APPROVED, REPLACE: REPLACING, PRIVATE: DECLINED}
 
@@ -130,11 +136,12 @@ class Page:
     title: str
     body: str
     address: str
+    draft: bool = False
 
     @property
     def digest(self) -> str:
         lines = [line.rstrip() for line in self.body.strip().splitlines()]
-        return _sha("\n".join([self.title.strip(), *lines]).encode("utf-8"))
+        return _sha("\n".join([str(self.draft), self.title.strip(), *lines]).encode("utf-8"))
 
 
 def _sha(data: bytes) -> str:
@@ -336,12 +343,15 @@ def _allowed(release: Release, command: str) -> None:
 
 
 def _make_images(release: Release, commit: str, seconds: float) -> list[object]:
+    import qa  # noqa: PLC0415
+
     command = reader.as_text(release.images["command"])
     _allowed(release, command)
     pictures = os.path.join(release.store, PICTURES)
     with tempfile.TemporaryDirectory(prefix="mjolnir-images-") as out:
         with _clean_copy(release, commit) as tree:
-            env = {**os.environ, OUT: out, CODE_ROOT: os.path.abspath(release.root)}
+            env = {**qa.handed(release.resolved, dict(os.environ)), OUT: out,
+                   CODE_ROOT: os.path.abspath(release.root)}
             code, printed, said = _run_images(command, tree, env, seconds)
         told = f"\nIt printed:\n{(printed + said).strip()[-TAIL:] or '(nothing)'}"
         if code is None:
@@ -358,6 +368,9 @@ def _make_images(release: Release, commit: str, seconds: float) -> list[object]:
         for one in sorted(Path(out).iterdir()):
             content = one.read_bytes() if one.is_file() and not one.is_symlink() else b""
             suffixes = image_suffixes(content)
+            if not suffixes and one.suffix.lower() in SUFFIXES:
+                raise Stop(f"the images' command `{command}` left {one.name!r}, which holds no image."
+                           f"{told}")
             if not suffixes:
                 continue
             if one.suffix not in suffixes or not IMAGE_NAME.fullmatch(one.name):
@@ -446,14 +459,14 @@ def _slug(release: Release) -> str:
 
 def read_page(release: Release, host: HostRun) -> Page | None:
     code, said = host(["gh", "release", "view", release.tag, "--repo", _slug(release), "--json",
-                       "name,body,url"], HOST_SECONDS)
+                       "name,body,url,isDraft"], HOST_SECONDS)
     if code != 0 and "release not found" in said.lower():
         return None
     read = reader.as_block(_parsed(said)) if code == 0 else {}
     if not read:
         raise Unread(f"whether `{release.tag}` has a release page could not be read: {said[-TAIL:]}")
     return Page(reader.as_text(read.get("name") or ""), reader.as_text(read.get("body") or ""),
-                reader.as_text(read.get("url") or ""))
+                reader.as_text(read.get("url") or ""), read.get("isDraft") is True)
 
 
 def no_page(release: Release) -> str:
@@ -531,7 +544,10 @@ def compose(release: Release, section: str, captions: reader.Block,
     if none := no_page(release):
         report.append(none)
     else:
-        page = _page(release, reader.as_text(captured["entry"]), said, host)
+        latest = written is not None or not release.readme
+        page = _page(release, reader.as_text(captured["entry"]), said, latest, host)
+        if not latest and page["found"] is None:
+            report.append(NOT_LATEST)
     if written is None and page is None:
         raise NothingOwed(" ".join(report))
     for one in reader.as_blocks(captured.get("images")):
@@ -573,7 +589,7 @@ def _section(release: Release, given: str,
     return {"path": release.readme, "text": block}, ""
 
 
-def _page(release: Release, entry: str, captions: Mapping[str, str],
+def _page(release: Release, entry: str, captions: Mapping[str, str], latest: bool,
           host: HostRun) -> reader.Block:
     pictures = ""
     if captions:
@@ -584,7 +600,13 @@ def _page(release: Release, entry: str, captions: Mapping[str, str],
     _hold_outward(release, text, "the release page")
     found = read_page(release, host)
     return {"title": release.tag, "text": text,
-            "found": {"address": found.address, "digest": found.digest} if found else None}
+            "latest": latest,
+            "found": {"address": found.address, "digest": found.digest, "draft": found.draft}
+            if found else None}
+
+
+def _lead(release: Release) -> str:
+    return f"Release {release.version} of {_slug(release)}: what becomes public."
 
 
 def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object], str]:
@@ -592,7 +614,7 @@ def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object]
 
     section, page = reader.as_block(bundle["section"]), reader.as_block(bundle["page"])
     found = reader.as_block(page.get("found"))
-    lead = f"Release {release.version} of {_slug(release)}: what becomes public."
+    lead = _lead(release)
     listed = [f"- {os.path.join(release.store, PICTURES, reader.as_text(one['name']))} "
               f"({one['bytes']} bytes)" for one in reader.as_blocks(bundle["images"])]
     parts: list[str] = [lead]
@@ -600,11 +622,14 @@ def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object]
         parts.append("Images. No check reads a picture: open each one and look for private names, "
                      "paths and data.\n" + "\n".join(listed))
     if found:
-        parts.append(f"`{release.tag}` already has a release page: {found['address']}")
+        kind = "a draft of a release page, which no visitor sees" if found["draft"] else "a release page"
+        parts.append(f"`{release.tag}` already has {kind}: {found['address']}")
     if section:
         parts.append(f"The section in {section['path']}:\n\n{section['text']}")
     if page:
         parts.append(f"The release page `{page['title']}`:\n\n{page['text']}")
+        if page["latest"] is not True and not found:
+            parts.append(NOT_LATEST)
     told = "\n\n".join(parts)
     closing = f"\n\nApproval: {_digest(bundle)[:16]}\n\n{THE_ASK}"
     room = try_it.DIALOG_CHARS - try_it.dialog_length(closing)
@@ -662,13 +687,18 @@ def record(release: Release, by: str, records: Records | None) -> dict[str, obje
     question = kept.get("question")
 
     def ours(put: Mapping[str, object]) -> str | None:
-        return "ours" if _the_same(put, question) else None
+        if _the_same(put, question):
+            return "this"
+        return "another" if _lead(release) in json.dumps(put, ensure_ascii=False) else None
 
-    answered = [kind for _, kind, _, _ in found_work.results(records, ours, PICKS)]
-    pick = answered[-1] if answered else ""
+    answered = [(about, kind) for about, kind, _, _ in found_work.results(records, ours, PICKS)]
+    about, pick = answered[-1] if answered else ("this", "")
+    if about == "another":
+        pick = ""
     if pick not in (APPROVED, REPLACING):
         why = {DECLINED: "The person keeps it private.",
-               "": "The question was not answered in this session, or was put in other words.",
+               "": "The newest question about this release is not the composed one, or was not answered "
+                   "in this session.",
                found_work.OWN_WORDS: "The person answered in words of their own: act on them first.",
                found_work.DISMISSED: "The person closed the question.",
                found_work.NOBODY: "Nobody answered the question."}.get(
@@ -689,6 +719,9 @@ def approved(release: Release) -> tuple[reader.Block, bool]:
     approval = _kept(release, APPROVAL)
     if not bundle or not approval:
         raise Stop(f"no approval is recorded for {release.version}, so nothing becomes public.")
+    if (bundle.get("repository"), bundle.get("tag")) != (_slug(release), release.tag):
+        raise Stop(f"the approval is for `{bundle.get('tag')}` of {bundle.get('repository')}, and the "
+                   f"configuration now names `{release.tag}` of {_slug(release)}. {AGAIN}")
     if approval.get("digest") != _digest(bundle):
         raise Stop(f"the text changed after the person approved it. {AGAIN}")
     if wrong := _images_on_disk(release, bundle.get("images")):
@@ -709,10 +742,12 @@ def apply(release: Release, tree: str) -> dict[str, object]:
     if not same or branch in ("HEAD", default):
         raise Stop(f"{tree} has to be a tree of this repository on a branch of its own, and it is on "
                    f"`{branch}`: the change lands through a pull request.")
+    prefix = _git(release.root, "rev-parse", "--show-prefix").strip()
+    tree = os.path.join(_git(tree, "rev-parse", "--show-toplevel").strip(), prefix)
     section = reader.as_block(bundle.get("section"))
     images = reader.as_blocks(bundle.get("images"))
     wrote: list[object] = []
-    replaced = ""
+    old: list[str] = []
     if section:
         path = reader.as_text(section["path"])
         with open(os.path.join(tree, path), encoding="utf-8", newline="") as handle:
@@ -721,25 +756,37 @@ def apply(release: Release, tree: str) -> dict[str, object]:
         if why := left_alone(place.version, release.version):
             raise Stop(f"the section in {path} moved on since the approval: {why}. {AGAIN}")
         lines = text.splitlines(keepends=True)
-        ending = "\n" if lines[place.last].endswith("\n") else ""
-        lines[place.first:place.last + 1] = [reader.as_text(section["text"]) + ending]
+        old = _shown_before(release, path, "".join(lines[place.first:place.last + 1]), place.version)
+        ending = "\r\n" if lines[place.first].endswith("\r\n") else "\n"
+        last = ending if lines[place.last].endswith("\n") else ""
+        lines[place.first:place.last + 1] = [
+            reader.as_text(section["text"]).replace("\n", ending) + last]
         with open(os.path.join(tree, path), "w", encoding="utf-8", newline="") as handle:
             handle.write("".join(lines))
         wrote.append(path)
-        replaced = place.version
-    if images:
-        kept = os.path.join(tree, reader.as_text(release.images["dir"]))
-        for old in {replaced, release.version}:
-            if VERSION.fullmatch(old) and ".." not in old:
-                shutil.rmtree(os.path.join(kept, old), ignore_errors=True)
-        os.makedirs(os.path.join(kept, release.version))
-        for one in images:
-            shutil.copyfile(os.path.join(release.store, PICTURES, reader.as_text(one["name"])),
-                            os.path.join(tree, reader.as_text(one["path"])))
-            wrote.append(reader.as_text(one["path"]))
+    for one in images:
+        name = reader.as_text(one["path"])
+        os.makedirs(os.path.dirname(os.path.join(tree, name)), exist_ok=True)
+        shutil.copyfile(os.path.join(release.store, PICTURES, reader.as_text(one["name"])),
+                        os.path.join(tree, name))
+        wrote.append(name)
+    removed = [name for name in old if name not in wrote and os.path.isfile(os.path.join(tree, name))]
+    for name in removed:
+        os.remove(os.path.join(tree, name))
+        with contextlib.suppress(OSError):
+            os.rmdir(os.path.dirname(os.path.join(tree, name)))
     if not wrote:
         raise NothingOwed("The page alone was approved, so there is no change to land: run `page`.")
-    return {"wrote": wrote, "removed": replaced if replaced not in ("", release.version) else None}
+    return {"wrote": wrote, "removed": removed}
+
+
+def _shown_before(release: Release, path: str, section: str, version: str) -> list[str]:
+    if not release.images or not VERSION.fullmatch(version) or ".." in version:
+        return []
+    kept = posixpath.join(posixpath.normpath(reader.as_text(release.images["dir"])), version)
+    named = [posixpath.normpath(posixpath.join(posixpath.dirname(path), urllib.parse.unquote(str(one[1]))))
+             for one in SHOWN.finditer(section)]
+    return [name for name in named if posixpath.dirname(name) == kept]
 
 
 def differences(release: Release, bundle: reader.Block, commit: str) -> list[str]:
@@ -799,17 +846,19 @@ def page(release: Release, commit: str, host: HostRun = _host) -> dict[str, obje
     if (now.digest if now else None) != was.get("digest"):
         raise Stop(f"the release page of `{release.tag}` changed on the host after the approval, so "
                    f"it is not overwritten. {AGAIN}")
-    return _publish(release, ours, was, bundle, host)
+    return _publish(release, ours, was, stated["latest"] is True, host)
 
 
-def _publish(release: Release, ours: Page, was: reader.Block, bundle: reader.Block,
+def _publish(release: Release, ours: Page, was: reader.Block, latest: bool,
              host: HostRun) -> dict[str, object]:
     with tempfile.TemporaryDirectory(prefix="mjolnir-page-") as where:
         notes = os.path.join(where, "notes.md")
         Path(notes).write_text(ours.body + "\n", encoding="utf-8")
         call = ["gh", "release", "edit" if was else "create", release.tag, "--repo", _slug(release),
                 "--verify-tag", "--title", ours.title, "--notes-file", notes]
-        if not was and release.readme and not bundle.get("section"):
+        if was:
+            call.append("--draft=false")
+        elif not latest:
             call.append("--latest=false")
         code, said = host(call, HOST_SECONDS)
     try:
@@ -817,10 +866,13 @@ def _publish(release: Release, ours: Page, was: reader.Block, bundle: reader.Blo
     except Unread as error:
         raise Unread(f"the page was sent (exit {code}: {said[-TAIL:]}) and whether it is there is "
                      f"unknown: {error}. Run `page` again, which reads it first.") from None
-    if now is None or now.digest != ours.digest:
-        raise Stop(f"the host does not show the approved page for `{release.tag}` (exit {code}): "
-                   f"{said[-TAIL:]}")
-    return {"published": True, "address": now.address}
+    if now is not None and now.digest == ours.digest:
+        return {"published": True, "address": now.address}
+    if code == TIMED_OUT:
+        raise Unread(f"the page was sent and the call was ended before it answered, so whether it "
+                     f"will appear is unknown: {said[-TAIL:]}. Run `page` again, which reads it first.")
+    raise Stop(f"the host does not show the approved page for `{release.tag}` (exit {code}): "
+               f"{said[-TAIL:]}")
 
 
 class _Arguments(argparse.Namespace):
