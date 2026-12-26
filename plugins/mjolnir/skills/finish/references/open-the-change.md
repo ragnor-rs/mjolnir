@@ -57,8 +57,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-roo
   and nothing is opened: return to the implementing role with what the run printed, and run it again
   over the new commit.
 - **It exits 2** ⇒ a stop, reported as it printed it.
-- **It exits 3** ⇒ nothing failed, and a suite was not answered. Go on, and say which suite and why
-  in the change's own plan and the reply. ⛔ Never written as passed.
+- **It exits 3** ⇒ nothing failed, and a suite was not answered. One reading `run before the push` is
+  answered by the next command: go on. So is a project no covered suite is stated for, which the
+  output says: it owes no such test. ⛔ Any other suite left unanswered opens nothing, by
+  [`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened):
+  a stop naming the suite, why, and what the project has to configure. Never written as passed.
 
 Each line of `reply` goes in the reply as printed, with the sentence saying that no affected-tests
 command is stated where one says it. The change's own plan carries each command with its count and
@@ -84,9 +87,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 
 The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
 change's own plan as they come: a check named there as not run is written as not run, with its
-reason.
+reason. ⛔ A unit suite named there as not run lets the push go and opens nothing, as one that
+printed no count does.
 
 ## The item's end-to-end scenarios, before the change is opened
+
+A change with no item behind it has none planned, and this step is skipped for it.
 
 ⛔ **The item's end-to-end scenarios are run at the same commit, and no change is opened until they
 pass**, by
@@ -96,6 +102,9 @@ starts in the background, and this role goes on when it ends:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/scenarios.py" --skills-root <skills-root> run --item <the item> --root <work-root>
 ```
+
+Where the change carries a second item, the command is run for that one too, with `--carried-by <the
+item the branch is cut for>`.
 
 | Exit | What this role does |
 |---|---|
@@ -244,8 +253,13 @@ Write the rest of the body to a file first, then:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" render --item <the item> --into <the body file> --root <work-root>
 ```
 
-Where the item keeps no ledger, the section says so in one line. Where it keeps one, the readings
-are taken later by the reviewing role, which renders the section again.
+`--item` is given once for each item the change carries, and `--no-item` in its place where no item is
+behind it, such as a change that writes a version. ⛔ The same form goes to every command below that
+takes it. The section shows what each planned test showed at the commit, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened),
+so it is rendered after the commit's tests, checks and scenarios have run, and any later commit
+renders it again. Where the item keeps a ledger, its readings are taken later by the reviewing role,
+which renders the section again.
 
 The body goes through the outward check before it is written, which is
 [`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#nothing-credential-shaped-leaves-for-a-surface-outside-the-project)'s
@@ -291,25 +305,27 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_change.py" --repo <owner>/<repo> \
   --branch <the claim's branch> --title "<the rendered title>" --body-file <the body> \
   --repo-root <code-root> --source-root <the session's opening directory> \
   --skills-root <skills-root> [--grouping-value "<the value the item carries>" [--grouping <name>]] \
-  [--item <an item the change also closes>]…
+  --item <the item> [--item <an item the change also closes>]…
 ```
 
-⛔ `--item` names each item the change carries whose number the branch does not, so that its kept
-test plan is held as well.
+⛔ `--item` names each item the change carries, so that its test plan and its results are held, and
+`--no-item` stands in its place for a change with none.
 
-It derives the base, holds the title to the form and the title and body to the outward check
+It holds what the change's tests have shown, by
+[`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened),
+derives the base, holds the title to the form and the title and body to the outward check
 before it writes, makes the create once and reads the change back.
 
 - **It exits 0** ⇒ the change is open: its number and address are what step 6 and the merge ask
   name. Each field under `unstated` — a milestone, labels, assignees, requested reviewers or a
   draft state the host reads as set — is named in the reply and in the merge ask, and each under
   `differs` is a base, head or title the host holds other than the one given.
-- **It exits 1** ⇒ refused before anything is sent to the host: the base, the title, the body, or a
-  change to the kept test plan or a scenario with neither the person's go nor a stated repair, named
-  with its lines ([`§
-  47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
-  which goes back to the implementing role. Nothing
-  is opened; fix what it names and run it again.
+- **It exits 1** ⇒ refused before anything is sent to the host: a test result the change owes that
+  has not passed at the commit, each named with the command that takes it; an `Evidence` section
+  that is not the render, which is rendered again; the base, the title, the body; or a change to
+  the kept test plan or a scenario with neither the person's go nor a stated repair, named with
+  its lines ([`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)), which goes back to the implementing role. Nothing is opened; fix what it
+  names and run it again.
 - **It exits 4** ⇒ read back as not opened, the client's own output named.
 - **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until
   `gh pr list --head <the claim's branch>` is read: a create the host took and a read that failed

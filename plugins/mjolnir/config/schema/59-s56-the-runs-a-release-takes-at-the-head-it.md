@@ -44,10 +44,10 @@ A project of several code roots (§ 1) states one list, and a release is of one 
 suites of its own root, and `says` names the others as not run there. Each root's own release runs
 its own.
 
-`smoke` and `item_tests` keep one use each, and neither stands for the full suite. The suites of
-the smoke tier run first, so a broken build stops before a long or a paid suite starts. ⚠️ A smoke suite that costs money
-waits with the paid ones instead. The named
-tests say which carried item a failure belongs to.
+`smoke` and `item_tests` keep one use each, and neither stands for the full suite. The suites of the
+smoke tier run first, so a broken build stops before a long or a paid suite starts. ⚠️ A smoke suite
+that costs money waits with the paid ones instead. The named tests say which carried item a failure
+belongs to.
 
 ### The runs, and the launch they go through
 
@@ -118,9 +118,10 @@ a target serves.
 
 One gate is read in three places. The cutting role's plan and its write read it before any file is
 written, so a refused version writes nothing. That role reads it again at the commit the tag belongs
-on, before it publishes or tags, since another change can land between the runs and the version. ⛔ Where `item_tests` is true the plan is handed the
-batch it cuts, and a record whose items are not that batch is refused. The deploying role reads it
-at the commit the target serves before it marks a grouping released.
+on, before it publishes or tags, since another change can land between the runs and the version. ⛔
+Where `item_tests` is true the plan is handed the batch it cuts, and a record whose items are not
+that batch is refused. The deploying role reads it at the commit the target serves before it marks a
+grouping released.
 
 **What a reader of the release is told comes from the carrier.** `says` names the commit and every
 suite that passed there, with any of another code root that did not run, or states `This project has

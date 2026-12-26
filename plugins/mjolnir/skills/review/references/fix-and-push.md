@@ -82,8 +82,18 @@ Where a check fails, fix it and run it by itself with `--check <workflow>` befor
 Its exits are those [the opening role reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts). What `local_checks.py report` says is quoted in this
 pass's reply.
 
-⛔ **Then the item's end-to-end scenarios are run at that commit, before it is pushed**: the fix put
-the kept results out of date. The command and what each exit means are [the opening role's](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened),
+⛔ **Then the tests the change affects and the item's end-to-end scenarios are run at that commit,
+before it is pushed**: the fix put every kept result out of date, and the merge is not offered until
+they are taken again
+([`§ 7`](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)).
+The tests first, with the exits [the opening role
+reads](../../finish/references/open-the-change.md#the-tests-the-change-affects-and-then-the-checks-this-push-starts):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-root> run --root <work-root>
+```
+
+For the scenarios, the command and what each exit means are [the opening role's](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened),
 with the push in place of opening the change; on 1 this pass fixes the code and commits again. On
 4 the host's run needs the push: push the fix, then run the command again before this review ends.
 
@@ -109,6 +119,9 @@ level down.
 ⛔ Where the project reads a change's radius, it is read again after the push, by
 [`radius.md`](radius.md): a fix that reaches further than the change did can owe another critic
 before the review ends.
+
+⛔ **Then the `Evidence` section is rendered again and written back to the change**, by step 8b, before
+this review ends: the one on the change names the commit before the fix.
 
 A fix invalidates every observation made before it, because it changed the thing they were made
 against — which is why step 6 re-runs **from the top** rather than only over what the fix touched:

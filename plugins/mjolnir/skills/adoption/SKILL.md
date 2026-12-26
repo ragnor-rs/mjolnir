@@ -82,10 +82,11 @@ suite nor that it has no tests, says that every release there is refused until i
 [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states).
 It changes no verdict. ⛔ The reply names each target it is printed for, with the two keys.
 
-The `local tests` lines say what each unit suite of a target can run on a session's own machine, by
-[`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
-They change no verdict. ⛔ The reply names each suite that has no way to run locally, with the key
-the line names.
+The `local tests` lines say what each unit suite of a target can run on a session's own machine,
+by [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine). They change no verdict. ⛔ The reply names each suite that has no way to run
+locally, with the key the line names. A line on what holds a change's opening says which unit
+suite would hold every change of the target, by [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened), and that a suite has to print its
+count. ⛔ The reply names each such suite with what it wants.
 
 An `end-to-end suite` line names a suite that is a host workflow alone while
 `test_tiers.remote_end_to_end` is off, by

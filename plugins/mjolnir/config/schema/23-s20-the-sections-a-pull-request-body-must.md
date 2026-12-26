@@ -68,8 +68,8 @@ target's entry.
 [§ Nothing is deferred](03-the-loop.md#nothing-is-deferred) requires it of every body and no key turns that off,
 while an entry of this facet is one a project may stop stating. Its heading is procedure's and is
 held by the gate that reads it. The `Evidence` section is not one of these either. It is rendered
-from the criteria ledger and read by the finishing role's merge ask, and both are procedure's,
-stated at
+for every change from the records kept on this machine, and the opening command and the merge ask
+each compare it with them. All of that is procedure's, stated at
 [§ 48 → The section the change's body carries](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds).
 
 **What reads this facet.** The verdict is produced by a checker shipped with this surface, run as a

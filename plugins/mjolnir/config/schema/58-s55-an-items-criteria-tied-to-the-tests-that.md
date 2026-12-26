@@ -69,11 +69,13 @@ Before the merge, the reviewing leg runs exactly the tests the item names, throu
 ([§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)), and this run is an arm
 of that launch.
 
-⛔ **A test an `end_to_end` suite holds is not launched by it.** It already ran [before the change was
+⛔ **A test an `end_to_end` suite holds is not launched by it.** It already ran [before the change
+was
 opened](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
 and its result, with where it was made, is read from that record. One with none at this commit reads
-`not run`, or `stale`, until that carrier runs it. A release runs the whole suite instead, and its result answers for them, by
-[§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
+`not run`, or `stale`, until that carrier runs it. A release runs the whole suite instead, and its
+result answers for them, by [§
+56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
 
 For the other suites:
 
@@ -109,7 +111,8 @@ renders the section exactly as before.
 
 ⛔ **The merge ask is withdrawn while a tie does not hold, or while a test's latest run is stale**,
 for § 48's reason that the evidence then predates the change's head. A test not run, or failing,
-withdraws nothing: it is shown in the section, and the person reads it there.
+withdraws nothing by this section: it is shown there, and the person reads it. One the change owes
+withdraws by [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 
 ### The record, and what the ties carrier holds
 

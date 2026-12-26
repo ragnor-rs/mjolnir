@@ -96,7 +96,10 @@ An argument disagreeing with the branch is a stop printing both: *finish the ite
 
 Where neither states a number, the port's `item_number` fallback
 ([`§ 3`](../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does))
-is the answer and a stop: a role with no number invents none.
+is the answer and a stop: a role with no number invents none. ⛔ A change this role was told has no
+item behind it, such as the one that writes a version, is no stop: it goes on with `--no-item`
+where a command below takes it, by
+[`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 
 ⛔ Read [`references/no-change.md`](references/no-change.md) when the branch carries no change.
 
@@ -289,22 +292,21 @@ when this pass reaches the merge, before the sixth below.
    whole, and the change's address:
 
    ```bash
-   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <the item> --body <the body file> \
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" ask --item <each item the change carries> --body <the body file> \
      --head <the change's head commit> --change <owner>/<repo>#<number> --root <work-root>
    ```
 
-   It reads the change on the host too, and withdraws on every done check a person answers
-   before `merged` that has no passing answer at the head, on a `performance` check there that no
-   clear measuring comment answers, and on a configured try-it target's run missing there, by
-   [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
-   `human_verification` with no answer there withdraws nothing: `offer: true` says that the merge
-   is asked as the offer carrying it, by [`references/merge-ask.md`](references/merge-ask.md).
-   It withdraws as well where the newest run at the head of a gate reading the body has not
-   concluded green, or started before the body's last edit — a body this pass edited after
-   step 6 included — by
-   [`§ 7`](../../config/schema/10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks).
-   ⛔ **Only an exit of 0 lets the ask be put.** Read
-   [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
+   `--item` repeats, and `--no-item` stands in its place for a change with no item behind it. With
+   a ledger or without one, it withdraws on each test result the change owes that has not passed
+   at the head, by [`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It reads the change on the host too, and withdraws on every done
+   check a person answers before `merged` that has no passing answer at the head, on a
+   `performance` check there that no clear measuring comment answers, and on a configured try-it
+   target's run missing there, by [`§ 7`](../../config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does). `human_verification` with no answer there withdraws
+   nothing: `offer: true` says that the merge is asked as the offer carrying it, by
+   [`references/merge-ask.md`](references/merge-ask.md). It withdraws as well where the newest run at the head of a gate
+   reading the body has not concluded green, or started before the body's last edit — a body this
+   pass edited after step 6 included — by [`§ 7`](../../config/schema/10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks). ⛔ **Only an exit of 0 lets the ask be put.**
+   Read [`references/evidence-withdrawn.md`](references/evidence-withdrawn.md) when it exits 1 or 2.
 
 **Then the project's merge policy, where it states one, before the ask.**
 [`§ 49`](../../config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)
@@ -312,7 +314,7 @@ states what it reads and the record it writes:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_policy.py" admit --change <owner>/<repo>#<number> \
-  --item <the item> --root <the tree>
+  --item <the item> [--item <another the change carries>]… --root <the tree>
 ```
 
 - **It exits 3** ⇒ the project states no policy. The merge is asked as below, and the reply

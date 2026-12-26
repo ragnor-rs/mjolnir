@@ -762,6 +762,27 @@ def local_checks_lines(loaded: config.Config) -> list[str]:
     return lines
 
 
+def opening_lines(loaded: config.Config, suite: config.Block) -> list[str]:
+    basis = suite.get("basis")
+    name = f"the unit suite (`test_tiers.tiers[{suite['suite']}]`)"
+    if basis == config.LOCAL_NOT_COVERED:
+        return []
+    wanted = ""
+    if basis == config.LOCAL_NO_WAY:
+        wanted = f"state `{suite['key']}`"
+    elif basis == config.LOCAL_BEFORE_PUSH:
+        why = next((reason for record in loaded.mirrors()
+                    if record["workflow"] == suite.get("workflow")
+                    and (reason := local_checks.left_out(loaded, record)) is not None), None)
+        wanted = f"make its check able to run here: {why}" if why is not None else ""
+    elif suite.get("started") == "asked":
+        wanted = "it is opt-in (`started: asked`), so state a unit suite that starts by itself"
+    if wanted:
+        return [f"no change can be opened while {name} is owed and does not run here: {wanted}"]
+    return [f"a change opens only once {name} has passed and printed how many tests ran, as "
+            "`executed N` on a line of its own"]
+
+
 def local_tests_lines(loaded: config.Config) -> list[str]:
     out: list[str] = []
     for key in loaded.root_keys:
@@ -769,9 +790,9 @@ def local_tests_lines(loaded: config.Config) -> list[str]:
         said = local.get("says")
         if isinstance(said, str):
             out.append(said)
-        out.extend(config.as_text(suite.get("says"))
-                   for suite in config.as_blocks(local.get("suites"))
-                   if suite.get("tier") == "unit")
+        for suite in config.as_blocks(local.get("suites")):
+            if suite.get("tier") == "unit":
+                out += [config.as_text(suite.get("says")), *opening_lines(loaded, suite)]
     return [said for place, said in enumerate(out) if said not in out[:place]] or [
         "nothing is stated"]
 
@@ -1858,21 +1879,39 @@ def self_test() -> int:
 
         a_suite: config.Block = {"tier": "unit", "needs": [], "started": "automatic",
                                  "selects": "a planted criterion"}
-        for how, tiers, wanted, unwanted in (
+        for place, (how, tiers, wanted, unwanted) in enumerate((
                 ("with no way to run locally is named with the key",
                  {"carrier": "list", "tiers": [a_suite]},
                  "`test_tiers.tiers[0].affected.command`", "\0"),
+                ("with no way to run locally is said to hold every opening",
+                 {"carrier": "list", "tiers": [a_suite]},
+                 "no change can be opened while the unit suite", "a change opens only once"),
+                ("that is opt-in is said to hold every opening",
+                 {"carrier": "list", "tiers": [
+                     {**a_suite, "started": "asked", "command": "a-planted-runner",
+                      "affected": {"command": "a-planted-runner"}}]},
+                 "it is opt-in (`started: asked`)", "a change opens only once"),
+                ("that runs here is told what its output has to print",
+                 {"carrier": "list", "tiers": [
+                     {**a_suite, "affected": {"command": "a-planted-runner"}}]},
+                 "printed how many tests ran, as `executed N`", "no change can be opened"),
                 ("with an affected-tests command is not named as having no way",
                  {"carrier": "list", "tiers": [
                      {**a_suite, "affected": {"command": "a-planted-runner"}}]},
                  "runs the tests this change affects", "no way to run locally"),
                 ("a project states none of, said as an absence",
                  {"carrier": "none", "absent_reason": "a planted reason"},
-                 "`test_tiers.carrier: none`", "no way to run locally")):
-            answering = os.path.join(stage, f"local-{len(how)}")
+                 "`test_tiers.carrier: none`", "no way to run locally"))):
+            answering = os.path.join(stage, f"local-{place}")
             shutil.copytree(served, answering)
             retiered = config.as_block(yaml.safe_load(example_text))
             retiered["test_tiers"] = config.as_value(tiers)
+            if "opt-in" in how:
+                retiered["checks_local"] = [
+                    {"command": "a-planted-runner", "proves": "what one run establishes"}]
+                retiered["spend_guard"] = {
+                    **config.as_block(retiered.get("spend_guard")),
+                    "deny": [{"command": "a-planted-runner", "reason": "planted"}]}
             with open(os.path.join(answering, ".claude", "mjolnir.yaml"), "w",
                       encoding="utf-8") as handle:
                 handle.write(yaml.safe_dump(retiered, sort_keys=False, allow_unicode=True))
