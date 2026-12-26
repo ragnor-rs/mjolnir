@@ -1435,9 +1435,9 @@ def _hold_writers(check: Checker) -> None:
         note = scratch / "note.json"
         note.write_text("{}\n", encoding="utf-8")
         searched = scratch / "searched.json"
-        searched.write_text(json.dumps({
-            "item": "7", "searched": {"where": ["every file"], "for": "a behaviour"}, "read": [],
-            "updated": [], "new_behaviour": [], "found_none": True}), encoding="utf-8")
+        searched.write_text(
+            '{"item": "7", "searched": {"where": ["every file"], "for": "a behaviour"}, "read": [], '
+            '"updated": [], "new_behaviour": [], "found_none": true}', encoding="utf-8")
         common = ("--item", "7", "--root", str(main))
         writers: list[tuple[str, tuple[str, ...]]] = [
             ("research.py", ("draft", *common, "--name", "probe.md", "--text", "A's draft")),

@@ -128,7 +128,7 @@ Every rule is stated once, in [`schema.md`](plugins/mjolnir/config/schema.md); e
 - **Files keep a fixed prose width** — [the rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width).
 - **A file says what is true now, not how it got there** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
 - **A code comment is added only where somebody asked for it or a tool reads it** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
-- **A change that alters what your project does updates the documents that describe it** — [the rule](plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them).
+- **A change corrects the documents it makes wrong** — [the rule](plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them).
 - **You are the only commit author** — [the rule](plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#authorship-is-procedure-not-configuration).
 - **No merge without a recorded approval** — [the guard](plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
 - **A paid command asks first** — [the spend rule](plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without).

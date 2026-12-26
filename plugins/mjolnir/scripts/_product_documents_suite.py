@@ -167,7 +167,7 @@ def _listed(where: str, check: Check) -> None:
           "README.md" in one.why() and "changed" in one.why(), one.why())
     check("while the commit it was kept for still holds", one.why(head) == "", one.why(head))
     check("an update beside `none_affected` is refused",
-          "stands beside" in one.keep(_result(updated=UPDATED, none_affected=True))[1])
+          "stands beside" in one.keep(_result(updated=UPDATED, none_affected=True))[1], "")
     status, said = one.keep(_result(updated=UPDATED, new_behaviour=[
         {"behaviour": "a second line", "document": "README.md"},
         {"behaviour": "a log line", "reason": "nobody reads it"}]))
@@ -178,20 +178,21 @@ def _listed(where: str, check: Check) -> None:
     head = one.commit("the correction")
     check("the commit with it does", one.why(head) == "", one.why(head))
     check("a base other than the change's is refused", "against `release/x`" in str(
-        carrier.result_missing(one.resolved, one.root, ITEM, head, "release/x")))
+        carrier.result_missing(one.resolved, one.root, ITEM, head, "release/x")), "")
 
     print("\nThe review's reading of it:")
     check("⛔ the merge ask is withdrawn with no review", "no review" in " ".join(one.asked()),
           one.asked())
     read: list[reader.Value] = ["README.md", GUIDE]
     clear: reader.Block = {"item": ITEM, "read": read, "findings": []}
-    for label, given, fragment in (
+    readings: list[tuple[str, reader.Block, str]] = [
         ("a reading that leaves out a document", {**clear, "read": ["README.md"]}, GUIDE),
         ("a reading that states no findings", _without(clear, "findings"), "findings"),
         ("a finding in no state", {**clear, "findings": [{"what": "wrong"}]}, "in no state"),
         ("a finding fixed with no answer",
          {**clear, "findings": [{"what": "wrong", "state": "fixed"}]}, "answer"),
-    ):
+    ]
+    for label, given, fragment in readings:
         status, said = one.review(given)
         check(f"⛔ {label} is refused", status == 1 and fragment in said, said)
     wrong: reader.Block = {"what": "the guide still says one line", "document": GUIDE, "state": "open"}
@@ -203,7 +204,7 @@ def _listed(where: str, check: Check) -> None:
     one.commit("the fix")
     check("⛔ the fix makes the result stale, naming what moved",
           len(one.asked()) == 1 and GUIDE in one.asked()[0] and "before" in one.asked()[0], one.asked())
-    check("⛔ and the review cannot be kept over a stale result", one.review(clear)[0] == 1)
+    check("⛔ and the review cannot be kept over a stale result", one.review(clear)[0] == 1, "")
     fixed: list[reader.Value] = [*UPDATED, {"document": GUIDE, "was": "one line", "now": "two"}]
     status, said = one.keep(_result(updated=fixed))
     check("the documents are read again", status == 0, said)
@@ -255,11 +256,11 @@ def _unlisted(where: str, check: Check) -> None:
         status, said = one.keep(given)
         check(f"⛔ {label} is refused", status == 1 and fragment in said, said)
     check("a search that found nothing is kept as an answer of its own", '"outcome": "found_none"' in
-          one.keep(_result(read=[], found_none=True, searched=SEARCHED))[1])
+          one.keep(_result(read=[], found_none=True, searched=SEARCHED))[1], "")
     status, said = one.keep(_result(read=[GUIDE], updated=UPDATED, searched=SEARCHED))
     check("a document the search found is kept as updated", status == 0, said)
     check("⛔ and refused where the branch leaves it as it was", "does not change it" in one.keep(
-        _result(updated=[{"document": GUIDE, "was": "x", "now": "y"}], searched=SEARCHED))[1])
+        _result(updated=[{"document": GUIDE, "was": "x", "now": "y"}], searched=SEARCHED))[1], "")
 
     print("\nThe base moves, and files that are no plain text:")
     one.write("a name\nin two lines.txt", "x\n")
@@ -279,7 +280,7 @@ def _unlisted(where: str, check: Check) -> None:
     with open(path, "w", encoding="utf-8") as handle:
         handle.write("[]")
     check("⛔ a record that cannot be read is unread, never a result that stands",
-          one.call("read", "--item", ITEM)[0] == 2)
+          one.call("read", "--item", ITEM)[0] == 2, "")
 
 
 def _disabled(where: str, check: Check) -> None:

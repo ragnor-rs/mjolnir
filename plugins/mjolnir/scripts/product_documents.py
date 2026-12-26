@@ -258,6 +258,10 @@ def _shaped(given: reader.Value, form: dict[str, str], item: str,
     return given
 
 
+def _once(names: list[str]) -> list[str]:
+    return [one for at, one in enumerate(names) if one not in names[:at]]
+
+
 def _unread(given: reader.Block) -> list[str]:
     found: list[str] = []
     for one in _entries(given, "unread", "document", "why"):
@@ -320,7 +324,7 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
         if path not in changed:
             raise Refused(f"`{path}` is given as updated and this branch does not change it. Correct "
                           f"the document, or the result ({CITATION}).")
-    covered = list(dict.fromkeys([*read, *written]))
+    covered = _once([*read, *written])
     _held_as_read(files, names, covered)
     both = sorted(set(covered) & set(unread))
     if both:
@@ -355,7 +359,7 @@ def check_review(given: reader.Value, item: str, covers: list[str], listed: list
     review = _shaped(given, REVIEW_FORM, item, ("item", "read", "findings"))
     read, unread = _paths(review["read"], "`read`"), _unread(review)
     _held_as_read(files, files.names(), read)
-    left = [path for path in dict.fromkeys([*covers, *listed]) if path not in {*read, *unread}]
+    left = [path for path in _once([*covers, *listed]) if path not in {*read, *unread}]
     if left:
         raise Refused(f"the review read neither {left} nor named them as unread ({CITATION}).")
     named: list[str] = []
@@ -583,12 +587,14 @@ def main(argv: list[str]) -> int:
         parser.print_usage(sys.stderr)
         return 2
     if chosen == "form":
-        print(json.dumps({"result": FORM, "review": REVIEW_FORM}, indent=2, ensure_ascii=False))
+        forms: reader.Block = {"result": {**FORM}, "review": {**REVIEW_FORM}}
+        print(json.dumps(forms, indent=2, ensure_ascii=False))
         return 0
     try:
         answer, status = _run(chosen, args)
     except (Refused, ledger.LedgerError) as error:
-        print(json.dumps({"holds": False, "refused": str(error)}, indent=2, ensure_ascii=False))
+        refusal: reader.Block = {"holds": False, "refused": str(error)}
+        print(json.dumps(refusal, indent=2, ensure_ascii=False))
         return 1
     except (Unreadable, ledger.Unreadable, reader.ConfigError, OSError) as error:
         print(str(error), file=sys.stderr)

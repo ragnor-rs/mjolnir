@@ -8498,11 +8498,11 @@ def self_test() -> int:
                               "src/notes.md": "x\n"})
     _git(described_tree, "init", "-q")
     described = propose(described_tree, search_root=empty_dir)
-    said_of_them = " ".join(line for line in described["report"] if "describes the product" in line)
+    suggested = " ".join(line for line in described["report"] if "describes the product" in line)
     check("⛔ a README and a documentation folder are shown as a suggestion, and no list is written",
           described["proposal"].get(config.PRODUCT_DOCUMENTS_KEY) == no_list
-          and "`README.md`" in said_of_them and "`docs/**/*.md`" in said_of_them
-          and "src" not in said_of_them, f"said {said_of_them!r}")
+          and "`README.md`" in suggested and "`docs/**/*.md`" in suggested
+          and "src" not in suggested, f"said {suggested!r}")
     check("and the list is no decision the write waits on",
           not any(each["key"].startswith(config.PRODUCT_DOCUMENTS_KEY) for each in described["to_ask"]),
           f"asked {described['to_ask']!r}")
