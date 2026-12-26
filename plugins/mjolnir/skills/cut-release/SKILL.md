@@ -1,6 +1,6 @@
 ---
 name: cut-release
-description: Turns landed work into a released version. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, or publish a version of this project.
+description: Turns landed work into a released version. Use when asked to cut a release, bump the version, tag a version, write the changelog entry, publish a version of this project, or announce one that is already tagged.
 argument-hint: "[<the version to cut>]"
 ---
 
@@ -59,6 +59,12 @@ several roots has a release per root, and the reply names which one was edited.
 ## 2. Which version
 
 **Named on the invocation** — the argument is the version, as the project writes it.
+
+**A version already cut and tagged**, where the project states `release.announce` ⇒ this run is the
+announcement alone. Steps 3 to 8 and the development version are done and are not entered again: go
+straight to [step 9's announcement](#the-release-announced-to-a-visitor), and the reply says that
+nothing was cut. A tag pushed later, a changelog entry CI had not written yet and a second run for
+one version all arrive this way.
 
 **Nothing named** — ⛔ **ask, showing what every file carries now.** The reading is the carrier's:
 
@@ -209,7 +215,8 @@ Exits 0 and 3 let this step and step 8 go on. ⛔ Exit 1 publishes and tags noth
 names every refusal: step 3's `run` is taken again in a clean tree at that commit, then this read.
 Exit 2 is the same stop, naming what could not be read.
 
-⛔ **One question, for this release, and `publishes_packages` decides whether it is put.**
+⛔ **One question about packages, for this release, and `publishes_packages` decides whether it is
+put.**
 The test is
 [`§ The loop`](../../config/schema/03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s —
 whether the act is the person's — and
@@ -219,7 +226,7 @@ where this role reads the answer. An approval obtained for another version is no
 | the facet says | what this step does |
 |---|---|
 | `publishes_packages: true` | **asks**, and silence is not a yes: nothing is published, the files stay bumped, and the reply says the question went unanswered |
-| `publishes_packages: false` | **does not ask** — nothing leaves this repository, and a question there is the interruption § The loop retired |
+| `publishes_packages: false` | **does not ask** — no package leaves this repository, and a question there is the interruption § The loop retired. What step 9's announcement makes public is asked about there |
 
 **Show, in the question:** the version, every file that was written, what the batch says the release
 carries, and that a published version cannot be reused. It is put alone, with the header
@@ -271,6 +278,13 @@ Where the project makes no tag, the step follows the commit carrying step 5's wr
 says no tag was made: that commit is then the only mark of the released version in history, and a
 step run before it leaves the release in no commit at all.
 
+### The release announced to a visitor
+
+⛔ Read [`references/announce.md`](references/announce.md) when the project states
+`release.announce`, once the tag is on the remote: the "What's new" section, the images, the
+question before anything is public, and the release page are there. A project that states none
+announces nothing, and the reply mentions none.
+
 ## 10. The reply
 
 The reply opens with the position statement, by
@@ -299,6 +313,9 @@ content enumerates.
   reason it was or was not;
 - **the development version the files moved to after the tag**, the version it replaced and where
   it came from, or that the project states no development step;
+- **the announcement**, where the project states one: whether the person approved it, the section
+  and images that landed, and the release page's address, or that none was published and why. A
+  stop names the command and what it printed;
 - **what the release did not do** — no tag made, nothing published, no grouping closed, work
   still open under this version;
 - anything that could not be established, **named rather than omitted**

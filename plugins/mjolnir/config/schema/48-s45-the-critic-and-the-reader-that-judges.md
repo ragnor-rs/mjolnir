@@ -72,6 +72,18 @@ holds it to that bound too; one stating none holds it to its form. § 44's test 
 this rule: what it produces is files already, and its reply is a three-key document bounded by its
 format. `handback.py` is the carrier; a payload it cannot read passes the report through whole.
 
+### A sample of cases, judged for the review
+
+The review of [§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#how-a-sample-is-drawn-and-judged)
+hands a critic a list of cases in place of work to read: each one an id, the guard that refused or
+handed back, a transcript's path and a line in it. The critic reads what came before and after, and
+answers for each id whether the guard was `right` or `wrong`, or `unread` where the transcript does
+not settle it, and for a wrong one what caused it: `mjolnir`, `configuration` or `project`.
+
+It carries no probe, because it finds no defect to reproduce: it says how a past call went. So it is
+none of the four uses, its report names none, and no verdict on a change counts it. ⛔ The report
+holds ids, verdicts and causes and quotes nothing, and the review refuses one that holds more.
+
 ### A critic critiques and never fixes
 
 A finding says what is wrong, where, and how to show it. ⛔ **It carries no fix**: the format has

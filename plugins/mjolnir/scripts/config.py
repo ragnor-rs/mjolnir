@@ -4204,6 +4204,10 @@ class Config:
                 dict(as_block(self.get("release.development")))
                 if self.get("release.development") is not None else None
             ),
+            "announce": (
+                dict(as_block(self.get(RELEASE_ANNOUNCE)))
+                if self.get(RELEASE_ANNOUNCE) is not None else None
+            ),
         }
 
     def verify(self) -> Block | None:
@@ -9594,7 +9598,8 @@ def _validate_release(data: Block, facts: Facts) -> None:
         # reads none is a release somebody configured and nothing performs.
         stated = [
             key
-            for key in ("files", "publishes_packages", "changelog_ci_owned", "development")
+            for key in ("files", "publishes_packages", "changelog_ci_owned", "development",
+                        "announce")
             if _states(_get(data, "release"), key)
         ]
         if stated:
@@ -9758,6 +9763,68 @@ def _validate_release(data: Block, facts: Facts) -> None:
                 "changelog without anything saying so.",
             )
     _validate_release_development(data, facts)
+    _validate_release_announce(data, facts)
+
+
+RELEASE_ANNOUNCE = "release.announce"
+ANNOUNCED_VERSION = "{version}"
+
+
+def _validate_release_announce(data: Block, facts: Facts) -> None:
+    block = _get(data, RELEASE_ANNOUNCE)
+    if block is None:
+        return
+    if not isinstance(block, dict):
+        raise ConfigError(RELEASE_ANNOUNCE, "must be a mapping (§ 34), or be left out where a "
+                                            "release is announced to nobody.")
+    prefix = f"{RELEASE_ANNOUNCE}."
+    declared = {path[len(prefix):] for path in facts["declared"] if path.startswith(prefix)}
+    images = block.get("images")
+    if "images" in block and not isinstance(images, dict):
+        raise ConfigError(f"{prefix}images", "must be a mapping stating `command` and `dir` (§ 34).")
+    inner = as_block(images)
+    for key in [*block, *(f"images.{one}" for one in inner)]:
+        if key not in declared:
+            raise ConfigError(f"{prefix}{key}", "is a key § 34 does not declare on this block. The "
+                              f"keys it declares are: {', '.join(sorted(declared))}.")
+    tag = block.get("tag")
+    if not isinstance(tag, str) or tag.count(ANNOUNCED_VERSION) != 1 or tag.split() != [tag]:
+        raise ConfigError(f"{prefix}tag", f"is {tag!r}; it must be the tag's text with "
+                          f"`{ANNOUNCED_VERSION}` in it once and no blank (§ 34).")
+    if "page" in block and not isinstance(block["page"], bool):
+        raise ConfigError(f"{prefix}page", f"is {block['page']!r}; it must be `true` or `false` "
+                          "written as a boolean (§ 34).")
+    shown = "readme" in block or block.get("page") is True
+    if "images" in block and not shown:
+        raise ConfigError(f"{prefix}images", "needs `readme` or `page` beside it: the images would "
+                                             "be shown nowhere (§ 34).")
+    if not shown:
+        raise ConfigError(RELEASE_ANNOUNCE, "states no part, so nothing would be announced (§ 34). "
+                                            "State `readme` or `page`, or leave the block out.")
+    if "images" in block:
+        command = inner.get("command")
+        if not isinstance(command, str) or not command.strip():
+            raise ConfigError(f"{prefix}images.command", "required, and a non-empty command (§ 34).")
+    changelogs = [entry for entry in as_blocks(_get(data, "release.files"))
+                  if entry.get("kind") == "changelog"]
+    if "changelog" in block and changelogs:
+        raise ConfigError(f"{prefix}changelog", "is stated beside a changelog in `release.files`, "
+                                                "which is the one read (§ 34).")
+    if "changelog" not in block and not changelogs:
+        raise ConfigError(f"{prefix}changelog", "required where `release.files` names no changelog: "
+                                                "the texts are taken from its entry (§ 34).")
+    for key, value in (("readme", block.get("readme")), ("changelog", block.get("changelog")),
+                       ("images.dir", inner.get("dir"))):
+        owed = key in block or (key == "images.dir" and "images" in block)
+        if owed and not _path_inside(value):
+            raise ConfigError(f"{prefix}{key}", f"is {value!r}; it must be a path inside the code "
+                              "root, relative to it (§ 34).")
+
+
+def _path_inside(value: Value) -> bool:
+    if not isinstance(value, str) or not value.strip() or os.path.isabs(value):
+        return False
+    return os.path.normpath(value) == value.rstrip("/") and value.split("/")[0] not in ("..", ".")
 
 
 def _validate_release_development(data: Block, facts: Facts) -> None:
@@ -18198,6 +18265,32 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
                 "and reads no call (§ 19).",
             )
 
+    review = _get(data, "context.review")
+    if isinstance(review, dict):
+        for key in ("every_days", "every_landings"):
+            often = review.get(key)
+            if key in review and (isinstance(often, bool) or not isinstance(often, int)
+                                  or often <= 0):
+                raise ConfigError(
+                    f"context.review.{key}",
+                    f"is {often!r}; § 61 states it as a positive whole number, and absent where "
+                    "the default holds.",
+                )
+            if key in review and "absent_reason" in review:
+                raise ConfigError(
+                    "context.review.absent_reason",
+                    f"is stated beside `context.review.{key}`; § 61 states it in their place, as "
+                    "why this project runs no review. Delete whichever is not meant.",
+                )
+        declined_review = review.get("absent_reason")
+        if "absent_reason" in review and (not isinstance(declined_review, str)
+                                          or not declined_review.strip()):
+            raise ConfigError(
+                "context.review.absent_reason",
+                f"is {declined_review!r}; § 61 states it as the sentence saying why this project "
+                "runs no review.",
+            )
+
     # § 19's other key. The bar is compared against a figure the harness states in
     # its own units, so what is refused here is a value that cannot be compared to
     # one. ⚠️ The boolean arm runs first, for the reason § 16's floor states: a
@@ -26136,6 +26229,12 @@ def self_test() -> int:
          {"development": {"suffix": "-dev", "next": "minor"}}),
         ("and one whose next version is always handed in loads",
          {"development": {"suffix": "-SNAPSHOT", "next": "given"}}),
+        ("a release announced with every part loads", {"announce": _an_announcement()}),
+        ("one with the page alone loads",
+         {"announce": _an_announcement(readme=_ABSENT, images=_ABSENT)}),
+        ("one beside a changelog in its files loads, stating none of its own",
+         {"announce": _an_announcement(changelog=_ABSENT),
+          "files": [_a_release_file(kind="changelog", pattern=_ABSENT, replace=_ABSENT)]}),
         # ⚠️ The ordered list with every shape in it at once, which is the
         # configuration § 34's own fence shows and the one an adopter copies.
         ("the three-file list the surface shows loads",
@@ -26226,6 +26325,18 @@ def self_test() -> int:
             == (_get(releasing_example, "release.development") is None),
             f"read {released_facet!r}",
         )
+        check(
+            "and the announcement reads back as stated, or as none where unstated",
+            released_facet is not None
+            and released_facet.get("announce") == _get(releasing_example, RELEASE_ANNOUNCE),
+            f"read {released_facet!r}",
+        )
+        with open_surface(SURFACE) as handle:
+            announced_facts = surface_facts(handle.read())
+        unannounced = _resolve(_without(releasing_example, RELEASE_ANNOUNCE), EXAMPLES,
+                               announced_facts, False).release()
+        check("⛔ and a release stating none reads it as none", unannounced is not None
+              and unannounced.get("announce") is None, f"read {unannounced!r}")
         # ⛔ The capture this module performs, held to the surface's own example
         # pattern rather than to the constant alone: `VERSION_CAPTURE` is the one
         # name here with nothing on the surface to be read off, so what ties the
@@ -28677,6 +28788,39 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         # exists to remove.
         ("a development suffix written blank", "release.development.suffix",
          at("release", _a_release_of(development={"suffix": "  ", "next": "minor"}))),
+        ("an announcement beside a carrier that reads none", "release.announce",
+         at("release", {"carrier": "none", "absent_reason": "nothing is versioned",
+                        "announce": _an_announcement()})),
+        *((f"an announcement {said}", f"release.announce{key}",
+           at("release", _a_release_of(announce=stated))) for said, key, stated in (
+            ("that is not a block", "", "yes"),
+            ("with no part", "", _an_announcement(readme=_ABSENT, images=_ABSENT, page=_ABSENT)),
+            ("whose one part is turned off", "",
+             _an_announcement(readme=_ABSENT, images=_ABSENT, page=False)),
+            ("with a key § 34 does not declare", ".video", _an_announcement(video="a-file")),
+            ("with an image key § 34 does not declare", ".images.format",
+             _an_announcement(images={"command": "a", "dir": "b", "format": "png"})),
+            ("with no tag", ".tag", _an_announcement(tag=_ABSENT)),
+            ("whose tag carries no version", ".tag", _an_announcement(tag="latest")),
+            ("whose tag carries it twice", ".tag", _an_announcement(tag="{version}-{version}")),
+            ("whose tag carries a blank", ".tag", _an_announcement(tag="v {version}")),
+            ("whose page is a word", ".page", _an_announcement(page="yes")),
+            ("whose images are not a block", ".images", _an_announcement(images="a-command")),
+            ("whose images are shown nowhere", ".images",
+             _an_announcement(readme=_ABSENT, page=_ABSENT)),
+            ("whose images have no command", ".images.command",
+             _an_announcement(images={"dir": "b"})),
+            ("whose images have no directory", ".images.dir",
+             _an_announcement(images={"command": "a"})),
+            ("whose images leave the tree", ".images.dir",
+             _an_announcement(images={"command": "a", "dir": "../b"})),
+            ("whose readme is an absolute path", ".readme", _an_announcement(readme="/a-readme")),
+            ("with no changelog to read", ".changelog", _an_announcement(changelog=_ABSENT)),
+        )),
+        ("an announcement naming a changelog beside the one in its files",
+         "release.announce.changelog",
+         at("release", _a_release_of(announce=_an_announcement(), files=[_a_release_file(
+             kind="changelog", pattern=_ABSENT, replace=_ABSENT)]))),
         ("a next-version rule outside its alternation", "release.development.next",
          at("release", _a_release_of(development={"suffix": "-dev", "next": "auto"}))),
         # § 37, and the arms no marker reaches. ⛔ Every one of them fails in the
@@ -30885,6 +31029,16 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("spend_guard.resume_bar_usd", "expensive")),
         ("a resume bar below nothing", "spend_guard.resume_bar_usd",
          at("spend_guard.resume_bar_usd", -1)),
+        ("a review interval written as a flag", "context.review.every_days",
+         at("context.review", {"every_days": True})),
+        ("a review interval of no days", "context.review.every_days",
+         at("context.review", {"every_days": 0})),
+        ("a review interval in landings that is no count", "context.review.every_landings",
+         at("context.review", {"every_landings": "10"})),
+        ("a review declined beside its interval", "context.review.absent_reason",
+         at("context.review", {"every_landings": 5, "absent_reason": "a planted reason"})),
+        ("a review declined with a blank reason", "context.review.absent_reason",
+         at("context.review", {"absent_reason": " "})),
         ("a window threshold written as a flag, which reads as one token",
          "context.window.save_at", at("context.window.save_at", True)),
         ("a window threshold that is no count", "context.window.save_at",
@@ -34136,6 +34290,15 @@ def _a_release_of(**overrides: Value | _Absent) -> Block:
     }
     facet.update(overrides)
     return _stated(facet)
+
+
+def _an_announcement(**overrides: Value | _Absent) -> Block:
+    whole: dict[str, Value | _Absent] = {
+        "tag": "v{version}", "readme": "a-readme", "page": True, "changelog": "a-changelog",
+        "images": {"command": "a-command", "dir": "some/images"},
+    }
+    whole.update(overrides)
+    return _stated(whole)
 
 
 def _a_verify_of(**overrides: Value | _Absent) -> Block:

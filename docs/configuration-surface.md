@@ -3473,9 +3473,10 @@ makes configuration.
 
 One copy is thin evidence for a facet, as ruling (31) states for the grouping axis. It is admissible
 because the copy carries the facet's whole shape: every key the file list and the three switches
-declare is a key that copy writes, and none was invented to round the list out. `development` is the
-one key that copy does not write, and its source is a different measurement
-([below](#the-development-version-measured-on-this-repository-rather-than-on-the-copy)).
+declare is a key that copy writes, and none was invented to round the list out. `development` and
+`announce` are the two keys that copy does not write, and their source is a different measurement
+([the first](#the-development-version-measured-on-this-repository-rather-than-on-the-copy),
+[the second](#the-announcement-measured-on-this-repository-as-well)).
 
 ### The three switches, and the one of them that is not a key
 
@@ -3542,10 +3543,24 @@ adopting project resolves the plugin from the marketplace's working tree rather 
 code developed after the release reported itself as the release, and nothing told the two apart.
 
 `development` is optional and absent by default, so every configuration written before it behaves
-as before. It is the one key in the facet whose evidence is this repository's rather than an
-adopter's. The suffix goes inside the capture because only a capture is what a cut reads the current
-version out of:
+as before. Its evidence is this repository's rather than an adopter's. The suffix goes inside the
+capture because only a capture is what a cut reads the current version out of:
 [`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
+
+### The announcement, measured on this repository as well
+
+The surveyed copy names a user-facing audience for its release and writes nothing for one beyond the
+changelog. `announce` comes from a gap measured here: `v0.2.0` was tagged with a changelog section
+of its own, and neither the readme nor the host showed a visitor that anything had been released.
+
+Each key is one a step has to be told. The readme, the images' directory and the changelog are paths
+of the project's; the command that draws the images is its own, since what a screen of its product
+is, no carrier knows; the tag's format is the project's too, and it is the only place this surface
+reads one. Whether the host has pages is not a key:
+[`schema.md § 2 → A release page on the host`](../plugins/mjolnir/config/schema/05-s2-code-host.md#a-release-page-on-the-host)
+reads it off `host.kind`. The three parts are
+optional apart, so a project whose front page is elsewhere states the page alone:
+[`schema.md § 34 → A release announced to a visitor`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor).
 
 ## The live data step: two copies, and the four stops they already carry
 

@@ -234,6 +234,11 @@ item stays open, so the ordering offers it to that role again. ⚠️ Where the 
 the item waits short of its last one and no ordering offers it, so it is read when a person names
 it to the starting role, and the merge ask says so.
 
+An issue filed from a review of the records is no token item: the review keeps its before figure
+and reads the after one itself
+([§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)), so the issue closes when
+it lands.
+
 ### A stop that leaves work no save covers
 
 `artifacts.max_age_minutes` is the age, in whole minutes, past which a save artifact no longer
@@ -384,10 +389,14 @@ configuration. `run_log.run`, which each shipped script ends in, writes one reco
 began, its length, its kind and name, the session, the item, how it ended and the rule that refused
 it. `run_log.py note` writes the same for the agents, the skills, the questions put to the person
 and the turns, on the harness's events for them. A hook that passes raises a count and leaves no
-record of its own. `run_log.py show` alone reads it, for a person or a session that asks how an
-item went: no guard, merge or later leg is held to it. ⛔ Its names, results and reasons come out of
-the shipped files and fixed lists, so it holds no prompt, command, output, path or message, and it
-is sent nowhere. It is kept six months. A call waits at most 0.1 s for it, and one that cannot be
+record of its own. Each record also names the version of Mjolnir that wrote it, with the commit
+where the plugin runs from Mjolnir's own repository, and the operation a port call was asked for,
+wherever `--invoke` stands in it. `run_log.py show` reads it for a person or a session that asks how
+an item went, and the review of
+[§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#61-the-review-of-what-mjolnir-recorded) reads it
+across items: no guard, merge or later leg is held to it. ⛔ Its names, results and reasons come out
+of the shipped files and fixed lists, so it holds no prompt, command, output, path or message, and
+it is sent nowhere. It is kept six months. A call waits at most 0.1 s for it, and one that cannot be
 written changes no answer and no exit status.
 
 ⛔ **An artifact is written where a role, a script, a hook or a check reads it, where a merge, a

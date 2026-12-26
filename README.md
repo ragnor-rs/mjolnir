@@ -22,6 +22,9 @@ Then run `/mjolnir:setup`: it reads your remote and tracker, asks what it cannot
 install takes the default branch; tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
 `mjolnir-orchestration@mjolnir` plugin runs an item's steps as one pipeline ([§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)).
 
+<!-- mjolnir:whats-new -->
+<!-- /mjolnir:whats-new -->
+
 ## A first session
 
 ```
