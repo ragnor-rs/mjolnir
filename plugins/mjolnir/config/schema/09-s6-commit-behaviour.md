@@ -210,6 +210,8 @@ reference form ([§ 2](05-s2-code-host.md#what-a-pull-request-title-opens-with))
   project or a draft state is set by no step, so none is set on the change.
 - **The body is a summary and the change's own plan, and that plan is driven rather than
   published.**
+- **It is opened only on test results that passed**, and its `Evidence` section shows them, by
+  [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 - **What the title opens with is
   [§ 2 → What a pull request title opens with](05-s2-code-host.md#what-a-pull-request-title-opens-with)** — one
   statement read by this role and by the gate that refuses a title. It is a third fact and not

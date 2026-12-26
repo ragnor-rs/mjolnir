@@ -38,6 +38,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
   - How a pull request lands
+  - A release page on the host
   - Which way history moves between an item branch and its base
   - What a pull request title opens with
   - The facet against the host's own definitions
@@ -95,6 +96,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A commit in the shared checkout with no claim, held at the call
   - An item created by hand, outside the filing role, held at the call
   - A change opened outside the finishing role's command, held at the call
+  - What a change's tests have shown before it is opened
   - A merge made outside the finishing role's command, held at the call
   - A push whose checks have not passed here, held at the call
   - A done check a person answers holds the merge before the ask does
@@ -277,6 +279,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The development version a cut is followed by
   - A version kept on a branch of its own, and its fixes brought back
   - The changelog CI owns, which inverts the role
+  - A release announced to a visitor
   - What a release publishes, and what this section does not carry
 - 35. The live data step a deploy performs, and the rails it is performed under
   [38-s35-the-live-data-step-a-deploy-performs-and.md](schema/38-s35-the-live-data-step-a-deploy-performs-and.md)
@@ -373,6 +376,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic's report is kept as it is handed back
+  - A sample of cases, judged for the review
   - A critic critiques and never fixes
   - A finding counts only where it was reproduced
   - How many critics run
@@ -516,6 +520,14 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A change that loosens a target says so in the merge ask
   - What setup and the adoption check say about it
   - The performance carrier, and what it holds
+- 61. The review of what Mjolnir recorded
+  [68-s61-the-review-of-what-mjolnir-recorded.md](schema/68-s61-the-review-of-what-mjolnir-recorded.md)
+  - When a review is due, and when it is skipped
+  - What becomes a finding
+  - How a sample is drawn and judged
+  - What each cause leads to
+  - Whether a fix worked
+  - The review's carrier, and what it holds
 - 62. The documents that describe what a project does, kept true by the change that alters them
   [69-s62-the-documents-that-describe-what-a-project-does.md](schema/69-s62-the-documents-that-describe-what-a-project-does.md)
   - The step, and what it answers

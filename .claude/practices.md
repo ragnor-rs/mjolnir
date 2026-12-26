@@ -134,6 +134,33 @@ machine's speed; it failed by chance on five branches
 
 Given on: issue 919
 
+## A finding a person dismissed stays dismissed: a later run does not raise the same one again
+
+Applies to: a recurring check whose findings a person can decline
+
+issue 952: a declined review finding is kept with its figure and is not asked again while that
+figure holds. Its return at a quarter worse is the issue's own rule, which no source read states
+
+Looked up at:
+https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/resolving-code-scanning-alerts
+
+## Lengths are compared by a percentile, the median for the typical case, rather than by the mean
+
+Applies to: comparing how long commands or requests take
+
+issue 952: a script's length is the median of its records. A passing hook's is a mean, because the
+log keeps only its count, total and longest
+
+Looked up at: https://sre.google/sre-book/service-level-objectives/
+
+## A sample nobody picks comes from a closed, ordered pool by a hash rule stated in advance
+
+Applies to: drawing a few cases from a log for somebody to judge
+
+issue 952: the review closes its period, orders a guard's cases by a hash and takes the first ten
+
+Looked up at: https://www.rfc-editor.org/rfc/rfc3797.html
+
 ## Test impact analysis runs every test for a change it cannot understand
 
 Applies to: affected-test selection; test impact analysis
@@ -218,6 +245,59 @@ Applies to: building a virtual environment
 tools/local_python.py
 
 Looked up at: https://docs.python.org/3/library/venv.html
+
+## A release page is created with the option that refuses a missing tag
+
+Applies to: publishing a release page on a code host
+
+announce.py page passes the client's --verify-tag on every create, so a page never creates the tag
+it is for
+
+Looked up at: https://cli.github.com/manual/
+
+## A file that has to keep showing the same content is addressed by a commit, never by a branch
+
+Applies to: links and images on a published page
+
+each image on a release page is addressed at the merged commit, so a later release that removes it
+leaves the page whole
+
+Looked up at:
+https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files
+
+## An SVG kept in a repository is a still image, with no script and no animation
+
+Applies to: images shown on a code host
+
+announce.py takes an SVG as an image of a release, and a moving picture has to be of another kind
+
+Looked up at:
+https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files
+
+## An image that carries information has a short text alternative
+
+Applies to: images in a readme or on a release page
+
+announce.py compose refuses an image with no text alternative
+
+Looked up at: https://www.w3.org/WAI/tutorials/images/
+
+## A release's text names the noteworthy differences and every breaking one, never the commit log
+
+Applies to: a changelog entry or a What's new section
+
+the section names the two or three changes a user would notice most, and every breaking one
+
+Looked up at: https://keepachangelog.com/en/1.1.0/
+
+## A generated section stands between two HTML comments, and a second run replaces only it
+
+Applies to: text a command writes into a document people edit
+
+announce.py apply replaces what is between the two mjolnir:whats-new lines and stops where there is
+no one pair
+
+Looked up at: https://registry.npmjs.org/doctoc
 
 ## A cached tool environment is built under a lock kept outside it and marked as installed last
 

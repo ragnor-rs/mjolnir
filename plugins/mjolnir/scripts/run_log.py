@@ -41,13 +41,17 @@ HELD_CHARS = 200_000
 UNNAMED = "unnamed"
 PLUGIN = "mjolnir:"
 FIELDS = ("n", "at", "ms", "kind", "name", "session", "item", "result", "status", "reason",
-          "agent", "call", "event")
+          "agent", "call", "event", "version")
 STOPS = ("Stop", "SubagentStop")
-FOLLOWED = ("--invoke",)
+INVOKED = "--invoke"
+PORT_PARTS = ("06-s3-tracker-port.md", "32-s29-the-hosts-run-operations.md",
+              "29-s26-the-day-logs-destination-port.md")
+COMMIT = re.compile(r"^[0-9a-f]{40,64}$")
 
 MONTH = re.compile(r"^\d{4}-\d{2}$")
 IDENTIFIER = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 ITEM = re.compile(r"^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$")
+RELEASE = re.compile(r"^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?$")
 WORD = re.compile(r"^(?:--)?[a-z][a-z0-9_-]*$")
 SECTION = re.compile(r"§ (\d+)")
 REFUSED = re.compile(r"\brefused\b(?!\": false)", re.IGNORECASE)
@@ -126,17 +130,77 @@ def _skill_name(stated: str) -> str:
 def _script_name(path: str, argv: Sequence[str]) -> str:
     name = os.path.basename(path)
     first = argv[0].split("=", 1)[0] if argv else ""
-    words = [first, argv[1]] if first in FOLLOWED and len(argv) > 1 else [first]
+    at = argv.index(INVOKED) if INVOKED in argv else len(argv)
+    words = [INVOKED, argv[at + 1]] if at + 1 < len(argv) else [first]
     if not first or not WORD.match(first):
         return name
     source = "".join(one.read_text(encoding="utf-8", errors="replace") for one in
-                     ([Path(path), SURFACE.parent / "schema" / "06-s3-tracker-port.md"]
-                      if len(words) > 1 else [Path(path)]) if one.is_file())
+                     [Path(path), *(SURFACE.parent / "schema" / part for part in
+                                    (PORT_PARTS if len(words) > 1 else ()))] if one.is_file())
     for word in words:
         if not WORD.match(word) or not re.search(rf"[\"'`]{re.escape(word)}[\"'`]", source):
             break
         name += f" {word}"
     return name
+
+
+def git_directories(top: Path) -> tuple[Path, Path] | None:
+    gitdir = top / ".git"
+    if gitdir.is_file():
+        stated = gitdir.read_text(encoding="utf-8").splitlines()[0]
+        if not stated.startswith("gitdir:"):
+            return None
+        gitdir = (top / stated[len("gitdir:"):].strip()).resolve()
+    if not gitdir.is_dir():
+        return None
+    common = gitdir / "commondir"
+    return gitdir, ((gitdir / common.read_text(encoding="utf-8").strip()).resolve()
+                    if common.is_file() else gitdir)
+
+
+def own_repository(top: Path) -> bool:
+    try:
+        loaded: object = json.loads(
+            (top / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any(_block(one).get("name") == "mjolnir"
+               and _block(one).get("source") == "./plugins/mjolnir"
+               for one in _list(_block(loaded).get("plugins")))
+
+
+def _commit(top: Path) -> str:
+    places = git_directories(top)
+    if places is None:
+        return ""
+    gitdir, common = places
+    said = (gitdir / "HEAD").read_text(encoding="utf-8").strip()
+    if said.startswith("ref: "):
+        ref = said[len("ref: "):]
+        loose = next((one / ref for one in (gitdir, common) if (one / ref).is_file()), None)
+        if loose is not None:
+            said = loose.read_text(encoding="utf-8").strip()
+        else:
+            packed = (common / "packed-refs").read_text(encoding="utf-8").splitlines()
+            said = next((line.split(" ", 1)[0] for line in packed if line.endswith(f" {ref}")), "")
+    return said if COMMIT.match(said) else ""
+
+
+def version() -> str:
+    try:
+        loaded: object = json.loads(
+            (PLUGIN_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        stated = _text(_block(loaded).get("version"))
+    except (OSError, ValueError):
+        return ""
+    if not RELEASE.match(stated):
+        return ""
+    top = PLUGIN_ROOT.parent.parent
+    try:
+        commit = _commit(top) if own_repository(top) else ""
+    except (OSError, ValueError, IndexError):
+        commit = ""
+    return f"{stated}+{commit[:8]}" if commit else stated
 
 
 def _headings() -> tuple[list[str], set[str]]:
@@ -182,16 +246,11 @@ def _places(cwd: str, session: str) -> tuple[Path, Path] | None:
     top = next((one for one in (here, *here.parents) if (one / ".git").exists()), None)
     if top is None:
         return None
-    gitdir = top / ".git"
-    if gitdir.is_file():
-        stated = gitdir.read_text(encoding="utf-8").splitlines()[0]
-        if not stated.startswith("gitdir:"):
-            return None
-        gitdir = (top / stated[len("gitdir:"):].strip()).resolve()
-    if (gitdir / "commondir").is_file():
-        gitdir = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    places = git_directories(top)
+    if places is None:
+        return None
     leaf = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-    kept = gitdir / "mjolnir"
+    kept = places[1] / "mjolnir"
     return kept / "records" / KIND, kept / "sessions" / f"{leaf}.json"
 
 
@@ -350,7 +409,7 @@ def _entry(kind: str, name: str, payload: Mapping[str, object], at: datetime) ->
     return {"at": _stamp(at), "ms": None, "kind": kind, "name": name, "session": "", "item": "",
             "result": "started", "status": None, "reason": "",
             "agent": _known(payload.get("agent_id")), "call": _known(payload.get("tool_use_id")),
-            "event": ""}
+            "event": "", "version": version()}
 
 
 def _begin(path: str, argv: Sequence[str], spent: float) -> _Open | None:

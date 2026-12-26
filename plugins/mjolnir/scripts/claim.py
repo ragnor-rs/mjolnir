@@ -194,6 +194,16 @@ class ClaimError(RuntimeError):
 # --------------------------------------------------------------------------------------------
 
 
+UNDER_WAY = ("schema.md § 10 → The claim on a work item → What the tracker says before a claim is "
+             "taken")
+TAKEN = "schema.md § 10 → The claim on a work item"
+HELD = "schema.md § 10 → The session holding a claim"
+CUT = "schema.md § 10 → Where a tree is created, and how the session comes to be in it"
+NAMED = "schema.md § 10 → The branch name a claim is taken on"
+EARLIER = "schema.md § 10 → An earlier version with no branch, and the start it stops"
+OVER_CEILING = "schema.md § 10 → A rules file over its ceiling, and the start it stops"
+
+
 def slug_for(
     title: str, limit: int | None = SLUG_MAX, minor: frozenset[str] = MINOR_WORDS
 ) -> str:
@@ -2409,25 +2419,25 @@ def take(
         if not (prefix and item and title is not None):
             raise ClaimError(
                 "a claim needs either `--branch`, or `--branch-prefix`, `--item` and `--title` "
-                "for the name to be derived from."
+                f"for the name to be derived from ({NAMED})."
             )
         branch = branch_for(prefix, item, title)
     if tree is not None and tree_dir is not None:
         raise ClaimError(
             "state one: `--tree-dir` is the configured directory and the leaf is derived, "
-            "`--tree` is the whole path stated."
+            f"`--tree` is the whole path stated ({CUT})."
         )
     if tree is None and tree_dir is not None:
         if not (item and title is not None):
             raise ClaimError(
                 "deriving the tree needs `--item` and `--title`; a branch carrying no item "
-                "states `--tree` instead."
+                f"states `--tree` instead ({CUT})."
             )
         tree = str(tree_for(tree_dir, item, title))
     if tree is None:
         raise ClaimError(
-            "a claim needs the tree it is cut into: `--tree-dir` for § 10's derived path, or "
-            "`--tree` where the path is stated."
+            "a claim needs the tree it is cut into: `--tree-dir` for the derived path, or "
+            f"`--tree` where the path is stated ({CUT})."
         )
     tree = tree_at(root, tree)
     # Where the caller named no item, one is recovered from the branch where that can be done
@@ -2462,7 +2472,7 @@ def take(
                 f"unbranched{unread}, so both would land on `{cut_from}` and a cut of the earlier "
                 "would carry this one's work. Ask the person: branch the earlier value now (the "
                 "release role's branch step), or go on with both on the default "
-                "(`--earlier-on-default`) (§ 10)."
+                f"(`--earlier-on-default`) ({EARLIER})."
             )
     url = remote_url(root, remote)
     published = False
@@ -2476,7 +2486,7 @@ def take(
             raise ClaimError(
                 f"refused: item {item} is already claimed under "
                 f"{', '.join('`' + b + '`' for b, _ in contending)}, which is not the name this "
-                f"start would have used (`{branch}`).\n{held.report()}"
+                f"start would have used (`{branch}`) ({TAKEN}).\n{held.report()}"
             )
         same_name_live = any(
             name == branch and reading.taken and not (reading.liveness and reading.liveness.landed)
@@ -2492,7 +2502,7 @@ def take(
     # behind. Only a start reads it: no later leg of an item in hand is stopped by the size.
     if rules_split and not item:
         raise ClaimError("refused: `--rules-split` marks the claim on an item, and this claim "
-                         "names none (§ 38).")
+                         f"names none ({OVER_CEILING}).")
     split_lines = [] if same_name_live else rules_files_reading(
         root, remote, cut_from=cut_from, revision=integration, stated=bool(stated_base),
         splitting=rules_split, skills_root=skills_root,
@@ -2519,7 +2529,8 @@ def take(
             raise ClaimError(
                 f"refused: item {item} was claimed under "
                 f"{', '.join('`' + b + '`' for b, _ in contending)} while this start read the "
-                f"tracker, which is not the name this start would have used (`{branch}`).\n"
+                f"tracker, which is not the name this start would have used (`{branch}`) "
+                f"({TAKEN}).\n"
                 f"{looked.report()}"
             )
 
@@ -2536,7 +2547,7 @@ def take(
             if _own_standing_claim(root, remote, branch, session):
                 raise ClaimError(
                     f"refused: the claim on `{branch}` is this session's own, and its ref still "
-                    "stands. Release it, then take the item again.\n"
+                    f"stands. Release it, then take the item again ({HELD}).\n"
                     f"{holding.report()}"
                 )
             # ⛔ Said as another session's, never left for the loser to work out: this push
@@ -2546,7 +2557,7 @@ def take(
             raise ClaimError(
                 f"refused: the claim on `{branch}` is taken by another session. This session's "
                 "push created no ref, so the ref standing there is not this session's claim and "
-                f"its tree is not this session's to enter.\n{holding.report()}"
+                f"its tree is not this session's to enter ({HELD}).\n{holding.report()}"
             )
         published = True
 
@@ -2577,7 +2588,7 @@ def take(
             raise ClaimError(
                 f"refused: item {item} is claimed under "
                 f"{', '.join('`' + b + '`' for b, _ in contending)} on this machine, which is not "
-                f"the name this start would have used (`{branch}`).\n{after.report()}"
+                f"the name this start would have used (`{branch}`) ({TAKEN}).\n{after.report()}"
             )
         if contending:
             names = [b for b, _ in contending]
@@ -2590,7 +2601,7 @@ def take(
                     raise ClaimError(
                         f"refused: item {item} is claimed under `{winner or names[0]}`, and this "
                         f"session could not give `{branch}` back: {given.stderr.strip()}. Both "
-                        "refs stand, so the item reads contested, a person's call (§ 10)."
+                        f"refs stand, so the item reads contested, a person's call ({TAKEN})."
                     )
                 if _after_give_back is not None:
                     _after_give_back()
@@ -2617,13 +2628,14 @@ def take(
                     raise ClaimError(
                         f"refused: item {item} is claimed by no ref. This session gave `{branch}` "
                         f"back to {', '.join('`' + b + '`' for b in names)}, which is gone since, "
-                        "and the retakes are spent. Read the item again and take it (§ 10)."
+                        f"and the retakes are spent. Read the item again and take it ({TAKEN})."
                     )
                 still = [b for b, _ in standing]
                 held_by = winner if winner in still else still[0]
                 raise ClaimError(
                     f"refused: item {item} is claimed under `{held_by}`, which keeps the claim "
-                    f"over `{branch}` published in the same window (the first ref name, § 10). "
+                    f"over `{branch}` published in the same window, by the first ref name "
+                    f"({TAKEN}). "
                     "This session's ref has been given back."
                 )
 
@@ -2648,7 +2660,7 @@ def take(
             published=published, made_branch=made_branch,
         ) if _release_on_tree_failure else []
         raise ClaimError(
-            f"refused: the ref was claimed but no tree could be cut: {cut.stderr.strip()}"
+            f"refused: the ref was claimed but no tree could be cut: {cut.stderr.strip()} ({CUT})"
             + (f"\n{_not_whole(left)}" if left else "")
         )
     try:
@@ -6955,8 +6967,40 @@ def self_test() -> int:
             os.environ[holder.SESSION_ENV] = inherited
 
 
+def _refusal_texts() -> list[str]:
+    import ast  # noqa: PLC0415 -- the suite's
+
+    tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
+    bodies = [one for one in ast.walk(tree)
+              if isinstance(one, ast.FunctionDef) and one.name in ("take", "gate")]
+    known = {"TAKEN": TAKEN, "HELD": HELD, "CUT": CUT, "NAMED": NAMED, "EARLIER": EARLIER,
+             "OVER_CEILING": OVER_CEILING, "UNDER_WAY": UNDER_WAY}
+    found: list[str] = []
+    for one in (each for body in bodies for each in ast.walk(body)):
+        if not (isinstance(one, ast.Raise) and isinstance(one.exc, ast.Call)):
+            continue
+        said = ""
+        for part in ast.walk(one.exc):
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                said += part.value
+            elif isinstance(part, ast.Name) and part.id in known:
+                said += f" {known[part.id]} "
+        found.append(said)
+    return found
+
+
 def _self_test() -> int:
     suite = Suite()
+    import run_log  # noqa: PLC0415 -- the reader every refusal's reason goes through
+
+    raised_here = _refusal_texts()
+    unnamed = [one[:80] for one in raised_here if run_log._reason(one) == run_log.UNNAMED
+               or run_log._reason(one).startswith("§")]
+    suite.ok("every refusal of a take names the rule it is made by, for the run log",
+             len(raised_here) > 10 and any(UNDER_WAY in one for one in raised_here)
+             and unnamed == [], repr(unnamed))
+    suite.ok("and one that cites nothing is what this would redden on",
+             run_log._reason("refused: the claim is taken") == run_log.UNNAMED)
     print("Each check is shown a violation it must redden on, then the rule is held.\n")
 
     # ---- Phase one: the plants. Nothing is believed until it has been shown it can fail. ----
@@ -9438,7 +9482,7 @@ def _tracker_gate(
         if held is None:
             return
         if args.take_over is None:
-            raise ClaimError(f"refused: {held}")
+            raise ClaimError(f"refused: {held} ({UNDER_WAY})")
         print(f"take-over ({args.take_over}): {held}")
 
     return gate

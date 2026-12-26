@@ -1329,19 +1329,19 @@ def self_test() -> int:
         # ⚠️ The section derives the change's base itself, and a scratch repository has no
         # remote to derive it from, so the base is stated the way a pull-request run states it.
         os.environ["GITHUB_BASE_REF"] = "main"
-        rendered = qa.section(qa.current(resolved, root, item))
+        rendered = qa.section(*qa.proven_at(resolved, [item], root, False))
         check_that("the evidence section carries each criterion's tests and latest run",
                    "| Tests |" in rendered
                    and "tests/test_core.py::test_value: passing, executed 1" in rendered,
                    rendered)
         os.remove(path)
-        rendered = qa.section(qa.current(resolved, root, item))
+        rendered = qa.section(*qa.proven_at(resolved, [item], root, False))
         check_that("and an item tying nothing on a judged change shows each criterion the "
                    "requirement refuses",
                    "criterion c1 names no scenario and no reason" in rendered, rendered)
         body = qa.into("## Summary\n\nx\n", rendered)
         head = ledger.head(root)
-        verdict = qa.ask(qa.current(resolved, root, item), body, head, head, True)
+        verdict = qa.ask(*qa.proven_at(resolved, [item], root, False), body, head, head, True)
         check_that("and the merge ask is withdrawn while a tie does not hold",
                    any("a tie does not hold" in one
                        for one in reader.as_texts(verdict.get("withdrawn"))),
@@ -1379,7 +1379,7 @@ def self_test() -> int:
         _write(root, "app/core.py", "VALUE = 5\n")
         _git(root, "commit", "-qam", "touch the judged tree")
         os.environ["GITHUB_BASE_REF"] = "main"
-        rendered = qa.section(qa.current(bare_resolved, root, item))
+        rendered = qa.section(*qa.proven_at(bare_resolved, [item], root, False))
         check_that("a register carried beside no suite stating `named` requires nothing, and "
                    "renders the section as it did before",
                    not suites(bare_resolved) and "| Tests |" not in rendered
@@ -1401,7 +1401,7 @@ def self_test() -> int:
         _git(root, "checkout", "-q", "-b", "detached-base", "main")
         os.environ["GITHUB_BASE_REF"] = "detached-base"
         reloaded_ledger = ledger.init(ledger.path_for(reloaded, root, "9"), "9", ["x"])
-        rendered = qa.section(qa.current(reloaded, root, "9"))
+        rendered = qa.section(*qa.proven_at(reloaded, ["9"], root, False))
         check_that("a change whose base cannot be read shows that as a refusal",
                    reloaded_ledger is not None and "could not be read" in rendered, rendered)
         os.environ.pop("GITHUB_BASE_REF", None)
@@ -1445,7 +1445,7 @@ def self_test() -> int:
         check_that("a suite whose dependency is established is run, through its own command",
                    first.get("state") == PASSING and answer["passed"] is True, repr(first))
         os.remove(path)
-        rendered = qa.section(qa.current(resolved, root, item))
+        rendered = qa.section(*qa.proven_at(resolved, [item], root, False))
         check_that("an item tying nothing, with no register carried, renders the section as it "
                    "did before", "| Tests |" not in rendered and "§ 55" not in rendered, rendered)
 

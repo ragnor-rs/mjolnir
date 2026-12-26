@@ -582,8 +582,11 @@ is asked where the next section puts it, and filing is not an answer to that que
 person asks to have filed is the filing role's request and not a role's own, and nothing here stops
 it: the person asks by **typing the request as a prompt**, or by picking it on the one question the
 tracker port composes over what they typed. ⛔ Their pick from a role's own option is not that
-request, since the role wrote the words. The gate on the change reads the body and its
-threads for work handed to another item, and refuses the merge over it.
+request, since the role wrote the words. The one exception is a finding of
+[§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#what-each-cause-leads-to)'s review: it is put
+only where the session holds no item and landed none, so there is no item to do the work under. The
+gate on the change reads the body and its threads for work handed to another item, and refuses the
+merge over it.
 
 **A failure whose remedy is a change to a file the repository holds is found work**, whatever it
 looks like where it shows: a pinned dependency that cannot reach a local service reads exactly like

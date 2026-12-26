@@ -321,7 +321,7 @@ def item_file(store: str, repository: str, item: str) -> str:
 # The record kinds that cross windows and that a merge, a review or a later leg is held to. Each
 # is a carrier's own `SUBDIR`, and every one of them resolves through `record_store` (§ 11).
 HELD = ("ledger", "qa", "ties", "releases", "research", "practices", "critics", "handbacks",
-        "milestone", "checks", "performance", "tests", "scenarios",
+        "milestone", "checks", "performance", "tests", "scenarios", "announcements",
         "product-documents")
 RECORDS = os.path.join("mjolnir", "records")
 ADOPT_LOCK = ".adopt.lock"
@@ -2722,6 +2722,7 @@ def self_test() -> int:
         check_that("and each old store is listed once, however often the store resolves",
                    _adopted_from(records) == listed_once
                    and len(listed_once) == len(set(listed_once)), repr(listed_once))
+        import announce  # noqa: PLC0415
         import local_checks  # noqa: PLC0415
         import handback  # noqa: PLC0415 -- each carrier keeping a record that crosses windows
         import local_tests  # noqa: PLC0415
@@ -2735,7 +2736,7 @@ def self_test() -> int:
         import research  # noqa: PLC0415
         import ties  # noqa: PLC0415
 
-        subdirs = {SUBDIR, handback.SUBDIR, local_checks.SUBDIR, local_tests.SUBDIR,
+        subdirs = {SUBDIR, announce.SUBDIR, handback.SUBDIR, local_checks.SUBDIR, local_tests.SUBDIR,
                    merge_policy.SUBDIR, milestone.SUBDIR, performance.SUBDIR, practices.SUBDIR,
                    product_documents.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR, ties.SCENARIOS_SUBDIR}
         check_that("⛔ every carrier's record kind is one the store adopts",

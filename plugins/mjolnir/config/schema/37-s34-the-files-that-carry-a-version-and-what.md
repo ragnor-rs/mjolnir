@@ -20,6 +20,14 @@ release:
   development:                 # optional: absent, a cut writes the version cut and nothing after it
     suffix: "-SNAPSHOT"        # required in the block; a non-empty string
     next: given | major | minor | patch   # required in the block
+  announce:                    # optional: absent, a release is announced to nobody
+    tag: "v{version}"          # the tag a release carries; required in the block
+    readme: "<the front page>"   # the file with the "What's new" section; optional
+    images:                    # optional
+      command: "<the command that makes them>"   # required in this block
+      dir: "<where they are kept>"               # required in this block
+    page: true                 # whether a release page is published; optional
+    changelog: "<the changelog>"   # required where `files` names no changelog
   absent_reason: "…"           # required where the carrier is none
 ```
 
@@ -46,8 +54,9 @@ against the copy this facet was read out of
 ([the measurement](../../../../docs/configuration-surface.md#the-release-half-one-copy-that-arrives-as-data)).
 
 It states no version scheme, no build file's syntax, no tag format, no package registry and no
-publishing command. The one exception is `development.next`'s increment rules, which a project
-opts into and which apply only to three dotted numbers. Each is
+publishing command. Two exceptions are ones a project opts into: `development.next`'s increment
+rules, which apply only to three dotted numbers, and `announce.tag`, where the project writes its
+own tag format. Each is
 [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read
 against this role: the one copy this facet was extracted from arrives already written as data, so
 what varies here is a project's file list and not its process.
@@ -191,9 +200,73 @@ that absence of signal is not an answer is why this is configured rather than in
 A `changelog` entry stated beside `changelog_ci_owned: true` is refused where it is written, which
 is earlier than meeting the contradiction with a version already spent.
 
+### A release announced to a visitor
+
+`announce` adds a front page to a release: a "What's new" section in a readme, images of the
+released version, and a release page on the code host. Absent, a release writes and asks what it
+would without the key. Stated, it names the tag's format and at least one of the three parts:
+
+| part | what the step does |
+|---|---|
+| `readme` | writes the two or three changes a user would notice most, and every breaking one, in place of the section of the release before |
+| `images` | runs the project's command on the released code, and keeps what it made in a directory of its own for each version under `dir`. The images the replaced section showed are removed |
+| `page` | publishes the changelog entry for the tag, with the same images. A project whose host has no release pages can state it, and is told each time that none was published |
+
+`images` needs one of the other two to be shown in. A command that spends or reaches a live
+environment is refused, by [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without)
+and [§ 21](24-s21-a-command-that-could-open-a-session-on-a.md#21-a-command-that-could-open-a-session-on-a-live-machine).
+
+**The step runs after the tag**, so the images show the tagged code and no commit goes between the
+runs of [§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)
+and the tag they were taken for. The tag stays the project's act: one missing on the remote stops
+the step, and nothing here creates it.
+
+**The command runs in a clean copy of the tagged code**, and two variables tell it where it is:
+`MJOLNIR_OUT` is an empty directory it writes the images to, and `MJOLNIR_CODE_ROOT` is the
+checkout the release runs from. Beside them it is handed the variables `environment.inherits` names,
+less every name that reads as a credential. It prints one line, `captured: <version>`, naming the version it
+read from the copy. ⛔ It is never told the version being released, since a command told it could
+print it back. The images are of a demo project or made-up data.
+
+| what came back | what the step does |
+|---|---|
+| the command failed, ran out of time, left no image, or left a file named as one that holds none | stops, naming the command and what it printed |
+| a version other than the released one, or no such line | stops, naming both |
+| no changelog entry for the version | stops. Where CI owns the changelog the entry is read on the default branch, and none is written here |
+
+⛔ A stop publishes nothing, and an earlier release's images are never offered in place of the
+ones that are missing. The tagged release stands.
+
+**One question comes before anything is public**, put alone, with its header `Public: go?`. It
+shows both texts and names every image, and it is owed whatever `publishes_packages` states.
+[§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)'s
+check reads text and cannot read a picture, so the question asks the person to look in the images
+for private names, paths and data. ⛔ The approval is of those exact texts and images: one changed
+character or byte is asked about again, and a declined or unanswered question leaves no branch
+pushed, no readme changed and no page. The readme and the images then land as a change with its
+own merge approval, and the page is published after that merge.
+
+**The section stands between two lines the project places once**, where it wants the section to be.
+Each is an HTML comment alone on its line: the first holds `mjolnir:whats-new`, the second
+`/mjolnir:whats-new`, with one space on each side. The stop over a file without them prints both
+lines, ready to copy.
+
+The step replaces what is between them and writes the version into the first, so a second run
+leaves one section. A file with no pair, half of one or two of them is a stop, never a place to
+append. A section naming a newer version is left alone, as a fix release of an older version would
+otherwise replace it. Where either version is not three dotted numbers, which one is newer is not
+established and the section is left alone too: a person who wants it replaced takes the version out
+of the first line.
+
+**A page already there is named in the question** and changed only where the person picks that. One
+that changed on the host after the approval is not overwritten. Where the readme's section is left
+to another version, a new page is not marked as the latest release, and the question says so. An
+image on a page is addressed at the commit that landed it and never at a branch, so a later release
+that removes it from the tree leaves the earlier page as it was.
+
 ### What a release publishes, and what this section does not carry
 
-⛔ **`publishes_packages` decides whether the release is the person's act**, which is
+⛔ **`publishes_packages` decides whether publishing packages is asked about**, which is
 [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask)'s only admitted test for an
 ask. A published package version cannot be reused, so the go is asked for per release, for this
 release, with a previous one clearing nothing — the reasoning
@@ -201,7 +274,8 @@ release, with a previous one clearing nothing — the reasoning
 version for ever.
 
 The tag is not what the ask is about. A tag can be moved and a published artifact cannot, so a
-project that publishes nothing reaches no ask here — not a claim that a tag is reversible, only that
+project that publishes no package and states no
+[`announce`](#a-release-announced-to-a-visitor) reaches no ask here — not a claim that a tag is reversible, only that
 the irreversibility this surface asks about is measured on the registry rather than on the ref.
 
 Three things this section does not carry:

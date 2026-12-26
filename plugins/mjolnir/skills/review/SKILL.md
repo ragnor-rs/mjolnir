@@ -282,7 +282,7 @@ produced names the tree and the commit it came from.
 other.** A green gate with an unticked plan is not a verified change, and a ticked plan with no gate
 answer is not one either.
 
-### 8b. The running work, read per criterion, where the item keeps a ledger
+### 8b. The evidence at the head, and the running work read per criterion where a ledger is kept
 
 [`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed) states
 what a reading is, what refuses one and when the bundle holds. Whether the item keeps a ledger is
@@ -292,9 +292,27 @@ the carrier's answer:
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ledger.py" path --item <the item> --root <work-root>
 ```
 
-Where it reports none kept, nothing here runs, the reply says so, and a running change any plan
+Where it reports none kept, no reading is taken, the reply says so, and a running change any plan
 item needs is step 6's source alone.
 ⛔ Read [`references/ledger-readings.md`](references/ledger-readings.md) when it reports one kept.
+
+⛔ **With a ledger or without one, the change's `Evidence` section is rendered at the head this review
+ends on**, after those readings and after every fix: it shows what the change's tests showed at that
+commit
+([`§ 7`](../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and
+the merge is not offered over a section that is not the render
+([`§ 48`](../../config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)).
+Write the body as the host holds it to a file outside the tree, run this, hold the file to the
+outward check below, and write it back to the change:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/qa.py" render --item <each item the change carries> --into <that file> --root <work-root>
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" write --file <that file> --surface "the change" \
+  --target-root <skills-root> --source-root <the session's opening directory>
+```
+
+`--no-item` stands in place of `--item` for a change with no item behind it. A result the section
+names as not passed is taken again by the command it names, or fixed by step 5.
 
 ## 9. The two answers this role records
 
@@ -452,7 +470,8 @@ role writes to: the change's body, a review comment, and this reply.
 - where the item keeps a ledger, 8b's bundle as `qa.py read` returned it: every criterion with its
   reading, command, executed count, head and artifact, every one uncovered with its reason, every
   one refused or open, and whether the QA critic's pass is confirmed at this head; where it keeps
-  none, that 8b did not run;
+  none, that no reading was taken; and either way, that the `Evidence` section was rendered, at which
+  head;
 - every environment failure, as such, and that it consumed no fix cycle;
 - what this role answered about its own pass — 4a's depth and 9a's — and where each was recorded,
   and that no question about this pass's own thoroughness was put to a person; an ask another

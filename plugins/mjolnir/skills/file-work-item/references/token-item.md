@@ -7,7 +7,8 @@ start, fewer requests, shorter tool results, less text between tool calls. What 
 carry, and why, is
 [`§ 11`](../../../config/schema/14-s11-session-context.md#a-token-item-is-held-until-its-after-figure-is-read)'s.
 An item that only adds a reading or a message is not one, unless its outcome is what sessions then
-spend.
+spend. Nor is one filed from a review of the records, which keeps its own before figure
+([`§ 61`](../../../config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)).
 
 **Take the before reading now**, once for each project the item is about, over a range that ends
 now and is long enough to cover ordinary work:

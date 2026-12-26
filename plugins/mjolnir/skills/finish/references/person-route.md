@@ -23,7 +23,12 @@ pushed.
   question tool, to commit them. The answer comes back as a commit in the tree, read again by the
   same command; nothing is pushed until it reads clean. A path the person says to leave out stays
   uncommitted and is named in the reply.
-- Nothing listed ⇒ step 4's push and step 5's pull request run as for any item, over the person's
+- Nothing listed ⇒ the tests, the checks a push starts and the scenarios run over the person's
+  commits as for any item, by [`open-the-change.md`](open-the-change.md). ⛔ A result that fails, or
+  one its table sends back to the implementing role, goes to the person as a question naming the
+  test and what it printed: this role writes no fix and the implementing role is not entered. Their
+  commit is read by the command above, and the results are taken again at it.
+- Then step 4's push and step 5's pull request run as for any item, over the person's
   commits. The upstream check of step 4 is unchanged.
 - ⛔ The documents that describe the product are read by this role before step 5, since no
   implementing role ran, by

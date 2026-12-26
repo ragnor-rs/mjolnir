@@ -52,6 +52,7 @@ import config as reader  # noqa: E402
 import enforce  # noqa: E402
 import host_checks  # noqa: E402
 import ledger  # noqa: E402
+import qa  # noqa: E402
 import spend  # noqa: E402
 
 CITATION = "§ 18"
@@ -209,6 +210,9 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
             "key": key, "workflows": [*named_by], "command": first["command"],
             reader.COMMAND_ROOT_REF: first.get(reader.COMMAND_ROOT_REF), "runs": first["runs"],
             "answer": RUNS, "why": None,
+            "not_reached": [*sorted({reader.as_text(record["workflow"]) for record, answer in answers
+                                     if answer["answer"] == host_checks.OUT_OF_SCOPE}
+                                    - {*named_by})],
         }
         if reached:
             why = next((reason for record in reached
@@ -550,6 +554,9 @@ class Sweep:
             result: reader.Block = {
                 "state": STARTED if over else PASSED if status == 0 else FAILED,
                 "status": UNFINISHED if over else status, "seconds": round(spent, 1)}
+            if not over:
+                count, skipped = qa.counts(output)
+                result.update({"executed": count, "skipped": [*skipped]})
             if over:
                 result["why"] = f"it did not finish in {self.timeout:g} seconds"
             if result["state"] != PASSED:
@@ -647,7 +654,7 @@ def _minutes(resolved: reader.Config) -> float:
 
 
 def _settled(kept: reader.Block) -> bool:
-    return kept.get("state") == PASSED or kept.get("excused") is True
+    return (kept.get("state") == PASSED and "executed" in kept) or kept.get("excused") is True
 
 
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
@@ -1229,6 +1236,36 @@ def self_test() -> int:
         check_that("one check is run for the named branch on an edited tree too",
                    states(run(reader.load(elsewhere), elsewhere, ["Main only"], onto="main"))
                    == {"Main only": PASSED})
+
+        counted = a_project(os.path.join(scratch, "counted"), [
+            a_check("Counted", "echo executed 4"), a_check("Uncounted", "echo done"),
+            a_check("None ran", "echo executed 0")])
+        commit_in(counted, "app/more.txt", "more\n")
+        counts_kept = reader.load(counted)
+        run(counts_kept, counted, [])
+        path = record_path(counts_kept, counted, ledger.binding(
+            counted, ledger.config_digest(counts_kept)))
+
+        def recorded() -> dict[str, reader.Block]:
+            with open(path, encoding="utf-8") as handle:
+                kept: object = json.load(handle)
+            entries = reader.as_block(reader.as_block(reader.as_value(kept)).get("checks"))
+            return {_names(entry): entry for entry in map(reader.as_block, entries.values())}
+
+        check_that("a pass keeps the count each check printed, none and zero apart",
+                   {name: entry.get("executed") for name, entry in recorded().items()}
+                   == {"Counted": 4, "Uncounted": None, "None ran": 0}, recorded())
+        with open(path, encoding="utf-8") as handle:
+            was_kept: object = json.load(handle)
+        older = reader.as_block(reader.as_value(was_kept))
+        for entry in reader.as_block(older["checks"]).values():
+            reader.as_block(entry).pop("executed", None)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(older, handle)
+        once = reader.as_block(run(counts_kept, counted, []).get("pass")).get("ran")
+        check_that("a record kept before counts were is taken again once, and then stands",
+                   (once, reader.as_block(run(counts_kept, counted, []).get("pass")).get("ran"))
+                   == (3, 0) and recorded()["Counted"].get("executed") == 4, once)
 
         def still_running(noted: str) -> bool:
             until = time.monotonic() + 5

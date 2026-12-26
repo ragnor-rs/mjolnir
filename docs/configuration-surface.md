@@ -3473,9 +3473,10 @@ makes configuration.
 
 One copy is thin evidence for a facet, as ruling (31) states for the grouping axis. It is admissible
 because the copy carries the facet's whole shape: every key the file list and the three switches
-declare is a key that copy writes, and none was invented to round the list out. `development` is the
-one key that copy does not write, and its source is a different measurement
-([below](#the-development-version-measured-on-this-repository-rather-than-on-the-copy)).
+declare is a key that copy writes, and none was invented to round the list out. `development` and
+`announce` are the two keys that copy does not write, and their source is a different measurement
+([the first](#the-development-version-measured-on-this-repository-rather-than-on-the-copy),
+[the second](#the-announcement-measured-on-this-repository-as-well)).
 
 ### The three switches, and the one of them that is not a key
 
@@ -3542,10 +3543,24 @@ adopting project resolves the plugin from the marketplace's working tree rather 
 code developed after the release reported itself as the release, and nothing told the two apart.
 
 `development` is optional and absent by default, so every configuration written before it behaves
-as before. It is the one key in the facet whose evidence is this repository's rather than an
-adopter's. The suffix goes inside the capture because only a capture is what a cut reads the current
-version out of:
+as before. Its evidence is this repository's rather than an adopter's. The suffix goes inside the
+capture because only a capture is what a cut reads the current version out of:
 [`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
+
+### The announcement, measured on this repository as well
+
+The surveyed copy names a user-facing audience for its release and writes nothing for one beyond the
+changelog. `announce` comes from a gap measured here: `v0.2.0` was tagged with a changelog section
+of its own, and neither the readme nor the host showed a visitor that anything had been released.
+
+Each key is one a step has to be told. The readme, the images' directory and the changelog are paths
+of the project's; the command that draws the images is its own, since what a screen of its product
+is, no carrier knows; the tag's format is the project's too, and it is the only place this surface
+reads one. Whether the host has pages is not a key:
+[`schema.md § 2 → A release page on the host`](../plugins/mjolnir/config/schema/05-s2-code-host.md#a-release-page-on-the-host)
+reads it off `host.kind`. The three parts are
+optional apart, so a project whose front page is elsewhere states the page alone:
+[`schema.md § 34 → A release announced to a visitor`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor).
 
 ## The live data step: two copies, and the four stops they already carry
 
@@ -4916,13 +4931,13 @@ with the accepting half at
 [`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
 
 - **A section rendered, not written, and compared with a fresh render.** `qa.py render` produces
-  the section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
-  body's section with a fresh render line by line, folding only line endings, trailing whitespace
-  and the blank lines around it. The section runs to the next heading at its own level or above,
-  so text added under a subheading inside it is compared too. A hand edit, an added subheading and
-  a section left from an earlier head read the same way: as not the render. That comparison is
-  what makes "cannot disagree" hold, because the section carries no fact the ledger and the bundle
-  do not.
+  the section from the records of the tests, the ledger and the bundle at the tree's state now,
+  and `qa.py ask` compares the body's section with a fresh render line by line, folding only line
+  endings, trailing whitespace and the blank lines around it. The section runs to the next heading
+  at its own level or above, so text added under a subheading inside it is compared too. A hand
+  edit, an added subheading and a section left from an earlier head read the same way: as not the
+  render. That comparison is what makes "cannot disagree" hold, because the section carries no
+  fact the records do not.
 - **The ask, not a host gate, holds it.** A § 20 gate runs with what a checkout holds and nothing
   else, and the bundle lives in § 11's store, outside every checkout. So the section is procedure's,
   like the open-items section, rather than a `body_sections` entry, and the finishing role runs
@@ -4932,7 +4947,9 @@ with the accepting half at
   change's head or carries anything beyond it each withdraw the ask. The missing pass is among
   them because the review found the gate otherwise passed a bundle no critic judged while it
   withdrew one a critic judged and a reading then extended. An open, failing or uncovered criterion
-  is shown in the section and named in the ask, and the person decides on it.
+  is shown in the section and named in the ask, and the person decides on it. A test result the
+  change owes is the exception: one that failed or did not run withdraws the ask, by
+  [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 - **Accept names the ledger's ids.** Where a ledger is kept, `verify.py record` refuses a criterion
   the ledger does not hold and reports one it holds no reading for, which holds the item. Each row
   carries the bundle's latest reading beside the deploy reading, from the same derivation the
@@ -5537,9 +5554,9 @@ feature could ship with every unit test green and no scenario exercising it (#58
   run` here, which the evidence section shows. A paid end-to-end suite has a run of its own, on the
   person's go.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at
-  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown).
-  A test not run or failing withdraws nothing, as an open criterion withdraws nothing under § 48:
-  the person deciding the merge reads it there.
+  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown). A tie to a test not run or failing withdraws
+  nothing by that section: the person deciding the merge reads it there. Where the test is one the
+  change owes, its result withdraws the ask by [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 - **Measured** on the carrier's own suite only, in a repository and with suites it builds. No
   project keeps a ledger yet, and none states a register beside one.
 
