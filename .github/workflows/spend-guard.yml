@@ -4,10 +4,10 @@ name: Spend guard
 # reads the one price the harness states before a turn runs. What a gate can hold is the matcher
 # and its wiring: that every call shape a denied command arrives in is still refused — behind an
 # assignment, behind a wrapper, behind a wrapper's valued flag, in a later segment of a compound,
-# inside a substitution — that every shape which merely *names* the command is still allowed,
-# which is the defect this guard was extracted carrying, and that `hooks.json` still calls this
-# script on both events an arm answers. A guard that stopped being called reports green on every
-# paid call it was supposed to hold, and nothing in a session ever says so.
+# inside a substitution — that every shape which merely *names* the command is still allowed, which
+# a matcher reading the text of a call would refuse, and that `hooks.json` still calls this script
+# on both events an arm answers. A guard that stopped being called reports green on every paid call
+# it was supposed to hold, and nothing in a session ever says so.
 #
 # ⚠️ What this cannot hold is the spend it never sees: a paid command reached through an
 # interpreter stands in no command position of its own, and the residue is stated in

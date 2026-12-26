@@ -19,11 +19,9 @@ procedure: everything after the tracker describes what it now says, so a commit 
 move is a message about a state the item does not hold yet. `parts` states **which** thirds run and
 never their sequence; a project writing it in another order gets the procedure's order anyway.
 
-Which thirds run is configuration and is derivable from no other axis: the measured
-commit-third-only project has a tracker, so the presence of one answers nothing here — and neither
-does the inventory key *(role, carrier)*. The survey is in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-bookkeeping-role-three-copies-that-are-a-third-of-it-and-two-keys-that-came-out-of-it);
-no count of copies is written here, since a restated count drifts from the measurement.
+Which thirds run is configuration and is derivable from no other axis: a project that runs the
+commit third alone may have a tracker, so the presence of one answers nothing here — and neither
+does the inventory key *(role, carrier)*. The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-bookkeeping-role-and-the-two-keys-that-came-out-of-it).
 
 - ⛔ An empty list is the configuration of a project that maps no bookkeeping role, and a project
   that maps one ([§ 7](10-s7-carrier.md#7-carrier)'s `carriers`) and states an empty list is refused — the two would
@@ -40,9 +38,8 @@ no count of copies is written here, since a restated count drifts from the measu
   [§ 25](28-s25-the-memory-store-and-the-tree-a-save-may.md#25-the-memory-store-and-the-tree-a-save-may-refresh-it-from)'s, whose carrier decides
   whether this third runs at all from the tree the session is standing in.
 - ⛔ The role writes no status whose configured writer is somebody else, and names the writer it
-  deferred to ([§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)). Every copy carrying a
-  tracker third independently forbids setting certain states and names who does set them; a copy
-  that is the commit third alone forbids nothing, having no status to write.
+  deferred to ([§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)). A
+  project running the commit third alone has no status to write, and this rule then forbids nothing.
 - ⛔ A save persists what happened; it does not decide anything. A role that would choose what to do
   next has left this one.
 

@@ -65,4 +65,6 @@ value in each project, and the after `summary` line, which carries the range and
   tracker keeps a status, it is stepped back first, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-a-failing-criterion-does-and-the-step-this-facet-does-not-invent).
 
-⛔ The reading names no adopting project, and carries numbers alone.
+⛔ On an item in Mjolnir's own tracker the reading is taken over Mjolnir's own checkout alone, and
+says nothing of another project, by
+[`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine).

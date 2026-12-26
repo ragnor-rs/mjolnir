@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """A board behind the port: items are issues, and the state is a field on a card.
 
-The tracker the copies this toolkit was extracted from used most, and the one
-whose shapes were the hardest to read off those copies: a status is not a word on
-the item but an **option id** of a **field id** of a **project id**, and all three
-of those were copy-pasted around rather than resolved.
+A status here is not a word on the item but an **option id** of a **field id**
+of a **project id**, and all three are easy to copy around rather than resolve.
 
 What it implements, and what it deliberately does not:
 
@@ -25,11 +23,10 @@ What it implements, and what it deliberately does not:
     that true: the project id, every field id and every option id come from one
     query keyed on the configured `project.owner` and `project.number`, and the
     names come from the configuration. ⛔ The self-test sweeps every shipped
-    carrier for an id shape, because the measured defect was a four-line table of
-    option ids pasted verbatim into three skills and the same ids inlined again in
-    four mutations.
+    carrier for an id shape, because an id pasted into a role's text is one
+    board's fact, and it goes stale in every place it was pasted.
   * **Every list is read whole or refused, never returned short.** A board past
-    its first page is the measured case: the host's pagination flag follows
+    its first page is where that matters: the host's pagination flag follows
     top-level pages and not a nested items connection, so a first-page query is a
     ceiling and **a round total is the signature of an unfollowed cursor**. One
     cursor-follower reads every connection this module pages, and one guard
@@ -444,11 +441,10 @@ def _paged(fetch: Callable[[str | None], Value], what: str, first: Value = None)
     for twice: measured on the board's own resolution, which read the project and
     then re-read it to get at page one of its fields.
 
-    ⚠️ The
-    measured defect this exists for: a first-page query reads as a complete
-    answer, and the host's own paginate flag follows top-level pages rather than a
-    nested items connection -- so a board that has passed the page size answers
-    with a round number of items and nothing says so.
+    ⚠️ The defect this exists for: a first-page query reads as a complete
+    answer, and the host's own paginate flag follows top-level pages rather than
+    a nested items connection -- so a board that has passed the page size
+    answers with a round number of items and nothing says so.
 
     ⛔ Three refusals rather than a short list: a page that claims a successor and
     names no cursor, a cursor the host repeats, and more pages than any real board
@@ -1389,11 +1385,11 @@ def create_item(
     filing role's own rule that an item exists the moment `create_item` returns,
     so the failure is reported and the create is never retried.
 
-    ⛔ **No status is written here.** The copies measured did create, add and set
-    status in one step; the port splits the last one off because a status is asked
-    for by **role** (§ 4.2) and this operation has no role to resolve -- the filing
-    role's own advance does that, through `set_state`, and a card this leaves with
-    an empty column is a card whose status nobody has claimed yet.
+    ⛔ **No status is written here.** The port keeps the status out of the create
+    and the add because a status is asked for by **role** (§ 4.2) and this
+    operation has no role to resolve -- the filing role's own advance does that,
+    through `set_state`, and a card this leaves with an empty column is a card
+    whose status nobody has claimed yet.
 
     The type goes on with the issue where the filing states one (§ 4.1): it belongs
     to the issue, and a board draws its cards over it.
@@ -1531,7 +1527,7 @@ def write_body(number: int | str, body: str, before: str) -> Block:
 
 
 def comment(number: int | str, body: str) -> Block:
-    """A note on the item -- a gate result being the measured case.
+    """A note on the item, such as a gate result.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
     and posting one on a pull request because the numbers share a sequence is the

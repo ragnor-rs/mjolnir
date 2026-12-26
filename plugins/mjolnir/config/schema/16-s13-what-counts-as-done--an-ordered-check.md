@@ -27,12 +27,10 @@ asks whether an item may start and is answered off the item and the tracker; thi
 the work is finished and is answered off the change, the host's runs and — the part no other facet
 has — **a person**.
 
-**A green gate is not a definition of done**, and the two projects known to say so split that rule
-differently enough that neither could be configured as the other — hence a list with an answerer per
-check rather than a flag
-([the measurement](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)).
-A procedure that demanded a person everywhere would be the check somebody turns off, the reasoning
-[§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)'s spend guard rests on.
+**A green gate is not a definition of done**, and projects split that rule differently enough that
+one could not be configured as another — hence a list with an answerer per check rather than a flag
+([the reasons](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)). A procedure that demanded a person everywhere would be the check somebody turns
+off, the reasoning [§ 19](22-s19-a-command-that-spends-and-the.md#what-an-approval-is-per-and-the-one-price-stated-before-a-turn-runs)'s spend guard rests on.
 
 The two vocabularies an entry draws on, written under the key they belong to rather than bare,
 because § 5's `check` is a different library and one name cannot state both:

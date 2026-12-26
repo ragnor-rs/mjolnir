@@ -31,7 +31,7 @@ as unread, per [§ 11](14-s11-session-context.md#a-report-names-what-it-could-no
 
 **Why a command and not an operation on the port.** § 3's operations are a closed set of things
 every tracker is asked for, and this is a fact about a tracker on one project and about a document
-on another — the ordering measured here lives outside every tracker and every tree.
+on another, which may live outside every tracker and every tree.
 
 **An ordering is not a gate.** § 5 asks whether *this* item may start; this says which item to offer
 first, and a project may configure either without the other. So a gate's `queue_position` does not
@@ -137,8 +137,8 @@ be unchecked. ⛔ **A done item is never offered to claim, whatever the ordering
 the gate reads can be lifted or overridden by a person; a done item has no work left to claim. The
 plan's item is the first one named that is not done, and where every item the plan names is done,
 the question offers no claim for the plan and says which step is done, naming each item and its
-status. This was measured on 2026-12-16 (#745): with the ordering unread, the question's first
-answer offered an item already in `Done`.
+status. Without this, a question put with the ordering unread can offer an item already done as its
+first answer.
 
 ⛔ **An item the question offered and the person accepted is the start's own pick, and a refusal on
 it falls through.** Accepting an offered answer names no item: the person took the start's choice,
@@ -153,7 +153,7 @@ the ordering record's grouping, the project's only one, or the one grouping whos
 value current — that no route takes and whose claim is free, the person's own items first as a
 claim would read them (§ 27), read through the port. The start asks for an item by its identifier
 only once none of them is claimable. An item the person types in, under *Take an item the person
-names* or as the question's free-text answer, stays named, and a refusal on it stops and asks. This
-was measured on 2026-12-18 (#771): the person accepted the plan's next item, a sibling session
-claimed it in the same second, and the start asked whether to retry, then asked for an item by
-number because the project keeps no ordering.
+names* or as the question's free-text answer, stays named, and a refusal on it stops and asks.
+Without this, a sibling session that claims the accepted item in the same moment leaves the start
+asking whether to retry, and then, on a project that keeps no ordering, asking for an item by
+number.

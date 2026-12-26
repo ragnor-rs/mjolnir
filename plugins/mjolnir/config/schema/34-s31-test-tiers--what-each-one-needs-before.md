@@ -56,8 +56,7 @@ check.
 
 ⛔ The failure it prevents is a tier that was never run reading as a tier that passed. A tier
 wanting a deploy, a credential, indexed material or money reports nothing when it has none, and
-nothing is read as green. One project holds that line by agreement rather than by a rail
-([the measurement](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
+nothing is read as green. Held by agreement alone, that line has no rail ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 So the list is the suites that need something, not an inventory of every suite a project has. A
 tier needing nothing is stated only where the project wants its criterion on the record, and a
@@ -104,10 +103,10 @@ whole of what the second column does: it is the derivation's other axis and not 
 carries — there is no key here to write it in, which is why the column says *a run* and *a person*
 rather than § 13's own `answered_by` words, which attach to a check and never to a tier.
 
-⛔ An entry is a suite and the tier is its classification, so several entries may share a tier. One
-measured project runs an end-to-end suite and a graded evaluation set — same tier, different needs,
-one automatic and one asked for. A shared check asking *did this tier pass* reads every entry
-classified under that tier, which lets the answer be *no answer* for one of them.
+⛔ An entry is a suite and the tier is its classification, so several entries may share a tier. A
+project may run an end-to-end suite and a graded evaluation set — same tier, different needs, one
+automatic and one asked for. A shared check asking *did this tier pass* reads every entry classified
+under that tier, which lets the answer be *no answer* for one of them.
 
 ⛔ The entry's identity is its verdict source, and a source names one entry. Two entries naming one
 workflow or one command is one run answering for two suites. A project wanting its tiers answered
@@ -117,9 +116,9 @@ the person-judged tier a source is refused outright and the **criterion** is the
 two such suites stating one `selects` are refused instead — the exemption is narrowed, not switched
 off, since exempting the tier whole would admit two byte-identical entries.
 
-A project's own word for a tier never enters. The one measured collision is a consumer calling its
-browser suite *the acceptance scenarios*, which is this surface's `end_to_end`; taking the project's
-word would file two different tiers under the person-judged name.
+A project's own word for a tier never enters. A project may call its browser suite *the acceptance
+scenarios*, which is this surface's `end_to_end`; taking the project's word would file two different
+tiers under the person-judged name.
 
 ### Why `host_runnable` is not one of the needs
 
@@ -128,11 +127,9 @@ word would file two different tiers under the person-judged name.
 ```
 
 ⛔ It is refused wherever a configuration states it. *The host cannot run this tier* is not a
-property of a tier: some consumers have the **host** supply the dependency as a service and others
-stand their own up inside the run, so the same tier is host-runnable in one and conditional in the
-other
-([the measurement](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
-No count of either group is written here; the measurement's own table counts them.
+property of a tier: a project may have the **host** supply the dependency as a service or stand its
+own up inside the run, so the same tier is host-runnable in one project and conditional in another
+([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 ⛔ What carries that split is `stood_up_by`, stated exactly where `needs` carries `dependency` —
 refused anywhere else, since a tier with no dependency has nobody standing one up. Neither value
@@ -156,12 +153,11 @@ lack, and a repeat would be printed twice in the report of what a suite could no
 
 ### What a tier states about its own cases, and what it costs to state nothing
 
-⛔ `selects` is the criterion a tier's cases are chosen by, written on every entry. Three mechanisms
-were measured and which one a project uses is its own call, so the facet states *that* a tier says
-how its cases are chosen and never which mechanism
-([the measurement](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
-A count never stands alone: a partially run tier reports which cases were dropped **and by what
-criterion**, and a number with no criterion beside it reads as complete.
+⛔ `selects` is the criterion a tier's cases are chosen by, written on every entry. There are several
+mechanisms and which one a project uses is its own call, so the facet states *that* a tier says how
+its cases are chosen and never which mechanism ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)). A count never stands alone: a
+partially run tier reports which cases were dropped **and by what criterion**, and a number with no
+criterion beside it reads as complete.
 
 `selection_held_by` is the comparison that holds that criterion to the suite, and its absence is a
 real configuration with a cost: the criterion is reported **unheld**, and a selection nobody holds
@@ -191,11 +187,9 @@ leave the count unconfigured, which is § 16's own weaker form and is reported t
 ### An opt-in tier is never started without being asked for
 
 ⛔ `started` is written on every entry but an `acceptance` one, and `asked` is the value that costs
-something. One measured tier costs real money a run against a budget that has already been
-exhausted once
-([the measurement](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)
-records the figure) — so a tier that starts itself spends without supervision. Why `acceptance` is
-excepted is the verdict subsection's below.
+something. A tier can cost real money a run against a budget that can be exhausted ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for))
+— so a tier that starts itself spends without supervision. Why `acceptance` is excepted is the
+verdict subsection's below.
 
 ⛔ An entry stating `asked` states a `command`, and the project carries a non-empty
 [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) deny list — refused
@@ -219,10 +213,9 @@ reads commands rather than workflows.
 ### Which target a tier is refused against
 
 ⛔ `refused_on` is the targets a tier is never run against, and the refusal is an act, not a note.
-The measured reasons are unrelated to each other — a suite that writes to a real third-party
-account, and an environment whose quota is the one that caps throughput — so the key carries a
-target and never a reason's vocabulary
-([the measurement](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
+The reasons can be unrelated to each other — a suite that writes to a real third-party account, and
+an environment whose quota is the one that caps throughput — so the key carries a target and never a
+reason's vocabulary ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 The target vocabulary is not this facet's, and an entry here is **resolved** against it. The entity
 a deploy aims at is [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s, whose list is

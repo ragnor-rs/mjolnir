@@ -968,7 +968,7 @@ BROKEN: tuple[tuple[str, Group, str, str], ...] = (
     ("an unread record named", Suite.quiet, "UNREAD if period.unread else NOTHING", "NOTHING"),
     ("no route elsewhere", Suite.answers,
      'return one.get("cause") == MJOLNIR and not run_log.own_repository(kept.top)', "return False"),
-    ("shipped names only", Suite.answers, "if not named or not ruled or", "if not ruled or"),
+    ("shipped names only", Suite.answers, "return leads.entry(one)", "return one"),
     ("the landing", Suite.fixes, "when is not None and names.search(body)", "when is not None"),
     ("the other version", Suite.fixes, "until, versions, kinds)", "until, (), kinds)"),
     ("a declined finding", Suite.declined, "return worse(before, figure, lower), before",

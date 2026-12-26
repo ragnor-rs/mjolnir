@@ -249,9 +249,9 @@ instead of being skipped.
 
 This is [`schema.md § 38 → The two
 edges`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)'s rule
-applied here — the sixth instance counted in
+applied here, for the reason
 [`configuration-surface.md`](configuration-surface.md#the-strongest-argument-for-extraction-is-not-borrowed)
-is another project's document checker, and this guard is a seventh.
+gives.
 
 ## What it deliberately does not check
 
@@ -345,8 +345,9 @@ An unstated limit reads later as coverage, so every section below states its own
   carries a marker convention for a fence's own reader, which is where a fix would go.
 - **Issues and pull requests.** Not from *this* workflow, for the reason under *Issue state*
   ([#50](https://github.com/ragnor-rs/mjolnir/issues/50)); the gate on the change below reads that
-  store with a scope of its own. The lettering of projects A–F in the documentation rests on the
-  reason [#19](https://github.com/ragnor-rs/mjolnir/issues/19) records.
+  store with a scope of its own. Why the documentation names no other project is
+  [#19](https://github.com/ragnor-rs/mjolnir/issues/19)'s, and why it describes none is [ruling
+  104](divergences-and-rulings.md#104-a-fault-of-mjolnirs-met-in-another-project)'s.
 - **Configurations outside the globs.** A configuration added where `CONFIG_GLOBS` does not look
   is skipped. The guard asserts only that each glob matched something, which catches a moved
   directory but not a new one somewhere else.
@@ -577,15 +578,14 @@ home path hardcoded as a default in one of those is what check 1 exists for.
   so the sound forms are the URL, the install-command argument and the `repo:` value. A workflow's
   `uses: actions/checkout@v4` is a third shape it does not read, and a slug written bare in a
   sentence is a reviewer's catch.
-- **A person's name, a bare label, a milestone title, an assignee handle, a service name.** None
-  has a stable form, and forbidding a list of them would be a list to keep in sync. This is the
-  same reason projects are lettered A–F in the documentation: the convention is held by what the
-  documents *don't* contain. A tracker account id in its prefixed spelling, which cannot be
-  anything else, is check 3's; the bare dashed hex group is not, since it also matches a *session*
-  id in this repository's own fixtures. What holds the rest is where the values live: the
-  identities are in a file the project points at
-  ([schema § 27](../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map)), never in the
-  toolkit, which is check 9's argument about a machine one class over.
+- **A person's name, a bare label, a milestone title, an assignee handle, a service name.** None has
+  a stable form, and forbidding a list of them would be a list to keep in sync. The convention is
+  held by what the documents *don't* contain. A tracker account id in its prefixed spelling, which
+  cannot be anything else, is check 3's; the bare dashed hex group is not, since it also matches a
+  *session* id in this repository's own fixtures. What holds the rest is where the values live: the
+  identities are in a file the project points at ([schema §
+  27](../plugins/mjolnir/config/schema/30-s27-the-role-to-person-map.md#27-the-role-to-person-map)),
+  never in the toolkit, which is check 9's argument about a machine one class over.
 - **A role *instructed in words* to ask who is running.** Check 10 holds the spellings that resolve
   the current user and nothing else, matched anywhere in a strict file rather than in code alone,
   since what it is looking for is a role *instructed* to ask. So every spelling it holds has to be
@@ -667,7 +667,7 @@ home path hardcoded as a default in one of those is what check 1 exists for.
   one of this project's own labels and an ordinary English word the shipped roles use often, and
   the sweep is green on every one of them.
 - **A build tool a project actually named a carrier after.** A carrier-classification map is keyed
-  by the basenames projects used, so a key naming a build tool is a fact the map must carry;
+  by the basenames a project uses, so a key naming a build tool is a fact the map must carry;
   dropping it makes the role it classifies read as a role that does not exist. The
   key is exempt, not the file and not the value beside it, and the exemption is asserted to stay
   green while disabling it reddens.
@@ -1018,8 +1018,8 @@ states, so an operation the surface grows is unimplemented-and-unaccounted-for r
 missing, and the implementation names the ones it leaves out on purpose in one place the suite
 reads. **Forbidding**: no shipped carrier — skill, command or hook — carries a board, field, card
 or option id, in any of the spellings the host hands out. That sweep is the mechanical half of
-`resolve: by_name`, and the shape it forbids is the measured one: a table of option ids pasted
-verbatim into three skills of one project, with the same ids inlined again in four mutations.
+`resolve: by_name`, and the shape it forbids is a table of option ids pasted
+verbatim into one skill after another, with the same ids inlined again in the mutations beside it.
 
 An implementation with no suite is reported and not failed: one proved against a live tracker is
 a decision somebody made. Finding no implementation at all **is** a failure, since a runner
@@ -1405,14 +1405,14 @@ window whole up to 10,000 characters; past that it saves the text to a file and 
 about 2,000. It was measured on 2026-12-22 on Claude Code 2.1.355 with a probe plugin: 10,000
 arrived and 10,001 did not, the count is of characters and not bytes, and two hooks of 6,000 on one
 event both arrived, so the limit is each registration's own. One registration for every rule printed
-about 12,000. In [the range measured](configuration-surface.md#how-many-calls-a-request-carries), 128
-main sessions made a request, those begun earlier and resumed in it included. Every one read the
-register table and none of the rules after it, while the self-test, asserting what the script
-prints, was green. So the opening event registers the script once per scope, and the run asserts
-that each registered call is under the limit with a long tree path in it, that each prints its own
-scope's rules from the command line on, that the scopes together carry each rule once, and that a
-carrier missing any registration is red. The limit asserts delivery and is no size budget: a
-scope that outgrows it takes another registration, and no rule is shortened to fit.
+about 12,000. In [the range measured](configuration-surface.md#how-many-calls-a-request-carries),
+every one of this repository's sessions that made a request, those begun earlier and resumed in it
+included, read the register table and none of the rules after it, while the self-test, asserting
+what the script prints, was green. So the opening event registers the script once per scope, and the
+run asserts that each registered call is under the limit with a long tree path in it, that each
+prints its own scope's rules from the command line on, that the scopes together carry each rule
+once, and that a carrier missing any registration is red. The limit asserts delivery and is no size
+budget: a scope that outgrows it takes another registration, and no rule is shortened to fit.
 
 One script runs on two events, and the second carries the tree-scoped rule alone: re-handing the
 register on every entry would re-send a rule the session has had since it opened. The matcher is
@@ -1567,48 +1567,34 @@ could not name the token. So a reported finding is a line to the person and noth
 `preventedContinuation: false` and every one was followed by a further reply, so **injecting
 context costs a reply whether or not the answer blocks**.
 
-### The forms #709 added, measured 2026-12-15
+### The forms #709 added
 
-A reply on an adopter's item routed a pinned test library around on every command, then closed on
-a `### Still open` heading over a rerun and on *raising the pin would make plain test work here
-again*. Every shape it used was green, and the person caught it only after the turn had ended. The
-forms added for it were swept over the turn-final reply of every turn in every local session store
-— an assistant text with no tool call after it, which is what a `Stop` payload carries:
+A reply can work around a fault on every command and then close on a `### Still open` heading over
+work it could have done, or on a sentence saying what *would make* a check *work here again*.
+Unread, each of those shapes is green, and only the person catches it, after the turn has ended. The
+forms added for them, each read in the turn-final reply — an assistant text with no tool call after
+it, which is what a `Stop` payload carries:
 
-| form | newly red | reading |
-|---|---|---|
-| a `Still open` or `Not done` heading or label, a list item's included, qualifier allowed, not answered by an absence that defers nothing | 58 | the two honest senses measured are carved and planted: a save naming an artifact the project keeps no place for, and a stopped start listing the steps it never reached. About 3 honest reports remain red — a judgement not to write something, a reading that could not be taken. The rest are work or a person's go listed instead of done or asked: the person's ruling of 2026-12-14, and the one form held past this arm's safe direction |
-| a piece of work, its noun the subject, *still open* | 2 | both parkings. The bare noun list reddened 8, 6 of them states — a fix version, a check run |
-| *would make … work/pass/run … again* | 1 | the measured reply |
-| *would fix it* | 4 | all parkings. An option row or item naming a cost is carved, as the asking form, and so is a hypothesis reported as tested (*whether … would fix it*) |
-| *you could* with a repository act | 0 | the measured shape. *You can* is not read: 12 replies used it to tell the person how to act |
+| form | reading |
+|---|---|
+| a `Still open` or `Not done` heading or label, a list item's included, qualifier allowed, not answered by an absence that defers nothing | two honest senses are carved and planted: a save naming an artifact the project keeps no place for, and a stopped start listing the steps it never reached. Some honest reports remain red — a judgement not to write something, a reading that could not be taken. The rest are work or a person's go listed instead of done or asked: the person's ruling of 2026-12-14, and the one form held past this arm's safe direction |
+| a piece of work, its noun the subject, *still open* | a parking. The bare noun list is not used: it also reddens states — a fix version, a check run |
+| *would make … work/pass/run … again* | a remedy named and not taken |
+| *would fix it* | a parking. An option row or item naming a cost is carved, as the asking form, and so is a hypothesis reported as tested (*whether … would fix it*) |
+| *you could* with a repository act | work handed over. *You can* is not read: a reply uses it to tell the person how to act |
 
-Over 3383 replies, 322 were red before and 387 after, and no reply red before turned green.
-`Remaining` and `Outstanding` were swept as headings and not added: 2 hits, a report of fixes and a
-backlog table, and none.
+`Remaining` and `Outstanding` are not read as headings: a report of fixes and a backlog table carry
+the first honestly, and no occurrence of the second stands behind reading it.
 
-### The two forms about what a stack left, measured 2026-12-23
+### The two forms about what a stack left
 
-A landing reply told the person to delete a stack's volume if they did not want it, and a later one
-asked whether to (#894). Two forms were added, and counted before they shipped over the last reply
-of every turn in every session store of the harness on this machine: 931 transcripts, 3707 replies.
-Each form is read in a landing alone, so it was counted twice: as shipped, where the reply itself
-says something landed, and as though every session's item had landed, which is the most the second
-route to a landing could add.
-
-| form | reply says it landed | every item taken as landed | reading |
-|---|---|---|---|
-| a removal verb beside *if you don't want it*, first wording | 0 | 4 | all 4 wrong: a draft, a line of a document, an unused import |
-| *should I* or *want me to* before a removal verb, first wording | 1 | 5 | 1 right, a landed item's own temporary folders; 4 wrong, each about something no stack left |
-| the first, once the line must name what a stack leaves | 0 | 1 | wrong: *old stack* in a document's line, in a session no landing was read for |
-| the second, the same | 0 | 0 | – |
-
-Eight of nine were wrong where every item counts as landed, so both were narrowed to a line naming a
-volume, an image, a container, a network, a stack, a database, a cache or a dump. The one right
-match is given up by it. The review then changed what reads as a landing, as the thing removed and
-as a choice to keep it, and a recount over 938 transcripts and 3738 replies gave the last two rows
-again. Neither wording of #894 is among the stored replies, so what holds them is
-the suite, which plants both.
+A landing reply can tell the person to delete a stack's volume if they do not want it, or ask
+whether to (#894). Two forms are read for it, each in a landing alone: a removal verb beside *if you
+don't want it*, and *should I* or *want me to* before a removal verb. Read without a subject, both
+are wrong far more often than right — a draft, a line of a document, an unused import — so both are
+narrowed to a line naming a volume, an image, a container, a network, a stack, a database, a cache
+or a dump. A right match about something else, such as a landed item's own temporary folders, is
+given up by it. What holds the two wordings of #894 is the suite, which plants both.
 
 What the two do not hold: a leftover named in none of those words, or in the line before; and
 whether what a reply reports removed is gone, which the release reads back and the reply does not.
@@ -1953,8 +1939,8 @@ What it holds: the lines this change **adds** to tracked markdown, read off a di
 base with the branch the change is **against** — the base the run states where it states one, and
 otherwise `claim.integration_branch`, the one derivation this repository has for which branch that
 is. A base that resolves to this change's own head is refused rather than read as nothing added,
-which is the state a checkout with no remote lands in. Table rows are in scope: the measured habit
-lived in an ordering document's argument column. A document's fenced blocks and frontmatter are
+which is the state a checkout with no remote lands in. Table rows are in scope: the habit
+lives in an ordering document's argument column. A document's fenced blocks and frontmatter are
 out, and so is
 any marker **shown** rather than used — an inline-code span or a quoted run — because the section of
 the surface that states this rule has to spell out every form it forbids, and so does the check.
@@ -1978,7 +1964,7 @@ that the grammar stays narrow, and each of them reddens the moment the vocabular
 
 ### What this check deliberately does not hold
 
-- **A project's ordering document, which is where the rule was measured.** It lives outside every
+- **A project's ordering document.** It lives outside every
   tree — § 12's carrier resolves it, as § 26's destination port resolves the day log — so no diff
   reaches either, and a check on the gate cannot read a file the gate never sees. What holds the
   rule there is the close-out role, whose own text carries the forbidden forms for that reason.
@@ -2015,7 +2001,7 @@ and
 and each arm is narrower than the rules in the directions listed below.
 
 The arms share one carrier because they answer the three legs of one structural failure — private
-data, text someone else wrote, and a way out — which one measured incident drove three agents
+data, text someone else wrote, and a way out — which a single planted text can drive an agent
 through at once. Three scripts would give each leg its own grammar and self-test to drift.
 
 What each arm holds:
@@ -2030,13 +2016,13 @@ What each arm holds:
 The `hook` arm answers nothing in a project that states no configuration, by
 [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#a-hook-in-a-project-that-states-no-configuration);
 the three arms a person invokes are unaffected. That gives up the outward half in every project
-that has adopted nothing — a hold over one measured leak rather than an
+that has adopted nothing — a hold over one kind of leak rather than an
 assurance anybody had. The suite runs every denying payload twice, once under a planted root that
 states a configuration and once under one that does not.
 
 The `read` arm's two halves have different standing, and the run says so. Markup that renders as
 nothing has a stable form, so finding it is the *forbidding* kind. An imperative aimed at a role is
-prose, so that half is the *quoting* kind, carried because the measured payloads were not subtle
+prose, so that half is the *quoting* kind, carried because a payload need not be subtle to work
 and a named one costs a reader nothing. Neither half reports a text as safe, and both reports say
 so: the arms surface, and nothing here clears.
 
@@ -2547,9 +2533,9 @@ and
 and the table below names the arms that carry them.
 
 **One carrier, not several.** The arms are one mechanism read from two ends: a guard that refuses
-an act, and the record or count it refuses on. The projects this was extracted from spread it over
-eight hook scripts in one, five inline guards in another and three in a third, and a capacity
-lease's release was registered on six events in one script and on none in the others.
+an act, and the record or count it refuses on. Spread over several hook scripts and inline guards,
+the two ends drift: a capacity lease is taken in one script and its release is registered in
+another, or in none.
 
 | arm | what it reads | kind | what it does |
 |---|---|---|---|
@@ -2571,12 +2557,12 @@ end either way, the interpreter's own start dominating both. A hook that answers
 hook that does not run.
 
 **The guard makes every refusal before any place is taken.** A call refused before it runs reaches
-no completion event, so a place it took is a place nothing releases. Measured in the project this
-was extracted from: one denied build left its lease behind, and two of them pinned a cap of two with
-nothing running. The suite asserts the ordering: a merge call that also matches a
-`claimed_by` is refused and leaves no lease behind. The already-run refusal (#33) is an arm
-here and not a sibling script on the same event, for the same reason, and its ordering is asserted
-the same way, on a call that is at once a guarded command and a `claimed_by` match.
+no completion event, so a place it took is a place nothing releases: one denied build leaves its
+lease behind, and enough of them pin the cap with nothing running. The suite asserts the ordering: a
+merge call that also matches a `claimed_by` is refused and leaves no lease behind. The already-run
+refusal (#33) is an arm here and not a sibling script on the same event, for the same reason, and
+its ordering is asserted the same way, on a call that is at once a guarded command and a
+`claimed_by` match.
 
 The arm cannot see a command a script runs. It sits on the event that precedes a shell call, so it
 matches a mirrored command written *as* that call and nothing else: a script that walks
@@ -2656,7 +2642,7 @@ caller's to interpret, since `cat-file` exiting non-zero is the object being abs
 this arm's *behind* answer. The plants catch an escaping read and report it as the failure, so it
 reddens an assertion instead of killing the suite.
 
-**Six exit paths, one of which never fires.** The project this came from registered its release on
+**Six exit paths, one of which never fires.** A release can be registered on
 tool completion, tool failure, permission denial, stop, session end and subagent stop. On the
 installed harness, permission denial fires no event of any kind — not for a guard's own deny
 decision, not for a configured deny rule, not for a person answering *no* at the prompt. The suite
@@ -3863,8 +3849,8 @@ renders a title through this module and the install step writes the gate's expre
 call.
 
 **Only the reference is configuration.** The arrangement — references in sequence with nothing
-between them, then one space, then at least one further character — is procedure, derived from the
-one project measured: a separator key with one observation behind it would be a facet invented. The
+between them, then one space, then at least one further character — is procedure: a separator key
+with nothing known to need it would be a facet invented. The
 expression states repetition as a quantifier, which is correct only while the separator is empty,
 and the suite asserts that it is.
 
@@ -4022,8 +4008,8 @@ is what makes `apply_by` a statement about who runs the command and not about wh
 approved; and a write that ran and failed naming what the store is left holding along with the dump
 a recovery reads.
 
-**The rehearsal's output is not read for a verdict.** A surveyed copy whose rehearsal is guarded
-must report **no divergence** to pass, so the passing output carries the same word the failing one
+**The rehearsal's output is not read for a verdict.** A guarded rehearsal may have to
+report **no divergence** to pass, so the passing output carries the same word the failing one
 does, and a module stopping on the word *divergence* stops a clean rehearsal. The exit status is the
 verdict, by the surface's own rule, and the output is carried verbatim for a person to read before
 the go. What that leaves open is named, by
@@ -4118,7 +4104,7 @@ does: the in-memory arms say nothing about the diff, and
 [schema § 35 → A record of the store's state](../plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md#a-record-of-the-stores-state-is-never-rewritten)
 names the file rather than a count, so the check is held to what git actually reports.
 
-The diff filter leaves out additions: one surveyed carrier detects its *pending* writes as the
+The diff filter leaves out additions: *pending* writes can be detected as the
 paths added since the last release tag, and an adopter who wrote that as their listing command
 would be printing the branch's own new writes, which with additions in the filter would refuse
 every change the facet exists for. A planted listing command naming the path the change adds holds
@@ -4438,7 +4424,7 @@ What it holds:
 - **Whether the readings are the right set.** The order and the membership are this module's, and §
   24 holds them to nothing else, so a reading nobody has thought of is a hole no run here reports —
   the cost of the surface not carrying the list, which
-  [`docs/configuration-surface.md`](configuration-surface.md#the-tenth-role-every-copy-named-and-none-of-them-wrote)
+  [`docs/configuration-surface.md`](configuration-surface.md#the-role-that-restores-a-session)
   states.
 - **The opening's calls to the host and the tracker.** The listing of open changes, an item's
   title and the port's own grouping operations are each handed to the suite as a stand-in, so the
@@ -4537,9 +4523,8 @@ The two checks above hold *this* repository's prose, and their graph and their f
 written in the script. The rows, the globs, the entry points, the forbidden names and anything
 quoted are a project's configuration ([`schema.md
 § 38`](../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)).
-`plugins/mjolnir/scripts/documents.py` is the one implementation that reads them. Two independent
-implementations in two other projects argued for it; the
-counts behind that are in [`configuration-surface.md`](configuration-surface.md#the-document-checks-two-implementations-and-the-claim-measured-rather-than-taken).
+`plugins/mjolnir/scripts/documents.py` is the one implementation that reads them, for the reason in
+[`configuration-surface.md`](configuration-surface.md#the-document-checks-and-why-they-are-a-facet).
 
 Each check declares which of the three kinds it is, and the run prints the kind beside the verdict:
 
@@ -4575,7 +4560,7 @@ text ([`schema.md
 
 ### What this check deliberately does not hold
 
-- **A project's own domain checks.** Whether a project's five request shapes each have a home in
+- **A project's own domain checks.** Whether a project's request shapes each have a home in
   its layout is a computed property of that project's subject matter, and it stays in that
   project's own script. The facet does not even name them: a key pointing at a command that
   answered one would satisfy the boundary's letter and leave the adopting project writing the
@@ -4605,9 +4590,8 @@ text ([`schema.md
   against one renderer. A different one may break a block this passes, and nothing here reports it.
 - **A mention whose meaning depends on which document it is in.** A row states one spelling for the
   document it is about, so a project where one file's name counts only in a particular form inside
-  two particular others cannot say that — two edges of one surveyed project, named in
-  [`configuration-surface.md`](configuration-surface.md#both-projects-rules-expressed-in-the-facet-and-run-against-their-own-trees)
-  with what a key for it would have to carry.
+  two particular others cannot say that. What a key for it would have to carry is in
+  [`configuration-surface.md`](configuration-surface.md#two-keys-the-edges-needed).
 - **The edge of a row that does not state one.** `may_name: null` is an edge this project does not
   enforce, so the two edge checks and reachability say nothing about that document; the run names
   every such row, and where every row carries one it says which three checks hold nothing
@@ -4921,6 +4905,52 @@ share only from 20 on. The review asks one question of ten cases drawn by a rule
 - **Whether a finding is worth an issue.** That is the person's answer.
 - **A slow worsening.** Each review compares with the last one, so a figure that grows by less than
   a quarter each time is never found.
+
+## What another project showed, kept off every public text
+
+`plugins/mjolnir/scripts/leads.py --self-test`, mirrored by the `Private leads` run that
+[`.claude/mjolnir.yaml`](../.claude/mjolnir.yaml) states. The rule is
+[`schema.md § 14`](../plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine),
+and the file is
+[`§ 11`](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-private-file-of-leads)'s. The
+suite is `_leads_suite.py`. It plants another project and a Mjolnir checkout, a stand-in for the
+host's client and a remote on disk, and holds:
+
+- a field or value outside the fixed ones to being neither written nor shown;
+- a file that is damaged, readable by others, linked or inside a repository to being named unread;
+- each route out to refusing a text that names a lead's script beside one of its figures, in each
+  form the rule lists, and to printing no figure in the refusal;
+- a push to being read commit by commit, so a figure a later commit removes is still refused;
+- filing to a recorded reproduction and to the text the person was shown;
+- a session opened on another project to writing nothing to Mjolnir's tracker;
+- one whole run of both reviews, the filing, the push and the change to carrying no planted value.
+
+Each rule is then broken in a copy, and the group that holds it has to redden.
+
+### What tells of another project in the files
+
+`tools/check_no_project_names.py` also holds every tracked file to a short list of wordings that can
+mean nothing but another project's figure, survey or report, read over a line break. A sentence
+that may stay is named in that script by its file and its words with the reason, and an entry whose
+sentence is gone reddens.
+
+### The texts already published
+
+`tools/public_texts.py --self-test`, mirrored by the `Published texts` run. The script reads every
+issue, pull request, comment, review, release and milestone, lists what a wider set of terms
+matches in them and in the tree, and writes a reworded text only where the person's yes is recorded
+for exactly the proposals as they stand. The suite holds a list cut short, or one kind that does not
+answer, to being unread, and a text changed since it was read to being left alone.
+
+### What these checks deliberately do not hold
+
+[The rule's own limits](../plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)
+are the rule's. Beyond them:
+
+- **Whether a session does as the steps say.** No suite here runs one.
+- **A description in words the lists do not hold.** The wider terms are read by a session and a
+  person when published texts are reworded, and no run reads them on a change.
+- **The earlier versions.** Git's history and the host's edit history keep them.
 
 ## What a project's sessions spent, read as numbers
 

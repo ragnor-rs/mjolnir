@@ -9,7 +9,7 @@
   deduction stops working silently** — the suite beside the script catches that, and it carries
   both forms.
 - **Namespacing changes the string**, and the script matches the bare and the `<plugin>:<name>`
-  form of every name on its list: one project's own history carries `/mjolnir:save` beside a bare
+  form of every name on its list: one project's history can carry `/mjolnir:save` beside a bare
   `/start`.
 - **A command this project used to have is `day_log.ritual_retired`**, because no shared list
   can hold one project's history and a retired name stays matched for as long as it is still in

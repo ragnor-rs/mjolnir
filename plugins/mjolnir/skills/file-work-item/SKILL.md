@@ -87,6 +87,16 @@ question with the title by their words alone, so this role compares what they me
 once the person types again, so what this role has to ask on one goes through the question tool,
 never into a reply that ends the turn.
 
+⛔ **A bug of Mjolnir's asked for in a session opened on another project is not filed.** Keep the
+person's words as a lead and end there: nothing is written to Mjolnir's tracker, and the reply says
+the lead stays on this machine until a session opened on Mjolnir's repository reproduces it
+([§ 14](../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
+`--text` is a passage of theirs exactly as typed, `--name` the shipped script where they named one:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/leads.py" note --text '<their words>' [--name <script>]
+```
+
 The request should already be in the session — a chat log, a bug report, a finding quoted out of a
 document, a gap found while reading. If it is not, ask for it rather than reconstructing one.
 

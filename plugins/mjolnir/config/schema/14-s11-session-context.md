@@ -224,7 +224,9 @@ Each project is read on its own. ⛔ **The criterion passes only where the figur
 in every project read. Unchanged, or the wrong way, in any one of them is a failing reading, and the
 item stays open.** A project whose transcripts are not there to read is unread, never one that
 passed. A pass says the figure moved and not why: sessions differ in their work, and nothing here
-separates that from the change. A reading never names an adopting project.
+separates that from the change. ⛔ **An item in Mjolnir's own tracker is read over Mjolnir's own
+sessions alone**: no figure of another project's, and no word that one was read, goes on it
+([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
 
 What keeps the item from reading as complete is the hold of
 [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),
@@ -398,6 +400,27 @@ across items: no guard, merge or later leg is held to it. ⛔ Its names, results
 of the shipped files and fixed lists, so it holds no prompt, command, output, path or message, and
 it is sent nowhere. It is kept six months. A call waits at most 0.1 s for it, and one that cannot be
 written changes no answer and no exit status.
+
+#### The private file of leads
+
+A lead ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine))
+is kept in no clone, because a session opened on Mjolnir has to find what a review of another
+project left. `leads.py` keeps it under `mjolnir/leads` in the harness's own settings directory, one
+file a month, readable by this user alone, for six months.
+
+- **Its fields are fixed**: the kind of finding, the shipped script or hook, the reason out of the
+  headings of this surface, counts, lengths and Mjolnir's version. One field is free text, the note
+  of what the person typed, and it is shown nowhere a figure is not. No project, issue or session
+  is written, and an entry with any other field or value is refused whole and never shown.
+- ⛔ **Nothing is written inside a repository**, where a commit would carry it: the call says so,
+  and the finding stays in its clone's records.
+- **An absent file is no lead, and nothing else is.** One that is damaged, open to other users, a
+  symbolic link, another user's or inside a repository is reported as unread, with the cause.
+- **An entry another version kept can name what this one does not ship.** It is reported and not
+  shown, its figures are still held, and it stops no text by itself.
+
+What was reproduced, offered, filed or declined is kept beside the review's own record, in the
+clone of Mjolnir's repository.
 
 ⛔ **An artifact is written where a role, a script, a hook or a check reads it, where a merge, a
 review or a resumed session is held to it, or where a person asked for it.** One read only in part

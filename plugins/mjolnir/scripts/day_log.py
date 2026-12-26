@@ -6,12 +6,11 @@ evidence the day-log role describes the work from. ⛔ **It produces evidence an
 never an entry**: what the two values are is § 9's, where they land is § 26's
 port, and the role in `skills/day-report` is what reads one and asks the other.
 
-This is the one copy. Five lived in five projects before it, 447 to 580 lines,
-and what they agreed on is what is written here as procedure -- the day
-boundary, the neutral-record pattern, the fifteen-minute bookkeeping cap -- while
-every value they differed on is read from configuration and named below. ⛔ **No
-project's name, path, chat, calendar or repository appears anywhere in this
-file**, which is the property that makes it one copy rather than a sixth.
+This is the one copy. What holds for every project is written here as procedure
+-- the day boundary, the neutral-record pattern, the fifteen-minute bookkeeping
+cap -- while every value a project may differ on is read from configuration and
+named below. ⛔ **No project's name, path, chat, calendar or repository appears
+anywhere in this file**, which is the property that keeps it one copy.
 
 What comes from configuration, and the key each value is read from:
 
@@ -98,17 +97,17 @@ DESTINATION = "day_log.destination.kind"
 # What is procedure, and is therefore here rather than in a project's configuration
 # --------------------------------------------------------------------------------------------
 
-# Minutes of silence that end an active block. Identical in all five surveyed
-# copies, which is what makes it procedure: it is a property of how a person
-# works at a keyboard, not of which project they are working on. ⚠️ `--idle`
-# moves it for one run, for a day whose rhythm was plainly different.
+# Minutes of silence that end an active block. Procedure and not configuration:
+# it is a property of how a person works at a keyboard, not of which project
+# they are working on. ⚠️ `--idle` moves it for one run, for a day whose rhythm
+# was plainly different.
 IDLE = 15
 
 # How long a bookkeeping turn is allowed to be. Past it the turn stops counting
 # as ritual and its minutes count again. ⚠️ **This is the guard that keeps the
 # deduction honest:** saving and reloading take minutes, so a turn that runs an
 # hour is either real autonomous work or an empty room -- the first must be
-# counted, and the second the idle cutoff already removes. Identical in all five.
+# counted, and the second the idle cutoff already removes.
 RITUAL_CAP = dt.timedelta(minutes=15)
 
 # The harness's own commands, plus the loop's two bookkeeping roles and this
@@ -127,9 +126,9 @@ RITUAL_CAP = dt.timedelta(minutes=15)
 BOOKKEEPING = [
     # The loop's two bookkeeping roles, and this one.
     "save", "load", "day-report",
-    # The harness's own. ⚠️ `compact` and `usage-credits` were on no surveyed
-    # copy's list and are in this project's own transcripts: a harness command
-    # that drives the window or asks about spend produces nothing the log counts.
+    # The harness's own. ⚠️ `compact` and `usage-credits` are in this project's
+    # own transcripts: a harness command that drives the window or asks about
+    # spend produces nothing the log counts.
     "clear", "exit", "quit", "mcp", "model", "compact", "usage-credits",
 ]
 
@@ -147,16 +146,15 @@ _NAMESPACE = r"(?:[A-Za-z0-9_.-]+:)?"
 
 # ⛔ The tag has to **close** right after the name. `<command-message>commit the
 # smtp fix</command-message>` is an instruction that happens to begin with a
-# bookkeeping word, and a pattern ending at the word instead of at the tag
-# unbills it -- measured on two of the five surveyed copies, which end at
-# `[<\s]` and catch it.
+# bookkeeping word, and a pattern ending at the word instead of at the tag, as
+# one ending in `[<\s]` does, unbills it.
 _COMMAND = r"<command-(?:name|message)>\s*/?" + _NAMESPACE + r"(?:{names})\s*</command-"
 
 # ⛔ Anchored at `/skills/<name>` and **not** at `/.claude/skills/<name>`. A
-# plugin's skills sit at `<root>/plugins/<plugin>/skills/<name>`, so the stricter
-# anchor -- which one surveyed copy carries -- silently stops matching the moment
-# the role is installed as a plugin rather than copied into a project. Measured
-# against this project's own transcripts, where every preamble is the plugin path.
+# plugin's skills sit at `<root>/plugins/<plugin>/skills/<name>`, so the
+# stricter anchor silently stops matching the moment the role is installed as a
+# plugin rather than copied into a project. Measured against this project's own
+# transcripts, where every preamble is the plugin path.
 _SKILL = r"^base directory for this skill: \S+/skills/(?:{names})(?![\w-])"
 
 # A retired command's own injected body, which arrives as a user record opening
@@ -393,8 +391,8 @@ class Settings:
         self.calendars = _like_texts(configuration.get("day_log.evidence.calendars"))
 
         # Every repository this project is, with the host repository each one
-        # answers to. ⛔ All of § 1's roots and never `code_root` alone: one
-        # surveyed project is two repositories, and a run reading the first would
+        # answers to. ⛔ All of § 1's roots and never `code_root` alone: a
+        # project may be two repositories, and a run reading the first would
         # drop the second's commits with nothing saying so.
         views = configuration.views or {}
         named: Iterable[tuple[str, config.Config]] = views.items() or [("code", configuration)]
@@ -404,11 +402,10 @@ class Settings:
         ]
 
         # ⛔ The grid and the check's slack, derived from one configured figure.
-        # The surveyed copies carried four mutually incompatible forms of this --
-        # a step with a tolerance derived from it, a bare slack constant, a step
-        # with its own tolerance, and no constant at all -- which is four answers
-        # to one question. Half a step is the most the rounding itself can move a
-        # faithful entry, either way, so that is exactly what the check allows.
+        # A slack stated beside the step is a second answer to one question,
+        # free to disagree with it. Half a step is the most the rounding itself
+        # can move a faithful entry, either way, so that is exactly what the
+        # check allows.
         self.slack = self.round_to / 2 + EPS
 
         self.ritual = _patterns(config.as_list(configuration.get("day_log.ritual_retired") or []))
@@ -492,11 +489,10 @@ class Settings:
     def current_day(self) -> dt.date:
         """The working day in progress, which before `day_start` is yesterday.
 
-        ⛔ The default `--date` and never `date.today()`. Three of the five
-        surveyed copies defaulted to the calendar date, so a report written at
-        01:00 -- which is when a day whose work ran late is written -- opened on
-        a day with four minutes in it and the evening's hours read as
-        unreported.
+        ⛔ The default `--date` and never `date.today()`. On the calendar date a
+        report written at 01:00 -- which is when a day whose work ran late is
+        written -- opens on a day with minutes in it, and the evening's hours
+        read as unreported.
         """
         now = dt.datetime.now(LOCAL)
         return now.date() - dt.timedelta(days=1) if now.time() < self.day_start else now.date()
@@ -831,10 +827,10 @@ def _parsed(
     events.sort(key=_moment)
     # ⛔ The timestamps are returned **beside** the events and never derived by a
     # second cached function. A cache whose key does not determine its value is
-    # free to disagree with the thing it indexes: measured, a timestamp list held
-    # over from a run that read no sidecars was bisected against a run that did,
-    # and the slice came back short -- a day of 4.10 h read as 0.97 h, silently
-    # and in the direction nothing reports.
+    # free to disagree with the thing it indexes: a timestamp list held over
+    # from a run that read no sidecars, bisected against a run that did, gives a
+    # short slice -- a day read low, silently and in the direction nothing
+    # reports.
     return events, prompts, [row[0] for row in events]
 
 
@@ -870,8 +866,8 @@ def session_events(
     # ⛔ The window is found by bisection and never by filtering the whole list.
     # `events` is sorted, and the days-with-activity walk asks about one day at a
     # time across this project's entire history -- so a scan per day costs the
-    # event count times the day count. ⚠️ Measured at 74 s for a 915-day range on
-    # one project, which is the `--check` that runs by default after every report.
+    # event count times the day count, in the `--check` that runs by default
+    # after every report.
     inside = [
         row for row in events[
             bisect.bisect_left(stamps, start):bisect.bisect_left(stamps, end)
@@ -984,10 +980,9 @@ class TelegramExport:
         ⛔ **Not an optimisation to the side of the measurement.** The date
         comparison this archive is queried by cannot use an index, so every query
         is a full scan; `--check` and `--month` ask about a day at a time, and a
-        range this project's own history is long enough to make that hundreds of
-        scans. ⚠️ **Measured before this existed**: 0.28 s per day against a
-        915-day range -- over four minutes for one `--check`, which runs by
-        default after every day report. One wide query serves all of them.
+        range a project's own history is long enough to make that hundreds of
+        scans, in a `--check` that runs by default after every day report. One
+        wide query serves all of them.
         """
         if self.available() and self.settings.chat_patterns:
             self._rows(start, end)
@@ -1106,9 +1101,8 @@ def _when_committed(row: CommitRow) -> str:
 
 # One listing per root over the widest range asked for, filtered per day. ⛔ Not a
 # convenience: `--check` walks every day between this project's first commit and
-# today, and a listing per day per root is that many `git log` invocations -- 915
-# of them measured on one project, which is the same range the chat archive's
-# widening cache exists for.
+# today, and a listing per day per root is that many `git log` invocations. The
+# chat archive's widening cache exists for the same range.
 _COMMITS: dict[str, tuple[dt.datetime, dt.datetime, list[tuple[str, ...]]]] = {}
 
 
@@ -1140,9 +1134,8 @@ def warm(settings: Settings, start: dt.datetime, end: dt.datetime) -> None:
 
     ⛔ **Without it the caches still work and serve nobody**: the first day asked
     about sets a narrow range that every later day misses, which is exactly the
-    per-day rescan they exist to avoid. ⚠️ Measured on one project before any of
-    this existed -- 0.28 s per day against a 915-day range, which is over four
-    minutes for a `--check` that runs by default after every report.
+    per-day rescan they exist to avoid, in a `--check` that runs by default
+    after every report.
     """
     if settings.reads("sessions"):
         session_events(settings, (start, end), set())
@@ -1751,8 +1744,8 @@ def check(settings: Settings, idle: int) -> int:
     # entry exists, so anchoring it on the recorded days means a store with no
     # entries yet has this check run over nothing at all -- and it is the one
     # failure recording an entry cannot clear, since it says the hours belong to
-    # two days. ⚠️ Measured: a project with 0 entries reported no overlap line,
-    # which read as *no working day is claimed twice*.
+    # two days. ⚠️ A project with 0 entries would then report no overlap line,
+    # which reads as *no working day is claimed twice*.
     for start, end, edge in straddling(settings, first, last, idle):
         problems.append(
             f"OVERLAP  {start:%m-%d %H:%M}-{end:%m-%d %H:%M} runs through the "

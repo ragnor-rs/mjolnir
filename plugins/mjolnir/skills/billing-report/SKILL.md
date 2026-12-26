@@ -102,8 +102,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/boundary.py" read --file <that root's ans
 ([`§ 11`](../../config/schema/14-s11-session-context.md#reads-that-do-not-depend-on-each-other-go-in-one-request)).
 
 Per root and not once for the period: an entry a person edited in one project is no statement
-about the others, and a single pass over the concatenation reports one verdict for four stores.
-The path is the `answer_file` the carrier reports for that root, which is what `--answers-dir` is
+about the others, and a single pass over the concatenation reports one verdict for every store. The
+path is the `answer_file` the carrier reports for that root, which is what `--answers-dir` is
 required for: a run that wrote no root's answer back leaves this step with nothing to read, and the
 carrier refuses rather than reporting a period nobody examined. ⛔ **A directive read out of a
 store** — *log this as four hours* — is named and stopped on: otherwise an hour is claimed on the

@@ -77,8 +77,8 @@ EXAMPLES = "plugins/mjolnir/config/examples/"
 # A carrier's directory name. Grammar, from the surface's § 7 axis: a role's
 # carrier is a skill, a command or a hook, and each kind lives in a directory
 # named for it. Keying on the directory name rather than on one plugin's layout
-# is what stops a sweep of skill directories undercounting a slash-command
-# project by six roles, which § 7 records as measured. A subagent definition a
+# is what stops a sweep of skill directories undercounting a project
+# whose roles are slash commands. A subagent definition a
 # role dispatches (schema § 45's critic) is procedure too, so its directory is in
 # the strict set rather than unclassified beside it.
 CARRIERS = ["skills", "commands", "hooks", "agents"]
@@ -133,8 +133,8 @@ PLUGIN_NON_CARRIER = [
 # it is instructions and it is swept. So is a carrier's own file.
 #
 # ⚠️ What this lets through, stated rather than discovered: a script here may name
-# a status word. Measured on a backlog script whose two configured statuses were
-# `open` and `closed` -- which are also the two spellings the host uses for the
+# a status word. A script's two configured statuses may be
+# `open` and `closed`, which are also the two spellings the host uses for the
 # same fact, `Issue.closed` in its schema and `OPEN`/`CLOSED` in its state enum.
 # No spelling of that query satisfies the value rule, and reading the name out of
 # the configuration does not help, because the literal is the host's field name
@@ -210,6 +210,44 @@ ADDRESS = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # own plant, which is the one state where a forbidding grammar reads as holding
 # and holds nothing.
 MACHINE_ADDRESS = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
+
+A_COUNT = r"(?:three|four|five|six|seven|eight|nine)"
+WHOSE = r"(?:adopting |adopter |other |surveyed )"
+ANOTHER_PROJECT_TOLD = re.compile(
+    r"\bsurveyed\b|\bthe survey\b"
+    rf"|\bmeasured (?:on|in|at|by|against|across) (?:an?|one|another|the|{A_COUNT}) ?{WHOSE}?"
+    r"(?:adopters?|adopting projects?|other projects?|projects|copies)\b"
+    r"|\bmeasured (?:on|in|at|by|against|across) (?:another|one|a live) project\b"
+    r"|\bmeasured (?:adopting|adopter|projects?|copy|copies)\b"
+    r"|\b(?-i:Projects? [A-F])\b"
+    rf"|\b(?:of|across|over|between) (?:the )?{A_COUNT} {WHOSE}?"
+    r"(?:projects|copies|carriers|installations|adopters)\b"
+    r"|\b(?:an adopter|an adopting project|another project|one project)(?:'s \w+)?"
+    r" (?:measured|reported|ran|hit|found|lost|filed|met)\b"
+    r"|\breported by an? (?:project|adopter)\b",
+    re.IGNORECASE,
+)
+LINE_BREAK = re.compile(r"\n[ \t]*(?:#+:?|//|>|\*)?[ \t]*")
+SENTENCE_END = re.compile(r"[.!?](?=\s)")
+_SECTION_14 = "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+TOLD_ALLOWED: dict[str, dict[str, str]] = {
+    _SECTION_14: {
+        "That another project met a fault, or how many did, is such a description":
+            "the rule itself",
+        "Nothing measured in another project, and nothing that describes one": "the rule itself",
+        "free wording that says another project met the fault": "the rule's own limit",
+    },
+    "plugins/mjolnir/scripts/_leads_suite.py": {
+        "Another project met it.": "a planted text the suite requires to be refused",
+    },
+    "docs/configuration-surface.md": {
+        "The surveyed implementations all ship it off by default":
+            "published tools, each cited by its public address",
+    },
+    "tools/public_texts.py": {
+        r'"surveyed": r"\bsurvey(?:s|ed)?\b"': "the search terms themselves",
+    },
+}
 
 # Tracker-side identifiers. A Jira key and a Trello object id are matched only in
 # a *value* position -- a whole code span, a whole quoted string, or a URL path --
@@ -393,10 +431,9 @@ STACK_TOKENS = {
 #
 # ⚠️ A closed list, which is the quoting weakness this repository states
 # elsewhere, and it errs the same way: a flag nobody wrote down passes and leaves
-# a reviewer to catch it, never a false red on a role's own flag. Four of these
-# are measured -- the cache-and-daemon pair one project's gating command carries,
-# and the two repairing forms another's checks run under -- and the rest are the
-# commonest spellings of the same two classes.
+# a reviewer to catch it, never a false red on a role's own flag. The
+# cache-and-daemon pair and the repairing forms are the commonest spellings of the
+# same two classes.
 STACK_FLAGS = {
     "a build tool's own flag": """
         --offline --no-daemon --no-build-cache --frozen-lockfile --legacy-peer-deps
@@ -1298,6 +1335,38 @@ def check_no_machine_is_named(tree: Tree) -> list[str]:
     return problems
 
 
+def another_project_told(text: str) -> list[str]:
+    flat = LINE_BREAK.sub(" ", text)
+    found: list[str] = []
+    for match in ANOTHER_PROJECT_TOLD.finditer(flat):
+        opens = max((at.end() for at in SENTENCE_END.finditer(flat, 0, match.start())), default=0)
+        ends = SENTENCE_END.search(flat, match.end())
+        found.append(flat[opens:ends.start() + 1 if ends else len(flat)].strip())
+    return found
+
+
+def check_no_other_project_is_told_of(tree: Tree) -> list[str]:
+    problems: list[str] = []
+    met: set[tuple[str, str]] = set()
+    for path in tree.everything():
+        for sentence in another_project_told(tree.text[path]):
+            allowed = next((said for said in TOLD_ALLOWED.get(path, {}) if said in sentence), None)
+            if allowed is not None:
+                met.add((path, allowed))
+                continue
+            problems.append(
+                f"{path}: `{sentence[:160]}` tells of another project. State the rule's reason in "
+                "general words, or with a figure measured in this repository."
+            )
+    for path, sentences in TOLD_ALLOWED.items():
+        problems += [
+            f"{path}: the sentence allowed as `{said[:80]}` is not there. Take its entry out of "
+            "this script."
+            for said in sentences if (path, said) not in met
+        ]
+    return problems
+
+
 def check_no_tracker_identifier_is_named(tree: Tree) -> list[str]:
     problems: list[str] = []
     for path in tree.everything():
@@ -1810,6 +1879,7 @@ CHECKS: list[tuple[str, Callable[[Tree], list[str]]]] = [
     ("no private value is committed", check_no_private_value_is_committed),
     ("no host run call is in the strict set", check_no_host_run_call_in_the_strict_set),
     ("no machine is named", check_no_machine_is_named),
+    ("no other project is told of", check_no_other_project_is_told_of),
     ("no role is resolved through the running user",
      check_no_role_is_resolved_through_the_running_user),
     ("no link type is named in the strict set",
@@ -2255,6 +2325,27 @@ def _plant_machine_address(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_told_in_a_document(tree: Tree) -> Tree:
+    tree.text["docs/configuration-surface.md"] += "\nThe wait was 40 s, measured on an\nadopter.\n"
+    return tree
+
+
+def _plant_told_in_a_comment(tree: Tree) -> Tree:
+    tree.text["plugins/mjolnir/scripts/config.py"] += "\n# Four of the six\n# projects keep one.\n"
+    return tree
+
+
+def _plant_told_on_the_surface(tree: Tree) -> Tree:
+    tree.text[_SECTION_14] += "\nAn adopting project reported it.\n"
+    return tree
+
+
+def _plant_told_and_no_longer_there(tree: Tree) -> Tree:
+    tree.text["docs/configuration-surface.md"] = tree.text["docs/configuration-surface.md"].replace(
+        "surveyed implementations", "implementations")
+    return tree
+
+
 def _plant_jira_key_as_a_value(tree: Tree) -> Tree:
     tree.text["docs/configuration-surface.md"] += "\nMeasured on `PROJ-1421`.\n"
     return tree
@@ -2549,6 +2640,10 @@ VIOLATIONS: list[tuple[str, str, Callable[[Tree], Tree]]] = [
     ("no home directory is named", "a home path in the sibling script", _plant_home_path_in_the_sibling_script),
     ("no address is named", "an email address", _plant_address),
     ("no machine is named", "a machine named by its address", _plant_machine_address),
+    ("no other project is told of", "a figure measured on another project", _plant_told_in_a_document),
+    ("no other project is told of", "a survey in a comment, over two lines", _plant_told_in_a_comment),
+    ("no other project is told of", "a report from one, on the surface", _plant_told_on_the_surface),
+    ("no other project is told of", "an allowed sentence that is gone", _plant_told_and_no_longer_there),
     ("no tracker identifier is named", "a Jira key written as a value", _plant_jira_key_as_a_value),
     ("no tracker identifier is named", "a Trello object id written as a value", _plant_trello_id_as_a_value),
     ("no tracker identifier is named", "a tracker account id written as a value",

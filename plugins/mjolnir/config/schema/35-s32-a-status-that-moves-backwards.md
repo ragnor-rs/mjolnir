@@ -33,13 +33,12 @@ reach them.
 it steps *from*, so there is no pair for a position to be compared across: what makes a move here a
 step backwards is the project saying it is, by ruling the trigger. Nothing holds an entry to going
 backwards at all — a project could rule an edge that steps an item forward, and it would be
-performed. What would close it is an entry naming both ends, which no project measured had a use
-for.
+performed. What would close it is an entry naming both ends, which no rule on this surface needs.
 
 ⛔ The failure it prevents is an item that ships invisibly. A role that deploys a batch reads each
 item's role to decide what the batch carries, so an item left in a role its code no longer answers
 for is in no batch and named in no batch report
-([the measurement](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-in-three-of-six-projects-and-ruled-in-two)).
+([the reasons](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-and-who-moves-it)).
 
 ⛔ A reverse edge is configured and never derived, and `[]` means no reverse move. A role does not
 step an item back on its own judgement, and a project that rules none has a procedure that performs
@@ -47,9 +46,9 @@ no reverse move at all.
 
 ⛔ It is asked for as one. The procedure does not discover a backwards move inside an advance: a
 role that means to step an item back names the trigger, and an ask naming a trigger this project
-does not rule is **refused with the key named**. That rules out the write nobody decided — on one
-measured project the tracker's own automation writes the code-landed status off every closing merge
-and so steps an already-deployed item back with no rule anywhere and nothing reporting it.
+does not rule is **refused with the key named**. That rules out the write nobody decided — a
+tracker's own automation that writes the code-landed status off every closing merge steps an
+already-deployed item back with no rule anywhere and nothing reporting it.
 
 Both halves of that pair have a caller, and they are different roles.
 [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#the-batch-and-the-two-ways-of-assembling-one-that-are-wrong)'s role reads an item's role
@@ -67,28 +66,26 @@ edge of its own:
 a project ruling none has the ask refused with this key named. The one trigger left is reached
 by no invocation; what is stated for it is the rule.
 
-**The trigger set is closed on what the survey measured a project's work actually doing**, ruled or
-not, and on one case the procedure's own advance creates, stated below
-([the measurement](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-in-three-of-six-projects-and-ruled-in-two)).
-Ruled is not the test: one of the cases happens in a project whose process rules it nowhere — the
-tracker's own automation performs it and the only statement near it forbids correcting a status by
-hand. A set closed on *ruled* would exclude the one case with no rule, which is the one that needs
-a key.
+**The trigger set is closed on the cases known to happen in a project's work**, ruled or not, and on
+the cases the procedure's own acts create, stated below ([the
+reasons](../../../../docs/configuration-surface.md#a-status-that-moves-backwards-and-who-moves-it)).
+Ruled is not the test: a tracker's own automation can perform a case the project's process rules
+nowhere. A set closed on *ruled* would exclude the one case with no rule, which is the one that
+needs a key.
 
 One more case is deliberately not a word here — a deploy that fails after the advance was already
-written — because no project was found doing it **or** ruling it, and one states the opposite
-outright. A case a project's work performs is a word here whether or not that project has a rule for
-it and whether or not a role in this procedure observes it; whether *this* project configures it is
-a separate question its own `[]` answers.
+written — because the deploying role writes its advance only after the deploy is verified, so no
+project's work performs it. A case a project's work performs is a word here whether or not that
+project has a rule for it and whether or not a role in this procedure observes it; whether *this*
+project configures it is a separate question its own `[]` answers.
 
-⚠️ `claim_released` is the one word the survey did not put here. It is admitted by the test the
-next paragraph states for the excluded case — an advance that runs first: the procedure itself
-advances an item to `in_flight` when its claim is taken, so a claim given up unlanded leaves an
-item standing in a role nothing is working it under. No project was measured stepping such an item
-back, which is why the edge is ruled per project like every other and `[]` leaves the item where
-the claim put it.
+⚠️ `claim_released` is created by the procedure and not by a project's work. It is admitted by the
+test the next paragraph states for the excluded case — an advance that runs first: the procedure
+itself advances an item to `in_flight` when its claim is taken, so a claim given up unlanded leaves
+an item standing in a role nothing is working it under. The edge is ruled per project like every
+other, and `[]` leaves the item where the claim put it.
 
-⚠️ `qa_rejected` is not the survey's either, and it is not `acceptance_rejected` under another
+⚠️ `qa_rejected` is created by the procedure too, and it is not `acceptance_rejected` under another
 name. That trigger is a criterion failing against a target the item was deployed to, and a project
 ruling it has ruled where a deployed item goes. A batch's QA is given on landed work, deployed or
 not, so reusing the word would step an item back on a ruling made for a different event. It is
@@ -98,12 +95,10 @@ admitted on the same test as `claim_released`: the procedure's own act creates t
 rules neither
 ([§ 58](61-s58-the-batch-a-person-is-asked-to-qa-and.md#what-a-failed-item-becomes)).
 
-Every deploying carrier in the survey was read in full for
-[§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is **unreachable by
-construction**: each of them writes its advance after the deploy it advances on has been verified,
-so no failure meets an advance already written. What would admit the word is a project whose
-advance runs first
-([the measurement](../../../../docs/configuration-surface.md#seven-deploying-carriers-read-in-full-and-the-provisional-ruling-they-revise)).
+The excluded case is the deploying role's, whose order is stated in [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes), and the case is
+**unreachable by construction**: the advance is written after the deploy it advances on has been
+verified, so no failure meets an advance already written. What would admit the word is a project
+whose advance runs first ([the reasons](../../../../docs/configuration-surface.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
 
 ⛔ A `to_role` no status maps is refused with the key named — a reader's refusal, not a role's
 report: § 4.2's absent-role case is a legitimate configuration met against an item, and this one is
@@ -113,10 +108,10 @@ move undefined.
 
 ⛔ The writer read for a reverse move is the reversal's own, and the target status's writer is not
 read for it. § 4.2's writer answers who advances *into* a status on the forward route, a different
-act from stepping back into it, and the two legitimately differ — the measured case being a status a
-deploy writes and the person who ordered the work sends back. It is checked exactly as the forward
-one is: the ask is refused where the configured writer is not the one asking, `never` refuses with
-no writer to hand the move to, and each refusal **names the writer** (§ 4.2).
+act from stepping back into it, and the two legitimately differ — a deploy may write a status that
+the person who ordered the work sends back. It is checked exactly as the forward one is: the ask is
+refused where the configured writer is not the one asking, `never` refuses with no writer to hand
+the move to, and each refusal **names the writer** (§ 4.2).
 
 ⛔ Only the role moves. The move writes the state and asks for nothing else on the item. A move that
 edited the body would make the reversal a second author of the item —

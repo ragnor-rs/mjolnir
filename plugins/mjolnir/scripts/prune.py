@@ -548,10 +548,9 @@ def precious(tree: str, regenerable: list[str]) -> tuple[list[str], list[str]]:
     """`(the paths that make this tree precious, what could not be established)`.
 
     ⛔ **A porcelain status is not the oracle.** It does not report ignored files and a removal
-    deletes them anyway: measured in one project, where a tree holding a session credential for an
-    external service and a pulled-back output directory reported clean and lost both, and the
-    credential could only be re-minted by an interactive login. So the oracle is
-    tracked-or-untracked changes **plus** any ignored path that `regenerable` does not cover.
+    deletes them anyway: a tree holding an ignored credential or output nothing can rebuild reports
+    clean and loses it. So the oracle is tracked-or-untracked changes **plus** any ignored path that
+    `regenerable` does not cover.
 
     ⛔ **A reading that fails is a reason to keep the tree and is returned as one.** A status that
     could not be taken and a tree with nothing in it are the same answer otherwise, and the wrong
@@ -1598,12 +1597,11 @@ def answer(payload: Block, *, run: Sweeper | None = None) -> dict[str, str]:
         # answer carries the reader's own stop* and the reason this arm asks `read_or_why` rather
         # than `load`: the class name this arm used to send — `ConfigError` — is the one word a
         # reader cannot act on, while the stop the reader had already composed names the key.
-        # Measured on an adopting project refused by a newly required key: about twenty tool calls
-        # through this plugin's source to recover a string the hook had been handed and discarded.
-        # ⚠️ **And it is the only thing this event says about that state**, which is why the cause
-        # belongs in it rather than only in the CLI arm: this answer is a line to the person by the
-        # docstring's own channel rule, so nothing else carries the key to whoever opened the
-        # session.
+        # Without it a session refused by a newly required key searches this plugin's source to
+        # recover a string the hook had been handed and discarded. ⚠️ **And it is the only thing
+        # this event says about that state**, which is why the cause belongs in it rather than only
+        # in the CLI arm: this answer is a line to the person by the docstring's own channel rule,
+        # so nothing else carries the key to whoever opened the session.
         #
         # ⛔ The cut and the class prefix are `refusal_text`'s and are not composed here, by that
         # subsection's own one-implementation rule: copies of a cut disagree the first time one of
@@ -3211,6 +3209,7 @@ def _shared_after_every_merge(  # noqa: PLR0915 -- read top to bottom
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
     suite = Suite()
     print("Each rule is shown a violation it must redden on, then the rule is held.\n")
 
@@ -5222,7 +5221,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
     print("\nwhat the tree directory holds that is not a tree:")
 
-    # The measured shape: a build daemon recreating empty cache directories at a lo_removed tree's
+    # The shape: a build daemon recreating empty cache directories at a lo_removed tree's
     # path, beside an entry holding a file, an entry of symlinks only, a symlink to a live tree,
     # and the live tree itself. ⛔ Each must-remove plant has a must-keep one beside it.
     with tempfile.TemporaryDirectory() as tmp:

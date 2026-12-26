@@ -84,15 +84,13 @@ The last of those is a block, and what it is read for is
 [§ 35](38-s35-the-live-data-step-a-deploy-performs-and.md#35-the-live-data-step-a-deploy-performs-and-the-rails-it-is-performed-under)'s, as
 `requires` is § 16's and `advances` is § 4.2's. A target that writes to a live store carries the
 part of reaching it that cannot be undone; a target that does not omits the key, which § 35 states
-is most of the carriers read above. The figure is stated there and not here.
+is the ordinary case.
 
 [§ 29](32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations) states what a role may do with a run and
 [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) states who may write a status; this section
 states what a *target* is. It states no host, no service, no credential, no build step and no health
-check — each is [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle
-column read against this role, measured over seven deploying carriers in five projects and found to
-be local in every one
-([the measurement](../../../../docs/configuration-surface.md#seven-deploying-carriers-read-in-full-and-the-provisional-ruling-they-revise)).
+check — each is [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column read against this role, and local to a project
+([the reasons](../../../../docs/configuration-surface.md#what-a-deploy-role-has-to-do-and-what-its-targets-differ-in)).
 
 ⛔ **The key is required, so a configuration that does not state it stops loading** —
 [§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)'s case of a change that makes a key
@@ -100,9 +98,9 @@ required: the absent form is `[]`, written into every configuration this reposit
 configurations outside this repository are refused until each writes the key. `[]` is the behaviour
 of no target to name: the role stops with this key named and nothing is deployed.
 
-The key is a list and not a block because every fact measured was a target's rather than a
-project's. Three of the five projects carrying this role carry more than one target, and no two of a
-project's targets agree on what is invoked, what it advances, or whether it is live.
+The key is a list and not a block because every fact here is a target's rather than a project's. A
+project may carry more than one target, and two of its targets need not agree on what is invoked,
+what it advances, or whether it is live.
 
 One name answers for one target across the whole list, `name` being the word a deploy is asked for
 by: two entries carrying one name leave the ask undefined, so the second is refused with the entry
@@ -133,26 +131,22 @@ absence-of-signal rule.
 `not_live` decides whether the deploy is the person's act, which is the only test
 [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) admits for an ask. ⛔ **A live
 target is reached by an act somebody cannot take back, so the go is asked for per deploy, for this
-deploy**, with a previous one clearing nothing — the part every surveyed copy had, asked
-unconditionally by five of the seven. A target the entry states is not live is a stack the session
-is the only user of: the act is nobody else's, and a question there is the interruption § The loop
-retired. The two copies carrying such a target say that it is fine to run freely.
+deploy**, with a previous one clearing nothing. A target the entry states is not live is a stack the
+session is the only user of: the act is nobody else's, and a question there is the interruption
+§ The loop retired.
 
 One exception is the act's: a `dispatch` carries a go wherever it is made, because
-[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s refusal sits on the operation and
-reads nothing here. No target in the survey is both dispatching and not live.
+[§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go)'s refusal sits on the operation and reads nothing here.
 
-The two copies that make a target free to run name a machine the session is the only user of, which
-is what the word means here: every staging environment in the survey is asked about, so *not
-production* is not the test and the surface does not offer it as one.
+A target free to run is a machine the session is the only user of, which is what the word means
+here: a staging environment other people use is asked about, so *not production* is not the test and
+the surface does not offer it as one.
 
 ### The three shapes a target is reached by
 
-`invoke` states which; a project whose deploy is one script is one case of the table below. Across
-the carriers, most reach their target by a command, one by a dispatch and one by handing the
-commands over — while some have no script in the repository at all, their deploy being a
-configuration a hosted service executes or a run the host makes, and one that does runs several
-commands.
+`invoke` states which; a project whose deploy is one script is one case of the table below. A
+project may have no script in the repository at all, its deploy being a configuration a hosted
+service executes or a run the host makes, and one that has a script may run several commands.
 
 | `invoke` | what the role does | what the entry states |
 |---|---|---|
@@ -163,9 +157,8 @@ commands.
 
 `by_hand` is a project's ruling about who may perform the act and never the port's absent case. § 29
 already states what a role does where `dispatch` is unavailable, and the words are the same; what
-differs is that this is configured — the one copy carrying it states that the act spends a version
-for ever and so belongs to a person, and a role that dispatched it anyway would be overriding that
-project's own rule with a capability.
+differs is that this is configured — an act that spends a version for ever may belong to a person,
+and a role that dispatched it anyway would be overriding that project's own rule with a capability.
 
 ⛔ **`not_implemented` is a target the project has named and nothing reaches yet**, and it is a
 shape rather than an omission because the two read differently to whoever asks: a target left out
@@ -182,10 +175,10 @@ before anybody asks for it. ⚠️ **`reason` is read beside no other shape**, a
 the rule below.
 
 `inputs` is the inputs this target *always* sends; an input a run may choose is
-[`choices`](#a-choice-made-for-one-run-and-how-its-value-reaches-the-target)' instead. On the one
-dispatching target the host's own default for an input is the wrong one: unsent, the run builds the
-branch production serves from a workflow dispatched off another, and reports success throughout. The
-hazard is an input omitted, which is why the always-sent set is configuration.
+[`choices`](#a-choice-made-for-one-run-and-how-its-value-reaches-the-target)' instead. The host's
+own default for an input can be the wrong one: unsent, the run builds the branch production serves
+from a workflow dispatched off another, and reports success throughout. The hazard is an input
+omitted, which is why the always-sent set is configuration.
 
 A command is stated whole and the procedure supplies no part of it, by
 [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls), and the root it runs in
@@ -274,11 +267,11 @@ is not the file being absent** — a renamed workflow present on the dispatched 
 the host's own registry is refused by the host, so presence on the ref is necessary and not
 sufficient.
 
-One copy's first irreversible write precedes its own gate. That target advances a long-lived branch
-before anything else runs, because the run it is about to start asserts the released commit is
-contained in that branch and refuses otherwise — with the version already spent. That write is the
-project's step and not the preflight, and what the surface asks of it is what that copy already
-does: the window it opens is named, and a failed deploy is not repaired by moving the branch back.
+A target's first irreversible write may precede its own gate. Such a target advances a long-lived
+branch before anything else runs, because the run it is about to start asserts the released commit
+is contained in that branch and refuses otherwise — with the version already spent. That write is
+the project's step and not the preflight, and what the surface asks of it is that the window it
+opens is named, and that a failed deploy is not repaired by moving the branch back.
 
 ### What the tree must be, for the deploy and for the advance
 
@@ -300,11 +293,11 @@ and holds nothing on it — the behaviour every target had before the key existe
 | `advance` | lets the deploy run and holds every item's advance, the grouping's mark included |
 | `both` | does both |
 
-⛔ **The vocabulary is closed, and a condition outside it is refused where it is written.** Every
-condition was measured as a requirement of some adopter's deploy, and one adopter stops its deploy
-on these readings where another lets the deploy run and holds the advance — so what a condition
-holds is the entry's to state, and neither is derived from liveness. `branch` is stated where
-the condition is `on_branch` and refused beside any other, and one condition stated twice is
+⛔ **The vocabulary is closed, and a condition outside it is refused where it is written**: each word
+is a reading the carrier knows how to take, and one it cannot take would hold nothing. A project may
+stop its deploy on these readings where another lets the deploy run and holds the advance — so what
+a condition holds is the entry's to state, and neither is derived from liveness. `branch` is stated
+where the condition is `on_branch` and refused beside any other, and one condition stated twice is
 refused.
 
 The tree is the directory the target's command runs in, and only a `command` target states one. A
@@ -330,23 +323,21 @@ there: a command that changed the tree changes the answer.
 `advances` is one of [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer)'s roles, or `none`, and
 a role no status maps is refused with the key named — [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards)'s
 refusal for its own `to_role`, for the same reason: an advance to a role this project has no status
-for is a move with nowhere to land. Six of the seven carriers advance an item and two targets state
-outright that they must not, so `none` is a measured value.
+for is a move with nowhere to land. A target may be one that must advance no item, so `none` is a
+value a project states.
 
 The writer is not checked here; that is left to the port. § 4.2's guard is on the ask, it names the
 writer in its refusal, and `never` is a legitimate configuration in which the move is reported
-rather than made — so a reader that demanded `writer: deploy` would refuse the one project whose
+rather than made — so a reader that demanded `writer: deploy` would refuse a project whose
 credential is a person's own account, on a target it really does deploy.
 
 The role an item must already hold is derived and not a second key: it is the status immediately
-before `advances` in § 4.2's own order. This is right for every one of the seven, including the
-project whose ladder has no deployed status at all and whose one target therefore steps an item
-straight from code-landed to terminal. A project whose batch is drawn from further back would make
-it a key, and none was found. `requires_role` is not that key: it is a bar over the publishing set
-rather than the role the batch is drawn from, and what it changes is whether a short item holds the
-whole target —
-[`Publishing a grouping`](#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target)
-states the distinction where it states the key.
+before `advances` in § 4.2's own order. It holds for a project whose ladder has no deployed status
+at all too, whose target steps an item straight from code-landed to terminal. A project whose batch
+is drawn from further back would make it a key. `requires_role` is not that key: it is a bar over
+the publishing set rather than the role the batch is drawn from, and what it changes is whether a
+short item holds the whole target — [`Publishing a grouping`](#publishing-a-grouping-and-the-precondition-that-holds-the-whole-target) states the distinction where it
+states the key.
 
 ⛔ **`batch` is a command, and the batch is what it returns intersected with what the tracker says
 now.** The command is handed the identifiers
@@ -357,16 +348,14 @@ identifier the command returns whose role is something else is named and not adv
 
 ⛔ **The command is asked whether an item's code is in what is being deployed, and never what changed
 since the last deploy.** A range answers *no* for an item whose code landed earlier and whose role
-has since moved back — the item [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) exists to catch. Two of
-the seven carriers assemble their batch that way.
+has since moved back — the item [§ 32](35-s32-a-status-that-moves-backwards.md#32-a-status-that-moves-backwards) exists to catch.
 
 Neither half alone is the batch. The tracker's answer alone advances an item whose code never
-reached what was deployed — named in two copies as a card that moved without its code landing. The
-command's answer alone advances an item the tracker no longer holds in that role. And nothing here
-checks the command, which is [§ 12](15-s12-ordering.md#12-ordering)'s position for its own: the surface states what
-the command is asked, and the role names what the command was handed — and, where the tracker
-could not be read, says that the command is the batch's only source of candidates, so that *nothing
-owed* and *nobody looked* are not one sentence.
+reached what was deployed. The command's answer alone advances an item the tracker no longer holds
+in that role. And nothing here checks the command, which is [§ 12](15-s12-ordering.md#12-ordering)'s position for its own: the
+surface states what the command is asked, and the role names what the command was handed — and,
+where the tracker could not be read, says that the command is the batch's only source of candidates,
+so that *nothing owed* and *nobody looked* are not one sentence.
 
 ### What the batch command is handed, and what its answer is matched against
 
@@ -420,15 +409,15 @@ and so is a command that exited other than zero**: neither is a batch that carri
 ⛔ **What the deploy returned is not what it delivered.** A command that exited zero, a build the
 host reported successful and a run that concluded green are each a fact about the invocation —
 [§ 29](32-s29-the-hosts-run-operations.md#a-dispatch-and-a-re-run-are-the-only-writes-and-each-carries-its-own-go) states this for a dispatch and it is
-no different for a command. Five of the seven carriers say so, three of them from an incident: a
-green build that shipped half of what it was asked for, a container reported healthy while it was
-refusing every request, and a suite that exited zero having run less than it looks like.
+no different for a command. A green build can ship half of what it was asked for, a container can be
+reported healthy while it refuses every request, and a suite can exit zero having run less than it
+looks like.
 
 What is verified is the project's and is named. A tier
 [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) classifies as needing a deploy
-is what several of these copies run after one, and which tiers a change launches is not this role's
-to decide — this role reports which ran, by name, and reports a tier that skipped as *the gate did
-not run* rather than as *the gate passed*.
+may be run after one, and which tiers a change launches is not this role's to decide — this role
+reports which ran, by name, and reports a tier that skipped as *the gate did not run* rather than as
+*the gate passed*.
 
 A command finishing is not a step finishing, and a step still in flight is neither done nor failed.
 The report says what was still running and on what readings. A step that failed holds the items
@@ -454,12 +443,11 @@ the foreground, and such a target is invoked exactly as one was before the key e
 ⛔ **The procedure performs the run and the project states only where its log is.** The command is
 started detached, with its output written to `log`, and the status it exits with is written to a
 file of its own. A log the command writes for itself is not this key: a command that put itself in
-the background would end before its work did, which is the measured failure
-[`What a deploy verifies`](#what-a-deploy-verifies-and-what-it-reports) already names.
+the background would end before its work did, which is the failure [`What a deploy verifies`](#what-a-deploy-verifies-and-what-it-reports)
+already names.
 
-**Measured on one adopter's deploy**, which runs in the background and hands over a command to
-follow its log. ⚠️ **One carrier, reported by an audit and not re-verified here**, which is the
-whole of the evidence.
+It is for a deploy that runs in the background and hands over a command to follow its log. ⚠️ **What
+it rests on has not been verified on a live deploy here.**
 
 The run, in order, and each row is a rule:
 
@@ -731,13 +719,12 @@ could not be kept is said so and changes no outcome.
 ### Publishing a grouping, and the precondition that holds the whole target
 
 Marking the grouping released and advancing its items are two acts, because they have different
-writers. One project's version is marked released by hand while its items are advanced
-programmatically in the same pass, so the grouping's writer there is `never` and the items' is not.
-The grouping's writer is [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`,
-and each item's is the one [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) states on the
-status `advances` names. Each is honoured independently, so a refusal on one half says nothing about
-the other: the items move and the close is reported for whoever writes it, or the close is made and
-the moves are reported.
+writers. A version may be marked released by hand while its items are advanced programmatically in
+the same pass, so the grouping's writer there is `never` and the items' is not. The grouping's
+writer is [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`, and each item's is the one [§ 4.2](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) states on the status
+`advances` names. Each is honoured independently, so a refusal on one half says nothing about the
+other: the items move and the close is reported for whoever writes it, or the close is made and the
+moves are reported.
 
 **The publishing set** is what the precondition is read over and what the advance is narrowed to:
 
@@ -774,10 +761,10 @@ role is refused the write exactly as a target is. It is
 one state later: a verdict somebody else records, blocking a step the procedure would otherwise
 take.
 
-Both of its shapes are measured: one project's live target may carry only items a person has already
-accepted; another's refuses to run while any item whose code is on the integration branch has not
-reached the lower environment's own role. It is stated and not derived from `advances`: a project
-that states nothing here has no precondition.
+It has two shapes: a live target may carry only items a person has already accepted, or it may
+refuse to run while any item whose code is on the integration branch has not reached the lower
+environment's own role. It is stated and not derived from `advances`: a project that states nothing
+here has no precondition.
 
 ⛔ **`excludes` leaves an item out of every set the target reads, by a label or a type the item
 states, and never by its title.** A project files the release's own work — the backup, the deploy,
@@ -905,14 +892,12 @@ repositories the plausible answer is the first root and it is wrong half the tim
 A target's act is not where its items' code is, and neither derives the other. § 4.7 answers which
 repository a *work item* belongs to and is read off the item; this answers where the act `invoke`
 names is performed, and is read off the target. One deploy's batch may carry items from both
-repositories — the measured project's board is one board over two repositories.
+repositories, where one board is kept over the two.
 
-The key is not a list per root: what a target resolves against was read on every project in the
-survey and is a directory in none of them
-([the measurement](../../../../docs/build-surface.md#where-a-deploy-lives)), which holds the
-classification. Nesting the list under the directory would key it on an axis no project's targets
-divide on, and the one-name-per-target rule above would have to hold across two lists rather than
-inside one — [§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root)'s own rule for a command root's name.
+The key is not a list per root: what a target resolves against is not a directory ([the reasons](../../../../docs/build-surface.md#where-a-deploy-lives)),
+which holds the classification. Nesting the list under the directory would key it on an axis targets
+do not divide on, and the one-name-per-target rule above would have to hold across two lists rather
+than inside one — [§ 1](04-s1-roots.md#a-command-root-is-not-a-code-root)'s own rule for a command root's name.
 
 ⛔ **Every reference an entry makes into a repository is resolved in the one this key names, and
 never against a union over the project's repositories:**

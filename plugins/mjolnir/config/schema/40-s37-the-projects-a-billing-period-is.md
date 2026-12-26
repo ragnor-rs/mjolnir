@@ -30,8 +30,8 @@ port, free to disagree with the one the project configures.
 
 So `read_hours` is the only operation this role asks for, and an absence of it does what § 26
 states: the consumer has no answer about the period and stops. It is asked per root, so a period
-spanning four projects asks four ports and one of them answering *unavailable* is a period that
-stops with that root named.
+spanning several projects asks each one's port and one of them answering *unavailable* is a period
+that stops with that root named.
 
 ⛔ **A root the reader cannot resolve is a stop naming the root, never a project contributing no
 hours.** That is [§ 2](05-s2-code-host.md#2-code-host)'s rule about absence of signal: a project whose configuration
@@ -58,7 +58,7 @@ set of stores per call. A relative entry is refused with the path named.
 role's own — *this project's evidence is the only input* — which lives in that role's own text and
 not in [§ 9](12-s9-day-log.md#9-day-log), which states the facet. This role reads days that are already measured,
 through the port. A role that opened another project's sessions, ran its tooling or read its commits
-would be measuring four projects' days under a rule that binds it to one.
+would be measuring several projects' days under a rule that binds it to one.
 
 It may not replace a figure § 9 produced, which is [§ The loop](03-the-loop.md#the-loop)'s rule for the
 hours-breakdown role reaching this one: the hours worked on the artifact are the hours the store

@@ -47,9 +47,8 @@ member of a list sits at no path a marker or a condition can reach.
   section's own subsection states: every entry here is a command a role runs, and nothing the
   toolkit installs is registered here.
 - **And it changes nothing.** A command that repairs what it judges is not a local verdict, and this
-  is stated at the key, not refused by the reader: one measured command name is a verdict under one
-  root and a rewrite under another, and nothing tells the two apart mechanically
-  ([the measurement](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+  is stated at the key, not refused by the reader: one command name can be a verdict under one root
+  and a rewrite under another, and nothing tells the two apart mechanically ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
 - **`proves` is what a pass establishes, and it is stated, not inferred from the command.** A
   verdict with no claim beside it is read as proving whatever the reader needed it to prove. It is
   what a report names beside the verdict.
@@ -58,11 +57,10 @@ member of a list sits at no path a marker or a condition can reach.
   section declares the key and states its form once. What this section adds is the **evaluation**: ⛔
   **a precondition is checked, never assumed — an unmet one blocks the verdict and the report names
   it, and one the procedure cannot evaluate is reported *undeterminable* and the run is not called
-  green.** A credential is the measured case of the second, answerable as presence and never as
-  validity. An unmet precondition is not downgraded to a warning, for the reason § 13's
-  `answered_by: human` check blocks rather than being optimistically assumed. Two of the six
-  measured stacks already exit one, or decline to call a run clean, where a check could not run
-  ([the measurement](../../../../docs/build-surface.md#preconditions-a-command-does-not-check-itself)).
+  green.** A credential is a case of the second, answerable as presence and never as validity. An
+  unmet precondition is not downgraded to a warning, for the reason § 13's `answered_by: human`
+  check blocks rather than being optimistically assumed. A run in which a check could not run is not
+  a clean one ([the reasons](../../../../docs/build-surface.md#preconditions-a-command-does-not-check-itself)).
 
 **What runs an entry.** Where the project's `done:` list carries a `local` check — or a `gate_green`
 on a project whose host runs nothing — the entries are the **finishing** role's, run and never
@@ -81,16 +79,14 @@ no role could read it.
 
 **A local verdict can exit zero having proved nothing, and the ways it does are not the host's
 ways.** The host's are absence of signal — no run, a run that executed no step, a run for another
-commit — and § 2 carries all of them. Here the command **succeeds**. Six shapes were measured across
-five of six stacks, and
-[the measurement](../../../../docs/build-surface.md#what-a-pass-does-not-prove-six-shapes-in-five-projects)
-is where they live.
+commit — and § 2 carries all of them. Here the command **succeeds**. It does so in six shapes, and
+[the list](../../../../docs/build-surface.md#what-a-pass-does-not-prove-six-shapes) is where they live.
 
 **`invalidate` is the command that defeats a cached, incremental or stale pass, and it is a command,
-not a form of the one it guards.** Two of the measured defeats are states to destroy — a volume that
-has to be emptied, a generated tree that has to be rebuilt before the check that reads it is
-believable — and a string naming a flag expresses neither. It is absent where nothing can go stale,
-which is a real configuration and not an unset key.
+not a form of the one it guards.** Some defeats are states to destroy — a volume that has to be
+emptied, a generated tree that has to be rebuilt before the check that reads it is believable — and
+a string naming a flag expresses neither. It is absent where nothing can go stale, which is a real
+configuration and not an unset key.
 
 **A pass produced without a stated `invalidate` having run is not reported as proof, and the
 report names what did not run**: the verdict is a replay of an older one against code that has since
@@ -100,14 +96,12 @@ changed, and a replay reads exactly like a pass. The invalidation's own failure 
 ### Whether the host's verdict covers this change
 
 **`counts_when` is the condition under which this verdict is the one to read, and it is the change's
-property, not the command's.** Four of the six stacks carry a probe answering *does the host's
-verdict cover this code* before a local check runs, and
-[the measurement](../../../../docs/build-surface.md#whether-the-hosts-verdict-covers-this-code) counts
-what they agree on: six conditions, only one in all four, and every one of them already stated — § 2
-carries the four preconditions, the absence rule, the workflow-name key and the path filter. This
-key states the one condition none of those reaches: three of one project's four code checks run only
-on a change whose base is a release branch, so for an ordinary change the host runs almost nothing
-and the local verdict is the only verdict there is.
+property, not the command's.** Whether the host's verdict covers this code is answered before a
+local check runs, and [the conditions of that](../../../../docs/build-surface.md#whether-the-hosts-verdict-covers-this-code) are already stated — § 2 carries the four
+preconditions, the absence rule, the workflow-name key and the path filter. This key states the one
+condition none of those reaches: where the host's checks run only on a change whose base is a
+release branch, the host runs almost nothing for an ordinary change and the local verdict is the
+only verdict there is.
 
 **It takes § 2's `triggers` form** — [the event, the types of it and the
 ref](05-s2-code-host.md#what-a-trigger-states-the-event-the-types-of-it-and-the-ref), one pattern or a list of them —
@@ -120,11 +114,11 @@ reader does not parse is no answer about the change, which the next rule turns i
 **A `counts_when` that cannot be established reads as *run it here*, never as covered, and the
 report says which half was unestablished.** The two halves are the change's own event and base, read
 from the change, and whether a mirroring host run covers it, read under § 2's four preconditions.
-The four measured projects disagree about this remedy — two run the checks anyway, one stands aside,
-one fails open — so the facet carries the condition and the fail-closed arm is procedure: a needless
-local run costs minutes, and *covered* returned for a question nobody could answer ships unchecked
-code. ⛔ **`fail_open` is therefore a key this surface will never declare**, refused wherever a
-configuration states it, because it is the one switch that would turn this arm off:
+Projects may disagree about this remedy — run the checks anyway, stand aside, or fail open — so the
+facet carries the condition and the fail-closed arm is procedure: a needless local run costs
+minutes, and *covered* returned for a question nobody could answer ships unchecked code. ⛔
+**`fail_open` is therefore a key this surface will never declare**, refused wherever a configuration
+states it, because it is the one switch that would turn this arm off:
 
 ```yaml
 # procedure: fail_open
@@ -140,9 +134,8 @@ that runs a push's checks on the session's machine before it
 state one check in two places, free to disagree about what it runs and when.
 
 The complement is what this facet is for: a command **no** entry mirrors is the one that must run
-locally, because nothing else will ever answer it — the acceptance suite mirrored by
-no workflow at all, measured in two projects
-([the measurement](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)).
+locally, because nothing else will ever answer it — an acceptance suite mirrored by no workflow at
+all, for one ([the reasons](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)).
 
 *Already mirrors* is not a comparison against one string: a command colliding with the second of a
 workflow's commands is as duplicated as one colliding with the first, so the refusal reads whatever

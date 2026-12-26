@@ -245,26 +245,21 @@ def mentioned(text: str, path: str, named_as: str | None = None) -> bool:
     """Whether the text names this document, by its own spelling or by its path.
 
     ⛔ **`named_as` is the project's own spelling and the path is only the
-    default.** ⚠️ **Measured on one of the two implementations this facet was
-    read out of**: it refers to each of its eight role carriers by that
-    carrier's **slug** and never by its filename, so matching on the path alone
-    reported thirty of its declared edges as edges the text had dropped.
+    default.** ⚠️ A project may refer to a role carrier by its **slug** and
+    never by its filename, and matching on the path alone then reports each of
+    those declared edges as one the text dropped.
 
     The rest of this docstring is about the default form.
 
     ⛔ **The boundary is the whole of what makes a bare path usable as an edge**,
     and a plain substring test is wrong in exactly the case it is needed for. ⚠️
-    **Measured against the implementation this property was read out of**: that
-    project carries a root `CLAUDE.md`, a `tech/CLAUDE.md` and a
-    `main_website-CLAUDE.md`, and it recognises the first with three lookbehinds
-    of its own -- `(?<!tech/)`, `(?<!main_website/)`, `(?<!main_website-)`. A
-    substring test reports an edge to the root file from every document that
-    names either of the others.
+    A tree can carry a root file, a file of the same name under a directory and
+    a third whose name ends in that one, and a substring test reports an edge to
+    the root file from every document that names either of the others.
 
-    ⛔ **So the boundary reproduces those patterns and the facet declares no key
-    for them**, which is what makes that project's rules expressible here
-    without a special case: every one of its per-node lookbehinds is a leading
-    path character.
+    ⛔ **So the boundary refuses a leading path character and the facet declares
+    no key for it**: a lookbehind written per document for each of the longer
+    names is then never needed.
 
     ⚠️ **A trailing `.` is admitted on purpose**: a mention at the end of a
     sentence is the commonest form of all, and refusing it would cost far more
@@ -741,7 +736,7 @@ def check_every_document_is_reachable(subject: Subject) -> list[str]:
 
     ⛔ Entry points are a **list** rather than one root, because a document
     addressed by name from outside the prose is arrived at without any document
-    naming it -- a role carrier loaded by a harness being the measured case.
+    naming it -- a role carrier loaded by a harness, for one.
     """
     if subject.set_now and not subject.enforced:
         # ⛔ With no edge enforced anywhere there is no graph to walk at all, so
@@ -924,8 +919,7 @@ def delimiters(line: str) -> int:
     repository's own decision record, on this check's first real run**: a ruling
     whose cell carries `` `high \\| medium \\| low` `` was reported as a row with
     two cells too many, while the document renders exactly as its author wrote
-    it. The implementation this property was read out of counts the raw
-    character and has the same defect.
+    it. Counting the raw character is the defect.
 
     ⚠️ A doubled backslash is a literal backslash, so the pipe after it *is* a
     delimiter -- counted by consuming the escape rather than by looking back one
@@ -2681,9 +2675,8 @@ def _plant_a_graph_that_enforces_nothing(subject: Subject) -> Subject:
     """Every row's enforced edge left unstated, which is a check holding nothing.
 
     ⛔ Red rather than green, and that is the arm the two-state reading could
-    not have: one of the two surveyed projects governs a document set and
-    declares no reference graph, so this is a configuration it reaches rather
-    than a mistake.
+    not have: a project may govern a document set and declare no reference
+    graph, so this is a configuration it reaches rather than a mistake.
     """
     for row in subject.rows.values():
         row["may_name"] = None
@@ -4279,9 +4272,8 @@ def self_test() -> int:
     check("a document does not name itself",
           names("README.md names README.md", "README.md", documents) == set())
 
-    # ⛔ A project's own spelling, which is the key the surveyed implementation's
-    # eight role carriers need: it names each of them by its slug, so the path
-    # form reports every one of its declared edges as dropped.
+    # ⛔ A project's own spelling, for a role carrier the text names by its slug:
+    # the path form reports each of those declared edges as dropped.
     slugged = {"carriers/a-role/CARRIER.md": r"(?<![\w-])a-role(?![\w-])"}
     check("a document is named by the spelling its row states",
           names("hand it to a-role next", "README.md", slugged)
@@ -4290,9 +4282,8 @@ def self_test() -> int:
           names("hand it to a-role-two next", "README.md", slugged) == set())
     # ⚠️ The first form of this assertion used the slug's own pattern and was
     # wrong rather than failing: `a-role` occurs inside `carriers/a-role/…`, and
-    # the slug's leading boundary admits a `/` on purpose -- which is the form
-    # the surveyed project's own ambiguous-slug rule relies on. The spelling
-    # here therefore shares nothing with the path.
+    # the slug's leading boundary admits a `/` on purpose. The spelling here
+    # therefore shares nothing with the path.
     titled = {"carriers/a-role/CARRIER.md": r"the role's own file"}
     check("a path is not a mention where the row states another spelling",
           names("see carriers/a-role/CARRIER.md", "README.md", titled) == set())
@@ -4303,17 +4294,17 @@ def self_test() -> int:
           names("[x](carriers/a-role/CARRIER.md)", "README.md", titled)
           == {"carriers/a-role/CARRIER.md"})
 
-    # ⛔ The boundary, with the three cases the surveyed implementation carries a
-    # lookbehind each for. Without it a substring test reports an edge to the
-    # root file from every document naming either of the others.
-    rooted = {"CLAUDE.md": None, "tech/CLAUDE.md": None, "main_website-CLAUDE.md": None}
+    # ⛔ The boundary, on three names of which each longer one ends in the
+    # shortest. Without it a substring test reports an edge to the root file
+    # from every document naming either of the others.
+    rooted = {"CLAUDE.md": None, "tech/CLAUDE.md": None, "a_site-CLAUDE.md": None}
     check("a bare path at a boundary is a mention",
           names("see CLAUDE.md for the route", "README.md", rooted) == {"CLAUDE.md"})
     check("a path under a directory is not a mention of the root's own file",
           names("see tech/CLAUDE.md", "README.md", rooted) == {"tech/CLAUDE.md"})
     check("and a path prefixed with a hyphenated name is not either",
-          names("see main_website-CLAUDE.md", "README.md", rooted)
-          == {"main_website-CLAUDE.md"})
+          names("see a_site-CLAUDE.md", "README.md", rooted)
+          == {"a_site-CLAUDE.md"})
     check("a mention ending a sentence is still a mention",
           names("the rest is in CLAUDE.md.", "README.md", rooted) == {"CLAUDE.md"})
     check("a longer name sharing the leading path is not a mention",
@@ -4345,7 +4336,7 @@ def self_test() -> int:
 
         # ⛔ A link resolves against the index, and a markdown target the globs
         # do not govern is read off the tree for its headings: the two halves
-        # memory cannot assert, each measured on a real repository.
+        # memory cannot assert, each asserted here on a real repository.
         os.makedirs(os.path.join(root, "vendor"))
         with open(os.path.join(root, "vendor", "notes.md"), "w", encoding="utf-8") as handle:
             handle.write("# Notes\n\n## A heading\n")

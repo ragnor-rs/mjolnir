@@ -121,8 +121,8 @@ a branch would report a run that exists against a change nobody pushed yet.
 
 ⛔ A dispatch does not happen without a go that names it, and the refusal is the port's. The
 confirmation before a live environment is the one rail between a routine command and a production
-write, and every surveyed copy of the deploying role had it — so the refusal sits on the one
-operation that performs the act, not in each role that reaches it.
+write — so the refusal sits on the one operation that performs the act, not in each role that
+reaches it.
 
 ⛔ The go names the dispatch it was given for — the workflow, the ref and the inputs — and a go that
 does not is refused, naming which it failed to name, never composing the sentence that would

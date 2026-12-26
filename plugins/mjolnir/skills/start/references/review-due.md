@@ -15,6 +15,7 @@ quoted: this session reads what the commands print.
    - **Exit 3** ⇒ nothing to say. The review is done, and the reply does not mention it.
    - **Exit 4** ⇒ the reply names what is listed under `unread`, and the start goes on.
    - **Exit 0 with a `sample`** ⇒ step 2.
+   - **`leads` in what a command printed** ⇒ step 7 as well, for each.
    - **Exit 0 with no `sample`** ⇒ step 4, on what it printed. Under `still to file` is a finding
      accepted at a review that was cut short: it goes to step 6 with this review's own.
    - **Any other exit** ⇒ the reply names the refusal, and the start goes on.
@@ -70,7 +71,29 @@ quoted: this session reads what the commands print.
    Exit 1 ⇒ the reply names the reason and the issue, which stands.
 
    ⛔ An answer that printed `kept` goes nowhere else: no issue, no message and no other project is
-   told of it.
+   told of it. The reply carries what it printed, whether it was kept on the machine or in the
+   clone's records only.
+
+7. **Reproduce each lead**, in Mjolnir's own repository only, by
+   [`§ 14`](../../../config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine).
+   Read the script it names for the fault its rule and kind point at, and write a case of invented
+   values: a JSON object of `script`, `arguments`, `input`, `files`, `repository` and `fault`, whose
+   `exit` or `says` states what the fault looks like. ⛔ The private file is never opened, and the
+   person is never asked for its figures. One who wants them runs the command printed under
+   `figures` in their own terminal.
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/leads.py" reproduce --lead <its id> --case <the case> \
+     --root <skills-root>
+   ```
+
+   - **Exit 0** ⇒ write the issue's title on a file's first line and its body below it: what the
+     case shows here, and nothing of where it was met. `leads.py offer --lead <its id> --file <it>
+     --root <skills-root>` prints `question`: put it as printed. Then `retro.py answer` and
+     `retro.py filed` take the lead's id as steps 5 and 6 take a finding's.
+   - **Exit 3** ⇒ the case did not show the fault. Try another, or leave the lead: it stays private
+     and the next review shows it again. The reply says it was not reproduced.
+   - **Exit 1** ⇒ the reply names the refusal.
 
 Then the start goes on at step 2 of its own file. The reply carries each finding with its figures
 and its answer, each issue filed, and each earlier fix with its before and after.

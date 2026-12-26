@@ -65,6 +65,9 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Results of the checks run before a push | `records/checks` | `local_checks.py run`, for the finish, review, save and release roles | `local_checks.py`; `enforce.py`, as the guard on a push and on a repeated check; `proof.py` | between a commit and its push, where the project runs its checks there | |
 | A branch's local test runs | `records/tests` | `local_tests.py run`, for the finish and review roles, and for the implement role as it works | `local_tests.py read`, for a session asking whether the last run still holds for the tree; `proof.py` | after the commit and before the push | |
 | An item's end-to-end scenario runs | `records/scenarios` | `scenarios.py run`, for the finish and review roles; its suite is `_scenarios_suite.py` | `scenarios.py read`, for the review role; `ties.py`, which `qa.py` and `merge_policy.py` read them through; `proof.py` | before the change is opened, and after a fix that moved the commit | |
+| Faults of Mjolnir's met in another project, as fixed fields | `mjolnir/leads` in the harness's own settings directory, outside every repository | `retro.py`, for the start role, and `leads.py note`, for the filing role | `leads.py` and `retro.py` in Mjolnir's own repository; `boundary.py`, `port.py`, `open_change.py`, `land.py` and `enforce.py`, which refuse a text carrying one of their figures; the person, through `leads.py figures` | a review in another project, or a request there to file a Mjolnir bug | Kept on the machine for six months and sent nowhere |
+| What was reproduced, offered, filed or declined of those | `records/retro` | `leads.py` and `retro.py`, for the start role | the same two | when a lead is worked on | |
+| The published texts as last read, the rewordings proposed, the person's yes and what was written | `records/public-texts` | `tools/public_texts.py` | the same script; the person | when published texts are searched or reworded | Kept in the clone and sent nowhere |
 | Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py`; `retro.py` | before the merge ask, where the project states a target | |
 | Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
@@ -93,6 +96,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_release_runs_suite.py` | keeps and reads release records in planted repositories, never the project's own |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `_retro_suite.py` | runs whole reviews, in planted repositories |
+| `_leads_suite.py` | plants leads and figures, in planted repositories and a planted settings directory |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
 | `open_change.py` | reads what stands of the test plan before it opens a change |

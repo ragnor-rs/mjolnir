@@ -143,10 +143,10 @@ statuses:
 # § 32. One reverse edge, and nothing the procedure does: the board's own automation writes
 # `Merged` off every pull request carrying a closing reference, so a second change under an
 # item already at `Done` steps it back there. `writer: automation` is what that is, so the
-# procedure is refused and reports the move the board already made. ⚠️ The surveyed project on
-# this tracker rules none of that — the entry is what ruling it looks like, and the reason to
-# write it is that a role reading this item's role then finds the step backwards stated rather
-# than finding a board doing something the configuration denies.
+# procedure is refused and reports the move the board already made. ⚠️ A project whose board does
+# this may state nothing about it — the entry is what ruling it looks like, and the reason to write
+# it is that a role reading this item's role then finds the step backwards stated rather than
+# finding a board doing something the configuration denies.
 reversals:
   - { trigger: merged_under_a_later_role, to_role: code_landed, writer: automation }
 
@@ -476,10 +476,10 @@ e2e_register:
     lists to make.
 
 executed:
-  # The other half of the split § 16 measured: here the **host** supplies the dependency as a
-  # service beside the run, so the tier executes there and skips locally. ⚠️ Which is why the
-  # facet is carried even though the end-to-end suite above is somebody else's — the tier this is
-  # about is the one with a dependency, not the one with a deployment.
+  # The other half of the split § 16 states: here the **host** supplies the dependency as a service
+  # beside the run, so the tier executes there and skips locally. ⚠️ Which is why the facet is
+  # carried even though the end-to-end suite above is somebody else's — the tier this is about is
+  # the one with a dependency, not the one with a deployment.
   #
   # ⛔ The floor is stated, and this is the configuration that most needs it: the local run has no
   # service beside it, so every case here skips locally and the suite exits zero. Leaving `min`
@@ -499,9 +499,9 @@ test_tiers:
   carrier: list
   tiers:
     - tier: integration
-      # The dependency is the only need, and `stood_up_by` is where the measured split lands.
-      # ⛔ `run`, by § 31's rule that the value follows the verdict this entry names: that verdict
-      # is the local command below, and that run stands its own store up.
+      # The dependency is the only need, and `stood_up_by` is where that split lands. ⛔ `run`, by
+      # § 31's rule that the value follows the verdict this entry names: that verdict is the local
+      # command below, and that run stands its own store up.
       #
       # ⚠️ `executed` above describes the host's run of the same cases, and its comment there says
       # those cases skip locally — which does not sit with the local entry's own `proves`. That
@@ -510,7 +510,7 @@ test_tiers:
       needs: [dependency]
       stood_up_by: run
       started: automatic
-      # ⚠️ Selected by a named list, which is one of the three measured mechanisms and the one
+      # ⚠️ Selected by a named list, which is one of the mechanisms a tier may state and the one
       # that can go stale: a suite added and not named here drops out silently.
       selects: "the suites named in `scripts/integration-run-report`, one assertion per suite"
       # ⛔ So the criterion is held, and this is what closes the staleness above: the declaration

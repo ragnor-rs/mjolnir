@@ -31,7 +31,7 @@ runner **handles**, so the cases skip and the command exits zero. A target that 
 refuses the connection, and a run against one fails loudly. ⚠️ So «the host cannot run this tier» is
 the wrong diagnosis: many hosts can, and a host that cannot is a project this facet still answers —
 what it reports either way is whether anything executed
-([the measurement](../../../../docs/configuration-surface.md#a-tier-that-executed-nothing-and-the-build-that-said-so)).
+([the reasons](../../../../docs/configuration-surface.md#a-tier-that-executed-nothing-and-the-build-that-said-so)).
 
 **What each command prints, the one contract a project writes to.** The procedure judges numbers and
 never output, so nothing of any runner or report format enters the toolkit — a consumer whose runner
