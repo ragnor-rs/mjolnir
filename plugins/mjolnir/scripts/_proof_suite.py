@@ -281,6 +281,9 @@ def self_test() -> int:
                   ["read by a person: the spacing", "—", "left to the designer", "—", "—", "—"],
                   ["no scenario", "—", "spacing is judged by eye", "—", "—", "—"],
                   ["no test", "—", "nothing here can show it", "—", "—", "—"]], lines)
+        check("a criterion's words stand on its first row, and its later rows carry its id alone",
+              [row[0] for row in lines] == ["c1: it signs in", "c1", "c1", "c2: it looks right",
+                                            "c2", "c3: it is calm"], lines)
         check("and opens on the commit and whether every owed result passed",
               three.head() in section.splitlines()[0]
               and "every test result this change owes passed" in section.splitlines()[0], section)

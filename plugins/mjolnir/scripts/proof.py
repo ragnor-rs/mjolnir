@@ -377,7 +377,7 @@ def summary(proof: Proof) -> str:
 
 def _cells(rows: tuple[Row, ...]) -> list[str]:
     def told(values: list[str]) -> str:
-        return "; ".join(dict.fromkeys(values)) if len(set(values)) == 1 else "; ".join(values)
+        return values[0] if len(set(values)) == 1 else "; ".join(values)
 
     return [told([row.test if row.test == NONE else qa._code(row.test)  # noqa: SLF001
                   for row in rows]),
@@ -403,8 +403,10 @@ def rendered(proof: Proof) -> list[str]:
             continue
         out += [f"The test plan of issue {plan.item}, and what each line showed:", ""]
         out += _table(["Criterion", "Planned"], [
-            [qa._cell(line.criterion), qa._cell(line.planned), *_cells(line.shown)]  # noqa: SLF001
-            for line in plan.lines])
+            [qa._cell(line.criterion if at == 0 or plan.lines[at - 1].criterion  # noqa: SLF001
+                      != line.criterion else line.criterion.split(":", 1)[0]),
+             qa._cell(line.planned), *_cells(line.shown)]  # noqa: SLF001
+            for at, line in enumerate(plan.lines)])
         if plan.no_suite:
             out += [f"No end-to-end scenario is planned: {' '.join(plan.no_suite.split())}", ""]
     if proof.units:
