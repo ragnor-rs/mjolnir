@@ -29,8 +29,20 @@ it, and keeps one built environment per set of them. It asserts, over planted re
 two builders install once, that a half-built environment is built again, and that a changed pin
 gives another one.
 
+`tools/affected_tests.py --self-test` runs in the `Affected tests` workflow. It is this
+repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`
+mirrors, so it carries no list of them, and which script imports which is read from the source,
+imports inside a function included. It asserts, over planted trees, which self-tests a change
+reaches, that a planted defect turns the run red, and that another Python version, or a Python
+lacking a package the scripts need, stops the run with nothing reported as failed.
+
 ### What these checks deliberately do not hold
 
+- **That the affected run finds every break a change makes.** It stops at the first importer with a
+  self-test of its own, because followed further nearly every script reaches every other. It reads
+  imports, so a script that starts another one, or reads its text, is not found, and a document
+  counts as reaching nothing. A module name computed at the call is matched only against the strings
+  of the script making it. The pass before the push runs every self-test and finds these.
 - **That a check passing here passes on the host.** Another operating system, a base that moved, or
   a tool of another version than the workflow installs, wherever a project's `local_environment`
   does not prepare it, each end in a red the pass could not show.

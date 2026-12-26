@@ -331,6 +331,10 @@ A project whose runner takes a flag writes it: `--base "$MJOLNIR_BASE"`. ⛔ A c
 tell what a file reaches runs everything it covers. Where the change reaches no test it exits 0 and
 prints the line `affects no test`, alone on its line.
 
+**What the commands run with is prepared first**, by [§ 2's
+`local_environment`](05-s2-code-host.md#2-code-host) where the project states it: once in a run, and
+only where a suite has a command to run. A preparation that fails starts none of them.
+
 `plugins/mjolnir/scripts/local_tests.py` is the one carrier: `run` takes the change, runs each
 covered suite and keeps the record, and `read` says whether the kept record holds for the tree now.
 The record carries each command, its exit status, the commit and the count it executed, in
@@ -345,7 +349,7 @@ The record carries each command, its exit status, the commit and the count it ex
 | `count unread` | it exited 0, and what it printed is no answer in [§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s form: no count, two of them, or a skip with no reason. Neither a pass nor a failure |
 | `no way to run locally` | the last row of the first table |
 | `run before the push` | the checks before a push run it whole, or name it as not run: neither a pass nor a failure here |
-| `not established` | the change, a need or the command's root could not be read, or the command is one the carrier does not start: an opt-in suite, one whose command root is reached through an `invoke` form, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
+| `not established` | the change, a need or the command's root could not be read, what the commands run with could not be prepared, or the command is one the carrier does not start: an opt-in suite, one whose command root is reached through an `invoke` form, or a command [§ 19](22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without) says spends |
 
 The finishing role runs it between the commit and the push. Which of these readings a change opens
 over is [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s. The implementing role may run it while it works. Neither act launches a

@@ -13,7 +13,9 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 - **That the list names every suite the project has.** A suite § 31 states is refused where it is
   left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
   from a gate there; setup names what it left out. This repository's own list is held, by
-  `tools/check_single_source.py`: it is every check a push starts.
+  `tools/check_single_source.py`: it is every check a push starts, and a check no push starts is
+  named beside it, in a comment of the form `# left out: "<workflow>": <reason>`. A reason is held
+  to being there and not to being true.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats
   it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.

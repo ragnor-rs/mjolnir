@@ -31,7 +31,7 @@ renumbered every reference below, and the run stayed green.
 | 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 | 16 | `every design question cites the rejection rule` | Every text that puts a design question cites the rule giving it an option rejecting every proposal | implement and its approach reference, the filing role's split, fit ask and open questions | forbidding |
 | 17 | `every question that can end the work cites the rule` | Every text that puts a question one of whose answers ends the work cites the rule putting it alone and first, and names its mark | the starting, restoring, implementing, filing, gating, deploying, releasing, adoption and setup roles, at each such ask | forbidding |
-| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, and nothing else is | this repository's own configuration | computed |
+| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, nothing else is, and an entry no push starts is named beside the list with its reason | this repository's own configuration | computed |
 | 19 | `every split document's index lists its parts` | A document split into parts lists each one, as its headings stand, at its own path | every document of `docs/` with a directory of its name | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing

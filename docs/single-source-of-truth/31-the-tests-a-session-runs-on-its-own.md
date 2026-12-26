@@ -8,7 +8,7 @@ guard admits by it, the carrier runs it and the adoption check reports it. The g
 sides of the exception, is held by `enforce.py --self-test`, with every combination of
 `host.run_checks_locally`, `full_suite_locally` and an affected command: nothing asks for a run the
 guard refuses. How a command is launched, and what it is not told of the session, is
-`local_checks.py`'s for both carriers.
+`local_checks.py`'s for both carriers, and so is what `host.local_environment` prepares for it.
 
 ### What this check deliberately does not hold
 
