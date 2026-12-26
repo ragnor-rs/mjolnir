@@ -418,6 +418,9 @@ host:
     - workflow: "Announce carrier"
       mirrors: "python3 plugins/mjolnir/scripts/announce.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Release images"
+      mirrors: "python3 tools/release_images.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Reply defers nothing"
       mirrors: "python3 plugins/mjolnir/scripts/check_reply_defers_nothing.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1144,7 +1147,8 @@ release:
   # tree already carrying this list; every version after it goes through the release role.
   #
   # ⚠️ Nothing is published to a registry: the marketplace is this repository, read by git, so a
-  # version spends nothing that cannot be moved and § 34 asks for no go per release.
+  # version spends nothing that cannot be moved, and the cut itself asks for no go. What becomes
+  # public after the tag does: `announce` below puts one question before any of it.
   #
   # A version with a branch of its own is cut on it: `release/<version>`, which the release role's
   # branch step creates from `main`. A version with none is cut on `main`. How `main` and that
@@ -1175,6 +1179,17 @@ release:
   development:
     suffix: "-dev"
     next: minor
+  # The images are this toolkit's own output over a demo project the script makes. The script is the
+  # checkout's and the commands it runs are the tagged copy's, so a version tagged before the script
+  # existed can be drawn too. Drawings and not recordings: a still image is read at a glance and can
+  # be looked at whole before it is public.
+  announce:
+    tag: "v{version}"
+    readme: "README.md"
+    images:
+      command: 'python3 "$MJOLNIR_CODE_ROOT/tools/release_images.py"'
+      dir: "docs/releases"
+    page: true
 
 billing:
   # ⛔ Nobody is billed for this repository's hours, so there is no period to assemble and no set
