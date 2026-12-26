@@ -451,11 +451,9 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
 
     print("\nA change opens only once every test result it owes has passed at its commit:")
 
-    class Unasked(corrections.FakeTracker):
-        def __getattribute__(self, name: str) -> object:
-            if name in ("__class__", "__dict__"):
-                return object.__getattribute__(self, name)
-            raise AssertionError(f"the tracker was asked for {name}")
+    class Unasked:
+        def invoke(self, operation: str, *_args: object) -> corrections.Answered:
+            raise AssertionError(f"the tracker was asked for {operation}")
 
     with tempfile.TemporaryDirectory() as made:
         where = Path(made).resolve()
@@ -489,7 +487,7 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
 
         one = a_change("one", planted.AFFECTED, planted.END_TO_END)
         one.plan(planted.a_line(scenarios=[flow]))
-        code, said, asked = attempt(one, tracker=Unasked("x"))
+        code, said, asked = attempt(one, tracker=Unasked())
         check("⛔ two owed results nobody took: one refusal names both and what takes each, with "
               "neither the host nor the tracker asked",
               code == REFUSED and asked == 0 and planted.UNIT in said and planted.FLOW in said
@@ -505,13 +503,13 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
             one.commit()
             one.tests()
             one.flows(status, count)
-            code, said, asked = attempt(one, tracker=Unasked("x"))
+            code, said, asked = attempt(one, tracker=Unasked())
             check(f"⛔ {label} is refused, nothing asked",
                   code == REFUSED and asked == 0 and fragment in said, said)
         one.flows()
         one.write("later.txt", "x\n")
         one.commit()
-        code, said, asked = attempt(one, tracker=Unasked("x"))
+        code, said, asked = attempt(one, tracker=Unasked())
         check("⛔ results taken at another commit are refused, nothing asked",
               code == REFUSED and asked == 0 and said.count("taken at another commit") == 2, said)
         one.tests()
@@ -543,7 +541,7 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         check("⛔ an issue with no kept plan owes its unit tests all the same",
               code == REFUSED and asked == 0 and planted.UNIT in said, said)
         three.tests()
-        check("and opens once they passed", attempt(three, tracker=fake)[0] == OPENED)
+        check("and opens once they passed", attempt(three, tracker=fake)[0] == OPENED, "")
         claim.git(three.root, "checkout", "--quiet", "--no-track", "-b", "version-notes")
         code, said, _asked = attempt(three, "--no-item", tracker=fake)
         check("⛔ a change with no issue behind it is refused without them",
@@ -566,7 +564,7 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         with unittest.mock.patch.object(sys.modules[__name__], "hold_what_was_shown",
                                         lets_through):
             check("⛔ planted: with the refusal left out, that change would have opened",
-                  caught and attempt(one, tracker=fake)[0] == OPENED)
+                  caught and attempt(one, tracker=fake)[0] == OPENED, "")
 
 
 def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:

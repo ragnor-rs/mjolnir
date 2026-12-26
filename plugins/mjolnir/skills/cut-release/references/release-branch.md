@@ -5,10 +5,9 @@ What each step does and what refuses it is
 cited and not restated. The branch is composed by the carrier and never here; every command below
 is run from the code root, and each prints its report as it came back for the reply.
 
-⛔ A change that writes a version, and one that brings fixes back, has no item behind it: the finishing
-role is told so, and passes `--no-item` to every command that takes `--item`, by
-[§ 7](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It
-owes the unit tests as any other change does.
+⛔ A change that writes a version, and one that brings fixes back, has no item behind it: the
+finishing role is told so, and passes `--no-item` to every command that takes `--item`, by [§
+7](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It owes the unit tests as any other change does.
 
 ## Branching a version
 

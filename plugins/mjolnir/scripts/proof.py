@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -219,7 +219,7 @@ def _units(subject: _Subject) -> tuple[list[Row], list[str]]:
             found = _pushed_rows(subject, suite, name)
         else:
             found = _suite_rows(subject, suite, record, name)
-        rows.extend(Row(**{**one.__dict__, "label": tier}) for one in found)
+        rows.extend(replace(one, label=tier) for one in found)
     return rows, [said] if said else []
 
 
@@ -273,7 +273,7 @@ def _planned_check(subject: _Subject, command: str, units: list[Row]) -> tuple[R
                     and check.get("state") != local_checks.NOT_HERE:
                 row = _check_row(subject, check)
                 if row.result == local_tests.COUNT_UNREAD:
-                    row = Row(**{**row.__dict__, "result": "passing, and prints no count"})
+                    row = replace(row, result="passing, and prints no count")
                 return (row,)
     return (Row(command, ON_THE_HOST),)
 

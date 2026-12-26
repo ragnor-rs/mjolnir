@@ -538,8 +538,8 @@ marked as not run: a test that was owed and did not run has not passed.
 | the unit tests the change affects | the runs [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine) keeps, or, for a suite read as `run before the push`, the results [§ 18](21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it) keeps | `local_tests.py`, `local_checks.py` |
 | the item's end-to-end scenarios | the runs [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened) keeps, wherever each ran | `scenarios.py` |
 
-What is owed follows from what the project configures. One with no end-to-end suite owes no scenario,
-one with no unit suite owes no unit test, and the section says which.
+What is owed follows from what the project configures. One with no end-to-end suite owes no
+scenario, one with no unit suite owes no unit test, and the section says which.
 
 | The record at the commit | The opening |
 |---|---|

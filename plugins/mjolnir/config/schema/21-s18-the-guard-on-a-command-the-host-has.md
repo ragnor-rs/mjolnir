@@ -114,8 +114,9 @@ whether the change is conflicted, so a conflicted change a mirroring workflow re
 **Commit, run the checks the push would start on that commit, fix and commit until none fails,
 push, then wait for the host's runs.** A check that fails on the host is one more message to a
 person who could do nothing about it, and most of what fails there would have failed here first.
-The host's runs are still waited for and still decide the merge: nothing on the merge path reads
-what a local pass showed.
+The host's runs are still waited for and still decide the merge: nothing that admits one reads what
+a local pass showed, and [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s
+reading of it can only withhold the ask.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --skills-root <the skills root>

@@ -151,27 +151,26 @@ committed into the tree it describes would move the head it is bound to.
 
 The bundle is outside every tree, so the person deciding the merge reads it in the change's body.
 Every body carries an `Evidence` section, rendered for each change. It opens on the commit and
-whether every test result the change owes passed there
-([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each
-line of the item's test plan with its test and the run that held it: the result, the count executed,
-the commit and where it ran. The unit suites follow in the same columns. A line the plan leaves to a
-person shows the person, and one with a reason shows it. Where no plan is kept, the section says why.
-Where the item ties its criteria to tests, the section shows those
-too, and the merge ask holds them, by
-[§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's
-and no key states it. ⛔ **The section is rendered from the kept records, the ledger and the bundle,
-and never written by hand.** Where the item keeps a ledger, it has one row per criterion of the ledger, in its order, with the ledger's wording, the
-reading at the tree's state now, the command, the executed count and the artifact, or the reason a
-criterion stands uncovered. Its first line names the head it was read at, whether the QA critic's
-pass is confirmed there, and whether the bundle holds. A list below it names each finding that pass
-kept: dormant, answered, or carried by the person. ⛔ No result is shown with two values: a reading
-of a test the test records hold too shows the result and the count those records keep, and one they
-contradict is stale. The list of criteria is the ledger's, so the section is no second statement
-of them.
+whether every test result the change owes passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and then shows each line of the
+item's test plan with its test and the run that held it: the result, the count executed, the
+commit and where it ran. The unit suites follow in the same columns. A line the plan leaves to a
+person shows the person, and one with a reason shows it. Where no plan is kept, the section says
+why. Where the item ties its criteria to tests, the section shows those too, and the merge ask
+holds them, by [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them). Like the open-items section, its heading is procedure's and no key states
+it. ⛔ **The section is rendered from the kept records, the ledger and the bundle, and never
+written by hand.** Where the item keeps a ledger, it has one row per criterion of the ledger, in
+its order, with the ledger's wording, the reading at the tree's state now, the command, the
+executed count and the artifact, or the reason a criterion stands uncovered. Its first line names
+the head it was read at, whether the QA critic's pass is confirmed there, and whether the bundle
+holds. A list below it names each finding that pass kept: dormant, answered, or carried by the
+person. ⛔ No result is shown with two values: a reading of a test the test records hold too shows
+the result and the count those records keep, and one they contradict is stale. The list of
+criteria is the ledger's, so the section is no second statement of them.
 
 ⛔ **The finishing role's merge ask is not put where the bundle predates the change's head.** That
-covers the cases below, the last two with or without a ledger, and § 55 adds two where the item ties its criteria to tests (a tie that does not
-hold, and a named test's latest run taken at another state):
+covers the cases below, the last two with or without a ledger, and § 55 adds two where the item
+ties its criteria to tests (a tie that does not hold, and a named test's latest run taken at
+another state):
 
 - a criterion's latest reading taken at an earlier head, tree or configuration;
 - a QA critic's pass that is not confirmed at the tree's state now over the readings it judged:

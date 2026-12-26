@@ -22,6 +22,7 @@ import frozen  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
 import local_tests  # noqa: E402
+import port  # noqa: E402
 import proof  # noqa: E402
 import qa  # noqa: E402
 import scenarios  # noqa: E402
@@ -223,8 +224,9 @@ def self_test() -> int:
             import io  # noqa: PLC0415
 
             said = io.StringIO()
+            one_port: dict[str, object] = {"a": None}
             with (mock.patch.object(adapter_suites, "installed_suites", return_value=suites),
-                  mock.patch.object(adapter_suites.port, "surface_ports", return_value={"a": None}),
+                  mock.patch.object(port, "surface_ports", return_value=one_port),
                   contextlib.redirect_stdout(said)):
                 adapter_suites.main([])
             return said.getvalue()

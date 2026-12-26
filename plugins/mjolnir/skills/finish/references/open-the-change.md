@@ -86,8 +86,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --root <work-root> -
 
 The lines `local_checks.py report` prints, with the same two options, go in the reply and in the
 change's own plan as they come: a check named there as not run is written as not run, with its
-reason. ⛔ A unit suite named there as not run lets the push go and opens nothing, as one that printed
-no count does.
+reason. ⛔ A unit suite named there as not run lets the push go and opens nothing, as one that
+printed no count does.
 
 ## The item's end-to-end scenarios, before the change is opened
 
@@ -314,14 +314,12 @@ before it writes, makes the create once and reads the change back.
   name. Each field under `unstated` — a milestone, labels, assignees, requested reviewers or a
   draft state the host reads as set — is named in the reply and in the merge ask, and each under
   `differs` is a base, head or title the host holds other than the one given.
-- **It exits 1** ⇒ refused before anything is sent to the host: a test result the change owes that has
-  not passed at the commit, each named with the command that takes it; an `Evidence` section that is
-  not the render, which is rendered again; the base, the title, the body; or a
-  change to the kept test plan or a scenario with neither the person's go nor a stated repair, named
-  with its lines ([`§
-  47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)),
-  which goes back to the implementing role. Nothing
-  is opened; fix what it names and run it again.
+- **It exits 1** ⇒ refused before anything is sent to the host: a test result the change owes that
+  has not passed at the commit, each named with the command that takes it; an `Evidence` section
+  that is not the render, which is rendered again; the base, the title, the body; or a change to
+  the kept test plan or a scenario with neither the person's go nor a stated repair, named with
+  its lines ([`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)), which goes back to the implementing role. Nothing is opened; fix what it
+  names and run it again.
 - **It exits 4** ⇒ read back as not opened, the client's own output named.
 - **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until
   `gh pr list --head <the claim's branch>` is read: a create the host took and a read that failed
