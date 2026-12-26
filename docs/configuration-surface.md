@@ -4931,13 +4931,13 @@ with the accepting half at
 [`schema.md § 41`](../plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md#what-the-criteria-are-read-from-and-the-four-buckets-one-falls-in).
 
 - **A section rendered, not written, and compared with a fresh render.** `qa.py render` produces
-  the section from the ledger and the bundle at the tree's state now, and `qa.py ask` compares the
-  body's section with a fresh render line by line, folding only line endings, trailing whitespace
-  and the blank lines around it. The section runs to the next heading at its own level or above,
-  so text added under a subheading inside it is compared too. A hand edit, an added subheading and
-  a section left from an earlier head read the same way: as not the render. That comparison is
-  what makes "cannot disagree" hold, because the section carries no fact the ledger and the bundle
-  do not.
+  the section from the records of the tests, the ledger and the bundle at the tree's state now,
+  and `qa.py ask` compares the body's section with a fresh render line by line, folding only line
+  endings, trailing whitespace and the blank lines around it. The section runs to the next heading
+  at its own level or above, so text added under a subheading inside it is compared too. A hand
+  edit, an added subheading and a section left from an earlier head read the same way: as not the
+  render. That comparison is what makes "cannot disagree" hold, because the section carries no
+  fact the records do not.
 - **The ask, not a host gate, holds it.** A § 20 gate runs with what a checkout holds and nothing
   else, and the bundle lives in § 11's store, outside every checkout. So the section is procedure's,
   like the open-items section, rather than a `body_sections` entry, and the finishing role runs
@@ -4947,7 +4947,9 @@ with the accepting half at
   change's head or carries anything beyond it each withdraw the ask. The missing pass is among
   them because the review found the gate otherwise passed a bundle no critic judged while it
   withdrew one a critic judged and a reading then extended. An open, failing or uncovered criterion
-  is shown in the section and named in the ask, and the person decides on it.
+  is shown in the section and named in the ask, and the person decides on it. A test result the
+  change owes is the exception: one that failed or did not run withdraws the ask, by
+  [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 - **Accept names the ledger's ids.** Where a ledger is kept, `verify.py record` refuses a criterion
   the ledger does not hold and reports one it holds no reading for, which holds the item. Each row
   carries the bundle's latest reading beside the deploy reading, from the same derivation the
@@ -5552,9 +5554,9 @@ feature could ship with every unit test green and no scenario exercising it (#58
   run` here, which the evidence section shows. A paid end-to-end suite has a run of its own, on the
   person's go.
 - **The person sees the ties in the evidence section, and a broken tie withdraws the ask**, at
-  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown).
-  A test not run or failing withdraws nothing, as an open criterion withdraws nothing under § 48:
-  the person deciding the merge reads it there.
+  [`schema.md § 55 → What the person is shown`](../plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md#what-the-person-deciding-the-merge-is-shown). A tie to a test not run or failing withdraws
+  nothing by that section: the person deciding the merge reads it there. Where the test is one the
+  change owes, its result withdraws the ask by [`schema.md § 7`](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 - **Measured** on the carrier's own suite only, in a repository and with suites it builds. No
   project keeps a ledger yet, and none states a register beside one.
 

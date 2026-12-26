@@ -96,6 +96,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A commit in the shared checkout with no claim, held at the call
   - An item created by hand, outside the filing role, held at the call
   - A change opened outside the finishing role's command, held at the call
+  - What a change's tests have shown before it is opened
   - A merge made outside the finishing role's command, held at the call
   - A push whose checks have not passed here, held at the call
   - A done check a person answers holds the merge before the ask does

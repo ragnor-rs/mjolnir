@@ -38,10 +38,12 @@ Usage:
                                                    the person's answer at the pass cap
     qa.py [--skills-root S] read --item N [--root R]
                                                    every criterion's evidence at the tree's state now
-    qa.py [--skills-root S] render --item N [--into BODY] [--root R]
+    qa.py [--skills-root S] render [--item N... | --no-item] [--into BODY] [--root R]
                                                    the body's evidence section, printed or written
-                                                   into BODY in place
-    qa.py [--skills-root S] ask --item N --body BODY --head SHA --change OWNER/REPO#N [--root R]
+                                                   into BODY in place; the branch names the item
+                                                   where neither is given
+    qa.py [--skills-root S] ask [--item N... | --no-item] --body BODY --head SHA
+                                  --change OWNER/REPO#N [--root R]
                                                    whether the merge ask may be put over BODY,
                                                    reading the change's done checks on the host
     qa.py --self-test                              plant each refused shape and assert the refusal
@@ -66,12 +68,13 @@ import json
 import os
 import platform
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from typing import Callable, Protocol
+from typing import TYPE_CHECKING, Callable, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -82,6 +85,9 @@ import config as reader  # noqa: E402 -- the one reader, never a second parser
 import executed  # noqa: E402 -- § 16's grammar, never a second one
 import ledger  # noqa: E402 -- § 44's binding and criteria, never a second copy
 import rules_files  # noqa: E402 -- the split reading the suite stands in for
+
+if TYPE_CHECKING:
+    import proof
 
 CITATION = "§ 48"
 FORMAT = 1
@@ -97,8 +103,6 @@ LOCAL = "local"
 SECTION = "Evidence"
 OPEN_ITEMS = "open items"
 NONE = "—"
-NO_LEDGER = ("No criteria ledger is kept for this item, so there is no evidence bundle to show "
-             "(§ 44, § 48).")
 LIVE_GUARD_TOOLS = "live_guard.session_tools"
 LIVE_GUARD_LOCAL = "live_guard.local_names"
 
@@ -1106,16 +1110,22 @@ def _code(text: str) -> str:
     return f"`` {flat} ``" if "`" in flat else f"`{flat}`"
 
 
-def section(answer: reader.Block | None) -> str:
-    """The body section, rendered from `read`'s answer and from nothing else.
+def section(answers: list[reader.Block], proven: proof.Proof) -> str:
+    """The body section, rendered from the kept records and from nothing else (§ 48).
 
-    ⛔ Nothing in it is typed by a role: every line is the ledger's criteria and
-    the bundle's readings at the state `answer` was read at, so the section and
-    the ledger cannot disagree. Where the item keeps no ledger the section says
-    that, in one line.
+    ⛔ Nothing in it is typed by a role: what the tests showed is `proof.read`'s, and every ledger
+    line is the ledger's criteria and the bundle's readings at the state `answers` were read at.
     """
-    if answer is None:
-        return NO_LEDGER
+    import proof  # noqa: PLC0415
+
+    kept = [_ledger_lines(answer) for answer in answers]
+    lines = [" ".join([proof.summary(proven), *[told for told, _ in kept]]), ""]
+    for _told, below in kept:
+        lines += [*below, ""]
+    return "\n".join([*lines, *proof.rendered(proven)]).rstrip("\n")
+
+
+def _ledger_lines(answer: reader.Block) -> tuple[str, list[str]]:
     at = reader.as_text(reader.as_block(answer.get("at")).get("head"))
     critic_reading = reader.as_block(answer.get("critic"))
     moved = reader.as_texts(critic_reading.get("moved"))
@@ -1131,15 +1141,16 @@ def section(answer: reader.Block | None) -> str:
     # tying nothing renders the section exactly as it did before that section existed.
     tied = reader.as_block(answer.get("ties"))
     tests = {reader.as_text(entry.get("id")): entry for entry in reader.as_blocks(tied.get("criteria"))}
-    lines = [f"Rendered from the criteria ledger and the evidence bundle ({CITATION}) at `{at}`; "
-             f"{passed}. {holds}", ""]
+    told = (f"The criteria ledger and the evidence bundle of issue "
+            f"{reader.as_text(answer.get('item'))} ({CITATION}), read at `{at}`: {passed}. {holds}")
+    lines: list[str] = []
     kept_findings = disclosed(critic_reading)
     if kept_findings:
         lines += ["Kept on the QA critic's pass rather than refused on:", "",
                   *[f"- {_flat(line)}" for line in kept_findings], ""]
     if tied:
         refused_ties = reader.as_texts(tied.get("refused"))
-        lines[-1:] = [f"The tests tied to the criteria (§ 55): "
+        lines += [f"The tests tied to the criteria (§ 55): "
                       + ("every tie holds." if not refused_ties else
                          "; ".join(refused_ties) + "."), ""]
         lines += ["| Criterion | Reading | Command | Executed | Artifact | Tests |",
@@ -1172,7 +1183,54 @@ def section(answer: reader.Block | None) -> str:
             shown_tests = ties.cell(tests.get(reader.as_text(entry.get("id")), {}))
             cells.append(_cell(shown_tests) if shown_tests else NONE)
         lines.append(f"| {' | '.join(cells)} |")
-    return "\n".join(lines)
+    return told, lines
+
+
+def _shown_by(command: str, proven: proof.Proof) -> list[proof.Row]:
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return []
+    if any(os.path.basename(word) == "scenarios.py" for word in words) and "read" in words:
+        named = [words[at + 1] for at, word in enumerate(words[:-1]) if word == "--scenario"]
+        rows = [row for name in named for row in proven.scenarios if row.test == name]
+        return rows if len(rows) == len(named) else []
+    normal = reader._normalised_command(command)  # noqa: SLF001
+    return [row for row in proven.units if row.owed
+            and reader._normalised_command(row.test) == normal]  # noqa: SLF001
+
+
+def reconciled(answer: reader.Block, proven: proof.Proof) -> reader.Block:
+    criteria: list[reader.Value] = []
+    refused = [*reader.as_list(answer.get("refused"))]
+    open_ids = [*reader.as_list(answer.get("open"))]
+    for entry in reader.as_blocks(answer.get("criteria")):
+        evidence = reader.as_block(entry.get("evidence"))
+        rows = _shown_by(reader.as_text(evidence.get("command")), proven)
+        if rows and entry.get("reading") == STALE:
+            entry = {**entry, "evidence": {**evidence, "executed": None}}
+        if not rows or entry.get("reading") not in READING_STATES:
+            criteria.append(entry)
+            continue
+        counts_kept = {row.executed for row in rows}
+        if (entry.get("reading") == PASSING) != all(row.holds for row in rows):
+            why = ("the kept test record says otherwise: "
+                   + "; ".join(f"{row.test}: {row.result}" for row in rows))
+            criteria.append({**entry, "reading": STALE, "why": why,
+                             "evidence": {**evidence, "executed": None}})
+            refused.append({"id": entry.get("id"), "why": why})
+            open_ids += [entry.get("id")] if entry.get("id") not in open_ids else []
+            continue
+        criteria.append({**entry, "evidence": {
+            **evidence, "executed": counts_kept.pop() if len(counts_kept) == 1 else None}})
+    return {**answer, "criteria": criteria, "refused": refused, "open": open_ids,
+            "holds": answer.get("holds") is True and not open_ids}
+
+
+def ledgers(resolved: reader.Config, root: str, items: list[str],
+            proven: proof.Proof) -> list[reader.Block]:
+    kept = [current(resolved, root, item) for item in items]
+    return [reconciled(answer, proven) for answer in kept if answer is not None]
 
 
 def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
@@ -1238,8 +1296,22 @@ def _trimmed(lines: list[str]) -> list[str]:
     return held
 
 
-def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str,
-        clean: bool, held: list[str] | None = None, offer: bool = False) -> reader.Block:
+def differs(body: str, rendered: str) -> str:
+    lines = body.splitlines()
+    found = [lines[start + 1:end] for start, end in _spans(lines)]
+    if not found:
+        return f"the body carries no `{SECTION}` section; `qa.py render --into` writes it"
+    if len(found) > 1:
+        return f"the body states `{SECTION}` {len(found)} times"
+    if _trimmed(found[0]) != _trimmed(rendered.splitlines()):
+        return (f"the body's `{SECTION}` section is not what the kept records render at this "
+                f"state: it was written by hand or rendered at another state, and "
+                f"`qa.py render --into` writes it again")
+    return ""
+
+
+def ask(answers: list[reader.Block], proven: proof.Proof, body: str, change_head: str,
+        tree_head: str, clean: bool, held: list[str] | None = None, offer: bool = False) -> reader.Block:
     """Whether the merge ask may be put over this body, and every reason it is withdrawn.
 
     ⛔ Withdrawn where the bundle predates the change's head: a reading taken at
@@ -1251,8 +1323,8 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     person something other than the evidence. Where the item ties its criteria
     to tests (§ 55), withdrawn too over a tie that does not hold and over a
     named test whose latest run is stale. An open, failing or uncovered
-    criterion withdraws nothing: it is shown in the section, and the person
-    reads it there. `held` is every reason the change's done checks hold the ask,
+    criterion withdraws nothing by itself: it is shown in the section, and the
+    person reads it there. `held` is every reason the change's done checks hold the ask,
     read on the host by `done_held` (§ 7), each withdrawing it.
     """
     if not ledger.SHA.match(change_head):
@@ -1265,7 +1337,7 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
     if not clean:
         withdrawn.append("the tree carries changes beyond its head, so evidence read over it is "
                          "about content the change does not hold")
-    if answer is not None:
+    for answer in answers:
         for refusal in reader.as_blocks(answer.get("refused")):
             withdrawn.append(f"criterion {reader.as_text(refusal.get('id'))}'s reading is stale: "
                              f"{reader.as_text(refusal.get('why'))}")
@@ -1282,32 +1354,27 @@ def ask(answer: reader.Block | None, body: str, change_head: str, tree_head: str
         for stale in reader.as_texts(tied.get("stale")):
             withdrawn.append(f"{stale}, so the named tests were not run at the head about to "
                              f"merge (§ 55)")
-    rendered = section(answer)
-    lines = body.splitlines()
-    found = [lines[start + 1:end] for start, end in _spans(lines)]
-    if not found:
-        withdrawn.append(f"the body carries no `{SECTION}` section; `qa.py render --into` writes it")
-    elif len(found) > 1:
-        withdrawn.append(f"the body states `{SECTION}` {len(found)} times")
-    elif _trimmed(found[0]) != _trimmed(rendered.splitlines()):
-        withdrawn.append(f"the body's `{SECTION}` section is not what the ledger and the bundle "
-                         f"render at this state: it was written by hand or rendered at another "
-                         f"state, and `qa.py render --into` writes it again")
+    withdrawn.extend(proven.refusals)
+    rendered = section(answers, proven)
+    apart = differs(body, rendered)
+    if apart:
+        withdrawn.append(apart)
     withdrawn.extend(held or [])
     return {
-        "item": answer.get("item") if answer is not None else None,
+        "item": ", ".join(plan.item for plan in proven.plans if plan.item) or None,
         "head": change_head,
-        "ledger": answer is not None,
+        "ledger": bool(answers),
         "section": SECTION,
         "summary": rendered.splitlines()[0],
         "criteria": [{"id": entry.get("id"), "reading": entry.get("reading")}
-                     for entry in reader.as_blocks(answer.get("criteria"))] if answer else [],
+                     for answer in answers for entry in reader.as_blocks(answer.get("criteria"))],
         "put": not withdrawn,
         "offer": offer,
         "put_as": ("the merge offer `merge_offer.py compose` prints, which carries "
                    "`human_verification`" if offer else "the merge ask") if not withdrawn else None,
         "withdrawn": withdrawn,
-        "disclosed": [*disclosed(reader.as_block(answer.get("critic")))] if answer else [],
+        "disclosed": [line for answer in answers
+                      for line in disclosed(reader.as_block(answer.get("critic")))],
     }
 
 
@@ -1351,7 +1418,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("form")
     for name in ("path", "take", "uncover", "settle", "confirm", "at-cap", "read", "render", "ask"):
         command = sub.add_parser(name)
-        command.add_argument("--item", required=True)
+        if name in ("render", "ask"):
+            command.add_argument("--item", action="append", default=None,
+                                 help="an item the change carries, where the branch names none")
+            command.add_argument("--no-item", action="store_true",
+                                 help="no item is behind the change")
+        else:
+            command.add_argument("--item", required=True)
         command.add_argument("--root", default=".", help="the tree the item's work is in")
         if name == "render":
             command.add_argument("--into", default=None,
@@ -1411,12 +1484,35 @@ def done_held(resolved: Reading, change: str, head: str,
     return held, offer
 
 
-def asked(resolved: reader.Config, item: str, root: str, body: str, change: str, head: str,
-          host: Callable[[list[str], int], tuple[int, str]] | None = None) -> reader.Block:
-    evidence = current(resolved, root, item)
+def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
+          host: Callable[[list[str], int], tuple[int, str]] | None = None,
+          no_item: bool = False) -> reader.Block:
+    answers, proven = proven_at(resolved, items, root, no_item, head)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
-    return ask(evidence, body, head, ledger.head(root), clean, held, offer)
+    return ask(answers, proven, body, head, ledger.head(root), clean, held, offer)
+
+
+def proven_at(resolved: reader.Config, items: list[str], root: str, no_item: bool,
+              commit: str = "") -> tuple[list[reader.Block], proof.Proof]:
+    carried, proven = proof_at(resolved, items, root, no_item, commit)
+    return ledgers(resolved, root, carried, proven), proven
+
+
+def proof_at(resolved: reader.Config, items: list[str], root: str, no_item: bool,
+             commit: str = "") -> tuple[list[str], proof.Proof]:
+    import local_checks  # noqa: PLC0415
+    import proof  # noqa: PLC0415
+    import test_plan  # noqa: PLC0415
+
+    try:
+        branch = local_checks.branch_of(root)
+        carried = proof.items_of(resolved, root, branch, items, no_item)
+    except proof.ProofError as error:
+        raise QAError(str(error)) from error
+    except (local_checks.Unreadable, test_plan.Unreadable) as error:
+        raise Unreadable(str(error)) from error
+    return carried, proof.read(resolved, root, branch, commit or ledger.head(root), carried)
 
 
 def main(argv: list[str], *,
@@ -1435,31 +1531,36 @@ def main(argv: list[str], *,
         return 2
     import critic  # noqa: E402 -- imported here, since the critic's carrier imports the ledger
 
+    named: object = getattr(args, "item", None)
+    listed: list[object] = named if isinstance(named, list) else []
+    items = [one for one in listed if isinstance(one, str)]
+    without: object = getattr(args, "no_item", False)
     item, root = _arg(args, "item") or "", os.path.abspath(_arg(args, "root") or ".")
     try:
         resolved = reader.load(_arg(args, "skills_root") or ".")
+        if chosen == "render":
+            answers, proven = proven_at(resolved, items, root, without is True)
+            rendered = section(answers, proven)
+            target = _arg(args, "into")
+            if target is None:
+                print(rendered)
+                return 0
+            written = into(_body(target), rendered)
+            with open(target, "w", encoding="utf-8") as out:
+                out.write(written)
+            _print({"item": [plan.item for plan in proven.plans if plan.item], "into": target,
+                    "section": SECTION, "summary": rendered.splitlines()[0]})
+            return 0
+        if chosen == "ask":
+            verdict = asked(resolved, items, root, _body(_arg(args, "body") or ""),
+                            _arg(args, "change") or "", _arg(args, "head") or "", host,
+                            without is True)
+            _print(verdict)
+            return 0 if verdict["put"] else 1
         path = path_for(resolved, root, item)
         if chosen == "path":
             _print({"item": item, "path": path, "kept": os.path.exists(path)})
             return 0
-        if chosen in ("render", "ask"):
-            if chosen == "render":
-                rendered_from = current(resolved, root, item)
-                rendered = section(rendered_from)
-                target = _arg(args, "into")
-                if target is None:
-                    print(rendered)
-                    return 0
-                written = into(_body(target), rendered)
-                with open(target, "w", encoding="utf-8") as out:
-                    out.write(written)
-                _print({"item": item, "into": target, "section": SECTION,
-                        "summary": rendered.splitlines()[0]})
-                return 0
-            verdict = asked(resolved, item, root, _body(_arg(args, "body") or ""),
-                            _arg(args, "change") or "", _arg(args, "head") or "", host)
-            _print(verdict)
-            return 0 if verdict["put"] else 1
         cap = passes_cap(resolved)
         if chosen in WRITES:
             # ⛔ One record per item for every tree of the repository: a second session on a
@@ -1648,6 +1749,18 @@ def self_test() -> int:
         if os.path.exists(planted):
             os.remove(planted)
 
+        def owed_by(answer: reader.Block | None) -> proof.Proof:
+            item = "70" if answer is None else reader.as_text(answer.get("item"))
+            return proven_at(resolved, [item], repo, False)[1]
+
+        def its_section(answer: reader.Block | None) -> str:
+            return section([] if answer is None else [answer], owed_by(answer))
+
+        def put(answer: reader.Block | None, body: str, at: str, tree_at: str, clean: bool,
+                held: list[str] | None = None, offer: bool = False) -> reader.Block:
+            return ask([] if answer is None else [answer], owed_by(answer), body, at, tree_at,
+                       clean, held, offer)
+
         print("an artifact")
         shot = os.path.join(where, "shot.png")
         with_art = take(path, resolved, "7", "c1", repo,
@@ -1697,7 +1810,7 @@ def self_test() -> int:
         answer = read(load(path, "7"), item_ledger, now)
         check_that("every criterion passing or uncovered still waits on the QA critic",
                    answer["open"] == [] and answer["holds"] is False, str(answer))
-        unjudged = ask(answer, into("## Summary\n\nx\n", section(answer)), ledger.head(repo),
+        unjudged = put(answer, into("## Summary\n\nx\n", its_section(answer)), ledger.head(repo),
                        ledger.head(repo), True)
         check_that("fresh readings no QA critic's pass judged withdraw the ask",
                    unjudged["put"] is False
@@ -1829,12 +1942,12 @@ def self_test() -> int:
                        {"id": "f3", "claim": answered_one["claim"], "settled": "s1",
                         "record": record_nine}], str(nine_pass))
         nine_now = current(resolved, repo, "9")
-        nine_section = section(nine_now)
+        nine_section = its_section(nine_now)
         check_that("the Evidence section names the dormant finding and the answered one, with "
                    "the record it contradicts",
                    "dormant finding f2" in nine_section and "answered finding f3" in nine_section
                    and record_nine in nine_section, nine_section)
-        nine_ask = ask(nine_now, into("## Summary\n\nx\n", nine_section), head, head, True)
+        nine_ask = put(nine_now, into("## Summary\n\nx\n", nine_section), head, head, True)
         check_that("the merge ask carries each kept finding under `disclosed`",
                    nine_ask["put"] is True and len(reader.as_list(nine_ask["disclosed"])) == 2,
                    str(nine_ask))
@@ -1868,7 +1981,7 @@ def self_test() -> int:
                    reader.as_blocks(carried_pass.get("carried")) == [
                        {"id": "f1", "claim": firing_one(6)["claim"]}]
                    and carried_pass.get("carried_by") == "the person", str(carried_pass))
-        carried_section = section(current(resolved, repo, "9"))
+        carried_section = its_section(current(resolved, repo, "9"))
         check_that("the Evidence section names a carried finding and who carried it",
                    "open finding f1 carried to the merge ask by the person" in carried_section,
                    carried_section)
@@ -1916,7 +2029,7 @@ def self_test() -> int:
                         "record": record_ten}] and "carried" not in ten_pass, str(ten_pass))
         check_that("confirming over the answered pass records no further refused pass",
                    at_cap(load(path_ten, "10"), head)[0] == 2, str(load(path_ten, "10")))
-        ten_section = section(current(resolved, repo, "10"))
+        ten_section = its_section(current(resolved, repo, "10"))
         check_that("the Evidence section names the answered finding with the record it was given "
                    "in", "answered finding f1" in ten_section and record_ten in ten_section,
                    ten_section)
@@ -1999,7 +2112,7 @@ def self_test() -> int:
 
         print("the body's section, rendered from the ledger")
         holding = current(resolved, repo, "7")
-        rendered = section(holding)
+        rendered = its_section(holding)
         rows = [line for line in rendered.splitlines() if line.startswith("| c")]
         check_that("the section has one row per ledger criterion, in the ledger's order",
                    [row.split(":", 1)[0] for row in rows] == ["| c1", "| c2", "| c3"], rendered)
@@ -2018,36 +2131,36 @@ def self_test() -> int:
                    and body.startswith("## Summary"), body)
         check_that("writing it again over the same state changes nothing",
                    into(body, rendered) == body, into(body, rendered))
-        verdict = ask(holding, body, head, head, True)
+        verdict = put(holding, body, head, head, True)
         check_that("a body carrying the section as rendered at the head puts the ask",
                    verdict["put"] is True, str(verdict))
         edited = body.replace(f"| {PASSING} |", f"| {PASSING} (checked by hand) |", 1)
-        verdict = ask(holding, edited, head, head, True)
+        verdict = put(holding, edited, head, head, True)
         check_that("a section edited by hand withdraws the ask",
                    verdict["put"] is False and "written by hand" in str(verdict["withdrawn"]),
                    str(verdict))
-        verdict = ask(holding, draft, head, head, True)
+        verdict = put(holding, draft, head, head, True)
         check_that("a body with no section withdraws the ask",
                    verdict["put"] is False and "no `Evidence` section" in str(verdict["withdrawn"]),
                    str(verdict))
         doubled = body + f"\n## {SECTION}\n\n{rendered}\n"
         check_that("a body stating the section twice withdraws the ask",
-                   ask(holding, doubled, head, head, True)["put"] is False, "put")
+                   put(holding, doubled, head, head, True)["put"] is False, "put")
         ok, detail = refused(lambda: into(doubled, rendered), "2 times")
         check_that("a body stating the section twice is not written into", ok, detail)
-        verdict = ask(holding, body, "1" * 40, head, True)
+        verdict = put(holding, body, "1" * 40, head, True)
         check_that("a change whose head is not the tree's withdraws the ask",
                    verdict["put"] is False and "not read at the head" in str(verdict["withdrawn"]),
                    str(verdict))
-        ok, detail = refused(lambda: ask(holding, body, head[:12], head, True), "whole commit")
+        ok, detail = refused(lambda: put(holding, body, head[:12], head, True), "whole commit")
         check_that("an abbreviated head is refused", ok, detail)
-        verdict = ask(holding, body, head, head, False)
+        verdict = put(holding, body, head, head, False)
         check_that("a tree carrying changes beyond its head withdraws the ask",
                    verdict["put"] is False and "beyond its head" in str(verdict["withdrawn"]),
                    str(verdict))
         annotated = body.replace("## Open items",
                                  "### c1\n\npassing, checked by hand\n\n## Open items", 1)
-        verdict = ask(holding, annotated, head, head, True)
+        verdict = put(holding, annotated, head, head, True)
         check_that("text written by hand under a subheading inside the section withdraws the ask",
                    verdict["put"] is False and "written by hand" in str(verdict["withdrawn"]),
                    str(verdict))
@@ -2065,10 +2178,10 @@ def self_test() -> int:
         ok, detail = malformed(lambda: latest(planted_bundle, lone), "c9")
         check_that("a bundle criterion the ledger does not hold is refused by the one derivation",
                    ok, detail)
-        bare = into(draft, section(None))
-        verdict = ask(None, bare, head, head, True)
-        check_that("an item keeping no ledger renders that, and the ask is put over it",
-                   section(None) == NO_LEDGER and verdict["put"] is True
+        bare = into(draft, its_section(None))
+        verdict = put(None, bare, head, head, True)
+        check_that("an item keeping no ledger renders what its change owes, and the ask is put over it",
+                   "No test plan is kept for issue 70" in its_section(None) and verdict["put"] is True
                    and verdict["ledger"] is False, str(verdict))
         body_file = os.path.join(where, "body.md")
         with open(body_file, "w", encoding="utf-8") as out:
@@ -2115,11 +2228,11 @@ def self_test() -> int:
         withheld, as_offer = done_held(project_done, a_change, head, on_host(head))
         check_that("an unanswered `human_verification` withdraws nothing: the ask is put as the "
                    "merge offer (issue 873)", withheld == [] and as_offer, f"{withheld}")
-        verdict = ask(None, into(draft, section(None)), head, head, True, withheld, as_offer)
+        verdict = put(None, into(draft, its_section(None)), head, head, True, withheld, as_offer)
         check_that("and `ask` says so, naming the command that composes it",
                    verdict["put"] is True and verdict["offer"] is True
                    and "merge_offer.py compose" in str(verdict["put_as"]), str(verdict))
-        verdict = ask(None, into(draft, section(None)), head, head, True)
+        verdict = put(None, into(draft, its_section(None)), head, head, True)
         check_that("where no check waits it is the plain ask", verdict["offer"] is False
                    and verdict["put_as"] == "the merge ask", str(verdict))
         failed = enforce.record_body(checked, "it fails", "a-person", "x", head, "declined")
@@ -2127,7 +2240,7 @@ def self_test() -> int:
         check_that("⛔ one a person declined at this head withdraws the ask, naming the check",
                    len(withheld) == 1 and f"`{checked}`" in withheld[0] and not as_offer,
                    f"{withheld}")
-        verdict = ask(None, into(draft, section(None)), head, head, True, withheld)
+        verdict = put(None, into(draft, its_section(None)), head, head, True, withheld)
         check_that("and the reason stands among the ask's withdrawals",
                    verdict["put"] is False and withheld[0] in reader.as_texts(verdict["withdrawn"]),
                    str(verdict))
@@ -2169,7 +2282,7 @@ def self_test() -> int:
 
         gate_body = os.path.join(where, "gate-body.md")
         with open(gate_body, "w", encoding="utf-8") as out:
-            out.write(into(draft, section(None)))
+            out.write(into(draft, its_section(None)))
 
         def a_gate_run(ident: int, status: str, conclusion: str, started: str) -> reader.Block:
             return {"databaseId": ident, "status": status, "conclusion": conclusion,
@@ -2260,13 +2373,13 @@ def self_test() -> int:
         check_that("the critic's pass at the earlier head no longer confirms",
                    reader.as_block(answer["critic"]).get("confirmed") is False, str(answer))
         moved_head = ledger.head(repo)
-        verdict = ask(answer, body, moved_head, moved_head, True)
+        verdict = put(answer, body, moved_head, moved_head, True)
         check_that("a bundle that predates the head withdraws the ask, naming each stale reading",
                    verdict["put"] is False
                    and "criterion c1's reading is stale" in str(verdict["withdrawn"])
                    and "QA critic's pass was taken before" in str(verdict["withdrawn"]),
                    str(verdict))
-        verdict = ask(answer, into(body, section(answer)), moved_head, moved_head, True)
+        verdict = put(answer, into(body, its_section(answer)), moved_head, moved_head, True)
         check_that("rendering the section again at the new head does not put the ask",
                    verdict["put"] is False and verdict["withdrawn"] != [], str(verdict))
         check_that("`ask` exits 1 where the bundle predates the head",
@@ -2354,6 +2467,10 @@ def self_test() -> int:
                    _quiet(lambda: main(["--skills-root", project, "read", "--item", "99",
                                         "--root", repo])) == 2, "")
 
+    print("\nWhat a change's tests have shown, and the section that shows it (proof.py):")
+    import _proof_suite  # noqa: PLC0415
+
+    failures += _proof_suite.self_test()
     print(f"{'FAILED' if failures else 'passed'}: {failures} failure(s)")
     return 1 if failures else 0
 
