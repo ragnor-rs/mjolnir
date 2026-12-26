@@ -690,14 +690,21 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         body_file, facts_file = Path(where) / "body.md", Path(where) / "facts.md"
         body_file.write_text(none_behind, encoding="utf-8")
         facts_file.write_text(_FACTS, encoding="utf-8")
-        with (mock.patch.object(sys.modules[__name__], "compose", return_value=({}, "")) as asked,
+        handed: list[tuple[list[str], bool]] = []
+
+        def noting(_resolved: reader.Config, _change: str, _head: str, items: list[str], _root: str,
+                   _body: str, _facts: str, _run: object = None, *,
+                   no_item: bool = False) -> tuple[dict[str, object], str]:
+            handed.append((items, no_item))
+            return {}, ""
+
+        with (mock.patch.object(sys.modules[__name__], "compose", noting),
               contextlib.redirect_stdout(io.StringIO())):
             main(["--skills-root", project, "compose", "--change", _CHANGE, "--head", head,
                   "--no-item", "--root", repo, "--body", str(body_file), "--facts",
                   str(facts_file)])
         check("and `compose --no-item` hands that over, with no item named",
-              asked.call_args.args[3] == [] and asked.call_args.kwargs == {"no_item": True},
-              str(asked.call_args))
+              handed == [([], True)], str(handed))
 
         ran: dict[str, object] = {"head": head}
         named: dict[str, object] = {"configured": True}

@@ -462,7 +462,8 @@ def self_test() -> int:
         print("What is owed is read from the commit, and each result keeps its own:")
         nine = a_change(END_TO_END)
         stated = Path(nine.root) / ".claude" / "mjolnir.yaml"
-        settings = reader.as_block(reader.as_value(json.loads(stated.read_text(encoding="utf-8"))))
+        written: object = json.loads(stated.read_text(encoding="utf-8"))
+        settings = reader.as_block(reader.as_value(written))
         settings["e2e_register"] = {
             "carrier": "file", "suite": "e2e", "cases": "*.py", "register": "docs/e2e.md",
             "heading": "Scenarios", "exemptions": "Uncovered", "judged": ["app"],

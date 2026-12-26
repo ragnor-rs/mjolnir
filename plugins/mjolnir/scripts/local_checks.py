@@ -210,9 +210,9 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
             "key": key, "workflows": [*named_by], "command": first["command"],
             reader.COMMAND_ROOT_REF: first.get(reader.COMMAND_ROOT_REF), "runs": first["runs"],
             "answer": RUNS, "why": None,
-            "not_reached": sorted({reader.as_text(record["workflow"]) for record, answer in answers
-                                   if answer["answer"] == host_checks.OUT_OF_SCOPE}
-                                  - {*named_by}),
+            "not_reached": [*sorted({reader.as_text(record["workflow"]) for record, answer in answers
+                                     if answer["answer"] == host_checks.OUT_OF_SCOPE}
+                                    - {*named_by})],
         }
         if reached:
             why = next((reason for record in reached
@@ -1256,7 +1256,8 @@ def self_test() -> int:
                    {name: entry.get("executed") for name, entry in recorded().items()}
                    == {"Counted": 4, "Uncounted": None, "None ran": 0}, recorded())
         with open(path, encoding="utf-8") as handle:
-            older = reader.as_block(reader.as_value(json.load(handle)))
+            was_kept: object = json.load(handle)
+        older = reader.as_block(reader.as_value(was_kept))
         for entry in reader.as_block(older["checks"]).values():
             reader.as_block(entry).pop("executed", None)
         with open(path, "w", encoding="utf-8") as handle:

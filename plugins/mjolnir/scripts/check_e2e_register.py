@@ -337,6 +337,7 @@ def read_subject(root: str, facet: Facet, base: str | None = None,
         raise Unreadable(f"the diff against `{base[:12]}` could not be read: {diff.stderr.strip()}")
 
     register = str(facet["register"])
+    register_now: str | None
     try:
         if at is None:
             with open(os.path.join(root, register), encoding="utf-8") as handle:
