@@ -116,6 +116,7 @@ renumbered every reference below, and the run stayed green.
 | 15 | `no artifact carries a figure computed from the repository's files` | No undated size or line count beside a file of this repository | every document with a role | forbidding |
 | 16 | `every design question cites the rejection rule` | Every text that puts a design question cites the rule giving it an option rejecting every proposal | implement and its approach reference, the filing role's split, fit ask and open questions | forbidding |
 | 17 | `every question that can end the work cites the rule` | Every text that puts a question one of whose answers ends the work cites the rule putting it alone and first, and names its mark | the starting, restoring, implementing, filing, gating, deploying, releasing, adoption and setup roles, at each such ask | forbidding |
+| 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, and nothing else is | this repository's own configuration | computed |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the
@@ -3286,7 +3287,9 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 
 - **That the list names every suite the project has.** A suite § 31 states is refused where it is
   left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
-  from a gate there; setup names what it left out.
+  from a gate there; setup names what it left out. This repository's own list is held, by
+  `tools/check_single_source.py`: it is every check a push starts. `No audit trail` and `Nothing
+  deferred` read a change and not a tree, so neither has a run at the commit a release is cut from.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats
   it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.

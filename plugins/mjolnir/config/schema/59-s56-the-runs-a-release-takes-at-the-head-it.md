@@ -22,8 +22,8 @@ test_tiers:
 
 ⛔ **A project that cuts releases (§ 34) and states neither key loads, and every role but a release
 goes on.** The release is refused, naming `test_tiers.at_release` and both ways to answer it. No
-setting turns that off. A project stating `release.carrier: none` and none of these keys owes
-nothing.
+setting turns that off, and setup writes no configuration that cuts releases and states neither. A
+project stating `release.carrier: none` and none of these keys owes nothing.
 
 The list is every suite the project has, wherever it runs, and `full_suite` and `no_tests` may both
 be stated beside `test_tiers.carrier: none`, which a project writes where no suite of its own needs

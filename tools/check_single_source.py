@@ -139,7 +139,8 @@ def role_of(path: str) -> str | None:
     return None
 
 PROSE_GLOBS = ["*.md", "docs/**/*.md", "plugins/**/*.md"]
-CONFIG_GLOBS = [".claude/mjolnir.yaml", "plugins/mjolnir/config/examples/*.y*ml"]
+OWN_CONFIG = ".claude/mjolnir.yaml"
+CONFIG_GLOBS = [OWN_CONFIG, "plugins/mjolnir/config/examples/*.y*ml"]
 
 # The column through which the decision record names each ruling's home. The
 # table is found by this header rather than by a section heading, so renumbering
@@ -1596,6 +1597,31 @@ def check_every_ending_question_cites_the_rule(tree: Tree) -> list[str]:
     ]
 
 
+def pushed_checks_and_the_suite(text: str) -> tuple[list[str], list[str]]:
+    listed = re.search(r"^    full_suite:\n((?:      .*\n)+)", text, re.M)
+    suite = re.findall(r'- workflow: "([^"]+)"', listed.group(1)) if listed else []
+    block = re.search(r"^  checks:\n(.*?)(?=^  ?[a-z_]+:|\Z)", text, re.M | re.S)
+    entries = re.split(r"^    - workflow: ", block.group(1), flags=re.M)[1:] if block else []
+    pushed = [entry.split('"')[1] for entry in entries if re.search(r'"push[ (]', entry)]
+    return pushed, suite
+
+
+def check_the_release_suite_lists_every_check_a_push_starts(tree: Tree) -> list[str]:
+    pushed, suite = pushed_checks_and_the_suite(tree.text.get(OWN_CONFIG, ""))
+    if not pushed:
+        return [f"{OWN_CONFIG}: no `host.checks` entry a push starts was read, so this check "
+                "holds nothing."]
+    return [
+        f"{OWN_CONFIG}: a push starts `{name}` and `test_tiers.at_release.full_suite` does not "
+        "list it, so a release could be cut without it. Add it to the list."
+        for name in pushed if name not in suite
+    ] + [
+        f"{OWN_CONFIG}: `test_tiers.at_release.full_suite` lists `{name}`, which no push starts, "
+        "so no run of it exists at the commit a release is cut from. Take it out of the list."
+        for name in suite if name not in pushed
+    ]
+
+
 CHECKS = [
     ("every document has a role", check_every_document_has_a_role),
     ("citations resolve", check_citations_resolve),
@@ -1631,6 +1657,8 @@ CHECKS = [
     # ⛔ Appended for the record check's reason.
     ("every question that can end the work cites the rule",
      check_every_ending_question_cites_the_rule),
+    ("the release suite lists every check a push starts",
+     check_the_release_suite_lists_every_check_a_push_starts),
 ]
 
 
@@ -2712,7 +2740,39 @@ def _plant_a_dated_measurement(tree: Tree) -> Tree:
     return tree
 
 
+def _plant_a_suite_the_release_leaves_out(tree: Tree) -> Tree:
+    name = pushed_checks_and_the_suite(tree.text[OWN_CONFIG])[1][-1]
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(f'      - workflow: "{name}"\n', "")
+    return tree
+
+
+def _plant_a_new_check_a_push_starts(tree: Tree) -> Tree:
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+        '  checks:\n', '  checks:\n    - workflow: "A planted suite"\n'
+        '      mirrors: "a-runner"\n      triggers: ["push -> main"]\n', 1)
+    return tree
+
+
+def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+        "    full_suite:\n", '    full_suite:\n      - workflow: "No audit trail"\n')
+    return tree
+
+
+def _plant_no_check_a_push_starts(tree: Tree) -> Tree:
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace("push -> ", "tag -> ")
+    return tree
+
+
 VIOLATIONS = [
+    ("the release suite lists every check a push starts", "a suite taken out of the list",
+     _plant_a_suite_the_release_leaves_out),
+    ("the release suite lists every check a push starts", "a new check the list does not carry",
+     _plant_a_new_check_a_push_starts),
+    ("the release suite lists every check a push starts", "a listed check no push starts",
+     _plant_a_release_suite_no_push_starts),
+    ("the release suite lists every check a push starts", "a list of checks none of them pushed",
+     _plant_no_check_a_push_starts),
     ("every document has a role", "a document with no role", _plant_unroled_document),
     ("every document has a role", "a nested document with no role", _plant_unroled_nested_document),
     ("every document has a role", "a glob that matches nothing", _plant_glob_matching_nothing),
