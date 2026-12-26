@@ -9,11 +9,12 @@ name: No audit trail
 # not reach is stated once in docs/single-source-of-truth.md.
 
 on:
-  # ⚠️ One event, and `push` is deliberately absent. The rule's own carve-out is that existing
-  # artifacts stand as they are, so the check reads the lines a change **adds** — against the
-  # merge base. On the integration branch there is no merge base to read, and a run there would
-  # either hold nothing or hold the whole history to a rule that does not bind it.
+  # ⚠️ The rule's own carve-out is that existing artifacts stand as they are, so the check reads
+  # the lines a change **adds**, against the merge base. A push carries none, so there the run
+  # takes the planted cases alone: they are this check's suite, and a release rests on them (§ 56).
   pull_request:
+  push:
+    branches: [main, "release/*"]
 
 # No credential of any kind: the diff is read out of the checkout with git, not off the host. ⚠️ Not
 # the same as no network — the base derivation can reach `ls-remote` where the checkout records no

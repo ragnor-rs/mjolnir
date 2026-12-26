@@ -778,6 +778,8 @@ stating if something reads it. The scope is `pull-requests: read`, the narrowest
 nothing writes; the checkout persists no credential, and the token is handed to the one step that
 needs it rather than left in the git config.
 
+On a push the run takes the planted cases alone and says so, there being no pull request to read.
+
 Check 2 is **prospective**. `reviewThreads.totalCount` was zero on every pull request this
 repository had before the gate, every earlier review finding being an issue comment, which the
 query does not return. A finding now goes in a thread; the scope is not evidence that earlier
@@ -1956,6 +1958,8 @@ lived in an ordering document's argument column. A document's fenced blocks and 
 out, and so is
 any marker **shown** rather than used — an inline-code span or a quoted run — because the section of
 the surface that states this rule has to spell out every form it forbids, and so does the check.
+
+On a push the run takes the planted cases alone and says so, a push carrying no added lines.
 
 The kind is **forbidding**, not computed, and the run says so in its own output. Three shapes are
 matched: a dated record of a pass, a figure
@@ -3288,8 +3292,7 @@ suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 - **That the list names every suite the project has.** A suite § 31 states is refused where it is
   left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
   from a gate there; setup names what it left out. This repository's own list is held, by
-  `tools/check_single_source.py`: it is every check a push starts. `No audit trail` and `Nothing
-  deferred` read a change and not a tree, so neither has a run at the commit a release is cut from.
+  `tools/check_single_source.py`: it is every check a push starts.
 - **That a project stating no tests has none.** The reason is the person's, and a release repeats
   it.
 - **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.

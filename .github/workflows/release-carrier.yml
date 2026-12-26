@@ -8,10 +8,8 @@ name: Release carrier
 # plugins/mjolnir/config/schema.md, which states that ruling and the cost it is worth. No copy of
 # either is carried here.
 #
-# ⚠️ This repository states `release.carrier: none`, so pointed at this tree the carrier answers
-# that no file here carries a version and exits without a subject. What this run holds is the
-# carrier's own suite against planted trees — which is the only place it can be held, since the
-# project the facet was measured on is not this one.
+# ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
+# repository's own version files.
 
 on:
   pull_request:

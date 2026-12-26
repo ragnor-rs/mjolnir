@@ -4439,7 +4439,10 @@ def _left_open(resolved: config.Config) -> list[str]:
     is refused here and never in the reader every role runs.
     """
     said = [_NO_CEILING] if resolved.get(ALWAYS_LOADED_CEILING) is None else []
-    if resolved.get("release.carrier") == "list" and not resolved.release_suites()["stated"]:
+    answered = config.as_block(resolved.get(config.AT_RELEASE))
+    if (resolved.get("release.carrier") == "list"
+            and not {config.FULL_SUITE, config.NO_TESTS} & {
+                f"{config.AT_RELEASE}.{key}" for key in answered}):
         said.append(_NO_SUITE)
     return said + [
         f"`{key}` is not stated and `{config.declined_by(key)}` does not decline it, so "
@@ -7412,18 +7415,29 @@ def self_test() -> int:
                       for line in undecided_write["report"]),
               f"said {undecided_write['report']!r}")
     for label, on_disk in (("first configuration", False), ("already configured", True)):
-        for keeps, settled_by in (("neither key", None),
-                                  ("the list", {"full_suite": [{"workflow": "a-suite"}]}),
-                                  ("the stated absence", {"no_tests": "a planted reason"})):
-            cutting_answers = config.as_block(_copied(_an_example("none.yaml")))
+        answers_kept: list[tuple[str, str, Block]] = [
+            ("neither key", "none.yaml", {}),
+            ("the list", "none.yaml", {"full_suite": [{"workflow": "a-suite"}]}),
+            ("the stated absence", "none.yaml", {"no_tests": "a planted reason"}),
+            ("neither key, several code roots", "trello.yaml", {}),
+            ("the list, several code roots", "trello.yaml", {"full_suite": [
+                {"workflow": "Web checks"}, {"workflow": "Api checks"}, {"workflow": "Build"}]}),
+        ]
+        for keeps, example, settled_by in answers_kept:
+            cutting_answers = config.as_block(_copied(_an_example(example)))
             cutting_answers["release"] = {
                 "carrier": "list", "publishes_packages": False, "changelog_ci_owned": False,
                 "files": [{"path": "CHANGELOG.md", "kind": "changelog"}]}
-            cutting_answers["test_tiers"] = {
-                "carrier": ABSENT, "absent_reason": "a stated reason",
-                **({} if settled_by is None else {"at_release": settled_by})}
-            config.as_block(cutting_answers["host"])["checks"] = [
-                {"workflow": "a-suite", "mirrors": "a-runner test", "triggers": ["push -> main"]}]
+            tiers_kept = config.as_block(cutting_answers["test_tiers"])
+            tiers_kept.pop("at_release", None)
+            if example == "none.yaml":
+                tiers_kept = {"carrier": ABSENT, "absent_reason": "a stated reason"}
+                config.as_block(cutting_answers["host"])["checks"] = [
+                    {"workflow": "a-suite", "mirrors": "a-runner test",
+                     "triggers": ["push -> main"]}]
+            if settled_by:
+                tiers_kept["at_release"] = settled_by
+            cutting_answers["test_tiers"] = tiers_kept
             where_to = _a_tree({})
             if on_disk:
                 os.makedirs(os.path.join(where_to, ".claude"))
@@ -7435,8 +7449,7 @@ def self_test() -> int:
                         for line in suite_write["report"])
             check(f"⛔ a project that cuts releases is written with a suite list or a stated "
                   f"absence of tests, and refused with neither ({keeps}, {label})",
-                  suite_write["holds"] is (settled_by is not None)
-                  and named is (settled_by is None),
+                  suite_write["holds"] is bool(settled_by) and named is not bool(settled_by),
                   f"said {suite_write['report']!r}")
     declined_answers = config.as_block(_copied(undecided_answers))
     _put(declined_answers, config.WINDOW_DECLINED, "a stated reason")

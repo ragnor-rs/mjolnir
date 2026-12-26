@@ -1598,11 +1598,24 @@ def check_every_ending_question_cites_the_rule(tree: Tree) -> list[str]:
 
 
 def pushed_checks_and_the_suite(text: str) -> tuple[list[str], list[str]]:
-    listed = re.search(r"^    full_suite:\n((?:      .*\n)+)", text, re.M)
-    suite = re.findall(r'- workflow: "([^"]+)"', listed.group(1)) if listed else []
-    block = re.search(r"^  checks:\n(.*?)(?=^  ?[a-z_]+:|\Z)", text, re.M | re.S)
-    entries = re.split(r"^    - workflow: ", block.group(1), flags=re.M)[1:] if block else []
-    pushed = [entry.split('"')[1] for entry in entries if re.search(r'"push[ (]', entry)]
+    pushed: list[str] = []
+    suite: list[str] = []
+    inside = name = ""
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        block = re.match(r" {0,4}([a-z_]+):", line)
+        if block:
+            inside, name = _named(block, 1), ""
+            continue
+        entry = re.match(r"""\s+- workflow:\s*["']?([^"'#]+)""", line)
+        if entry:
+            name = _named(entry, 1).strip()
+            if inside == "full_suite":
+                suite.append(name)
+        elif (inside == "checks" and name and name not in pushed
+              and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line)):
+            pushed.append(name)
     return pushed, suite
 
 
@@ -2741,21 +2754,31 @@ def _plant_a_dated_measurement(tree: Tree) -> Tree:
 
 
 def _plant_a_suite_the_release_leaves_out(tree: Tree) -> Tree:
-    name = pushed_checks_and_the_suite(tree.text[OWN_CONFIG])[1][-1]
-    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(f'      - workflow: "{name}"\n', "")
+    suite = pushed_checks_and_the_suite(tree.text[OWN_CONFIG])[1]
+    assert suite, f"{OWN_CONFIG} states no `test_tiers.at_release.full_suite` to take one out of"
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+        f'      - workflow: "{suite[-1]}"\n', f'      # - workflow: "{suite[-1]}"\n')
+    return tree
+
+
+def _plant_a_new_check(tree: Tree, triggers: str) -> Tree:
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+        '  checks:\n', '  checks:\n    - workflow: "A planted suite"\n'
+        f'      mirrors: "a-runner"\n      triggers: {triggers}\n', 1)
     return tree
 
 
 def _plant_a_new_check_a_push_starts(tree: Tree) -> Tree:
-    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
-        '  checks:\n', '  checks:\n    - workflow: "A planted suite"\n'
-        '      mirrors: "a-runner"\n      triggers: ["push -> main"]\n', 1)
-    return tree
+    return _plant_a_new_check(tree, '["pull_request -> *", "push -> main"]')
+
+
+def _plant_a_new_check_with_an_unquoted_trigger(tree: Tree) -> Tree:
+    return _plant_a_new_check(tree, "[push -> main]")
 
 
 def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
     tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
-        "    full_suite:\n", '    full_suite:\n      - workflow: "No audit trail"\n')
+        "    full_suite:\n", '    full_suite:\n      - workflow: "A planted suite"\n')
     return tree
 
 
@@ -2765,10 +2788,12 @@ def _plant_no_check_a_push_starts(tree: Tree) -> Tree:
 
 
 VIOLATIONS = [
-    ("the release suite lists every check a push starts", "a suite taken out of the list",
+    ("the release suite lists every check a push starts", "a suite commented out of the list",
      _plant_a_suite_the_release_leaves_out),
     ("the release suite lists every check a push starts", "a new check the list does not carry",
      _plant_a_new_check_a_push_starts),
+    ("the release suite lists every check a push starts", "a new check whose trigger is unquoted",
+     _plant_a_new_check_with_an_unquoted_trigger),
     ("the release suite lists every check a push starts", "a listed check no push starts",
      _plant_a_release_suite_no_push_starts),
     ("the release suite lists every check a push starts", "a list of checks none of them pushed",
