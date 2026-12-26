@@ -3319,8 +3319,8 @@ where the refusal is taken out, or where a shown result no longer comes from its
 `_product_documents_suite.py`, runs as the `Product documents carrier` workflow and holds
 [schema § 62](../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them)'s
 rule. The setting is held by `config.py --self-test`, the refusal at the open by
-`open_change.py --self-test`, and the ones at the merge ask and the merge offer by
-`qa.py --self-test` and `merge_offer.py --self-test`.
+`open_change.py --self-test`, and the ones at the merge ask, the merge offer and a merge a policy
+admits by `qa.py --self-test`, `merge_offer.py --self-test` and `merge_policy.py --self-test`.
 
 ### What this check deliberately does not hold
 
@@ -3328,7 +3328,7 @@ rule. The setting is held by `config.py --self-test`, the refusal at the open by
   it, not to be correct. The implementing role reads, and the review reads again.
 - **That a search with no list looked everywhere.** The result states where it looked and for what,
   and the review reads that.
-- **A change merged on the host, or one carrying no item.** Neither passes the two refusals.
+- **A change merged on the host, or one carrying no item.** Neither passes these refusals.
 
 ## The context half: a call bounded where it is made, and what comes back
 

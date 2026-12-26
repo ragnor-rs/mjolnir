@@ -27,8 +27,10 @@ It runs over the finished work, committed or not, and again on a return that cha
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/product_documents.py" --skills-root <skills-root> keep --item <the item> --file <the result> --root <work-root>
    ```
 
-   Exit 1 names what the result leaves out or states wrongly: read or correct what it names, then
-   keep it again. ⛔ The answer is never changed to fit the refusal without the reading behind it.
+   A change that carries several items keeps the result once for each, with that item in the file
+   and in `--item`. Exit 1 names what the result leaves out or states wrongly: read or correct
+   what it names, then keep it again. ⛔ The answer is never changed to fit the refusal without the
+   reading behind it.
 
 ⛔ In an attempt's tree the documents are read and corrected and no result is kept. The attempt
 returns what it would have kept, and the result is kept once the chosen attempt is in the claim's
@@ -36,6 +38,10 @@ tree.
 
 ⛔ An edit made after the result was kept puts it out of date. This step is therefore the last one
 that changes a file, and it runs again where a later one does.
+
+⛔ Where the person says to leave a file out of the commit, that file would put the result out of
+date at the pushed commit. Keep the result once the commit is made, with `--commit <the commit>`
+added.
 
 The reply names each document corrected with what was wrong in it, each new behaviour with the
 document that describes it or why none needs to, each document that could not be read, or that none

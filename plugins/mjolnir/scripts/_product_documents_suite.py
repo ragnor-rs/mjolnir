@@ -22,17 +22,28 @@ import product_documents as carrier  # noqa: E402
 ITEM = "7"
 BASE = "main"
 GUIDE = "docs/guide.md"
+HOST_BASE = "a-base/ref"
 
 
-def plant(resolved: reader.Config, root: str, item: str, base: str = "HEAD") -> None:
+def plant(resolved: reader.Config, root: str, item: str, base: str = HOST_BASE,
+          review: str | None = "clear") -> None:
     files = carrier.Files(ledger.top(root))
+    if base == HOST_BASE:
+        ledger._git(files.root, "branch", "-f", base, "HEAD")
     result: reader.Block = {"item": item, "searched": {"where": ["every file"], "for": "a behaviour"},
                             "read": [], "updated": [], "new_behaviour": [], "found_none": True}
     bound = carrier._bound(files, base, [])
     carrier._write(resolved, files.root, item, carrier.RESULT,
                    {"result": result, "covers": [], "bound": bound})
+    if review is None:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(carrier._directory(resolved, files.root, item), carrier.REVIEW))
+        return
+    findings: list[reader.Value] = [{"what": "a wrong line", "state": "open"}] \
+        if review == "open" else []
     carrier._write(resolved, files.root, item, carrier.REVIEW,
-                   {"review": {"item": item, "read": [], "findings": []}, "bound": bound})
+                   {"review": {"item": item, "read": [], "findings": findings},
+                    "of": carrier._digest(result), "bound": bound})
 
 
 class _World:
@@ -92,8 +103,8 @@ class _World:
     def why(self, commit: str | None = None) -> str:
         return carrier.result_missing(self.resolved, self.root, ITEM, commit) or ""
 
-    def asked(self) -> list[str]:
-        return carrier.withheld(self.resolved, self.root, ITEM, self.git("rev-parse", "HEAD"))
+    def asked(self, base: str = BASE) -> list[str]:
+        return carrier.withheld(self.resolved, self.root, ITEM, self.git("rev-parse", "HEAD"), base)
 
 
 Check = Callable[[str, bool, object], None]
@@ -135,9 +146,10 @@ def _listed(where: str, check: Check) -> None:
         ("an updated document this branch leaves as it was", _result(updated=UPDATED),
          "does not change it"),
         ("a listed document left out", _result(read=["README.md"], none_affected=True), GUIDE),
-        ("`none_affected` with no document read", _result(read=[], none_affected=True, unread=[
-            {"document": "README.md", "why": "x"}, {"document": GUIDE, "why": "x"}]),
-         "agrees with nothing"),
+        ("every document named as unread while each can be read", _result(read=[], unread=[
+            {"document": "README.md", "why": "x"}, {"document": GUIDE, "why": "x"}]), "can be read"),
+        ("an unread document that is no file", _result(none_affected=True, unread=[
+            {"document": "docs/gone.md", "why": "x"}]), "no file"),
         ("`none_affected` that is not `true`", _result(none_affected=False), "is `true` or"),
         ("a search recorded beside a list", _result(none_affected=True, searched=SEARCHED),
          "states one"),
@@ -145,7 +157,7 @@ def _listed(where: str, check: Check) -> None:
         ("a document read that is no file", _result(
             read=["README.md", GUIDE, "docs/gone.md"], none_affected=True), "no file"),
         ("a document both read and unread", _result(none_affected=True, unread=[
-            {"document": GUIDE, "why": "x"}]), "both"),
+            {"document": GUIDE, "why": "x"}]), "can be read"),
         ("an unread document with no reason", _result(
             read=["README.md"], none_affected=True, unread=[{"document": GUIDE}]), "could not be read"),
         ("a field the form does not carry", _result(none_affected=True, note="x"), "the form does not"),
@@ -187,6 +199,10 @@ def _listed(where: str, check: Check) -> None:
     clear: reader.Block = {"item": ITEM, "read": read, "findings": []}
     readings: list[tuple[str, reader.Block, str]] = [
         ("a reading that leaves out a document", {**clear, "read": ["README.md"]}, GUIDE),
+        ("a reading that names a readable document as unread",
+         {**clear, "read": ["README.md"], "unread": [{"document": GUIDE, "why": "x"}]}, "can be read"),
+        ("a reading of a document that is no file",
+         {**clear, "read": [*read, "docs/gone.md"]}, "no file"),
         ("a reading that states no findings", _without(clear, "findings"), "findings"),
         ("a finding in no state", {**clear, "findings": [{"what": "wrong"}]}, "in no state"),
         ("a finding fixed with no answer",
@@ -217,6 +233,15 @@ def _listed(where: str, check: Check) -> None:
         {**wrong, "state": "fixed", "answer": "the guide says two"}]})
     check("one that carries it as fixed is kept", status == 0, said)
     check("and the ask is put", one.asked() == [], one.asked())
+    check("⛔ but not for a change against another base", "against `release/x`" in " ".join(
+        one.asked("release/x")), one.asked("release/x"))
+    status, said = one.keep(_result(updated=fixed, new_behaviour=[
+        {"behaviour": "a log line", "reason": "nobody reads it"}]))
+    check("⛔ a result kept again after the review withdraws the ask, with no file changed",
+          status == 0 and "kept again after the review" in " ".join(one.asked()), one.asked())
+    status, said = one.review({**clear, "findings": [
+        {**wrong, "state": "fixed", "answer": "the guide says two"}]})
+    check("and the review of it puts the ask", status == 0 and one.asked() == [], said)
 
     print("\nA listed document that cannot be read, and a pattern matching nothing:")
     one.write("docs/binary.md", b"\xff\xfe\x00")
@@ -228,6 +253,9 @@ def _listed(where: str, check: Check) -> None:
     status, said = one.keep(_result(updated=fixed, unread=[
         {"document": "docs/binary.md", "why": "it is not a text file"}]))
     check("naming it as unread is kept", status == 0, said)
+    status, said = one.keep(_result(read=[], none_affected=True, updated=[], unread=[
+        {"document": "docs/binary.md", "why": "it is not a text file"}]))
+    check("⛔ and it never stands for a document that could be read", status == 1 and GUIDE in said, said)
     one.state(["README.md", "manual/*.md"])
     status, said = one.call("decide")
     check("⛔ a pattern that matches no file is named and stops the step",
@@ -283,6 +311,61 @@ def _unlisted(where: str, check: Check) -> None:
           one.call("read", "--item", ITEM)[0] == 2, "")
 
 
+def _bound(where: str, check: Check) -> None:
+    print("\nA link, a submodule, and a file left out of the commit:")
+    one = _World(os.path.join(where, "bound"), ["guide.md"])
+    one.git("checkout", "-q", BASE)
+    one.write("text/real.md", "It prints one line.\n")
+    os.symlink("text/real.md", os.path.join(one.root, "guide.md"))
+    os.symlink("../elsewhere.md", os.path.join(one.root, "out.md"))
+    start = one.git("rev-parse", "HEAD")
+    one.git("update-index", "--add", "--cacheinfo", f"160000,{start},vendored")
+    one.git("add", "guide.md", "out.md", "text")
+    one.git("commit", "-q", "-m", "a link and a submodule")
+    one.git("branch", "-f", f"feature/{ITEM}-x", BASE)
+    one.git("checkout", "-q", f"feature/{ITEM}-x")
+    os.makedirs(os.path.join(one.root, "vendored"), exist_ok=True)
+    one.git("update-index", "--cacheinfo", f"160000,{one.git('rev-parse', 'HEAD')},vendored")
+    one.git("commit", "-q", "-m", "the submodule moved")
+    linked = _result(read=["guide.md"], none_affected=True)
+    status, said = one.call("keep", "--item", ITEM, "--base", f"origin/{BASE}", given=linked)
+    head = one.git("rev-parse", "HEAD")
+    check("a submodule that is not checked out reads the same in the tree and at the commit",
+          status == 0 and one.why() == "" and one.why(head) == "", said + one.why(head))
+    check("a base named with its remote is the branch itself", carrier.result_missing(
+        one.resolved, one.root, ITEM, head, BASE) is None, "")
+    one.state(["out.md"])
+    status, said = one.keep(_result(read=["out.md"], none_affected=True))
+    check("⛔ a link that leaves the project is no document that was read",
+          status == 1 and "leads to no file" in said, said)
+    one.state(["guide.md"])
+    one.git("checkout", "-q", BASE)
+    one.write("text/real.md", "It prints three lines.\n")
+    one.git("add", "text")
+    one.git("commit", "-q", "-m", "somebody else's change")
+    one.git("checkout", "-q", "-")
+    one.git("merge", "-q", "--no-edit", BASE)
+    check("⛔ a base that changed the file a linked document leads to makes the result stale",
+          "text/real.md" in one.why(), one.why())
+
+    one.write("left-out.txt", "x\n")
+    one.keep(linked)
+    head = one.git("rev-parse", "HEAD")
+    check("a file left uncommitted is named at the commit, with the way to read the commit instead",
+          "left-out.txt" in one.why(head) and f"--commit {head}" in one.why(head), one.why(head))
+    status, said = one.call("keep", "--item", ITEM, "--base", BASE, "--commit", head, given=linked)
+    check("and the result kept for the commit stands there", status == 0 and one.why(head) == "",
+          said + one.why(head))
+    status, said = one.call("review", "--item", ITEM, "--commit", head,
+                            given={"item": ITEM, "read": ["guide.md"], "findings": []})
+    check("as the review kept for it does", status == 0 and one.asked() == [], one.asked())
+
+    print("\nWhat setup suggests:")
+    found = carrier.patterns(["README.md", "docs/a.rst", "docs/b/c.md", "docs/d.png", "src/docs/e.md"])
+    check("a pattern for each kind of text a folder holds, and none for a kind it does not",
+          found == ["README.md", "docs/**/*.md", "docs/**/*.rst"], found)
+
+
 def _disabled(where: str, check: Check) -> None:
     print("\nPlanted: with a refusal taken out, what it refuses is kept:")
     one = _World(os.path.join(where, "disabled"), ["README.md"])
@@ -318,6 +401,7 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as where:
         _listed(where, check)
         _unlisted(where, check)
+        _bound(where, check)
         _disabled(where, check)
     print()
     if failures:

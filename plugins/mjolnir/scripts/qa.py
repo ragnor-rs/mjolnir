@@ -1484,16 +1484,29 @@ def done_held(resolved: Reading, change: str, head: str,
     return held, offer
 
 
-def _documents_held(resolved: reader.Config, root: str, item: str, head: str) -> list[str]:
+def documents_held(resolved: reader.Config, root: str, items: list[str], head: str, base: str
+                   ) -> list[str]:
     import product_documents  # noqa: PLC0415
 
     if head != ledger.head(root):
         return []
     try:
-        return product_documents.withheld(resolved, root, item, head)
+        return [why for item in items
+                for why in product_documents.withheld(resolved, root, item, head, base)]
     except product_documents.Unreadable as error:
         raise Unreadable(f"the reading of the documents that describe the product is unread: {error}"
                          ) from error
+
+
+def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | None) -> str:
+    import enforce  # noqa: PLC0415
+
+    slug, _, number = change.rpartition("#")
+    _head, base, unread = enforce.change_head(slug, number, run=host)
+    if unread:
+        raise Unreadable(f"the branch `{change}` is against could not be read on the host: {unread} "
+                         "(§ 62)")
+    return base
 
 
 def asked(resolved: reader.Config, items: list[str], root: str, body: str, change: str, head: str,
@@ -1502,8 +1515,9 @@ def asked(resolved: reader.Config, items: list[str], root: str, body: str, chang
     answers, proven = proven_at(resolved, items, root, no_item, head)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
-    held = [*held, *(why for plan in proven.plans if plan.item
-                     for why in _documents_held(resolved, root, plan.item, head))]
+    carried = [plan.item for plan in proven.plans if plan.item]
+    if carried:
+        held = [*held, *documents_held(resolved, root, carried, head, _base_of(change, host))]
     return ask(answers, proven, body, head, ledger.head(root), clean, held, offer)
 
 
@@ -2230,6 +2244,11 @@ def self_test() -> int:
         for each in ("7", "70"):
             _product_documents_suite.plant(reader.load(project), repo, each)
         check_that("`ask` exits 0 where the ask may be put", asked(head) == 0, "")
+        for label, shape in (("no review of the documents is kept", None),
+                             ("a finding of that review is open", "open")):
+            _product_documents_suite.plant(reader.load(project), repo, "7", review=shape)
+            check_that(f"⛔ `ask` exits 1 where {label}", asked(head) == 1, "")
+        _product_documents_suite.plant(reader.load(project), repo, "7")
         check_that("⛔ `ask` with no `--change` is refused at the command line, exit 2",
                    asked(head, change=None) == 2, "")
         check_that("⛔ `ask` exits 2 where the host does not answer, never 0",

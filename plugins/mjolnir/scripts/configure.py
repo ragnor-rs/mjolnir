@@ -5665,11 +5665,9 @@ def product_documents(root: str) -> list[str]:
     import product_documents as carrier
 
     try:
-        readmes, folders = carrier.places(carrier.Files(root).names())
+        return carrier.patterns(carrier.Files(root).names())
     except carrier.Unreadable:
         return []
-    return [*(one for one in readmes if "/" not in one),
-            *(f"{folder}/**/*.md" for folder in folders if "/" not in folder)]
 
 
 def propose(

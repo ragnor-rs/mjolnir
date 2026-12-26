@@ -90,7 +90,14 @@ anything is said about it.
   ```
 
   A finding is kept in the state the form names for it before its fix and after, never left out
-  once raised.
+  once raised. A change that carries several items has both commands run for each. One that carries
+  none keeps no reading: the documents are read all the same, and each wrong one is a finding.
+- **The specification the change contradicts.** Where the project keeps a specification of its
+  own, [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them) does not cover it, and a change that contradicts, extends or invalidates it is a
+  finding by the same three-way test. The role states which ref it read it at rather than
+  defaulting to the tree, since the work tree answers about unreleased behaviour. The ref is
+  [`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` joined onto the grouping's own value, where the project carries a
+  grouping of that kind: the role reads it there, and asks only where the facet names no prefix.
 - **A layering or boundary rule the change crosses.** These are the findings most likely to be
   waved through, because each looks local and reads as style. The tier most likely to break on a
   review fix is the one the finding never mentioned — a type moved between packages, for one — so a

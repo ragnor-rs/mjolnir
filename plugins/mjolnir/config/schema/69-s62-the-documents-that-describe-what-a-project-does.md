@@ -36,28 +36,35 @@ the branch what the change made wrong or incomplete, keeps the result, and says 
 | a document describes behaviour that changed | the document, what was wrong in it and what it says now |
 | new behaviour that no document describes | the document that now describes it, or why none needs to |
 | no document is wrong or incomplete | that none is affected, and which documents were read |
-| a listed document that cannot be read | the document and why. The step goes on, and it is never counted as agreeing |
+| a listed document that no text can be read from | the document and why. The step goes on, and it is never counted as agreeing. ⛔ One that can be read is never accepted here |
 | a pattern that matches no file | the pattern. The step stops until it is corrected |
 | no list is stated | that none is stated, and what was searched and for what |
 | no list, and the search found no document | that, as an answer of its own: never that none is affected |
 
 ⛔ **A missing answer is never read as none affected.** The result states each part, an empty one
-included.
+included. A change that carries several items keeps one result, and one review of it, for each.
 
 ### What the result is bound to
 
 The result is bound to the content of the files the change touches since its base and of the
 documents read. Committing that content leaves the result standing. Any later change to it, a fix
 made in the review included, puts the result out of date, and the documents are read again.
-Taking in a base that touched none of those files does not.
+Taking in a base that touched none of those files does not, and one that touched any of them does. A
+document that is a link is bound to the file it leads to as well. The base is part of the binding: a
+result read against another base than the change's is no answer.
+
+The tree's files are what is bound, uncommitted ones included. Where a file stays out of the commit
+on the person's word, both readings are kept for the commit instead, with `--commit <the commit>`.
 
 ### The review reads the documents again
 
 The reviewing role reads the same documents as they stand on the change's own branch, beside the
-result, and keeps its own reading on the same binding. A document that is still wrong, new behaviour
-the result leaves out and a result that is missing are each a finding against the change, fixed on
-the branch. An earlier finding stays in the reading until it is fixed, or dismissed with why it is
-none.
+result, and keeps its own reading on the same binding and on that result: a result kept again is
+reviewed again. A document that is still wrong, new behaviour the result leaves out and a result
+that is missing are each a finding against the change, fixed on the branch. ⛔ A finding once kept
+stays in every later reading: open, fixed with how, or dismissed with why it is none. Where the
+project maps no reviewing role, the finishing role takes this reading itself, before it asks for
+the merge.
 
 ### What is refused while an answer is missing
 
@@ -65,8 +72,10 @@ none.
 |---|---|
 | opening an item's change ([§ 7](10-s7-carrier.md#a-change-opened-outside-the-finishing-roles-command-held-at-the-call)) | no result is kept, or the one kept does not hold at the pushed commit |
 | the merge ask, and the merge offer ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds)) | the same at the head, or no review of the documents is kept there, or a finding in it is open |
+| a merge the project's policy admits ([§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)) | the same, and the merge is asked for instead |
 
-A change that carries no item is opened with a note saying that nothing was held.
+A change that carries no item keeps neither reading. It is opened with a note saying so, and its
+review reads the documents and names what is wrong as any other finding.
 
 ### What setup and the adoption check say about it
 
@@ -81,7 +90,8 @@ where to search, `form` the fields, `keep` and `review` hold and store the two r
 clone's record store ([§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)),
 and `read` says whether what is kept still holds.
 
-⛔ **It does not hold whether a reading was right.** It holds that each document was named, that it
-could be read, that one said to be updated was changed on the branch, and that nothing moved since.
-Whether a sentence still describes the old behaviour is read by the implementing role and then by
-the review. A person who merges on the host passes neither refusal.
+⛔ **It does not hold whether a reading was right.** It holds that each document was named, that
+one said to be read can be and one said to be unread cannot, that one said to be updated was
+changed on the branch, and that nothing moved since. Whether a sentence still describes the old
+behaviour is read by the implementing role and then by the review. A person who merges on the host
+passes neither refusal.

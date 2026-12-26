@@ -651,6 +651,10 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         put, why = composed(resolved)
         check("⛔ no offer is composed where nobody read the documents that describe the product",
               put is None and "§ 62" in why, why)
+        for shape, fragment in ((None, "no review"), ("open", "left open")):
+            _product_documents_suite.plant(resolved, repo, "7", review=shape)
+            put, why = composed(resolved)
+            check(f"⛔ nor where the reading of them has {fragment}", put is None and fragment in why, why)
         _product_documents_suite.plant(resolved, repo, "7")
         put, why = composed(resolved)
         said = _text(_block(_items((put or {}).get("questions"))[0]).get("question")) if put else ""

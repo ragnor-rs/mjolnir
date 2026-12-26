@@ -12,9 +12,10 @@ Usage:
                                     hold the implementing role's result, and for `keep` store it
     product_documents.py [--skills-root S] review --item N --file F [--root R]
                                     hold the reviewing role's reading of it, and store it
-    product_documents.py [--skills-root S] read --item N [--root R] [--commit C]
-                                    what is kept, and whether it still holds; `--commit` reads that
-                                    commit in place of the work tree
+    product_documents.py [--skills-root S] read --item N [--root R]
+                                    what is kept, and whether it still holds
+                                    each of the four reads that commit in place of the work tree
+                                    with `--commit C`
     product_documents.py --self-test
 
 Exit status: 0 the answer was produced, or what is kept holds; 1 a result was refused, a listed
@@ -25,6 +26,7 @@ file could not be read; 3 no result is kept.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -49,6 +51,8 @@ OPEN, SETTLED = "open", ("fixed", "dismissed")
 FOLDERS = ("doc", "docs", "documentation", "guide", "guides", "manual")
 TEXTS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".asciidoc", ".txt")
 AT_ONCE = 200
+LINKS = 40
+LINK_MODE = "120000"
 
 FORM: dict[str, str] = {
     "item": "the item's identifier",
@@ -61,15 +65,17 @@ FORM: dict[str, str] = {
     "none; it is never left out",
     "none_affected": "`true` where documents were read and none is wrong or incomplete",
     "found_none": "`true` where the project states no list and the search found no document",
-    "unread": "every listed document that could not be read: {document, why}",
+    "unread": "every document that no text can be read from: {document, why}. One that can be read is "
+    "refused here",
 }
 REVIEW_FORM: dict[str, str] = {
     "item": "the item's identifier",
     "read": "every document read again: each one the result names, and each listed one",
-    "unread": "every one of those that could not be read: {document, why}",
+    "unread": "every one of those that no text can be read from: {document, why}",
     "findings": "each document still wrong and each new behaviour the result leaves out: {what, "
     "document where there is one, state: open | fixed | dismissed, answer}. `[]` says there is none. "
-    "`answer` is how it was fixed or why it is none, and an earlier finding is carried until then",
+    "`answer` is how it was fixed or why it is none. A finding once kept stays in every later reading, "
+    "with its state",
 }
 
 
@@ -104,7 +110,35 @@ class Files:
         listed = _split(_git(self.root, "ls-files", "-z", "-c", "-o", "--exclude-standard"))
         return sorted({one for one in listed if os.path.lexists(os.path.join(self.root, one))})
 
+    def _entry(self, path: str) -> list[str]:
+        listed = _split(_git(self.root, "ls-tree", "-z", self.commit or "HEAD", "--", path))
+        return listed[0].partition("\t")[0].split() if listed else []
+
+    def _link(self, path: str) -> str | None:
+        if self.commit is None:
+            full = os.path.join(self.root, path)
+            return os.readlink(full) if os.path.islink(full) else None
+        entry = self._entry(path)
+        return _git(self.root, "cat-file", "blob", entry[2]) if entry[:1] == [LINK_MODE] else None
+
+    def trail(self, path: str) -> list[str]:
+        found = [path]
+        while len(found) <= LINKS:
+            led = self._link(found[-1])
+            if led is None:
+                return found
+            onward = os.path.normpath(os.path.join(os.path.dirname(found[-1]), led))
+            if os.path.isabs(led) or onward.split("/")[0] == "..":
+                return []
+            found.append(onward)
+        return []
+
     def unreadable(self, path: str) -> str | None:
+        trail = self.trail(path)
+        if not trail or (self.commit is None and os.path.realpath(os.path.join(self.root, trail[-1]))
+                         != os.path.join(os.path.realpath(self.root), trail[-1])):
+            return "it is a link that leads to no file of the project"
+        path = trail[-1]
         try:
             if self.commit is not None:
                 shown = subprocess.run(["git", "-C", self.root, "cat-file", "blob",
@@ -142,8 +176,11 @@ class Files:
                                         input=os.fsencode(os.readlink(full)),
                                         capture_output=True, check=False)
                 found[path] = target.stdout.decode("ascii").strip()
-            elif os.path.isdir(full):
+            elif os.path.lexists(os.path.join(full, ".git")):
                 found[path] = _git(full, "rev-parse", "HEAD").strip()
+            elif os.path.isdir(full):
+                staged = _split(_git(self.root, "ls-files", "-s", "-z", "--", path))
+                found[path] = staged[0].split()[1] if staged else None
             elif os.path.isfile(full):
                 plain.append(path)
         for at in range(0, len(plain), AT_ONCE):
@@ -190,9 +227,19 @@ def places(names: list[str]) -> tuple[list[str], dict[str, int]]:
     return readmes, folders
 
 
+def patterns(names: list[str]) -> list[str]:
+    readmes, folders = places(names)
+    found = [one for one in readmes if "/" not in one]
+    for folder in folders:
+        if "/" not in folder:
+            found += sorted({f"{folder}/**/*{ending}" for name in names if name.startswith(f"{folder}/")
+                             for ending in (os.path.splitext(name)[1],) if ending.lower() in TEXTS})
+    return found
+
+
 def decide(resolved: reader.Config, files: Files) -> reader.Block:
-    patterns, names = stated(resolved), files.names()
-    if not patterns:
+    listed, names = stated(resolved), files.names()
+    if not listed:
         readmes, folders = places(names)
         return {
             "listed": False, "files": [], "unreadable": [],
@@ -202,7 +249,7 @@ def decide(resolved: reader.Config, files: Files) -> reader.Block:
             f"and says that no list is stated and what it searched ({CITATION}).",
         }
     matched: list[str] = []
-    for pattern in patterns:
+    for pattern in listed:
         held = [name for name in names if documents.governed(name, [pattern])]
         if not held:
             raise Refused(f"the pattern `{pattern}` in `{reader.PRODUCT_DOCUMENTS_FILES}` matches no "
@@ -262,11 +309,17 @@ def _once(names: list[str]) -> list[str]:
     return [one for at, one in enumerate(names) if one not in names[:at]]
 
 
-def _unread(given: reader.Block) -> list[str]:
+def _unread(given: reader.Block, files: Files, names: list[str]) -> list[str]:
     found: list[str] = []
     for one in _entries(given, "unread", "document", "why"):
         found.append(_words(one.get("document"), "the `document` of an `unread` entry"))
         _words(one.get("why"), f"why `{found[-1]}` could not be read")
+        if found[-1] not in names:
+            raise Refused(f"`{found[-1]}` is given as unread and is no file of the project "
+                          f"({CITATION}).")
+        if files.unreadable(found[-1]) is None:
+            raise Refused(f"`{found[-1]}` is given as unread and is a text that can be read. Read it "
+                          f"and name it under `read` ({CITATION}).")
     return found
 
 
@@ -303,7 +356,7 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
         if not _paths(searched["where"], "`searched.where`"):
             raise Refused(f"`searched.where` names no place ({CITATION}).")
         _words(searched["for"], "`searched.for`")
-    read, unread = _paths(result["read"], "`read`"), _unread(result)
+    read, unread = _paths(result["read"], "`read`"), _unread(result, files, names)
 
     written: list[str] = []
     for one in _entries(result, "updated", "document", "was", "now"):
@@ -326,9 +379,6 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
                           f"the document, or the result ({CITATION}).")
     covered = _once([*read, *written])
     _held_as_read(files, names, covered)
-    both = sorted(set(covered) & set(unread))
-    if both:
-        raise Refused(f"{both} are given both as read and as unread ({CITATION}).")
     left = [path for path in reader.as_texts(decided.get("files")) if path not in {*covered, *unread}]
     if left:
         raise Refused(f"the listed documents {left} are neither read nor named as unread ({CITATION}).")
@@ -357,8 +407,9 @@ def check(given: reader.Value, item: str, decided: reader.Block, files: Files,
 def check_review(given: reader.Value, item: str, covers: list[str], listed: list[str],
                  earlier: reader.Block | None, files: Files) -> reader.Block:
     review = _shaped(given, REVIEW_FORM, item, ("item", "read", "findings"))
-    read, unread = _paths(review["read"], "`read`"), _unread(review)
-    _held_as_read(files, files.names(), read)
+    names = files.names()
+    read, unread = _paths(review["read"], "`read`"), _unread(review, files, names)
+    _held_as_read(files, names, read)
     left = [path for path in _once([*covers, *listed]) if path not in {*read, *unread}]
     if left:
         raise Refused(f"the review read neither {left} nor named them as unread ({CITATION}).")
@@ -419,7 +470,20 @@ def _write(resolved: reader.Config, root: str, item: str, name: str, record: rea
 
 
 def _bound(files: Files, base: str, covered: list[str]) -> reader.Block:
-    return {"base": base, "changed": {**files.changed(base)}, "documents": {**files.blobs(covered)}}
+    followed = _once([one for path in covered for one in files.trail(path) or [path]])
+    return {"base": base, "changed": {**files.changed(base)}, "documents": {**files.blobs(followed)}}
+
+
+def _digest(result: reader.Value) -> str:
+    said = json.dumps(result, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(said.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def branch_named(base: str) -> str:
+    for before in (f"refs/remotes/{REMOTE}/", "refs/heads/", f"{REMOTE}/"):
+        if base.startswith(before):
+            return base[len(before):]
+    return base
 
 
 def _moved(bound: reader.Block, files: Files) -> list[str]:
@@ -432,7 +496,7 @@ def _moved(bound: reader.Block, files: Files) -> list[str]:
 
 def base_of(root: str, given: str | None) -> str:
     if given:
-        return given
+        return branch_named(given)
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     try:
         return claim.base_branch(root, REMOTE, branch)[0]
@@ -445,6 +509,11 @@ def _shown(paths: list[str]) -> str:
     return ", ".join(paths[:5]) + (f" and {len(paths) - 5} more" if len(paths) > 5 else "")
 
 
+def _left_out(commit: str | None) -> str:
+    return "" if commit is None else (f", and `--commit {commit}` where one of them stays uncommitted "
+                                      "in the tree")
+
+
 def result_missing(resolved: reader.Config, root: str, item: str, commit: str | None = None,
                    base: str | None = None) -> str | None:
     held = _kept(resolved, root, item, RESULT)
@@ -454,14 +523,14 @@ def result_missing(resolved: reader.Config, root: str, item: str, commit: str | 
         return (f"no result says which documents item {item}'s change made wrong ({CITATION}), and "
                 f"that is not `none affected`. {again}.")
     bound = reader.as_block(held["bound"])
-    if base is not None and bound.get("base") != base:
+    if base is not None and bound.get("base") != branch_named(base):
         return (f"the result for item {item} was read against `{bound.get('base')}`, and the change is "
                 f"against `{base}` ({CITATION}). {again}, with `--base {base}`.")
     files = Files(root, commit)
     moved = _moved(bound, files)
     if moved:
         return (f"the documents were read for item {item} before {_shown(moved)} changed ({CITATION}). "
-                f"{again}.")
+                f"{again}{_left_out(commit)}.")
     try:
         check(held.get("result"), item, decide(resolved, files), files,
               files.changed(reader.as_text(bound.get("base"))))
@@ -480,7 +549,11 @@ def review_missing(resolved: reader.Config, root: str, item: str,
     moved = _moved(reader.as_block(held["bound"]), Files(root, commit))
     if moved:
         return (f"the review read item {item}'s documents before {_shown(moved)} changed "
-                f"({CITATION}). {again}.")
+                f"({CITATION}). {again}{_left_out(commit)}.")
+    result = _kept(resolved, root, item, RESULT)
+    if result is None or held.get("of") != _digest(result.get("result")):
+        return (f"the result for item {item} was kept again after the review read it ({CITATION}). "
+                f"{again}.")
     still = [reader.as_text(one.get("what"))
              for one in reader.as_blocks(reader.as_block(held.get("review")).get("findings"))
              if one.get("state") == OPEN]
@@ -490,9 +563,9 @@ def review_missing(resolved: reader.Config, root: str, item: str,
     return None
 
 
-def withheld(resolved: reader.Config, root: str, item: str, commit: str) -> list[str]:
+def withheld(resolved: reader.Config, root: str, item: str, commit: str, base: str) -> list[str]:
     top = ledger.top(root)
-    missing = result_missing(resolved, top, item, commit)
+    missing = result_missing(resolved, top, item, commit, base)
     return [missing] if missing else [
         why for why in (review_missing(resolved, top, item, commit),) if why]
 
@@ -519,8 +592,9 @@ def _parser() -> argparse.ArgumentParser:
         if name in ("check", "keep"):
             command.add_argument("--base", default=None,
                                  help="the branch the change is against, where the claim records none")
-        if name == "read":
-            command.add_argument("--commit", default=None)
+        if name != "decide":
+            command.add_argument("--commit", default=None,
+                                 help="read this commit, where a file of the tree stays uncommitted")
     return parser
 
 
@@ -551,7 +625,7 @@ def _run(chosen: str, args: argparse.Namespace) -> tuple[reader.Block, int]:
             raise Refused(str(error)) from error
     given = _load(_arg(args, "file") or "")
     if chosen == "review":
-        missing = result_missing(resolved, root, item)
+        missing = result_missing(resolved, root, item, files.commit)
         kept = _kept(resolved, root, item, RESULT)
         if missing or kept is None:
             raise Refused(f"there is no standing result to review, which is a finding: {missing}")
@@ -562,7 +636,8 @@ def _run(chosen: str, args: argparse.Namespace) -> tuple[reader.Block, int]:
                               None if before is None else reader.as_block(before.get("review")), files)
         base = reader.as_text(reader.as_block(kept["bound"]).get("base"))
         bound = _bound(files, base, reader.as_texts(answer["covers"]))
-        path = _write(resolved, root, item, REVIEW, {"review": given, "bound": bound})
+        path = _write(resolved, root, item, REVIEW, {
+            "review": given, "of": _digest(kept.get("result")), "bound": bound})
         return {**answer, "kept": path}, 0
     base = base_of(root, _arg(args, "base"))
     answer = check(given, item, decide(resolved, files), files, files.changed(base))

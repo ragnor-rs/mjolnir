@@ -129,6 +129,7 @@ class ItemState(NamedTuple):
     unproven: tuple[str, ...] = ()
     items: tuple[str, ...] = ()
     section: str = ""
+    documents: Callable[[str], list[str]] | None = None
 
 
 class Readable(Protocol):
@@ -583,7 +584,7 @@ def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host:
     return tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
 
 
-def _not_shown(held: ItemState, closes: list[str], body: str) -> str:
+def _not_shown(held: ItemState, closes: list[str], body: str, base: str) -> str:
     import qa  # noqa: PLC0415
 
     if held.unproven:
@@ -592,6 +593,9 @@ def _not_shown(held: ItemState, closes: list[str], body: str) -> str:
     if unread:
         return (f"the change closes {', '.join(unread)} too, whose test results were not read: "
                 "name each item it carries with `--item`")
+    wrong = held.documents(base) if held.documents is not None else []
+    if wrong:
+        return "; ".join(wrong)
     return qa.differs(body, held.section) if held.section else ""
 
 
@@ -622,7 +626,8 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
         else:
             taken["bundle"] = bundle_reading(held.answer, held.bundle, head, held.tree_head,
                                              closed_by(state, slug))
-            apart = _not_shown(held, closed_by(state, slug), reader.as_text(state.get("body")))
+            apart = _not_shown(held, closed_by(state, slug), reader.as_text(state.get("body")),
+                               reader.as_text(state.get("baseRefName")))
             if apart and taken["bundle"].get("admits") is True:
                 taken["bundle"] = {"admits": False, "why": apart}
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
@@ -872,6 +877,17 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _documents_wrong(resolved: reader.Config, root: str, items: list[str], head: str,
+                     base: str) -> list[str]:
+    import ledger  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    try:
+        return qa.documents_held(resolved, root, items, head, base)
+    except (qa.Unreadable, ledger.Unreadable, ledger.LedgerError) as error:
+        return [str(error)]
+
+
 def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
     """The bundle and its reading, the ties, and where the tree stands and its records are kept."""
     import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
@@ -895,7 +911,9 @@ def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
         carried, proven = qa.proof_at(resolved, [*items], root, False)
         answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
         shown = ItemState(answer, bundle, tree_head, store, repository,
-                          unproven=proven.refusals, items=tuple(carried))
+                          unproven=proven.refusals, items=tuple(carried),
+                          documents=functools.partial(_documents_wrong, resolved, root, [*carried],
+                                                      tree_head))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):
@@ -1113,11 +1131,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     ties_unread: str = "", no_ledger: str = "",
                     performance_why: Callable[[str], str] | None = None,
                     unproven: tuple[str, ...] = (), items: tuple[str, ...] = (),
-                    section: str = "") -> reader.Block:
+                    section: str = "",
+                    documents: Callable[[str], list[str]] | None = None) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger, unproven, items, section),
+                tied, ties_unread, no_ledger, unproven, items, section, documents),
                 host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
@@ -1237,6 +1256,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "no other", [text.split(":")[0] for text in reader.as_texts(
                        ledgerless.get("fell_back"))] == ["bundle", "critic", END_TO_END],
                    str(ledgerless.get("fell_back")))
+        for named, unheld in (("nobody read", ["no review of the documents"]), ("were read", [])):
+            read_docs = decided(documents=lambda _base, said=unheld: said)
+            check_that(f"an item whose documents {named} {'falls back' if unheld else 'is admitted'}",
+                       read_docs.get("admits") is not bool(unheld), str(read_docs.get("fell_back")))
         unproven = decided(unproven=("the unit tests `a-runner`: failing",))
         check_that("⛔ a test result the change owes that did not pass falls back, naming it",
                    unproven.get("admits") is False
@@ -1588,6 +1611,15 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    dirty.get("admits") is False and "uncommitted work" in str(dirty.get("why")),
                    str(dirty))
         ties._git(flow_repo, "commit", "-qam", "move the head")  # noqa: SLF001
+        import _product_documents_suite  # noqa: PLC0415
+
+        base = _product_documents_suite.HOST_BASE
+        reads = _item_state(flowing, flow_repo, "7").documents
+        nobody = reads(base) if reads is not None else []
+        _product_documents_suite.plant(flowing, flow_repo, "7")
+        check_that("⛔ an item whose documents nobody read is named, and one read is not (§ 62)",
+                   len(nobody) == 1 and "§ 62" in nobody[0] and reads is not None
+                   and reads(base) == [], str(nobody))
         moved_on = _item_state(flowing, flow_repo, "7")
         at_old = end_to_end_reading(moved_on.tied, moved_on.tree_head)
         check_that("and the same run does not admit once the head moved",

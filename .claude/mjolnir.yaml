@@ -2029,6 +2029,7 @@ documents:
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/branch-deletion.md"
         - "plugins/mjolnir/skills/finish/references/change-address.md"
         - "plugins/mjolnir/skills/finish/references/evidence-withdrawn.md"
@@ -2068,6 +2069,7 @@ documents:
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/performance.md"
         - "plugins/mjolnir/skills/implement/references/product-documents.md"
+        - "plugins/mjolnir/skills/review/references/diff.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/finish/references/item-move.md"
       may_name:
@@ -2483,6 +2485,7 @@ documents:
     - document: "plugins/mjolnir/skills/review/references/diff.md"
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
@@ -3749,6 +3752,7 @@ documents:
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
       derived_from: []
   forbidden: []
   # ⛔ Nothing is quoted. The kind goes red on an innocent reword and green when the claim is

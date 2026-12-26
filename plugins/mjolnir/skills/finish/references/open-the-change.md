@@ -143,6 +143,9 @@ The commit and the push are made in the item's tree. What the shared checkout ta
 ⛔ **A conflict step 6 found, or a base that moved ahead, is taken by merging the base into the
 item branch and pushing.** Never a rebase of the pushed branch and a force push, which the guard
 refuses: [`§ 2 → Which way history moves`](../../../config/schema/05-s2-code-host.md#which-way-history-moves-between-an-item-branch-and-its-base).
+A base that changed a file the change or its documents touch puts the reading of the documents out
+of date: take [`product-documents.md`](../../implement/references/product-documents.md) again over
+the merged tree, before the push.
 
 ## 5. The pull request
 
@@ -330,7 +333,8 @@ before it writes, makes the create once and reads the change back.
   names and run it again.
   A reading of the project's documents that is missing, incomplete or out of date is refused the
   same way: take [`product-documents.md`](../../implement/references/product-documents.md) again,
-  and commit and push what it corrects.
+  and commit and push what it corrects. The reading is kept for each item the change carries. Where
+  the refusal names a file left out of the commit, keep it with the `--commit` it prints.
 - **It exits 4** ⇒ read back as not opened, the client's own output named.
 - **It exits 2** ⇒ whether it opened could not be read back. ⛔ It is never run again until
   `gh pr list --head <the claim's branch>` is read: a create the host took and a read that failed

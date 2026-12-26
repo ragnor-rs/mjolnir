@@ -98,10 +98,11 @@ class Change:
         scenarios._taken(this, suite, [FLOW], FLOWS, this.now(), status, (count, []), "",
                          ties.HERE_RUN, {})
 
-    def documents(self, base: str = "HEAD", item: str = "1") -> None:
+    def documents(self, base: str = "", item: str = "1") -> None:
         import _product_documents_suite  # noqa: PLC0415
 
-        _product_documents_suite.plant(self.resolved(), self.root, item, base)
+        _product_documents_suite.plant(self.resolved(), self.root, item,
+                                       base or _product_documents_suite.HOST_BASE)
 
     def proven(self, *items: str, no_item: bool = False) -> proof.Proof:
         return qa.proven_at(self.resolved(), [*items], self.root, no_item)[1]

@@ -30,7 +30,9 @@ A reason naming the documents that describe the product is answered by what it n
 A result that is missing or out of date is the implementing role's step
 [`product-documents.md`](../../implement/references/product-documents.md), taken again here. A
 review of it that is missing or out of date, and a finding still open, are the reviewing role's,
-entered on the change. Then this step is run again.
+entered on the change. Where the project maps no reviewing role, this role takes that reading
+itself, by [`diff.md`](../../review/references/diff.md)'s first class, and fixes what it finds. Then
+this step is run again.
 
 A reason naming a gate that reads the body is answered by its own kind. A run not yet concluded,
 or no run at the head, is waited out with the `settle` command the reason prints, asked to wait
