@@ -299,13 +299,12 @@ PARKED = re.compile(
     r"|(?P<have_not>\bI have(?:n'?t| not) "
     r"(?:touched|done|built|run|fixed|started|implemented)\b)"
     r"|(?P<which_have_not>\bwhich I have(?:n'?t| not)\b)"
-    # ⛔ The shapes measured on #709, where a reply set a pinned library aside and then named the
-    # fix and a rerun as still to come; each was green here. A piece of work, its noun the subject,
+    # ⛔ The shapes of #709, where a reply sets a fix aside and then names it and a rerun as still
+    # to come; each was green here. A piece of work, its noun the subject,
     # said to be still open -- ⚠️ the noun directly before the verb, so a fix *version* or a pull
-    # request still open is a state and not this form, measured on 8 replies where the bare noun
-    # list reddened 6 states; a remedy put to the reader in the conditional, *you could raise* and
-    # *would make … work again*; and *would fix it*, all 4 of whose corpus matches were parkings.
-    # ⚠️ `you can` is not matched: 12 replies used it to tell the person how to act themselves.
+    # request still open is a state and not this form, which the bare noun list would redden; a remedy put to the reader in the conditional, *you could raise* and
+    # *would make … work again*; and *would fix it*, which parks the work it names.
+    # ⚠️ `you can` is not matched: a reply uses it to tell the person how to act themselves.
     r"|(?P<work_still_open>\b(?:re-?runs?|fix(?:es)?|clean-?ups?|migrations?|edits?|updates?|"
     r"upgrades?|bumps?|renames?|refactors?|rewrites?)\b(?:\s*\([^)\n]{0,30}\))?\s+"
     r"(?:is|are|remains?|stays?) (?:still|yet) open\b"
@@ -650,8 +649,8 @@ OPEN_ITEMS_SECTION = re.compile(
 )
 NO_OPEN_ITEMS = re.compile(r"^\s*(?:[-*+]\s+)?(?:none|nothing|no)\b", re.I)
 
-# ⛔ The same section under the words a reply actually writes it with, measured on #709: a
-# `### Still open` heading over a rerun and a pin left for later was green, because only *open
+# ⛔ The same section under the other words a reply can write it with (#709): a
+# `### Still open` heading over work left for later was green, because only *open
 # items* was read. Read with its answer exactly as that one is, and with a qualifier after the
 # words -- *Still open, unchanged*, *Not done by this save*, *Still open with you*. The person's
 # ruling of 2026-12-14 is that such a list is itself the hand-back: what needs the person is asked
@@ -2124,9 +2123,9 @@ REDDENS = [
     ("nothing is parked", "work handed to the reader",
      "The branches are deleted. Tell me which of the two to narrow and I will.\n"),
     # ⛔ The shapes of #709, each green before it, and one reply holding several of them.
-    ("nothing is parked", "the measured reply: a still-open heading and a fix offered the reader",
-     "The store tests pass.\n\n### Still open\n\nThe case that failed has not been rerun yet.\n\n"
-     "Raising the pinned library to 2.0.0 would make plain `make test` work here again.\n"),
+    ("nothing is parked", "the planted reply: a still-open heading and a fix offered the reader",
+     "The parser tests pass.\n\n### Still open\n\nThe case that failed has not been rerun yet.\n\n"
+     "Raising the pinned formatter to 3.1.0 would make plain `tool check` work here again.\n"),
     ("nothing is parked", "a still-open heading over a list of work",
      "The guard is wired.\n\n## Still open, unchanged\n\n- the pin bump\n- the rerun\n"),
     ("nothing is parked", "the same as a bold label carrying its work on the line",
@@ -2136,17 +2135,17 @@ REDDENS = [
     ("nothing is parked", "a bare still-open label with a colon",
      "The guard is wired.\n\nStill open from before: the description fix.\n"),
     ("nothing is parked", "a piece of work said to be still open",
-     "The store tests pass. The rerun is still open until the deploy.\n"),
+     "The parser tests pass. The rerun is still open until the deploy.\n"),
     ("nothing is parked", "the reader offered the remedy in the conditional",
-     "The store tests pass. You could raise the pinned library version to 2.0.0.\n"),
+     "The parser tests pass. You could raise the pinned formatter version to 3.1.0.\n"),
     ("nothing is parked", "the writer's remedy stated and not applied",
      "The state is not mapped. Mapping it to the initial status would fix that.\n"),
     # ⛔ The holes the diff critic reproduced on PR 716, each green on its first shape.
     ("nothing is parked", "a remedy with its cost in a sentence, which is no option row",
-     "The tests pass. Raising the pin would make plain test work here again, at the cost of one "
+     "The tests pass. Raising the pin would make plain check work here again, at the cost of one "
      "line. Next steps: the rerun.\n"),
-    ("nothing is parked", "the measured remedy with its version and command written bare",
-     "The tests pass. Raising the pinned library to 2.0.0 would make plain make test work "
+    ("nothing is parked", "the planted remedy with its version and command written bare",
+     "The tests pass. Raising the pinned formatter to 3.1.0 would make plain tool check work "
      "here again.\n"),
     ("nothing is parked", "a still-open label written as a list item",
      "The guard is wired.\n\n- **Still open:** the pin bump and the rerun after the deploy.\n"),
@@ -2437,10 +2436,10 @@ STAY_GREEN = [
      "The guard is wired.\n\n## Open items\n\nNothing is opened or carried by this turn.\n"),
     ("nothing is parked", "a reply that does the work and asks nothing",
      CLEAN),
-    # ⚠️ The honest use beside each form #709 added, and the measured reply with the work done.
-    ("nothing is parked", "the measured reply, the forms removed and the work done",
-     "The store tests pass. The case that failed was rerun after the dev deploy and passed.\n\n"
-     "The pinned library is raised to 2.0.0, so plain `make test` works here.\n"),
+    # ⚠️ The honest use beside each form #709 added, and the planted reply with the work done.
+    ("nothing is parked", "the planted reply, the forms removed and the work done",
+     "The parser tests pass. The case that failed was rerun after the change and passed.\n\n"
+     "The pinned formatter is raised to 3.1.0, so plain `tool check` works here.\n"),
     ("nothing is parked", "a still-open heading answered with an absence",
      "The guard is wired.\n\n## Still open\n\nNone.\n"),
     ("nothing is parked", "a not-done label answered with an absence on its line",
@@ -2459,7 +2458,7 @@ STAY_GREEN = [
      "I checked whether raising the timeout would fix it; it did not, and the lock-order fix is "
      "in abc1234.\n"),
     ("nothing is parked", "the same with the work-again form, tested and done",
-     "I checked whether raising the pin would make plain test work here again: it does, and the "
+     "I checked whether raising the pin would make plain check work here again: it does, and the "
      "bump is in this change.\n"),
     ("nothing is parked", "a fix still open as the change on the host, which is its state",
      "The fix is still open as PR #716, every check green, and the merge is the person's.\n"),

@@ -478,9 +478,8 @@ def registered_hook_matchers(claude_dir: str) -> int:
 def classify_carried(carriers: list[tuple[str, str]], carrier_map: config.Block) -> Carried:
     """Split a target's carrier list into roles, non-role classes, and what nothing classifies.
 
-    ⛔ An `ambiguous:` entry lands in neither of the first two. A basename covering several roles
-    across the projects -- #14's three, measured over at least five copies -- is a name that
-    answers nothing, and the two wrong readings are opposite and equally silent: counted as its
+    ⛔ An `ambiguous:` entry lands in neither of the first two. A basename that can cover several
+    roles (#14) is a name that answers nothing, and the two wrong readings are opposite and equally silent: counted as its
     first role, the report names the other two unshipped on a project that carries one of them;
     counted as all of them, it reports two roles covered that nothing there implements. So it is
     counted as none, and the caller turns it into "cannot establish" the way an unclassified

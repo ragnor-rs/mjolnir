@@ -665,8 +665,8 @@ tracker's own HTTP interface with an account and a token, and this repository's 
 neither. Two weaker sources were used and are **named per row**, because they do not answer the
 same questions:
 
-- **a live site, through a different interface** — a connector over the same tracker, reading
-  issues, workflows, link types and field values. What it shows about the tracker's own shapes is
+- **a live site, through a different interface** — a connector over the same tracker, read
+  for the tracker's own shapes and for nothing a site holds. What it shows about those shapes is
   observation; what it shows about an endpoint is nothing.
 - **the published reference** — the tracker's own statement about the interface the adapter does
   speak. Authoritative about the endpoint and unverified against a running one.
@@ -680,7 +680,7 @@ same questions:
 | which types an item can have | a project's own set, which need not match its branch-prefix vocabulary in size — the case behind `type_branch_prefix` being a map rather than a boolean ([`schema.md § 4.1`](../plugins/mjolnir/config/schema/07-s4-work-item-facets.md#41-type)). And a type is **required at creation**: there is no filing without one, which is the one place this tracker forces a question the code-host trackers leave open | a live site |
 | what a dependency's two sides are called | the link type reads `inward: is blocked by` / `outward: blocks`, and the call's `inwardIssue` is the item that **blocks** — the inversion the table's own row names, now with both halves in hand. Read the wording and the dependency is filed the wrong way round, and nothing in the answer says so | a live site |
 | how a dependency reads back | the entry an item carries names the *other* side, so an entry holding `inwardIssue` means this item **is blocked by** it. Which is why the adapter's direction is held by a round trip rather than by reading the call: the write and the read are two separate chances to invert it | a live site |
-| whether an estimate exists on this tracker | a native composite field, holding a duration as text (`2h`) and mirrored as seconds. The values can come from a closed ladder of size classes mapping to hours rather than being free numbers, and there `estimate` here is *(native field, hours, a closed set)*. Whether an item with no estimate still starts is the **gate** and not the carrier, a statement about the readiness list. Reading that as the carrier being absent is how a configuration comes to claim a project sizes nothing while its own board sizes its items | a live site |
+| whether an estimate exists on this tracker | a native composite field, holding a duration as text (`2h`) and mirrored as seconds. The values can come from a closed ladder of size classes mapping to hours rather than being free numbers, and there `estimate` here is *(native field, hours, a closed set)*. Whether an item with no estimate still starts is the **gate** and not the carrier, a statement about the readiness list. Read as the carrier being absent, it would make a configuration claim that a project sizes nothing where its board can size every item | a live site |
 | what a search costs | a query with **no restriction is refused outright** — *Unbounded JQL queries are not allowed here*. So the project restriction is the only shape the host accepts, which is also why the state qualifier the plain-issues implementation has to refuse cannot arrive here: every term is quoted into an operand | a live site |
 | what a body is | a structured document rather than a string, on the interface version the adapter speaks. So no markdown body is simply sent: the adapter renders headings, paragraphs, bullet and ordered lists and fenced code, states that nothing else survives, and reads a document back the same way — a fuller renderer is a markdown parser, which would be the implementation deciding what a template means | both, agreeing |
 | how a custom field is addressed | by an id that is **site-specific**, so a field is named in a configuration and resolved against the site's own catalogue per run. And a name is not unique there, so an ambiguous one is refused rather than resolved by position | both, agreeing |
@@ -720,11 +720,11 @@ would have gone wrong when what counts as done was added, while the gate stayed 
 
 ### The readiness gate
 
-What makes an item ready to start is a project's own. One project refuses on an open native blocker
-or a wrong state; another on a missing estimate, a missing grouping, or a release branch that does
-not exist on the remote; another reads the item's position in a priority queue.
+What makes an item ready to start is a project's own. One may refuse on an open native blocker or a
+wrong state; another on a missing estimate, a missing grouping, or a release branch that does not
+exist on the remote; another may read the item's position in a priority queue.
 
-A fixed sequence would be wrong for most of them — hence the ordered predicate list in
+A fixed sequence would be wrong for some of them — hence the ordered predicate list in
 [`schema.md § 5`](../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list),
 each of whose three rules has its own reason: *the list runs whole*, because an item with four
 problems should hear about four, not be bounced once per round trip; the two-bar dependency check,
@@ -2890,9 +2890,9 @@ Under a project that carries a kind-decided class, a change whose kind nobody ha
 **unanswered**, not not-exempt; reading it as not-exempt silently drops the exemption the project
 configured, which is why there are three verdicts.
 
-One project commits an exempt change to the integration branch, which `§ 10` already derives from
-what the remote advertises as its default. Another sends a release's tooling work to that release's
-branch. So the key exists for the second case and is null for the first, and it names a branch,
+A project may commit an exempt change to the integration branch, which `§ 10` already derives from
+what the remote advertises as its default. Another may send a release's tooling work to that
+release's branch. So the key exists for the second case and is null for the first, and it names a branch,
 never a working directory —
 [`schema.md § 30 → Where an exempt change goes`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs):
 an exempt change has no item, no claim and no tree cut for it.
@@ -3468,8 +3468,8 @@ may not exist.
 ### Identical in the carrier, diverged in the script beside it
 
 Two copies of a skill can match byte for byte in the carrier and diverge in the script the carrier
-calls. A fix of a few tokens in a regular expression is invisible in a listing, and the copy that
-lacks it fails by reporting the argument as wrong.
+calls. A small fix in one script is invisible in a listing of the carriers, and the copy that lacks
+it goes on failing.
 
 ### Why a count does not decide it
 
