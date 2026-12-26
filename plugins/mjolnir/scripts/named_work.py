@@ -63,6 +63,10 @@ person typed (`found_work.is_its_question`). Its options offer to file by design
 title and a message as they stand, a bare number in them included. It is told by equality with what
 the check composes, so a role's own menu shaped like it is read as any other.
 
+⛔ **And so does the one a release's announcement is put by** (`announce.is_its_question`). It shows
+the changelog entry as it stands, an item's bare number in it included, and is told by equality
+with the question `announce.py compose` kept.
+
 Usage:
     named_work.py hook                 read a PreToolUse payload on stdin, answer on stdout
     named_work.py check --file PATH [--root DIR]
@@ -528,6 +532,16 @@ def _is_the_coverage_question(tool_input: Mapping[str, object]) -> bool:
         return False
 
 
+def _is_the_announcements_own(tool_input: Mapping[str, object], root: Optional[str]) -> bool:
+    if root is None or "\nApproval: " not in question_text(tool_input):
+        return False
+    try:
+        import announce  # noqa: PLC0415 -- the path is set at the top
+        return announce.is_its_question(tool_input, root)
+    except Exception:  # noqa: BLE001 -- a hook that raises would stop every question
+        return False
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
            configured: Optional[bool] = None) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
@@ -549,7 +563,8 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
         return {}
     tool_input = _block(payload.get("tool_input"))
     composed, bundled = _offer_reading(tool_input)
-    if composed or _is_the_coverage_question(tool_input):
+    if (composed or _is_the_coverage_question(tool_input)
+            or _is_the_announcements_own(tool_input, root)):
         return {}
     found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
     unrejected = missing_rejection(tool_input)
