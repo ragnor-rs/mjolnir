@@ -302,9 +302,10 @@ PARKED = re.compile(
     # ⛔ The shapes of #709, where a reply sets a fix aside and then names it and a rerun as still
     # to come; each was green here. A piece of work, its noun the subject,
     # said to be still open -- ⚠️ the noun directly before the verb, so a fix *version* or a pull
-    # request still open is a state and not this form, which the bare noun list would redden; a remedy put to the reader in the conditional, *you could raise* and
-    # *would make … work again*; and *would fix it*, which parks the work it names.
-    # ⚠️ `you can` is not matched: a reply uses it to tell the person how to act themselves.
+    # request still open is a state and not this form, which the bare noun list would redden; a
+    # remedy put to the reader in the conditional, *you could raise* and *would make … work again*;
+    # and *would fix it*, which parks the work it names. ⚠️ `you can` is not matched: a reply uses
+    # it to tell the person how to act themselves.
     r"|(?P<work_still_open>\b(?:re-?runs?|fix(?:es)?|clean-?ups?|migrations?|edits?|updates?|"
     r"upgrades?|bumps?|renames?|refactors?|rewrites?)\b(?:\s*\([^)\n]{0,30}\))?\s+"
     r"(?:is|are|remains?|stays?) (?:still|yet) open\b"
