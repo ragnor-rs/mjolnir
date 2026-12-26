@@ -70,6 +70,13 @@ is true, and where it is false the push is not made, which is a stop naming the 
 A path left out is named on the reply. A `stop` is a finding this pass cannot commit, and the reply
 names its paths.
 
+⛔ **A fix that changed any file the change or its documents touch puts the reading of the
+documents out of date**, by
+[`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-the-result-is-bound-to).
+Before the fix commit, take [`product-documents.md`](../../implement/references/product-documents.md)
+again over the fixed tree and keep the result; after it, read the documents again by
+[`diff.md`](diff.md) and keep this role's own reading.
+
 ⛔ **Then the checks this push would start are run on that commit, before it is pushed**, for a fix
 and for a base merged in alike, by [`§ 18 → The checks a push starts, run here before it`](../../../config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it). Start
 it in the background and go on when it ends:

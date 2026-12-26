@@ -437,6 +437,8 @@ role writes to: the change's body, a review comment, and this reply.
   added unit test with no reason for being critical, whether the scenarios were recorded before
   the first edit, each change to the plan or a scenario still waiting for the person's go, and each
   repair with what it changed;
+- the documents that describe the product: which were read again, whether the kept result holds at
+  this head, and each one still wrong or behaviour left out with its fix;
 - every finding, whether it was reproduced, whether it is firing, what was done about it, and the
   commit that did it;
 - every thread answered, and any answered by disagreement rather than by a change;

@@ -86,9 +86,9 @@ Projects share the skills and differ only in their file; outside systems sit beh
 | Loop | [`/mjolnir:file-work-item`](plugins/mjolnir/skills/file-work-item/) | Turns a request into items after a duplicate search |
 | Loop | [`/mjolnir:gate-work-item`](plugins/mjolnir/skills/gate-work-item/) | Runs your readiness checks before an item is committed to |
 | Loop | [`/mjolnir:start`](plugins/mjolnir/skills/start/) | Picks the next item, claims it and cuts its branch |
-| Loop | [`/mjolnir:implement`](plugins/mjolnir/skills/implement/) | Works the item until its acceptance check is met |
+| Loop | [`/mjolnir:implement`](plugins/mjolnir/skills/implement/) | Works the item until its acceptance check is met, and corrects the project's documents the change makes wrong |
 | Loop | [`/mjolnir:finish`](plugins/mjolnir/skills/finish/) | Commits, opens the pull request and merges after asking you |
-| Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, fixes findings and gets checks green |
+| Loop | [`/mjolnir:review`](plugins/mjolnir/skills/review/) | Reviews the open change, reads the project's documents against it again, fixes findings and gets checks green |
 | Loop | [`/mjolnir:deploy`](plugins/mjolnir/skills/deploy/) | Ships landed work to one or more of your targets and moves its items |
 | Loop | [`/mjolnir:accept`](plugins/mjolnir/skills/accept/) | Checks a deployed item against its criteria; the verdict is yours |
 | Loop | [`/mjolnir:cut-release`](plugins/mjolnir/skills/cut-release/) | Bumps the version and writes the changelog, all in one edit |
@@ -125,6 +125,7 @@ Every rule is stated once, in [`schema.md`](plugins/mjolnir/config/schema.md); e
 - **Files keep a fixed prose width** — [the rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width).
 - **A file says what is true now, not how it got there** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
 - **A code comment is added only where somebody asked for it or a tool reads it** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
+- **A change that alters what your project does updates the documents that describe it** — [the rule](plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them).
 - **You are the only commit author** — [the rule](plugins/mjolnir/config/schema/09-s6-commit-behaviour.md#authorship-is-procedure-not-configuration).
 - **No merge without a recorded approval** — [the guard](plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads).
 - **A paid command asks first** — [the spend rule](plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md#19-a-command-that-spends-and-the-supervision-it-is-refused-without).

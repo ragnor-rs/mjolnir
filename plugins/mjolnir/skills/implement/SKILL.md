@@ -373,6 +373,12 @@ by [`§ 50 → Several attempts`](../../config/schema/53-s50-an-items-legs-run-a
 `read` reports every tested criterion open there whatever the work does. ⛔ Found work is read
 back with it, by [`§ Nothing is deferred`](../../config/schema/03-the-loop.md#nothing-is-deferred).
 
+⛔ **Then the documents that describe what the project does are read against the finished work, on
+every item, with or without a list of them**
+([`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#the-step-and-what-it-answers)).
+Read [`references/product-documents.md`](references/product-documents.md) when the condition reads
+answered: a document the change made wrong is corrected there, before the hand-over.
+
 ⛔ **Then what stands of the test plan and the scenarios is read, and nothing is handed over while a
 change waits**
 ([`§ 47`](../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go)):
@@ -453,6 +459,9 @@ The reply carries:
   record and the rule it would have held;
 - where the project asks for the go on the approach, the answer `read` came back with, and who gave
   it;
+- the documents that describe the product: each corrected with what was wrong, each new behaviour
+  with its document or why none needs one, or that none is affected with what was read; and with no
+  list, that none is stated and what was searched;
 - what each reference this pass read adds to the reply;
 - which port fallback was taken, where one was;
 - anything that could not be established, named rather than omitted

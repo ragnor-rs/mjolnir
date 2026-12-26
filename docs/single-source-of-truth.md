@@ -3270,6 +3270,23 @@ resources a run claims are `enforce.py`'s.
   tree; what it starts is its own.
 - **That a live host behaves as the planted one does.** Its answers have the runs port's form.
 
+## The documents that describe a product, read against the change that alters it
+
+`plugins/mjolnir/scripts/product_documents.py --self-test`, whose cases are in
+`_product_documents_suite.py`, runs as the `Product documents carrier` workflow and holds
+[schema § 62](../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them)'s
+rule. The setting is held by `config.py --self-test`, the refusal at the open by
+`open_change.py --self-test`, and the ones at the merge ask and the merge offer by
+`qa.py --self-test` and `merge_offer.py --self-test`.
+
+### What this check deliberately does not hold
+
+- **Whether a reading was right.** A result naming a document as unaffected is held to have named
+  it, not to be correct. The implementing role reads, and the review reads again.
+- **That a search with no list looked everywhere.** The result states where it looked and for what,
+  and the review reads that.
+- **A change merged on the host, or one carrying no item.** Neither passes the two refusals.
+
 ## The context half: a call bounded where it is made, and what comes back
 
 `plugins/mjolnir/scripts/context.py --self-test` runs in the `Context guard` workflow, with no

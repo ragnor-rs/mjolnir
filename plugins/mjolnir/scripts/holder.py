@@ -10,7 +10,7 @@ the same ref and the same per-item stores -- is told apart from the holder.
 What reads the verdict: `claim.py take` and `status` (the wording a losing session reads, and the
 lease arm of the liveness test), `entering.py guard` (entering an item's tree), this module's own
 `guard` (a shell, edit or write call reaching into a tree), the per-item store writers
-(`research.py`, `practices.py`, `ledger.py`, `qa.py`), and the Stop hook's goal count.
+(`research.py`, `practices.py`, `ledger.py`, `qa.py`, `product_documents.py`), and the Stop hook's goal count.
 `in_flight` answers `claim.py`'s other question: what this session already holds before it takes
 another item, and what of that could not be read.
 
@@ -1086,6 +1086,7 @@ SCRIPT_READS: dict[str, tuple[str, ...] | None] = {
     "save.py": ("form", "entry", "check", "recall", "memory"),
     "claim.py": ("status", "name", "in-flight", "route"),
     "practices.py": ("decide", "form", "read", "list", "show"),
+    "product_documents.py": ("decide", "form", "check", "read"),
     "holder.py": ("whoami", "status", "adopt", "hand-over"),
     "surface.py": None,
 }
@@ -1433,6 +1434,10 @@ def _hold_writers(check: Checker) -> None:
 
         note = scratch / "note.json"
         note.write_text("{}\n", encoding="utf-8")
+        searched = scratch / "searched.json"
+        searched.write_text(json.dumps({
+            "item": "7", "searched": {"where": ["every file"], "for": "a behaviour"}, "read": [],
+            "updated": [], "new_behaviour": [], "found_none": True}), encoding="utf-8")
         common = ("--item", "7", "--root", str(main))
         writers: list[tuple[str, tuple[str, ...]]] = [
             ("research.py", ("draft", *common, "--name", "probe.md", "--text", "A's draft")),
@@ -1443,6 +1448,8 @@ def _hold_writers(check: Checker) -> None:
             ("ledger.py", ("iterate", *common)),
             ("qa.py", ("settle", *common, "--answer", "yes", "--record", "question",
                        "--by", "person")),
+            ("product_documents.py", ("keep", *common, "--base", "HEAD", "--file",
+                                      str(searched))),
         ]
         # A writes first wherever the writer accepts what it is handed, so there is something of
         # A's for B to overwrite.
@@ -1807,6 +1814,7 @@ def _hold_reading(check: Checker) -> None:
             f"git -C {tree} worktree list", f"while read -r l; do echo $l; done < {file}",
             f"for t in {tree}; do git -C \"$t\" status; {own}/load.py where --repo-root $t; done",
             f"ls {tree} | xargs -n 1 echo", f"{own}/load.py record --form; ls {tree}",
+            f"{own}/product_documents.py read --item 7 --root {tree}",
             f"{own}/practices.py list --root {tree}", f"{own}/practices.py show --rule x --root {tree}",
         ]
         goes = [
@@ -1818,6 +1826,7 @@ def _hold_reading(check: Checker) -> None:
             f"cat {file} | xargs rm", f"cat $(rm {file})", f"cat `rm {file}`", f"cat {file} 'x",
             f"unheard-of {file}", f"sort -o {file} {file}", f"sort --outp={file} {file}",
             f"cat {file} && rm {out}/copy", f"python3 {tree}/tool.py", f"python3 -c pass {tree}",
+            f"{own}/product_documents.py keep --item 7 --file {file}",
             f"{own}/practices.py keep --item 7 --file {file}", f"{own}/load.py --self-test {tree}",
             f"{own}/practices.py record --rule x --root {tree}",
             f"T=1 cat {file}", f"tee {file}", f"/tmp/cat {file}", f"cd {tree}; ls",

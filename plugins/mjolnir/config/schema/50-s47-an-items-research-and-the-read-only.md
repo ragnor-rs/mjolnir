@@ -438,7 +438,9 @@ without refusing the documents; a head that does not descend from that commit �
 kept implementation plan, and under attempts
 ([§ 50](53-s50-an-items-legs-run-as-one-pipeline-and.md#several-attempts-and-what-grades-them)) the plan
 is the claim tree's and is not kept again from an attempt's tree. The reviewing role reads the
-change against the implementation plan, the test plan and § 59's note. Running the implementing leg
+change against the implementation plan, the test plan and § 59's note. The documents that describe
+the product are read against the finished work before the hand-over, by
+[§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#the-step-and-what-it-answers). Running the implementing leg
 itself in a separate process is not this section's.
 
 ### What the research carrier holds, and what it never decides

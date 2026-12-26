@@ -195,7 +195,9 @@ nothing, and the ask is put as the merge offer. A head on the host that is not t
 prepared at withdraws it too. So does the newest run of a gate that reads the change's body, where
 it has not concluded green or started before the body's last edit, by
 [§ 7](10-s7-carrier.md#the-newest-run-of-a-body-reading-gate-holds-the-merge-beside-the-done-checks):
-an earlier green run at the same head answers about a body that is gone.
+an earlier green run at the same head answers about a body that is gone. A missing or outdated
+reading of the documents that describe the product withdraws it too, by
+[§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#what-is-refused-while-an-answer-is-missing).
 
 ⚠️ The comparison is made by the finishing role before it asks, not by a host gate. A gate runs
 with what a checkout holds, and the bundle is outside every checkout. The done checks, the runs

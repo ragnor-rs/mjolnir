@@ -83,6 +83,8 @@ runs without one, and what tells a project already adopted is the session's own 
 
 **How many performance targets a project states, or that it states none, is reported the same
 way** ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it)).
+So is whether it lists the documents that describe its product
+([§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it)).
 
 **What a session of the target starts with and never called is reported beside that total**, by
 [§ What a project is asked](63-what-a-project-is-asked-and-the-one-file.md#what-a-session-starts-with-shown-beside-the-configuration).

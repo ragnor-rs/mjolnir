@@ -321,7 +321,8 @@ def item_file(store: str, repository: str, item: str) -> str:
 # The record kinds that cross windows and that a merge, a review or a later leg is held to. Each
 # is a carrier's own `SUBDIR`, and every one of them resolves through `record_store` (§ 11).
 HELD = ("ledger", "qa", "ties", "releases", "research", "practices", "critics", "handbacks",
-        "milestone", "checks", "performance", "tests", "scenarios")
+        "milestone", "checks", "performance", "tests", "scenarios",
+        "product-documents")
 RECORDS = os.path.join("mjolnir", "records")
 ADOPT_LOCK = ".adopt.lock"
 
@@ -2728,6 +2729,7 @@ def self_test() -> int:
         import milestone  # noqa: PLC0415
         import performance  # noqa: PLC0415
         import practices  # noqa: PLC0415
+        import product_documents  # noqa: PLC0415
         import qa  # noqa: PLC0415
         import release_runs  # noqa: PLC0415
         import research  # noqa: PLC0415
@@ -2735,7 +2737,7 @@ def self_test() -> int:
 
         subdirs = {SUBDIR, handback.SUBDIR, local_checks.SUBDIR, local_tests.SUBDIR,
                    merge_policy.SUBDIR, milestone.SUBDIR, performance.SUBDIR, practices.SUBDIR,
-                   qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR, ties.SCENARIOS_SUBDIR}
+                   product_documents.SUBDIR, qa.SUBDIR, release_runs.SUBDIR, research.SUBDIR, ties.SUBDIR, ties.SCENARIOS_SUBDIR}
         check_that("⛔ every carrier's record kind is one the store adopts",
                    subdirs == set(HELD), f"{sorted(subdirs ^ set(HELD))}")
 

@@ -800,6 +800,14 @@ def performance_targets(loaded: config.Config) -> str:
     return f"{len(stated)} stated: {names}"
 
 
+def product_documents(loaded: config.Config) -> str:
+    stated = config.as_texts(loaded.get(config.PRODUCT_DOCUMENTS_FILES))
+    if not stated:
+        return (f"none listed (`{config.PRODUCT_DOCUMENTS_FILES}`), so each change searches the "
+                "project for the documents it makes wrong; that is a complete configuration")
+    return f"{len(stated)} listed: {', '.join(stated)}"
+
+
 def session_start_lines(project_dir: str) -> None:
     """Print what a session of the target starts with and no stored transcript shows called.
 
@@ -1221,6 +1229,7 @@ def main(argv: list[str]) -> int:
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
             print(line("performance", performance_targets(loaded)))
+            print(line("product documents", product_documents(loaded)))
             on_or_off, *kept_out = local_checks_lines(loaded)
             print(line("checks before a push", on_or_off))
             for one in kept_out:
@@ -1757,6 +1766,20 @@ def self_test() -> int:
         check("one that states a target has it counted and named, and stays READY",
               code == 0 and "performance               1 stated: start-up time" in held_text
               and "VERDICT                   READY" in held_text)
+
+        check("a project listing no product document is told so, and stays READY",
+              f"product documents         none listed (`{config.PRODUCT_DOCUMENTS_FILES}`)" in text)
+        described = os.path.join(stage, "a-list-of-documents")
+        shutil.copytree(served, described)
+        listing = config.as_block(yaml.safe_load(example_text))
+        listing[config.PRODUCT_DOCUMENTS_KEY] = {"files": ["README.md"]}
+        with open(os.path.join(described, ".claude", "mjolnir.yaml"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(yaml.safe_dump(listing, sort_keys=False, allow_unicode=True))
+        listed_code, listed_text = run([described, "--carriers", carriers_file, "--no-host"])
+        check("one that lists some has them named, with the same verdict and exit status",
+              listed_code == 0 and "product documents         1 listed: README.md" in listed_text
+              and "VERDICT                   READY" in listed_text)
 
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",

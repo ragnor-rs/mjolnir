@@ -2303,6 +2303,13 @@ ANSWERED_BY: dict[str, Answer] = {
         "Asked with `performance.targets.name`, whose answer names the repository it is measured in, where there are several.",
     ),
 
+    "product_documents.files": ask(
+        "Which documents say what this project does now, such as its README and its guides, as "
+        "globs from the code root? A change that makes one of them wrong corrects it before its "
+        "pull request is opened, and the review reads them again. Leave out records of past "
+        "decisions and changelogs. With no list, each change searches the project for them (§ 62).",
+    ),
+
     # --- § 54. The static type check ---------------------------------------
     "type_check.carrier": ask(
         "Is the code mjolnir runs here (your commands' scripts, skills and hooks) held "
@@ -4762,6 +4769,8 @@ NOT_CARRIED: dict[str, str] = {
         "a checker covers this project's own paths, read from its own tree (§ 54)",
     config.PERFORMANCE_KEY:
         "a limit is one project's own product, never another's (§ 60)",
+    config.PRODUCT_DOCUMENTS_KEY:
+        "the documents that describe a product are that project's own (§ 62)",
 }
 
 MEASURING_WORDS = frozenset({"bench", "benchmark", "benchmarks", "perf", "performance"})
@@ -5547,6 +5556,17 @@ def _agent_rows(proposal: Block, sources: dict[str, tuple[str, str]]) -> list[Ta
     return added
 
 
+def product_documents(root: str) -> list[str]:
+    import product_documents as carrier
+
+    try:
+        readmes, folders = carrier.places(carrier.Files(root).names())
+    except carrier.Unreadable:
+        return []
+    return [*(one for one in readmes if "/" not in one),
+            *(f"{folder}/**/*.md" for folder in folders if "/" not in folder)]
+
+
 def propose(
     skills_root: str, answers: Block | None = None, *,
     search_root: str | None = None, sibling: str | None = None,
@@ -5739,6 +5759,19 @@ def propose(
             f"{ANSWERED_BY['performance.targets.name'].detail}"
             + (f" This tree already measures something: {'; '.join(scripts)}." if scripts else ""))
 
+    if _at(proposal, config.PRODUCT_DOCUMENTS_FILES) is None:
+        proposal[config.PRODUCT_DOCUMENTS_KEY] = {"files": config.PRODUCT_DOCUMENTS_NONE}
+        sources[config.PRODUCT_DOCUMENTS_KEY] = (
+            FROM_DEFAULT, "nobody agreed to a list, and with none each change searches for them")
+    lists_documents = isinstance(_at(proposal, config.PRODUCT_DOCUMENTS_FILES), list)
+    if not lists_documents and not stated:
+        found = product_documents(skills_root)
+        report.append(
+            f"No document that describes the product is listed, and none is needed. "
+            f"{ANSWERED_BY[config.PRODUCT_DOCUMENTS_FILES].detail}"
+            + (f" This tree has: {', '.join(f'`{one}`' for one in found)}. That is a suggestion, "
+               "and nothing is listed until you agree." if found else ""))
+
     # § 38, the person's ruling on issue 787: the always-loaded ceiling is proposed from the
     # tree's own measurement where neither the project's file nor its answers state it, since
     # the write refuses a configuration without one. ⛔ A sibling's ceiling is replaced: it is
@@ -5893,6 +5926,9 @@ def propose(
     if not held_to:
         kept_standing = [one for one in kept_standing
                          if not one["key"].startswith(f"{config.PERFORMANCE_KEY}.")]
+    if not lists_documents:
+        kept_standing = [one for one in kept_standing
+                         if one["key"] != config.PRODUCT_DOCUMENTS_FILES]
     standing = kept_standing
     asked = {one["key"] for one in standing}
     # ⚠️ What the reader named may be a key no question is keyed on -- a list,
@@ -8422,6 +8458,35 @@ def self_test() -> int:
           and proposed_first["proposal"].get(config.PERFORMANCE_KEY) == states_none
           and not carries_performance(proposed_first["proposal"]),
           f"proposed {proposed_first['proposal'].get(config.PERFORMANCE_KEY)!r}")
+    no_list: Block = {"files": config.PRODUCT_DOCUMENTS_NONE}
+    described_tree = _a_tree({"README.md": "What it does.\n", "docs/use.md": "How to use it.\n",
+                              "src/notes.md": "x\n"})
+    _git(described_tree, "init", "-q")
+    described = propose(described_tree, search_root=empty_dir)
+    said_of_them = " ".join(line for line in described["report"] if "describes the product" in line)
+    check("⛔ a README and a documentation folder are shown as a suggestion, and no list is written",
+          described["proposal"].get(config.PRODUCT_DOCUMENTS_KEY) == no_list
+          and "`README.md`" in said_of_them and "`docs/**/*.md`" in said_of_them
+          and "src" not in said_of_them, f"said {said_of_them!r}")
+    check("and the list is no decision the write waits on",
+          not any(each["key"].startswith(config.PRODUCT_DOCUMENTS_KEY) for each in described["to_ask"]),
+          f"asked {described['to_ask']!r}")
+    agreed: Block = {"files": ["README.md"]}
+    check("a list the person agreed to is written as given",
+          propose(described_tree, {config.PRODUCT_DOCUMENTS_KEY: agreed},
+                  search_root=empty_dir)["proposal"].get(config.PRODUCT_DOCUMENTS_KEY) == agreed)
+    listing_sibling = os.path.join(search_dir, alike_name, ".claude", "mjolnir.yaml")
+    with open(listing_sibling, encoding="utf-8") as handle:
+        sibling_text = handle.read()
+    with open(listing_sibling, "w", encoding="utf-8") as handle:
+        handle.write(re.sub(r"(?m)^product_documents:\n(?:  .*\n)*", "", sibling_text)
+                     + "\nproduct_documents:\n  files: [\"handbook/*.md\"]\n")
+    beside = propose(my_project, search_root=search_dir, sibling=alike_name)
+    with open(listing_sibling, "w", encoding="utf-8") as handle:
+        handle.write(sibling_text)
+    check("⛔ a sibling's list is never carried over",
+          beside["proposal"].get(config.PRODUCT_DOCUMENTS_KEY) == no_list,
+          f"proposed {beside['proposal'].get(config.PRODUCT_DOCUMENTS_KEY)!r}")
     calling: Block = {
         "checks_local": [{"command": "python3 scripts/check.py", "proves": "a planted verdict"}],
     }

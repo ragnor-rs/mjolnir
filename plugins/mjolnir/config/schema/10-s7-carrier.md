@@ -495,6 +495,8 @@ refusal names the finishing role and its command as the route.
   directory and the root the configuration resolves at, with the remote, and the grouping value
   the item carries and that grouping's name; it refuses a word naming any other field. A root
   stating no configuration leaves the title's form unread, which it says.
+- **It opens no item's change whose documents were not read against it**, by
+  [§ 62](69-s62-the-documents-that-describe-what-a-project-does.md#what-is-refused-while-an-answer-is-missing).
 - **It derives the base itself**, by the same derivation `claim.py integration-branch` prints
   ([§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)), so the change is opened against the
   branch the claim was cut from and never one typed per pass. A recorded base the derivation no

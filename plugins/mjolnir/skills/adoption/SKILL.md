@@ -77,6 +77,11 @@ Its `performance` line counts the figures the project holds a change to, or says
 by [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
 It changes no verdict.
 
+Its `product documents` line names the documents the project lists, or says that none is listed and
+what each change does then, by
+[`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it).
+It changes no verdict.
+
 The `local tests` lines say what each unit suite of a target can run on a session's own machine, by
 [`§ 31`](../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine).
 They change no verdict. ⛔ The reply names each suite that has no way to run locally, with the key

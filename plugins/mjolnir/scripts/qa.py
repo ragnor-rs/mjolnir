@@ -1411,11 +1411,24 @@ def done_held(resolved: Reading, change: str, head: str,
     return held, offer
 
 
+def _documents_held(resolved: reader.Config, root: str, item: str, head: str) -> list[str]:
+    import product_documents  # noqa: PLC0415
+
+    if head != ledger.head(root):
+        return []
+    try:
+        return product_documents.withheld(resolved, root, item, head)
+    except product_documents.Unreadable as error:
+        raise Unreadable(f"the reading of the documents that describe the product is unread: {error}"
+                         ) from error
+
+
 def asked(resolved: reader.Config, item: str, root: str, body: str, change: str, head: str,
           host: Callable[[list[str], int], tuple[int, str]] | None = None) -> reader.Block:
     evidence = current(resolved, root, item)
     clean = ledger.worktree_digest(root) == ledger.CLEAN_WORKTREE
     held, offer = done_held(resolved, change, head, host)
+    held = [*held, *_documents_held(resolved, root, item, head)]
     return ask(evidence, body, head, ledger.head(root), clean, held, offer)
 
 
@@ -1518,6 +1531,7 @@ def _quiet(call: Callable[[], int]) -> int:
 
 
 def self_test() -> int:
+    import _product_documents_suite  # noqa: PLC0415
     import critic  # noqa: E402
 
     failures = 0
@@ -2097,6 +2111,10 @@ def self_test() -> int:
             except SystemExit as stopped:
                 return stopped.code if isinstance(stopped.code, int) else 2
 
+        check_that("⛔ `ask` exits 1 where nobody read the documents that describe the product (§ 62)",
+                   asked(head) == 1, "")
+        for each in ("7", "70"):
+            _product_documents_suite.plant(reader.load(project), repo, each)
         check_that("`ask` exits 0 where the ask may be put", asked(head) == 0, "")
         check_that("⛔ `ask` with no `--change` is refused at the command line, exit 2",
                    asked(head, change=None) == 2, "")

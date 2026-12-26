@@ -62,6 +62,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Results of the checks run before a push | `records/checks` | `local_checks.py run`, for the finish, review, save and release roles | `local_checks.py`; `enforce.py`, as the guard on a push and on a repeated check | between a commit and its push, where the project runs its checks there | |
 | A branch's local test runs | `records/tests` | `local_tests.py run`, for the finish role, and for the implement role as it works | `local_tests.py read`, for a session asking whether the last run still holds for the tree | after the commit and before the push | |
 | An item's end-to-end scenario runs | `records/scenarios` | `scenarios.py run`, for the finish and review roles; its suite is `_scenarios_suite.py` | `scenarios.py read`, for the review role; `ties.py`, which `qa.py` and `merge_policy.py` read them through | before the change is opened, and after a fix that moved the commit | |
+| Reading of the documents that describe the product, and the review's own | `records/product-documents` | `product_documents.py keep`, for the implement role; `product_documents.py review`, for the review role; its suite is `_product_documents_suite.py` | `product_documents.py`; `open_change.py`; `qa.py`, for the merge ask and the merge offer | before the hand-over, at the review, and after a fix that changed what was read | |
 | Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py` | before the merge ask, where the project states a target | |
 | Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
@@ -90,5 +91,5 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
-| `open_change.py` | reads what stands of the test plan before it opens a change |
+| `open_change.py` | reads what stands of the test plan, and the reading of the documents that describe the product, before it opens a change |
 | `configure.py` | names the store in the questions setup puts |

@@ -122,6 +122,11 @@ keys behind it.
   [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
   Put it once. ⛔ The limit is the person's number, never this role's suggestion. Targets go in the
   answers as `performance.targets`, and a no leaves the proposed `targets: none`.
+- **The question on the documents that describe the product is under `report`**, with the README and
+  documentation folders this tree has, by
+  [`§ 62`](../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-setup-and-the-adoption-check-say-about-it).
+  Put it once, with what was found as a suggestion. ⛔ Only globs the person agreed to go in the
+  answers as `product_documents.files`; a no leaves the proposed `files: none`.
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger

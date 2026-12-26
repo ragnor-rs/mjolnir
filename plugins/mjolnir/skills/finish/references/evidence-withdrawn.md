@@ -17,6 +17,13 @@ A reason naming the measuring comment sends this role back to step 7 and
 posted at this one, and a target that holds the merge is what that reference says to fix. Then this
 step is run again.
 
+A reason naming the documents that describe the product is answered by what it names, by
+[`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#what-is-refused-while-an-answer-is-missing).
+A result that is missing or out of date is the implementing role's step
+[`product-documents.md`](../../implement/references/product-documents.md), taken again here. A
+review of it that is missing or out of date, and a finding still open, are the reviewing role's,
+entered on the change. Then this step is run again.
+
 A reason naming a gate that reads the body is answered by its own kind. A run not yet concluded,
 or no run at the head, is waited out with the `settle` command the reason prints, asked to wait
 for the `edited` event, and then this step is run again. A run that concluded red is the reviewing

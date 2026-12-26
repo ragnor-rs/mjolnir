@@ -19,7 +19,8 @@ typed per pass. The title is held to the project's form and the title and body t
 before anything is written; a refusal opens nothing. So are the kept test plan of each item the branch
 carries, or `--item` names, and its written scenarios as the branch has them: a change to either
 that neither the person's recorded go nor a stated repair settles is refused with what changed
-(§ 47). No word sets any other field: a milestone, a
+(§ 47). And so is the reading of the documents that describe the product: an item's change with none
+kept, or one that no longer matches the pushed commit, is refused (§ 62). No word sets any other field: a milestone, a
 label, an assignee, a reviewer, a project or a draft state is refused on the command line, since no
 step states when a change carries one.
 
@@ -203,6 +204,30 @@ def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
     return notes
 
 
+def hold_the_documents(args: _Arguments, resolved: config.Config, base: str) -> list[str]:
+    import ledger  # noqa: PLC0415
+    import product_documents  # noqa: PLC0415
+
+    root, branch = str(args.repo_root), str(args.branch)
+    try:
+        top = ledger.top(root)
+        store = Path(ledger.record_store(resolved, top))
+        named = {each.name for kind in (test_plan.SUBDIR, product_documents.SUBDIR)
+                 for each in (store / kind / ledger.repository_key(top)).glob("*")}
+        items = sorted({*args.item} | {one for one in named if claim.ref_is_for_item(branch, one)})
+        commit = _published(root, args.remote, branch) if items else ""
+        refused = [why for why in (product_documents.result_missing(resolved, top, one, commit, base)
+                                   for one in items) if why]
+    except (test_plan.Unreadable, product_documents.Unreadable, ledger.Unreadable,
+            ledger.LedgerError, OSError) as error:
+        raise Refused("which documents the change made wrong is unread, so nothing is opened: "
+                      f"{error}") from None
+    if refused:
+        raise Refused("\n".join(refused))
+    return [] if items else [f"{branch} names no item, so no reading of the documents that describe "
+                             "the product is held (§ 62); its review reads them"]
+
+
 def prepared(args: _Arguments,
              tracker: Optional[corrections.Tracker] = None) -> tuple[str, str, list[str]]:
     """`(the base, the body's text, notes)`, or `Refused` before anything is sent to the host."""
@@ -226,6 +251,7 @@ def prepared(args: _Arguments,
             raise Refused(f"the title: {why}")
         notes.append(f"the title: {why}")
         notes.extend(hold_what_stands(args, loaded, base, tracker))
+        notes.extend(hold_the_documents(args, loaded, base))
     else:
         raise Refused(f"`{args.skills_root}` states no configuration, so the title's form and what "
                       "stands of the item's test plan are unread: name the project with "
@@ -405,8 +431,10 @@ def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
 
 
 def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
+    import _product_documents_suite  # noqa: PLC0415
     import corrections  # noqa: PLC0415
     import ledger  # noqa: PLC0415
+    import product_documents  # noqa: PLC0415
     import ties  # noqa: PLC0415
 
     print("\nA test plan or a scenario changed with no go is refused before the host is called:")
@@ -530,7 +558,30 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
               not opened_so and "unread" in said, said)
         approve()
         opened_so, said = made(resolved.skills_root)
-        check("and goes on once the person approved it", opened_so, said)
+        check("⛔ once the person approved it, an item with no reading of its documents is refused, "
+              "and never as none affected", not opened_so and "no result says" in said
+              and "product_documents.py keep" in said, said)
+        _product_documents_suite.plant(resolved, root, "7", "main")
+        opened_so, said = made(resolved.skills_root)
+        check("and with a reading that matches the pushed commit it goes on", opened_so, said)
+        with unittest.mock.patch.object(product_documents, "result_missing", return_value=None):
+            commit("def test_new():\n    return 2\n")
+            planted = hold_the_documents(args, resolved, "main")
+        try:
+            hold_the_documents(args, resolved, "main")
+            said = "it was not refused"
+        except Refused as error:
+            said = str(error)
+        check("⛔ content committed after the reading is refused, naming what moved, and with that "
+              "comparison left out it would have opened",
+              planted == [] and "e2e/test_new.py" in said and "changed" in said, said)
+        args.item = ["8"]
+        try:
+            hold_the_documents(args, resolved, "main")
+            said = "it was not refused"
+        except Refused as error:
+            said = str(error)
+        check("⛔ an item the branch does not name is held by `--item`", "item 8" in said, said)
 
 
 def self_test() -> int:

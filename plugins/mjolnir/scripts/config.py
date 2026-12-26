@@ -11055,6 +11055,10 @@ PERFORMANCE_BLOCK = "block"
 PERFORMANCE_MINUTES = 10
 PERFORMANCE_NONE = "none"
 
+PRODUCT_DOCUMENTS_KEY = "product_documents"
+PRODUCT_DOCUMENTS_FILES = f"{PRODUCT_DOCUMENTS_KEY}.files"
+PRODUCT_DOCUMENTS_NONE = "none"
+
 # The directory the installer copies the toolkit's own gate scripts into, in an
 # adopting project (§ What the toolkit installs). Stated here, where the reader
 # needs it, and read by the installer rather than written there a second time.
@@ -11754,6 +11758,32 @@ def _validate_practices(data: Block) -> None:
                 PRACTICES_RECORD,
                 f"is {record!r}, which leaves the tree. The record is committed with the fix a "
                 "correction came from (§ 59), so it is a path inside the repository.",
+            )
+
+
+def _validate_product_documents(data: Block) -> None:
+    facet = _get(data, PRODUCT_DOCUMENTS_KEY)
+    if facet is None:
+        return
+    if not isinstance(facet, dict):
+        raise ConfigError(PRODUCT_DOCUMENTS_KEY, f"is {facet!r}; it is a block (§ 62).")
+    files = facet.get("files")
+    if files == PRODUCT_DOCUMENTS_NONE:
+        return
+    if not isinstance(files, list) or not files:
+        raise ConfigError(
+            PRODUCT_DOCUMENTS_FILES,
+            f"is {files!r}; it is a non-empty list of globs relative to the code root, or "
+            f"`{PRODUCT_DOCUMENTS_NONE}` for a project that lists no document (§ 62).",
+        )
+    for index, glob in enumerate(files):
+        where = f"{PRODUCT_DOCUMENTS_FILES}[{index}]"
+        _a_document(glob, where, "a glob a document describing the product matches", "§ 62")
+        if ".." in as_text(glob).split("/"):
+            raise ConfigError(
+                where,
+                f"is {glob!r}, which leaves the tree. A document is corrected on the change's own "
+                "branch (§ 62), so a glob stays inside the repository.",
             )
 
 
@@ -17173,6 +17203,7 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     _validate_built_check(data, facts)
     _validate_fit_check(data)
     _validate_practices(data)
+    _validate_product_documents(data)
     _validate_try_it(data, facts)
     _validate_qa_batch(data)
     _validate_loop_settings(data, facts)
@@ -25233,6 +25264,7 @@ def self_test() -> int:
     _open_questions_suite(check)
     _type_check_suite(check)
     _performance_suite(check)
+    _product_documents_suite(check)
 
     print("\n§ 33's choices, resolved for one run:")
 
@@ -28992,6 +29024,18 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at(PRACTICES_KEY, {"record": ["docs/practices.md"]})),
         ("a practice lookup outside the alternation", PRACTICES_LOOKUP,
          at(PRACTICES_LOOKUP, "always")),
+        ("a product documents facet that is no block", PRODUCT_DOCUMENTS_KEY,
+         at(PRODUCT_DOCUMENTS_KEY, "README.md")),
+        ("product documents that are an empty list", PRODUCT_DOCUMENTS_FILES,
+         at(PRODUCT_DOCUMENTS_KEY, {"files": []})),
+        ("product documents that are not a list", PRODUCT_DOCUMENTS_FILES,
+         at(PRODUCT_DOCUMENTS_KEY, {"files": "README.md"})),
+        ("a product document that is no path", f"{PRODUCT_DOCUMENTS_FILES}[0]",
+         at(PRODUCT_DOCUMENTS_KEY, {"files": [{"glob": "README.md"}]})),
+        ("a product document at an absolute path", f"{PRODUCT_DOCUMENTS_FILES}[0]",
+         at(PRODUCT_DOCUMENTS_KEY, {"files": ["/README.md"]})),
+        ("a product document that leaves the tree", f"{PRODUCT_DOCUMENTS_FILES}[1]",
+         at(PRODUCT_DOCUMENTS_KEY, {"files": ["README.md", "docs/../../*.md"]})),
         # § 53. Each plant starts from a target that loads (asserted from the
         # green side in the suite) and breaks one thing about it.
         ("a try-it target that is live", TRY_IT_TARGET,
@@ -34486,6 +34530,22 @@ def _performance_suite(check: Callable[[str, bool, str], None]) -> None:
     check("a project stating no target hears nothing about it",
           heard.get(PERFORMANCE_KEY) is None
           and not any(PERFORMANCE_KEY in line for line in heard.unavailable()), "it was named")
+
+
+def _product_documents_suite(check: Callable[[str, bool, str], None]) -> None:
+    print("\n§ 62, the documents that describe what a project does:")
+    listed: list[Value] = ["README.md", "docs/**/*.md"]
+    values: tuple[tuple[str, Value], ...] = (
+        ("a list of globs loads", listed), ("a stated absence loads", PRODUCT_DOCUMENTS_NONE))
+    for label, value in values:
+        stated = _a_valid_example()
+        stated[PRODUCT_DOCUMENTS_KEY] = {"files": value}
+        said = _refused(stated)
+        check(label, said is None, f"refused {said!r}")
+    unstated = _a_valid_example()
+    unstated.pop(PRODUCT_DOCUMENTS_KEY, None)
+    said = _refused(unstated)
+    check("a project stating nothing about them loads", said is None, f"refused {said!r}")
 
 
 def _type_check_suite(check: Callable[[str, bool, str], None]) -> None:
