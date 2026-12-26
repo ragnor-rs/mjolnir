@@ -31,7 +31,6 @@ import enforce  # noqa: E402
 import found_work  # noqa: E402
 import land  # noqa: E402
 import leads  # noqa: E402
-import open_change  # noqa: E402
 import port  # noqa: E402
 import run_log  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
@@ -339,6 +338,13 @@ class Suite:
         self.check("⛔ in a session opened on another project no comment is posted by either",
                    "opened outside" in comment("plain")[1] and "opened outside" in record("plain")[0]
                    and not world.requests(), (comment("plain"), record("plain")))
+        args, landing = land.read(["--change", f"{boundary.toolkit_repository()}#7", "--method",
+                                   "squash", "--no-item"])
+        with world.on():
+            merged = land.land(args, landing, land._run)
+        self.check("⛔ and no change is merged from there, whatever its text",
+                   merged.get("exit") == land.REFUSED and "opened outside" in str(merged)
+                   and not world.requests(), merged)
         self.check("another project's own change is not this check's",
                    not boundary.sent_refusal([bad], boundary.side_of_repo("an-owner/a-repo"), ""))
 

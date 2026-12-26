@@ -832,6 +832,18 @@ def self_test() -> int:
             check("a body carrying a credential is refused before any host call",
                   "outward check" in str(error), str(error))
 
+        secret.write_text("A plain body.\n")
+        _write_section(leaking, config.load(one))
+        with unittest.mock.patch.object(boundary, "sent_refusal",
+                                        lambda *_given: "this session was opened elsewhere"):
+            try:
+                prepared(leaking)
+                said = ""
+            except Refused as error:
+                said = str(error)
+        check("⛔ a session that may not write to Mjolnir's tracker opens no change",
+              "opened elsewhere" in said, said)
+
         import leads  # noqa: PLC0415
 
         (Path(one) / "plugins/mjolnir/.claude-plugin").mkdir(parents=True)
