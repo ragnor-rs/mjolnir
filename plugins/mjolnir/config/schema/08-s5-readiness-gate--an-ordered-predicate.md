@@ -15,9 +15,8 @@ readiness:                                   # required
   - { check: claim_free,                           stop: "…" }
 ```
 
-The copies this was reconciled from **share no single check**, so a fixed sequence would be
-wrong for every project. Checks are drawn from a shared library, and a failure is either flagged
-or quiet:
+**No check is assumed common to every project**, so no fixed sequence is stated here. Checks are
+drawn from a shared library, and a failure is either flagged or quiet:
 
 ```yaml
     check:   state_is | no_open_blockers | field_present | label_absent | ref_exists | queue_position | code_root_stated | in_grouping | grouping_ref_exists | assignee_matches_role | claim_free
@@ -133,8 +132,8 @@ under the subsection below, and is held to the same rule about how many labels t
 Some labels mark an item the person would rather write themselves, and would still rather a session
 took than nothing. **A `label_absent` entry stating `yields: grouping_exhausted` stops an item only
 while another item in the item's own grouping is takeable**; `never`, the default, stops it
-whatever else is. Measured on an adopter: once every other item in the release was blocked, taken
-or done, a start found nothing to claim while two marked items sat free.
+whatever else is. Without it, once every other item in the grouping is blocked, taken or done, a
+start finds nothing to claim while marked items sit free.
 
 - **Takeable is a reading, never a stated fact.** Another item in the grouping counts when it is
   open, carries no `label_absent` label (a yielding one included, or two marked items would each

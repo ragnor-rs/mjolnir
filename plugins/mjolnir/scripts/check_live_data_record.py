@@ -61,14 +61,14 @@ import config as reader  # noqa: E402 -- the one reader of the surface
 # *adds* is a new write and is exactly what this rule permits. What is forbidden
 # is editing or removing something already applied, which is `M` and `D`.
 #
-# ⚠️ **The cost of the other reading is a false refusal, measured against a real
-# project's plausible listing command.** One surveyed carrier detects its pending
-# writes as *the paths added since the last release tag* — and an adopter who
-# wrote that as its `record` would be printing the branch's own new writes. With
-# `A` in this filter, that mis-written command refuses every change the facet
-# exists for; without it, the command is simply harmless. ⛔ So the letter is left
-# out deliberately and the arm that holds it out is a planted listing command
-# naming a path the change adds, not a comparison against this string.
+# ⚠️ **The cost of the other reading is a false refusal, on a plausible listing
+# command.** Pending writes can be detected as *the paths added since the last
+# release tag* — and an adopter who wrote that as its `record` would be printing
+# the branch's own new writes. With `A` in this filter, that mis-written command
+# refuses every change the facet exists for; without it, the command is simply
+# harmless. ⛔ So the letter is left out deliberately and the arm that holds it
+# out is a planted listing command naming a path the change adds, not a
+# comparison against this string.
 FORBIDDEN_FILTER = "MD"
 
 # ⛔ **Rename detection off, and this is the one flag the rule cannot be read

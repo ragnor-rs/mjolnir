@@ -2661,7 +2661,7 @@ def self_test() -> int:
         f"answered {got(answered, 'jql')!r}",
     )
     # ⛔ The cursor is followed. A first page that fills reads as a complete
-    # answer, which is the measured defect the board implementation pays for too.
+    # answer, which is the defect the board implementation follows a cursor against.
     pages = {"calls": 0}
 
     def _two_pages(

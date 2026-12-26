@@ -21,7 +21,7 @@ What it implements, and what it deliberately does not:
     `advance_to`'s business one layer up (§ 4.2's writer), never this module's.
   * **`link_dependency` posts a relation, never a `Depends on #N` line.** Keyed
     on the blocker's **internal id** and posted on the *blocked* item, which is
-    the inversion `docs/configuration-surface.md` measured. A prose line is what
+    the inversion `docs/configuration-surface.md` records. A prose line is what
     the stated fallback does where the capability is absent; here it is present,
     and writing both would be two statements allowed to disagree.
   * **`read_blockers` reads the same relation back, paged whole.** It is what the
@@ -664,7 +664,7 @@ def write_body(number: int | str, body: str, before: str) -> Block:
 
 
 def comment(number: int | str, body: str) -> Block:
-    """A note on the item -- a gate result being the measured case.
+    """A note on the item, such as a gate result.
 
     Read first, so the pull-request guard covers this too: a comment is a write,
     and posting one on a pull request because the numbers share a sequence is the

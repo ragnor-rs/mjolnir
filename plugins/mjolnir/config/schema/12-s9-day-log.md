@@ -29,8 +29,8 @@ operation list: [§ 26](29-s26-the-day-logs-destination-port.md#26-the-day-logs-
 gets § 26's default, the `file` kind, under which the directory key now sits.
 
 - `round_to` and `enforce_grid` are **separate** settings, each with its own default marked
-  above. Three positions were observed: a half hour with the grid asserted, a half hour with ties
-  going the other way, and one decimal with no grid assertion at all.
+  above. A project may round to a half hour with the grid asserted, to a half hour with ties going
+  the other way, or to one decimal with no grid assertion at all.
 - `exclusions` is an **ordered list of named exclusions** drawn from a shared library, which a
   project may extend through `extra_exclusions`. Its default is a decision — the log measures
   delivered work, so rework and overhead leave the hours as well as the wording — not the only

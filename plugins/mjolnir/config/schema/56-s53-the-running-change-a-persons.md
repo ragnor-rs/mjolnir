@@ -23,14 +23,14 @@ try_it:
       expected: "<what a working change answers>"
 ```
 
-[§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check) defines
-`human_verification` as a check only a person answers, recorded with who answered. Nothing made the
-procedure exercise the running change before that check was put. So the question a person got was
-*have you verified the change?*, with nothing running and no steps to follow, and the person's test
-was the first time anyone ran the change. This was measured on 2026-12-11 (#601). The project
-carried a target that was not live, and its tiers never stood that target up. When the person asked
-for the running system, the session started it, but it ran only the reads before handing over steps
-that also covered writes and refusals.
+[§
+13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)
+defines `human_verification` as a check only a person answers, recorded with who answered. Nothing
+made the procedure exercise the running change before that check was put. So the question a person
+got was *have you verified the change?*, with nothing running and no steps to follow, and the
+person's test was the first time anyone ran the change. Where a project carries a target that is not
+live and that none of its tiers stands up, a session asked for the running system can, without this
+rule, start it, run only the reads, and hand over steps that also cover writes and refusals.
 
 ⛔ **The person's test comes after the procedure's own, never in place of it.** Where this facet
 names a target, the finishing role does all of the following before it puts `human_verification`,
@@ -79,10 +79,9 @@ refused by name, since nothing would read them.
 
 ### The address a tree's stack answers on
 
-This was measured on 2026-12-19 (#802). A project runs one stack per tree, each tree on its own
-ports. The carrier printed the addresses the configuration states, which are one tree's, so a tree
-on its third slot was handed the first slot's addresses: the question named a stack serving another
-change.
+A project may run one stack per tree, each tree on its own ports. The addresses the configuration
+states are then one tree's, and a question built from them for another tree names a stack serving
+another change.
 
 ⛔ **Every address a run names is the tree's own.** Only the project knows how a tree is placed on
 its ports, so the procedure asks it through `addresses`, told the tree as § 10's commands are, and
@@ -95,14 +94,14 @@ command, written once, serves every tree.
 
 ⛔ **Where the project states no `addresses`, the question and the comment say the addresses they
 print were not read for the tree.** They are each service's as `services` states it, which is one
-tree's: a tree on another slot was again handed the first slot's addresses with nothing saying so.
-The line keeps its place among what runs, and carries the clause after the addresses.
+tree's: without it a tree on another slot is handed the first slot's addresses with nothing saying
+so. The line keeps its place among what runs, and carries the clause after the addresses.
 
 ### A visual change, and the design it is read against
 
-This was measured on 2026-12-19 (#802). A page built from design frames was handed to the person
-with the stack's addresses and the steps, and its criteria read the page against the frames at two
-widths. The question named no frame, so the person had nothing to compare the page with.
+A page built from design frames is read against those frames at each width its criteria state. A
+question that gives the stack's addresses and the steps and names no frame leaves the person nothing
+to compare the page with.
 
 ⛔ **A change whose result is read by eye against a design carries that design into the check.**
 The change is visual where any of these holds:
@@ -126,11 +125,10 @@ their own: among the merge offer's facts, or before the ask of a check put alone
 
 ### A value left to fill in, a value withheld, and a step run by another route
 
-This was measured on 2026-12-22 (#893). A finishing pass recorded three steps whose command was a
-chat command followed by `<the contact>`, having run them against real contacts, and the comment
-was posted that way. The person could not tell what to send. The role could not write the name
-either, since the project bars personal names from what it publishes. It had also run the steps by
-another route, and the command it handed over would have failed as written.
+A step whose command is a chat command followed by `<the contact>`, run against a real contact and
+posted that way, does not tell the person what to send. The role cannot write the name either, where
+the project bars personal names from what it publishes. And where the role ran the step by another
+route, the command it hands over may fail as written.
 
 ⛔ **A command with a value left to fill in is refused.** `check` names the step and the
 placeholder, such as `<the contact>`. The role writes the real value, or withholds it as below. A
@@ -198,10 +196,11 @@ The person's answer is recorded as § 13 states.
 The stack stays up until the tree is released, so the person tests against the same running copy.
 The release stops it, by the teardown above.
 
-**Under `none` the check is still put, and nothing is stood up for it.** This was measured on
-2026-12-20 (#818). With no target, the question gave no indication of what the interface the person
-would read was serving: a deploy from the item's tree had already handed the shared stack back to
-the main checkout. Asked to stand the change up, the session stood the tree's own stack up itself.
+**Under `none` the check is still put, and nothing is stood up for it.** With no target, a question
+that does not say so leaves the person not knowing what the interface they would read is serving: a
+deploy from the item's tree may already have handed a shared stack back to the main checkout. And
+nothing stops a session asked to stand the change up from starting a stack no key names, except the
+rules here.
 
 - ⛔ **The finishing role composes no launch, and stops or starts nothing to stand the change up.**
   What a person stands up by their own means is theirs; the procedure states only what it read.
@@ -220,11 +219,10 @@ no role is asked to take. So the check is put rather than stopped.
 
 ### The running change as the role found it, and a step it cannot take
 
-This holds whether or not a target is configured. It was measured on 2026-12-15 (#732). A
-finishing pass drove the change's plan, and its failure tests left the project's stack stopped,
-which the session was refused to start again. The `human_verification` question then asked the
-person to start the stack and check the bot. The stack was still down when the answer came back, so
-the answer could not be recorded and the check was put again: three prompts for one change.
+This holds whether or not a target is configured. A pass that drives a change's plan can leave the
+project's stack stopped by its failure tests and be refused the start of it. A `human_verification`
+question that then asks the person to start the stack and check the change in one is answered with
+the stack still down, so the answer cannot be recorded and the check is put again.
 
 ⛔ **The running change is put back as it was found before any check a person answers is put.**
 Whatever a role's own plan run or tests stopped, started or changed in it — a stack, a service,
@@ -248,13 +246,11 @@ outside a claiming call.
 
 ### The running change a review drives its plan against
 
-This holds whether or not the item keeps a ledger. It was measured on 2026-12-18 (#760). A
-reviewing pass on a change whose item kept no ledger, in a project stating `target: none`, was told
-to drive the plan against the running change and not where that change comes from. It ran the
-backend and frontend on the host and took its database from the main checkout's stack, so two
-changes under test at once would share one database and the host's ports. The project's own
-per-tree stack went unused. The branch was cut from a tag older than that stack, so the tree had
-none to start, and nothing said so.
+This holds whether or not the item keeps a ledger. The failure it prevents: a reviewing pass under
+`target: none`, told to drive the plan against the running change and not where that change comes
+from, runs the parts on the host over the main checkout's stack, so two changes under test at once
+share one database and the host's ports. A branch cut from a commit older than the project's own
+per-tree stack has none to start, and nothing would say so.
 
 ⛔ **The running change has one source, the target this facet names.** The reviewing role starts it
 through the carrier below, from the item's tree at the change's head, and drives the plan against
@@ -299,5 +295,5 @@ what is held about
 Whether a change is visual is the role's reading, which no carrier can take: it holds the step the
 role marks `visual`.
 
-What was measured: the carrier's own suite only. No project states a target yet, and this
-repository has no deploy target to state.
+What was measured: the carrier's own suite only. No live run was taken, and this repository has no
+deploy target to state.

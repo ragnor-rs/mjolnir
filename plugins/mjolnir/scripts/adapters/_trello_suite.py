@@ -161,18 +161,16 @@ def _card(
     """One card as the host answers it in a collection.
 
     ⛔ Carries the whole production shape rather than only what the code reads.
-    ⚠️ `short=False` drops the short-id field, which is the answer one real
-    interface over this tracker gives and the arm `item_number` parses the URL
-    for -- a fixture that always carried the field would leave that arm
-    unreachable while reading green.
+    ⚠️ `short=False` drops the short-id field, which is the answer a narrowed
+    read gives and the arm `item_number` parses the URL for -- a fixture that
+    always carried the field would leave that arm unreachable while reading
+    green.
 
     ⛔ **The URL's host is one that resolves nowhere, and the gate in `tools/`
     decided that rather than taste**: a card URL on the tracker's own host reads
     as an identifier that resolves on somebody's board, which is that project's
-    fact and never this repository's. ⚠️ Measured on this file -- the first draft
-    carried a real short link read off a live board, and the sweep named the line.
-    What the cases are about is the **shape** `/c/<link>/<number>-<slug>`, which
-    survives the host being changed.
+    fact and never this repository's. What the cases are about is the **shape**
+    `/c/<link>/<number>-<slug>`, which survives the host being changed.
     """
     card: Block = {
         "id": f"card-{number}",
@@ -705,15 +703,14 @@ def self_test() -> int:
         number(short_and_url) == 42,
         f"read {number(short_and_url)!r}",
     )
-    # ⚠️ The measured shape: a card whose title is not ASCII has a
-    # percent-encoded slug, and one real interface over this tracker answers a
-    # card with no short-id field at all.
+    # ⚠️ The shape the URL arm is for: a card whose title is not ASCII has a
+    # percent-encoded slug, and an answer may carry no short-id field at all.
     cyrillic = {
-        "url": "https://example.invalid/c/aShortLink/75-%D0%B4%D0%B0%D1%88%D0%B1%D0%BE%D1%80%D0%B4"
+        "url": "https://example.invalid/c/aShortLink/12-%D0%BF%D1%80%D0%B8%D0%BC%D0%B5%D1%80"
     }
     check(
         "a card with no short id has its number parsed out of the URL",
-        number(cyrillic) == 75,
+        number(cyrillic) == 12,
         f"read {number(cyrillic)!r}",
     )
     digits = {"url": "https://example.invalid/c/abc1234/75-2026-plan"}

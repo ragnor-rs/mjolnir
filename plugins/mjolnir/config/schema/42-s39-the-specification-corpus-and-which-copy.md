@@ -166,8 +166,8 @@ the wrong copy, which is why that arm is reported.
 
 A corpus kept somewhere other than the repository is this absence and not a carrier. A wiki, a
 document store, a tracker's own pages: each is a port rather than a ref read, and
-[§ 3](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation)'s ruling on growing an adapter for
-one measured shape applies. `revisit_when` is where a project records needing one.
+[§ 3](06-s3-tracker-port.md#the-trackerless-adapter-and-a-kind-with-no-implementation)'s ruling on growing an adapter for a single shape applies. `revisit_when` is where a project
+records needing one.
 
 ⛔ **This key is required of every project, so a configuration that does not state it is refused** —
 [§ 1](04-s1-roots.md#the-surface-is-resolved-beside-the-configuration)'s own case: the absent form is stated here

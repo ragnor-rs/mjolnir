@@ -98,10 +98,8 @@ A `store` naming a folder the harness derived is reported, by
 - ⛔ `derived` with `any_tree` is refused. Under a derived store, *wherever the session is standing*
   is a different store, so that pair is the hazard above written as a permission. A project that has
   made every tree's derived directory resolve to one store has made the store **pinnable**, so it
-  names that path under `carrier: path` and every tree writes it — the shape the one surveyed
-  project which had diagnosed this arrived at on its own
-  ([the reading](../../../../docs/configuration-surface.md#what-the-copies-memory-steps-say-read-rather-than-assumed)),
-  and the refused pair is the other case: a project that has done nothing.
+  names that path under `carrier: path` and every tree writes it ([the reasons](../../../../docs/configuration-surface.md#what-a-memory-step-rests-on)), and the refused
+  pair is the other case: a project that has done nothing.
 - ⛔ Either the one store was written or the third refused, and the reply names which
   ([§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish)). A third that quietly wrote nothing reads
   exactly like one that wrote.

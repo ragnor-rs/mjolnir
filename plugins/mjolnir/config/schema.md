@@ -162,6 +162,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The hidden half is shown before a role acts on the text
   - Nothing credential-shaped leaves for a surface outside the project
   - An outward text names only the project that owns the surface, and the toolkit
+  - No figure and no description of another project leaves its machine
   - What the shell inherits is a list of names
 - 15. End-to-end coverage, recorded
   [18-s15-end-to-end-coverage-recorded.md](schema/18-s15-end-to-end-coverage-recorded.md)

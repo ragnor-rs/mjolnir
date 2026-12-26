@@ -45,8 +45,8 @@ The toolkit's own text names none of it either, and that is held by a search. **
 manifest name may not appear in a carrier's text**, nor may any other value or stack token. Which
 classes those are is not enumerated here: the list lives in #19's sweep,
 `tools/check_no_project_names.py`, with its own limits recorded beside it. The two exemptions —
-`docs/`, which quotes the measurements this toolkit was derived from, and `examples/`, which is
-data — are stated with the values rule in [§ The file itself](02-the-file-itself.md#the-file-itself).
+`docs/`, which holds the reasons behind this surface, and `examples/`, which is data — are stated
+with the values rule in [§ The file itself](02-the-file-itself.md#the-file-itself).
 
 A directory is a key, not a token to forbid. The directory a command runs in is read by the
 procedure, which makes it surface and is #61's command root; a flag carrying that directory inside
@@ -60,9 +60,8 @@ A toolchain or runtime version is one of those facts too. It is read by the wrap
 ships, by its build's own toolchain declaration, by the setup step of a host run, or by an image —
 and by no role. Nor is it a `requires:` entry
 ([§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran), which declares that
-key and states its form once): that key holds a precondition the run does not check itself, and
-every one measured is a presence, a state or a credential — so no key is owed for a version
-([the measurement](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
+key and states its form once): that key holds a precondition the run does not check itself, which is
+a presence, a state or a credential — so no key is owed for a version ([the reasons](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
 
 **The test, run on four absences.** All four are commands a project genuinely has and none of them
 is on this surface:

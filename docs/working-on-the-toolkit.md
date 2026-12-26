@@ -20,10 +20,10 @@ second registration of its own.
 
 `local` does not confine a registration the way its name suggests. Only the *declaration* lands
 in one project's `.claude/settings.local.json`; the registry entry that resolution actually reads is
-machine-wide and keyed by marketplace name. Measured: a project declaring nothing of its own
-resolved the plugin from an entry a different project's `local` add had written, a second `local`
-add of the same name re-pointed that entry for every project instead of coexisting with the first,
-and a `remove` from one project emptied it for all of them — leaving the first project's own
+machine-wide and keyed by marketplace name. The harness behaves so: a project declaring nothing of
+its own resolves the plugin from an entry a different project's `local` add wrote, a second `local`
+add of the same name re-points that entry for every project instead of coexisting with the first,
+and a `remove` from one project empties it for all of them — leaving the first project's own
 declaration pointing at nothing. So `local` is not a narrower `user`; it is the same machine-wide
 entry with its declaration filed somewhere that does not govern it.
 

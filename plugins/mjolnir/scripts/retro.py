@@ -42,6 +42,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import _retro_readings as readings  # noqa: E402
+import leads  # noqa: E402
 import run_log  # noqa: E402
 import stop_log  # noqa: E402
 from _retro_readings import Case, Period, Reading, Store  # noqa: E402
@@ -69,7 +70,6 @@ SETTINGS = {"context.py": "context_guard", "spend.py": "spend_guard", "live.py":
 READ_AGAIN = "A read this session has already made"
 ACCEPTED, DECLINED = "accepted", "declined"
 ORDER = (*readings.GUARDS, readings.FAILURES)
-VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?(?:\+[0-9a-f]{8})?$")
 
 
 class Refused(Exception):
@@ -463,8 +463,9 @@ def _stays(kept: Kept, one: Record) -> bool:
 
 
 def _question(kept: Kept, one: Record) -> Record:
-    keep: Record = {"label": "Keep it privately", "description": "It stays in this clone's own "
-                    "records. Nothing is filed or sent, because Mjolnir's tracker is public."}
+    keep: Record = {"label": "Keep it privately", "description": "It stays on this "
+                    "machine, in a private file. Nothing is filed or sent, because Mjolnir's "
+                    "tracker is public. A session opened on Mjolnir may reproduce it there."}
     file: Record = {"label": "File it", "description": "An issue is filed in this project's "
                     "tracker, and a later review says whether the fix worked."}
     options: list[object] = [keep if _stays(kept, one) else file,
@@ -517,6 +518,7 @@ def _show(kept: Kept, state: Record, judged_now: Sequence[Record], period: Perio
         answer["questions"] = [_question(kept, one) for one in shown]
         if left:
             answer["left over"] = f"{len(left)} more crossed a limit; the next review finds them"
+    period.unread += _leads(kept, answer, SHOWN - len(shown))
     if period.unread:
         answer["unread"] = _brief(period.unread)
     if shown and period.waits:
@@ -525,7 +527,19 @@ def _show(kept: Kept, state: Record, judged_now: Sequence[Record], period: Perio
         kept.write("state.json", state)
         return answer, SOMETHING
     _done(kept, state)
-    return answer, SOMETHING if after else UNREAD if period.unread else NOTHING
+    said = after or "leads" in answer
+    return answer, SOMETHING if said else UNREAD if period.unread else NOTHING
+
+
+def _leads(kept: Kept, answer: Record, places: int) -> list[str]:
+    if not run_log.own_repository(kept.top):
+        return []
+    waiting, recorded, unread = leads.open_leads(kept.where)
+    if waiting[:places]:
+        answer["leads"] = [leads.shown(one, recorded) for one in waiting[:places]]
+    if len(waiting) > places:
+        answer["leads left over"] = f"{len(waiting) - places} more; the next review shows them"
+    return unread
 
 
 def _brief(unread: Sequence[str]) -> list[str]:
@@ -770,40 +784,6 @@ def judged(kept: Kept, report: str) -> tuple[Record, int]:
     return _finish(kept, state, store, period, votes, fixed)
 
 
-def _shipped(name: str) -> bool:
-    words = name.split(" ")
-    hooks = {" ".join((script, *given)) for _event, script, given
-             in run_log.registered(run_log.CARRIER)}
-    if name in hooks:
-        return True
-    path = HERE / words[0]
-    return (words[0] == os.path.basename(words[0]) and words[0].endswith(".py") and path.is_file()
-            and run_log._script_name(os.fspath(path), words[1:]) == name)
-
-
-def for_mjolnir(one: Record) -> Record:
-    kind, name, reason = (_text(one.get(each)) for each in ("kind", "name", "reason"))
-    headings, numbers = run_log._headings()
-    named = (name in stop_log.ARMS if kind == readings.HANDBACKS
-             else kind in (readings.REFUSALS, readings.FAILURES, readings.LENGTH)
-             and _shipped(name))
-    ruled = (not reason or reason == run_log.UNNAMED or reason in headings
-             or (reason.startswith("§ ") and reason[2:] in numbers))
-    versions = [_text(each) for each in _list(one.get("versions"))]
-    kept: Record = {"kind": kind, "name": name, "reason": reason, "versions": versions}
-    if not named or not ruled or not versions or not all(map(VERSION.match, versions)):
-        raise Refused("the finding carries a name Mjolnir does not ship, so it is not kept")
-    for each in ("figure", "before", "calls", "calls_before", "hits", "judged", "wrong",
-                 "no_issue"):
-        value = one.get(each)
-        if value is None:
-            continue
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise Refused(f"the finding's `{each}` is no number, so it is not kept")
-        kept[each] = value
-    return kept
-
-
 def _proposed(lines: Record) -> str:
     import yaml  # noqa: PLC0415
 
@@ -849,6 +829,24 @@ def _setting_lines(kept: Kept, one: Record) -> str:
             + yaml.safe_dump(now_reads, sort_keys=False) + "```")
 
 
+def _entry(one: Record) -> Record:
+    try:
+        return leads.entry(one)
+    except leads.Refused as why:
+        raise Refused(str(why)) from None
+
+
+def _keep_lead(held: Record) -> str:
+    stays = "Nothing is filed or sent"
+    try:
+        leads.keep(held)
+    except (leads.Refused, leads.Unread) as why:
+        return (f"in this clone's own records only: {why}. {stays}, and a session opened on "
+                "Mjolnir does not see it")
+    return (f"on this machine, in a private file. {stays}. It waits there for a session opened on "
+            "Mjolnir's own repository to reproduce it")
+
+
 def answer(kept: Kept, name: str, decision: str) -> tuple[Record, int]:
     state = _holding(kept)
     pending = _block(state.get("pending"))
@@ -859,9 +857,10 @@ def answer(kept: Kept, name: str, decision: str) -> tuple[Record, int]:
     said: Record = {"finding": name, "decision": decision}
     decided: Record = {**one, "decision": decision, "at": run_log._stamp(now())}
     if decision == ACCEPTED and _stays(kept, one):
-        state["mjolnir"] = [*_list(state.get("mjolnir")), for_mjolnir(one)]
+        held = _entry(one)
+        state["mjolnir"] = [*_list(state.get("mjolnir")), held]
         decided["kept"] = True
-        said["kept"] = "in this clone's own records; nothing is filed or sent"
+        said["kept"] = _keep_lead(held)
     elif decision == ACCEPTED:
         said.update(_filing(kept, one))
     key = one.get("key")
@@ -936,6 +935,20 @@ def _parsed(argv: Sequence[str]) -> tuple[argparse.ArgumentParser, _Asked]:
     return parser, parser.parse_args(argv, namespace=_Asked())
 
 
+def _lead(kept: Kept, asked: _Asked) -> tuple[Record, int]:
+    root = os.fspath(kept.top)
+    try:
+        if asked.command == "answer":
+            return leads.answer(asked.finding, asked.accepted, root)
+        if asked.item and not run_log.ITEM.match(asked.item):
+            raise Refused("--item takes an issue's identifier")
+        return leads.filed(asked.finding, asked.item, root)
+    except leads.Refused as why:
+        raise Refused(str(why)) from None
+    except leads.Unread as why:
+        return {"unread": [str(why)]}, UNREAD
+
+
 def main(argv: Sequence[str]) -> int:
     parser, asked = _parsed(argv)
     if asked.self_test:
@@ -956,6 +969,8 @@ def main(argv: Sequence[str]) -> int:
             said, code = collect(kept)
         elif asked.command == "judged":
             said, code = judged(kept, asked.file)
+        elif asked.finding.startswith("lead-"):
+            said, code = _lead(kept, asked)
         elif asked.command == "answer":
             said, code = answer(kept, asked.finding, ACCEPTED if asked.accepted else DECLINED)
         elif asked.command == "filed":

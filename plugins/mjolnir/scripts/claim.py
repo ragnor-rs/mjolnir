@@ -1947,7 +1947,7 @@ def status(
         # stays false, which is what every caller keys on -- but *has this landed* still has an
         # answer, and it is read from the local branch where there is one.
         #
-        # ⚠️ Measured on the consumer that needed it: under § 2's `delete_branch: host` the host
+        # ⚠️ For the consumer that needs it: under § 2's `delete_branch: host` the host
         # deletes the ref on merge, so every landed branch reaches here, and a reading that
         # returned no liveness at all made the sweep over landed trees a **no-op on exactly the
         # projects whose refs are tidied up for them** -- the accumulation that facet exists to
@@ -1962,9 +1962,8 @@ def status(
             # ⛔ **The sha the reading was taken on, which here is this machine's.** `taken` is
             # what says whether a ref is published, and this field is what a consumer compares
             # the tree against -- so leaving it empty here told the sweep that the commit its
-            # verdict rested on could not be established, and the project whose host deletes its
-            # refs went back to pruning nothing. Measured on this change, one fix defeating the
-            # other.
+            # verdict rested on could not be established, and a project whose host deletes its
+            # refs would prune nothing again, one fix defeating the other.
             ref_sha=here,
             holder=Holder(
                 unestablished=["the ref does not exist on the host, so it records no actor"]

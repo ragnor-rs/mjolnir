@@ -37,10 +37,10 @@ What it implements, and what it deliberately does not:
     and its `to.name` are separate fields, and § 4.2's vocabulary is the status
     words -- so matching the transition's name would be matching the wrong half
     on every workflow whose verbs differ from its states. ⚠️ And what is
-    reachable depends on the issue's **type**: measured on a live site, one type
-    offered three statuses and another nine, out of nine the project defines. So
-    a status word that exists in the project and is not reachable from where the
-    item stands is refused with both readings stated, never moved to the nearest.
+    reachable depends on the issue's **type**: one type may offer a few of the
+    statuses a project defines and another all of them. So a status word that
+    exists in the project and is not reachable from where the item stands is
+    refused with both readings stated, never moved to the nearest.
   * **`advance_on_merge` confirms, and what it can confirm is the tracker's half
     alone.** The merge is on the code host; this tracker sees a status change and
     who made it. So the operation answers whether something **other than this
@@ -231,7 +231,7 @@ DURATION = re.compile(r"^\d+(?:\.\d+)?[wdhm](?:\s+\d+(?:\.\d+)?[wdhm])*$")
 # How many nodes a collection read here takes at a time, and ⛔ the cursor is
 # **followed** rather than the first page read: the published interface pages
 # every search, and a first page that fills reads as a complete answer -- which
-# is the measured defect the board implementation pays a cursor-follower to
+# is the defect the board implementation pays a cursor-follower to
 # avoid. ⚠️ A ceiling on the follow as well, because a runaway cursor is a loop
 # this module cannot be interrupted out of.
 PAGE = 100
@@ -1771,8 +1771,8 @@ def transitions(key: str, *, with_fields: bool = False) -> list[Block]:
 
     ⚠️ Right **now**, for this account: what is on offer depends on the item's
     type, on where it stands and on what the workflow lets this credential do.
-    Measured on a live site, one type offered three of the project's nine
-    statuses and another offered all nine.
+    One type may offer a few of the project's statuses where another offers all
+    of them.
 
     `with_fields` asks the host for the fields each move offers, keyed by the
     field's id. ⚠️ Asked for only where a move states fields to carry, so a
@@ -2073,7 +2073,7 @@ def _description_of(path: str) -> Value:
 
 
 def comment(key: str, body: str) -> Block:
-    """A note on the item -- a gate result being the measured case.
+    """A note on the item, such as a gate result.
 
     Read first, so the project guard covers this too: a comment is a write, and
     posting one onto another project's backlog because a key resolves site-wide
@@ -3004,12 +3004,12 @@ ADAPTER = port.Adapter(binder=bind, operations={
 # operation nobody noticed going missing.
 #
 # `read_closing_change` is `link_for_close`'s absence read from the other side and
-# is absent for the same measured reason: nothing on this tracker relates an item
-# to the change that closed it. What a surveyed installation shows under an item is
-# written there by a code-host integration somebody installed, which is a fact
-# about that installation rather than about this tracker -- so an implementation
-# here would answer for a shape nothing measured, and answer *no change* about
-# every project that has not installed it.
+# is absent for the same reason: nothing on this tracker relates an item to the
+# change that closed it. What a site may show under an item is written there by
+# a code-host integration somebody installed, which is a fact about that site
+# rather than about this tracker -- so an implementation here would answer for a
+# shape nothing measured, and answer *no change* about every project that has
+# not installed it.
 #
 # `read_closing_list` is absent with them: no text in a change closes an item
 # here, so no merge has a list of what it will close.

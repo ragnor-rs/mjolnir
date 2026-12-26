@@ -69,9 +69,8 @@ work_item:
   grouping:
     carrier: none
     absent_reason: >-
-      A project this shape does plan its items into something — the measured one keeps a
-      numbered plan document per grouping, with a kickoff, a freeze and an acceptance list of
-      its own — but that record is a file in a tree rather than anything a tracker holds, and
+      A project this shape does plan its items into something — a numbered plan
+      document per grouping, say, with an acceptance list of its own — but that record is a file in a tree rather than anything a tracker holds, and
       § 3 declines to grow a fourth adapter for it. So the carrier is `none` because no carrier
       on this surface reaches it, which `revisit_when` below is the trigger for.
     revisit_when: >-

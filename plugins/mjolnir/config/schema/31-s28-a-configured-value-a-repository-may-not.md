@@ -13,11 +13,9 @@ private:
 Stating a project's facts in one file pays off when the file is committed — that is how a
 procedure several projects copied becomes one they share and review. ⛔ For some projects part of
 that file cannot be committed. [§ 9](12-s9-day-log.md#9-day-log)'s evidence names chat threads, calendars, a person
-and a path on the machine the log is kept on — and every measured copy of that procedure was
-git-ignored in its own repository, the archive's address being the reason that reaches all of them
-and an organisation's rules or a second collaborator the reason that reaches two
-([the record](../../../../docs/divergences-and-rulings.md)). A tracked file carrying the same values
-makes the *procedure* shareable and the *values* public.
+and a path on the machine the log is kept on — so a project may have to keep them untracked, for the
+archive's address, for an organisation's rules or for a second collaborator ([the record](../../../../docs/divergences-and-rulings.md)). A
+tracked file carrying the same values makes the *procedure* shareable and the *values* public.
 
 **So a value of that class is written in a file the project does not track, and the tracked file
 states which keys it supplies.** `source` addresses the file, `keys` names every path resolved from
@@ -113,8 +111,8 @@ day — a `chat` stream whose patterns resolve to nothing is refused rather than
 ⛔ `carrier: none` is an answer and not a stop: a project all of whose values may be committed
 carries no private file, states why, and is reported in the absent list. It is not the same
 statement as having no values of that class — a project may hold chat names it is free to commit —
-so `revisit_when` is where the condition that would change it is written, a client's organisation
-or a second collaborator being the two measured.
+so `revisit_when` is where the condition that would change it is written, a client's organisation or
+a second collaborator, for example.
 
 ### An untracked file, read from a tree that does not carry it
 
@@ -133,12 +131,12 @@ holds is refused by the first row of the table above, which names both paths tri
 
 ### A block every key of which is a rule, and which a repository still may not hold
 
-The bound above is a value's, and one project is barred by its own rules from more than values. Its
-repository's instructions keep the developer's own tooling out of the codebase entirely, and
-[§ 9](12-s9-day-log.md#9-day-log)'s facet *is* that tooling: the rounding, the billable exclusions, the sections and
-the audience are each a rule by this section's test, so none may carry `# private`, and together
-they are an hours-and-billing arrangement in a repository being published. That project's
-configuration was ignored whole for that reason after every value had moved out.
+The bound above is a value's, and a project may be barred by its own rules from more than values.
+Where a repository's rules keep the developer's own tooling out of the codebase entirely, [§ 9](12-s9-day-log.md#9-day-log)'s
+facet *is* that tooling: the rounding, the billable exclusions, the sections and the audience are
+each a rule by this section's test, so none may carry `# private`, and together they are an
+hours-and-billing arrangement in a repository being published. Without a block to move, such a
+project ignores its configuration whole after every value has moved out.
 
 **So `blocks` names a block the file supplies whole, and says why it is outside review:**
 

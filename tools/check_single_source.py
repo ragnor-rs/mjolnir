@@ -1386,10 +1386,10 @@ LIST_ITEM = re.compile(r"^\s*(?:[-*]|\d+\.)\s")
 def check_no_leg_asks_a_design_question_after_the_first_edit(tree: Tree) -> list[str]:
     """No implementing or reviewing text puts a design question mid-leg, and both cite the rule.
 
-    ⛔ Here because the reviewing role's step 5 told a pass to surface a two-reading finding with
-    its options, and an adopter's review stopped mid-fix to ask (issue 705). Read per list item or
-    paragraph, joined, so a wrap between the verb and the options is still read. An item that says
-    it is before the first edit is the design stage's ask, which the rule admits.
+    ⛔ Here because a step that tells a pass to surface a two-reading finding with its options stops
+    a review mid-fix to ask (issue 705). Read per list item or paragraph, joined, so a wrap between
+    the verb and the options is still read. An item that says it is before the first edit is the
+    design stage's ask, which the rule admits.
     """
     problems = []
     for path in tree.prose:
@@ -2772,7 +2772,7 @@ def _plant_a_size_in_the_cell_beside_the_file(tree: Tree) -> Tree:
 def _plant_a_bare_name_about_another_project(tree: Tree) -> Tree:
     """A figure about another project's file that shares a name with one here."""
     path = DESIGN_QUESTION_CITERS[1]
-    tree.text[path] += "\nThe adopter's own `README.md` ran 1,139 lines.\n"
+    tree.text[path] += "\nThe adopter's own `README.md` ran 800 lines.\n"
     return tree
 
 

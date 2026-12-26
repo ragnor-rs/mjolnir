@@ -10,8 +10,8 @@ name: Title form
 #
 # ⚠️ This repository states no `host.pull_request_title`, so pointed at this tree the module
 # answers that there is no form and no gate is installed. What this run holds is the derivation
-# itself, against planted forms — which is the only place it can be held, since the project the
-# facet was measured on is not this one.
+# itself, against planted forms — which is the only place it can be held, since this project states
+# no form.
 
 on:
   pull_request:

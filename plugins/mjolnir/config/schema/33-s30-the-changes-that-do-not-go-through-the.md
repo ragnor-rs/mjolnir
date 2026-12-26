@@ -21,19 +21,16 @@ instead.
 session can reason its way past, so the decision below is a lookup against stated classes, not a
 judgement with a configured hint.
 
-Two projects were measured and neither stated the fact: a commit with no work item is otherwise
-indistinguishable from one that skipped the process by accident, so the gate in each cannot tell a
-deliberate bypass from a missed item. The measurement is
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-changes-that-never-entered-the-loop-and-the-rule-nobody-had-written)'s
-— the four-word refusal, the convention a repository's own log already carried, the cost of a
-branch for a one-line fix, and the release whose unticketed work was the larger half — by
-[§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)'s rule that every measurement on this surface lives there.
+A project has to state the fact: a commit with no work item is otherwise indistinguishable from one
+that skipped the process by accident, so a gate cannot tell a deliberate bypass from a missed item.
+The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-changes-that-never-entered-the-loop-and-the-rule-nobody-had-written), by [§ 6](09-s6-commit-behaviour.md#the-pull-request-title-and-body)'s rule that the reasons behind
+this surface live there.
 
 ### Why the axis is kind and never size
 
 ⛔ Size is not a property this facet reads, and no key states one. *Small* is not a measurable
-property of a change, both measured projects' own tests are about what a change **is**, and the
-measurement records the release where keying on the diff would have exempted the wrong half of it.
+property of a change, the test is about what a change **is**, and keying on the diff can exempt the
+wrong half of a release.
 
 ⚠️ The two markers above hold two spellings and not the rule. `max_lines` and `lines_changed` are
 refused wherever a configuration writes them, and a third spelling would get past them. What holds
@@ -53,10 +50,10 @@ project ever makes.
 | `paths` | the globs the change's files are held to | the changed-path list alone |
 | `kinds` | which of the published kinds this class covers | `borderline` below |
 
-⛔ Where a class states both, a change is exempt only where both hold. The two measured projects
-divided the same question differently — one by the files a change touches, the other by whether a
-user sees the result — so neither division is this surface's ruling, and a project states whichever
-it can decide. A project stating both facets on one class has narrowed it, not widened it.
+⛔ Where a class states both, a change is exempt only where both hold. Projects divide the same
+question differently — by the files a change touches, or by whether a user sees the result — so
+neither division is this surface's ruling, and a project states whichever it can decide. A project
+stating both facets on one class has narrowed it, not widened it.
 
 ⛔ A change touching an exempt path and a non-exempt one is not exempt, and the paths that fell
 outside every class are named. A documentation edit with one line of code in it reads as
@@ -82,18 +79,18 @@ rule: one that is absolute, climbs out of the tree or carries a step the reposit
 does not is a path no class can be asked about, and the answer it would otherwise get is *exempt*.
 
 **The kinds are a closed set, published in the fence above and nowhere else on this surface.**
-Unlike [§ 27](30-s27-the-role-to-person-map.md#27-the-role-to-person-map)'s role names they are publishable: what a change *is* was
-answered the same way by both projects measured. ⛔ Behavioural change is not among them and no
-class may name it: code, configuration defaults, prompts and schema migrations are where the review
-pass earns its keep, and the test for a hard case is *could a reviewer disagree about correctness* —
-a factual correction has nothing to disagree with. ⛔ A kind handed to the decision is held to the
-same set, and a spelling outside it is refused rather than answered *not exempt*, which would drop
-the exemption the project configured with nothing said.
+Unlike [§ 27](30-s27-the-role-to-person-map.md#27-the-role-to-person-map)'s role names they are
+publishable: each names what a change *is*, and no project's own word. ⛔ Behavioural change is not
+among them and no class may name it: code, configuration defaults, prompts and schema migrations are
+where the review pass earns its keep, and the test for a hard case is *could a reviewer disagree
+about correctness* — a factual correction has nothing to disagree with. ⛔ A kind handed to the
+decision is held to the same set, and a spelling outside it is refused rather than answered *not
+exempt*, which would drop the exemption the project configured with nothing said.
 
 ### Who decides a case the paths do not settle
 
 `borderline` is the one facet about the decision rather than about the classes, and it carries two
-values because the two measured projects would answer it differently.
+values because projects answer it differently.
 
 | `borderline` | a class whose `kinds` the changed paths do not settle |
 |---|---|
@@ -129,8 +126,8 @@ bypass lets a reader tell it from an ad hoc one.
 `destination` is the branch an exempt change is committed to. Null is an answer and the common one:
 the integration branch, derived the way [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item) derives the branch a claim
 is cut from — this surface carries no key naming it, so it is read from what the remote advertises
-as its default. A project states a value where that is not where its exempt changes go, which is the
-second measured case: a release branch carrying a release's tooling work.
+as its default. A project states a value where that is not where its exempt changes go, a release
+branch carrying a release's tooling work, for example.
 
 ⛔ It is a branch and never a working directory. Which working directory an exempt change is
 committed in is [§ 10 → Where the work happens](13-s10-branch-model.md#where-the-work-happens)'s.

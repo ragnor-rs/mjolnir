@@ -104,11 +104,10 @@ PLACEHOLDER = "{version}"
 VERSION_CAPTURE = config.VERSION_CAPTURE
 
 # The heading level a changelog's own entries sit at, and ⛔ **the one shape this
-# module imposes on a file rather than reading off the facet.** It is stated here
-# because § 34 declares no key for it and the reason is measured: the copy this
-# facet came from keeps its entries as `## <version>` sections in document order,
-# newest first, and a facet key for the level would be a facet invented from one
-# observation rather than found in several.
+# module imposes on a file rather than reading off the facet.** It is stated
+# here because § 34 declares no key for it: an entry is a `## <version>`
+# section, in document order and newest first, and a facet key for the level
+# would be a facet resting on a single case.
 #
 # ⚠️ So the insert is positional and not structural: the entry goes above the
 # first line that looks like an entry of the same level, or at the head of the

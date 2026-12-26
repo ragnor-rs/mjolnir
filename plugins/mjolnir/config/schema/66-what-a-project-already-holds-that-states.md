@@ -46,7 +46,7 @@ force, the one state a migration must not leave behind.
 The subject is the whole store and not its loop rulings. A store read for those alone leaves most of
 itself unclassified, and one of the classes that reading misses belongs to a project other than the
 one holding it
-([the measurement](../../../../docs/configuration-surface.md#the-third-surface-one-store-read-whole-and-the-classes-the-loops-share-misses)).
+([the reasons](../../../../docs/configuration-surface.md#the-third-surface-what-a-projects-own-stores-hold-and-the-classes-the-loops-share-misses)).
 
 Leaving all of them where they are costs nothing, keeps a ruling beside the prose that justifies it,
 and deletes nothing — but a correction somebody paid for once stays readable by one project's
@@ -98,4 +98,4 @@ the adoption, and no role on that closed list enters it. The forbidding half abo
 asserted by the repository that states the rule: a document quoting the bare form as evidence is
 correct, a lexical ban cannot tell it from a document naming a dead route, and here exactly one
 governed document carries the bare form, as the measurement behind the two-form match above
-([the measurement](../../../../docs/configuration-surface.md#the-third-surface-one-store-read-whole-and-the-classes-the-loops-share-misses)).
+([the reasons](../../../../docs/configuration-surface.md#the-third-surface-what-a-projects-own-stores-hold-and-the-classes-the-loops-share-misses)).

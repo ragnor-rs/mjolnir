@@ -3012,8 +3012,8 @@ class Config:
 
         ⚠️ One implementation, so two roles cannot disagree -- `root_for`'s rule
         one facet over, and it bites harder here: the alternative is each role
-        parsing a project's map for itself, which is the divergence the survey
-        found four live instances of.
+        parsing a project's map for itself, and two parsings are free to name
+        two people for one role.
         """
         carrier = self.get(f"{PEOPLE_KEY}.carrier")
         if carrier == "none":
@@ -3413,10 +3413,10 @@ class Config:
 
         ⛔ **No count of anything reaches this method.** Not the number of
         changed paths, not a diff size, not a line total: § 30's axis is what a
-        change is, and the measured failure of the other axis is a release whose
-        unticketed tooling work was *larger* than the ticketed product changes
-        beside it. So a change wholly inside a class is exempt at one line and at
-        two hundred files alike, which is a property of this signature rather
+        change is, and the failure of the other axis is a release whose
+        unticketed tooling work is *larger* than the ticketed product changes
+        beside it. So a change wholly inside a class is exempt at one line and
+        at two hundred files alike, which is a property of this signature rather
         than of a rule written below it.
 
         ⛔ **One implementation, so two roles cannot disagree** -- `root_for`'s
@@ -4103,11 +4103,10 @@ class Config:
 
         ⛔ `reachable` is three-valued and the third value is not a `false`. A
         root stated as a `path` is a directory this reader can test; a root
-        reached through an `invoke` form alone is **unestablished**, the measured
-        case being a path inside a running container that no test here reaches
-        and that it would be wrong to call absent. ⛔ A role that cannot reach
-        such a root reports it against the root and never retries at the code
-        root (§ 1).
+        reached through an `invoke` form alone is **unestablished**: it can be a
+        path inside a running container that no test here reaches and that it
+        would be wrong to call absent. ⛔ A role that cannot reach such a root
+        reports it against the root and never retries at the code root (§ 1).
         """
         at = (
             os.path.normpath(os.path.join(self.code_root, str(path)))
@@ -6974,11 +6973,10 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
             raise ConfigError(
                 f"{where}.tier",
                 f"is {tier!r}; the surface states {' | '.join(names)}. ⛔ A "
-                "project's own word for a tier never enters: the one measured "
-                "collision is a browser suite called *the acceptance scenarios*, "
-                "which is this surface's `end_to_end`, and taking the project's "
-                "word for it files two different tiers under the person-judged "
-                "name.",
+                "project's own word for a tier never enters: a browser suite "
+                "called *the acceptance scenarios* is this surface's "
+                "`end_to_end`, and taking the project's word for it files two "
+                "different tiers under the person-judged name.",
             )
 
         if "needs" not in entry:
@@ -7752,8 +7750,7 @@ def _validate_deploy(data: Block, facts: Facts, mapped_roles: set[str]) -> None:
                     f"required where `advances` is {advances!r} (§ 33). The batch "
                     "is what an advance is made over, and a target that advances "
                     "with no way to assemble one would advance on the status "
-                    "alone -- which is the failure two of the surveyed copies "
-                    "guard against by name.",
+                    "alone, over items this deploy did not carry.",
                 )
         if "batch" in entry and (
             not isinstance(entry["batch"], str) or not entry["batch"].strip()
@@ -8902,12 +8899,11 @@ def _validate_tree(where: str, entry: Block, facts: Facts) -> None:
 
 
 # § 35's two commands that may not carry their own answer, and the one shape a
-# pipe into them is allowed to have. ⛔ Narrow by measurement rather than by
-# caution: the surveyed copy whose writes take their statements on standard input
-# redirects a **file** into the command, so a rule refusing every `<` would refuse
-# a real project's real apply. What is refused is a left-hand side that only
-# prints -- which is how an answer is fed -- and a here-string, which is the same
-# act spelled shorter.
+# pipe into them is allowed to have. ⛔ Narrow on purpose: a write that takes its
+# statements on standard input redirects a **file** into the command, so a rule
+# refusing every `<` would refuse a legitimate apply. What is refused is a
+# left-hand side that only prints -- which is how an answer is fed -- and a
+# here-string, which is the same act spelled shorter.
 _ONLY_PRINTS = ("echo", "printf", "yes")
 _HERE_STRING = "<<<"
 
@@ -8939,11 +8935,9 @@ def _validate_live_data_step(where: str, entry: Block, facts: Facts) -> None:
     of is an irreversible write to somebody's live store performed under whatever
     the session improvised, which is the state § 33 gated and nothing guarded.
 
-    ⚠️ The block itself is **optional**, most of the surveyed carriers writing no
-    live data at all, so an entry that omits it is a deploy exactly as § 33 leaves
-    it and nothing below runs. ⛔ **The figure is § 35's and is not carried here**:
-    a count in a reader is a copy of a measurement that lives in the record, and
-    the remedy for one is to delete it rather than to keep it in step.
+    ⚠️ The block itself is **optional**, since a deploy may write no live data
+    at all, so an entry that omits it is a deploy exactly as § 33 leaves it and
+    nothing below runs.
     """
     if "live_data_step" not in entry:
         return
@@ -9323,11 +9317,10 @@ def _validate_one_live_data_step(
                 "must be a non-empty command, stated whole (§ 35); `rehearse` is "
                 "omitted where the project has no dry variant.",
             )
-    # ⛔ The one refusal that is about a command's *text* rather than its shape,
-    # and the measurement behind it is the surveyed copy whose writes block on a
-    # prompt of their own: a command carrying its own answer has the approval
-    # written into the configuration, where no ask reaches it and no record can be
-    # read back (§ 35).
+    # ⛔ The one refusal that is about a command's *text* rather than its shape.
+    # A write may block on a prompt of its own, and a command carrying its own
+    # answer has the approval written into the configuration, where no ask
+    # reaches it and no record can be read back (§ 35).
     for key in ("apply", "rehearse"):
         command_text = block.get(key)
         if key not in block or not isinstance(command_text, str):
@@ -10145,12 +10138,12 @@ def _one_root(root: str) -> str:
     """One key per project for § 37's list, however the root was spelled.
 
     ⛔ **A lexical comparison is not this rule.** `os.path.normpath` closes the
-    four spellings the first form of the arm above was written for and ⚠️ **three
-    more were measured accepted after it**: a root and a symlink to it, the same
-    root in another case on a case-insensitive filesystem -- which is the one
-    every adopter of this toolkit is on -- and a leading `//`, which POSIX
-    requires `normpath` to preserve. Each is one project read twice and billed
-    twice, which is the arm's own stake.
+    four spellings the first form of the arm above was written for and ⚠️
+    **three more were measured accepted after it**: a root and a symlink to it,
+    the same root in another case on a case-insensitive filesystem -- which is
+    macOS's default -- and a leading `//`, which POSIX requires `normpath` to
+    preserve. Each is one project read twice and billed twice, which is the
+    arm's own stake.
 
     ⛔ **So where the root is there, the filesystem answers**: a device and an
     inode are what *same directory* means, and they are the only test that
@@ -16328,9 +16321,9 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
     if priority not in (None, "none"):
         values = _get(data, "work_item.priority.values")
         # ⛔ Held to being a list, and the direction that matters is the shape
-        # rather than the length: one value is a legitimate axis -- the measured
-        # partial one labels its top tier alone -- while a single value written
-        # bare reads as a sequence of characters, and the comparison § 5's check
+        # rather than the length: one value is a legitimate axis -- a project
+        # may label its top tier alone -- while a single value written bare
+        # reads as a sequence of characters, and the comparison § 5's check
         # performs would then rank two items letter by letter.
         if not isinstance(values, list) or not values:
             raise ConfigError(
@@ -17720,8 +17713,8 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
         # alternation and each required of every entry -- § 33's argument for
         # `not_live`, arriving one facet over: a step whose timing nobody stated
         # is one the collector performs wherever is convenient, and a step nobody
-        # classified is one it tries to perform itself, holding no credential for
-        # the machine the measured step is about.
+        # classified is one it tries to perform itself, holding no credential
+        # for the machine the step is about.
         for key, allowed, what in (
             ("when", places, "where the step falls against the collecting role's own act"),
             (
@@ -17973,8 +17966,8 @@ def validate(data: Block, facts: Facts, workflows: set[str]) -> None:
             "commit.staging",
             f"is {staging!r}; § 6 states it per role -- one entry per role that "
             "commits, or `{}` where the project maps none of them. A single value "
-            "for a project is the shape that made one of two roles wrong in the "
-            "project this was measured in.",
+            "for a project is wrong for one of any two roles that stage "
+            "differently.",
         )
     # ⛔ A surface that declares the block with no role under it is refused at the
     # point of use and never on sight. `per_root` already declined the other
@@ -18722,10 +18715,10 @@ def surface_for(skills_root: str = ".") -> str:
     installed path, which is a checkout of the integration branch; a role runs in
     a tree whose branch is somewhere else. Holding that tree's configuration to
     the installed branch's surface refuses it for every key the branch has not
-    caught up to yet -- measured, and what it costs is not a message: a key newly
-    marked `# required` made the configuration unreadable in every tree cut
-    before it, and the guards that read a configuration to decide what to hold
-    held every command to nothing, in a project that had configured them.
+    caught up to yet, and what it costs is not a message: a key newly marked
+    `# required` makes the configuration unreadable in every tree cut before it,
+    and the guards that read a configuration to decide what to hold then hold
+    every command to nothing, in a project that has configured them.
 
     ⚠️ It is the *surface* that moves and never the configuration. A project's
     facts are read where `load` finds them and nowhere else: a tree carries the
@@ -18734,18 +18727,18 @@ def surface_for(skills_root: str = ".") -> str:
     reason the skills root is still the only place a configuration is looked for.
 
     ⛔ An adopter is the same failure with nothing to fall back to, and reading
-    this test as an exemption for one is how that was missed. A project that
-    consumes the plugin carries no surface, so there is nothing for this to find
-    and the installed copy is read -- at whatever commit that checkout stands on.
-    Carrying no surface is therefore the exposure and not the exemption:
-    marking one key required made every adopter's configuration unreadable the
-    instant the commit landed, with no install step run and no session restarted,
-    and the guards held every command in all of them to nothing. ⚠️ What a change
-    marking a key required owes those configurations is stated by § 1's *The
-    surface is resolved beside the configuration*, since no check in this
-    repository can reach a file in another one.
-    The two answers coincide for the shipping project's own primary checkout,
-    that root and the installed path being the same directory.
+    this test as an exemption for one misses that. A project that consumes the
+    plugin carries no surface, so there is nothing for this to find and the
+    installed copy is read -- at whatever commit that checkout stands on.
+    Carrying no surface is therefore the exposure and not the exemption: marking
+    one key required makes an adopter's configuration unreadable the instant the
+    commit lands, with no install step run and no session restarted, and the
+    guards then hold every command there to nothing. ⚠️ What a change marking a
+    key required owes those configurations is stated by § 1's *The surface is
+    resolved beside the configuration*, since no check in this repository can
+    reach a file in another one. The two answers coincide for the shipping
+    project's own primary checkout, that root and the installed path being the
+    same directory.
     """
     own = os.path.join(skills_root or ".", PLUGIN_IN_REPO, "config", "schema.md")
     return own if os.path.isfile(own) else SURFACE
@@ -19307,9 +19300,9 @@ def _resolve(
             )
         # § 1's command roots, held to the same test and only where a root is
         # stated as a directory. ⛔ A root reached through an `invoke` form alone
-        # is **unestablished** rather than missing: the measured case is a path
-        # inside a running container, which no test here can reach and which it
-        # would be wrong to call absent.
+        # is **unestablished** rather than missing: it can be a path inside a
+        # running container, which no test here can reach and which it would be
+        # wrong to call absent.
         if not check_paths:
             continue
         for name, root in command_roots(each.data).items():
@@ -19592,12 +19585,11 @@ MARKED_PROCEDURE = [
     # map to look in.
     "current_user",
     "fail_open",
-    # § 31's. ⛔ The one marked key that was a *value* in the item this facet
-    # ships: it was offered as one of the five needs, and the measurement across
-    # six consumers is what retired it -- two have the host supply the
-    # dependency and three stand their own up, so the same tier is host-runnable
-    # in one and conditional in the other. A project writing it would be
-    # configuring the binary `stood_up_by` replaced.
+    # § 31's. ⛔ The one marked key that reads like a *value*, a need beside the
+    # others: a host may supply a tier's dependency or the run may stand its own
+    # up, so the same tier is host-runnable in one project and conditional in
+    # another. A project writing it would be configuring the binary
+    # `stood_up_by` replaced.
     "host_runnable",
     "install",
     # § 30's two, and ⛔ the one marked class where the *rule* is wider than the
@@ -21580,9 +21572,9 @@ def self_test() -> int:
         )
         # ⛔ And the stop is at the **resolution** rather than at the load, which
         # is § 1's own split and is asserted rather than described: applied at
-        # the load it refused every project this facet was written for the
-        # moment the install step ran, the body-section gate's entry mirroring a
-        # command of the toolkit's that runs at the code root and names no
+        # the load it would refuse every project this facet is written for the
+        # moment the install step runs, the body-section gate's entry mirroring
+        # a command of the toolkit's that runs at the code root and names no
         # package root. ⚠️ The entry is planted rather than imported from the
         # installer, so this arm asserts the *shape* and not that module.
         installed = _must_block(_a_collection_example())
@@ -23670,10 +23662,9 @@ def self_test() -> int:
     # spellings. The procedure markers above hold `max_lines` and
     # `lines_changed`, and a third spelling nobody thought of would get past
     # them -- so what holds § 30's rule is that the same class answers the same
-    # way for a one-file change and for a two-hundred-file one. ⚠️ The measured
-    # failure of the other axis is a release whose unticketed tooling work was
-    # *larger* than the ticketed product changes beside it, so this is the
-    # direction that was wrong in practice and not only in principle.
+    # way for a one-file change and for a two-hundred-file one. ⚠️ The failure
+    # of the other axis is a release whose unticketed tooling work is *larger*
+    # than the ticketed product changes beside it.
     one = _verdict_on(["docs/one.md"], **by_path)
     many = _verdict_on(
         [f"docs/page-{index}.md" for index in range(200)], **by_path
@@ -25467,9 +25458,9 @@ def self_test() -> int:
         ("and the same target not publishing it loads too",
          {"grouping": _a_grouping_the_example_plans_in(), "publishes": False}),
         # ⛔ A precondition over the batch's own candidates, which is the arm
-        # that holds `requires_role` independent of `grouping`: the measured
-        # shape is a release refused while an item has not reached a lower
-        # environment's role, on a project planning in no grouping at all.
+        # that holds `requires_role` independent of `grouping`: the shape is a
+        # release refused while an item has not reached a lower environment's
+        # role, on a project planning in no grouping at all.
         ("a precondition read over the batch's candidates, with no grouping named, loads",
          {"requires_role": _a_role_some_status_maps(), "batch": "a-batch-command"}),
         # ⛔ And the other arm of the same key, which is the shape this facet's
@@ -26001,10 +25992,10 @@ def self_test() -> int:
     print("\n§ 35, the live data step -- the green side, and the surface arm no plant reaches:")
     # ⛔ The plants are all red by construction, so none of them says a correct
     # step loads -- and the arms that matter most here are the three no refusal
-    # can reach: a target that omits the block entirely, which is five of the
-    # seven surveyed carriers and must stay a deploy exactly as § 33 leaves it;
-    # and the two false-refusal bounds on the answer rule, each of which a
-    # slightly wider rule would have refused on a real project's real command.
+    # can reach: a target that omits the block entirely, which must stay a
+    # deploy exactly as § 33 leaves it; and the two false-refusal bounds on the
+    # answer rule, each a legitimate command that a slightly wider rule would
+    # refuse.
     for label, step_keys in (
         ("a target that writes no live data omits the block and loads",
          {"live_data_step": _ABSENT}),
@@ -26058,16 +26049,15 @@ def self_test() -> int:
              backup={"absent_reason": "the staging store is rebuilt nightly"},
              rehearse="a-dry-run", order=_the_sides()[1],
              sides={"rehearse": _the_sides()[0]})}),
-        # ⛔ The first false-refusal bound, and it is a real project's real
-        # command: the surveyed copy whose writes take their statements on
+        # ⛔ The first false-refusal bound: a write that takes its statements on
         # standard input redirects a **file** into the command. A rule refusing
-        # every redirect would refuse it, which is the direction this bound exists
-        # to hold.
+        # every redirect would refuse it, which is the direction this bound
+        # exists to hold.
         ("an apply that redirects its payload in from a file loads",
          {"live_data_step": _a_live_data_step(apply="a-write < a-statement-file")}),
         # ⛔ The second bound: a pipe whose left-hand side is work rather than an
-        # answer. One project's apply reaches its store through a chain, and a rule
-        # that matched any `|` would refuse it.
+        # answer. An apply may reach its store through a chain, and a rule that
+        # matched any `|` would refuse it.
         ("an apply that pipes real work into the write loads",
          {"live_data_step": _a_live_data_step(apply="a-reader a-file | a-write")}),
         # ⚠️ And a flag that suppresses a prompt, which § 35 states outright is
@@ -26075,9 +26065,9 @@ def self_test() -> int:
         # and a reader guessing at that would refuse configurations it cannot read.
         ("an apply carrying a flag that suppresses a prompt loads",
          {"live_data_step": _a_live_data_step(apply="a-write --assume-yes")}),
-        # ⛔ The two shapes § 35's several-steps subsection exists for, each as the
-        # adopter reported it: a dump before the deploy and the write after it,
-        # and several writes on one target falling on both sides.
+        # ⛔ The two shapes § 35's several-steps subsection exists for: a dump
+        # before the deploy and the write after it, and several writes on one
+        # target falling on both sides.
         ("a backup before the invocation and the write after it loads",
          {"live_data_step": _a_live_data_step(
              rehearse="a-dry-run", order=_the_sides()[0],

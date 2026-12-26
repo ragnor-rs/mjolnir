@@ -4,9 +4,8 @@ name: Names no other project
 # value out of a carrier root. It is its own workflow rather than a second job of a sibling,
 # per § 2 of plugins/mjolnir/config/schema.md. ⚠️ This is the sweep that measured that rule:
 # the first attempt here was a second job of the single-source gate with the second command
-# parked in a comment, and review rejected it. Two workflows, two entries, nothing carried
-# beside the facet — so the divergence #58 records stays one found in other projects rather
-# than one this repository chose to create.
+# parked in a comment, and review rejected it. Two workflows, two entries, nothing carried beside
+# the facet — so this repository never creates the divergence #58 records.
 
 on:
   pull_request:
