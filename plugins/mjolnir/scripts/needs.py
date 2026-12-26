@@ -16,10 +16,11 @@ rules, cited and not copied here.** What it owns is the order and the readings:
   * **`deploy` by identity.** The commit the stated target serves is read
     through § 41's `verify.identity` (`verify.served_commit`, the one reader of
     it), and the need is established only where that commit **contains** the
-    head. An older commit is reported naming both. An end-to-end suite asked
-    about for a change is read otherwise: no target establishes it while
-    `test_tiers.remote_end_to_end` is off, and with it on only a target that is
-    not live and serves **exactly** the change's head does.
+    head. An older commit is reported naming both. An end-to-end suite is read
+    otherwise: no target establishes it while `test_tiers.remote_end_to_end` is
+    off, and with it on only a target that is not live and serves **exactly**
+    the head does. For a release, `--release`, every suite is held to exactly
+    the commit released.
   * **Every other need by its preflight**, a command whose exit status answers.
     A non-zero exit reports the need unestablished with the tail of what the
     command printed. A credential reaches it through the environment the role
@@ -302,8 +303,8 @@ def establish(
         )
         return answer
 
-    of_a_change = tier == config.END_TO_END_TIER and not release
-    remote = of_a_change and resolved.end_to_end()["remote"] is True
+    driven = tier == config.END_TO_END_TIER
+    remote = driven and resolved.end_to_end()["remote"] is True
     ran: dict[str, subprocess.CompletedProcess[str] | str] = {}
     out: list[_Suite] = []
     for suite in suites:
@@ -320,7 +321,7 @@ def establish(
             for need in config.as_list(suite.get("needs")):
                 need_name = config.as_text(need)
                 way = ways.get(need_name)
-                if of_a_change and not remote and need_name == config.ESTABLISHED_BY_IDENTITY:
+                if driven and not remote and need_name == config.ESTABLISHED_BY_IDENTITY:
                     needs.append({
                         "need": need_name, "way": way if isinstance(way, str) else None,
                         "established": False,
@@ -351,7 +352,8 @@ def establish(
                             ),
                         })
                     else:
-                        needs.append(establish_deploy(resolved, way, head, exact=of_a_change))
+                        needs.append(establish_deploy(resolved, way, head,
+                                                      exact=driven or release))
                 else:
                     needs.append(establish_by_preflight(
                         need_name, way, resolved.code_root, ran, _spends(resolved, way)
@@ -483,7 +485,7 @@ def self_test() -> int:
 
     def a_project(serving: str, *suites: config.Block) -> _Stated:
         return _Stated(root, list(suites) or [a_suite()],
-                       {"a-target": f"echo {serving}"})
+                       {"a-target": f"echo {serving}"}, remote=True)
 
     try:
         print("The deploy need, read through identity against the head:")
@@ -500,8 +502,17 @@ def self_test() -> int:
               f"reported {suite['report']!r}")
         later = _commit(root, "a commit past the head")
         answer = establish(a_project(later), "end_to_end", head, release=True)
-        check("a target serving a commit past the head contains it, so it is established",
-              answer["established"] is True, f"answered {answer!r}")
+        check("a target serving a commit past the head is not serving the release, and both are named",
+              answer["established"] is False
+              and later in config.as_text(answer["suites"][0]["needs"][0]["reading"])
+              and head in config.as_text(answer["suites"][0]["needs"][0]["reading"]),
+              f"answered {answer!r}")
+        integration = _Stated(root, [a_suite(tier="integration", needs=["deploy"])],
+                              {"a-target": f"echo {later}"})
+        check("a suite of a change that is not end-to-end takes a target containing its head",
+              establish(integration, "integration", head)["established"] is True)
+        check("and the same suite of a release does not",
+              establish(integration, "integration", head, release=True)["established"] is False)
         answer = establish(a_project(old), "end_to_end", head, release=True)
         deploy = answer["suites"][0]["needs"][0]
         check("a target serving an older commit leaves the deploy unestablished",
@@ -510,12 +521,13 @@ def self_test() -> int:
         check("and the reading names both commits",
               old in config.as_text(deploy["reading"]) and head in config.as_text(deploy["reading"]),
               f"read {deploy['reading']!r}")
-        answer = establish(a_project("0" * 40), "end_to_end", head, release=True)
+        answer = establish(_Stated(root, [a_suite(tier="integration")],
+                                   {"a-target": f"echo {'0' * 40}"}), "integration", head)
         deploy = answer["suites"][0]["needs"][0]
         check("a served commit the repository does not hold is unestablished, not older",
               deploy["established"] is False and "unestablished" in config.as_text(deploy["reading"]),
               f"read {deploy['reading']!r}")
-        silent = _Stated(root, [a_suite()], {"a-target": "true"})
+        silent = _Stated(root, [a_suite()], {"a-target": "true"}, remote=True)
         deploy = establish(silent, "end_to_end", head, release=True)["suites"][0]["needs"][0]
         check("an identity command printing nothing is unestablished",
               deploy["established"] is False and deploy["served"] is None,
@@ -578,7 +590,7 @@ def self_test() -> int:
 
         print("\nThe target the deploy is read on is the one asked about:")
         answer = establish(_Stated(root, [a_suite()], {"a-target": f"echo {head}",
-                                                       "another-target": f"echo {old}"}),
+                                                       "another-target": f"echo {old}"}, remote=True),
                            "end_to_end", head, "another-target", release=True)
         deploy = answer["suites"][0]["needs"][0]
         check("a deploy read on another target than the one asked about is unestablished",
@@ -593,7 +605,8 @@ def self_test() -> int:
         if os.path.exists(marker):
             os.remove(marker)
         denied: list[config.Block] = [{"command": "touch", "reason": "a planted spend"}]
-        guarded = _Stated(root, [a_suite()], {"a-target": f"echo {head}"}, denied=denied)
+        guarded = _Stated(root, [a_suite()], {"a-target": f"echo {head}"}, denied=denied,
+                          remote=True)
         answer = establish(guarded, "end_to_end", head, release=True)
         credential = answer["suites"][0]["needs"][1]
         check("a preflight matching a denied call leaves its need unestablished",
@@ -603,7 +616,7 @@ def self_test() -> int:
         check("and the preflight never ran", not os.path.exists(marker),
               "the preflight's marker exists")
         echoing = _Stated(root, [a_suite()], {"a-target": f"echo {head}"},
-                          denied=[{"command": "echo", "reason": "a planted spend"}])
+                          denied=[{"command": "echo", "reason": "a planted spend"}], remote=True)
         deploy = establish(echoing, "end_to_end", head, release=True)["suites"][0]["needs"][0]
         check("an identity command matching a denied call is not run either",
               deploy["established"] is False and deploy["served"] is None
@@ -631,9 +644,12 @@ def self_test() -> int:
         ):
             answer = for_a_change(serving, remote=remote)
             check(label, answer["established"] is wanted, f"answered {answer!r}")
-        check("a release still takes a target serving a later commit, under either value",
-              all(for_a_change(later, remote=remote, release=True)["established"] is True
+        check("a release takes no target serving a later commit, under either value",
+              all(for_a_change(later, remote=remote, release=True)["established"] is False
                   for remote in (False, True)))
+        check("and takes one serving exactly it only with remote runs on",
+              [for_a_change(head, remote=remote, release=True)["established"]
+               for remote in (False, True)] == [False, True])
         for remote in (False, True):
             if os.path.exists(marker):
                 os.remove(marker)
@@ -698,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--against-target", default=None,
                         help="the § 33 target the change is verified on")
     parser.add_argument("--release", action="store_true",
-                        help="the head is a release's, whose target may serve a later commit")
+                        help="the head is a release's, whose target serves exactly it")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv, namespace=_Arguments())
 

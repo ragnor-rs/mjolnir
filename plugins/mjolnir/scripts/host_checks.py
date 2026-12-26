@@ -917,6 +917,7 @@ def _a_configuration(
     # runs, so a plant that happens to collide with one would be refused by the
     # reader rather than answered here.
     data["checks_local"] = []
+    config.as_block(data["test_tiers"]).pop("at_release", None)
     return config.load_text(config._dump_yaml(data), ".", check_paths=False)
 
 

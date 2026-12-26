@@ -122,6 +122,12 @@ keys behind it.
   [`§ 60`](../../config/schema/67-s60-the-performance-a-project-holds-a-change-to.md#what-setup-and-the-adoption-check-say-about-it).
   Put it once. ⛔ The limit is the person's number, never this role's suggestion. Targets go in the
   answers as `performance.targets`, and a no leaves the proposed `targets: none`.
+- **The full test suite a release rests on is proposed under `report`**, with every check left out of
+  it, by
+  [`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-a-project-states).
+  ⛔ Show the person both lists: a suite left out is one no release runs. Where nothing reads as a
+  test suite it comes as a decision, answered by `test_tiers.at_release.full_suite` or by
+  `test_tiers.at_release.no_tests` with the person's reason. ⛔ Never write that reason for them.
 - **`refused_because` and `owed_because` are the reader's own words** for why a question is open —
   an answer it refused, or a key an earlier answer made necessary. Say them with the question.
 - **A facet answered as absent is asked for its reason in the same breath**, and for the trigger

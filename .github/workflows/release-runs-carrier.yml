@@ -1,14 +1,14 @@
 name: Release runs carrier
 
-# The carrier that runs a release's smoke tier and each carried item's named tests at the head it
-# releases. What a gate can hold about it is every arm that needs no deployed system: the smoke
-# tier's suite launched whole with its count kept, a carried item's failing test or a run that
-# executed nothing refusing the release by item and test, an unestablished need refusing it, runs
-# from another head refusing it, a dirty tree refused, a record that disagrees with its own runs
-# unreadable, the cut's plan refusing a version whose runs do not hold, and a project stating
-# nothing gating nothing.
+# The carrier that runs a project's full test suite at the head being released. What a gate can hold
+# about it is every arm that needs no deployed system: each kind of suite launched or read at that
+# commit with its count kept, a suite that failed, did not run, executed nothing or was read at
+# another commit refusing the release by name, the paid suites asked about once, a dirty tree
+# refused, a record that disagrees with its own runs unreadable, the cut's plan and its write
+# refusing a version whose suite does not hold, a project with no tests released on its stated
+# reason, and a project stating neither refused.
 #
-# ⚠️ The repository and the suites are ones the run builds. A smoke tier driving a real deployed
+# ⚠️ The repository, the host and the suites are ones the run builds. A suite driving a real deployed
 # system is a live run, and no run here takes one.
 #
 # A workflow of its own rather than a second job of a sibling, per § 2 of

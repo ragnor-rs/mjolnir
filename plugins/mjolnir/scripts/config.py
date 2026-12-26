@@ -3871,6 +3871,82 @@ class Config:
             "suites": suites,
         }
 
+    def release_suites(self) -> Block:
+        block = as_block(self.get(AT_RELEASE))
+        why = block.get("no_tests")
+        listed = as_blocks(block.get("full_suite"))
+        out: Block = {
+            "owed": self.get("release.carrier") == "list" or bool(block),
+            "stated": bool(why) or bool(listed),
+            "no_tests": " ".join(why.split()) if isinstance(why, str) else None,
+            "suites": [], "elsewhere": [],
+        }
+        if not listed:
+            return out
+        here = {run["workflow"] for run in self.defined_runs()}
+        smoke = block.get("smoke")
+        tiers = as_blocks(self.get("test_tiers.tiers"))
+        suites: list[Value] = []
+        elsewhere: list[Value] = []
+        for entry in listed:
+            kind = next(iter(entry))
+            value = as_text(entry[kind])
+            held: list[tuple[int | None, Block]] = [
+                (index, tier) for index, tier in enumerate(tiers)
+                if (tier.get("tier") == value if kind == "tier"
+                    else isinstance(tier.get(kind), str)
+                    and _normalised_command(as_text(tier[kind])) == _normalised_command(value))]
+            for index, tier in held or [(None, {kind: value})]:
+                workflow = tier.get("workflow")
+                if workflow is not None and workflow not in here:
+                    elsewhere.append(workflow)
+                    continue
+                found = self._released(index, tier, smoke is not None and tier.get("tier") == smoke)
+                suites.extend(found)
+                if not found:
+                    elsewhere.append(tier.get("command"))
+        out["suites"], out["elsewhere"] = suites, elsewhere
+        return out
+
+    def _released(self, index: int | None, entry: Block, smoke: bool) -> list[Value]:
+        workflow, command = entry.get("workflow"), entry.get("command")
+        named = as_block(entry.get("named"))
+        shown = (as_text(workflow) or as_text(command) or as_text(named.get("command"))
+                 or f"test_tiers.tiers[{index}]")
+        out: Block = {
+            "suite": index, "name": shown, "tier": entry.get("tier"), "smoke": smoke,
+            "kind": RELEASE_END_TO_END if entry.get("tier") == END_TO_END_TIER
+            else RELEASE_WORKFLOW if workflow else RELEASE_COMMAND,
+            "workflow": workflow, "command": command, "named": entry.get("named"),
+            COMMAND_ROOT_REF: None, "runs": command, "runs_in": None, "invoke": None,
+            "invalidate": None,
+            "needs": list(as_list(entry.get("needs"))),
+            "establish": dict(as_block(entry.get("establish"))),
+            "refused_on": list(as_list(entry.get("refused_on"))),
+            "started": entry.get("started"),
+            STARTS_COPY: entry.get(STARTS_COPY) is True,
+        }
+        if not isinstance(command, str):
+            return [out]
+        stated = [local for local in as_blocks(self.get("checks_local"))
+                  if _normalised_command(as_text(local.get("command")))
+                  == _normalised_command(command)]
+        found: list[Value] = []
+        for local in stated:
+            if local.get(COMMAND_ROOT_REF) is not None \
+                    and local.get(COMMAND_ROOT_REF) not in self.command_roots():
+                continue
+            resolved = command_in(self.command_roots(), local.get(COMMAND_ROOT_REF), command,
+                                  COMMAND_ROOT_REF)
+            root = resolved[COMMAND_ROOT_REF]
+            found.append({
+                **out, "name": f"{shown} (in {root})" if len(stated) > 1 and root else shown,
+                COMMAND_ROOT_REF: root, "runs": resolved["command"],
+                "runs_in": resolved["path"], "invoke": resolved["invoke"],
+                "invalidate": local.get("invalidate"),
+            })
+        return found
+
     def _local_suite(self, index: int, entry: Block, whole: bool, before_push: bool) -> Block:
         tier = as_text(entry.get("tier"))
         named = f"the {tier} suite (`test_tiers.tiers[{index}]`)"
@@ -6446,6 +6522,12 @@ LOCAL_TIERS = ("unit", "integration")
 
 FULL_SUITE_LOCALLY = "test_tiers.full_suite_locally"
 REMOTE_END_TO_END = "test_tiers.remote_end_to_end"
+AT_RELEASE = "test_tiers.at_release"
+FULL_SUITE = f"{AT_RELEASE}.full_suite"
+NO_TESTS = f"{AT_RELEASE}.no_tests"
+RELEASE_COMMAND = "command"
+RELEASE_WORKFLOW = "workflow"
+RELEASE_END_TO_END = "end_to_end"
 END_TO_END_TIER = "end_to_end"
 STARTS_COPY = "starts_copy"
 
@@ -6813,13 +6895,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
                 "absence is the statement, so a suite here is one nothing reads: "
                 "delete the key, or state the carrier it belongs to.",
             )
-        if _has(data, "test_tiers.at_release"):
-            raise ConfigError(
-                "test_tiers.at_release",
-                "is written beside `test_tiers.carrier: none` (§ 56). A project "
-                "stating no tier has no suite a release could run at its head, so "
-                "the key states a run nothing performs.",
-            )
+        _validate_at_release(data, [], workflows)
         hold_against_executed(set(), carried=False)
         return
     if carrier != "list":
@@ -7251,31 +7327,144 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
     # with no count beside it, and reporting that here would be a second
     # statement of that section's rule.
     hold_against_executed(stated_needs, carried=True)
-    _validate_at_release(data, tiers)
+    _validate_at_release(data, tiers, workflows)
 
 
 # The keys of § 56's `test_tiers.at_release`, each optional, at least one stated.
-AT_RELEASE_KEYS = ("smoke", "item_tests")
+AT_RELEASE_KEYS = ("full_suite", "no_tests", "smoke", "item_tests")
+BESIDE_THE_ABSENCE = ("full_suite", "no_tests")
+FULL_SUITE_ENTRY_KEYS = ("workflow", "command", "tier")
 
 
-def _validate_at_release(data: Block, tiers: list[Value]) -> None:
-    """§ 56's `at_release`: the tier a release runs whole, and whether items' tests run.
+def _machine_run(tiers: list[Value]) -> list[tuple[int, Block]]:
+    return [(index, entry) for index, entry in enumerate(tiers)
+            if isinstance(entry, dict) and entry.get("tier") != PERSON_JUDGED_TIER]
 
-    ⛔ Every arm refuses a statement no release could perform. A smoke tier no
-    suite is classified under runs nothing, and a suite of it whose verdict is a
-    host workflow is one the release cannot launch at the head and whose run
-    carries no § 16 count, so a release would read it as not run every time.
+
+def _suite_shown(index: int, entry: Block) -> str:
+    source = entry.get("workflow") or entry.get("command")
+    return (f"test_tiers.tiers[{index}], the {entry.get('tier')} suite"
+            + (f" {source!r}" if source else ""))
+
+
+def _validate_no_tests(block: Block, tiers: list[Value]) -> None:
+    why = block["no_tests"]
+    if not isinstance(why, str) or not why.strip():
+        raise ConfigError(
+            NO_TESTS,
+            f"is {why!r}; § 56 states it as the reason this project has no tests, "
+            "in words, and a release repeats it.",
+        )
+    suites = _machine_run(tiers)
+    if suites:
+        raise ConfigError(
+            NO_TESTS,
+            f"says this project has no tests, and {_suite_shown(*suites[0])} is one "
+            f"(§ 56). List the suites under `{FULL_SUITE}` instead.",
+        )
+    if block.get("item_tests") is True:
+        raise ConfigError(
+            NO_TESTS,
+            "says this project has no tests beside `item_tests: true`, which runs "
+            "the tests its items name (§ 56). State one of the two.",
+        )
+
+
+def _validate_full_suite(data: Block, block: Block, tiers: list[Value],
+                         workflows: set[str]) -> None:
+    listed = block["full_suite"]
+    if not isinstance(listed, list) or not listed:
+        raise ConfigError(
+            FULL_SUITE,
+            f"is {listed!r}; § 56 states it as the list of every suite this project "
+            f"has, and a non-empty one. A project with no tests states `{NO_TESTS}` "
+            "with its reason.",
+        )
+    commands = {_normalised_command(as_text(entry.get("command")))
+                for entry in as_blocks(_get(data, "checks_local"))}
+    suites = _machine_run(tiers)
+    covered: dict[int, str] = {}
+    named: dict[tuple[str, str], str] = {}
+    for position, entry in enumerate(listed):
+        where = f"{FULL_SUITE}[{position}]"
+        stated = sorted(entry) if isinstance(entry, dict) else []
+        if not isinstance(entry, dict) or len(stated) != 1 \
+                or stated[0] not in FULL_SUITE_ENTRY_KEYS:
+            raise ConfigError(
+                where,
+                f"is {entry!r}; § 56 states an entry as exactly one of "
+                f"{', '.join(f'`{key}`' for key in FULL_SUITE_ENTRY_KEYS)}.",
+            )
+        kind, value = stated[0], entry[stated[0]]
+        at = f"{where}.{kind}"
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(at, f"is {value!r}, which names no suite (§ 56).")
+        if kind == "tier":
+            if value == PERSON_JUDGED_TIER:
+                raise ConfigError(
+                    at,
+                    f"is `{PERSON_JUDGED_TIER}`, which a person answers and nothing "
+                    "launches (§ 31), so no release can run it (§ 56).",
+                )
+            holding = [index for index, suite in suites if suite.get("tier") == value]
+            if not holding:
+                raise ConfigError(
+                    at,
+                    f"is {value!r}, which no § 31 suite is classified under, so the "
+                    "entry names a suite nothing runs (§ 56).",
+                )
+        else:
+            known = value in workflows if kind == "workflow" \
+                else _normalised_command(value) in commands
+            if not known:
+                raise ConfigError(
+                    at,
+                    f"is {value!r}, and no "
+                    + ("`host.checks` entry states that workflow"
+                       if kind == "workflow" else "`checks_local` entry states that command")
+                    + ", so the entry names a suite nothing runs (§ 56).",
+                )
+            key = (kind, value if kind == "workflow" else _normalised_command(value))
+            if key in named:
+                raise ConfigError(at, f"is {value!r}, which {named[key]} already lists (§ 56).")
+            named[key] = where
+            holding = [index for index, suite in suites
+                       if isinstance(suite.get(kind), str) and key == (
+                           kind, as_text(suite[kind]) if kind == "workflow"
+                           else _normalised_command(as_text(suite[kind])))]
+        for index in holding:
+            if index in covered:
+                raise ConfigError(
+                    at,
+                    f"is {value!r}, and {covered[index]} already lists that suite, "
+                    f"{_suite_shown(index, as_block(tiers[index]))} (§ 56).",
+                )
+            covered[index] = where
+    left_out = [_suite_shown(index, suite) for index, suite in suites if index not in covered]
+    if left_out:
+        raise ConfigError(
+            FULL_SUITE,
+            f"leaves out {'; '.join(left_out)}. § 56 releases only on every suite the "
+            "project has, so list each one.",
+        )
+
+
+def _validate_at_release(data: Block, tiers: list[Value], workflows: set[str]) -> None:
+    """§ 56's `at_release`: the full suite or the stated absence of tests, and what runs beside it.
+
+    ⛔ Every arm refuses a statement no release could perform. Stating neither
+    the suite nor the absence is not one of them: the release refuses that, and
+    every other role goes on loading the project.
     """
-    if not _has(data, "test_tiers.at_release"):
+    if not _has(data, AT_RELEASE):
         return
-    at = "test_tiers.at_release"
+    at = AT_RELEASE
     block = _get(data, at)
     if not isinstance(block, dict) or not block:
         raise ConfigError(
             at,
-            f"is {block!r}; § 56 states it as a mapping of `smoke`, the tier a "
-            "release runs whole, and `item_tests`, whether each carried item's "
-            "named tests run, and a non-empty one.",
+            f"is {block!r}; § 56 states it as a non-empty mapping of "
+            f"{', '.join(f'`{key}`' for key in AT_RELEASE_KEYS)}.",
         )
     unknown = sorted(set(block) - set(AT_RELEASE_KEYS))
     if unknown:
@@ -7284,11 +7473,29 @@ def _validate_at_release(data: Block, tiers: list[Value]) -> None:
             f"carries {unknown}, which § 56 does not state; its keys are "
             f"{', '.join(AT_RELEASE_KEYS)}.",
         )
+    if _get(data, "test_tiers.carrier") == "none":
+        for key in sorted(set(block) - set(BESIDE_THE_ABSENCE)):
+            raise ConfigError(
+                f"{at}.{key}",
+                "is written beside `test_tiers.carrier: none` (§ 56). A project "
+                "stating no tier has no suite the key could run, so it states a run "
+                "nothing performs.",
+            )
+    if "full_suite" in block and "no_tests" in block:
+        raise ConfigError(
+            at,
+            "states `full_suite` and `no_tests` (§ 56). A project has tests or has "
+            "none: state one of the two.",
+        )
     if "item_tests" in block and not isinstance(block["item_tests"], bool):
         raise ConfigError(
             f"{at}.item_tests",
             f"is {block['item_tests']!r}; § 56 states it as true or false.",
         )
+    if "no_tests" in block:
+        _validate_no_tests(block, tiers)
+    if "full_suite" in block:
+        _validate_full_suite(data, block, tiers, workflows)
     if "smoke" not in block:
         return
     smoke = block["smoke"]
@@ -7299,7 +7506,7 @@ def _validate_at_release(data: Block, tiers: list[Value]) -> None:
             f"{at}.smoke",
             f"is {smoke!r}, which no § 31 suite is classified under; the project "
             f"states {', '.join(stated)} (§ 56). A smoke tier with no suite runs "
-            "nothing at the head and reads as a release verified.",
+            "nothing first.",
         )
     if smoke == PERSON_JUDGED_TIER:
         raise ConfigError(
@@ -7307,24 +7514,6 @@ def _validate_at_release(data: Block, tiers: list[Value]) -> None:
             f"is `{PERSON_JUDGED_TIER}`, which a person answers and nothing "
             "launches (§ 31), so no release can run it at its head (§ 56).",
         )
-    for entry in suites:
-        if entry.get("started") == "asked":
-            raise ConfigError(
-                f"{at}.smoke",
-                f"names `{smoke}`, and a suite of it is opt-in (`started: asked`) "
-                "(§ 56). The carrier never starts an opt-in suite, a command it "
-                "runs being one § 19's guard never sees, so every release would "
-                "be refused on it.",
-            )
-        if not entry.get("command"):
-            raise ConfigError(
-                f"{at}.smoke",
-                f"names `{smoke}`, and a suite of it states no `command` "
-                f"({entry.get('workflow') or 'no verdict at all'!r}) (§ 56). The "
-                "release launches the tier at its head through a suite's own "
-                "command, and a host run carries no § 16 count, so such a suite "
-                "would read as not run at every release.",
-            )
 
 
 # § 2's second sense of a path filter: the key the excluding form is written
@@ -26499,6 +26688,82 @@ def self_test() -> int:
         check(f"with the checks before a push on, {label}",
               (suite["basis"], commands_of(suite, "runs"), commands_of(suite, "admits"))
               == (basis, runs, runs), repr(suite))
+    def released_by(mutation: Mutation, view: str | None = None) -> Block:
+        whole = _resolve(mutation(_a_valid_example()), EXAMPLES, facts, False)
+        return (whole.root(view) if view else whole).release_suites()
+
+    def cutting(data: Block) -> Block:
+        data["release"] = {"carrier": "list", "publishes_packages": False,
+                           "changelog_ci_owned": False,
+                           "files": [{"path": "CHANGELOG.md", "kind": "changelog"}]}
+        return data
+
+    def stating_nothing(data: Block) -> Block:
+        _block_under(data, "test_tiers").pop("at_release", None)
+        return cutting(data)
+
+    refusal = _refused(stating_nothing(_a_valid_example()))
+    check("a project that cuts releases and states neither its suite nor the absence of tests loads",
+          refusal is None, f"refused on {refusal!r}")
+    unsaid = released_by(stating_nothing)
+    check("and its release reads as owed and not stated",
+          (unsaid["owed"], unsaid["stated"], unsaid["suites"]) == (True, False, []), repr(unsaid))
+    unsaid = released_by(_an_at_release({"smoke": "integration", "item_tests": True}))
+    check("a smoke tier and item tests state neither",
+          (unsaid["owed"], unsaid["stated"]) == (True, False), repr(unsaid))
+    none_here = released_by(_at_release_beside_the_absence({"no_tests": "nothing here\n runs"}))
+    check("the absence of tests is read with its reason",
+          none_here["stated"] is True and none_here["no_tests"] == "nothing here runs"
+          and none_here["suites"] == [], repr(none_here))
+
+    def kinds(answer: Block) -> list[tuple[Value, Value, Value]]:
+        return [(one["name"], one["kind"], one["smoke"]) for one in as_blocks(answer["suites"])]
+
+    of_the_host = released_by(_with_a_mirrored_suite(_at_release_beside_the_absence(
+        {"full_suite": [{"workflow": planted_name}]})))
+    check("a workflow no suite states is a suite of the release",
+          kinds(of_the_host) == [(planted_name, RELEASE_WORKFLOW, False)], repr(of_the_host))
+    by_tier = released_by(_with_a_mirrored_suite(_an_at_release(
+        {"full_suite": [{"tier": "integration"}], "smoke": "integration"},
+        workflow=planted_name)))
+    check("a tier lists each suite of it, and a smoke tier may be a host workflow",
+          kinds(by_tier) == [(planted_name, RELEASE_WORKFLOW, True)], repr(by_tier))
+    driven_whole = released_by(_an_at_release(
+        {"full_suite": [{"tier": "end_to_end"}]}, tier="end_to_end", needs=["deploy"],
+        stood_up_by=_DROP, starts_copy=True,
+        named={"cases": "e2e/*.py", "command": "a-runner"}))
+    check("an end-to-end suite is read as one, by its command for named tests",
+          kinds(driven_whole) == [("a-runner", RELEASE_END_TO_END, False)], repr(driven_whole))
+
+    def in_two_roots(data: Block) -> Block:
+        data = _a_single_form_with_command_roots()
+        second = next(iter(_must_block(data[COMMAND_ROOTS])))
+        data["checks_local"] = [
+            {"command": "a-root-command", "proves": "one", "invalidate": "a-cleaner"},
+            {"command": "a-root-command", "proves": "two", COMMAND_ROOT_REF: second}]
+        return _at_release_beside_the_absence(
+            {"full_suite": [{"command": "a-root-command"}]})(data)
+
+    twice = as_blocks(released_by(in_two_roots)["suites"])
+    check("a command two command roots hold is a suite in each, with its own way to defeat a cache",
+          len(twice) == 2 and twice[0]["name"] != twice[1]["name"]
+          and twice[0]["invalidate"] == "a-cleaner" and twice[1]["invalidate"] is None
+          and twice[1]["runs_in"] is not None, repr(twice))
+
+    def of_another_root(data: Block) -> Block:
+        data = _must_block(_a_collection_example())
+        data["checks_local"] = [
+            {"command": "a-client-suite", "proves": "planted", COMMAND_ROOT_REF: "web-client"}]
+        _block_under(data, "test_tiers")["at_release"] = {
+            "full_suite": [{"workflow": "Build"}, {"command": "a-client-suite"}]}
+        return data
+
+    other_root = released_by(of_another_root, "site")
+    check("a local command of another code root is set aside, as a workflow of one is",
+          "a-client-suite" in as_list(other_root["elsewhere"])
+          and "a-client-suite" not in [one["name"] for one in as_blocks(other_root["suites"])],
+          repr(other_root))
+
     def end_to_end_of(mutate: Mutation) -> Block:
         return _resolve(mutate(_a_valid_example()), EXAMPLES, facts, False).end_to_end()
 
@@ -30499,14 +30764,57 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "test_tiers.at_release.item_tests", _an_at_release({"item_tests": "yes"})),
         ("a smoke tier no suite is classified under",
          "test_tiers.at_release.smoke", _an_at_release({"smoke": "end_to_end"})),
-        ("a smoke tier whose suite is a host workflow",
-         "test_tiers.at_release.smoke", _an_at_release({"smoke": "integration"},
-                                                       workflow=_SAME)),
-        ("a smoke tier whose suite is opt-in",
+        ("a release's item tests beside the stated absence",
+         "test_tiers.at_release.item_tests",
+         _at_release_beside_the_absence({"item_tests": True})),
+        ("a smoke tier beside the stated absence",
          "test_tiers.at_release.smoke",
-         _an_opt_in_smoke_tier),
-        ("a release's runs beside the stated absence",
-         "test_tiers.at_release", _at_release_beside_the_absence),
+         _at_release_beside_the_absence({"no_tests": "a reason", "smoke": "unit"})),
+        ("a full suite beside the statement that there are no tests",
+         "test_tiers.at_release",
+         _an_at_release({"full_suite": [{"tier": "integration"}], "no_tests": "a reason"})),
+        ("the absence of tests with no reason",
+         "test_tiers.at_release.no_tests", _at_release_beside_the_absence({"no_tests": "  "})),
+        ("the absence of tests beside a suite that is one",
+         "test_tiers.at_release.no_tests", _an_at_release({"no_tests": "a reason"})),
+        ("an empty full suite",
+         "test_tiers.at_release.full_suite", _an_at_release({"full_suite": []})),
+        ("a full suite entry naming no suite",
+         "test_tiers.at_release.full_suite[0]", _an_at_release({"full_suite": [{}]})),
+        ("a full suite entry naming two",
+         "test_tiers.at_release.full_suite[0]",
+         _an_at_release({"full_suite": [{"tier": "integration", "command": "a-check"}]})),
+        ("a full suite entry under a key § 56 does not state",
+         "test_tiers.at_release.full_suite[0]",
+         _an_at_release({"full_suite": [{"suite": "integration"}]})),
+        ("a full suite entry naming a workflow no host check states",
+         "test_tiers.at_release.full_suite[0].workflow",
+         _at_release_beside_the_absence({"full_suite": [{"workflow": "nobody runs this"}]})),
+        ("a full suite entry naming a command no local check states",
+         "test_tiers.at_release.full_suite[0].command",
+         _at_release_beside_the_absence({"full_suite": [{"command": "nobody-runs-this"}]})),
+        ("a full suite entry naming a tier with no suite",
+         "test_tiers.at_release.full_suite[0].tier",
+         _at_release_beside_the_absence({"full_suite": [{"tier": "unit"}]})),
+        ("a full suite entry naming the person-judged tier",
+         "test_tiers.at_release.full_suite[0].tier",
+         _an_at_release({"full_suite": [{"tier": PERSON_JUDGED_TIER}]})),
+        ("a full suite listing one suite twice",
+         "test_tiers.at_release.full_suite[1].tier",
+         _an_at_release({"full_suite": [{"tier": "integration"}, {"tier": "integration"}]})),
+        ("a full suite listing a tier and a suite of it",
+         "test_tiers.at_release.full_suite[1].workflow",
+         _with_a_mirrored_suite(_an_at_release(
+             {"full_suite": [{"tier": "integration"}, {"workflow": "A planted suite"}]},
+             workflow="A planted suite"))),
+        ("a full suite listing one workflow twice",
+         "test_tiers.at_release.full_suite[1].workflow",
+         _with_a_mirrored_suite(_at_release_beside_the_absence(
+             {"full_suite": [{"workflow": "A planted suite"}, {"workflow": "A planted suite"}]}))),
+        ("a full suite leaving out a suite the project states",
+         "test_tiers.at_release.full_suite",
+         _with_a_mirrored_suite(_an_at_release(
+             {"full_suite": [{"workflow": "A planted suite"}]}))),
         ("an affected-tests command that is no mapping",
          "test_tiers.tiers[0].affected", _a_unit_suite(affected="a-runner")),
         ("an affected block with no command",
@@ -31056,25 +31364,16 @@ def _with_remote_end_to_end(mutate: Mutation, value: Value) -> Mutation:
     return composed
 
 
-def _an_opt_in_smoke_tier(data: Block) -> Block:
-    """An opt-in suite whose every earlier arm holds, named as the smoke tier.
+def _at_release_beside_the_absence(block: Block) -> Mutation:
 
-    ⛔ The suite's command is a `checks_local` entry and the deny list is not
-    empty, so the arms § 31 already holds an opt-in suite to are satisfied and
-    the refusal can come only from § 56's.
-    """
-    data = _an_opt_in_suite_with_nothing_denied_but_denying(data)
-    _block_under(data, "test_tiers")["at_release"] = {"smoke": "integration"}
-    return data
+    def mutate(data: Block) -> Block:
+        node = _block_under(data, "test_tiers")
+        node.clear()
+        node.update({"carrier": "none", "absent_reason": "a planted absence",
+                     "at_release": dict(block)})
+        return data
 
-
-def _at_release_beside_the_absence(data: Block) -> Block:
-    """§ 56's key written under `test_tiers.carrier: none`."""
-    node = _block_under(data, "test_tiers")
-    node.clear()
-    node.update({"carrier": "none", "absent_reason": "a planted absence",
-                 "at_release": {"item_tests": True}})
-    return data
+    return mutate
 
 
 def _a_test_tiers_block(
@@ -32478,7 +32777,9 @@ def _a_valid_example() -> Block:
     does not do.
     """
     with open(_examples()[0], encoding="utf-8") as handle:
-        return _must_block(_load_yaml(handle.read(), CONFIG_PATH))
+        example = _must_block(_load_yaml(handle.read(), CONFIG_PATH))
+    as_block(example.get("test_tiers")).pop("at_release", None)
+    return example
 
 
 def _a_role_no_status_maps() -> str:

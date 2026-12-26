@@ -1,7 +1,7 @@
 # Deploy: mark the grouping released, step 9
 
-⛔ **Where the project states `test_tiers.at_release`, the grouping is not marked released until its
-runs hold at the commit the target serves**, by
+⛔ **The grouping is not marked released until the project's full test suite has passed at the commit
+the target serves, or the project states that it has no tests**, by
 [`§ 56`](../../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). This role
 launches nothing at a target. It reads the record, in a tree standing at that commit:
 
@@ -11,9 +11,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" read --skills-root <the 
   --root <a tree at the commit the target serves>
 ```
 
-Exit 0 or 3 lets the mark go on. Exit 1 is a stop: the mark is not made, and the reply names every
-refusal, the grouping staying open. The runs are the releasing role's, taken before its version
-bump, which is the one commit they stand across.
+Exit 0 lets the mark go on, and the reply carries `says` as printed. Exit 3 lets it go on too: the
+project cuts no release and owes no suite. Exit 1 is a stop: the mark is not made, and the reply
+names every refusal, the grouping staying open. Exit 2 is the same stop, naming what could not be
+read. The runs are the releasing role's, taken before its version bump, which is the one commit they
+stand across.
 
 **Otherwise the mark goes through the port, and the writer read is
 [`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `closed_by`
