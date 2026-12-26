@@ -246,12 +246,10 @@ character or byte is asked about again, and a declined or unanswered question le
 pushed, no readme changed and no page. The readme and the images then land as a change with its
 own merge approval, and the page is published after that merge.
 
-**The section stands between two lines the project places once**, where it wants the section to be:
-
-```markdown
-<!-- mjolnir:whats-new -->
-<!-- /mjolnir:whats-new -->
-```
+**The section stands between two lines the project places once**, where it wants the section to be.
+Each is an HTML comment alone on its line: the first holds `mjolnir:whats-new`, the second
+`/mjolnir:whats-new`, with one space on each side. The stop over a file without them prints both
+lines, ready to copy.
 
 The step replaces what is between them and writes the version into the first, so a second run
 leaves one section. A file with no pair, half of one or two of them is a stop, never a place to

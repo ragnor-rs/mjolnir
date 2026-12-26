@@ -1666,6 +1666,7 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
+        - "plugins/mjolnir/skills/cut-release/references/release-branch.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/cut-release/references/release-branch.md"
       may_name:
