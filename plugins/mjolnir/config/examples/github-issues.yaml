@@ -456,6 +456,15 @@ release:
   publishes_packages: true
   # This project writes its own changelog, so the role writes the `changelog` entry above.
   changelog_ci_owned: false
+  # Every part of an announcement: the section, the images and the page. The person sees all of it
+  # before any of it is public — § 34.
+  announce:
+    tag: "v{version}"
+    readme: "<the file a visitor reads first>"
+    images:
+      command: "<the command that makes images of a demo project>"
+      dir: "<the directory the images are kept in>"
+    page: true
 
 billing:
   # § 37's absent case. `private.carrier` above is `none`, so a rate here would have no § 28 layer

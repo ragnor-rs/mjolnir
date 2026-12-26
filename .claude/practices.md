@@ -246,6 +246,59 @@ tools/local_python.py
 
 Looked up at: https://docs.python.org/3/library/venv.html
 
+## A release page is created with the option that refuses a missing tag
+
+Applies to: publishing a release page on a code host
+
+announce.py page passes the client's --verify-tag on every create, so a page never creates the tag
+it is for
+
+Looked up at: https://cli.github.com/manual/
+
+## A file that has to keep showing the same content is addressed by a commit, never by a branch
+
+Applies to: links and images on a published page
+
+each image on a release page is addressed at the merged commit, so a later release that removes it
+leaves the page whole
+
+Looked up at:
+https://docs.github.com/en/repositories/working-with-files/using-files/getting-permanent-links-to-files
+
+## An SVG kept in a repository is a still image, with no script and no animation
+
+Applies to: images shown on a code host
+
+announce.py takes an SVG as an image of a release, and a moving picture has to be of another kind
+
+Looked up at:
+https://docs.github.com/en/repositories/working-with-files/using-files/working-with-non-code-files
+
+## An image that carries information has a short text alternative
+
+Applies to: images in a readme or on a release page
+
+announce.py compose refuses an image with no text alternative
+
+Looked up at: https://www.w3.org/WAI/tutorials/images/
+
+## A release's text names the noteworthy differences and every breaking one, never the commit log
+
+Applies to: a changelog entry or a What's new section
+
+the section names the two or three changes a user would notice most, and every breaking one
+
+Looked up at: https://keepachangelog.com/en/1.1.0/
+
+## A generated section stands between two HTML comments, and a second run replaces only it
+
+Applies to: text a command writes into a document people edit
+
+announce.py apply replaces what is between the two mjolnir:whats-new lines and stops where there is
+no one pair
+
+Looked up at: https://registry.npmjs.org/doctoc
+
 ## A cached tool environment is built under a lock kept outside it and marked as installed last
 
 Applies to: building a cached tool environment

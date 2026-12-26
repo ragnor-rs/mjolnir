@@ -38,6 +38,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - Where the host's jobs run
   - Reading a run's answer, and what a failure is
   - How a pull request lands
+  - A release page on the host
   - Which way history moves between an item branch and its base
   - What a pull request title opens with
   - The facet against the host's own definitions
@@ -279,6 +280,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The development version a cut is followed by
   - A version kept on a branch of its own, and its fixes brought back
   - The changelog CI owns, which inverts the role
+  - A release announced to a visitor
   - What a release publishes, and what this section does not carry
 - 35. The live data step a deploy performs, and the rails it is performed under
   [38-s35-the-live-data-step-a-deploy-performs-and.md](schema/38-s35-the-live-data-step-a-deploy-performs-and.md)

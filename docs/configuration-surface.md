@@ -3235,8 +3235,9 @@ projects is a file list, which
 [`schema.md § What the procedure models`](../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)
 makes configuration.
 
-`development` rests on a measurement of its own
-([below](#the-development-version-measured-on-this-repository)).
+`development` and `announce` each rest on a measurement of this repository's own
+([the first](#the-development-version-measured-on-this-repository),
+[the second](#the-announcement-measured-on-this-repository-as-well)).
 
 ### The three switches, and the one of them that is not a key
 
@@ -3304,6 +3305,21 @@ reported itself as the release, and nothing told the two apart.
 before. The suffix goes inside the capture because only a capture is what a cut reads the current
 version out of:
 [`schema.md § 34 → The development version a cut is followed by`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-development-version-a-cut-is-followed-by).
+
+### The announcement, measured on this repository as well
+
+A release can have a reader outside the build, and a changelog is written for one inside it.
+`announce` comes from a gap measured here: `v0.2.0` was tagged with a changelog section
+of its own, and neither the readme nor the host showed a visitor that anything had been released.
+
+Each key is one a step has to be told. The readme, the images' directory and the changelog are paths
+of the project's; the command that draws the images is its own, since what a screen of its product
+is, no carrier knows; the tag's format is the project's too, and it is the only place this surface
+reads one. Whether the host has pages is not a key:
+[`schema.md § 2 → A release page on the host`](../plugins/mjolnir/config/schema/05-s2-code-host.md#a-release-page-on-the-host)
+reads it off `host.kind`. The three parts are
+optional apart, so a project whose front page is elsewhere states the page alone:
+[`schema.md § 34 → A release announced to a visitor`](../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor).
 
 ## The live data step, and the stops it carries
 
