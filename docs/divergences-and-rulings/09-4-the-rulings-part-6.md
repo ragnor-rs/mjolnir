@@ -2,8 +2,9 @@
 
 ### 81. Whether a change at a size ceiling may ask for a raise
 
-The table above is at its size ceiling, so each ruling from this one on is a `###` unit of its own,
-carrying the same header over one row.
+[The table of rulings 73 to 80](08-4-the-rulings-73-to-80.md#4-the-rulings-73-to-80)
+is at its size ceiling, so each ruling from this one on is a `###` unit of its own, carrying the
+same header over one row.
 
 | # | Divergence | Ruling | Outcome lives in |
 |---|---|---|---|

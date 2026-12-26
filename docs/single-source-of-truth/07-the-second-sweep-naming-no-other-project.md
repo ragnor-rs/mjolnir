@@ -68,7 +68,7 @@
   third, scopes it to nothing. So a carrier may name this repository's host, backlog and item
   numbers while the sweep stays green, which the README's own convention does not permit: it
   enumerates where the own slug may be cited, and a shipped carrier is not among them.
-- **A bare all-caps value inside an example configuration**, per the first exception above — an
+- **A bare all-caps value inside an example configuration**, per [the first exception](06-the-second-sweep-naming-no-other-project.md#the-exceptions-encoded-rather-than-assumed) — an
   example whose status words are upper-case. The alternative drops `OWNER/REPO` and `KEY` out of
   the placeholder set.
 - **A project value spelled like something the surface publishes.** The subtraction is by the

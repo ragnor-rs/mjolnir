@@ -37,7 +37,8 @@ showed it and their results. The rule is
   [`schema.md § 48 → Where the bundle is kept`](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#where-the-bundle-is-kept).
   The bundle carries no copy of a criterion's wording, only a digest per reading. The list of
   criteria is the ledger's, so there is no second statement of it that could disagree. The
-  change's body and the accepting role each read it, as the next section records.
+  change's body and the accepting role each read it, as
+  [the section on where it is shown](57-the-evidence-a-person-is-shown-one-list-of.md#the-evidence-a-person-is-shown-one-list-of-criteria-before-the-merge-and-after-the-deploy) records.
 - **The carrier holds the shape, the binding and the count, and never the judgement**, at
   [`schema.md § 48 → What the QA carrier holds`](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#what-the-qa-carrier-holds-and-what-it-never-decides).
   Whether a reading exercises the behaviour its criterion names is a reading of text, which is the

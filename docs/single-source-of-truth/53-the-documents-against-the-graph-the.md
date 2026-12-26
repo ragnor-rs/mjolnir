@@ -1,6 +1,8 @@
 ## The documents against the graph, the forbidden list and their own blocks
 
-The two checks above hold *this* repository's prose, and their graph and their forbidden list are
+[The document checks](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent)
+and [the names sweep](06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project)
+hold *this* repository's prose, and their graph and their forbidden list are
 written in the script. The rows, the globs, the entry points, the forbidden names and anything
 quoted are a project's configuration ([`schema.md
 § 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#38-the-documents-a-project-holds-to-a-checkable-property)).

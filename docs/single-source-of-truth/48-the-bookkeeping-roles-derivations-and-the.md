@@ -97,7 +97,7 @@ the literal `measured`, a string written in the suite.
   under Claude Code 2.1.326 for a manual and an auto compaction, recorded beside
   [schema § 7's table](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-can-establish-about-the-role-it-is-running-under)
   — and the arm it runs leaves a snapshot where no fresh artifact exists. That is a script's act,
-  held by its own suite below; whether the *role* saved before a compaction is still no act for a
+  held by [its own suite](49-the-compaction-snapshot-and-the-arm-that.md#the-compaction-snapshot-and-the-arm-that-never-blocks); whether the *role* saved before a compaction is still no act for a
   gate to read. The boundary field says which boundary a save that *was* written was taken at.
 - **Whether a third that ran did its work.** That the tracker is current, that memory was
   refreshed, that the commit carries what it should: each is the port's, the store's or § 6's. What

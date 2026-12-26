@@ -4,7 +4,7 @@
 
 These are the host's own answers, measured for the implementation behind `kind: github-projects`.
 Each one is a shape the implementation takes because of what came back, and none of them is
-derivable from the table above.
+derivable from [the operations table](05-the-tracker-port.md#the-tracker-port).
 
 | What was asked | What came back |
 |---|---|
@@ -41,7 +41,7 @@ everywhere:
 | where a card's number lives | the card's URL is `/c/<link>/<number>-<slug>`, and the number opens the last segment; the connector's card carries **no** short-id field at all, which is the table's own row | a live board |
 | what a card's state is | the board's states are its **lists**, and whether a card is archived is a separate fact — so a card in the project's terminal list is not archived and an archived card is still in a list. Both are reported, never collapsed | a live board |
 | what classifies a card | labels, as board-level objects carrying a free-text name. The name need not be unique, and a label may have a name and no colour, so a name is resolved to **at most one** label and an ambiguous one is refused | a live board |
-| whether a comment can be posted | **yes**, and this is the one row that refutes the table above: the connector posts one, lists them, reads one back, and the board's own history names `COMMENT` as an action type | a live board |
+| whether a comment can be posted | **yes**, and this is the one row that refutes [the operations table](05-the-tracker-port.md#the-tracker-port): the connector posts one, lists them, reads one back, and the board's own history names `COMMENT` as an action type | a live board |
 | whether a check item can be removed | the connector has `create`, `add_item` and `update_item` — rename and tick — and **no delete**, which is the table's row exactly; the checklist endpoint documents `DELETE /checklists/{id}/checkItems/{id}` | both, disagreeing |
 | whether labels can be set at creation | the connector creates a card from a list, a name, a description, a due date and a position, then attaches labels one call each — the table's row; the card endpoint documents `idLabels` on the create and on the update | both, disagreeing |
 | what a custom field costs | a board can have none, and the connector addresses one by an option id per type. So the one value § 4.5 names reaches this tracker as the card's own `due`, and a facet pointing anywhere else is refused naming the power-up it would need | a live board |

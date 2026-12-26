@@ -96,7 +96,7 @@ hence the refusal there rather than a check reporting itself unanswered forever 
 configured it with no axis to read.
 
 **And what it does not carry.** A gate can turn the tier into a due date through a table, which is
-the derivation the date facet's own paragraph at the top of this document declines to generalise.
+the derivation [the date facet's own paragraph](01-gating-is-a-role-of-its-own.md#gating-is-a-role-of-its-own) declines to generalise.
 This repository's own axis is the other half of why the facet is a carrier rather than a rule — its
 two labels sat on the host while what they meant lived in a person's head and in one project-local
 script.

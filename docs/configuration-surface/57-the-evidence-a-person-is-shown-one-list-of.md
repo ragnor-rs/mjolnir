@@ -1,6 +1,7 @@
 ## The evidence a person is shown: one list of criteria, before the merge and after the deploy
 
-The bundle above was kept outside every tree and shown to nobody. The merge ask quoted the
+[The evidence bundle](55-the-evidence-bundle-a-reading-of-the.md#the-evidence-bundle-a-reading-of-the-running-work-held-to-the-count-that-shows-it-ran)
+was kept outside every tree and shown to nobody. The merge ask quoted the
 reviewing role's record, and the accepting role read criteria off the item's body, which is a
 second list beside the ledger's. The rule is
 [`schema.md § 48 → The section the change's body carries`](../../plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md#the-section-the-changes-body-carries-and-the-merge-ask-it-holds),

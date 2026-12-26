@@ -1,6 +1,7 @@
 ## The third surface: what a project's own stores hold, and the classes the loop's share misses
 
-The facet above says where a project's memory store is; this section covers what is in one, together
+[The memory facet](29-the-memory-store-is-derived-from-the.md#the-memory-store-is-derived-from-the-working-directory) says
+where a project's memory store is; this section covers what is in one, together
 with the project's own instructions file — the two stores a migration leaves standing when it
 deletes a project's loop carriers and writes its configuration. The ruling is
 [`schema.md § What a project already holds`](../../plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md#what-a-project-already-holds-that-states-the-loop-and-what-adopting-it-does-to-that).

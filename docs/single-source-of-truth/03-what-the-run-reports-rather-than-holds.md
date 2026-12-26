@@ -32,7 +32,7 @@ measures.
 A third report of the same kind is printed by the documents run rather than by this gate: every
 run of words two governed documents carry verbatim, at a length the configuration states
 ([`schema § 38`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-run-of-words-two-documents-share-reported-and-never-held)).
-It holds nothing for the reason the granularity check below leaves fidelity alone: whether a
+It holds nothing for the reason [the granularity check](05-what-it-deliberately-does-not-check.md#what-it-deliberately-does-not-check) leaves fidelity alone: whether a
 shared sentence is a rule copied away from its statement, a stock phrase or a citation's own
 wording is a reading, and a verdict on it would be the quoting kind.
 

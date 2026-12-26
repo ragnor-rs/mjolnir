@@ -12,7 +12,8 @@ actions can be pinned by digest rather than by tag, because a tag is mutable and
 compromised.
 
 One runtime can also be stated **twice with two different values**, by two workflows in one
-repository. That case does not defeat the non-goal ruling below. Nothing
+repository. That case does not defeat
+[the non-goal ruling](08-the-toolchain-version-is-a-non-goal-and.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated). Nothing
 reads either value to decide what to do next, so the disagreement is invisible to every role and is
 the project's own to settle inside the commands it already runs; a key would record the
 disagreement without resolving it.

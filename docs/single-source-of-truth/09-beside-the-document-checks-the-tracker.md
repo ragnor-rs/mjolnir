@@ -1,6 +1,7 @@
 ## Beside the document checks: the tracker port's own contract
 
-The two gates above hold a document claim; the rest hold a module, a shape or a rule — the
+[The document checks](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent)
+and [the names sweep](06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project) hold a document claim; the rest hold a module, a shape or a rule — the
 configuration reader `plugins/mjolnir/scripts/config.py`, whose own checks are its work item's;
 the day-log carrier `plugins/mjolnir/scripts/day_log.py`, whose are likewise its own and which this
 document records nowhere else; the prose-width sweep; the reply hook; and the port contract
@@ -45,12 +46,13 @@ The failure is provoked with no host and no credential: the client is absent fro
 to the child, so the first call out raises from inside an implementation. The verdict is read off
 what was printed, not off the exit status — a reported failure and a traceback both exit non-zero.
 
-The kinds are the same two as above. Reading the operation list and the fallback text out of the
+The kinds are
+[the same two](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent). Reading the operation list and the fallback text out of the
 surface is **computed** — a reworded fallback travels, and a table that states the list twice, or
 states an operation twice, or loses a cell out of a row, reddens rather than silently changing
 what a role is told. One check is **forbidding**: that the contract itself names no tracker the
 surface declares, in the slug spelling or the prose one and in any case, to the same de-slugged
-grammar check 6 above uses and with the kinds derived by asking the reader which `kind` values are
+grammar [check 6](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent) uses and with the kinds derived by asking the reader which `kind` values are
 trackers.
 
 ### What it deliberately does not check
@@ -61,7 +63,8 @@ trackers.
   the job carries no credential, and every branch that invokes an operation runs against a double
   or a stated-empty registry rather than against whatever happens to be built. An
   implementation's **own** decisions — a cursor followed to the end, an id resolved by name, a
-  guard that refuses before it writes — are held by the gate recorded in the next section, which
+  guard that refuses before it writes — are held by
+  [each implementation's own suite](10-beside-the-contract-each-implementations.md#beside-the-contract-each-implementations-own-suite), which
   is a different subject and a different workflow. Whether a call actually does what the
   tracker's API documents is held by neither; it is held by running it, and the measurements live
   on the work item.
@@ -69,7 +72,8 @@ trackers.
   implementation being written in some language; that exemption is an artifact of the strict set
   being path-shaped, not a reason to exempt a module from the *tracker*-name rule. So the contract
   asserts the rule of **itself**, and nothing holds the reader beside it or the adapter modules,
-  where a kind's name is legitimate anyway. A carrier root is still swept by check 6 above.
+  where a kind's name is legitimate anyway. A carrier root is still swept by
+  [check 6](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent).
 - **That a fallback is the right fallback.** Whether writing a gate result into a description is
   what a project wants where comments are impossible is a judgement, not something a check can
   read — the *fidelity* limit.

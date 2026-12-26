@@ -101,8 +101,8 @@ is asserted there too, refused rather than read as zero executed.
 - **Which run the counts came from.** The two commands run when this check runs, so a report command
   that replays an older run's output is read as this run's. That is #66's `invalidate:` — a cached
   pass is the local half of the same honesty.
-- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate recorded
-  below rather than by this one
+- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate
+  [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes) rather than by this one
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)).
   What stays unheld there is the **command**: the mapping from a run to the command it mirrors is
   configured and never inferred, so this file's `run:` and its entry's `mirrors` are still held

@@ -2,7 +2,7 @@
 
 ### What a resumed session is actually handed
 
-The field list above is the vendor's documentation. Probed on a resumed session, the `SessionStart`
+[The field list](18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against) is the vendor's documentation. Probed on a resumed session, the `SessionStart`
 payload carried five fields and none of the four the documentation names: the session's own
 identifier, its transcript path, the working directory, the event name and `source: resume` — no
 token count, no time since the last response, nothing about the prompt cache, and no price. The

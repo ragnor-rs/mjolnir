@@ -1,6 +1,6 @@
 ## What it deliberately does not check
 
-An unstated limit reads later as coverage, so every section below states its own.
+An unstated limit reads later as coverage, so every section of this document states its own.
 
 - **Fidelity.** Whether a document's paraphrase still matches the section it cites is the
   *quoting* kind. No check here attempts it; it stays a reviewer's job, which is why a document
@@ -33,7 +33,7 @@ An unstated limit reads later as coverage, so every section below states its own
   line-start form the sound one. A table cell is excluded by a separate condition, so the residue
   there is a reviewer's.
 - **A link with no anchor on it.** No check of this script reaches a link that names no heading,
-  such as a README row pointing at a carrier directory. The documents run below holds it,
+  such as a README row pointing at a carrier directory. [The documents run](53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks) holds it,
   resolving every relative link in a governed document against the index ([`schema.md § 38 → A
   link
   resolves`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-link-resolves-to-something-the-repository-holds)).
@@ -89,7 +89,7 @@ An unstated limit reads later as coverage, so every section below states its own
   configuration refuse for lacking the key it warns about. There is no such block; the surface
   carries a marker convention for a fence's own reader, which is where a fix would go.
 - **Issues and pull requests.** Not from *this* workflow, for the reason under *Issue state*
-  ([#50](https://github.com/ragnor-rs/mjolnir/issues/50)); the gate on the change below reads that
+  ([#50](https://github.com/ragnor-rs/mjolnir/issues/50)); [the gate on the change](08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred) reads that
   store with a scope of its own. Why the documentation names no other project is
   [#19](https://github.com/ragnor-rs/mjolnir/issues/19)'s, and why it describes none is [ruling
   104](../divergences-and-rulings/10-4-the-rulings-part-7.md#104-a-fault-of-mjolnirs-met-in-another-project)'s.

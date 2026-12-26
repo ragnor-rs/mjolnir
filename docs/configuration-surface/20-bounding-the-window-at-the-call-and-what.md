@@ -1,9 +1,10 @@
 ## Bounding the window at the call, and what the harness gives a hook to do it with
 
 [`schema.md § 22`](../../plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md#22-what-enters-the-window-bounded-where-the-call-is-made)
-is the enforcing half of the section above.
+is the enforcing half of
+[the section on the window](18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends).
 
-The [findings recorded above](18-the-window-is-a-resource-the-loop-spends.md#what-the-published-measurements-establish) rank what hurts a window
+The [recorded findings](18-the-window-is-a-resource-the-loop-spends.md#what-the-published-measurements-establish) rank what hurts a window
 and name summarising it as the lossy way to spend one; § 11 has what the next pass needs written.
 The window is also spent one call at a time: a guard acting after the summary acts on what survived
 it, and a guard at the call acts on the thing itself.

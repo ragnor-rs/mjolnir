@@ -47,7 +47,7 @@ matches a mirrored command written *as* that call and nothing else: a script tha
 toolkit ships is `local_checks.py`, which holds itself to the same record: it repeats no check
 already green on exactly this content, and runs nothing where the setting is off ([schema § 18](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)).
 
-Nor can it order a sibling guard in another script — the spend guard below, or the guard #37 asks
+Nor can it order a sibling guard in another script — [the spend guard](29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand), or the guard #37 asks
 for: a place taken here can be left behind by one of those denying the call. The same session's next
 claiming call gives it back where the transcript already answers the denied one, the end-of-turn
 sweep does otherwise, and the lease's `ttl` bounds what neither reaches, which is why a short

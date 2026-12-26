@@ -38,8 +38,8 @@ neither, and asking it needs two numbers. So the facet states the commands and t
 procedure does the arithmetic — naming no runner, no task name and no report format, which is the
 same boundary the local-check and unrunnable-tier facets sit on.
 
-**Why it is a host check rather than a local one.** For the reason the register one
-above is: a command the host already runs is refused as a local check by
+**Why it is a host check rather than a local one.** For the reason
+[the register one](15-the-register-nothing-compared-to-the-suite.md#the-register-nothing-compared-to-the-suite) is: a command the host already runs is refused as a local check by
 [`schema.md § 17`](../../plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md#a-local-check-the-host-already-runs-is-a-misconfiguration),
 and this is the cheap half — two numbers — of a tier whose expensive half is the run itself. And
 the honesty it adds is pointed at the **host's** verdict, where the four-valued rules already

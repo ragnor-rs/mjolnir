@@ -26,7 +26,7 @@ This is why the ordering looks effective when it is. Writing the test first is o
 guarantee the test was not conditioned on the implementation — but it is the guarantee, not the
 sequence, that carries the effect, and a model writer that already holds its intended
 implementation in context satisfies the sequence while losing the guarantee. That case is exactly
-the first gaming route below, and it is the ordinary case for a session that has read the code
+[the first gaming route](05-the-four-routes-to-satisfying-the-ordering.md#the-four-routes-to-satisfying-the-ordering-without-earning-it), and it is the ordinary case for a session that has read the code
 before writing anything.
 
 ### There is a ceiling on producing a believable red, and it is low

@@ -1433,7 +1433,8 @@ documents:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/build-surface/06-what-is-pinned-and-where.md"
-      may_name: []
+      may_name:
+        - "docs/build-surface/08-the-toolchain-version-is-a-non-goal-and.md"
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/build-surface/07-where-a-deploy-lives.md"
       may_name:
@@ -1586,6 +1587,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/06-the-tracker-port-part-2.md"
       may_name:
+        - "docs/configuration-surface/05-the-tracker-port.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -1610,6 +1612,7 @@ documents:
       may_name:
         - "docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md"
         - "docs/building-itself.md"
+        - "docs/configuration-surface/01-gating-is-a-role-of-its-own.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
@@ -1647,6 +1650,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/16-a-tier-that-executed-nothing-and-the-build.md"
       may_name:
+        - "docs/configuration-surface/15-the-register-nothing-compared-to-the-suite.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
       derived_from: []
@@ -1740,6 +1744,7 @@ documents:
     - document: "docs/configuration-surface/30-the-third-surface-what-a-projects-own.md"
       may_name:
         - "docs/build-surface.md"
+        - "docs/configuration-surface/29-the-memory-store-is-derived-from-the.md"
         - "docs/configuration-surface/32-the-role-to-person-map-and-why-it-is-a.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -1767,6 +1772,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/33-the-half-of-a-configuration-no-project.md"
       may_name:
+        - "docs/configuration-surface/32-the-role-to-person-map-and-why-it-is-a.md"
         - "docs/divergences-and-rulings.md"
         - "plugins/mjolnir/config/schema/31-s28-a-configured-value-a-repository-may-not.md"
       derived_from: []
@@ -1776,6 +1782,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/35-a-status-that-moves-backwards-and-who.md"
       may_name:
+        - "docs/configuration-surface/36-what-a-deploy-role-has-to-do-and-what-its.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/35-s32-a-status-that-moves-backwards.md"
       derived_from: []
@@ -1918,6 +1925,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/55-the-evidence-bundle-a-reading-of-the.md"
       may_name:
+        - "docs/configuration-surface/57-the-evidence-a-person-is-shown-one-list-of.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
       derived_from: []
     - document: "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md"
@@ -1927,6 +1935,7 @@ documents:
       derived_from: []
     - document: "docs/configuration-surface/57-the-evidence-a-person-is-shown-one-list-of.md"
       may_name:
+        - "docs/configuration-surface/55-the-evidence-bundle-a-reading-of-the.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
@@ -2053,6 +2062,7 @@ documents:
         - "docs/configuration-surface/24-one-entrys-two-events-and-the-types-the.md"
         - "docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md"
         - "docs/configuration-surface/36-what-a-deploy-role-has-to-do-and-what-its.md"
+        - "docs/divergences-and-rulings/02-2-the-richer-behaviour-kept-everywhere.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
@@ -2172,6 +2182,7 @@ documents:
     - document: "docs/divergences-and-rulings/09-4-the-rulings-part-6.md"
       may_name:
         - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
+        - "docs/divergences-and-rulings/08-4-the-rulings-73-to-80.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
@@ -2303,6 +2314,7 @@ documents:
     - document: "docs/single-source-of-truth/03-what-the-run-reports-rather-than-holds.md"
       may_name:
         - "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md"
+        - "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2316,7 +2328,9 @@ documents:
       may_name:
         - "README.md"
         - "docs/divergences-and-rulings/10-4-the-rulings-part-7.md"
+        - "docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md"
         - "docs/single-source-of-truth/18-the-file-prose-floor-retired.md"
+        - "docs/single-source-of-truth/53-the-documents-against-the-graph-the.md"
         - "docs/working-on-the-toolkit.md"
         - "plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md"
         - "plugins/mjolnir/config/schema/02-the-file-itself.md"
@@ -2342,6 +2356,7 @@ documents:
       may_name:
         - "docs/single-source-of-truth.md"
         - "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md"
+        - "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md"
         - "plugins/mjolnir/config/schema/04-s1-roots.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
@@ -2354,6 +2369,9 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/09-beside-the-document-checks-the-tracker.md"
       may_name:
+        - "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md"
+        - "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md"
+        - "docs/single-source-of-truth/10-beside-the-contract-each-implementations.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/29-s26-the-day-logs-destination-port.md"
@@ -2430,11 +2448,13 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/21-the-end-to-end-register-against-the-suite.md"
       may_name:
+        - "docs/single-source-of-truth/23-the-facet-against-the-workflow-files-it.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/18-s15-end-to-end-coverage-recorded.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/22-a-tier-held-to-the-count-the-tree-declares.md"
       may_name:
+        - "docs/single-source-of-truth/23-the-facet-against-the-workflow-files-it.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/19-s16-what-a-run-executed-and-the-count-that.md"
@@ -2447,6 +2467,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md"
       may_name:
+        - "docs/single-source-of-truth/29-the-spend-half-a-call-put-to-somebody-and.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2463,12 +2484,15 @@ documents:
     - document: "docs/single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md"
       may_name:
         - "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md"
+        - "docs/single-source-of-truth/23-the-facet-against-the-workflow-files-it.md"
+        - "docs/single-source-of-truth/28-beside-that-consumer-the-hosts-run.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/28-beside-that-consumer-the-hosts-run.md"
       may_name:
+        - "docs/single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md"
         - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -2490,6 +2514,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/32-the-end-to-end-scenarios-a-change-runs.md"
       may_name:
+        - "docs/single-source-of-truth/34-what-a-changes-tests-showed-and-the-four.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/33-the-full-test-suite-a-release-rests-on-and.md"
@@ -2569,6 +2594,7 @@ documents:
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/48-the-bookkeeping-roles-derivations-and-the.md"
       may_name:
+        - "docs/single-source-of-truth/49-the-compaction-snapshot-and-the-arm-that.md"
         - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
@@ -2580,6 +2606,7 @@ documents:
       may_name:
         - "docs/configuration-surface.md"
         - "docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md"
+        - "docs/single-source-of-truth/48-the-bookkeeping-roles-derivations-and-the.md"
         - "plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/50-what-a-session-starts-with-and-the-switch.md"
@@ -2602,14 +2629,18 @@ documents:
     - document: "docs/single-source-of-truth/53-the-documents-against-the-graph-the.md"
       may_name:
         - "docs/configuration-surface/42-the-document-checks-and-why-they-are-a.md"
+        - "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md"
+        - "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/54-the-rules-files-a-session-is-handed-whole.md"
       may_name:
+        - "docs/single-source-of-truth/53-the-documents-against-the-graph-the.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/55-the-specification-corpus-read-at-a-ref.md"
       may_name:
+        - "docs/single-source-of-truth/53-the-documents-against-the-graph-the.md"
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/56-the-filing-roles-two-readings-and-the.md"
@@ -2667,6 +2698,7 @@ documents:
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/01-the-result-stated-as-three-answers.md"
       may_name:
+        - "docs/test-first-for-a-model-writer/05-the-four-routes-to-satisfying-the-ordering.md"
         - "docs/test-first-for-a-model-writer/06-what-no-source-answers-for-a-model-writer.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/02-the-sources-and-what-each-one-measured-on.md"
@@ -2676,7 +2708,8 @@ documents:
       may_name: []
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/04-what-the-model-writer-evidence-says.md"
-      may_name: []
+      may_name:
+        - "docs/test-first-for-a-model-writer/05-the-four-routes-to-satisfying-the-ordering.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/05-the-four-routes-to-satisfying-the-ordering.md"
       may_name:
@@ -2686,13 +2719,16 @@ documents:
         - "plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/06-what-no-source-answers-for-a-model-writer.md"
-      may_name: []
+      may_name:
+        - "docs/test-first-for-a-model-writer/04-what-the-model-writer-evidence-says.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/07-what-a-measurement-on-this-repositorys-own.md"
-      may_name: []
+      may_name:
+        - "docs/test-first-for-a-model-writer/06-what-no-source-answers-for-a-model-writer.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/08-the-human-reading-candidate-answered.md"
       may_name:
+        - "docs/test-first-for-a-model-writer/05-the-four-routes-to-satisfying-the-ordering.md"
         - "plugins/mjolnir/config/schema/03-the-loop.md"
       derived_from: []
     - document: "docs/test-first-for-a-model-writer/09-what-this-document-does-not-decide.md"
@@ -5036,26 +5072,26 @@ documents:
       - {file: "docs/configuration-surface.md", unit: "the-parts", lines: 215, tokens: 4379}
       - {file: "docs/configuration-surface/03-the-axes-and-why-each-is-independent.md", unit: "the-axes-and-why-each-is-independent", lines: 230, tokens: 4760}
       - {file: "docs/configuration-surface/06-the-tracker-port-part-2.md", unit: "what-building-the-issue-implementation-established", lines: 55, tokens: 2130}
-      - {file: "docs/configuration-surface/09-the-work-item-facets-and-the-absent-case.md", unit: "the-work-item-facets-and-the-absent-case", lines: 102, tokens: 2126}
+      - {file: "docs/configuration-surface/09-the-work-item-facets-and-the-absent-case.md", unit: "the-work-item-facets-and-the-absent-case", lines: 102, tokens: 2136}
       - {file: "docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md", unit: "the-threshold-the-window-is-read-against", lines: 119, tokens: 2247}
       - {file: "docs/configuration-surface/58-the-item-pipeline-legs-run-as-agents-of.md", unit: "the-item-pipeline-legs-run-as-agents-of-their-own-entered-by-the-session-holding-the-claim", lines: 95, tokens: 2231}
       - {file: "docs/configuration-surface/74-the-level-a-role-runs-at-and-what-the.md", unit: "the-level-a-role-runs-at-and-what-the-harness-lets-a-plugin-set", lines: 173, tokens: 4373}
-      - {file: "docs/divergences-and-rulings/04-4-the-rulings.md", unit: "4-the-rulings", lines: 30, tokens: 4627}
+      - {file: "docs/divergences-and-rulings/04-4-the-rulings.md", unit: "4-the-rulings", lines: 30, tokens: 4647}
       - {file: "docs/divergences-and-rulings/05-4-the-rulings-27-to-43.md", unit: "4-the-rulings-27-to-43", lines: 21, tokens: 4923}
       - {file: "docs/divergences-and-rulings/06-4-the-rulings-44-to-53.md", unit: "4-the-rulings-44-to-53", lines: 14, tokens: 4474}
       - {file: "docs/divergences-and-rulings/07-4-the-rulings-54-to-72.md", unit: "4-the-rulings-54-to-72", lines: 23, tokens: 4527}
       - {file: "docs/divergences-and-rulings/08-4-the-rulings-73-to-80.md", unit: "4-the-rulings-73-to-80", lines: 12, tokens: 2103}
       - {file: "docs/single-source-of-truth.md", unit: "the-parts", lines: 122, tokens: 2808}
       - {file: "docs/single-source-of-truth/02-the-three-kinds-and-why-one-of-them-is.md", unit: "the-three-kinds-and-why-one-of-them-is-absent", lines: 86, tokens: 2257}
-      - {file: "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md", unit: "what-it-deliberately-does-not-check", lines: 98, tokens: 2121}
+      - {file: "docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md", unit: "what-it-deliberately-does-not-check", lines: 98, tokens: 2174}
       - {file: "docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md", unit: "the-second-sweep-naming-no-other-project", lines: 113, tokens: 2848}
-      - {file: "docs/single-source-of-truth/07-the-second-sweep-naming-no-other-project.md", unit: "what-this-sweep-deliberately-does-not-check", lines: 144, tokens: 3130}
+      - {file: "docs/single-source-of-truth/07-the-second-sweep-naming-no-other-project.md", unit: "what-this-sweep-deliberately-does-not-check", lines: 144, tokens: 3152}
       - {file: "docs/single-source-of-truth/11-beside-them-the-claim-on-a-work-item.md", unit: "beside-them-the-claim-on-a-work-item", lines: 121, tokens: 3016}
       - {file: "docs/single-source-of-truth/12-beside-the-claim-the-sweep-that-removes-a.md", unit: "beside-the-claim-the-sweep-that-removes-a-tree-whose-branch-has-landed", lines: 54, tokens: 2220}
       - {file: "docs/single-source-of-truth/23-the-facet-against-the-workflow-files-it.md", unit: "the-facet-against-the-workflow-files-it-describes", lines: 108, tokens: 2120}
-      - {file: "docs/single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md", unit: "the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back", lines: 199, tokens: 4261}
-      - {file: "docs/single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md", unit: "the-hosts-own-runs-read-by-one-consumer", lines: 122, tokens: 2361}
-      - {file: "docs/single-source-of-truth/28-beside-that-consumer-the-hosts-run.md", unit: "beside-that-consumer-the-hosts-run-operations-behind-a-port", lines: 103, tokens: 2073}
+      - {file: "docs/single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md", unit: "the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back", lines: 199, tokens: 4291}
+      - {file: "docs/single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md", unit: "the-hosts-own-runs-read-by-one-consumer", lines: 124, tokens: 2442}
+      - {file: "docs/single-source-of-truth/28-beside-that-consumer-the-hosts-run.md", unit: "beside-that-consumer-the-hosts-run-operations-behind-a-port", lines: 103, tokens: 2117}
       - {file: "docs/single-source-of-truth/37-the-install-half-what-the-toolkit-writes.md", unit: "the-install-half-what-the-toolkit-writes-into-a-project", lines: 133, tokens: 2623}
       - {file: "docs/single-source-of-truth/40-the-rail-under-the-authorship-rule-and-the.md", unit: "the-rail-under-the-authorship-rule-and-the-three-halves-it-does-not-reach", lines: 101, tokens: 2134}
       - {file: "docs/single-source-of-truth/51-the-restoring-roles-readings-and-the.md", unit: "the-restoring-roles-readings-and-the-negative-no-sibling-suite-asserts", lines: 123, tokens: 2651}

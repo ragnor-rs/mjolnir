@@ -5,7 +5,7 @@
 `Adapter suites` workflow runs each one's suite with no gate entry of its own, the runner asking
 the surface which ports there are and sweeping each one's package.
 
-**It exists so that no role invokes a host client for a run.** The consumer above made the *facet* a
+**It exists so that no role invokes a host client for a run.** [The one consumer](27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer) made the *facet* a
 single reading and the *conclusion* a single function; this port does the same for the calls. The
 tree held one call written twice — `gh pr checks <number> --watch`, in the finishing role and in
 the reviewing role — and the deploying role reaches the dispatch, the log and the conclusion
@@ -51,8 +51,8 @@ What the implementation holds, and the suite beside it is where each can fail:
   `host.runner.supersedes` a statement, so the implementation asks nothing there — asserted on the
   *call* and not only on the reading.
 - **The host's conclusion word does not leave the implementation.** One word arrives on two of
-  § 2's four readings, so the three facts are read here and the reading comes from the consumer
-  above; the suite asserts the word appears nowhere in what a caller is handed.
+  § 2's four readings, so the three facts are read here and the reading comes from
+  [the one consumer](27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer); the suite asserts the word appears nowhere in what a caller is handed.
 - **A log is a tail with both counts beside it**, because a cut log that did not say so reads as
   the whole of what a run printed. The ingestion step stays the caller's: a role handed pre-cleared
   text has no step of its own to report.

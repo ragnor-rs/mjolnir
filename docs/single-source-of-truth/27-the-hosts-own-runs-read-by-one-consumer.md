@@ -13,7 +13,8 @@ host's runs call it.
 concluded are
 [§ 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#reading-a-runs-answer-and-what-a-failure-is)'s four
 preconditions, answered from live state by
-[§ 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s port, the section below.
+[§ 29](../../plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md#29-the-hosts-run-operations)'s port,
+[the next section](28-beside-that-consumer-the-hosts-run.md#beside-that-consumer-the-hosts-run-operations-behind-a-port).
 So `reached` is never *green*: it names the run whose conclusion is worth reading, and a consumer
 that read it as a verdict would report a pass for a run nobody looked at. The reading is reached
 through § 29's port, so the function is the port's implementation's to call, and the subcommand
@@ -102,7 +103,7 @@ What it deliberately does not check:
   naming a workflow the repository does not contain, or omitting one it does, is answered about as
   written. That comparison is the `Host checks drift` gate's
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)),
-  recorded above, and the two read the facet through **one** walk of it —
+  [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes), and the two read the facet through **one** walk of it —
   `config.mirrors()` here, per command, and `config.defined_runs()` there, per entry.
 - **Whether a trigger is one the host would honour.** The module parses § 2's form; a pattern
   inside it naming an event no workflow may listen to, or a ref nothing matches, is a
@@ -115,7 +116,8 @@ What it deliberately does not check:
   do not reach this module.
 - **Whether `paths` is the filter the workflow really carries.** Both levels are read as written.
   This repository filters nothing; what asserts the arm is a plant that states a filter *and* names
-  it in a carrier, in the sweep below.
+  it in a carrier, in
+  [the port's sweep](28-beside-that-consumer-the-hosts-run.md#beside-that-consumer-the-hosts-run-operations-behind-a-port).
 - **Whether a consumer called it.** A role's text naming the command is prose. What holds the
   outcome mechanically is the sweep's value rule, which forbids a workflow name, a trigger pattern
   and a path filter under a carrier root — recorded in

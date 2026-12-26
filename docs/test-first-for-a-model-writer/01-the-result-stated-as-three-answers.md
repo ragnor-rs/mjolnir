@@ -8,6 +8,6 @@
 
 What the evidence supports is a different rule from the one proposed: *the test is generated from
 the statement of intent and not from the implementation*, which a routine the ordering rule would
-have passed violates. It is decidable in principle, and decided by nothing here — the route table
-below states which mechanisms exist — so a rule written on this would be held by a reading rather
+have passed violates. It is decidable in principle, and decided by nothing here — [the route
+table](05-the-four-routes-to-satisfying-the-ordering.md#the-four-routes-to-satisfying-the-ordering-without-earning-it) states which mechanisms exist — so a rule written on this would be held by a reading rather
 than by a check.

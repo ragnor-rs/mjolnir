@@ -5,7 +5,7 @@ None of it reverses a ruling; two items extend the surface.
 - **Rounding has three positions, not two.** A log may round to **one decimal** rather than to a
   half hour at all, and a checker for it then has no grid to assert. So `round_to` and *whether the
   grid is enforced* are both configuration, with the enforcing assertion conditional on the first.
-- **The exclusion list is configuration**, like the readiness predicates — see above.
+- **The exclusion list is configuration**, like the readiness predicates.
 - **Each fact is read from one place** — see `configuration-surface.md`.
 - **The stream set is configurable.** Beside the common streams, the code host's own item and review
   activity can be a **fifth**, since review work may happen almost entirely on the host and leave no

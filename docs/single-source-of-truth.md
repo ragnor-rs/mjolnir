@@ -14,45 +14,44 @@ context are the same string.
 A second script, `tools/check_no_project_names.py`, holds that this repository names no other
 project, and that nothing carrying procedure carries a value. It runs in its own
 `Names no other project` workflow with its own `host.checks` entry, since an entry states one
-mirrored command. It is recorded in [its own section](single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project)
-below.
+mirrored command. It is recorded in [its own section](single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project).
 
 `tools/check_nothing_deferred.py` holds a claim about the change rather than the tree: that
 nothing in it was deferred. It has its own `Nothing deferred` workflow and `host.checks` entry,
-and is recorded in [its own section](single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred) below. It is
+and is recorded in [its own section](single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred). It is
 the one that reaches off the tree, and the one granted a token scope.
 
 `tools/check_prose_width.py` holds the documents to the line width this project's configuration
 states. It has its own `Prose width` workflow and `host.checks` entry, and is recorded in
-[its own section](single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies) below.
+[its own section](single-source-of-truth/17-prose-line-width-held-on-the-gate-for.md#prose-line-width-held-on-the-gate-for-files-and-nowhere-for-bodies).
 
-`tools/check_no_audit_trail.py` holds that no artifact a change writes carries a record of the
-pass that wrote it. It has its own `No audit trail` workflow and `host.checks` entry, and is
-recorded in [its own section](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds)
-below. Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
+`tools/check_no_audit_trail.py` holds that no artifact a change writes carries a record of the pass
+that wrote it. It has its own `No audit trail` workflow and `host.checks` entry, and is recorded in
+[its own section](single-source-of-truth/19-an-artifact-states-what-is-true-now-held.md#an-artifact-states-what-is-true-now-held-on-the-lines-a-change-adds).
+Like the gate above, its scope is a **diff** rather than a tree, and it has no `push` arm.
 
 `tools/check_typing.py` holds every tracked Python module to strict static typing with no dynamic
 typing admitted and no module skipped. It has its own `Strict typing`
-workflow and `host.checks` entry, and is recorded in [its own section](single-source-of-truth/64-strict-typing.md#strict-typing) below.
+workflow and `host.checks` entry, and is recorded in [its own section](single-source-of-truth/64-strict-typing.md#strict-typing).
 
 `plugins/mjolnir/scripts/enforce.py` refuses an act in the session on the strength of a record
 somebody else wrote, and holds a place on what a project says contends. What runs on the gate is
 its assertion suite, in an `Enforcement` workflow with its own `host.checks` entry; it is recorded
-in [its own section](single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md#the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back) below.
+in [its own section](single-source-of-truth/24-the-enforcement-half-a-guard-that-refuses.md#the-enforcement-half-a-guard-that-refuses-and-a-place-that-comes-back).
 
 `plugins/mjolnir/scripts/spend.py` reads where a command *is* in a call and holds the ones a
 project's own list says cost money, and reports the one price the harness states before a turn
 runs. Its assertion suite runs in a `Spend guard` workflow with its own `host.checks` entry, and is
 recorded in
-[its own section](single-source-of-truth/29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand) below.
+[its own section](single-source-of-truth/29-the-spend-half-a-call-put-to-somebody-and.md#the-spend-half-a-call-put-to-somebody-and-the-one-price-stated-beforehand).
 
 `plugins/mjolnir/scripts/host_checks.py` is the one consumer of `host.checks`; its assertion suite
 runs in a `Host checks consumer` workflow with its own `host.checks` entry. It is recorded in
-[its own section](single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer) below.
+[its own section](single-source-of-truth/27-the-hosts-own-runs-read-by-one-consumer.md#the-hosts-own-runs-read-by-one-consumer).
 
 `plugins/mjolnir/scripts/install.py` writes the toolkit's own artifacts into an adopting
 repository; its assertion suite runs in an `Installer` workflow with its own `host.checks` entry.
-It is recorded in [its own section](single-source-of-truth/37-the-install-half-what-the-toolkit-writes.md#the-install-half-what-the-toolkit-writes-into-a-project) below.
+It is recorded in [its own section](single-source-of-truth/37-the-install-half-what-the-toolkit-writes.md#the-install-half-what-the-toolkit-writes-into-a-project).
 
 `plugins/mjolnir/scripts/check_reply_defers_nothing.py` holds that a role's reply names no work the
 turn does not do, that a session does not stop in an item's tree while the item's goal is open, and

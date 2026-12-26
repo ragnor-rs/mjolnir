@@ -1,6 +1,7 @@
 ## What this does not add
 
-- **No new axis.** Every decision above lands on a facet that exists or on an open item for one.
+- **No new axis.** Every decision this document records lands on a facet that exists or on an open
+  item for one.
 - **No facet per stack.** That a tool or manifest name may not appear in a carrier's text is
   [`schema § What the procedure models`](../../plugins/mjolnir/config/schema/01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s
   already, which also says the classes live in #19's sweep rather than on the surface; the sweep's

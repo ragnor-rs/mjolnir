@@ -1,10 +1,11 @@
 ## What a measurement on this repository's own history would have to compare
 
-The gaps above cannot be closed from the literature, and the comparison is cheap here: the loop
-already records, per item, a branch, a diff, a review and a gate. The terms below reach the first
-two gaps and not the third: they hold the writing leg constant and vary what the test was
-conditioned on, while the reviewing-leg gap is about who reads the test afterwards, so it needs the
-second comparison named in its own row.
+[The gaps no source answers](06-what-no-source-answers-for-a-model-writer.md#what-no-source-answers-for-a-model-writer)
+cannot be closed from the literature, and the comparison is cheap here: the loop already records,
+per item, a branch, a diff, a review and a gate. The terms below reach the first two gaps and not
+the third: they hold the writing leg constant and vary what the test was conditioned on, while the
+reviewing-leg gap is about who reads the test afterwards, so it needs the second comparison named in
+its own row.
 
 | Term | What it would have to be |
 |---|---|

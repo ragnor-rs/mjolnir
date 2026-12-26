@@ -22,7 +22,8 @@ measures no chats, under-reports the day and reports success. And an overlay fre
 is the first shape arriving one key at a time — nothing stops `host.checks` or a readiness list
 moving out of review.
 
-**A pointer per private facet**, as the role-to-person map above has, fails the other way: several
+**A pointer per private facet**, as
+[the role-to-person map](32-the-role-to-person-map-and-why-it-is-a.md#the-role-to-person-map-and-why-it-is-a-pointer) has, fails the other way: several
 keys carry the class in § 9 alone, so each would need its own carrier, its own path and its own
 absent case — one fact stated once per key, and a project moving a further value out would be a
 surface change rather than a line in a list.

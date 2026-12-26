@@ -13,7 +13,7 @@ states:
 | moved text is reached | the file it moved to is named by a rules file's line, matched by its own `paths`, or beside files whose read loads it, and within `on_demand` where the harness loads it | computed |
 | the merge is held | both readings above before the merge ask and at every merge route, an unread base refused | computed, in the `Enforcement` suite too |
 
-A rules file's ceiling is stated here and not under the documents run's budget row above, which
+A rules file's ceiling is stated here and not under [the documents run's](53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks) budget row, which
 prints the always-loaded total as recommended and refuses no size.
 
 ### What this check deliberately does not hold

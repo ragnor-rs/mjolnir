@@ -42,5 +42,7 @@ admission test. What would add a missing trigger is a project whose work does it
 One word is in the set on a different ground, and it is the only one: `claim_released`. The case is
 created by the procedure itself, which advances an item to `in_flight` when its claim is taken, so a
 claim released with its work unlanded leaves an item in a role nothing is working it under. That is
-the test the section below states for the word it leaves out — an advance that runs first — met by
-the procedure's own advance, not by a project's.
+the test
+[the section on what a deploy role has to do](36-what-a-deploy-role-has-to-do-and-what-its.md#what-the-reading-settles-about-the-trigger-that-was-left-out)
+states for the word it leaves out — an advance that runs first — met by the procedure's own
+advance, not by a project's.

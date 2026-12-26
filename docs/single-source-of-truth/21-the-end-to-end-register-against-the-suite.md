@@ -89,8 +89,8 @@ nothing to hold
 - **Whether the written reason is a good one.** Any non-blank line under the exemptions heading is
   an entry. What this buys is that the gap is written where the next reader meets it; whether it
   should have been accepted is the reviewer's, and the run prints every entry so that it can be.
-- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate recorded
-  below rather than by this one
+- **Whether `host.checks` names this workflow.** Held, by the `Host checks drift` gate
+  [recorded under its own heading](23-the-facet-against-the-workflow-files-it.md#the-facet-against-the-workflow-files-it-describes) rather than by this one
   ([schema § 2](../../plugins/mjolnir/config/schema/05-s2-code-host.md#the-facet-against-the-hosts-own-definitions)).
   What stays unheld there is the **command**: the mapping from a run to the command it mirrors is
   configured and never inferred, so this file's `run:` and its entry's `mirrors` are still held

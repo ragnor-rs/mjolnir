@@ -11,7 +11,8 @@ resources a run claims are `enforce.py`'s.
 ### What this check deliberately does not hold
 
 - **That a role ran it before opening the change.** The exits are the opening role's to follow, and
-  what refuses a change opened without a run is the reading below.
+  what refuses a change opened without a run is
+  [the reading of what its tests showed](34-what-a-changes-tests-showed-and-the-four.md#what-a-changes-tests-showed-and-the-four-readers-of-one-answer).
 - **That a suite stating `starts_copy` starts its copy from the tree.** The command is run in the
   tree; what it starts is its own.
 - **That a live host behaves as the planted one does.** Its answers have the runs port's form.

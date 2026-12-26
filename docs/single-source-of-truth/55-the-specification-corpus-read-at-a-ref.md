@@ -1,9 +1,9 @@
 ## The specification corpus, read at a ref rather than out of the tree
 
-The checks above read the **index** — the files in the tree now. This one reads a ref: which copy of
-a project's specification governs an item is the copy on the branch for *that item's version*, a
-different set of bytes from the one
-any index carries ([`schema.md § 39`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs)).
+The checks in the parts before this one read the **index** — the files in the tree now. This one
+reads a ref: which copy of a project's specification governs an item is the copy on the branch for
+*that item's version*, a different set of bytes from the one any index carries
+([`schema.md § 39`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md#39-the-specification-corpus-and-which-copy-of-it-governs)).
 `plugins/mjolnir/scripts/spec_corpus.py` is the one implementation, and the globs, the part read
 whole and the grouping the ref is named after are a project's configuration.
 
@@ -51,4 +51,4 @@ case`](../../plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-w
   role's call and not the carrier's.
 - **Whether this repository's own corpus is read.** There is none: the facet here is `none`, so
   every arm above runs against a fixture and none of them has ever run over a real project's
-  specification — a gap the documents pair above does not have.
+  specification — a gap [the documents pair](53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks) does not have.
