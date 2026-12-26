@@ -553,6 +553,9 @@ def _spends(resolved: reader.Config, command: str) -> str | None:
             f"the spend guard never sees, so it is not run")
 
 
+RUN_WHOLE = "a release runs its end-to-end suites whole, with its full suite (§ 56)"
+
+
 def _place(against_target: str | None) -> str:
     return HERE_RUN + (f", against the target {against_target}" if against_target else "")
 
@@ -598,6 +601,10 @@ def run(path: str, resolved: reader.Config, root: str, item: str, item_ledger: r
                 load_scenarios(scenario_path(resolved, root, item), item).get("runs"))
             outcome.update(_kept_scenarios(reader.as_texts(planned.get("tests")), kept_runs,
                                            before, root))
+            outcomes.append(outcome)
+            continue
+        if tier == END_TO_END:
+            outcome.update({"ran": False, "why": RUN_WHOLE})
             outcomes.append(outcome)
             continue
         established = needs.establish(resolved, tier, reader.as_text(before.get("head")),
@@ -1207,9 +1214,9 @@ def self_test() -> int:
                    repr(outcomes[1]))
         released = reader.as_blocks(run(path, resolved, root, item, item_ledger, None, None,
                                         touched, release=True).get("suites"))
-        check_that("a release launches it, and not where its deploy is unestablished",
+        check_that("a release does not launch it either, its full suite running that suite whole",
                    released[1].get("ran") is False
-                   and "unestablished" in reader.as_text(released[1].get("why")),
+                   and "full suite" in reader.as_text(released[1].get("why")),
                    repr(released[1]))
         check_that("and the run as a whole does not read as passed", answer["passed"] is False)
         now = ledger.binding(root, ledger.config_digest(resolved))

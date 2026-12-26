@@ -243,6 +243,26 @@ issue 874: the end-to-end reading holds each recorded run's head to the change's
 Looked up at:
 https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks
 
+## The tests a release rests on are run again on the code being released, not taken from elsewhere
+
+Applies to: which test results let a release be tagged
+
+issue 872: a release counts only results at the exact commit it releases, the version bump aside.
+That an earlier pass never counts is inferred from the source's re-run practice, not stated there in
+those words
+
+Looked up at: https://sre.google/sre-book/release-engineering/
+
+## Fast suites run before long and broad ones, and a failure stops the later ones
+
+Applies to: the order of test suites before a release
+
+issue 872: the smoke suites run first, then the other free suites, and the paid ones are asked about
+only when every free one passed. The stop on a failure was read at
+https://www.informit.com/articles/article.aspx?p=1621865&seqNum=2
+
+Looked up at: https://martinfowler.com/articles/practical-test-pyramid.html
+
 ## A branch with an open change takes its base by merge and push, never rebase and force push
 
 taking a moved or conflicting base into an item branch (issue 717)

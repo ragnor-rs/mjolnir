@@ -528,6 +528,10 @@ test_tiers:
       needs: [deploy]
       selects: >-
         the paths through the running application the change reaches, decided by whoever drives it
+  at_release:
+    full_suite:
+      - workflow: "CI"
+      - tier: integration
 
 spend_guard:
   # The stricter value, and the configuration it is for: what spends here is a metered deploy, and

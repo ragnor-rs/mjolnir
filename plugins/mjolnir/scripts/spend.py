@@ -938,6 +938,9 @@ MEASURER = "performance.py"
 SCENARIO_RUNNER = "scenarios.py"
 
 
+RELEASE_RUNNER = "release_runs.py"
+
+
 def _agreed_to(segment: list[str], carrier: str, operation: str,
                flag: str = "--spends") -> list[str]:
     at = next((place for place, word in enumerate(segment)
@@ -965,6 +968,12 @@ def running_scenarios(config: Reads, command: str) -> list[str]:
     return lines
 
 
+def running_a_release(config: Reads, command: str) -> list[str]:
+    return [f"segment {position} — runs the paid suite {name!r} for a release"
+            for position, segment in enumerate(segments(command, launchers_of(config)), start=1)
+            for name in _agreed_to(segment, RELEASE_RUNNER, "run")]
+
+
 def measuring(config: Reads, command: str) -> list[str]:
     stated = config.get("performance.targets")
     by_name: dict[str, str] = {}
@@ -989,7 +998,7 @@ def measuring(config: Reads, command: str) -> list[str]:
 def spend_guard(config: Reads, command: str) -> Block:
     """Hold a call that this project says spends, or answer nothing at all."""
     stated = entries(config)
-    lines = running_scenarios(config, command)
+    lines = [*running_scenarios(config, command), *running_a_release(config, command)]
     if not stated and not lines:
         return {}
     found = matches(command, stated, launchers_of(config))
@@ -1692,6 +1701,20 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     for free in (f"{runner} run --item 7", f"{runner} read --item 7",
                  f"{runner} run --item 7 --refused 'a paid suite'",
                  "python3 another.py run --spends 'a paid suite'"):
+        check(f"nothing is asked for: {free[-34:]}",
+              guard_answer(_call(free), config=nothing) == {})
+
+    out.append("A release that runs its paid suites is asked about once, for all of them (§ 56):")
+    releasing = "python3 /a/toolkit/scripts/release_runs.py --skills-root ."
+    paid_release = f"{releasing} run --version 1.0.0 --spends 'a paid suite' --spends=another"
+    for approval, answers in (("per_invocation", "ask"), ("denied", "deny")):
+        answered = guard_answer(_call(paid_release), config=_a_config([], approval=approval))
+        check(f"under `approval: {approval}`: {answers}, naming each suite once",
+              decision(answered) == answers and all(
+                  reason(answered).count(named) == 1 for named in ("a paid suite", "another")),
+              repr(answered)[:300])
+    for free in (f"{releasing} run --version 1.0.0", f"{releasing} read --version 1.0.0",
+                 f"{releasing} run --version 1.0.0 --refused"):
         check(f"nothing is asked for: {free[-34:]}",
               guard_answer(_call(free), config=nothing) == {})
 

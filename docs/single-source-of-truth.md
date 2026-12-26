@@ -3270,6 +3270,25 @@ resources a run claims are `enforce.py`'s.
   tree; what it starts is its own.
 - **That a live host behaves as the planted one does.** Its answers have the runs port's form.
 
+## The full test suite a release rests on, and what its carrier cannot promise
+
+`plugins/mjolnir/scripts/release_runs.py --self-test`, whose cases are in `_release_runs_suite.py`,
+runs as the `Release runs carrier` workflow and holds
+[schema § 56](../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)'s
+rule. The keys are `Config.release_suites`, held by `config.py --self-test`. Each suite is taken by
+`release_suites.py` through `scenarios.py`'s launch and its reading of a host run. The cut reads the
+result through one gate, whose cases `release.py --self-test` runs too. The question over a paid
+suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
+
+### What this check deliberately does not hold
+
+- **That the list names every suite the project has.** A suite § 31 states is refused where it is
+  left out. One that only `host.checks` or `checks_local` states is not, since nothing tells a suite
+  from a gate there; setup names what it left out.
+- **That a project stating no tests has none.** The reason is the person's, and a release repeats it.
+- **That the changelog and the reply carry the sentence as printed.** The cutting role writes both.
+- **That a live host behaves as the planted one does.** Its answers have the runs port's form.
+
 ## The context half: a call bounded where it is made, and what comes back
 
 `plugins/mjolnir/scripts/context.py --self-test` runs in the `Context guard` workflow, with no

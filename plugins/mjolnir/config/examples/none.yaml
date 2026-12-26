@@ -290,6 +290,10 @@ test_tiers:
     A suite is mapped at all. Narrower than neither of the facets above and wider than the count
     one: a suite with no dependency to stand up meets this and not that, while a role exercised
     through an interface meets the register facet's and not this.
+  at_release:
+    no_tests: >-
+      The one mapped role reads evidence off the machine and writes a document, so there is no code
+      here to test.
 
 spend_guard:
   # The empty list, like `checks_local` and `exclusive_resources` above: the one mapped role reads

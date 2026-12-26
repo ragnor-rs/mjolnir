@@ -72,7 +72,7 @@ of that launch.
 ⛔ **A test an `end_to_end` suite holds is not launched by it.** It already ran [before the change was
 opened](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened),
 and its result, with where it was made, is read from that record. One with none at this commit reads
-`not run`, or `stale`, until that carrier runs it. A release launches them itself, by
+`not run`, or `stale`, until that carrier runs it. A release runs the whole suite instead, and its result answers for them, by
 [§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases).
 
 For the other suites:

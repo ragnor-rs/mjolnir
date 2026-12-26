@@ -800,6 +800,14 @@ def performance_targets(loaded: config.Config) -> str:
     return f"{len(stated)} stated: {names}"
 
 
+def release_tests_lines(loaded: config.Config) -> list[str]:
+    owed = loaded.release_suites()
+    if loaded.get("release.carrier") != "list" or owed["stated"] is True:
+        return []
+    return [f"neither stated (`{config.FULL_SUITE}`, `{config.NO_TESTS}`), so every release there is "
+            "refused until one of the two is; setup proposes the list"]
+
+
 def session_start_lines(project_dir: str) -> None:
     """Print what a session of the target starts with and no stored transcript shows called.
 
@@ -1229,6 +1237,8 @@ def main(argv: list[str]) -> int:
             print(line("local tests", first))
             for said in rest:
                 print(line("", said))
+            for said in release_tests_lines(loaded):
+                print(line("release tests", said))
             for said in hosted_scenarios_lines(loaded):
                 print(line("end-to-end suite", said))
         session_start_lines(project_dir)
@@ -1758,6 +1768,35 @@ def self_test() -> int:
               code == 0 and "performance               1 stated: start-up time" in held_text
               and "VERDICT                   READY" in held_text)
 
+        for case, lists, refused_there in (
+                ("states neither its full suite nor that it has no tests", False, True),
+                ("states its full suite", True, False),
+                ("states that it has no tests", False, False),
+                ("cuts no release", False, False)):
+            releasing = os.path.join(stage, f"release-{case.replace(' ', '-')}")
+            shutil.copytree(served, releasing)
+            cut = config.as_block(yaml.safe_load(example_text))
+            suites = config.as_block(cut.get("test_tiers"))
+            suites.pop("at_release", None)
+            if lists:
+                its_host = config.as_block(cut.get("host"))
+                suites["at_release"] = {"full_suite": [
+                    {"workflow": one.get("workflow")}
+                    for one in config.as_blocks(its_host.get("checks"))]}
+            if case == "states that it has no tests":
+                suites["at_release"] = {"no_tests": "a planted reason"}
+            if case == "cuts no release":
+                cut["release"] = {"carrier": "none", "absent_reason": "a planted reason"}
+            with open(os.path.join(releasing, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(cut, sort_keys=False, allow_unicode=True))
+            code, said_there = run([releasing, "--carriers", carriers_file, "--no-host"])
+            says_there = "every release is refused" if refused_there else "nothing"
+            check(f"a project that {case} is told {says_there}, and stays READY",
+                  code == 0 and "VERDICT                   READY" in said_there
+                  and (f"release tests             neither stated (`{config.FULL_SUITE}`"
+                       in said_there) is refused_there)
+
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",
               "window threshold          200000 tokens" in text)
@@ -1799,6 +1838,7 @@ def self_test() -> int:
             shutil.copytree(served, asking)
             replanted = config.as_block(yaml.safe_load(example_text))
             replanted["host"] = {**config.as_block(replanted.get("host")), **host_says}
+            config.as_block(replanted.get("test_tiers")).pop("at_release", None)
             with open(os.path.join(asking, ".claude", "mjolnir.yaml"), "w",
                       encoding="utf-8") as handle:
                 handle.write(yaml.safe_dump(replanted, sort_keys=False, allow_unicode=True))

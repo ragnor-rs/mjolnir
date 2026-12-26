@@ -46,7 +46,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
 | Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
 | Ties of criteria to tests | `records/ties` | `ties.py` | `ties.py`; `qa.py`; `release_runs.py` | with the ledger | |
-| Test runs of a release | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
+| Full test suite of a release, at the commit it releases | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
 | Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
 | Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge` | each hand-back | |
 | Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went | each skill, hook, script and agent call | |

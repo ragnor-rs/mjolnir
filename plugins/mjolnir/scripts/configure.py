@@ -1581,12 +1581,30 @@ ANSWERED_BY: dict[str, Answer] = {
     "test_tiers.tiers.refused_on": ask(
         "Which targets is this tier never run against?",
     ),
+    "test_tiers.at_release.full_suite.workflow": ask(
+        "Which of the host's workflows runs one of this project's test suites (§ 56)? No release "
+        "is cut until every suite listed has passed on the commit being released, so list each "
+        "one, wherever it runs.",
+    ),
+    "test_tiers.at_release.full_suite.command": ask(
+        "Which local command runs one of this project's test suites (§ 56)? List it here where no "
+        "workflow of the host runs it.",
+    ),
+    "test_tiers.at_release.full_suite.tier": ask(
+        "Which tier's suites are all part of this project's full test suite (§ 56)? One entry "
+        "stands for every suite the tier holds.",
+    ),
+    "test_tiers.at_release.no_tests": ask(
+        "Why does this project have no tests (§ 56)? State it in place of the list of suites, and "
+        "every release repeats the reason. Leave it out where there is any test.",
+    ),
     "test_tiers.at_release.smoke": ask(
-        "Which tier does a release run whole at the head it releases (§ 56)? Every suite of it "
-        "states a command. Leave `at_release` out where a release runs nothing at its head.",
+        "Which tier does a release run before its other suites, so a broken build stops early "
+        "(§ 56)? It stands for no suite of the list. Leave it out where the order does not matter.",
     ),
     "test_tiers.at_release.item_tests": ask(
-        "Does a release also run each carried item's named tests at its head (§ 56)?",
+        "Does a release also run each carried item's named tests at its head, to say which item a "
+        "failing test belongs to (§ 56)?",
     ),
     "test_tiers.tiers.named.cases": ask(
         "Which files hold this suite's cases, so an item can name one of its tests (§ 55)? "
@@ -4762,7 +4780,16 @@ NOT_CARRIED: dict[str, str] = {
         "a checker covers this project's own paths, read from its own tree (§ 54)",
     config.PERFORMANCE_KEY:
         "a limit is one project's own product, never another's (§ 60)",
+    config.FULL_SUITE:
+        "the suites are the ones this project's own tree runs (§ 56)",
+    config.NO_TESTS:
+        "whether a project has tests is its own fact (§ 56)",
 }
+
+TESTING_WORDS = frozenset({
+    "test", "tests", "testing", "tested", "selftest", "unittest", "pytest", "tox", "nox", "jest",
+    "vitest", "mocha", "rspec", "phpunit", "playwright", "cypress", "spec", "specs", "suite",
+    "suites", "e2e"})
 
 MEASURING_WORDS = frozenset({"bench", "benchmark", "benchmarks", "perf", "performance"})
 PERFORMANCE_STOP = "A performance target is missed, unread, or not yet measured for this commit."
@@ -5507,6 +5534,47 @@ def _with_performance_done(done: Value, targets: bool) -> list[Value]:
     return [*entries[:at], check, *entries[at:]]
 
 
+def _tests(*said: Value) -> bool:
+    words = re.sub(r"([a-z])([A-Z])", r"\1 \2", " ".join(config.as_text(one) for one in said))
+    return bool(TESTING_WORDS & set(re.split(r"[^a-z0-9]+", words.lower())))
+
+
+def proposed_full_suite(proposal: Block) -> tuple[list[Value], list[str]]:
+    def spelled(value: Value) -> str:
+        return " ".join(config.as_text(value).split())
+
+    tiers = [one for one in config.as_blocks(_at(proposal, "test_tiers.tiers"))
+             if one.get("tier") != config.PERSON_JUDGED_TIER]
+    named = [config.as_text(one.get("tier")) for one in tiers]
+    listed: list[Value] = [{"tier": tier} for place, tier in enumerate(named)
+                           if tier and tier not in named[:place]]
+    workflows = {spelled(one.get("workflow")) for one in tiers if one.get("workflow")}
+    commands = {spelled(one.get("command")) for one in tiers if one.get("command")}
+    left_out: list[str] = []
+    for check in config.as_blocks(_at(proposal, "host.checks")):
+        name, mirrors = spelled(check.get("workflow")), spelled(check.get("mirrors"))
+        if not name or name in workflows or mirrors in commands:
+            continue
+        workflows.add(name)
+        if _tests(name, mirrors):
+            listed.append({"workflow": check.get("workflow")})
+            commands.add(mirrors)
+        else:
+            left_out.append(f"`{name}`")
+    mirrored = {spelled(check.get("mirrors"))
+                for check in config.as_blocks(_at(proposal, "host.checks"))}
+    for local in config.as_blocks(_at(proposal, "checks_local")):
+        command = spelled(local.get("command"))
+        if not command or command in commands or command in mirrored:
+            continue
+        commands.add(command)
+        if _tests(command):
+            listed.append({"command": local.get("command")})
+        else:
+            left_out.append(f"`{command}`")
+    return listed, left_out
+
+
 AGENT_ROWS_BECAUSE = "§ 57 gives each shipped agent a default row, written out as a value"
 
 
@@ -5739,6 +5807,28 @@ def propose(
             f"{ANSWERED_BY['performance.targets.name'].detail}"
             + (f" This tree already measures something: {'; '.join(scripts)}." if scripts else ""))
 
+    suite_owed: str | None = None
+    if (_at(proposal, "release.carrier") == "list"
+            and _at(proposal, "test_tiers.carrier") is not None
+            and _at(proposal, config.FULL_SUITE) is None
+            and _at(proposal, config.NO_TESTS) is None):
+        listed, unread = proposed_full_suite(proposal)
+        unlisted = ("" if not unread else " Not listed, because neither the name nor the command "
+                    f"of it says that it runs tests: {', '.join(unread)}. Add each one that does.")
+        if listed:
+            _put(proposal, config.FULL_SUITE, listed)
+            sources[config.FULL_SUITE] = (
+                FROM_READ, "the suites and the checks the configuration states that run tests")
+            report.append(
+                f"`{config.FULL_SUITE}` is proposed with {len(listed)} entries: no release is cut "
+                "until every one has passed on the commit being released (§ 56). Confirm that it "
+                f"is every suite this project has.{unlisted}")
+        else:
+            suite_owed = (
+                f"this project cuts releases, and nothing it states reads as a test suite. State "
+                f"`{config.FULL_SUITE}`, every suite it has, or `{config.NO_TESTS}`, why it has "
+                f"none: a release is refused until one of the two is stated (§ 56).{unlisted}")
+
     # § 38, the person's ruling on issue 787: the always-loaded ceiling is proposed from the
     # tree's own measurement where neither the project's file nor its answers state it, since
     # the write refuses a configuration without one. ⛔ A sibling's ceiling is replaced: it is
@@ -5850,6 +5940,9 @@ def propose(
             f"{config.ARTIFACTS_DIR}: is not stated, and {skills_root!r} is in no git "
             "repository, so the default store under the clone's common git directory has no "
             "address. State the directory (§ 11)."))
+    if suite_owed is not None and _at(proposal, config.FULL_SUITE) is None:
+        owed.setdefault(config.FULL_SUITE, suite_owed)
+        owed.setdefault(config.NO_TESTS, suite_owed)
     # § What a project is asked: a key the surface marks `# suggested` is asked although it is
     # optional, of a project configured before the mark too, until it is stated or declined.
     for key in sorted(facts["suggested"]):
@@ -7198,7 +7291,8 @@ def self_test() -> int:
     # The documents facet answered, so the proposal carries a documents block to measure into.
     documents_answered: Block = {"documents": {"carrier": "none",
                                                "absent_reason": "no prose is governed"}}
-    proposed_here = propose(ruled, documents_answered)
+    alone = tempfile.mkdtemp(prefix="mjolnir-setup-")
+    proposed_here = propose(ruled, documents_answered, search_root=alone)
     check("setup's proposal carries that block, the ceiling at the measured total",
           _at(proposed_here["proposal"], ALWAYS_LOADED_CEILING) == measured.get("held")
           and _at(proposed_here["proposal"], "documents.budget.always_loaded.rules")
@@ -7206,7 +7300,7 @@ def self_test() -> int:
           f"{config.as_block(proposed_here['proposal'].get('documents')).get('budget')}")
     def ledger_lines(merge: Block, contract: Block) -> list[str]:
         policy_answers: Block = {**documents_answered, "merge": merge, "contract": contract}
-        return [line for line in propose(ruled, policy_answers)["report"]
+        return [line for line in propose(ruled, policy_answers, search_root=alone)["report"]
                 if "criteria ledger" in line]
     check("a proposal merging unasked and keeping no criteria ledger says each merge is still asked",
           len(ledger_lines({"mode": "auto_when_proven"}, {"scope": "none"})) == 1)
@@ -7219,7 +7313,7 @@ def self_test() -> int:
     grown = _a_tree({"CLAUDE.md": rules_body + section * 5})
     for argv in (["init", "-q"], ["add", "CLAUDE.md"]):
         subprocess.run(["git", "-C", grown, *argv], check=True, capture_output=True)
-    over_here = propose(grown, documents_answered)
+    over_here = propose(grown, documents_answered, search_root=alone)
     check("a rules file within the default ceiling adds no line to the proposal's report",
           said_within == [], f"{said_within}")
     check("one over it is named with the split, and the proposal leaves the ceiling at its default",
@@ -7230,7 +7324,7 @@ def self_test() -> int:
     answered_ceiling: Block = {"documents": {
         "carrier": "none", "absent_reason": "no prose is governed",
         "budget": {"always_loaded": {"tokens": 7}}}}
-    kept_answer = propose(ruled, answered_ceiling)
+    kept_answer = propose(ruled, answered_ceiling, search_root=alone)
     check("and a ceiling the person's answers state is kept rather than measured over",
           _at(kept_answer["proposal"], ALWAYS_LOADED_CEILING) == 7,
           f"{config.as_block(kept_answer['proposal'].get('documents')).get('budget')}")
@@ -8422,6 +8516,54 @@ def self_test() -> int:
           and proposed_first["proposal"].get(config.PERFORMANCE_KEY) == states_none
           and not carries_performance(proposed_first["proposal"]),
           f"proposed {proposed_first['proposal'].get(config.PERFORMANCE_KEY)!r}")
+    print("The full test suite a release rests on is proposed, or asked for (§ 56):")
+    a_release: Block = {"carrier": "list", "publishes_packages": False,
+                        "changelog_ci_owned": False,
+                        "files": [{"path": "CHANGELOG.md", "kind": "changelog"}]}
+    no_tier: Block = {"carrier": ABSENT, "absent_reason": "a stated reason"}
+    cutting = _a_tree({"CHANGELOG.md": "# Changelog\n"})
+    _git(cutting, "init", "-q")
+
+    def suite_of(answers: Block) -> tuple[Value, list[Decision], str]:
+        outcome = propose(cutting, answers, search_root=empty_dir)
+        return (_at(outcome["proposal"], config.FULL_SUITE),
+                [one for one in outcome["to_ask"] if one["key"].startswith(config.AT_RELEASE)],
+                " ".join(line for line in outcome["report"] if config.FULL_SUITE in line))
+
+    ran_here: Block = {"release": a_release, "test_tiers": no_tier, "checks_local": [
+        {"command": "a-runner test", "proves": "one"}, {"command": "a-linter", "proves": "two"}]}
+    suite, asked_of_it, said_so = suite_of(ran_here)
+    check("a local command that runs tests is proposed, and one that does not is named",
+          suite == [{"command": "a-runner test"}] and not asked_of_it
+          and "`a-linter`" in said_so and "`a-runner test`" not in said_so,
+          f"proposed {suite!r}, asked {asked_of_it!r}, said {said_so!r}")
+    of_a_host: Block = {"test_tiers": {"carrier": "list", "tiers": [
+        {"tier": "integration", "workflow": "Slow", "needs": ["dependency"]},
+        {"tier": "acceptance"}]},
+        "host": {"checks": [{"workflow": "Slow", "mirrors": "a-slow-runner"},
+                            {"workflow": "UnitTests", "mirrors": "a-runner"},
+                            {"workflow": "Lint", "mirrors": "a-linter"}]},
+        "checks_local": [{"command": "a-runner"}, {"command": "a-slow-runner"},
+                         {"command": "an-e2e-runner"}]}
+    check("⛔ each suite is listed once, by its tier, its workflow or its command, and a person's "
+          "tier by none",
+          proposed_full_suite(of_a_host) == ([{"tier": "integration"}, {"workflow": "UnitTests"},
+                                              {"command": "an-e2e-runner"}], ["`Lint`"]),
+          f"proposed {proposed_full_suite(of_a_host)!r}")
+    suite, asked_of_it, _said = suite_of({"release": a_release, "test_tiers": no_tier})
+    both_ways = " ".join(config.as_text(one.get("owed_because")) for one in asked_of_it)
+    check("⛔ with nothing that runs tests it is asked, with both ways to answer",
+          suite is None and len(asked_of_it) >= 1
+          and config.FULL_SUITE in both_ways and config.NO_TESTS in both_ways,
+          f"proposed {suite!r}, asked {asked_of_it!r}")
+    suite, asked_of_it, _said = suite_of({"release": a_release, "test_tiers": {
+        **no_tier, "at_release": {"no_tests": "a planted reason"}}})
+    check("and the stated absence of tests settles it",
+          suite is None and not asked_of_it, f"proposed {suite!r}, asked {asked_of_it!r}")
+    suite, asked_of_it, _said = suite_of({**ran_here, "release": {
+        "carrier": ABSENT, "absent_reason": "a stated reason"}})
+    check("a project that cuts no release is proposed no suite and asked for none",
+          suite is None and not asked_of_it, f"proposed {suite!r}, asked {asked_of_it!r}")
     calling: Block = {
         "checks_local": [{"command": "python3 scripts/check.py", "proves": "a planted verdict"}],
     }
@@ -8575,6 +8717,7 @@ def self_test() -> int:
                                "keys": ["ordering.record.dir"]}
     config.as_block(config.as_block(prep_answers["ordering"])["record"])["dir"] = None
     config.as_block(prep_answers["host"])["checks"] = []
+    config.as_block(prep_answers["test_tiers"])["at_release"] = {"no_tests": "a planted reason"}
     config.as_block(prep_answers["documents"]).update({
         "files": ["*.md"], "entry_points": ["README.md"],
         "graph": [{"document": "README.md", "may_name": [], "derived_from": []}]})
@@ -8875,9 +9018,13 @@ def self_test() -> int:
         # ⚠️ Against a search root holding nothing, so what is proposed is this
         # project's own file and no machine's neighbours are read.
         own = propose(config.REPO_ROOT, search_root=tempfile.mkdtemp(prefix="mjolnir-setup-"))
-        check("and it is proposed its own file whole: nothing asked, nothing changed",
-              not own["to_ask"] and own["plan"]["holds"] and not own["plan"]["changed"]
-              and all(each["source"] == FROM_FILE for each in own["values"]),
+        its_suite = config.load(config.REPO_ROOT).release_suites()
+        added = [config.FULL_SUITE] if its_suite["stated"] is not True else []
+        check("and it is proposed its own file whole, with the full suite where it states none: "
+              "nothing asked, nothing else changed",
+              not own["to_ask"] and own["plan"]["holds"] and own["plan"]["changed"] == added
+              and all(each["source"] == FROM_FILE for each in own["values"]
+                      if not (added and each["key"].startswith(config.FULL_SUITE))),
               f"asked {[each['key'] for each in own['to_ask']]!r}; "
               f"would change {own['plan']['changed']!r}; "
               f"sources {sorted({each['source'] for each in own['values']})!r}")

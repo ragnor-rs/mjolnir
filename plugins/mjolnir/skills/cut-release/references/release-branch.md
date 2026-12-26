@@ -34,7 +34,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release.py" develop --branched <the versi
 
 Steps 4 and 5 run in a tree at the branch's remote tip: a tree cut from it, as a claim on an item of
 that version is. Anywhere else the plan refuses naming the branch, and that refusal is a stop with
-nothing written. The write lands on the branch as a change through the finishing role. Once it has
+nothing written. Step 3's full test suite is run in that same tree, at that commit: a run on the
+default is of other code. The write lands on the branch as a change through the finishing role. Once it has
 landed, the commit the tag belongs on is read off the remote:
 
 ```bash

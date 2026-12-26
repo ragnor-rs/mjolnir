@@ -74,7 +74,7 @@ record, and the record is written whether or not one is installed.
 **Launching a change's test tiers is the reviewing leg's, with two launches beside it: the first
 finishing pass runs the item's end-to-end scenarios before the change is opened
 ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)),
-and a release launches at the head it releases
+and a release launches the project's full suite at the head it releases
 ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).**
 No role on this list launches one anywhere else. The reviewing leg reads the scenarios' results and
 runs again only what a fix put out of date. A scenario that fails before the change is opened

@@ -756,8 +756,18 @@ def _report(configuration: _Releasing) -> Report:
             "development": stated.get("development"),
             "files": files,
         },
-        "report": [],
+        "report": _suite_unstated(configuration),
     }
+
+
+def _suite_unstated(configuration: _Releasing) -> list[str]:
+    import release_runs  # noqa: PLC0415
+
+    if not isinstance(configuration, config.Config):
+        return []
+    if configuration.release_suites()["stated"] is True:
+        return []
+    return [f"A cut is refused until this is stated: {release_runs.UNSTATED}."]
 
 
 # --- the suite -------------------------------------------------------------
@@ -1330,6 +1340,16 @@ def self_test() -> int:
     print()
     if failures:
         print(f"{len(failures)} failed: " + "; ".join(failures))
+        return 1
+    print("\nA release without its full test suite (§ 56):")
+    import _release_runs_suite  # noqa: PLC0415
+
+    def held_there(label: str, held: bool, detail: object = "", /) -> None:
+        check(label, held, repr(detail))
+
+    _release_runs_suite.hold_the_cut(held_there)
+    if failures:
+        print(f"{len(failures)} did not hold: {'; '.join(failures)}")
         return 1
     print("all held")
     return 0
