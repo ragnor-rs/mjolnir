@@ -40,6 +40,7 @@ import os
 import re
 import sys
 import textwrap
+from dataclasses import dataclass, field
 from typing import Callable, Iterator, Optional, Sequence, TypeVar, Union
 
 # --- what plays which role -------------------------------------------------
@@ -1597,11 +1598,24 @@ def check_every_ending_question_cites_the_rule(tree: Tree) -> list[str]:
     ]
 
 
-def pushed_checks_and_the_suite(text: str) -> tuple[list[str], list[str]]:
-    pushed: list[str] = []
-    suite: list[str] = []
+LEFT_OUT = re.compile(r"""\s+# left out: "([^"]*)":(.*)$""")
+
+
+@dataclass
+class ReleaseList:
+    checks: list[str] = field(default_factory=list)
+    pushed: list[str] = field(default_factory=list)
+    suite: list[str] = field(default_factory=list)
+    left_out: list[tuple[str, str]] = field(default_factory=list)
+
+
+def the_release_list(text: str) -> ReleaseList:
+    read = ReleaseList()
     inside = name = ""
     for line in text.splitlines():
+        named_out = LEFT_OUT.match(line)
+        if named_out and inside == "full_suite":
+            read.left_out.append((_named(named_out, 1), _named(named_out, 2).strip()))
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         block = re.match(r" {0,4}([a-z_]+):", line)
@@ -1612,15 +1626,19 @@ def pushed_checks_and_the_suite(text: str) -> tuple[list[str], list[str]]:
         if entry:
             name = _named(entry, 1).strip()
             if inside == "full_suite":
-                suite.append(name)
-        elif (inside == "checks" and name and name not in pushed
+                read.suite.append(name)
+            elif inside == "checks":
+                read.checks.append(name)
+        elif (inside == "checks" and name and name not in read.pushed
               and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line)):
-            pushed.append(name)
-    return pushed, suite
+            read.pushed.append(name)
+    return read
 
 
 def check_the_release_suite_lists_every_check_a_push_starts(tree: Tree) -> list[str]:
-    pushed, suite = pushed_checks_and_the_suite(tree.text.get(OWN_CONFIG, ""))
+    read = the_release_list(tree.text.get(OWN_CONFIG, ""))
+    pushed, suite = read.pushed, read.suite
+    named_out = [name for name, _reason in read.left_out]
     if not pushed:
         return [f"{OWN_CONFIG}: no `host.checks` entry a push starts was read, so this check "
                 "holds nothing."]
@@ -1632,6 +1650,18 @@ def check_the_release_suite_lists_every_check_a_push_starts(tree: Tree) -> list[
         f"{OWN_CONFIG}: `test_tiers.at_release.full_suite` lists `{name}`, which no push starts, "
         "so no run of it exists at the commit a release is cut from. Take it out of the list."
         for name in suite if name not in pushed
+    ] + [
+        f"{OWN_CONFIG}: no push starts `{name}`, so a release never waits for it, and nothing "
+        "beside `test_tiers.at_release.full_suite` says so. Start it on a push and list it, or "
+        f'name it there: `# left out: "{name}": <the reason>`.'
+        for name in read.checks if name not in pushed and name not in named_out
+    ] + [
+        f"{OWN_CONFIG}: `{name}` is named as left out of `test_tiers.at_release.full_suite` "
+        f"{wrong}." for name, reason in read.left_out
+        for wrong, holds in (
+            ("with no reason", not reason),
+            ("and no `host.checks` entry has that name", name not in read.checks),
+            ("and a push starts it, so it belongs in the list", name in pushed)) if holds
     ]
 
 
@@ -2754,7 +2784,7 @@ def _plant_a_dated_measurement(tree: Tree) -> Tree:
 
 
 def _plant_a_suite_the_release_leaves_out(tree: Tree) -> Tree:
-    suite = pushed_checks_and_the_suite(tree.text[OWN_CONFIG])[1]
+    suite = the_release_list(tree.text[OWN_CONFIG]).suite
     assert suite, f"{OWN_CONFIG} states no `test_tiers.at_release.full_suite` to take one out of"
     tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
         f'      - workflow: "{suite[-1]}"\n', f'      # - workflow: "{suite[-1]}"\n')
@@ -2774,6 +2804,34 @@ def _plant_a_new_check_a_push_starts(tree: Tree) -> Tree:
 
 def _plant_a_new_check_with_an_unquoted_trigger(tree: Tree) -> Tree:
     return _plant_a_new_check(tree, "[push -> main]")
+
+
+def _plant_a_line_leaving_out(tree: Tree, name: str, reason: str) -> Tree:
+    tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(
+        "    full_suite:\n", f'    full_suite:\n      # left out: "{name}": {reason}\n')
+    return tree
+
+
+def _plant_a_new_check_no_push_starts(tree: Tree) -> Tree:
+    return _plant_a_new_check(tree, '["pull_request -> *"]')
+
+
+def _plant_a_check_left_out_with_no_reason(tree: Tree) -> Tree:
+    return _plant_a_line_leaving_out(_plant_a_new_check_no_push_starts(tree), "A planted suite", "")
+
+
+def _plant_a_check_left_out_with_its_reason(tree: Tree) -> Tree:
+    return _plant_a_line_leaving_out(_plant_a_new_check_no_push_starts(tree), "A planted suite",
+                                     "it reads the pull request alone")
+
+
+def _plant_a_pushed_check_left_out(tree: Tree) -> Tree:
+    name = the_release_list(tree.text[OWN_CONFIG]).pushed[0]
+    return _plant_a_line_leaving_out(tree, name, "a planted reason")
+
+
+def _plant_a_check_nothing_states_left_out(tree: Tree) -> Tree:
+    return _plant_a_line_leaving_out(tree, "No such suite", "a planted reason")
 
 
 def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
@@ -2798,6 +2856,14 @@ VIOLATIONS = [
      _plant_a_release_suite_no_push_starts),
     ("the release suite lists every check a push starts", "a list of checks none of them pushed",
      _plant_no_check_a_push_starts),
+    ("the release suite lists every check a push starts", "a new check only a pull request starts",
+     _plant_a_new_check_no_push_starts),
+    ("the release suite lists every check a push starts", "a check left out with no reason",
+     _plant_a_check_left_out_with_no_reason),
+    ("the release suite lists every check a push starts", "a pushed check named as left out",
+     _plant_a_pushed_check_left_out),
+    ("the release suite lists every check a push starts", "a left-out line naming no check",
+     _plant_a_check_nothing_states_left_out),
     ("every document has a role", "a document with no role", _plant_unroled_document),
     ("every document has a role", "a nested document with no role", _plant_unroled_nested_document),
     ("every document has a role", "a glob that matches nothing", _plant_glob_matching_nothing),
@@ -2911,6 +2977,8 @@ VIOLATIONS = [
 # elsewhere in the tree does not read as the exemption failing.
 
 EXEMPTIONS = [
+    ("the release suite lists every check a push starts", "a check left out with its reason",
+     _plant_a_check_left_out_with_its_reason),
     ("no orphan section", "a container cited through its subsection", _plant_uncited_container),
     ("citations between documents resolve", "a citation of the host's repeated-heading suffix",
      _plant_citation_of_a_repeated_heading),

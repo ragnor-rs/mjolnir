@@ -138,6 +138,9 @@ host:
     - workflow: "Local Python"
       mirrors: "python3 tools/local_python.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Affected tests"
+      mirrors: "python3 tools/affected_tests.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules files"
       mirrors: "python3 plugins/mjolnir/scripts/rules_files.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1061,7 +1064,9 @@ test_tiers:
   # ⚠️ The gates are deliberately not rows of `tiers`, by § 31's rule that the list is the suites
   # that need something rather than an inventory. `at_release.full_suite` below is the inventory
   # § 56 asks for: every check a push starts, since each one runs planted cases of its own. The
-  # `Single source of truth` run holds it to `host.checks` in both directions.
+  # `Single source of truth` run holds it to `host.checks` in both directions. A check no push
+  # starts is named in the list as a comment, `left out: "<workflow>": <reason>`, which the same
+  # run reads. None is left out today.
   carrier: list
   tiers:
     - tier: unit
@@ -1080,6 +1085,10 @@ test_tiers:
       # so the criterion is reported **unheld**. The run names an implementation it found with no
       # suite; nothing says an implementation stopped being one.
       workflow: "Adapter suites"
+      # The self-tests a change reaches, this tier's own suite among them: every script here is
+      # held by the self-test beside it, so the quick answer is taken over all of those.
+      affected:
+        command: "python3 tools/affected_tests.py"
   at_release:
     full_suite:
       - workflow: "Adapter suites"
@@ -1101,6 +1110,7 @@ test_tiers:
       - workflow: "Save owed"
       - workflow: "Local checks"
       - workflow: "Local Python"
+      - workflow: "Affected tests"
       - workflow: "Rules files"
       - workflow: "Hand-back carrier"
       - workflow: "Try-it carrier"
