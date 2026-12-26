@@ -3946,9 +3946,11 @@ fail each time. The block's shape is `config.py --self-test`'s. The question is 
 still be shown.
 
 `tools/release_images.py --self-test`, run as the `Release images` workflow, holds what this
-repository announces its own releases with. Each image has to show every word its command printed
-and name no path of the machine that drew it, the version printed has to be the drawn copy's, and
-this repository's configuration has to state the section, the images and the page.
+repository announces its own releases with. Each image has to show an unbroken part of what its
+command printed and mark where it was cut. It may not change with what the machine has installed,
+and nothing is drawn where the output names a path of the machine. The version printed has to be
+the drawn copy's, and this repository's configuration has to state the section, the images and the
+page.
 
 ### What this check deliberately does not hold
 

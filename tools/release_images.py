@@ -2,8 +2,11 @@
 """Draw the images a release of this repository is announced with, from its own commands' output.
 
 It runs the commands of the copy in the working directory over a demo project it makes in a
-temporary directory, and draws what each printed as a still SVG into `MJOLNIR_OUT`. The last line
-it prints is `captured: <version>`, read from that copy's own manifest.
+temporary directory, and draws them as still SVGs into `MJOLNIR_OUT`: the demo project's part of
+the adoption check, and an issue's timeline down to its notes on what is not known. A drawing that
+leaves out some of the output ends on a line holding `[...]`. Nothing is drawn where the output
+names a path of this machine. The last line printed is `captured: <version>`, read from that copy's
+own manifest.
 
 Usage:
     release_images.py              draw the images
@@ -61,6 +64,8 @@ FONT, ADVANCE, LEADING, PAD, BAR = 14, 8.43, 21, 22, 40
 FACE = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace"
 INK, DIM, GOOD, BAD, GROUND, EDGE = "#e6edf3", "#8b949e", "#56d364", "#ff7b72", "#0d1117", "#30363d"
 VERSION = re.compile(r'"version": "([^"]+)"')
+CUT = "[...]"
+PATHS = re.compile(r"(?:^|[\s`'\"(\[=])((?:~|/[^\s/]+)/[^\s/]\S*)")
 WORDS = re.compile(r"\S+(?: \S+)*")
 LABEL = re.compile(r"^( {2}\S.{0,23}?)( {2,})(?=\S)")
 
@@ -73,7 +78,9 @@ def _ran(argv: list[str], home: Path) -> str:
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("CLAUDE", "MJOLNIR"))}
     env.update({"HOME": str(home), "CLAUDE_CONFIG_DIR": str(home / ".claude"),
-                "MJOLNIR_SUITE": "1", "PYTHONPATH": site.getusersitepackages()})
+                "MJOLNIR_SUITE": "1",
+                "PATH": f"{home / 'bin'}{os.pathsep}{os.environ.get('PATH', os.defpath)}",
+                "PYTHONPATH": site.getusersitepackages()})
     done = subprocess.run([sys.executable, *argv], capture_output=True, text=True, env=env,
                           timeout=SECONDS, check=False, cwd=home)
     if done.returncode != 0:
@@ -96,17 +103,30 @@ def _project(copy: Path, home: Path) -> Path:
     _write(home / ".claude" / "settings.json", '{"enabledPlugins": {"' + PLUGIN_ID + '": true}}')
     _write(home / "carriers.yaml", "carriers:\n" + "".join(
         f"  {name}: {{ role: {role} }}\n" for name, role in CARRIERS.items()))
+    _write(home / "bin" / "npm", "#!/bin/sh\nexit 0\n")
+    (home / "bin" / "npm").chmod(0o755)
     subprocess.run(["git", "init", "--quiet", str(project)], check=True)
     return project
 
 
 def adoption(copy: Path, home: Path, project: Path) -> str:
-    said = _ran([str(copy / ADOPTION), str(project), "--carriers", str(home / "carriers.yaml"),
+    return _ran([str(copy / ADOPTION), str(project), "--carriers", str(home / "carriers.yaml"),
                  "--no-host"], home)
+
+
+def _marked(kept: str, said: str) -> str:
+    return kept if kept.split() == said.split() else f"{kept}\n{CUT}"
+
+
+def verdict(said: str) -> str:
     blocks = [block for block in said.split("\n\n") if block.startswith(DEMO + "\n")]
     if len(blocks) != 1:
         raise Failed(f"the adoption check printed {len(blocks)} parts for the demo project")
-    return blocks[0]
+    return _marked(blocks[0], said)
+
+
+def opening(said: str) -> str:
+    return _marked(said.split("\nNot known:")[0].rstrip(), said)
 
 
 def timeline(copy: Path, home: Path, project: Path) -> str:
@@ -121,8 +141,7 @@ def timeline(copy: Path, home: Path, project: Path) -> str:
         lines.append(json.dumps(record))
     _write(kept / f"{SESSION}.jsonl", "\n".join(lines) + "\n")
     _write(kept / f"{SESSION}.counts.json", '{"lines": ' + str(len(lines)) + "}")
-    said = _ran([str(copy / RUN_LOG), "show", "--item", ISSUE, "--root", str(project)], home)
-    return said.split("\nNot known:")[0].rstrip()
+    return _ran([str(copy / RUN_LOG), "show", "--item", ISSUE, "--root", str(project)], home)
 
 
 def rows(text: str) -> list[str]:
@@ -182,13 +201,16 @@ def draw(copy: Path, out: Path) -> str:
     with tempfile.TemporaryDirectory(prefix="mjolnir-demo-") as where:
         home = Path(os.path.realpath(where))
         project = _project(copy, home)
-        images = {"adoption.svg": drawn("Can this project adopt the loop?",
-                                        adoption(copy, home, project))}
+        images = {"adoption.svg": ("Can this project adopt the loop?",
+                                   verdict(adoption(copy, home, project)))}
         if (copy / RUN_LOG).is_file():
-            images["timeline.svg"] = drawn("What a session did for one issue",
-                                           timeline(copy, home, project))
-    for name, text in images.items():
-        (out / name).write_text(text, encoding="utf-8")
+            images["timeline.svg"] = ("What a session did for one issue",
+                                      opening(timeline(copy, home, project)))
+    for name, (_, text) in images.items():
+        if found := PATHS.search(text):
+            raise Failed(f"{name} would show a path of this machine, {str(found[1])!r}")
+    for name, (title, text) in images.items():
+        (out / name).write_text(drawn(title, text), encoding="utf-8")
     return _version(copy)
 
 
@@ -235,9 +257,11 @@ def self_test() -> int:
         out.mkdir()
         env = {**os.environ, OUT: str(out)}
 
-        def run() -> tuple[int, str, str]:
+        def run(**more: str) -> tuple[int, str, str]:
+            for one in out.iterdir():
+                one.unlink()
             done = subprocess.run([sys.executable, str(Path(__file__).resolve())], cwd=copy,
-                                  env=env, capture_output=True, text=True, check=False)
+                                  env={**env, **more}, capture_output=True, text=True, check=False)
             return done.returncode, done.stdout, done.stderr
 
         code, said, wrong = run()
@@ -248,11 +272,13 @@ def self_test() -> int:
         home = where / "again"
         home.mkdir()
         project = _project(copy, home)
-        for name, text in (("adoption.svg", adoption(copy, home, project)),
-                           ("timeline.svg", timeline(copy, home, project))):
-            shown = _shown(out / name)
-            check(f"{name} shows what the command printed, and every line of it",
-                  " ".join(" ".join(shown).split()) == " ".join(text.split()), str(shown))
+        for name, text, last in (
+                ("adoption.svg", adoption(copy, home, project), "VERDICT READY"),
+                ("timeline.svg", timeline(copy, home, project), "land.py")):
+            shown = " ".join(" ".join(_shown(out / name)).split())
+            kept = shown.removesuffix(f" {CUT}")
+            check(f"{name} shows an unbroken part of what the command printed, and marks the cut",
+                  kept != shown and kept in " ".join(text.split()) and last in kept, shown)
             drawing = (out / name).read_text(encoding="utf-8")
             check(f"{name} is still, titled, and names no path of this machine",
                   not re.search(r"<(script|animate|set|foreignObject|image)\b", drawing)
@@ -260,12 +286,25 @@ def self_test() -> int:
                   and not any(one in drawing for one in (scratch, str(where), str(ROOT),
                                                          os.path.expanduser("~"), "/var/", "/tmp/")),
                   drawing[:2000])
-        check("the demo project is one the toolkit can serve",
-              _shown(out / "adoption.svg")[-2:] == ["VERDICT", "READY"],
-              str(_shown(out / "adoption.svg")))
+        check("the whole of an output is drawn without the mark",
+              opening("one\n  two\n") == "one\n  two", opening("one\n  two\n"))
+        first = (out / "adoption.svg").read_text(encoding="utf-8")
+        code, said, wrong = run(PATH="/usr/bin:/bin")
+        check("what is installed on this machine does not change the image",
+              code == 0 and (out / "adoption.svg").read_text(encoding="utf-8") == first, said + wrong)
+        under = where / "under"
+        under.mkdir()
+        (under / "CLAUDE.md").write_text("rules\n", encoding="utf-8")
+        code, said, wrong = run(TMPDIR=str(under))
+        check("an output naming a path of this machine draws nothing and names the path",
+              code == 1 and str(under / "CLAUDE.md") in wrong and not list(out.iterdir()), said + wrong)
+        (copy / RUN_LOG).unlink()
+        (copy / ADOPTION).write_text(f"print('{DEMO}\\n  VERDICT  READY')\n", encoding="utf-8")
+        code, said, wrong = run()
+        check("a version with no timeline command gets the first image alone",
+              code == 0 and [one.name for one in out.iterdir()] == ["adoption.svg"]
+              and said.splitlines()[-1:] == ["captured: 9.8.7"], said + wrong)
         (copy / ADOPTION).write_text("raise SystemExit('a planted failure')\n", encoding="utf-8")
-        for one in out.iterdir():
-            one.unlink()
         code, said, wrong = run()
         check("a command that fails fails the script, which names it and draws nothing",
               code == 1 and "a planted failure" in wrong and "captured:" not in said
