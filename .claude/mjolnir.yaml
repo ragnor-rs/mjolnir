@@ -381,11 +381,11 @@ host:
     - workflow: "Names no other project"
       mirrors: "python3 tools/check_no_project_names.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ Why this entry has no `push -> main` arm is stated with the check, in
+    # ⚠️ What a push runs of this entry and the next is stated with each check, in
     # docs/single-source-of-truth.md.
     - workflow: "No audit trail"
       mirrors: "python3 tools/check_no_audit_trail.py --self-test"
-      triggers: ["pull_request -> *"]
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ The entry the type clause was added to the surface for, and the one place in this file
     # a clause is written at all: an entry carries one exactly where its workflow states a
     # `types:` key, so the clause's absence above is a reading of those files and not an
@@ -396,6 +396,8 @@ host:
       triggers:
         - "pull_request(opened, edited, synchronize, reopened, ready_for_review) -> *"
         - "pull_request_review(submitted, dismissed) -> *"
+        - "push -> main"
+        - "push -> release/*"
       not_locally: "it reads the open pull request's description and review threads on GitHub"
     - workflow: "Port contract"
       mirrors: "python3 plugins/mjolnir/scripts/port.py --self-test"
@@ -403,10 +405,8 @@ host:
     - workflow: "Prose width"
       mirrors: "python3 tools/check_prose_width.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading the three guards above carry: `release` below is `none`, so pointed at
-    # this tree the carrier answers that no file here carries a version and exits without a
-    # subject. What this run holds is the carrier's own suite against planted trees, which is the
-    # only place it can be held — the project the facet was measured on is not this one.
+    # ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
+    # repository's version files, which `release` below states.
     - workflow: "Release carrier"
       mirrors: "python3 plugins/mjolnir/scripts/release.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1050,10 +1050,10 @@ test_tiers:
   # exits zero. Among them: `destinations/_file_suite.py` under uid 0, `claim.py` where `lsof` is
   # absent, and `tools/check_nothing_deferred.py` where git cannot be reached.
   #
-  # ⚠️ The gates are deliberately not rows here, by § 31's rule that the list is the suites that
-  # need something rather than an inventory — a row per workflow would be an inventory of the gate
-  # set. ⛔ Not because such a row could disagree with `host.checks` above: a `workflow` that
-  # resolves to no entry there is refused, which is the whole point of naming one.
+  # ⚠️ The gates are deliberately not rows of `tiers`, by § 31's rule that the list is the suites
+  # that need something rather than an inventory. `at_release.full_suite` below is the inventory
+  # § 56 asks for: every check a push starts, since each one runs planted cases of its own. The
+  # `Single source of truth` run holds it to `host.checks` in both directions.
   carrier: list
   tiers:
     - tier: unit
@@ -1072,6 +1072,103 @@ test_tiers:
       # so the criterion is reported **unheld**. The run names an implementation it found with no
       # suite; nothing says an implementation stopped being one.
       workflow: "Adapter suites"
+  at_release:
+    full_suite:
+      - workflow: "Adapter suites"
+      - workflow: "Adoption check"
+      - workflow: "Attribution rail"
+      - workflow: "Batch carrier"
+      - workflow: "Billing carrier"
+      - workflow: "Body sections"
+      - workflow: "Boundary"
+      - workflow: "Built check carrier"
+      - workflow: "Held criteria carrier"
+      - workflow: "Fit check carrier"
+      - workflow: "Practices carrier"
+      - workflow: "Batch QA carrier"
+      - workflow: "Window reading"
+      - workflow: "Session start"
+      - workflow: "Session figures"
+      - workflow: "Compaction snapshot"
+      - workflow: "Save owed"
+      - workflow: "Local checks"
+      - workflow: "Local Python"
+      - workflow: "Rules files"
+      - workflow: "Hand-back carrier"
+      - workflow: "Try-it carrier"
+      - workflow: "Approach ask carrier"
+      - workflow: "Type check carrier"
+      - workflow: "Inventory carrier"
+      - workflow: "Criteria ledger"
+      - workflow: "Critic carrier"
+      - workflow: "Research carrier"
+      - workflow: "QA carrier"
+      - workflow: "Ties carrier"
+      - workflow: "Release runs carrier"
+      - workflow: "Merge policy"
+      - workflow: "Pipeline carrier"
+      - workflow: "Milestone carrier"
+      - workflow: "Needs carrier"
+      - workflow: "Claim carrier"
+      - workflow: "Close-out carrier"
+      - workflow: "Config reader"
+      - workflow: "Context guard"
+      - workflow: "Day log"
+      - workflow: "Documents"
+      - workflow: "Documents carrier"
+      - workflow: "End-to-end register"
+      - workflow: "Enforcement"
+      - workflow: "Executed count"
+      - workflow: "Figures carrier"
+      - workflow: "Performance carrier"
+      - workflow: "Coverage carrier"
+      - workflow: "Filing window"
+      - workflow: "Host checks consumer"
+      - workflow: "Host checks drift"
+      - workflow: "Hours breakdown carrier"
+      - workflow: "Item sections"
+      - workflow: "Deploy background run"
+      - workflow: "Installer"
+      - workflow: "Landed trees"
+      - workflow: "Live data carrier"
+      - workflow: "Deploy tree carrier"
+      - workflow: "Deploy targets carrier"
+      - workflow: "Live data record"
+      - workflow: "Live guard"
+      - workflow: "Names no other project"
+      - workflow: "No audit trail"
+      - workflow: "Nothing deferred"
+      - workflow: "Port contract"
+      - workflow: "Prose width"
+      - workflow: "Release carrier"
+      - workflow: "Release branch carrier"
+      - workflow: "Announce carrier"
+      - workflow: "Release images"
+      - workflow: "Reply defers nothing"
+      - workflow: "Stop log"
+      - workflow: "Local tests carrier"
+      - workflow: "Scenarios carrier"
+      - workflow: "Artifacts table"
+      - workflow: "Run log"
+      - workflow: "Records review"
+      - workflow: "Rules loaded"
+      - workflow: "Tree entry"
+      - workflow: "Claim holder"
+      - workflow: "Plan first"
+      - workflow: "Yielding label"
+      - workflow: "Named work"
+      - workflow: "Found work"
+      - workflow: "Role levels"
+      - workflow: "Save artifact"
+      - workflow: "Session restore"
+      - workflow: "Setup questions"
+      - workflow: "Single source of truth"
+      - workflow: "Spec corpus"
+      - workflow: "Spend guard"
+      - workflow: "Surface reader"
+      - workflow: "Strict typing"
+      - workflow: "Title form"
+      - workflow: "Verify carrier"
 
 spend_guard:
   # ⛔ Nothing here spends. Every command this repository runs is a gate over its own tree: no
