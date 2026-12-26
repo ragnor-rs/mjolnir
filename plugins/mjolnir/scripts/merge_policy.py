@@ -126,6 +126,9 @@ class ItemState(NamedTuple):
     tied: reader.Block | None = None
     ties_unread: str = ""
     no_ledger: str = ""
+    unproven: tuple[str, ...] = ()
+    items: tuple[str, ...] = ()
+    section: str = ""
 
 
 class Readable(Protocol):
@@ -250,7 +253,7 @@ def read_change(slug: str, number: str, host: HostRun) -> tuple[reader.Block, st
     """The change's state, head, file count, the items it closes and its checks at its head."""
     code, out = host(["pr", "view", number, "--repo", slug, "--json",
                       "state,isDraft,headRefOid,changedFiles,statusCheckRollup,"
-                      "closingIssuesReferences,baseRefName"])
+                      "closingIssuesReferences,baseRefName,body"])
     if code != 0:
         return {}, _unanswered(out, "the host did not answer for the change", "the change")
     try:
@@ -580,6 +583,18 @@ def _tier_of(resolved: Reads, slug: str, number: str, state: reader.Block, host:
     return tier_reading(reader.as_blocks(resolved.get(TIERS_KEY)), files)
 
 
+def _not_shown(held: ItemState, closes: list[str], body: str) -> str:
+    import qa  # noqa: PLC0415
+
+    if held.unproven:
+        return "; ".join(held.unproven)
+    unread = [one for one in closes if held.items and one not in held.items]
+    if unread:
+        return (f"the change closes {', '.join(unread)} too, whose test results were not read: "
+                "name each item it carries with `--item`")
+    return qa.differs(body, held.section) if held.section else ""
+
+
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
            performance_why: Callable[[str], str] | None = None) -> reader.Block:
     """Every reading that applies, each one taken, and whether together they admit the change."""
@@ -607,6 +622,9 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
         else:
             taken["bundle"] = bundle_reading(held.answer, held.bundle, head, held.tree_head,
                                              closed_by(state, slug))
+            apart = _not_shown(held, closed_by(state, slug), reader.as_text(state.get("body")))
+            if apart and taken["bundle"].get("admits") is True:
+                taken["bundle"] = {"admits": False, "why": apart}
             taken["critic"] = critic_reading(held.bundle, held.store, held.repository)
             taken[END_TO_END] = ({"admits": False, "why": held.ties_unread} if held.ties_unread
                                  else end_to_end_reading(held.tied, head))
@@ -848,17 +866,19 @@ def build_parser() -> argparse.ArgumentParser:
     for name in ("decide", "admit"):
         command = sub.add_parser(name)
         command.add_argument("--change", required=True, help="the change, `<owner>/<repo>#<n>`")
-        command.add_argument("--item", required=True)
+        command.add_argument("--item", action="append", required=True,
+                             help="an item the change carries, the one whose ledger is read first")
         command.add_argument("--root", default=".", help="the tree the item's work is in")
     return parser
 
 
-def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
+def _item_state(resolved: reader.Config, root: str, *items: str) -> ItemState:
     """The bundle and its reading, the ties, and where the tree stands and its records are kept."""
     import ledger  # noqa: PLC0415 -- the carriers § 48 reads through
     import qa  # noqa: PLC0415
     import ties  # noqa: PLC0415
 
+    item = items[0]
     try:
         store, repository = ledger.record_store(resolved, root), ledger.repository_key(root)
         tree_head = ledger.head(root)
@@ -872,18 +892,23 @@ def _item_state(resolved: reader.Config, root: str, item: str) -> ItemState:
         item_ledger = ledger.load(ledger_path, item)
         bundle = qa.load(qa.path_for(resolved, root, item), item)
         now = ledger.binding(root, ledger.config_digest(resolved))
-        answer = qa.read(bundle, item_ledger, now)
+        carried, proven = qa.proof_at(resolved, [*items], root, False)
+        answer = qa.reconciled(qa.read(bundle, item_ledger, now), proven)
+        shown = ItemState(answer, bundle, tree_head, store, repository,
+                          unproven=proven.refusals, items=tuple(carried))
     except (ledger.Unreadable, ledger.LedgerError, qa.Unreadable, qa.QAError) as error:
         raise Unreadable(str(error)) from error
     if not has_suite(resolved):
-        return ItemState(answer, bundle, tree_head, store, repository)
+        return shown._replace(section=qa.section(
+            qa.ledgers(resolved, root, carried, proven), proven))
     try:
         tied = ties.current(resolved, root, item)
-    except (ties.Unreadable, ties.TieError, ledger.Unreadable, ledger.LedgerError,
+        section = qa.section(qa.ledgers(resolved, root, carried, proven), proven)
+    except (ties.Unreadable, ties.TieError, ledger.Unreadable, ledger.LedgerError, qa.Unreadable,
             OSError) as error:
-        return ItemState(answer, bundle, tree_head, store, repository,
-                         ties_unread=f"the tests tied to the criteria could not be read: {error}")
-    return ItemState(answer, bundle, tree_head, store, repository, tied=tied)
+        return shown._replace(
+            ties_unread=f"the tests tied to the criteria could not be read: {error}")
+    return shown._replace(tied=tied, section=section)
 
 
 def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -> str:
@@ -935,7 +960,9 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         return 3
     root = os.path.abspath(_arg(args, "root") or ".")
     try:
-        held = _item_state(resolved, root, _arg(args, "item") or "")
+        listed: object = getattr(args, "item", None)
+        named: list[object] = listed if isinstance(listed, list) else []
+        held = _item_state(resolved, root, *[one for one in named if isinstance(one, str)])
         decision = decide(resolved, _arg(args, "change") or "", held, host,
                           functools.partial(_measured, resolved, root,
                                             _arg(args, "skills_root") or "."))
@@ -1084,11 +1111,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     answer: reader.Block | None = None, bundle: reader.Block | None = None,
                     tree_head: str = HEAD, tied: reader.Block | None = None,
                     ties_unread: str = "", no_ledger: str = "",
-                    performance_why: Callable[[str], str] | None = None) -> reader.Block:
+                    performance_why: Callable[[str], str] | None = None,
+                    unproven: tuple[str, ...] = (), items: tuple[str, ...] = (),
+                    section: str = "") -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
-                tied, ties_unread, no_ledger), host or _a_host(), performance_why)
+                tied, ties_unread, no_ledger, unproven, items, section),
+                host or _a_host(), performance_why)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -1207,6 +1237,25 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    "no other", [text.split(":")[0] for text in reader.as_texts(
                        ledgerless.get("fell_back"))] == ["bundle", "critic", END_TO_END],
                    str(ledgerless.get("fell_back")))
+        unproven = decided(unproven=("the unit tests `a-runner`: failing",))
+        check_that("⛔ a test result the change owes that did not pass falls back, naming it",
+                   unproven.get("admits") is False
+                   and "`a-runner`: failing" in why(unproven, "bundle"), str(unproven))
+        rendered = "What the records show."
+        for name, body, admits in (("as rendered", f"# A\n\n## Evidence\n\n{rendered}\n", True),
+                                   ("rendered at an earlier commit",
+                                    "# A\n\n## Evidence\n\nAn earlier one.\n", False),
+                                   ("absent", "# A\n", False)):
+            shown = decided(host=_a_host(state={"body": body}), section=rendered, items=("7",))
+            check_that(f"a body whose section is {name} "
+                       + ("is admitted" if admits else "falls back, naming it"),
+                       shown.get("admits") is admits
+                       and (admits or "`Evidence`" in why(shown, "bundle")), str(shown))
+        two_closed = decided(
+            host=_a_host(state={"closingIssuesReferences": [_a_reference(7), _a_reference(8)]}),
+            items=("7",))
+        check_that("⛔ a second item the change closes, whose results were not read, falls back",
+                   two_closed.get("admits") is False, str(two_closed))
         person = decided(config=_a_config(merge={"mode": AUTO}, done=[
             {"check": GATE_GREEN}, {"check": "human_verification", "answered_by": HUMAN},
             {"check": MERGED}]))

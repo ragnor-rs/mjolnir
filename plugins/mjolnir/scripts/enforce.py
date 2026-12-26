@@ -9177,9 +9177,9 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
     check("and goes ahead once the host's run is green", by_run["green"] == {},
           repr(by_run["green"]))
     scripts = Path(__file__).resolve().parent
-    reads_it = [name for name in ("land.py", "qa.py", "merge_policy.py", "host_checks.py", "port.py")
+    reads_it = [name for name in ("land.py", "merge_policy.py", "host_checks.py", "port.py")
                 if "local_checks" in (scripts / name).read_text(encoding="utf-8")]
-    check("and nothing that decides a merge reads what passed here", not reads_it, repr(reads_it))
+    check("and nothing that admits a merge reads what passed here", not reads_it, repr(reads_it))
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom

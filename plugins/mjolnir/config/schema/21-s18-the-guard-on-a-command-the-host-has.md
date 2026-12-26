@@ -114,8 +114,9 @@ whether the change is conflicted, so a conflicted change a mirroring workflow re
 **Commit, run the checks the push would start on that commit, fix and commit until none fails,
 push, then wait for the host's runs.** A check that fails on the host is one more message to a
 person who could do nothing about it, and most of what fails there would have failed here first.
-The host's runs are still waited for and still decide the merge: nothing on the merge path reads
-what a local pass showed.
+The host's runs are still waited for and still decide the merge: a local pass admits none, and
+[§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s
+reading of it can only withhold the ask or the automatic merge.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_checks.py" run --skills-root <the skills root>
@@ -155,6 +156,11 @@ is answered only by results taken at its own commit with nothing uncommitted.
 | started and not finished, by a stop, a kill or the time bound | holds it: it is not a pass |
 | waiting for a place on [an exclusive resource](13-s10-branch-model.md#exclusive-resources) | holds it, and is not reported as a failure |
 | not run here, with its reason | lets it go |
+
+A passed result keeps the count its output printed in
+[§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran)'s
+form, or that it printed none. A push reads no count. [What a change opens
+on](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened) does, for a unit suite.
 
 **While fixing, the check that failed is run alone**, with `--check <workflow>`, on the edited tree
 if that is quicker, and the exit status is then that check's alone. **The full pass is then taken

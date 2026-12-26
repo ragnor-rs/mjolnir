@@ -5,6 +5,11 @@ What each step does and what refuses it is
 cited and not restated. The branch is composed by the carrier and never here; every command below
 is run from the code root, and each prints its report as it came back for the reply.
 
+⛔ A change that writes a version, and one that brings fixes back, has no item behind it: the
+finishing role is told so. It passes `--no-item` to `open_change.py`, `merge_offer.py compose`,
+`qa.py render` and `qa.py ask`, and runs no scenario, since none is planned, by [§
+7](../../../config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened). It owes the unit tests as any other change does.
+
 ## Branching a version
 
 Run only when the person names a version to branch. The version's open items are read through the

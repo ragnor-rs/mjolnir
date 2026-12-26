@@ -74,6 +74,7 @@ CLOSED, OPEN, PENDING, EMPTY = "closed", "open", "pending", "empty"
 EXITS = {CLOSED: 0, OPEN: 4, EMPTY: 4, PENDING: 5}
 FIELD, RECORD = "\x1f", "\x1e"
 EVIDENCE = "evidence"
+LEDGER_COLUMN = "reading"
 PASSING = "passing"
 PROBE = "987654321"
 
@@ -547,17 +548,18 @@ def evidence(body: str | None) -> reader.Block:
     header: list[str] = []
     for line in lines:
         if not line.lstrip().startswith("|"):
+            header = []
             continue
         cells = _cells(line)
         if not header:
             header = [cell.casefold() for cell in cells]
-        elif not all(set(cell) <= set("-: ") for cell in cells):
+        elif LEDGER_COLUMN in header and not all(set(cell) <= set("-: ") for cell in cells):
             row: reader.Block = {}
             for name, cell in zip(header, cells):
                 row[name] = cell
             rows.append(row)
     if not rows:
-        said = " ".join(line.strip() for line in lines if line.strip())
+        said = next((line.strip() for line in lines if line.strip()), "")
         return {"state": "no_ledger", "rows": [], "why": said or "the section is empty"}
     return {"state": "read", "rows": rows, "why": ""}
 
@@ -1251,6 +1253,22 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         no_ledger = evidence("## Evidence\n\nThe item keeps no ledger.\n")
         check_that("a section with no table says what it says",
                    no_ledger["state"] == "no_ledger" and "no ledger" in str(no_ledger["why"]))
+        several = evidence(
+            "## Evidence\n\nAt `x`, every owed result passed.\n\n"
+            "| Criterion | Reading | Command |\n|---|---|---|\n| c1: a | passing | `p` |\n\n"
+            "The test plan:\n\n| Criterion | Planned | Test | Result |\n|---|---|---|---|\n"
+            "| c1: a | unit test: b | `u` | passing |\n\n"
+            "| Tier | Test | Result |\n|---|---|---|\n| unit | `u` | passing |\n")
+        check_that("of a section holding several tables, the ledger's rows alone are read as such",
+                   several["rows"] == [{"criterion": "c1: a", "reading": "passing",
+                                        "command": "`p`"}], several)
+        bare = evidence(
+            "## Evidence\n\nAt `x`, every owed result passed.\n\nThe test plan:\n\n"
+            "| Criterion | Planned | Test | Result |\n|---|---|---|---|\n"
+            "| c1: a | unit test: b | `u` | passing |\n")
+        check_that("and one with no ledger is read from its first line",
+                   bare["state"] == "no_ledger"
+                   and bare["why"] == "At `x`, every owed result passed.", bare)
         check_that("a body with no section says so",
                    evidence("## Summary\n\nx\n")["state"] == "no_section")
 

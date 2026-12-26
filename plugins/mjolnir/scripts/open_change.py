@@ -9,7 +9,7 @@ call it makes, and refuses the same create typed by hand.
 Usage:
     open_change.py --repo OWNER/REPO --branch BRANCH --title TEXT --body-file FILE \
         --repo-root DIR --source-root DIR [--remote NAME] \
-        [--grouping-value VALUE [--grouping NAME]] [--skills-root DIR] [--item ID]...
+        [--grouping-value VALUE [--grouping NAME]] [--skills-root DIR] [--item ID]... [--no-item]
     open_change.py --self-test
 
 A change carries the base, the head, the title and the body, and nothing else (§ 6 -> The pull
@@ -19,9 +19,8 @@ typed per pass. The title is held to the project's form and the title and body t
 before anything is written; a refusal opens nothing. So are the kept test plan of each item the branch
 carries, or `--item` names, and its written scenarios as the branch has them: a change to either
 that neither the person's recorded go nor a stated repair settles is refused with what changed
-(§ 47). No word sets any other field: a milestone, a
-label, an assignee, a reviewer, a project or a draft state is refused on the command line, since no
-step states when a change carries one.
+(§ 47). No word sets any other field: a milestone, a label, an assignee, a reviewer, a project or a
+draft state is refused on the command line, since no step states when a change carries one.
 
 The change is read back from the host after the create and never from the call's exit status, and
 the create is never retried: a call that died after the host opened the change is read back by its
@@ -98,6 +97,7 @@ class _Arguments(argparse.Namespace):
     grouping: Optional[str] = None
     skills_root: str = "."
     item: list[str] = []
+    no_item: bool = False
 
 
 class Refused(Exception):
@@ -131,6 +131,7 @@ def parser() -> _Parser:
                       help="the root the configuration is resolved relative to")
     made.add_argument("--item", action="append", default=list[str](),
                       help="an item the change carries whose identifier the branch does not name")
+    made.add_argument("--no-item", action="store_true", help="no item is behind the change")
     return made
 
 
@@ -162,6 +163,26 @@ def _published(root: str, remote: str, branch: str) -> str:
             return test_plan._git(root, "rev-parse", "--verify", "--quiet",
                                   f"{ref}^{{commit}}").strip()
     raise test_plan.Unreadable(f"no commit of `{branch}` is here to read")
+
+
+def hold_what_was_shown(args: _Arguments, resolved: config.Config) -> str:
+    import ledger  # noqa: PLC0415
+    import proof  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    root, branch = str(args.repo_root), str(args.branch)
+    try:
+        commit = _published(root, args.remote, branch)
+        tree = proof.tree_of(root, branch)
+        if tree is None:
+            raise Refused(proof.refused(proof.read(resolved, root, branch, commit, [])))
+        answers, proven = qa.proven_at(resolved, args.item, tree, args.no_item, commit)
+    except (qa.QAError, qa.Unreadable, ledger.Unreadable, ledger.LedgerError,
+            test_plan.Unreadable, OSError) as error:
+        raise Refused(f"what the change's tests showed: {error}") from None
+    if proven.refusals:
+        raise Refused(proof.refused(proven))
+    return qa.section(answers, proven)
 
 
 def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
@@ -206,6 +227,28 @@ def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
 def prepared(args: _Arguments,
              tracker: Optional[corrections.Tracker] = None) -> tuple[str, str, list[str]]:
     """`(the base, the body's text, notes)`, or `Refused` before anything is sent to the host."""
+    if not config.configured(args.skills_root):
+        raise Refused(f"`{args.skills_root}` states no configuration, so the title's form and what "
+                      "stands of the item's test plan are unread: name the project with "
+                      "`--skills-root` (§ 2, § 47)")
+    try:
+        loaded = config.load(args.skills_root)
+    except (config.ConfigError, OSError) as error:
+        raise Refused(f"the configuration did not resolve, so the title's form is "
+                      f"unread: {error}") from None
+    verdict, why = title_form.holds(loaded, str(args.title))
+    if verdict is False:
+        raise Refused(f"the title: {why}")
+    shown = hold_what_was_shown(args, loaded)
+    try:
+        body = Path(str(args.body_file)).read_text(encoding="utf-8")
+    except OSError as error:
+        raise Refused(f"the body file could not be read: {error}") from None
+    import qa  # noqa: PLC0415
+
+    apart = qa.differs(body, shown)
+    if apart:
+        raise Refused(apart)
     try:
         base, note = claim.change_base(
             str(args.repo_root), args.remote, branch=args.branch,
@@ -214,26 +257,8 @@ def prepared(args: _Arguments,
         )
     except claim.ClaimError as error:
         raise Refused(f"the base: {error}") from None
-    notes = [note] if note else []
-    if config.configured(args.skills_root):
-        try:
-            loaded = config.load(args.skills_root)
-        except (config.ConfigError, OSError) as error:
-            raise Refused(f"the configuration did not resolve, so the title's form is "
-                          f"unread: {error}") from None
-        verdict, why = title_form.holds(loaded, str(args.title))
-        if verdict is False:
-            raise Refused(f"the title: {why}")
-        notes.append(f"the title: {why}")
-        notes.extend(hold_what_stands(args, loaded, base, tracker))
-    else:
-        raise Refused(f"`{args.skills_root}` states no configuration, so the title's form and what "
-                      "stands of the item's test plan are unread: name the project with "
-                      "`--skills-root` (§ 2, § 47)")
-    try:
-        body = Path(str(args.body_file)).read_text(encoding="utf-8")
-    except OSError as error:
-        raise Refused(f"the body file could not be read: {error}") from None
+    notes = [*([note] if note else []), f"the title: {why}",
+             *hold_what_stands(args, loaded, base, tracker)]
     said, code = boundary.write_report(f"{args.title}\n\n{body}", SURFACE,
                                        args.skills_root, args.source_root)
     if code != 0:
@@ -404,9 +429,154 @@ def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
     return one, stack
 
 
+def _write_section(args: _Arguments, resolved: config.Config) -> None:
+    import qa  # noqa: PLC0415
+
+    body = Path(str(args.body_file))
+    body.write_text(qa.into(body.read_text(), qa.section(*qa.proven_at(
+        resolved, args.item, str(args.repo_root), args.no_item))))
+
+
+def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
+    import _proof_suite as planted  # noqa: PLC0415
+    import corrections  # noqa: PLC0415
+    import qa  # noqa: PLC0415
+
+    print("\nA change opens only once every test result it owes has passed at its commit:")
+
+    class Unasked:
+        def invoke(self, operation: str, *_args: object) -> corrections.Answered:
+            raise AssertionError(f"the tracker was asked for {operation}")
+
+    with tempfile.TemporaryDirectory() as made:
+        where = Path(made).resolve()
+        flow: config.Block = {"does": "signs in", "expects": "is in", "path": planted.FLOW}
+
+        def a_change(name: str, *tiers: config.Block) -> planted.Change:
+            return planted.Change(str(where / name), *tiers)
+
+        def attempt(one: planted.Change, *more: str, body: Optional[str] = None,
+                    tracker: Optional[corrections.Tracker] = None) -> tuple[int, str, int]:
+            file = where / "body.md"
+            branch = claim.git(one.root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+            claim.git(one.root, "push", "--quiet", "origin", branch)
+            if body is None:
+                body = qa.into("A summary.\n", one.section(no_item="--no-item" in more))
+            file.write_text(body)
+            calls: list[Sequence[str]] = []
+
+            def host(argv: Sequence[str], _timeout: int) -> tuple[int, str]:
+                calls.append(argv)
+                return ((0, "https://example.test/o/r/pull/7") if argv[2] == "create"
+                        else (0, _view(baseRefName="main", headRefName=branch)))
+
+            said = io.StringIO()
+            with (unittest.mock.patch.object(sys.modules[__name__], "_run", host),
+                  contextlib.redirect_stdout(said), contextlib.redirect_stderr(said)):
+                code = main(["--repo", "an-owner/a-repo", "--branch", branch, "--title", "T",
+                             "--body-file", str(file), "--repo-root", one.root,
+                             "--source-root", one.root, "--skills-root", one.root, *more], tracker)
+            return code, said.getvalue(), len(calls)
+
+        one = a_change("one", planted.AFFECTED, planted.END_TO_END)
+        one.plan(planted.a_line(scenarios=[flow]))
+        code, said, asked = attempt(one, tracker=Unasked())
+        check("⛔ two owed results nobody took: one refusal names both and what takes each, with "
+              "neither the host nor the tracker asked",
+              code == REFUSED and asked == 0 and planted.UNIT in said and planted.FLOW in said
+              and "local_tests.py run" in said and "scenarios.py run" in said, said)
+        git = claim.git
+        seen: list[str] = []
+
+        def noting(root: str | Path, *args: str, check: bool = True,
+                   timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+            seen.append(args[0])
+            return git(root, *args, check=check, timeout=timeout)
+
+        with unittest.mock.patch.object(claim, "git", noting):
+            code, said, asked = attempt(one, "--grouping-value", "x", tracker=Unasked())
+        check("⛔ and with a grouping value the remote is not asked for the base first",
+              code == REFUSED and asked == 0 and planted.UNIT in said
+              and not {"fetch", "ls-remote"} & {*seen}, repr(seen))
+        for label, script, status, count, fragment in (
+                ("a failed unit run", "exit 1\n", 0, 5, "failing"),
+                ("a unit run that executed nothing", "echo executed 0\n", 0, 5,
+                 "executed nothing"),
+                ("a failed scenario", "echo executed 3\n", 1, 5, "failed at"),
+                ("a scenario that executed nothing", "echo executed 3\n", 0, 0,
+                 "executed nothing")):
+            one.write("affected.sh", script)
+            one.commit()
+            one.tests()
+            one.flows(status, count)
+            code, said, asked = attempt(one, tracker=Unasked())
+            check(f"⛔ {label} is refused, nothing asked",
+                  code == REFUSED and asked == 0 and fragment in said, said)
+        one.flows()
+        one.write("later.txt", "x\n")
+        one.commit()
+        code, said, asked = attempt(one, tracker=Unasked())
+        check("⛔ results taken at another commit are refused, nothing asked",
+              code == REFUSED and asked == 0 and said.count("taken at another commit") == 2, said)
+        one.tests()
+        one.flows()
+        fake = corrections.FakeTracker("the item")
+        code, said, asked = attempt(one, tracker=fake)
+        check("with each passed at the published commit, it opens",
+              code == OPENED and asked == 2, said)
+        by_hand = qa.into("A summary.\n", one.section()).replace("| 5 |", "| 50 |", 1)
+        code, said, asked = attempt(one, body=by_hand, tracker=fake)
+        check("⛔ a figure of the section changed by hand is refused",
+              code == REFUSED and asked == 0 and "written by hand" in said, said)
+        code, said, asked = attempt(one, body="A summary.\n", tracker=fake)
+        check("⛔ and so is a body with no section",
+              code == REFUSED and asked == 0 and "carries no `Evidence`" in said, said)
+        code, said, _asked = attempt(one, "--no-item", body="A summary.\n", tracker=fake)
+        check("⛔ stated to have no issue, on the branch of one that keeps a plan, is refused",
+              code == REFUSED and "issue 1's" in said, said)
+
+        two = a_change("two", planted.AFFECTED)
+        two.plan(planted.a_line(readings=[{"who": "the designer", "at": "the spacing"}]),
+                 {**planted.a_line(reason="nothing can show it"), "id": "c2"})
+        two.tests()
+        code, said, _asked = attempt(two, tracker=fake)
+        check("a criterion left to a person and one with a reason hold nothing back",
+              code == OPENED, said)
+        three = a_change("three", planted.AFFECTED)
+        code, said, asked = attempt(three, tracker=fake)
+        check("⛔ an issue with no kept plan owes its unit tests all the same",
+              code == REFUSED and asked == 0 and planted.UNIT in said, said)
+        three.tests()
+        check("and opens once they passed", attempt(three, tracker=fake)[0] == OPENED, "")
+        claim.git(three.root, "checkout", "--quiet", "--no-track", "-b", "version-notes")
+        code, said, _asked = attempt(three, "--no-item", tracker=fake)
+        check("⛔ a change with no issue behind it is refused without them",
+              code == REFUSED and planted.UNIT in said, said)
+        three.tests()
+        code, said, _asked = attempt(three, "--no-item", tracker=fake)
+        check("and opens with them", code == OPENED, said)
+        code, said, _asked = attempt(three, body="A summary.\n", tracker=fake)
+        check("⛔ a branch naming no issue is refused where nothing says whether one is behind it",
+              code == REFUSED and "--no-item" in said, said)
+
+        def lets_through(_args: _Arguments, _resolved: config.Config) -> str:
+            return one.section()
+
+        one.write("affected.sh", "exit 1\n")
+        one.commit()
+        one.tests()
+        one.flows()
+        caught = attempt(one, tracker=fake)[0] == REFUSED
+        with unittest.mock.patch.object(sys.modules[__name__], "hold_what_was_shown",
+                                        lets_through):
+            check("⛔ planted: with the refusal left out, that change would have opened",
+                  caught and attempt(one, tracker=fake)[0] == OPENED, "")
+
+
 def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
     import corrections  # noqa: PLC0415
     import ledger  # noqa: PLC0415
+    import qa  # noqa: PLC0415
     import ties  # noqa: PLC0415
 
     print("\nA test plan or a scenario changed with no go is refused before the host is called:")
@@ -511,8 +681,11 @@ def _hold_the_test_plan(check: Callable[[str, bool, str], None]) -> None:
 
         def made(skills_root: str) -> tuple[bool, str]:
             args.skills_root = skills_root
+            body.write_text(qa.into("A summary.\n", "what the tests showed"))
             try:
-                return True, "\n".join(prepared(args, tracker)[2])
+                with unittest.mock.patch.object(sys.modules[__name__], "hold_what_was_shown",
+                                                return_value="what the tests showed"):
+                    return True, "\n".join(prepared(args, tracker)[2])
             except Refused as error:
                 return False, str(error)
 
@@ -595,6 +768,7 @@ def self_test() -> int:
         args = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
                      "--body-file", str(body), "--repo-root", one, "--source-root", one,
                      "--grouping-value", "x", "--skills-root", one])
+        _write_section(args, config.load(one))
         try:
             base, _body, _notes = prepared(args)
         except Refused as error:
@@ -643,6 +817,7 @@ def self_test() -> int:
         leaking = read(["--repo", "an-owner/a-repo", "--branch", "feature/7-x", "--title", "T",
                         "--body-file", str(secret), "--repo-root", one, "--source-root", one,
                         "--grouping-value", "x", "--skills-root", one])
+        _write_section(leaking, config.load(one))
         try:
             prepared(leaking)
             check("a body carrying a credential is refused before any host call", False,
@@ -652,6 +827,7 @@ def self_test() -> int:
                   "outward check" in str(error), str(error))
 
     _hold_the_test_plan(check)
+    _hold_what_was_shown(check)
 
     print("\nThe change is read back from the host, never from the call's exit status:")
     with tempfile.TemporaryDirectory() as tmp:
@@ -701,7 +877,7 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str], tracker: Optional[corrections.Tracker] = None) -> int:
     try:
         args = read(argv)
     except Refused as error:
@@ -712,7 +888,7 @@ def main(argv: list[str]) -> int:
         with contextlib.redirect_stderr(io.StringIO()):
             return self_test()
     try:
-        base, _body, notes = prepared(args)
+        base, _body, notes = prepared(args, tracker)
     except Refused as error:
         print(f"refused: {error} ({CITATION})", file=sys.stderr)
         return REFUSED

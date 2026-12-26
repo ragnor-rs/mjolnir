@@ -2812,8 +2812,9 @@ written whole and then replaced, under a lock, and says *started* before a comma
 a killed pass is read as unfinished and never as passed.
 
 **One reader, two callers, asserted.** The push guard in `enforce.py` asks this module what the
-record says and derives nothing itself, and the suite of that guard asserts that nothing on the
-merge path names the module: a green pass here is no part of what admits a merge.
+record says and derives nothing itself, and the suite of that guard asserts that nothing
+admitting a merge on the host's answer names the module. `proof.py` reads the record for the opening,
+the merge ask and the merge policy, and only to withhold them: a green pass here admits nothing.
 
 The suite's cases are real repositories with a bare remote on disk. A check is shown to be not
 started by a marker file it would have written, and checks sharing one place to be apart by the
@@ -3249,8 +3250,9 @@ guard refuses. How a command is launched, and what it is not told of the session
   own; what is held is what it is told and what it reported.
 - **Whether a command root reached through a form passes the variables on.** The carrier runs no
   such root and reports it as not established.
-- **That a role ran it.** The record says what was run at a commit, and nothing refuses a change
-  opened without one.
+- **That a role ran it.** The record says what was run at a commit. What refuses a change opened
+  without one is `proof.py`, by
+  [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 
 ## The end-to-end scenarios a change runs before it is opened, and the readers of their record
 
@@ -3265,10 +3267,29 @@ resources a run claims are `enforce.py`'s.
 ### What this check deliberately does not hold
 
 - **That a role ran it before opening the change.** The exits are the opening role's to follow, and
-  nothing refuses a change opened without a run.
+  what refuses a change opened without a run is the reading below.
 - **That a suite stating `starts_copy` starts its copy from the tree.** The command is run in the
   tree; what it starts is its own.
 - **That a live host behaves as the planted one does.** Its answers have the runs port's form.
+
+## What a change's tests showed, and the four readers of one answer
+
+`plugins/mjolnir/scripts/proof.py` holds [schema § 7](../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s rule, and its cases are in
+`_proof_suite.py`, which `qa.py --self-test` runs. The opening command, the change's `Evidence`
+section, the merge ask and the merge policy each take this one reading. The records it reads are
+`local_tests.py`'s, `local_checks.py`'s and `scenarios.py`'s, and the plan is `test_plan.py`'s.
+That the opening is refused before any host or tracker call is held by `open_change.py
+--self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
+where the refusal is taken out, or where a shown result no longer comes from its record.
+
+### What this check deliberately does not hold
+
+- **That a record is true.** The records are files on this machine, and one edited by hand is read
+  as it stands.
+- **That a unit suite tests what a planned line says.** The line shows the runs of the suites that
+  cover it.
+- **A change opened outside the session.** The command is what refuses, and a person's own create
+  passes through none.
 
 ## The context half: a call bounded where it is made, and what comes back
 
