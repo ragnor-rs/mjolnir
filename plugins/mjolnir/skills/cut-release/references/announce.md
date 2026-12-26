@@ -70,8 +70,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills ro
   held --version <the version> --commit <the whole commit>
 ```
 
-The change then lands through the finishing role, with its own merge approval. ⛔ A text or an image
-that has to change on the way goes back to step 2 and is asked about again.
+The change then lands through the finishing role, with its own merge approval. It has no item behind
+it, so that role is told so, and passes `--no-item` wherever
+[`release-branch.md`](release-branch.md) says a change that writes a version does. ⛔ A text or an
+image that has to change on the way goes back to step 2 and is asked about again.
 
 ## 5. Publish the page
 
