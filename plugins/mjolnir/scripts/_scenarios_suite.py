@@ -342,6 +342,21 @@ def self_test() -> int:  # noqa: PLR0915
               scenarios.read(one.passing(resolved, _no_host))["exit"] == 1)
         ran(one, resolved)
         check("and the scenarios are started again", len(one.started()) == 2, one.started())
+        at_the_commit = one.passing(resolved, _no_host).now()
+
+        def bound() -> reader.Value:
+            this = one.passing(resolved, _no_host)
+            this.bound = {**at_the_commit, "head": one.head()}
+            return scenarios.read(this)["exit"]
+
+        one.write("app/core.py", "VALUE = 5\n")
+        check("read at the commit, a tree edited beside it still shows what passed there",
+              scenarios.read(one.passing(resolved, _no_host))["exit"] == 1 and bound() == 0)
+        one.git("checkout", "-q", "--", "app/core.py")
+        moved_from = one.head()
+        one.commit("another fix")
+        check("⛔ and at a commit that moved it is out of date", bound() == 1)
+        one.git("reset", "-q", "--hard", moved_from)
         path = one.passing(resolved, _no_host).path()
         for name, tree, commit in (("another tree", scratch, one.head()),
                                    ("another commit", one.root, "0" * 40)):
@@ -367,6 +382,19 @@ def self_test() -> int:  # noqa: PLR0915
             answer = ran(one, one.resolved())
             check(f"⛔ a tree on {name} is refused before anything starts",
                   answer["exit"] == 6 and said in why(answer) and not one.started(), answer)
+
+        one = planted()
+        one.git("checkout", "-q", "-b", "feature/8-b")
+        answer = ran(one, one.resolved(), asked=scenarios.Asked(carried_by="8"))
+        check("an item another item's branch carries too runs there, named as carried",
+              answer["exit"] == 0 and one.started() == [FLOW], answer)
+        answer = ran(one, one.resolved(), asked=scenarios.Asked(carried_by="9"))
+        check("⛔ and not where the branch is a third item's",
+              answer["exit"] == 6 and "item 9's branch" in why(answer), answer)
+        one = planted()
+        one.git("checkout", "-q", "-b", "no-number")
+        answer = ran(one, one.resolved())
+        check("a branch naming no item runs the item it is asked for", answer["exit"] == 0, answer)
 
         one = planted()
         answer = ran(one, one.resolved(one.suite(starts_copy=None)))

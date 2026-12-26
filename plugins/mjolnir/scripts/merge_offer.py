@@ -2,7 +2,8 @@
 """Compose the one offer to merge that also carries the check a person makes, and record its answer.
 
 Usage:
-    merge_offer.py compose --change O/R#N --head SHA --item I --body F --facts F --root T [--run F]
+    merge_offer.py compose --change O/R#N --head SHA [--item I... | --no-item] --body F --facts F --root T
+                           [--run F]
                                       print the question tool's whole input under `question`, and under
                                       `before` the message owed first where the run was cut. `--body`
                                       is the change's body as the host holds it, `--facts` the grouped
@@ -20,7 +21,9 @@ offer is put again.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -128,16 +131,16 @@ def read_offer(tool_input: Mapping[str, object]) -> Offer | None:
     return Offer(_text(found["change"]).lower(), found["head"], found["digest"])
 
 
-def compose(resolved: reader.Config, change: str, head: str, item: str, root: str, body: str,
+def compose(resolved: reader.Config, change: str, head: str, items: list[str], root: str, body: str,
             facts: str, run: object = None, *,
-            host: HostRun | None = None) -> tuple[dict[str, object], str]:
+            host: HostRun | None = None, no_item: bool = False) -> tuple[dict[str, object], str]:
     import config as reader  # noqa: PLC0415
     import load  # noqa: PLC0415
     import named_work  # noqa: PLC0415
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
-    verdict = qa.asked(resolved, item, root, body, change, head, host)
+    verdict = qa.asked(resolved, items, root, body, change, head, host, no_item)
     if not verdict["put"]:
         raise OfferError("the merge ask is withdrawn, so no offer is composed: "
                          + "; ".join(reader.as_texts(verdict["withdrawn"])))
@@ -340,7 +343,8 @@ class _Arguments(argparse.Namespace):
     skills_root: str = "."
     change: str = ""
     head: str = ""
-    item: str = ""
+    item: list[str] | None = None
+    no_item: bool = False
     root: str = "."
     body: str = ""
     facts: str = ""
@@ -369,8 +373,9 @@ def _composed(args: _Arguments) -> tuple[dict[str, object], str]:
     except ValueError as error:
         raise Unreadable(f"{args.run} is not JSON: {error}") from error
     try:
-        return compose(reader.load(args.skills_root), args.change, args.head, args.item,
-                       os.path.abspath(args.root), _file(args.body), _file(args.facts), run)
+        return compose(reader.load(args.skills_root), args.change, args.head, args.item or [],
+                       os.path.abspath(args.root), _file(args.body), _file(args.facts), run,
+                       no_item=args.no_item)
     except (qa.Unreadable, ledger.Unreadable, critic.Unreadable, reader.ConfigError) as error:
         raise Unreadable(str(error)) from error
     except (qa.QAError, ledger.LedgerError, critic.CriticError, try_it.TryItError) as error:
@@ -390,7 +395,9 @@ def main(argv: list[str]) -> int:
         if name == "record":
             command.add_argument("--by", required=True, help="the person who answered")
             continue
-        command.add_argument("--item", required=True)
+        command.add_argument("--item", action="append", default=None,
+                             help="an item the change carries, where the branch names none")
+        command.add_argument("--no-item", action="store_true", help="no item is behind the change")
         command.add_argument("--root", default=".", help="the tree the item's work is in")
         command.add_argument("--body", required=True, help="the change's body, as the host holds it")
         command.add_argument("--facts", required=True, help="the grouped facts the ask carries")
@@ -627,14 +634,15 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             return reader.load(project)
 
         head = ledger.head(repo)
-        body = qa.into("# A change\n", qa.section(None))
+        section = qa.section(*qa.proven_at(reader.load(project), ["7"], repo, False))
+        body = qa.into("# A change\n", section)
 
         def composed(resolved: reader.Config, facts: str = _FACTS, at: str = head,
                      comments: list[str] | None = None, on_host: str = head,
                      code: int = 0, run: object = None) -> tuple[dict[str, object] | None, str]:
             host = enforce._a_host(comments=comments, head=on_host, code=code)  # noqa: SLF001
             try:
-                return compose(resolved, _CHANGE, at, "7", repo, body, facts, run, host=host)
+                return compose(resolved, _CHANGE, at, ["7"], repo, body, facts, run, host=host)
             except (OfferError, qa.Unreadable) as error:
                 return None, f"{type(error).__name__}: {error}"
 
@@ -642,7 +650,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         put, why = composed(resolved)
         said = _text(_block(_items((put or {}).get("questions"))[0]).get("question")) if put else ""
         check("the offer carries the change's address, the evidence summary, what runs and the ask",
-              _ADDRESS in said and qa.section(None).splitlines()[0] in said
+              _ADDRESS in said and section.splitlines()[0] in said
               and "No target is configured" in said and said.endswith(THE_ASK), why or said)
         check("and what it prints is what the hook and the recorder recognise",
               put is not None and read_offer(put) == Offer(_CHANGE, head, _digest(
@@ -672,6 +680,31 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
         ):
             check(f"{label}: no offer is composed, saying why",
                   attempt[0] is None and fragment in attempt[1], f"{attempt}")
+
+        none_behind = qa.into("# A change\n", qa.section(
+            *qa.proven_at(reader.load(project), [], repo, True)))
+        put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind, _FACTS,
+                               host=enforce._a_host(head=head), no_item=True)  # noqa: SLF001
+        check("a change with no item behind it is offered over the section that says so",
+              read_offer(put) is not None, str(put))
+        body_file, facts_file = Path(where) / "body.md", Path(where) / "facts.md"
+        body_file.write_text(none_behind, encoding="utf-8")
+        facts_file.write_text(_FACTS, encoding="utf-8")
+        handed: list[tuple[list[str], bool]] = []
+
+        def noting(_resolved: reader.Config, _change: str, _head: str, items: list[str], _root: str,
+                   _body: str, _facts: str, _run: object = None, *,
+                   no_item: bool = False) -> tuple[dict[str, object], str]:
+            handed.append((items, no_item))
+            return {}, ""
+
+        with (mock.patch.object(sys.modules[__name__], "compose", noting),
+              contextlib.redirect_stdout(io.StringIO())):
+            main(["--skills-root", project, "compose", "--change", _CHANGE, "--head", head,
+                  "--no-item", "--root", repo, "--body", str(body_file), "--facts",
+                  str(facts_file)])
+        check("and `compose --no-item` hands that over, with no item named",
+              handed == [([], True)], str(handed))
 
         ran: dict[str, object] = {"head": head}
         named: dict[str, object] = {"configured": True}

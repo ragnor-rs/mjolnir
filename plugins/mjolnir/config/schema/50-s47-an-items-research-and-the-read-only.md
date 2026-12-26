@@ -275,7 +275,7 @@ subsection](#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-
 An item designed before it had a test plan keeps its documents: `read` names what is missing, the
 session keeps the condition, and a planner writes the test plan alone. An item [routed to the
 person](10-s7-carrier.md#an-item-routed-to-the-person) goes through no design stage, so no test plan
-is owed for it, none is kept, and the reply says so.
+is owed for it, none is kept, and the reply and the change's `Evidence` section say so.
 
 ### A kept test plan and a written scenario change only on the person's go
 

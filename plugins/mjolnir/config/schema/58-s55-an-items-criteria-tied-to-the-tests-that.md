@@ -109,7 +109,8 @@ renders the section exactly as before.
 
 ⛔ **The merge ask is withdrawn while a tie does not hold, or while a test's latest run is stale**,
 for § 48's reason that the evidence then predates the change's head. A test not run, or failing,
-withdraws nothing: it is shown in the section, and the person reads it there.
+withdraws nothing by this section: it is shown there, and the person reads it. One the change owes
+withdraws by [§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened).
 
 ### The record, and what the ties carrier holds
 

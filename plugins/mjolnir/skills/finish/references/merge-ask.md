@@ -19,9 +19,11 @@
 
   ```bash
   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_offer.py" compose --change <owner>/<repo>#<number> \
-    --head <the change's head commit> --item <the item> --body <the body file> \
+    --head <the change's head commit> --item <each item the change carries> --body <the body file> \
     --facts <the facts file> --root <work-root> [--run <the run record step 7 checked>]
   ```
+
+  `--item` repeats, and `--no-item` stands in its place for a change with no item behind it.
 
   - **Exit 0** ⇒ hand `question` to the question tool exactly as printed, alone in its call. A
     reworded offer is refused by the question hook. ⛔ Where it printed `before`, the run was too
@@ -62,8 +64,9 @@
   [`§ The loop → The ask names the change by its address on the host`](../../../config/schema/03-the-loop.md#the-ask-names-the-change-by-its-address-on-the-host),
   which states where the address is read from and what an unread one does.
 - **The ask points at the change's `Evidence` section**, by its link on the change, and quotes the
-  `summary` line precondition 6 printed: the head it was read at, whether the QA pass is confirmed,
-  and whether the bundle holds. Every criterion that is not passing is named in the ask with its
+  `summary` line precondition 6 printed: the commit, whether every test result the change
+  owes passed there, and, where a ledger is kept, whether the QA pass is confirmed and the bundle
+  holds. Every criterion that is not passing is named in the ask with its
   reading. The proof is the section, so the ask does not restate its rows. It does name each line
   `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than refused on.
 - **The ask names every criterion held on the item**, by
