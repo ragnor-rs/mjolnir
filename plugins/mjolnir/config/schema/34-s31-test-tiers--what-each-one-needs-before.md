@@ -25,8 +25,10 @@ test_tiers:
       starts_copy: true     # optional, end_to_end only; its own command starts the running system
   full_suite_locally: false # default; true runs a covered suite whole on the session's machine
   remote_end_to_end: false  # default; true lets a change's end-to-end scenarios run remotely
-  at_release:               # optional; absent, a release runs nothing at its head (§ 56)
-    smoke: "<the tier a release runs whole>"
+  at_release:               # § 56's; a project that cuts releases states one of the first two
+    full_suite: [{tier: "<a tier>"}, {workflow: "<a workflow>"}, {command: "<a command>"}]
+    no_tests: "<why there are none>"
+    smoke: "<the tier a release runs first>"
     item_tests: false
   absent_reason: "…"        # required where the carrier is none
   revisit_when: "…"         # where a trigger for the absence exists
@@ -242,7 +244,7 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
 
 | need | what establishes it |
 |---|---|
-| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the head read. An older commit is reported naming both commits. An `end_to_end` suite of a change is held more tightly, [below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened) |
+| `deploy` | the name of a § 33 target. The commit that target serves is read through [§ 41](44-s41-what-a-deployed-item-is-judged-against.md#identity-and-the-two-readings-of-a-deployed-commit-that-are-wrong)'s `identity`, and the need is established only where that commit **contains** the head read. An older commit is reported naming both commits. An `end_to_end` suite of a change is held more tightly, [below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened), and so is every suite of a release, by § 56 |
 | every other need | a preflight command. Exit 0 establishes the need; any other exit reports it unestablished with the tail of what the command printed |
 
 - **One definition of *the target serves this commit*.** The `deploy` row reuses § 41's `identity`
@@ -250,7 +252,8 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   entry at load, and a project judging nothing on a target (`verify.carrier: none`) has no way to
   establish `deploy`. *Contains* rather than *equals*, because a target serving a commit past the
   head is serving what is released. A change's end-to-end scenarios are read at *equals*, since a
-  later commit can hold another change's repair of what this one broke.
+  later commit can hold another change's repair of what this one broke, and a release's are read the
+  same way.
 - **A preflight decides nothing but its own need.** It runs in the code root, with the environment
   the role already holds. A credential reaches it that way and never as an argument, by
   [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#14-what-a-role-holds-and-what-may-cross-the-boundary). One command named for several
@@ -269,9 +272,10 @@ outside the loop. `establish` is the way, stated per need, and keyed on the entr
   the person is asked about a run that would measure something, and nothing paid starts on a
   preflight that failed.
 - **A need with no entry is unestablished**, exactly as it is with no `establish` at all. The key
-  is optional, and its absence is the configuration this subsection replaced. One exception, `money`
-  for a change's scenarios, is [the subsection
-  below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s.
+  is optional, and its absence is the configuration this subsection replaced. One exception, `money`,
+  is [the subsection below](#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)'s for a
+  change's scenarios and [§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#the-runs-and-the-launch-they-go-through)'s
+  for a release's suites.
 
 ⛔ Refused at load: an empty mapping; a key naming a need the entry does not state; a value written
 blank; a `deploy` naming a target nothing deploys to, a target `verify.identity` states no command
@@ -493,7 +497,7 @@ as unanswered would be wrong.
 
 **`carrier: none` is the stated absence, and it is what a project writes when no suite of its own
 can fail to run** — because every tier needs only what the build already starts, or because there is
-no tier at all. No suite is named, nothing is asked about what a tier lacked, and the behaviour is
-unchanged. ⛔ A `tiers` list
+no tier at all. No suite is named, nothing is asked about what a tier lacked, and a release still
+owes the full suite or the reason there is none ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)). ⛔ A `tiers` list
 written beside it is refused with the key named. A reader reports it as unavailable, so a role that
 would have asked which tiers could not run says what the project decided instead.

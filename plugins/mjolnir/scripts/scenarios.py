@@ -345,7 +345,7 @@ def _hold_the_target(this: Pass, suite: reader.Block, target: str) -> None:
                    "(`refused_on`), so nothing was started against it")
     if needs.live_target(this.resolved, target):
         raise Halt(STOP, f"the target `{target}` is not stated `not_live: true`, so it is live and "
-                   "no scenario is run against it")
+                   "nothing is run against it")
 
 
 def _hold_the_needs(this: Pass, suite: reader.Block) -> None:
@@ -502,7 +502,7 @@ def _from_here(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
 def _serves(this: Pass, target: str, head: str) -> None:
     answer = needs.establish_deploy(this.resolved, target, head, exact=True)
     if not answer["established"]:
-        raise Halt(STOP, f"no scenario result counts: {answer['reading']}")
+        raise Halt(STOP, f"no result counts: {answer['reading']}")
 
 
 def _pushed(this: Pass, branch: str, head: str) -> bool:
@@ -511,12 +511,19 @@ def _pushed(this: Pass, branch: str, head: str) -> bool:
 
 
 def _started_by(this: Pass, workflow: str, branch: str) -> tuple[str, str]:
-    import check_host_checks  # noqa: PLC0415
-
-    records = [one for one in this.resolved.mirrors() if one.get("workflow") == workflow]
     _name, _base, paths, unread = claim.change_in(this.root, REMOTE)
     if unread is not None:
         raise Unread(f"what a push of this change starts could not be read: {unread}")
+    return how_started(this, workflow, branch, paths)
+
+
+def how_started(this: Pass, workflow: str, branch: str, paths: list[str]) -> tuple[str, str]:
+    import check_host_checks  # noqa: PLC0415
+
+    records = [one for one in this.resolved.mirrors() if one.get("workflow") == workflow] or [
+        {**one, "mirrored_by": f"the workflow {workflow!r}",
+         "paths": {"workflow": one.get("paths"), "job": None}}
+        for one in this.resolved.defined_runs() if one.get("workflow") == workflow]
     answers = [host_checks.reaches(one, host_checks.PUSH_EVENT, branch, (None,), paths)
                for one in records]
     if any(one["answer"] == host_checks.REACHED for one in answers):
@@ -621,9 +628,17 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     _concluded(this, suite, scenarios, before, newest)
 
 
-def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,
-               listed: reader.Block) -> None:
-    workflow, head = reader.as_text(suite.get("workflow")), reader.as_text(before.get("head"))
+@dataclass
+class Ended:
+    run: str
+    event: reader.Value
+    green: bool
+    counted: tuple[int | None, list[reader.Value]]
+    uncounted: str
+    counts: list[int]
+
+
+def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> Ended:
     run = reader.as_text(listed.get("run"))
     named = f"run {run} of `{workflow}`"
     ended = _host(this, "conclusion", run, "yes")
@@ -635,28 +650,41 @@ def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: re
         raise Unread(f"{named} has not concluded: {ended.get('unanswered')}")
     if reading not in (host_checks.GREEN, host_checks.FAILED):
         raise Unread(f"{named} has no result: {ended.get('because')}")
-    ran_on: reader.Block = {"workflow": workflow, "run": run, "commit": head,
-                            "event": listed.get("event")}
-    target = _deployed(this, suite)
-    if target is not None:
-        _serves(this, target, head)
-        ran_on.update({"target": target, "served": head})
     log = _host(this, "log", run, performance.WHOLE_LOG)
     whole = log.get("lines") == log.get("of")
     printed = "\n".join(performance.LOG_PREFIX.sub("", line)
                         for line in reader.as_text(log.get("text")).splitlines())
     counted = qa.counts(printed) if whole else (None, [])
-    if reading == host_checks.GREEN and counted[0] is None:
+    why = ""
+    if counted[0] is None:
         stated = sum(1 for line in printed.splitlines()
                      if executed.EXECUTED_LINE.match(line.strip()))
         why = ("its log came back in part" if not whole
                else "it printed no `executed N` line" if not stated
                else f"it printed `executed N` {stated} times" if stated > 1
                else "a skip it printed does not say what it wanted")
-        raise Unread(f"{named} is not a pass, how many scenarios it executed being unread: {why}")
+    stated_counts = [int(found.group("count")) for line in printed.splitlines()
+                     for found in [executed.EXECUTED_LINE.match(line.strip())] if found is not None]
+    return Ended(run, listed.get("event"), reading == host_checks.GREEN, counted, why,
+                 stated_counts if whole else [])
+
+
+def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,
+               listed: reader.Block) -> None:
+    workflow, head = reader.as_text(suite.get("workflow")), reader.as_text(before.get("head"))
+    ended = ended_run(this, workflow, head, listed)
+    ran_on: reader.Block = {"workflow": workflow, "run": ended.run, "commit": head,
+                            "event": ended.event}
+    target = _deployed(this, suite)
+    if target is not None:
+        _serves(this, target, head)
+        ran_on.update({"target": target, "served": head})
+    if ended.green and ended.uncounted:
+        raise Unread(f"run {ended.run} of `{workflow}` is not a pass, how many scenarios it "
+                     f"executed being unread: {ended.uncounted}")
     _taken(this, suite, scenarios, f"the workflow {workflow}", before,
-           0 if reading == host_checks.GREEN else 1, counted, "",
-           f"the host's run {run} of the workflow {workflow}", ran_on)
+           0 if ended.green else 1, ended.counted, "",
+           f"the host's run {ended.run} of the workflow {workflow}", ran_on)
 
 
 def _one_suite(this: Pass, suite: reader.Block, scenarios: list[str]) -> reader.Block:

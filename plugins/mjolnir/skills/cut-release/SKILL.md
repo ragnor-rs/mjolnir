@@ -103,25 +103,33 @@ rule: **the tracker's answer and the project's own command, neither alone**.
   answer. The release may still be cut; the reply may not say it carried nothing.
 - **An open change under the version being cut is a stop for the person**, naming it.
 
-### The runs at the head being released
+### The full test suite at the head being released
 
-Where the project states `test_tiers.at_release`, the release runs its smoke tier and each carried
-item's named tests at the head it releases, before the plan, by
-[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). The items are
-the batch this step read:
+⛔ **No version is written until the project's full test suite has passed on exactly this commit, or
+the project states that it has no tests**, by
+[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases). It runs before
+the plan, in a clean tree at the commit being released. The items are the batch this step read:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" run --skills-root <the skills root> \
-  --version <the version> --item <each item the batch carries>
+  --root <the tree being released> --version <the version> --item <each item the batch carries>
 ```
 
-- **It exits 3** ⇒ the project states no runs at release, and the reply says so.
+- **It exits 0** ⇒ every suite passed at this commit, or the project has no tests. The plan and the
+  apply are handed the same `--item` list, since a record taken for another batch is refused. A
+  commit made after it moves the head and the suite is run again; the version bump this role writes
+  is the one commit the record stands across.
+- **It exits 5** ⇒ the person is asked what `question` states, and nothing else. Run it again as
+  the question says: a paid suite's `--spends` call is itself what asks them, a workflow started by
+  hand takes their answer under the flag the question names, and a no to either is `--refused`.
+  ⛔ A silence is not a yes.
 - **It exits 1** ⇒ a stop before anything is written. The reply names every refusal as it came
-  back: each smoke suite by its command, each item with each of its tests.
-- **It exits 0** ⇒ every run passed at this head, and the plan below reads the record. The plan
-  and the apply are handed the same `--item` list, since a record taken for another batch is
-  refused. A commit made after it moves the head and the runs are taken again; the version bump
-  this role writes is the one commit the record stands across.
+  back, each suite with what to do about it. A project stating neither its suite nor that it has
+  no tests is refused here: put both ways to the person, and never write the reason for them.
+- **It exits 2** ⇒ a stop, naming what could not be read.
+
+⛔ **`says` is the one sentence about the suite.** It goes into the changelog entry of step 6 and
+into the reply as printed, and this role writes nothing else about whether the tests passed.
 
 ## 4. The plan, which writes nothing
 
@@ -140,7 +148,7 @@ whether it can be made at all.
 | a file is missing and is not marked | **stop**, with the file named |
 | a pattern matches nothing, or matches two versions | **stop**, with the pattern named |
 | the changelog already carries this version | **stop** — a release somebody started, which this role has no standing to finish |
-| the runs at the head do not hold (§ 56) | **stop**, with every refusal named |
+| the full test suite has not passed at this commit (§ 56) | **stop**, with every refusal named; step 3 runs it |
 
 ⛔ **A stop here comes before any write**
 ([`§ 34`](../../config/schema/37-s34-the-files-that-carry-a-version-and-what.md#the-files-a-version-is-written-in-and-the-two-kinds-of-edit)): a
@@ -186,9 +194,26 @@ nothing, so the entry is written to `language.repo` and the reply says the regis
 What goes in the entry is what landed, read off the batch in step 3 — never off the diff's shape,
 and never a sentence about the release having been cut, which is
 [`§ An artifact states what is true now`](../../config/schema/03-the-loop.md#an-artifact-states-what-is-true-now)
-applied to the one artifact this role authors.
+applied to the one artifact this role authors. The entry closes on step 3's `says`, as printed.
+Where CI owns the changelog the sentence goes in the reply alone.
 
 ## 7. Ask, once, where the act is the person's
+
+⛔ **Before anything is published or tagged, step 3's record is read again at the commit being
+released**, by
+[`§ 56`](../../config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#what-refuses-the-release):
+the version can land after another change did. That commit is the one carrying step 5's write, once
+it has landed and been fetched:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/release_runs.py" read --skills-root <the skills root> \
+  --root <the tree being released> --version <the version> --at <that commit> \
+  --item <each item the batch carries>
+```
+
+Exits 0 and 3 let this step and step 8 go on. ⛔ Exit 1 publishes and tags nothing, and the reply
+names every refusal: step 3's `run` is taken again in a clean tree at that commit, then this read.
+Exit 2 is the same stop, naming what could not be read.
 
 ⛔ **One question about packages, for this release, and `publishes_packages` decides whether it is
 put.**
@@ -281,6 +306,7 @@ content enumerates.
 - **every file**, with what happened to it: written, skipped as optional and missing, or the thing
   that stopped it;
 - **the changelog** — written, or **refused because CI owns it**, named either way;
+- **step 3's `says`, as printed**, with the answer to each question it put;
 - **what the batch says the release carries**, and **that the project's own command is its only
   source of candidates**, so that *nothing landed* and *nobody looked* are not one sentence;
 - **whether the go was asked for and what it answered**, with `publishes_packages` named as the

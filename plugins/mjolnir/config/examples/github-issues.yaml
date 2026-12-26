@@ -396,6 +396,9 @@ test_tiers:
     A suite lands that needs a dependency stood up, a deployment, a credential, indexed material or
     money — the first entry this list would hold. This is wider than either facet above: a suite
     needing only a credential, or only money, meets this trigger and neither of theirs.
+  at_release:
+    full_suite:
+      - workflow: "CI"
 
 spend_guard:
   # The first day again: everything this project runs is free, so nothing is denied. ⚠️ Worth

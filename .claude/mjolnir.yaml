@@ -196,9 +196,9 @@ host:
     - workflow: "Ties carrier"
       mirrors: "python3 plugins/mjolnir/scripts/ties.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # § 56's carrier. What this run holds is that a release's smoke tier and carried items' named
-    # tests run at its head, and that a run not passing, not run, or from another head refuses the
-    # cut before anything is written.
+    # § 56's carrier. What this run holds is that a release needs the project's full test suite passed
+    # at its own commit, or the stated absence of tests, and that a suite not passing, not run, or
+    # read at another commit refuses the cut before anything is written.
     - workflow: "Release runs carrier"
       mirrors: "python3 plugins/mjolnir/scripts/release_runs.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1477,6 +1477,7 @@ documents:
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
@@ -1602,6 +1603,7 @@ documents:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
@@ -2611,6 +2613,7 @@ documents:
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/57-s54-the-static-type-check-the-code-mjolnir.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
@@ -2978,6 +2981,7 @@ documents:
         - "plugins/mjolnir/config/schema/43-s40-the-record-a-projects-ordering-is-kept.md"
         - "plugins/mjolnir/config/schema/50-s47-an-items-research-and-the-read-only.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/14-s11-session-context.md"
       may_name:
@@ -3086,6 +3090,7 @@ documents:
         - "plugins/mjolnir/config/schema/10-s7-carrier.md"
         - "plugins/mjolnir/config/schema/14-s11-session-context.md"
         - "plugins/mjolnir/config/schema/20-s17-the-local-verdict-and-the-conditions.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md"
@@ -3598,6 +3603,7 @@ documents:
       derived_from: []
     - document: "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
       may_name:
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
         - "plugins/mjolnir/config/schema/58-s55-an-items-criteria-tied-to-the-tests-that.md"
@@ -3669,6 +3675,7 @@ documents:
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
+        - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"

@@ -1569,16 +1569,17 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         flow_ledger = ledger.init(ledger.path_for(flowing, flow_repo, "7"), "7", ["it signs in"])
         tie_path = ties.path_for(flowing, flow_repo, "7")
 
-        def ran(test: str) -> Reading:
+        def ran(test: str, **over: reader.Value) -> Reading:
             ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [test], None)
-            ties.run(tie_path, flowing, flow_repo, "7", flow_ledger, None, None, None,
-                     release=True)
+            ties._keep_scenario_runs(  # noqa: SLF001
+                flowing, flow_repo, "7",
+                ties._a_scenario_run(flowing, flow_repo, [test], **over))  # noqa: SLF001
             now_held = _item_state(flowing, flow_repo, "7")
             return end_to_end_reading(now_held.tied, now_held.tree_head)
 
         real = ran("e2e/test_flow.py::test_sign_in")
         real_runs = reader.as_blocks(real.get("runs"))
-        check_that("a scenario § 55's carrier ran and kept at the head admits, with its place",
+        check_that("a scenario run and kept at the head admits, with its place",
                    real.get("admits") is True and len(real_runs) == 1
                    and real_runs[0].get("where") == ties.HERE_RUN, str(real))
         ties._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
@@ -1595,24 +1596,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         ties._write(flow_repo, "e2e/test_broken.py", "def test_x():\n    pass\n")  # noqa: SLF001
         ties._git(flow_repo, "add", "-A")  # noqa: SLF001
         ties._git(flow_repo, "commit", "-qm", "a broken case")  # noqa: SLF001
-        broken = ran("e2e/test_broken.py::test_x")
+        broken = ran("e2e/test_broken.py::test_x", status=1, state=ties.FAILING)
         check_that("and a scenario it ran and kept as failed does not admit",
                    broken.get("admits") is False and "reads failing" in str(broken.get("why")),
                    str(broken))
-        flow_test = "e2e/test_flow.py::test_sign_in"
-        ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [flow_test], None)
-
-        def kept_run_at(**over: reader.Value) -> Reading:
-            ties._keep_scenario_runs(  # noqa: SLF001
-                flowing, flow_repo, "7",
-                ties._a_scenario_run(flowing, flow_repo, [flow_test], **over))  # noqa: SLF001
-            held_now = _item_state(flowing, flow_repo, "7")
-            return end_to_end_reading(held_now.tied, held_now.tree_head)
-
-        before_the_change = kept_run_at()
-        check_that("a scenario kept before the change was opened admits at its commit",
-                   before_the_change.get("admits") is True, str(before_the_change))
-        elsewhere = kept_run_at(head="0" * 40)
+        elsewhere = ran("e2e/test_flow.py::test_sign_in", head="0" * 40)
         check_that("and one kept at another commit does not",
                    elsewhere.get("admits") is False and "was run at" in str(elsewhere.get("why")),
                    str(elsewhere))

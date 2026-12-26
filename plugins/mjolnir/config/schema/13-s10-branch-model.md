@@ -1014,11 +1014,13 @@ branch_model:
   `never_claims`. A form that never claims spares the position it matches: a status call beside a
   build leaves the build claiming.
 - ⚠️ A script that runs a claiming command claims nothing unless it is listed itself, its body
-  being out of § 19's reach. Two are read without being listed, since the configuration names what
+  being out of § 19's reach. Three are read without being listed, since the configuration names what
   they start: a call of `local_tests.py run` claims what the suites it starts claim
   ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-tests-a-session-runs-on-its-own-machine)),
-  and one of `scenarios.py run` what the end-to-end suites and the copy's own start claim
-  ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)).
+  one of `scenarios.py run` what the end-to-end suites and the copy's own start claim
+  ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)),
+  and one of `release_runs.py run` what the full suite claims
+  ([§ 56](59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)).
 
 **Written as one pattern, it is searched for in the whole text of the call**, so a call that only
 names the command takes a place too; the list is what does not over-match.

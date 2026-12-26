@@ -46,7 +46,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Criteria ledger | `records/ledger` | `ledger.py` | the implement, review and accept roles; `qa.py`; `ties.py`; `verify.py`; `orchestrate.py`; `release_runs.py`; `merge_policy.py`; `check_reply_defers_nothing.py` | where the project keeps a contract per item | |
 | Evidence bundle | `records/qa` | `qa.py` | `qa.py`; `merge_policy.py`; `verify.py`; `orchestrate.py` | review | |
 | Ties of criteria to tests | `records/ties` | `ties.py` | `ties.py`; `qa.py`; `release_runs.py` | with the ledger | |
-| Test runs of a release | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
+| Full test suite of a release, at the commit it releases | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
 | Announcement of a release: its captured entry and images, the texts asked about, and the approval | `records/announcements`, one directory for each version | `announce.py`, for the release role | `announce.py`; `named_work.py`, which lets the composed question through | after the tag, where the project announces a release; a new capture of a version clears the one before it | |
 | Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
 | Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge`; `retro.py`, which also judges the ones it samples | each hand-back | |
@@ -93,6 +93,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
+| `_release_runs_suite.py` | keeps and reads release records in planted repositories, never the project's own |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
 | `_retro_suite.py` | runs whole reviews, in planted repositories |
 | `_leads_suite.py` | plants leads and figures, in planted repositories and a planted settings directory |

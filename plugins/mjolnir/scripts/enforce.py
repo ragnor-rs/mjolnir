@@ -83,7 +83,7 @@ import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
     from config import (  # noqa: E402
         Config, ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value,
-        parse_trigger, STARTS_COPY,
+        parse_trigger, RELEASE_END_TO_END, STARTS_COPY,
     )
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
@@ -260,6 +260,7 @@ UNCHECKED_PUSH_CITATION = ("schema § 7 → A push whose checks have not passed 
 LOCAL_TESTS_CITATION = "schema § 31 → The tests a session runs on its own machine"
 LOCAL_TESTS_CARRIER = "local_tests.py"
 SCENARIOS_CARRIER = "scenarios.py"
+RELEASE_RUNS_CARRIER = "release_runs.py"
 HELD_NOTHING_CADENCE_CITATION = ("schema § 18 → How often an answer that holds the call to "
                                  "nothing is said")
 PROMPT_CITATION = ("schema § 7 → A merge put to the person at the prompt, and the record it "
@@ -5946,7 +5947,8 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
             if os.path.basename(called).startswith("python"):
                 words = words[1:]
             carrier = os.path.basename(words[0]) if words else ""
-            if carrier in (LOCAL_TESTS_CARRIER, SCENARIOS_CARRIER) and "run" in words[1:]:
+            if carrier in (LOCAL_TESTS_CARRIER, SCENARIOS_CARRIER, RELEASE_RUNS_CARRIER) \
+                    and "run" in words[1:]:
                 running.add(carrier)
                 for place, word in enumerate(words):
                     if word.startswith("--root="):
@@ -5970,12 +5972,24 @@ def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:
                           for one in as_blocks(suite.get("runs")))
         if SCENARIOS_CARRIER in running:
             starts.extend(_scenarios_start(view))
+        if RELEASE_RUNS_CARRIER in running:
+            starts.extend(_release_starts(view))
         launched.extend(one for one in dict.fromkeys(starts, True) if one and one not in launched)
     return launched
 
 
+def _release_starts(view: Config) -> list[str]:
+    suites = as_blocks(view.release_suites().get("suites"))
+    starts = [as_text(one.get(key)) for one in suites for key in ("invalidate", "runs")]
+    driven = [one for one in suites if one.get("kind") == RELEASE_END_TO_END]
+    return [*starts, *_starts_of(view, driven)]
+
+
 def _scenarios_start(view: Config) -> list[str]:
-    suites = as_blocks(view.end_to_end().get("suites"))
+    return _starts_of(view, as_blocks(view.end_to_end().get("suites")))
+
+
+def _starts_of(view: Config, suites: list[Block]) -> list[str]:
     starts = [as_text(as_block(one.get("named")).get("command")) or as_text(one.get("command"))
               for one in suites]
     copy = try_it.target(view)
@@ -7908,6 +7922,8 @@ def _a_project(checks: Value, never_guard: list[str] | None = None,
     data["checks_local"] = []
     if test_tiers is not None:
         data["test_tiers"] = test_tiers
+    else:
+        as_block(data.get("test_tiers")).pop("at_release", None)
     if resources_stated is not None:
         as_block(data["branch_model"])["exclusive_resources"] = resources_stated
     named: list[Value] = list(never_guard or [])
@@ -13677,6 +13693,26 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                         "."))
         check("and a project with no end-to-end suite launches nothing by it",
               _launched_locally(with_affected, scenarios_call, ".") == [])
+        releasing = f"python3 a-root/{RELEASE_RUNS_CARRIER} --skills-root . run --version 1.0.0"
+
+        def cut_from(starts_copy: bool) -> Config:
+            import config as reader  # noqa: PLC0415
+
+            copied: object = json.loads(json.dumps(driven(starts_copy).data))
+            data = as_block(as_value(copied))
+            tiers = as_block(data["test_tiers"])
+            tiers["at_release"] = {"full_suite": [
+                {"tier": tier} for tier in sorted(
+                    {as_text(one["tier"]) for one in as_blocks(tiers["tiers"])})]}
+            return reader.load_text(json.dumps(data), ".", check_paths=False)
+
+        begun = _launched_locally(cut_from(False), releasing, ".")
+        check("a release's run launches its suites' commands and what starts the copy",
+              "a-scenario-runner" in begun and "a-copy-starter" in begun, repr(begun))
+        check("and no copy where the suite starts its own",
+              "a-copy-starter" not in _launched_locally(cut_from(True), releasing, "."))
+        check("its record read launches nothing",
+              not _launched_locally(cut_from(False), releasing.replace(" run ", " read "), "."))
         claimed_store = fresh("local-tests-places")
         held_by_suite = _a_config([_a_resource(cap=1, claimed_by="a-suite-runner")])
         taken_place = capacity_guard(held_by_suite, carrier_call, "a-session", ".", False,
