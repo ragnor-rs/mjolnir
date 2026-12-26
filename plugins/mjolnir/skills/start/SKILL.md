@@ -105,9 +105,9 @@ Whether a review of what Mjolnir recorded here is due is read before an item is 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" decide --root <skills-root>
 ```
 
-Exit 3 ⇒ nothing is due, and the reply says nothing of it. ⛔ Read
-[`references/review-due.md`](references/review-due.md) when it exits 0. Any other exit ⇒ the reply
-names each record listed under `unread`, or the refusal, and the start goes on: it is never a stop.
+⛔ Read [`references/review-due.md`](references/review-due.md) when it exits 0. Exit 3 ⇒ the reply
+says nothing of it. Whatever it exits, the reply names each record listed under `unread`, and a
+refusal. None of them stops this start.
 
 Throughout, `<code-root>` is the root the reader resolved for **this item** — one of several where
 § 1's collection carries several, read off the item in step 3 by

@@ -8,9 +8,9 @@ import re
 import statistics
 import sys
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,6 +28,7 @@ COUNTED = (LENGTH, TOKENS)
 WAITS = ("port.py --invoke settle", "port.py --invoke conclusion", "port.py --invoke await_merge",
          "deploy_run.py wait")
 UNKNOWN_OPERATION = "port.py --port"
+RESUMED_WITHIN = timedelta(days=30)
 STORED_ISSUE = re.compile(r"^[^|]*\|[^|]*\|")
 
 
@@ -36,7 +37,7 @@ class Case:
     session: str
     number: str
     at: datetime
-    script: str = ""
+    name: str = ""
     call: str = ""
     agent: str = ""
     handback: str = ""
@@ -56,6 +57,7 @@ class Reading:
     models: list[str] = field(default_factory=list)
     lower_is_worse: bool = False
     statement: str = ""
+    versions: list[str] = field(default_factory=list)
 
     @property
     def key(self) -> str:
@@ -68,19 +70,48 @@ class Period:
     cases: dict[str, list[Case]] = field(default_factory=dict)
     waits: dict[str, int] = field(default_factory=dict)
     unread: list[str] = field(default_factory=list)
-    logs: list[str] = field(default_factory=list)
+    logs: dict[str, Record] = field(default_factory=dict)
+    log_unread: bool = False
     unknown_operation: int = 0
 
 
+def _versions(records: Iterable[Record]) -> list[str]:
+    return sorted({_text(one.get("version")) for one in records} - {""})
+
+
+def _rest(one: _Session, read: Record) -> _Session:
+    hooks = _block(read.get("hooks"))
+    counts: dict[str, list[int]] = {}
+    for key, figures in one.counts.items():
+        was = [_number(each) for each in _list(hooks.get(key))] or [0, 0]
+        if figures[0] > was[0]:
+            counts[key] = [figures[0] - was[0], max(figures[1] - was[1], 0), figures[2]]
+    return _Session(one.leaf, [each for each in one.records
+                               if _number(each.get("n")) > _number(read.get("n"))],
+                    counts, one.lost)
+
+
+def _progress(one: _Session) -> Record:
+    hooks: Record = {key: figures[:2] for key, figures in one.counts.items()}
+    return {"n": max((_number(each.get("n")) for each in one.records), default=0),
+            "last": _text(one.records[-1].get("at")) if one.records else "", "hooks": hooks}
+
+
 def _chosen(held: Mapping[str, _Session], since: datetime, until: datetime,
-            not_version: str) -> list[_Session]:
+            not_versions: Collection[str], read: Mapping[str, object]) -> list[_Session]:
     found: list[_Session] = []
     for one in held.values():
         first = _moment(one.records[0].get("at")) if one.records else None
-        if first is None or not since <= first < until:
+        if first is None or first >= until:
+            continue
+        if one.leaf in read:
+            one = _rest(one, _block(read[one.leaf]))
+            if not one.records and not one.counts:
+                continue
+        elif first < since:
             continue
         versions = {_text(each.get("version")) for each in one.records}
-        if not_version and ("" in versions or not_version in versions):
+        if not_versions and ("" in versions or versions & set(not_versions)):
             continue
         found.append(one)
     return found
@@ -95,16 +126,22 @@ def _calls(period: Period, sessions: Iterable[_Session]) -> None:
     hooks: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
     passed: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     refused: dict[tuple[str, str], list[Record]] = defaultdict(list)
+    ran: dict[str, set[str]] = defaultdict(set)
     for session in sessions:
         for key, (count, took, _longest) in session.counts.items():
             name = STORED_ISSUE.sub("", key)
+            ran[name].update(_versions(session.records))
             hooks[name][0] += count
             hooks[name][1] += 0 if not key.startswith("|") else count
             passed[name][0] += count
             passed[name][1] += took
         for one in session.records:
             kind, name = _text(one.get("kind")), _text(one.get("name"))
-            if kind in ("wait", "agent", "turn"):
+            if kind == "turn":
+                continue
+            if kind in ("wait", "agent"):
+                if one.get("result") == "ended":
+                    continue
                 waited = "agent" if kind == "agent" else name
                 period.waits[waited] = period.waits.get(waited, 0) + 1
                 continue
@@ -125,23 +162,27 @@ def _calls(period: Period, sessions: Iterable[_Session]) -> None:
         failed = [one for one in records if one.get("result") == "failed"]
         _add(period, Reading(FAILURES, name, calls=len(records), hits=len(failed),
                              value=len(failed) / len(records), no_issue=no_issue,
-                             spent_ms=sum(_number(one.get("ms")) for one in failed)))
+                             spent_ms=sum(_number(one.get("ms")) for one in failed),
+                             versions=_versions(failed)))
         lengths = [_number(one.get("ms")) for one in records if one.get("ms") is not None]
         if lengths:
             _add(period, Reading(LENGTH, name, calls=len(lengths), no_issue=no_issue,
-                                 value=statistics.median(lengths), spent_ms=sum(lengths)))
+                                 value=statistics.median(lengths), spent_ms=sum(lengths),
+                                 versions=_versions(records)))
     for name, (count, took) in passed.items():
         if count:
             _add(period, Reading(LENGTH, name, calls=count, value=round(took / count, 1),
-                                 no_issue=hooks[name][1], spent_ms=took, statement="hook"))
+                                 no_issue=hooks[name][1], spent_ms=took, statement="hook",
+                                 versions=sorted(ran[name])))
     for (name, reason), records in refused.items():
         calls = len(scripts[name]) if name in scripts else hooks[name][0] or len(records)
         reading = Reading(REFUSALS, name, reason, calls=calls, hits=len(records),
-                          no_issue=sum(not one.get("item") for one in records))
+                          no_issue=sum(not one.get("item") for one in records),
+                          versions=_versions(records))
         _add(period, reading)
         period.cases[reading.key] = [
             Case(_text(one.get("session")), str(_number(one.get("n"))), at,
-                 name.split(" ", 1)[0], _text(one.get("call")), _text(one.get("agent")))
+                 name, _text(one.get("call")), _text(one.get("agent")))
             for one in records if (at := _moment(one.get("at"))) is not None]
     for name in set(scripts) | set(hooks):
         calls = len(scripts[name]) if name in scripts else hooks[name][0]
@@ -153,8 +194,8 @@ def _handbacks(period: Period, stops: Path, sessions: Iterable[_Session], since:
                until: datetime) -> None:
     chosen = list(sessions)
     named = {one.leaf for one in chosen}
-    turns = sum(one.get("kind") == "turn" and one.get("result") == "ended"
-                for each in chosen for one in each.records)
+    ended = [one for each in chosen for one in each.records
+             if one.get("kind") == "turn" and one.get("result") == "ended"]
     try:
         read, torn = stop_log.events(stops)
     except OSError as error:
@@ -172,7 +213,9 @@ def _handbacks(period: Period, stops: Path, sessions: Iterable[_Session], since:
                 found[arm].append(Case(leaf, back.id, back.at, handback=back.id,
                                        transcript=back.transcript))
     for arm, cases in found.items():
-        reading = Reading(HANDBACKS, arm, calls=max(turns, len(cases)), hits=len(cases))
+        reading = Reading(HANDBACKS, arm, calls=max(len(ended), len(cases)), hits=len(cases),
+                          no_issue=sum(not one.get("item") for one in ended),
+                          versions=_versions(ended))
         _add(period, reading)
         period.cases[reading.key] = cases
 
@@ -287,9 +330,11 @@ class Store:
         self.records, self.root = records, root
         self.held: dict[str, _Session] = {}
         self.unread: list[str] = []
+        self.log_unread = False
         try:
             self.held = _read_store(records / "runs")
         except OSError as error:
+            self.log_unread = True
             self.unread.append(f"the run log ({type(error).__name__})")
 
     def first(self) -> datetime | None:
@@ -302,12 +347,16 @@ class Store:
                     and each.get("result") == "passed"
                     if (at := _moment(each.get("at"))) is not None), default=None)
 
-    def period(self, since: datetime, until: datetime, not_version: str = "",
-               kinds: Iterable[str] = ()) -> Period:
+    def period(self, since: datetime, until: datetime, not_versions: Collection[str] = (),
+               kinds: Iterable[str] = (), read: Mapping[str, object] | None = None) -> Period:
         wanted = set(kinds) or {TOKENS, PERFORMANCE, DEPLOY, *GUARDS, FAILURES, LENGTH}
-        period = Period(unread=list(self.unread))
-        chosen = _chosen(self.held, since, until, not_version)
-        period.logs = sorted(one.leaf for one in chosen)
+        period = Period(unread=list(self.unread), log_unread=self.log_unread)
+        already = read or {}
+        chosen = _chosen(self.held, since, until, not_versions, already)
+        period.logs = {leaf: _block(one) for leaf, one in already.items()
+                       if (last := _moment(_block(one).get("last"))) is not None
+                       and until - last < RESUMED_WITHIN}
+        period.logs.update({one.leaf: _progress(self.held[one.leaf]) for one in chosen})
         damaged = [one for one in chosen if one.lost] + [
             one for one in self.held.values() if one.lost and not one.records]
         for one in damaged:
@@ -321,6 +370,18 @@ class Store:
         if DEPLOY in wanted:
             _deploys(period, self.records / "figures", since, until)
         return period
+
+
+def _asks(line: str, script: str, operation: Iterable[str]) -> bool:
+    asked = "".join(rf"[^;&|\n]*?\s{re.escape(word)}(?![\w-])" for word in operation)
+    called = re.compile(rf"(?:^|[\s/\"']){re.escape(script)}(?![\w.]){asked}")
+    try:
+        loaded: object = json.loads(line)
+    except ValueError:
+        return False
+    return any(_block(one).get("type") == "tool_use" and called.search(
+        _text(_block(_block(one).get("input")).get("command"))) is not None
+        for one in _list(_block(_block(loaded).get("message")).get("content")))
 
 
 def _transcript(case: Case) -> Path | None:
@@ -345,9 +406,10 @@ def place(case: Case) -> tuple[str, int] | None:
     if case.call:
         at = next((number for number, line in enumerate(lines, 1) if case.call in line), None)
         return (os.fspath(path), at) if at else None
+    script, *operation = case.name.split(" ") if case.name else [""]
     last: int | None = None
     for number, line in enumerate(lines, 1):
-        if case.script and (case.script not in line or '"tool_use"' not in line):
+        if script and (script not in line or not _asks(line, script, operation)):
             continue
         try:
             loaded: object = json.loads(line)

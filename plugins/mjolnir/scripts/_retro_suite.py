@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -25,7 +26,9 @@ if str(HERE) not in sys.path:
 import _retro_readings as readings  # noqa: E402
 import config  # noqa: E402
 import handback  # noqa: E402
+import performance  # noqa: E402
 import run_log  # noqa: E402
+import session_figures  # noqa: E402
 import stop_log  # noqa: E402
 from _retro_readings import Period, Reading, Store  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
@@ -72,7 +75,12 @@ def configured(review: Mapping[str, object]) -> str:
     stated: object = yaml.safe_load(
         (HERE.parent / "config" / "examples" / "none.yaml").read_text(encoding="utf-8"))
     whole = _block(stated)
-    whole["context"] = {**_block(whole.get("context")), "review": dict(review)}
+    bases = review.get("bases")
+    if bases is not None:
+        whole["host"] = {**_block(whole.get("host")), "landing": {
+            "method": "squash", "delete_branch": "never", "bases": bases}}
+    whole["context"] = {**_block(whole.get("context")), "review": {
+        key: value for key, value in review.items() if key != "bases"}}
     text: str = yaml.safe_dump(whole, sort_keys=False)
     return text
 
@@ -83,11 +91,20 @@ def call(name: str, result: str = "passed", ms: int = 100, item: str = "7",
             "reason": reason, "call": mark, "version": "0.2.1"}
 
 
+class Stated:
+    def __init__(self, targets: Sequence[Record]) -> None:
+        self.targets = config.as_value(targets)
+
+    def get(self, _key: str) -> config.Value:
+        return self.targets
+
+
 class World:
     def __init__(self, base: Path, name: str, carrier: Carrier, own: bool = False,
                  settings: Mapping[str, object] | None = None) -> None:
         self.base = Path(os.path.realpath(base)) / name
         self.root, self.home = self.base / f"{MARKER}-repo", self.base / "home"
+        self.store = self.home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.fspath(self.root))
         self.root.mkdir(parents=True)
         self.carrier, self.now, self.session = carrier, NOW, SESSION
         subprocess.run(["git", "init", "-q", "-b", "main", os.fspath(self.root)], check=True)
@@ -174,7 +191,7 @@ class World:
         return path
 
     def transcript(self, session: str, lines: Sequence[Mapping[str, object]]) -> None:
-        path = self.home / "projects" / "a-project" / f"{session}.jsonl"
+        path = self.store / f"{session}.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(dumped(one) + "\n" for one in lines), encoding="utf-8")
 
@@ -250,7 +267,8 @@ class Suite:
         week = NOW - timedelta(days=6)
         rows = [call(SLOWED, ms=ms) for ms in (100, 300, 200)]
         rows += [call(SCRIPT, "failed", item=""), call(SCRIPT, "answered"), call(WAIT, ms=9_000_000),
-                 call("port.py --port"), call("question", kind="wait", result="ended")]
+                 call("port.py --port"), call("question", kind="wait", result="started"),
+                 call("question", kind="wait", result="ended")]
         world.log("one", week, rows, {"|PreToolUse|" + GUARD: [30, 900, 90],
                                       "7|PreToolUse|" + GUARD: [10, 300, 90]})
         world.log("before", NOW - timedelta(days=9), [call(SLOWED, ms=50_000)])
@@ -383,13 +401,22 @@ class Suite:
                 ("holds-an-issue", 7.01, 10, None, holds), ("nobody-typed", 7.01, 10, None, silent)):
             answer = answers(name, days, landings, settings, change)
             self.check(f"⛔ {name}: the start says nothing", answer == (3, {"due": False}), answer)
+        def elsewhere(world: World) -> None:
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/release/1.0",
+                            "refs/remotes/origin/main"], cwd=world.root, check=True)
+            subprocess.run(["git", "update-ref", "refs/remotes/origin/main",
+                            "refs/remotes/origin/main~9"], cwd=world.root, check=True)
+
+        self.check("a landing on a branch the project names is counted", (
+            answers("on-main-alone", 7.01, 10, change=elsewhere)[0],
+            answers("on-a-release", 7.01, 10, {"bases": ["release/*"]}, elsewhere)[0]) == (3, 0))
         self.check("a project's own numbers are read", answers(
             "own-numbers", 2.01, 3,
             {"every_days": 2, "every_landings": 3})[0] == 0)
 
         def lost(world: World) -> None:
             world.keep_state({"done": {"until": run_log._stamp(NOW - timedelta(days=1)),
-                                       "logs": ["one", "two"], "figures": {}}})
+                                       "logs": {"one": {}, "two": {}}, "figures": {}}})
 
         code, said = answers("a-log-gone", 9, 10, change=lost)
         self.check("⛔ a log that was read and is gone is named", code == 4
@@ -504,7 +531,7 @@ class Suite:
                     ("25 refusals", "105 calls", "6 of 10"), ("2 of 20 calls failed",),
                     ("0.10 s", "0.14 s")), strict=True) for part in parts), asked)
             self.check("⛔ calls made for no issue are counted, and named so",
-                       "20 of these were made for no issue" in asked[1], asked[1])
+                       "20 of the calls were for no issue" in asked[1], asked[1])
         self.check("⛔ a review with an answer owed is still due", world.run("decide")[0] == 0)
         first = world.finding(said)
         world.run("answer", "--finding", first, "--declined")
@@ -555,7 +582,7 @@ class Suite:
         path.write_text("".join(dumped(
             {"event": "handed", "id": f"h{one}", "at": run_log._stamp(at + timedelta(minutes=one + 1)),
              "session": "ended", "turn": str(one), "arms": {stop_log.ARMS[0]: [MARKER]},
-             "transcript": os.fspath(world.home / "projects" / "a-project" / "ended.jsonl")}) + "\n"
+             "transcript": os.fspath(world.store / "ended.jsonl")}) + "\n"
             for one in range(20)), encoding="utf-8")
 
     def _have(self, world: World) -> None:
@@ -604,7 +631,7 @@ class Suite:
             one = _block(_list(kept)[0]) if _list(kept) else {}
             self.check("and its name, rule, counts and version", (
                 one.get("name"), one.get("reason"), one.get("hits"), one.get("calls"))
-                == (GUARD, RULE, 25, 105) and _text(one.get("version")) != "", one)
+                == (GUARD, RULE, 25, 105) and one.get("versions") == ["0.2.1"], one)
             self.check("⛔ no request was made", not world.requests.exists())
             self.check("a finding kept here takes no issue", world.run(
                 "filed", "--finding", world.finding(said), "--item", "31")[0] == 1)
@@ -635,13 +662,28 @@ class Suite:
                    given.get("file at") == os.fspath(world.root)
                    and "context_guard" in _text(given.get("text")), given)
 
+        world = self.world("proposed")
+        world.guarded("again", NOW - timedelta(days=2), 25)
+        path = next((world.records / "runs").glob("*/again.jsonl"))
+        path.write_text(path.read_text(encoding="utf-8").replace(
+            RULE, "A read this session has already made"), encoding="utf-8")
+        world.guarded("odd", NOW - timedelta(days=2), 25, name="holder.py guard")
+        self._have(world)
+        world.run("collect")
+        said = world.run("judged", "--file", world.report(lambda _name, _at: "configuration"))[1]
+        texts = sorted(_text(world.run("answer", "--finding", world.finding(said, at), "--accepted")[1]
+                             .get("text")) for at in (0, 1))
+        self.check("the lines are proposed where the records say them, and no setting is guessed",
+                   any("reread: allow" in one for one in texts)
+                   and any("do not say which setting" in one for one in texts), texts)
+
     def _fixed(self, name: str, calls: int, ms: int, landed: str = "A fix (#31)") -> str:
         world = self.world(name)
         at = NOW - timedelta(days=5)
         key = f"{readings.LENGTH}|{PROJECTS_OWN}"
         world.keep_state({
             "done": {"until": run_log._stamp(NOW - timedelta(days=9)), "figures": {}, "logs": []},
-            "decided": [{"id": "f1", "key": key, "kind": readings.LENGTH, "name": PROJECTS_OWN,
+            "decided": [{"id": "f1", "key": key, "kind": readings.LENGTH, "models": [], "name": PROJECTS_OWN,
                          "figure": 1000, "calls": 20, "decision": "accepted", "cause": "project",
                          "at": run_log._stamp(at - timedelta(hours=1))}]})
         world.run("filed", "--finding", "f1", "--item", "31")
@@ -663,13 +705,15 @@ class Suite:
                    "too few calls yet" in said and "better" not in said, said)
         said = self._fixed("unlanded", 20, 500, "Another change (#30)")
         self.check("a fix that has not landed is said to be waiting", "no landing" in said, said)
+        said = self._fixed("mentions", 20, 500, "Another change (#30)\n\nIt follows (#31) closely")
+        self.check("⛔ nor has one another change only mentions", "no landing" in said, said)
         said = self._fixed("closes", 20, 500, "A change (#40)\n\nCloses #31")
         self.check("a landing that closes the issue is its landing", ": better" in said, said)
 
         world = self.world("quieter")
         guard: Record = {"id": "g1", "key": f"{readings.REFUSALS}|{GUARD}|{RULE}",
                          "kind": readings.REFUSALS, "name": GUARD, "reason": RULE, "figure": 15.0,
-                         "decision": "accepted", "cause": "mjolnir", "version": "0.2.0",
+                         "decision": "accepted", "cause": "mjolnir", "versions": ["0.2.0"],
                          "kept": True, "at": run_log._stamp(NOW - timedelta(days=5))}
         world.keep_state({"decided": [guard]})
         world.log("since", NOW - timedelta(days=2), [call(SCRIPT)],
@@ -679,7 +723,7 @@ class Suite:
         self.check("⛔ a guard that refused nothing in 20 calls since reads better",
                    "better" in said and "after 0 wrong" in said, said)
         world = self.world("same-version")
-        world.keep_state({"decided": [{**guard, "version": "0.2.1"}]})
+        world.keep_state({"decided": [{**guard, "versions": ["0.2.1"]}]})
         world.log("since", NOW - timedelta(days=2), [call(SCRIPT)],
                   {f"7|PreToolUse|{GUARD}": [20, 100, 9]})
         self._have(world)
@@ -704,6 +748,175 @@ class Suite:
                            "declined it at 40 %" in found[0] and "it is 50 %" in found[0])), found)
 
 
+    def cut(self) -> None:
+        self.said.append("what a review leaves for the next one:")
+        world = self.world("fix-then-cut")
+        at = NOW - timedelta(days=5)
+        world.keep_state({
+            "done": {"until": run_log._stamp(NOW - timedelta(days=9)), "figures": {}, "logs": {}},
+            "decided": [{"id": "f1", "key": f"{readings.FAILURES}|{PROJECTS_OWN}", "item": "31",
+                         "kind": readings.FAILURES, "name": PROJECTS_OWN, "figure": 0.5,
+                         "calls": 20, "decision": "accepted", "cause": "project",
+                         "at": run_log._stamp(at - timedelta(hours=1))}]})
+        world.land((at, "A fix (#31)"))
+        world.log("before", at - timedelta(hours=9), [call(PROJECTS_OWN, "failed")] * 20)
+        world.log("since", at + timedelta(days=1), [call(PROJECTS_OWN)] * 20
+                  + [call(SCRIPT, "failed")] * 20)
+        self._have(world)
+        first, second = world.run("collect")[1], world.run("collect")[1]
+        self.check("⛔ a review cut short says again whether a fix worked, and asks the same",
+                   ": better" in str(first.get("earlier fixes")) and first == second
+                   and [SCRIPT in one for one in world.questions(second)] == [True], second)
+
+        world = self.world("left-over")
+        for one in range(40):
+            world.log(f"s{one}", NOW - timedelta(days=2), [
+                call(f"{name}.py", "failed") for name in ("a", "b", "c", "d", "e")])
+        self._have(world)
+        said = world.run("collect")[1]
+        names = set(world.questions(said))
+        for one in range(3):
+            world.run("answer", "--finding", world.finding(said, one), "--declined")
+        world.now = NOW + timedelta(days=8)
+        world.log("later", NOW + timedelta(days=2), [call(SCRIPT)])
+        self._have(world)
+        again = world.questions(world.run("collect")[1])
+        self.check("⛔ a finding left over is put at the next review, with its figures",
+                   len(again) == 2 and not names & set(again) and all(
+                       "40 of 40 calls failed" in one and "left over" in one for one in again), again)
+
+        world = self.world("not-filed")
+        world.log("one", NOW - timedelta(days=8), [call(PROJECTS_OWN, "failed")] * 20)
+        world.due()
+        world.run("decide")
+        said = world.run("collect")[1]
+        world.run("answer", "--finding", world.finding(said), "--accepted")
+        due = world.run("decide")[0]
+        owed = _list(world.run("collect")[1].get("still to file"))
+        self.check("⛔ an accepted finding nobody filed yet keeps the review due, and is printed again",
+                   due == 0 and len(owed) == 1 and bool(_block(owed[0]).get("text")), (due, owed))
+        world.run("filed", "--finding", world.finding(said), "--nowhere")
+        self.check("and one said to be filed nowhere ends it", world.run("decide")[0] == 3)
+        world.now = NOW + timedelta(days=8)
+        world.log("two", NOW + timedelta(days=2), [call(PROJECTS_OWN, "failed")] * 20)
+        self._have(world)
+        self.check("and is asked about again", len(world.questions(world.run("collect")[1])) == 1)
+
+        world = self.world("no-log")
+        until = run_log._stamp(NOW - timedelta(days=9))
+        world.keep_state({"done": {"until": until, "figures": {}, "logs": {}}})
+        (world.records / "runs").write_text("", encoding="utf-8")
+        self._have(world)
+        code, said = world.run("collect")
+        self.check("⛔ a run log that does not read is named, and its period is reviewed later",
+                   code == 4 and "run log" in str(said.get("unread"))
+                   and _block(world.state().get("done")).get("until") == until, said)
+
+        world = self.world("turns")
+        names_of = ("a.py x", "b.py x", "c.py x", "d.py x")
+        for one, name in enumerate(names_of):
+            world.guarded(f"g{one}", NOW - timedelta(days=2), 40 - one, name=name)
+        self._have(world)
+        said = world.run("collect")[1]
+        answer = world.run("judged", "--file", world.report(lambda _name, _at: ""))[1]
+        self.check("⛔ a guard with no place in the sample is named", len(_list(said.get("guards")))
+                   == 3 and "d.py x" in str(answer.get("unread")), answer)
+        world.now = NOW + timedelta(days=8)
+        for one, name in enumerate(names_of):
+            world.guarded(f"h{one}", NOW + timedelta(days=2), 40 - one, name=name)
+        self._have(world)
+        said = world.run("collect")[1]
+        self.check("⛔ and has the first place at the next review", _text(_block(_list(
+            said.get("guards"))[0]).get("guard")).startswith("d.py x"), said)
+
+        world = self.world("goes-on")
+        rows = [call(SCRIPT)] * 5
+        world.log("long", NOW - timedelta(days=1), rows, {f"7|PreToolUse|{GUARD}": [5, 50, 10]})
+        self._have(world)
+        world.run("collect")
+        world.log("long", NOW - timedelta(days=1), [*rows, *[call(SCRIPT, "failed")] * 20],
+                  {f"7|PreToolUse|{GUARD}": [25, 450, 30]})
+        world.now = NOW + timedelta(days=8)
+        self._have(world)
+        said = world.run("collect")[1]
+        figures = _block(_block(_block(world.state().get("pending")).get("figures")).get(
+            f"{readings.LENGTH}|{GUARD}|hook"))
+        self.check("⛔ what a session did after a review is in the next one, and nothing twice",
+                   "20 of 20 calls failed" in str(world.questions(said))
+                   and (figures.get("value"), figures.get("calls")) == (20, 20), (said, figures))
+
+        world = self.world("models")
+        for one in range(20):
+            world.log(f"m{one}", NOW - timedelta(days=2), [call(SCRIPT)])
+            world.transcript(f"m{one}", [
+                {"type": "assistant", "cwd": os.fspath(world.root), "version": "2.1.0",
+                 "timestamp": run_log._stamp(NOW - timedelta(days=2)), "message": {
+                     "id": f"msg_{one}", "model": "claude-opus-5-6",
+                     "usage": {"input_tokens": 50_000, "output_tokens": 5,
+                               "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0},
+                     "content": [{"type": "text", "text": MARKER}]}}])
+        name = "the window a session starts with"
+        fix: Record = {"id": "t1", "key": f"{readings.TOKENS}|{name}", "kind": readings.TOKENS,
+                       "name": name, "figure": 100_000, "item": "31", "decision": "accepted",
+                       "cause": "configuration", "at": run_log._stamp(NOW - timedelta(days=6))}
+        world.land((NOW - timedelta(days=5), "A fix (#31)"))
+        told: list[str] = []
+        for models in (["claude-opus-5-6"], ["another"]):
+            world.keep_state({"decided": [{**fix, "models": models}]})
+            self._have(world)
+            told.append(str(world.run("collect")[1].get("earlier fixes")))
+        self.check("⛔ what sessions spent is read, and compared on the same models alone",
+                   "better. Before 100000 tokens, after 50000 tokens" in told[0]
+                   and "other models" in told[1] and "better" not in told[1], told)
+
+    def placed(self) -> None:
+        self.said.append("which call is judged, and which kept figure is read:")
+        world = self.world("placed")
+        at = NOW - timedelta(days=1)
+        stamp = run_log._stamp(at)
+        world.transcript("s", [{"type": "assistant", "timestamp": stamp, "message": {"content": [
+            {"type": "tool_use", "id": f"t{number}", "input": given}]}} for number, given in enumerate((
+                {"command": "python3 /x/scripts/claim.py take --item 7"},
+                {"command": "python3 /x/scripts/claim.py in-flight; echo take"},
+                {"file_path": "/x/scripts/claim.py take"}))])
+        with world.on():
+            found = readings.place(readings.Case("s", "1", at + timedelta(seconds=9), SCRIPT))
+        self.check("⛔ a script's refusal is placed at the call that made it, not at one beside it",
+                   found is not None and found[1] == 1, found)
+        targets: list[Record] = [
+            {"name": "speed", "command": "python3 speed.py", "figure": "ms=(\\d+)", "max": 90},
+            {"name": "rate", "command": "python3 rate.py", "figure": "n=(\\d+)", "min": 5}]
+        stated = _block(json_of(json.dumps(targets[0])))
+        runs = [{"target": one["name"], "statement": performance.statement(
+            config.as_block(config.as_value(one))), "side": side, "figure": figure, "at": stamp}
+            for one, side, figure in ((targets[0], "head", 40), (targets[0], "base", 70),
+                                      ({**stated, "max": 80}, "head", 60),
+                                      (targets[1], "head", 7))]
+        path = world.records / "performance" / "repository" / "7.json"
+        path.parent.mkdir(parents=True)
+        path.write_text(dumped({"runs": runs}), encoding="utf-8")
+
+        def stating(_root: str) -> Stated:
+            return Stated(targets)
+
+        with mock.patch.object(config, "load", stating):
+            read = Store(world.records, os.fspath(world.root)).period(
+                NOW - timedelta(days=7), NOW, kinds=[readings.PERFORMANCE]).readings.values()
+        kept = sorted((one.name, one.value, one.lower_is_worse) for one in read
+                      if one.kind == readings.PERFORMANCE)
+        self.check("⛔ a performance figure is read under the statement in force and its bound",
+                   kept == [("rate", 7, True), ("speed", 40, False)], kept)
+        with mock.patch.object(session_figures, "select", _unread):
+            unread = Store(world.records, os.fspath(world.root)).period(
+                NOW - timedelta(days=7), NOW, kinds=[readings.TOKENS]).unread
+        self.check("⛔ and what sessions spent, where it does not read, is named",
+                   unread == ["what sessions spent (ValueError)"], unread)
+
+
+def _unread(*_given: object) -> None:
+    raise ValueError(MARKER)
+
+
 def json_of(text: str) -> object:
     value: object = json.loads(text)
     return value
@@ -724,7 +937,8 @@ BROKEN: tuple[tuple[str, Group, str, str], ...] = (
     ("the hold's end", Suite.due, "HELD_FOR = timedelta(hours=1)", "HELD_FOR = timedelta(hours=9)"),
     ("a damaged state named", Suite.due, 'so the next review starts afresh"]}, UNREAD',
      'so the next review starts afresh"]}, NOTHING'),
-    ("a review cut short", Suite.sample, 'if pending["findings"]:', "if False:"),
+    ("a review cut short", Suite.sample,
+     '_list(_block(state.get("pending")).get("findings")) or _to_file', "_to_file"),
     ("the cases drawn by rule", Suite.sample, "sorted(cases, key=order)",
      "sorted(cases, key=lambda _one: os.urandom(8))"),
     ("ten cases to a guard", Suite.sample, "len(drawn) < SAMPLE", "len(drawn) < 9"),
@@ -737,15 +951,27 @@ BROKEN: tuple[tuple[str, Group, str, str], ...] = (
      'return one.get("cause") == MJOLNIR and not run_log.own_repository(kept.top)', "return False"),
     ("shipped names only", Suite.answers, "if not named or not ruled or", "if not ruled or"),
     ("the landing", Suite.fixes, "when is not None and names.search(body)", "when is not None"),
-    ("the other version", Suite.fixes, '_text(one.get("version")), kinds)', '"", kinds)'),
+    ("the other version", Suite.fixes, "until, versions, kinds)", "until, (), kinds)"),
     ("a declined finding", Suite.declined, "return worse(before, figure, lower), before",
      "return True, before"),
+    ("a fix read once, in the review that ends", Suite.cut, "settled.append(one[\"key\"])",
+     "one.update(read=\"now\")"),
+    ("one left over", Suite.cut, "found = [*_carried(state, judged_now), *judged_now]",
+     "found = [*judged_now]"),
+    ("an issue still to file", Suite.cut, 'or _to_file(kept, state)\n', "\n"),
+    ("the run log unread", Suite.cut, "if period.log_unread:", "if False:"),
+    ("the guards' turns", Suite.cut, "return _text(turns.get(one.key)),",
+     "return str(),"),
+    ("what a session did after a review", Suite.cut,
+     'store.period(since, until, read=_block(done.get("logs")))', "store.period(since, until)"),
+    ("the models a fix is read on", Suite.cut, "if not _models_agree(now_read, one):", "if False:"),
+    ("every branch a change lands on", Suite.due, "    if not globs:", "    if True:"),
 )
 
 
 GROUPS: tuple[Group, ...] = (
     Suite.reads, Suite.limits, Suite.due, Suite.together, Suite.sample, Suite.quiet,
-    Suite.answers, Suite.fixes, Suite.declined)
+    Suite.answers, Suite.fixes, Suite.declined, Suite.cut, Suite.placed)
 
 
 def _ran(base: Path, group: Group, source: Path) -> Suite:

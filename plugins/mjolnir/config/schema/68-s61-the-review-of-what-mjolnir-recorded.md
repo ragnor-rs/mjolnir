@@ -16,8 +16,10 @@ setting and no guard. What it leads to goes through the ordinary route of an iss
 ### When a review is due, and when it is skipped
 
 One is due once **both** have passed since the last review, or since the log's first record where
-there was none: `every_days` days, and `every_landings` changes landed on the integration branch.
-Landings are counted in the clone, as it stands, so the question costs no request.
+there was none: `every_days` days, and `every_landings` landed changes. A landing is read on every
+branch a change lands on
+([§ 2](05-s2-code-host.md#how-a-pull-request-lands)), in the clone as it stands, so the question
+costs no request.
 
 | what is read | what the start does |
 |---|---|
@@ -28,8 +30,9 @@ Landings are counted in the clone, as it stands, so the question costs no reques
 | another session has the review | goes on. One session at a time has it, for an hour, so two that start together do not both ask |
 | a record cannot be read | names the record, and goes on. It is never read as nothing wrong |
 
-A review is done once its last finding is answered, or once it found nothing. One cut short stays
-due.
+A review is done once its last finding is answered and each accepted one with a tracker to go to is
+filed, or said to be filed nowhere. It is done as well where it found nothing. One cut short stays
+due, and so does one over a run log that does not read at all.
 
 Both numbers are positive whole numbers. `absent_reason` stands in their place, and is refused
 beside either and where it is blank. A project that states none of the three has the defaults.
@@ -45,20 +48,22 @@ beside either and where it is blank. A project that states none of the three has
 - ⛔ **A refusal is not a fault.** A guard that refuses often may be doing its job, so only judged
   cases make one a finding.
 - ⛔ **Waiting is not slowness.** A wait on the host, on a deploy, on the person or on an agent is
-  listed apart and compared with nothing.
+  counted beside the findings and compared with nothing.
 - **An exit status that is an answer is no failure.** Only a call that broke is.
 - **The first review reports the first two rows only.** It keeps the figures the next one compares
   with.
-- A session belongs to the period its first record falls in, because hooks that passed are kept as
-  totals with no times. Calls that name no issue are counted, and a finding says how many they were.
-- Tokens are compared only where both periods ran on the same models. A performance or deploy figure
-  is compared only where its stated bound says which way is worse.
-- At most three findings are shown, with the number left over, which the next review finds again.
+- Each review reads what was recorded since the last one, a session that was already open then
+  included. Calls that name no issue are counted, and a finding says how many they were.
+- Tokens are compared only where both periods ran on the same models, before and after a fix too. A
+  performance or deploy figure is compared only where its stated bound says which way is worse.
+- At most three findings are shown, with the number left over. The next review puts those first.
   Guards come first, then failures, then what got worse, and within each the one that cost most.
 
 ### How a sample is drawn and judged
 
-At most three guards are sampled in one review. The period is closed first, then the cases are
+At most three guards are sampled in one review: those whose fix is waiting to be read, then those
+not sampled for the longest, then those that refused most. A guard left without a place is named.
+The period is closed first, then the cases are
 ordered by a hash of the session, the record's number and the period's end, and the first ten are
 taken, so nobody picks them. A case whose transcript is gone gives way to the next. A guard with
 fewer than ten cases left to read is named unread and is no finding.
@@ -73,7 +78,7 @@ handed each case as a transcript's path and a line, and returns a verdict and a 
 | the cause | an accepted finding |
 |---|---|
 | the project | is filed as an issue in that project's tracker, by the filing role |
-| its configuration | the same, with the lines of `.claude/mjolnir.yaml` it proposes |
+| its configuration | the same, with the lines of `.claude/mjolnir.yaml` it proposes. Where the records do not say which value is right, the issue shows the setting as it stands |
 | Mjolnir | in Mjolnir's own repository, is filed there. In any other project it is kept in that clone's own records, and nothing is filed or sent |
 
 ⛔ **Nothing from or about a project leaves its clone**, a figure with no name on it included.
@@ -84,18 +89,22 @@ lengths and Mjolnir's version, and is refused whole where a field is anything el
 ### Whether a fix worked
 
 The review keeps the figure an accepted finding was made on, so its issue closes when it lands and
-is not held for an after figure. The next review with 20 or more calls made since the landing states
-both figures, and says better or worse by a quarter, or unchanged. With fewer it says there are too
-few yet. A finding kept for Mjolnir is read over the calls another version of it made.
+is not held for an after figure. The next review with 20 or more calls in sessions begun since the
+landing states both figures, and says better or worse by a quarter, or unchanged. With fewer it says
+there are too few yet. A finding kept for Mjolnir is read over the calls other versions of it made.
+
+A landing is a commit whose message closes the issue or whose title ends on its number, or a merge
+the run log holds for it. A commit that only mentions the issue is none.
 
 A declined finding is not asked again while its figure holds. It returns once the figure is a
 quarter worse than the one it was declined at.
 
 ### The review's carrier, and what it holds
 
-`plugins/mjolnir/scripts/retro.py` is the one carrier. It reads no tracker and no host, and writes
-only under `retro` in the clone's record store
-([§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)).
+`plugins/mjolnir/scripts/retro.py` is the one carrier. It reads no tracker and no host. It writes
+under `retro` in the clone's record store
+([§ 11](14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe)), and the verdict on
+a sampled hand-back into the log of `Stop` hand-backs.
 
 | command | what it does |
 |---|---|
@@ -103,7 +112,7 @@ only under `retro` in the clone's record store
 | `collect` | reads the records, reads whether earlier fixes worked, and draws the sample |
 | `form` | the brief the critic is handed with the sample |
 | `judged` | takes the critic's kept report and prints the findings, with the question for each |
-| `answer`, `filed` | keep what the person answered, and the issue it was filed as |
+| `answer`, `filed` | keep what the person answered, and the issue it was filed as, or that none was |
 | `findings --mjolnir` | the findings kept for Mjolnir, as one list |
 
 What it does not hold: whether a verdict is right, which is the critic's reading; whether a figure

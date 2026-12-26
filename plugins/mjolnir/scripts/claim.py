@@ -194,7 +194,8 @@ class ClaimError(RuntimeError):
 # --------------------------------------------------------------------------------------------
 
 
-UNDER_WAY = "schema.md § 10 → What the tracker says before a claim is taken"
+UNDER_WAY = ("schema.md § 10 → The claim on a work item → What the tracker says before a claim is "
+             "taken")
 TAKEN = "schema.md § 10 → The claim on a work item"
 HELD = "schema.md § 10 → The session holding a claim"
 CUT = "schema.md § 10 → Where a tree is created, and how the session comes to be in it"
@@ -6970,12 +6971,12 @@ def _refusal_texts() -> list[str]:
     import ast  # noqa: PLC0415 -- the suite's
 
     tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
-    take_body = next(one for one in tree.body
-                     if isinstance(one, ast.FunctionDef) and one.name == "take")
+    bodies = [one for one in ast.walk(tree)
+              if isinstance(one, ast.FunctionDef) and one.name in ("take", "gate")]
     known = {"TAKEN": TAKEN, "HELD": HELD, "CUT": CUT, "NAMED": NAMED, "EARLIER": EARLIER,
-             "OVER_CEILING": OVER_CEILING}
+             "OVER_CEILING": OVER_CEILING, "UNDER_WAY": UNDER_WAY}
     found: list[str] = []
-    for one in ast.walk(take_body):
+    for one in (each for body in bodies for each in ast.walk(body)):
         if not (isinstance(one, ast.Raise) and isinstance(one.exc, ast.Call)):
             continue
         said = ""
@@ -6993,9 +6994,11 @@ def _self_test() -> int:
     import run_log  # noqa: PLC0415 -- the reader every refusal's reason goes through
 
     raised_here = _refusal_texts()
-    unnamed = [one[:80] for one in raised_here if run_log._reason(one) == run_log.UNNAMED]
+    unnamed = [one[:80] for one in raised_here if run_log._reason(one) == run_log.UNNAMED
+               or run_log._reason(one).startswith("§")]
     suite.ok("every refusal of a take names the rule it is made by, for the run log",
-             len(raised_here) > 10 and unnamed == [], repr(unnamed))
+             len(raised_here) > 10 and any(UNDER_WAY in one for one in raised_here)
+             and unnamed == [], repr(unnamed))
     suite.ok("and one that cites nothing is what this would redden on",
              run_log._reason("refused: the claim is taken") == run_log.UNNAMED)
     print("Each check is shown a violation it must redden on, then the rule is held.\n")

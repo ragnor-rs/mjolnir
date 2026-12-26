@@ -10,7 +10,8 @@ Usage:
     retro.py judged   --file REPORT [--root DIR]
                                        the findings, once the critic's kept report is read
     retro.py answer   --finding ID (--accepted | --declined) [--root DIR]
-    retro.py filed    --finding ID --item N [--root DIR]
+    retro.py filed    --finding ID (--item N | --nowhere) [--root DIR]
+                                       the issue it went to, or that none was filed
     retro.py findings --mjolnir [--root DIR]
                                        the findings kept for Mjolnir, as one JSON list
     retro.py --self-test
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fnmatch
 import hashlib
 import json
 import os
@@ -62,8 +64,9 @@ CAUSES = (MJOLNIR, CONFIGURATION, PROJECT)
 PROJECT_COMMANDS = ("local_checks.py", "local_tests.py", "performance.py", "deploy_run.py",
                     "ledger.py", "scenarios.py")
 SETTINGS = {"context.py": "context_guard", "spend.py": "spend_guard", "live.py": "live_guard",
-            "window": "context", "save": "context", "save_owed.py": "context",
-            "enforce.py": "host"}
+            "boundary.py": "environment", "documents.py": "documents", "save_owed.py": "context",
+            "enforce.py": "host.checks", "window": "context", "save": "context"}
+READ_AGAIN = "A read this session has already made"
 ACCEPTED, DECLINED = "accepted", "declined"
 ORDER = (*readings.GUARDS, readings.FAILURES)
 VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?(?:\+[0-9a-f]{8})?$")
@@ -152,6 +155,10 @@ def _holding(kept: Kept) -> Record:
 
 def _done(kept: Kept, state: Record) -> None:
     pending = _block(state.pop("pending", {}))
+    for one in (_block(each) for each in _list(state.get("decided"))):
+        if one.get("key") in _list(pending.get("after")):
+            one["read"] = pending.get("until")
+    state["left"] = pending.get("left")
     state["done"] = {"until": pending.get("until"), "figures": pending.get("figures"),
                      "logs": pending.get("logs")}
     kept.write("state.json", state)
@@ -163,6 +170,19 @@ def _git(top: Path, *words: str) -> str | None:
     done = subprocess.run(["git", "-C", os.fspath(top), *words], capture_output=True, text=True,
                           check=False)
     return done.stdout if done.returncode == 0 else None
+
+
+def _landed_on(kept: Kept) -> list[str]:
+    import config  # noqa: PLC0415
+
+    loaded, _why = config.read_or_why(os.fspath(kept.top))
+    globs = loaded.landing_bases() if loaded is not None else []
+    if not globs:
+        return [_integration(kept)]
+    said = _git(kept.top, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/") or ""
+    remote = "refs/remotes/origin/"
+    return [_integration(kept), *(one for one in said.split() if any(
+        fnmatch.fnmatchcase(one[len(remote):], glob) for glob in globs))]
 
 
 def _integration(kept: Kept) -> str:
@@ -179,7 +199,7 @@ def _integration(kept: Kept) -> str:
 
 def _landings(kept: Kept, since: datetime) -> int | None:
     said = _git(kept.top, "log", "--first-parent", f"--since={since.isoformat()}", "--format=%cI",
-                _integration(kept))
+                *_landed_on(kept))
     if said is None:
         return None
     return sum(at is not None and at > since for at in map(_moment, said.split()))
@@ -208,7 +228,7 @@ def _gone(kept: Kept, done: Record) -> list[str]:
     if read is None or now() - read > timedelta(days=30 * (run_log.KEEP_MONTHS - 1)):
         return []
     there = {path.stem for path in (kept.records / "runs").glob("*/*.jsonl")}
-    return sorted(_text(one) for one in _list(done.get("logs")) if one not in there)
+    return sorted(one for one in _block(done.get("logs")) if one not in there)
 
 
 def _somebody_answers(session: str) -> bool:
@@ -251,7 +271,8 @@ def decide(kept: Kept) -> tuple[Record, int]:
     landings = _number(loaded.get("context.review.every_landings"))
     gone = _gone(kept, done)
     if gone and "pending" not in state:
-        done["logs"] = [one for one in _list(done.get("logs")) if one not in gone]
+        done["logs"] = {leaf: one for leaf, one in _block(done.get("logs")).items()
+                        if leaf not in gone}
         state["done"] = done
         kept.write("state.json", state)
         quiet = {"due": False, "unread": [f"{len(gone)} session file(s) of the run log that the "
@@ -310,7 +331,7 @@ def _allowed(state: Record, key: str, figure: float, lower: bool) -> tuple[bool,
     if not was:
         return True, None
     if was.get("decision") == ACCEPTED:
-        return bool(was.get("read")) and was.get("read") != state.get("reading"), None
+        return bool(was.get("read") or was.get("nowhere")), None
     before = readings._numeric(was.get("figure"))
     if before is None:
         return True, None
@@ -321,7 +342,8 @@ def _finding(one: Reading, figure: float, cause: str, **more: object) -> Record:
     return {"id": hashlib.sha256(one.key.encode("utf-8")).hexdigest()[:8], "key": one.key,
             "kind": one.kind, "name": one.name, "reason": one.reason, "figure": figure,
             "calls": one.calls, "hits": one.hits, "no_issue": one.no_issue, "cause": cause,
-            "lower_is_worse": one.lower_is_worse, "version": run_log.version(), **more}
+            "lower_is_worse": one.lower_is_worse, "models": one.models,
+            "versions": one.versions or [run_log.version()], **more}
 
 
 def _judge(state: Record, period: Period, votes: dict[str, list[tuple[str, str]]],
@@ -346,12 +368,14 @@ def _judge(state: Record, period: Period, votes: dict[str, list[tuple[str, str]]
         else:
             was = _block(base.get(one.key))
             refused = _decided(state, one.key)
-            before = readings._numeric(refused.get("figure") if refused.get("decision") == DECLINED
-                                       and was else was.get("value"))
+            before = readings._numeric(was.get("value"))
+            held = readings._numeric(refused.get("figure")) if (
+                refused.get("decision") == DECLINED) else None
             if (one.value is None or before is None or not _enough(one)
                     or (one.kind in readings.COUNTED and _number(was.get("calls")) < SMALLEST)
                     or not _models_agree(one, was)
-                    or not worse(before, one.value, one.lower_is_worse)):
+                    or not worse(before if held is None else held, one.value,
+                                 one.lower_is_worse)):
                 continue
             finding = _finding(one, one.value, _cause(one, ""), before=before,
                                calls_before=_number(was.get("calls")))
@@ -419,7 +443,11 @@ def _facts(one: Record) -> str:
                        + ("sessions." if kind == readings.TOKENS else "calls.")
                        if kind in readings.COUNTED else "."))
     if _number(one.get("no_issue")):
-        said.append(f"{_number(one.get('no_issue'))} of these were made for no issue.")
+        counted = {readings.REFUSALS: "refusals", readings.HANDBACKS: "turns"}.get(kind, "calls")
+        said.append(f"{_number(one.get('no_issue'))} of the {counted} were for no issue.")
+    if one.get("carried") is True:
+        said.append("It was left over at the review before this one, and these are its figures "
+                    "from then.")
     if "declined_at" in one:
         before = readings._numeric(one.get("declined_at")) or 0.0
         said.append(f"You declined it at {_amount(kind, before)}; it is {_amount(kind, figure)} "
@@ -447,8 +475,21 @@ def _question(kept: Kept, one: Record) -> Record:
             "options": options, "multiSelect": False}
 
 
-def _show(kept: Kept, state: Record, found: Sequence[Record], period: Period, base: Record,
+def _carried(state: Record, found: Sequence[Record]) -> list[Record]:
+    keys = {_text(one.get("key")) for one in found} | {
+        _text(_block(one).get("key")) for one in _list(state.get("decided"))}
+    return [{**_block(one), "carried": True} for one in _list(state.get("left"))
+            if _text(_block(one).get("key")) not in keys]
+
+
+def _to_file(kept: Kept, state: Record) -> list[Record]:
+    return [_filing(kept, one) for one in _open_fixes(state)
+            if not (one.get("kept") or one.get("item") or one.get("nowhere"))]
+
+
+def _show(kept: Kept, state: Record, judged_now: Sequence[Record], period: Period, base: Record,
           after: Sequence[str]) -> tuple[Record, int]:
+    found = [*_carried(state, judged_now), *judged_now]
     shown, left = list(found[:SHOWN]), list(found[SHOWN:])
     figures: Record = dict(base)
     for one in period.readings.values():
@@ -458,12 +499,18 @@ def _show(kept: Kept, state: Record, found: Sequence[Record], period: Period, ba
             continue
         figures[one.key] = {"value": one.value, "calls": one.calls, "models": one.models}
     pending = _block(state.get("pending"))
-    pending.update({"figures": figures, "logs": period.logs, "findings": shown})
+    pending.update({"figures": figures, "logs": period.logs, "findings": shown,
+                    "left": [one for one in left if one.get("kind") in ORDER]})
+    if period.log_unread:
+        pending["until"] = _block(state.get("done")).get("until")
     pending.pop("sampled", None)
     state["pending"] = pending
     answer: Record = {}
     if after:
         answer["earlier fixes"] = list(after)
+    owed = _to_file(kept, state)
+    if owed:
+        answer["still to file"] = owed
     if shown:
         answer["questions"] = [_question(kept, one) for one in shown]
         if left:
@@ -471,9 +518,8 @@ def _show(kept: Kept, state: Record, found: Sequence[Record], period: Period, ba
     if period.unread:
         answer["unread"] = _brief(period.unread)
     if shown and period.waits:
-        answer["waits, never compared"] = {name: count for name, count
-                                           in sorted(period.waits.items()) if name in readings.WAITS}
-    if shown:
+        answer["waits, never compared"] = dict(sorted(period.waits.items()))
+    if shown or owed:
         kept.write("state.json", state)
         return answer, SOMETHING
     _done(kept, state)
@@ -488,9 +534,10 @@ def _brief(unread: Sequence[str]) -> list[str]:
 def _landed(kept: Kept, store: Store, item: str, since: str) -> datetime | None:
     logged = store.landed(item)
     said = _git(kept.top, "log", "--first-parent", f"--since={since}",
-                "--format=%cI%x00%B%x01", _integration(kept))
+                "--format=%cI%x00%B%x01", *_landed_on(kept))
     named = re.escape(item if "-" in item else f"#{item}")
-    names = re.compile(rf"\({named}\)|\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+{named}\b",
+    names = re.compile(rf"\A[^\n]*\({named}\)\s*(?:\n|\Z)"
+                       rf"|\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+{named}\b",
                        re.IGNORECASE)
     for one in (said or "").split("\x01"):
         at, _, body = one.strip().partition("\x00")
@@ -502,14 +549,15 @@ def _landed(kept: Kept, store: Store, item: str, since: str) -> datetime | None:
 
 def _open_fixes(state: Record) -> list[Record]:
     return [one for one in (_block(each) for each in _list(state.get("decided")))
-            if one.get("decision") == ACCEPTED and not one.get("read")]
+            if one.get("decision") == ACCEPTED and not (one.get("read") or one.get("nowhere"))]
 
 
 def _since_fix(kept: Kept, store: Store, one: Record, until: datetime) -> Period | None:
     kinds = [_text(one.get("kind"))]
     if one.get("kept"):
         at = _moment(one.get("at"))
-        return store.period(at, until, _text(one.get("version")), kinds) if at else None
+        versions = [_text(each) for each in _list(one.get("versions"))]
+        return store.period(at, until, versions, kinds) if at else None
     item = _text(one.get("item"))
     landed = _landed(kept, store, item, _text(one.get("at"))) if item else None
     return store.period(landed, until, kinds=kinds) if landed else None
@@ -528,7 +576,7 @@ def _after_reading(one: Record, period: Period | None) -> Reading | None:
 
 
 def _say_after(one: Record, period: Period | None, votes: Sequence[tuple[str, str]],
-               reading: str) -> str:
+               settled: list[object]) -> str:
     kind, name = _text(one.get("kind")), _title(one)
     label = f"{name} (issue {_text(one.get('item'))})" if one.get("item") else name
     before = readings._numeric(one.get("figure")) or 0.0
@@ -539,6 +587,8 @@ def _say_after(one: Record, period: Period | None, votes: Sequence[tuple[str, st
                             and now_read.calls < SMALLEST):
         count = now_read.calls if now_read else 0
         return f"{label}: too few calls yet to say, {count} of {SMALLEST}."
+    if not _models_agree(now_read, one):
+        return f"{label}: not compared, because the sessions since ran on other models."
     if kind in readings.GUARDS and now_read.hits:
         given = [verdict for verdict, _cause_ in votes if verdict != "unread"]
         if len(given) < min(SAMPLE, now_read.hits):
@@ -549,7 +599,7 @@ def _say_after(one: Record, period: Period | None, votes: Sequence[tuple[str, st
     lower = one.get("lower_is_worse") is True
     verdict = ("worse" if worse(before, after, lower)
                else "better" if worse(before, after, not lower) else "unchanged")
-    one["read"] = reading
+    settled.append(one["key"])
     return f"{label}: {verdict}. Before {_amount(kind, before)}, after {_amount(kind, after)}."
 
 
@@ -574,8 +624,7 @@ def collect(kept: Kept) -> tuple[Record, int]:
     until = now()
     since = _moment(done.get("until")) or store.first() or until
     stamp = run_log._stamp(until)
-    period = store.period(since, until)
-    state["reading"] = stamp
+    period = store.period(since, until, read=_block(done.get("logs")))
     state["pending"] = {"since": run_log._stamp(since), "until": stamp}
     wanted: list[tuple[str, list[Case], bool]] = []
     for one in _open_fixes(state):
@@ -585,13 +634,24 @@ def collect(kept: Kept) -> tuple[Record, int]:
             if fixed and now_read and now_read.calls >= SMALLEST and now_read.hits:
                 wanted.append((_text(one["key"]), fixed.cases.get(now_read.key, []), True))
     accepted = {_text(one["key"]) for one in _open_fixes(state)}
+    turns = _block(state.get("sampled"))
+
+    def turn(one: Reading) -> tuple[str, int, str]:
+        return _text(turns.get(one.key)), -one.hits, one.key
+
     often = sorted((one for one in period.readings.values() if one.kind in readings.GUARDS
                     and one.hits >= SMALLEST and one.key not in accepted),
-                   key=_most_hits)
+                   key=turn)
+    if len(often) + len(wanted) > GUARDS_SAMPLED:
+        waiting = often[max(GUARDS_SAMPLED - len(wanted), 0):]
+        period.unread.append(f"{len(waiting)} more guard(s) that refused {SMALLEST} times or more, "
+                             "which the next review samples first: "
+                             + ", ".join(f"`{one.name}`" for one in waiting[:SHOWN]))
     wanted += [(one.key, period.cases.get(one.key, []), False) for one in often]
     cases: list[object] = []
     summary: list[object] = []
     for key, every, fixed_one in wanted[:GUARDS_SAMPLED]:
+        turns[key] = stamp
         drawn = _drawn(every, stamp)
         name = " ".join(key.split("|")[1:3])
         if not fixed_one and len(drawn) < SAMPLE:
@@ -603,6 +663,7 @@ def collect(kept: Kept) -> tuple[Record, int]:
                           "transcript": path, "line": line, "handback": case.handback})
     pending = _block(state["pending"])
     pending["unread"] = list(period.unread)
+    state["sampled"] = turns
     kept.write("state.json", state)
     if cases:
         kept.write("sample.json", {"until": stamp, "cases": cases})
@@ -611,18 +672,17 @@ def collect(kept: Kept) -> tuple[Record, int]:
     return _finish(kept, state, store, period, {}, {})
 
 
-def _most_hits(one: Reading) -> tuple[int, str]:
-    return -one.hits, one.key
-
-
 def _finish(kept: Kept, state: Record, store: Store, period: Period,
             votes: dict[str, list[tuple[str, str]]],
             fixed: dict[str, list[tuple[str, str]]]) -> tuple[Record, int]:
     pending = _block(state.get("pending"))
     until = _moment(pending.get("until")) or now()
-    stamp = _text(state.get("reading"))
+    settled: list[object] = []
     after = [_say_after(one, _since_fix(kept, store, one, until),
-                        fixed.get(_text(one.get("key")), []), stamp) for one in _open_fixes(state)]
+                        fixed.get(_text(one.get("key")), []), settled)
+             for one in _open_fixes(state) if one.get("kept") or one.get("item")]
+    pending["after"] = settled
+    state["pending"] = pending
     base = _block(_block(state.get("done")).get("figures"))
     return _show(kept, state, _judge(state, period, votes, base), period, base, after)
 
@@ -681,20 +741,23 @@ def judged(kept: Kept, report: str) -> tuple[Record, int]:
     votes: dict[str, list[tuple[str, str]]] = {}
     fixed: dict[str, list[tuple[str, str]]] = {}
     stops = kept.records / "stops"
-    backs = {one.id: one for one in stop_log.fold(stop_log.events(stops)[0])}
+    backs: dict[str, stop_log.HandBack] = {}
+    with contextlib.suppress(OSError):
+        backs = {one.id: one for one in stop_log.fold(stop_log.events(stops)[0])}
     for one in cases:
         vote = given.get(_text(one.get("id")), ("unread", ""))
         key, back = _text(one.get("key")), _text(one.get("handback"))
         (fixed if one.get("after") is True else votes).setdefault(key, []).append(vote)
         arm = key.split("|")[1]
         if back in backs and vote[0] != "unread" and arm not in backs[back].verdicts:
-            stop_log.judge(stops, back, arm, vote[0] == "right", "session")
+            with contextlib.suppress(OSError):
+                stop_log.judge(stops, back, arm, vote[0] == "right", "session")
     pending = _block(state.get("pending"))
     since, until = _moment(pending.get("since")), _moment(pending.get("until"))
     if since is None or until is None:
         raise Refused("the review's record of its period does not read")
     store = Store(kept.records, kept.root)
-    period = store.period(since, until)
+    period = store.period(since, until, read=_block(_block(state.get("done")).get("logs")))
     period.unread += [_text(one) for one in _list(pending.get("unread"))
                       if one not in period.unread]
     short = [key for key, each in votes.items()
@@ -724,9 +787,9 @@ def for_mjolnir(one: Record) -> Record:
              and _shipped(name))
     ruled = (not reason or reason == run_log.UNNAMED or reason in headings
              or (reason.startswith("§ ") and reason[2:] in numbers))
-    version = _text(one.get("version"))
-    kept: Record = {"kind": kind, "name": name, "reason": reason, "version": version}
-    if not named or not ruled or not VERSION.match(version):
+    versions = [_text(each) for each in _list(one.get("versions"))]
+    kept: Record = {"kind": kind, "name": name, "reason": reason, "versions": versions}
+    if not named or not ruled or not versions or not all(map(VERSION.match, versions)):
         raise Refused("the finding carries a name Mjolnir does not ship, so it is not kept")
     for each in ("figure", "before", "calls", "calls_before", "hits", "judged", "wrong",
                  "no_issue"):
@@ -739,11 +802,32 @@ def for_mjolnir(one: Record) -> Record:
     return kept
 
 
+def _proposed(lines: Record) -> str:
+    import yaml  # noqa: PLC0415
+
+    return ("Proposed for `.claude/mjolnir.yaml`:\n\n```yaml\n"
+            + yaml.safe_dump(lines, sort_keys=False) + "```")
+
+
+def _filing(kept: Kept, one: Record) -> Record:
+    lines = [_facts(one), "", f"Read by a review of Mjolnir's records ({CITATION}). It keeps "
+             "the figure above and reads it again once the fix has landed, so the issue closes "
+             "when it lands."]
+    if one.get("cause") == CONFIGURATION:
+        lines += ["", _setting_lines(kept, one)]
+    return {"finding": one["id"], "file at": kept.root, "title": _title(one),
+            "text": "\n".join(lines)}
+
+
 def _setting_lines(kept: Kept, one: Record) -> str:
     import yaml  # noqa: PLC0415
 
     name = _script(_text(one.get("name")))
-    facet = SETTINGS.get(name, "context")
+    facet = SETTINGS.get(name, "" if one.get("kind") in readings.GUARDS else "context")
+    if not facet:
+        return "The records do not say which setting made it stop."
+    if facet == "context_guard" and one.get("reason") == READ_AGAIN:
+        return _proposed({"context_guard": {"reread": "allow"}})
     try:
         loaded: object = yaml.safe_load(
             (kept.top / ".claude" / "mjolnir.yaml").read_text(encoding="utf-8"))
@@ -754,13 +838,12 @@ def _setting_lines(kept: Kept, one: Record) -> str:
         window = _number(_block(_block(stated).get("window")).get("save_at"))
         proposed: Record = {"context": {"window": {"save_at": round(window * 0.75, -3) and int(
             round(window * 0.75, -3)) if window else 200000}}}
-        return ("Proposed for `.claude/mjolnir.yaml`:\n\n```yaml\n"
-                + yaml.safe_dump(proposed, sort_keys=False) + "```")
-    if facet == "host" or stated is None:
-        return f"The setting to change in `.claude/mjolnir.yaml` is `{facet}`."
+        return _proposed(proposed)
+    if stated is None:
+        return f"The setting it reads in `.claude/mjolnir.yaml` is `{facet}`."
     now_reads: Record = {facet: stated}
-    return (f"The setting to change in `.claude/mjolnir.yaml` is `{facet}`, which reads now:\n\n"
-            "```yaml\n" + yaml.safe_dump(now_reads, sort_keys=False) + "```")
+    return (f"The setting it reads in `.claude/mjolnir.yaml` is `{facet}`. The records do not say "
+            "which value is right. It reads now:\n\n```yaml\n" + yaml.safe_dump(now_reads, sort_keys=False) + "```")
 
 
 def answer(kept: Kept, name: str, decision: str) -> tuple[Record, int]:
@@ -777,36 +860,38 @@ def answer(kept: Kept, name: str, decision: str) -> tuple[Record, int]:
         decided["kept"] = True
         said["kept"] = "in this clone's own records; nothing is filed or sent"
     elif decision == ACCEPTED:
-        said["file at"] = kept.root
-        said["title"] = _title(one)
-        lines = [_facts(one), "", f"Read by a review of Mjolnir's records ({CITATION}). It keeps "
-                 "the figure above and reads it again once the fix has landed, so the issue closes "
-                 "when it lands."]
-        if one.get("cause") == CONFIGURATION:
-            lines += ["", _setting_lines(kept, one)]
-        said["text"] = "\n".join(lines)
+        said.update(_filing(kept, one))
     key = one.get("key")
     state["decided"] = [each for each in _list(state.get("decided"))
                         if _block(each).get("key") != key] + [decided]
     pending["findings"] = [each for each in found if each is not one]
     state["pending"] = pending
-    if pending["findings"]:
-        kept.write("state.json", state)
-    else:
-        _done(kept, state)
+    _settle(kept, state)
     return said, SOMETHING
 
 
+def _settle(kept: Kept, state: Record) -> None:
+    waits = _list(_block(state.get("pending")).get("findings")) or _to_file(kept, state)
+    if waits or "findings" not in _block(state.get("pending")):
+        kept.write("state.json", state)
+    else:
+        _done(kept, state)
+
+
 def filed(kept: Kept, name: str, item: str) -> tuple[Record, int]:
-    if not run_log.ITEM.match(item):
+    if item and not run_log.ITEM.match(item):
         raise Refused("--item takes an issue's identifier")
     with kept.locked():
         state = kept.read("state.json")
         for one in (_block(each) for each in _list(state.get("decided"))):
             if one.get("id") == name and one.get("decision") == ACCEPTED and not one.get("kept"):
-                one["item"] = item
-                kept.write("state.json", state)
-                return {"finding": name, "item": item}, SOMETHING
+                if item:
+                    one["item"] = item
+                    one.pop("nowhere", None)
+                else:
+                    one["nowhere"] = True
+                _settle(kept, state)
+                return {"finding": name, "item": item or None}, SOMETHING
     raise Refused("no accepted finding that goes to a tracker carries that id")
 
 
@@ -817,6 +902,7 @@ class _Asked(argparse.Namespace):
     file: str = ""
     finding: str = ""
     item: str = ""
+    nowhere: bool = False
     accepted: bool = False
     declined: bool = False
     mjolnir: bool = False
@@ -835,7 +921,9 @@ def _parsed(argv: Sequence[str]) -> tuple[argparse.ArgumentParser, _Asked]:
         if name in ("answer", "filed"):
             one.add_argument("--finding", required=True)
         if name == "filed":
-            one.add_argument("--item", required=True)
+            went = one.add_mutually_exclusive_group(required=True)
+            went.add_argument("--item", default="")
+            went.add_argument("--nowhere", action="store_true")
         if name == "answer":
             given = one.add_mutually_exclusive_group(required=True)
             given.add_argument("--accepted", action="store_true")

@@ -4825,6 +4825,8 @@ sets the clock, and runs whole reviews through the commands. It holds:
   holds no planted name, path, issue, session or script of that project;
 - [whether a fix worked](../plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#whether-a-fix-worked)
   to a quarter either way, to too few calls, and to a declined finding's return;
+- what a review leaves for the next one: a finding left over, an accepted one nobody filed, a guard
+  that had no place in the sample, and what a session did after a review closed;
 - every record that is damaged, missing or gone to being named, and a marker planted in the logs and
   the transcripts to being in nothing printed.
 
