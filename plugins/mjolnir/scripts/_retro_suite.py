@@ -709,6 +709,10 @@ class Suite:
         self.check("⛔ nor has one another change only mentions", "no landing" in said, said)
         said = self._fixed("closes", 20, 500, "A change (#40)\n\nCloses #31")
         self.check("a landing that closes the issue is its landing", ": better" in said, said)
+        said = self._fixed("squashed", 20, 500,
+                           "A change (#40)\n\n* Its first part\n\n* Its second part (#31)")
+        self.check("and so is one whose squashed commit carries the issue's number",
+                   ": better" in said, said)
 
         world = self.world("quieter")
         guard: Record = {"id": "g1", "key": f"{readings.REFUSALS}|{GUARD}|{RULE}",
@@ -784,6 +788,21 @@ class Suite:
         self.check("⛔ a finding left over is put at the next review, with its figures",
                    len(again) == 2 and not names & set(again) and all(
                        "40 of 40 calls failed" in one and "left over" in one for one in again), again)
+
+        world = self.world("declined-then-left")
+        failing: Record = {"id": "d1", "key": f"{readings.FAILURES}|{SCRIPT}", "name": SCRIPT,
+                           "kind": readings.FAILURES, "cause": "mjolnir", "calls": 40, "hits": 40}
+        closed = NOW - timedelta(days=9)
+        world.keep_state({
+            "done": {"until": run_log._stamp(closed), "figures": {}, "logs": {}},
+            "decided": [{**failing, "figure": 0.4, "decision": "declined",
+                         "at": run_log._stamp(closed - timedelta(days=9))}],
+            "left": [{**failing, "figure": 1.0, "declined_at": 0.4}]})
+        world.log("one", NOW - timedelta(days=2), [call(SCRIPT)])
+        self._have(world)
+        again = world.questions(world.run("collect")[1])
+        self.check("⛔ and so is one that was declined before it got worse and was left over",
+                   len(again) == 1 and "declined it at 40 %" in again[0], again)
 
         world = self.world("not-filed")
         world.log("one", NOW - timedelta(days=8), [call(PROJECTS_OWN, "failed")] * 20)
@@ -958,6 +977,7 @@ BROKEN: tuple[tuple[str, Group, str, str], ...] = (
      "one.update(read=\"now\")"),
     ("one left over", Suite.cut, "found = [*_carried(state, judged_now), *judged_now]",
      "found = [*judged_now]"),
+    ("one declined, then left over", Suite.cut, 'if _text(one.get("at")) > closed}', "}"),
     ("an issue still to file", Suite.cut, 'or _to_file(kept, state)\n', "\n"),
     ("the run log unread", Suite.cut, "if period.log_unread:", "if False:"),
     ("the guards' turns", Suite.cut, "return _text(turns.get(one.key)),",

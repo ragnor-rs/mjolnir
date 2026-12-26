@@ -14,9 +14,9 @@ quoted: this session reads what the commands print.
 
    - **Exit 3** ⇒ nothing to say. The review is done, and the reply does not mention it.
    - **Exit 4** ⇒ the reply names what is listed under `unread`, and the start goes on.
-   - **Exit 0 with a `sample`** ⇒ step 2. Where it also prints `still to file`, a finding was
+   - **Exit 0 with a `sample`** ⇒ step 2.
+   - **Exit 0 with no `sample`** ⇒ step 4, on what it printed. Under `still to file` is a finding
      accepted at a review that was cut short: it goes to step 6 with this review's own.
-   - **Exit 0 with no `sample`** ⇒ step 4, on what it printed.
    - **Any other exit** ⇒ the reply names the refusal, and the start goes on.
 
 2. **Have the sample judged.** `retro.py form --root <skills-root>` prints the brief. Dispatch

@@ -476,8 +476,10 @@ def _question(kept: Kept, one: Record) -> Record:
 
 
 def _carried(state: Record, found: Sequence[Record]) -> list[Record]:
+    closed = _text(_block(state.get("done")).get("until"))
     keys = {_text(one.get("key")) for one in found} | {
-        _text(_block(one).get("key")) for one in _list(state.get("decided"))}
+        _text(one.get("key")) for one in map(_block, _list(state.get("decided")))
+        if _text(one.get("at")) > closed}
     return [{**_block(one), "carried": True} for one in _list(state.get("left"))
             if _text(_block(one).get("key")) not in keys]
 
@@ -536,9 +538,9 @@ def _landed(kept: Kept, store: Store, item: str, since: str) -> datetime | None:
     said = _git(kept.top, "log", "--first-parent", f"--since={since}",
                 "--format=%cI%x00%B%x01", *_landed_on(kept))
     named = re.escape(item if "-" in item else f"#{item}")
-    names = re.compile(rf"\A[^\n]*\({named}\)\s*(?:\n|\Z)"
+    names = re.compile(rf"(?:\A|^\* )[^\n]*\({named}\)[ \t]*$"
                        rf"|\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+{named}\b",
-                       re.IGNORECASE)
+                       re.IGNORECASE | re.MULTILINE)
     for one in (said or "").split("\x01"):
         at, _, body = one.strip().partition("\x00")
         when = _moment(at)
@@ -843,7 +845,8 @@ def _setting_lines(kept: Kept, one: Record) -> str:
         return f"The setting it reads in `.claude/mjolnir.yaml` is `{facet}`."
     now_reads: Record = {facet: stated}
     return (f"The setting it reads in `.claude/mjolnir.yaml` is `{facet}`. The records do not say "
-            "which value is right. It reads now:\n\n```yaml\n" + yaml.safe_dump(now_reads, sort_keys=False) + "```")
+            "which value is right. It reads now:\n\n```yaml\n"
+            + yaml.safe_dump(now_reads, sort_keys=False) + "```")
 
 
 def answer(kept: Kept, name: str, decision: str) -> tuple[Record, int]:

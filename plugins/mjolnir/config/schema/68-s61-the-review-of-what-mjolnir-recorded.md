@@ -93,8 +93,9 @@ is not held for an after figure. The next review with 20 or more calls in sessio
 landing states both figures, and says better or worse by a quarter, or unchanged. With fewer it says
 there are too few yet. A finding kept for Mjolnir is read over the calls other versions of it made.
 
-A landing is a commit whose message closes the issue or whose title ends on its number, or a merge
-the run log holds for it. A commit that only mentions the issue is none.
+A landing is a commit whose message closes the issue, or whose title, or that of a commit squashed
+into it, ends on the issue's number. A merge the run log holds for the issue is one too. A commit
+that only mentions the issue is none.
 
 A declined finding is not asked again while its figure holds. It returns once the figure is a
 quarter worse than the one it was declined at.
