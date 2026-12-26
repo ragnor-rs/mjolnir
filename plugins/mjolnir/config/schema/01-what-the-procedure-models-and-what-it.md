@@ -61,7 +61,7 @@ ships, by its build's own toolchain declaration, by the setup step of a host run
 and by no role. Nor is it a `requires:` entry
 ([§ 16](19-s16-what-a-run-executed-and-the-count-that.md#16-what-a-run-executed-and-the-count-that-is-the-only-evidence-it-ran), which declares that
 key and states its form once): that key holds a precondition the run does not check itself, which is
-a presence, a state or a credential — so no key is owed for a version ([the reasons](../../../../docs/build-surface.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
+a presence, a state or a credential — so no key is owed for a version ([the reasons](../../../../docs/build-surface/08-the-toolchain-version-is-a-non-goal-and.md#the-toolchain-version-is-a-non-goal-and-the-boundary-is-where-that-is-stated)).
 
 **The test, run on four absences.** All four are commands a project genuinely has and none of them
 is on this surface:

@@ -33,7 +33,7 @@ request shapes each have a home in its layout is a property of that project's
 subject matter, which § 38 leaves in that project's own script.
 
 What is deliberately not held is stated once, with the rule, in
-docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks.
+docs/single-source-of-truth/53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks.
 
 Usage:
     documents.py                  hold this project's documents
@@ -319,6 +319,16 @@ def links(text: str) -> list[tuple[int, str]]:
                 (number, _group(definition, "angled") or _group(definition, "bare"))
             )
     return out
+
+
+def resolved_link(path: str, destination: str) -> tuple[str, str]:
+    target, _hash, fragment = destination.partition("#")
+    target, fragment = unquote(target), unquote(fragment)
+    if not target:
+        return path, fragment
+    if target.startswith("/"):
+        return os.path.normpath(target.lstrip("/") or "."), fragment
+    return os.path.normpath(os.path.join(os.path.dirname(path), target)), fragment
 
 
 def slug(heading: str) -> str:
@@ -832,14 +842,7 @@ def check_every_link_resolves(subject: Subject) -> list[str]:
             if not destination or ABSOLUTE.match(destination) \
                     or destination.startswith("//"):
                 continue
-            target, _hash, fragment = destination.partition("#")
-            target, fragment = unquote(target), unquote(fragment)
-            if not target:
-                resolved = path
-            elif target.startswith("/"):
-                resolved = os.path.normpath(target.lstrip("/") or ".")
-            else:
-                resolved = os.path.normpath(os.path.join(os.path.dirname(path), target))
+            resolved, fragment = resolved_link(path, destination)
             where = f"{path}:{number}: links to {destination!r}"
             # ⚠️ A link climbing out of the repository needs no arm of its own:
             # it resolves to a `../` path no index holds, and is reported below.

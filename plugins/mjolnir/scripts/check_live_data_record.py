@@ -32,7 +32,7 @@ of what this file claims -- **it never reads a store and never asks what is
 applied to one.**
 
 What is deliberately not held is stated once, with the rule, in
-docs/single-source-of-truth.md#a-released-write-against-the-change-that-would-rewrite-it.
+docs/single-source-of-truth/47-a-released-write-against-the-change-that.md#a-released-write-against-the-change-that-would-rewrite-it.
 
 Usage:
     check_live_data_record.py                 hold this change

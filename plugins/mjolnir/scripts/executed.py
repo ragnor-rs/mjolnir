@@ -33,7 +33,7 @@ tree -- the same trust as the commands `host.checks` already states -- and not
 text from outside the procedure.
 
 What is deliberately not held is stated once, with the rule, in
-docs/single-source-of-truth.md#a-tier-held-to-the-count-the-tree-declares.
+docs/single-source-of-truth/22-a-tier-held-to-the-count-the-tree-declares.md#a-tier-held-to-the-count-the-tree-declares.
 
 Usage:
     executed.py                 hold this project's tier to its declaration

@@ -110,7 +110,7 @@ Each criterion is read by one test, and the test is written in a context that ha
 implementation. [§ What earns a test](03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable) states
 why: the order a test is written in measured no effect, and what the test was conditioned on
 measured a large one
-([the reading](../../../../docs/test-first-for-a-model-writer.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
+([the reading](../../../../docs/test-first-for-a-model-writer/04-what-the-model-writer-evidence-says.md#what-the-test-was-conditioned-on-moves-a-great-deal)).
 A writer that has read the code asserts what the code does. A separate context that holds no
 reading tool cannot. This subsection is how a ledger holds that rule.
 

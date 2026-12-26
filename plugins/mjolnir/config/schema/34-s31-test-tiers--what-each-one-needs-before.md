@@ -56,7 +56,7 @@ check.
 
 ⛔ The failure it prevents is a tier that was never run reading as a tier that passed. A tier
 wanting a deploy, a credential, indexed material or money reports nothing when it has none, and
-nothing is read as green. Held by agreement alone, that line has no rail ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
+nothing is read as green. Held by agreement alone, that line has no rail ([the reasons](../../../../docs/build-surface/05-the-tiers-what-each-needs-and-which-are.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 So the list is the suites that need something, not an inventory of every suite a project has. A
 tier needing nothing is stated only where the project wants its criterion on the record, and a
@@ -129,7 +129,7 @@ tiers under the person-judged name.
 ⛔ It is refused wherever a configuration states it. *The host cannot run this tier* is not a
 property of a tier: a project may have the **host** supply the dependency as a service or stand its
 own up inside the run, so the same tier is host-runnable in one project and conditional in another
-([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
+([the reasons](../../../../docs/build-surface/05-the-tiers-what-each-needs-and-which-are.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 ⛔ What carries that split is `stood_up_by`, stated exactly where `needs` carries `dependency` —
 refused anywhere else, since a tier with no dependency has nobody standing one up. Neither value
@@ -155,7 +155,7 @@ lack, and a repeat would be printed twice in the report of what a suite could no
 
 ⛔ `selects` is the criterion a tier's cases are chosen by, written on every entry. There are several
 mechanisms and which one a project uses is its own call, so the facet states *that* a tier says how
-its cases are chosen and never which mechanism ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)). A count never stands alone: a
+its cases are chosen and never which mechanism ([the reasons](../../../../docs/build-surface/05-the-tiers-what-each-needs-and-which-are.md#the-tiers-what-each-needs-and-which-are-asked-for)). A count never stands alone: a
 partially run tier reports which cases were dropped **and by what criterion**, and a number with no
 criterion beside it reads as complete.
 
@@ -187,7 +187,7 @@ leave the count unconfigured, which is § 16's own weaker form and is reported t
 ### An opt-in tier is never started without being asked for
 
 ⛔ `started` is written on every entry but an `acceptance` one, and `asked` is the value that costs
-something. A tier can cost real money a run against a budget that can be exhausted ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for))
+something. A tier can cost real money a run against a budget that can be exhausted ([the reasons](../../../../docs/build-surface/05-the-tiers-what-each-needs-and-which-are.md#the-tiers-what-each-needs-and-which-are-asked-for))
 — so a tier that starts itself spends without supervision. Why `acceptance` is excepted is the
 verdict subsection's below.
 
@@ -215,7 +215,7 @@ reads commands rather than workflows.
 ⛔ `refused_on` is the targets a tier is never run against, and the refusal is an act, not a note.
 The reasons can be unrelated to each other — a suite that writes to a real third-party account, and
 an environment whose quota is the one that caps throughput — so the key carries a target and never a
-reason's vocabulary ([the reasons](../../../../docs/build-surface.md#the-tiers-what-each-needs-and-which-are-asked-for)).
+reason's vocabulary ([the reasons](../../../../docs/build-surface/05-the-tiers-what-each-needs-and-which-are.md#the-tiers-what-each-needs-and-which-are-asked-for)).
 
 The target vocabulary is not this facet's, and an entry here is **resolved** against it. The entity
 a deploy aims at is [§ 33](36-s33-the-deploy-targets-and-what-reaching-one.md#33-the-deploy-targets-and-what-reaching-one-invokes)'s, whose list is

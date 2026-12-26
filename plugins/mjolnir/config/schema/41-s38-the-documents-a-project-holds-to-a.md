@@ -304,7 +304,18 @@ put behind a condition that missed a case, while the check that compared marker 
 throughout. A size and an instruction are not traded: where a document cannot reach its target
 without losing a rule, a stop, a condition or a qualifier, it stays above the target. The person's
 ruling is recorded at [ruling
-92](../../../../docs/divergences-and-rulings.md#92-whether-a-size-budget-refuses-a-change).
+92](../../../../docs/divergences-and-rulings/09-4-the-rulings-part-6.md#92-whether-a-size-budget-refuses-a-change).
+
+**A document over its file target is split, never trimmed.** Its text moves unchanged into a
+directory of its own name, one file for a `##` section, and the document stays at its path as the
+list of them, so a reader opens the list and one part. A section too long for one file becomes
+several, cut between its subsections or its table's rows, each under the section's heading and what
+tells it from the others. A link into a section moves to the part that holds it, a reference by
+position to text that is now in another part becomes a link, and a setting that named the document
+to have its text read names the parts too. The step that reads a project's documents against a
+change reads
+[an index and its parts](69-s62-the-documents-that-describe-what-a-project-does.md#a-document-split-into-parts)
+that way too.
 
 The run prints each of these as recommended, after the size report, and none of them is a problem
 or changes the run's status:
@@ -343,7 +354,7 @@ shows its progress in the build log. `reseed` is retired: nothing refuses a size
 re-seeded, and a stated value is accepted and read by nothing.
 
 What the check deliberately does not hold is stated once, with the carrier's other limits, in
-[`single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
+[`single-source-of-truth.md`](../../../../docs/single-source-of-truth/53-the-documents-against-the-graph-the.md#the-documents-against-the-graph-the-forbidden-list-and-their-own-blocks).
 
 A project stating no `budget` gets the footprint — each governed document's lines and characters —
 and nothing is refused, so the run never reads as holding a size nobody stated.
@@ -375,7 +386,7 @@ for it.
   [the next subsection](#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back).
 
 ⛔ **The ceiling is stated by every configuration setup writes**, the person's ruling recorded at
-[ruling 91](../../../../docs/divergences-and-rulings.md#91-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
+[ruling 91](../../../../docs/divergences-and-rulings/09-4-the-rulings-part-6.md#91-a-rules-file-every-session-is-handed-counted-against-a-ceiling-every-project-states).
 setup proposes the block from a measurement — the ceiling at the total held, the target at the size
 once every `##` unit of a rules file has moved out — and refuses to write a configuration stating no
 `always_loaded.tokens`, naming the key. The adoption check reports a project stating none as not
@@ -389,7 +400,7 @@ it, and that split lands only with every unit of its text carried over.** The ha
 file into every request of every session and warns past a limit of its own; a longer file is
 followed less, and nothing in a project's loop said so. The person's ruling, and why it is held to
 rules files alone, is
-[ruling 95](../../../../docs/divergences-and-rulings.md#95-a-rules-file-over-its-ceiling-and-the-start-it-stops).
+[ruling 95](../../../../docs/divergences-and-rulings/10-4-the-rulings-part-7.md#95-a-rules-file-over-its-ceiling-and-the-start-it-stops).
 
 | key | what it holds | what counts toward it |
 |---|---|---|

@@ -21,7 +21,7 @@ never their sequence; a project writing it in another order gets the procedure's
 
 Which thirds run is configuration and is derivable from no other axis: a project that runs the
 commit third alone may have a tracker, so the presence of one answers nothing here — and neither
-does the inventory key *(role, carrier)*. The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-bookkeeping-role-and-the-two-keys-that-came-out-of-it).
+does the inventory key *(role, carrier)*. The reasons are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface/28-the-bookkeeping-role-and-the-two-keys-that.md#the-bookkeeping-role-and-the-two-keys-that-came-out-of-it).
 
 - ⛔ An empty list is the configuration of a project that maps no bookkeeping role, and a project
   that maps one ([§ 7](10-s7-carrier.md#7-carrier)'s `carriers`) and states an empty list is refused — the two would

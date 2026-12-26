@@ -47,7 +47,7 @@ roots:
 **The grain is per repository and not per project**, for three axes at once: the path above, the
 host with its `checks` ([§ 2](05-s2-code-host.md#2-code-host)), and the branch model ([§ 10](13-s10-branch-model.md#10-branch-model)).
 Two repositories of one project may share nothing but the host kind: the check sets, the number of
-long-lived branches and whether a deploy takes a ref can each differ between them ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+long-lived branches and whether a deploy takes a ref can each differ between them ([the reasons](../../../../docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md#a-verdict-is-a-command-a-root-and-a-condition)).
 
 **The single form stays valid and keeps its meaning.** A project with one code repository writes
 the path above, with `host` and `branch_model` at the top level; the reader resolves it to one named
@@ -98,7 +98,7 @@ roots:
 **The directory a command runs in is a fact of its own, and no other key on this surface states
 it.** A stack may run a verdict command somewhere other than the code root, and one with two package
 roots, each with its own manifest, and no manifest at the top has **no command valid at the code
-root at all** ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+root at all** ([the reasons](../../../../docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md#a-verdict-is-a-command-a-root-and-a-condition)).
 
 This is not the collection above. That collection is per *repository*, for the three axes that
 differ with one — the host, its `checks` and the branch model. These roots differ in the directory
@@ -167,7 +167,7 @@ package root and a pure check in the other, and a guard cannot classify it. The 
 the key and refused by nothing: a flag a project writes inside a command is a flag some command
 legitimately takes, so a reader forbidding one by name would refuse a verdict command that needs it.
 What a role is held to is the sweep that forbids a directory flag inside a *role's* own text, whose
-reach and its limit are in [`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth.md#what-this-sweep-deliberately-does-not-check).
+reach and its limit are in [`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth/07-the-second-sweep-naming-no-other-project.md#what-this-sweep-deliberately-does-not-check).
 
 **A command stating no `command_root` runs at the code root, and `code_root_runs_nothing: true`
 stops that command with the roots named.** The flag is what makes the omission a question, and it
@@ -266,7 +266,7 @@ only consumes this surface, the rule above has nothing to prefer: it carries no 
 it is held to the commit the install serves, and a key marked required there invalidates every
 configuration written before it at the instant that commit lands — no install step run, no session
 restarted
-([the reasons](../../../../docs/configuration-surface.md#the-same-failure-in-an-adopter-which-no-resolution-rule-reaches)).
+([the reasons](../../../../docs/configuration-surface/27-the-surface-a-tree-is-held-to-and-the.md#the-same-failure-in-an-adopter-which-no-resolution-rule-reaches)).
 A guard saying it cannot read a configuration and a project that never wrote one are the same
 silence to whoever is reading.
 

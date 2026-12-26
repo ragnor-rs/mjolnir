@@ -19,7 +19,7 @@ Which directory each store resolves to is stated in
 [schema § 11](../plugins/mjolnir/config/schema/14-s11-session-context.md#the-store-and-when-an-in-tree-store-is-safe).
 In the tables, `records/` stands for the record store, `mjolnir/records` in the clone's git
 directory. What `tools/check_artifacts.py` holds this document to, and what it cannot, is in
-[the checks' own document](single-source-of-truth.md#the-artifacts-against-the-scripts-that-write-them).
+[the checks' own document](single-source-of-truth/16-the-artifacts-against-the-scripts-that.md#the-artifacts-against-the-scripts-that-write-them).
 
 ## The artifacts
 

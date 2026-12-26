@@ -7,7 +7,7 @@ name: Nothing deferred
 #
 # ⛔ This is the one workflow here that holds a token scope. Why that is a departure worth making,
 # and what it buys, is stated once in
-# docs/single-source-of-truth.md#the-gate-on-the-change-nothing-is-deferred — not repeated here.
+# docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred — not repeated here.
 
 on:
   # ⚠️ Two events of a change, because the signal this gate exists for arrives without a commit. A review is

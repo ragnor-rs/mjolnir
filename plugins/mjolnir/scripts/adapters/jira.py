@@ -94,7 +94,7 @@ interface**: the two variables below are what a run needs and this repository's
 own shell holds neither. Every shape below is read from the tracker's published
 reference or measured through an interface that is not this one; which is which,
 and the answers that are the reference's alone, are recorded in
-`docs/configuration-surface.md`.
+`docs/configuration-surface/06-the-tracker-port-part-2.md`.
 """
 
 from __future__ import annotations

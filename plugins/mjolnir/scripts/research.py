@@ -129,7 +129,7 @@ AGENTS = os.path.join(HERE, "..", "agents")
 HOOKS = os.path.join(HERE, "..", "hooks", "hooks.json")
 
 # The agent type the harness reports for a worker's tool call, measured live in
-# a hook payload (docs/configuration-surface.md records the measurement).
+# a hook payload (docs/configuration-surface/53-an-items-research-handed-to-workers-that.md).
 WORKER = "mjolnir:researcher"
 # The design stage's planner, which writes the item's four documents into the store and
 # nothing else. Its type is read the same way: the `agent_type` the harness documents for a call

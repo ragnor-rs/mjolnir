@@ -50,7 +50,7 @@ release:
 states where a version is written. The two are different roles and the preconditions are the test: a
 deploy names a target environment and is refused without an explicit go for a live one, while a
 release names a version and is refused without landed work to carry it. The ruling is recorded ([the
-reasons](../../../../docs/configuration-surface.md#the-release-half-which-is-configuration-as-data)).
+reasons](../../../../docs/configuration-surface/38-the-release-half-which-is-configuration-as.md#the-release-half-which-is-configuration-as-data)).
 
 It states no version scheme, no build file's syntax, no tag format, no package registry and no
 publishing command. Two exceptions are ones a project opts into: `development.next`'s increment

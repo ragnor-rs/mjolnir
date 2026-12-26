@@ -116,6 +116,11 @@ def _result(**fields: reader.Value) -> reader.Block:
     return made
 
 
+def _answer(said: str) -> reader.Block:
+    loaded: object = json.loads(said)
+    return reader.as_block(reader.as_value(loaded))
+
+
 def _without(block: reader.Block, field: str) -> reader.Block:
     return {name: value for name, value in block.items() if name != field}
 
@@ -414,6 +419,81 @@ def _bound(where: str, check: Check) -> None:
           found == ["README.md", "docs/**/*.md", "docs/**/*.rst"], found)
 
 
+def _split(where: str, check: Check) -> None:
+    print("\nA listed document that is an index of parts:")
+    one = _World(os.path.join(where, "split"), ["docs/guide.md"])
+    printing, saving, asking = (f"docs/guide/{name}.md" for name in ("printing", "saving", "asking"))
+    one.write(GUIDE, "A guide.\n\n- [Printing](guide/printing.md)\n- [Saving](guide/saving.md)\n")
+    one.write(printing, "It prints one line.\n")
+    one.write(saving, "It saves.\n")
+    one.commit("a guide in parts")
+    one.git("branch", "-f", BASE, "HEAD")
+    one.write("app.py", "print(1)\nprint(2)\n")
+    status, said = one.call("decide")
+    decided = _answer(said)
+    check("`decide` names the index and its parts, and lists the index alone",
+          status == 0 and decided["files"] == [GUIDE]
+          and decided["indexes"] == {GUIDE: [printing, saving]}, said)
+
+    def parts(*read: str, why: str = "the parts on printing", **more: reader.Value) -> reader.Block:
+        entry: reader.Block = {"index": GUIDE, "read": [*read], "why": why}
+        return _result(read=[GUIDE], none_affected=True, parts=[{**entry, **more}])
+
+    refusals: tuple[tuple[str, reader.Block, str], ...] = (
+        ("a result that does not say which parts were read", _result(
+            read=[GUIDE], none_affected=True), "never read as none"),
+        ("a choice of parts with no reason", parts(printing, why=" "), "were chosen"),
+        ("a part of no index", parts("README.md"), "no parts of"),
+        ("parts of a document that is no index", parts(printing, index="README.md"),
+         "no listed index"),
+        ("an index left out of what was read", {**parts(printing), "read": []}, GUIDE),
+    )
+    for label, given, fragment in refusals:
+        status, said = one.keep(given)
+        check(f"⛔ {label} is refused", status == 1 and fragment in said, said)
+    status, said = one.keep(parts(why="no part is about counting lines"))
+    check("a result saying that no part is concerned is kept", status == 0, said)
+    status, said = one.keep(parts(printing))
+    check("a part read counts as a document read", status == 0
+          and _answer(said)["covers"] == [GUIDE, printing], said)
+    clear: reader.Block = {"item": ITEM, "read": [GUIDE, printing], "findings": []}
+    status, said = one.review(clear)
+    check("⛔ a review that does not choose the parts again is refused",
+          status == 1 and "never read as none" in said, said)
+    choice: reader.Block = {"index": GUIDE, "read": [saving], "why": "saving prints too"}
+    status, said = one.review({**clear, "parts": [choice]})
+    check("one that reads a part the result left out is kept", status == 0
+          and _answer(said)["covers"] == [GUIDE, printing, saving], said)
+    encoded = "docs/guide/two words.md"
+    one.write(encoded, "Two words.\n")
+    for form in ("guide/two%20words.md", "/docs/guide/two%20words.md"):
+        one.write(GUIDE, f"A guide.\n\n- [Two words]({form})\n")
+        check(f"an index that links a part as `{form}` is an index",
+              GUIDE in reader.as_block(_answer(one.call("decide")[1])["indexes"]), form)
+    one.write(GUIDE, "A guide.\n\n- [Printing](guide/printing.md)\n- [Saving](guide/saving.md)\n")
+    os.remove(os.path.join(one.root, encoded))
+    one.write(saving, "It saves two lines.\n")
+    check("⛔ a part changed since makes the result stale", saving in one.why(), one.why())
+    status, said = one.keep(parts(printing))
+    check("⛔ and a changed part left out of the choice is refused",
+          status == 1 and saving in said and "changes" in said, said)
+    status, said = one.keep(parts(printing, saving))
+    check("one that names it is kept", status == 0, said)
+    short: reader.Block = {"index": GUIDE, "read": [printing], "why": "printing"}
+    status, said = one.review({**clear, "read": [GUIDE, printing, saving], "parts": [short]})
+    check("⛔ and a review whose choice leaves out a changed part is refused",
+          status == 1 and saving in said and "changes" in said, said)
+    one.write(asking, "It asks.\n")
+    check("a part the index does not link is still named", asking in one.call("decide")[1], "")
+    one.write(GUIDE, "A guide.\n")
+    check("a document that links nothing in the directory of its name is no index",
+          _answer(one.call("decide")[1])["indexes"] == {}, "")
+    one.write(GUIDE, "A guide.\n\n- [Printing](guide/printing.md)\n")
+    one.state(["docs/**/*.md"])
+    check("⛔ and a part a pattern lists itself is read whole, never chosen",
+          _answer(one.call("decide")[1])["indexes"] == {}, "")
+
+
 def _disabled(where: str, check: Check) -> None:
     print("\nPlanted: with a refusal taken out, what it refuses is kept:")
     one = _World(os.path.join(where, "disabled"), ["README.md"])
@@ -450,6 +530,7 @@ def self_test() -> int:
         _listed(where, check)
         _unlisted(where, check)
         _bound(where, check)
+        _split(where, check)
         _disabled(where, check)
     print()
     if failures:

@@ -83,7 +83,7 @@ the repository the host facet already names, and the second addresses nothing at
 ([`The trackerless adapter`](#the-trackerless-adapter-and-a-kind-with-no-implementation) below).
 Nothing here refuses a key this surface does not declare, so a project may carry one and some do —
 a gap in what holds configurations to this surface, not a licence, recorded in
-[`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth.md).
+[`docs/single-source-of-truth.md`](../../../../docs/single-source-of-truth/05-what-it-deliberately-does-not-check.md#what-it-deliberately-does-not-check).
 
 **A field the site requires at creation goes with the create, and `create_fields` states which.**
 Each entry names the field the way the site does. Its `value` is sent on every filing unless the
@@ -133,7 +133,7 @@ table's port being the `# port:` marker on each `kind` line above, read as
 [§ 26](29-s26-the-day-logs-destination-port.md#which-section-a-ports-operation-list-is-read-from) states. An operation always exists; its
 **capability** may be absent. **No absence is an error**: it takes the third column's fallback,
 the role is told which, and improvises nothing. The shapes of the rows, and the operations no shape
-is stated for, are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface.md).
+is stated for, are in [`docs/configuration-surface.md`](../../../../docs/configuration-surface/05-the-tracker-port.md#the-tracker-port).
 
 | Operation | What the procedure asks for | When the capability is absent |
 |---|---|---|
@@ -446,7 +446,7 @@ It is read for the **report** and never for the pass.
 Procedure rather than configuration, and there is no key that turns it off — the placement
 [`§ 4.2`](07-s4-work-item-facets.md#42-status--an-ordered-set-of-name-role-writer) gives the status word and
 [`§ 4.6`](07-s4-work-item-facets.md#46-priority) the priority word. The measurement behind it is in
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md), which is also where each
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/05-the-tracker-port.md#reading-a-dependency-back-per-tracker-and-the-one-tracker-that-cannot), which is also where each
 tracker's own form for both halves is recorded, the absence included. **No tracker's own name for
 the relation reaches a role**: the procedure names the two operations above.
 

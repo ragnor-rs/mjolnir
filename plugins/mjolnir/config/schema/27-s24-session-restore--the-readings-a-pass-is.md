@@ -5,7 +5,7 @@ The counterpart of [§
 that role persists what happened at a boundary, this one restores what is in flight at the start of
 a pass. ⛔ It declares no key. Which readings a load takes is procedure: which thirds a save runs
 differs between projects, while nothing yet shows that what a pass has to be handed to resume does
-([the reasons](../../../../docs/configuration-surface.md#the-role-that-restores-a-session)).
+([the reasons](../../../../docs/configuration-surface/01-gating-is-a-role-of-its-own.md#the-role-that-restores-a-session)).
 
 ```yaml
 # procedure: readings
@@ -305,7 +305,7 @@ confirmation that is not two texts is read as none.
 A resume into a nearly full window is a different starting position from a resume into an empty
 one, and the report says which. It is the one reading the harness hands a session unasked, it
 arrives on the event that opens a session, and
-[`docs/configuration-surface.md`](../../../../docs/configuration-surface.md#the-threshold-the-window-is-read-against)
+[`docs/configuration-surface.md`](../../../../docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-threshold-the-window-is-read-against)
 records why this reading arrives only on a resume; the window read while it fills is
 [§ 11](14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills)'s.
 
@@ -319,4 +319,4 @@ separate and the report says which of them said nothing.
 this was written against, a resumed session's event carried no token count, no time since the last
 response and nothing about the prompt cache — so a role relying on them would report a resume as
 cheap, an unstated figure and a small one reading identically
-([the measurement](../../../../docs/configuration-surface.md#what-a-resumed-session-is-actually-handed)).
+([the measurement](../../../../docs/configuration-surface/19-the-window-is-a-resource-the-loop-spends.md#what-a-resumed-session-is-actually-handed)).

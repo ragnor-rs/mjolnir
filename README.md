@@ -120,11 +120,11 @@ What each role writes, and who reads it: [artifacts](docs/artifacts.md).
 
 Every rule is stated once, in [`schema.md`](plugins/mjolnir/config/schema.md); each line links it.
 
-- **No other project is named here** — [the sweep](docs/single-source-of-truth.md#the-second-sweep-naming-no-other-project). Exceptions: placeholders in `config/examples/`,
+- **No other project is named here** — [the sweep](docs/single-source-of-truth/06-the-second-sweep-naming-no-other-project.md#the-second-sweep-naming-no-other-project). Exceptions: placeholders in `config/examples/`,
   this repository's own slug in the install command, `.claude/mjolnir.yaml` and the documents, and cited
-  public artifacts ([measurements](docs/configuration-surface.md#the-window-is-a-resource-the-loop-spends)). No skill or hook carries a value.
+  public artifacts ([measurements](docs/configuration-surface/18-the-window-is-a-resource-the-loop-spends.md#the-window-is-a-resource-the-loop-spends)). No skill or hook carries a value.
 - **Two sessions never take the same item** — [the claim](plugins/mjolnir/config/schema/13-s10-branch-model.md#the-claim-on-a-work-item).
-- **Nothing is deferred** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred), [the gate](docs/single-source-of-truth.md#the-gate-on-the-change-nothing-is-deferred).
+- **Nothing is deferred** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#nothing-is-deferred), [the gate](docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred).
 - **Files keep a fixed prose width** — [the rule](plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md#prose-line-width).
 - **A file says what is true now, not how it got there** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#an-artifact-states-what-is-true-now).
 - **A code comment is added only where somebody asked for it or a tool reads it** — [the rule](plugins/mjolnir/config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).

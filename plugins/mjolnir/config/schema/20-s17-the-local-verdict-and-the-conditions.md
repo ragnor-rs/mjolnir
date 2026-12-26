@@ -48,7 +48,7 @@ member of a list sits at no path a marker or a condition can reach.
   toolkit installs is registered here.
 - **And it changes nothing.** A command that repairs what it judges is not a local verdict, and this
   is stated at the key, not refused by the reader: one command name can be a verdict under one root
-  and a rewrite under another, and nothing tells the two apart mechanically ([the reasons](../../../../docs/build-surface.md#a-verdict-is-a-command-a-root-and-a-condition)).
+  and a rewrite under another, and nothing tells the two apart mechanically ([the reasons](../../../../docs/build-surface/01-a-verdict-is-a-command-a-root-and-a.md#a-verdict-is-a-command-a-root-and-a-condition)).
 - **`proves` is what a pass establishes, and it is stated, not inferred from the command.** A
   verdict with no claim beside it is read as proving whatever the reader needed it to prove. It is
   what a report names beside the verdict.
@@ -60,7 +60,7 @@ member of a list sits at no path a marker or a condition can reach.
   green.** A credential is a case of the second, answerable as presence and never as validity. An
   unmet precondition is not downgraded to a warning, for the reason § 13's `answered_by: human`
   check blocks rather than being optimistically assumed. A run in which a check could not run is not
-  a clean one ([the reasons](../../../../docs/build-surface.md#preconditions-a-command-does-not-check-itself)).
+  a clean one ([the reasons](../../../../docs/build-surface/03-preconditions-a-command-does-not-check.md#preconditions-a-command-does-not-check-itself)).
 
 **What runs an entry.** Where the project's `done:` list carries a `local` check — or a `gate_green`
 on a project whose host runs nothing — the entries are the **finishing** role's, run and never
@@ -80,7 +80,7 @@ no role could read it.
 **A local verdict can exit zero having proved nothing, and the ways it does are not the host's
 ways.** The host's are absence of signal — no run, a run that executed no step, a run for another
 commit — and § 2 carries all of them. Here the command **succeeds**. It does so in six shapes, and
-[the list](../../../../docs/build-surface.md#what-a-pass-does-not-prove-six-shapes) is where they live.
+[the list](../../../../docs/build-surface/02-what-a-pass-does-not-prove-six-shapes.md#what-a-pass-does-not-prove-six-shapes) is where they live.
 
 **`invalidate` is the command that defeats a cached, incremental or stale pass, and it is a command,
 not a form of the one it guards.** Some defeats are states to destroy — a volume that has to be
@@ -97,7 +97,7 @@ changed, and a replay reads exactly like a pass. The invalidation's own failure 
 
 **`counts_when` is the condition under which this verdict is the one to read, and it is the change's
 property, not the command's.** Whether the host's verdict covers this code is answered before a
-local check runs, and [the conditions of that](../../../../docs/build-surface.md#whether-the-hosts-verdict-covers-this-code) are already stated — § 2 carries the four
+local check runs, and [the conditions of that](../../../../docs/build-surface/04-whether-the-hosts-verdict-covers-this-code.md#whether-the-hosts-verdict-covers-this-code) are already stated — § 2 carries the four
 preconditions, the absence rule, the workflow-name key and the path filter. This key states the one
 condition none of those reaches: where the host's checks run only on a change whose base is a
 release branch, the host runs almost nothing for an ordinary change and the local verdict is the
@@ -135,7 +135,7 @@ state one check in two places, free to disagree about what it runs and when.
 
 The complement is what this facet is for: a command **no** entry mirrors is the one that must run
 locally, because nothing else will ever answer it — an acceptance suite mirrored by no workflow at
-all, for one ([the reasons](../../../../docs/configuration-surface.md#a-green-gate-is-not-a-definition-of-done)).
+all, for one ([the reasons](../../../../docs/configuration-surface/07-what-is-an-ordered-list-of-named-checks.md#a-green-gate-is-not-a-definition-of-done)).
 
 *Already mirrors* is not a comparison against one string: a command colliding with the second of a
 workflow's commands is as duplicated as one colliding with the first, so the refusal reads whatever

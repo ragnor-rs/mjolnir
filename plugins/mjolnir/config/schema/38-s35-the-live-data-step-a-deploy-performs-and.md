@@ -61,7 +61,7 @@ It states no store, no connection, no credential, no schema and no detection of 
 Each is [the boundary](01-what-the-procedure-models-and-what-it.md#what-the-procedure-models-and-what-it-only-names-and-calls)'s middle column
 read against this step: *which* writes a given deploy owes is worked out from a project's own
 history — from the covered items' commits, or from the last release tag — and neither derivation is
-a fact another project shares ([the reasons](../../../../docs/configuration-surface.md#the-live-data-step-and-the-stops-it-carries)). So `apply` is one command stated whole, and whether
+a fact another project shares ([the reasons](../../../../docs/configuration-surface/39-the-live-data-step-and-the-stops-it.md#the-live-data-step-and-the-stops-it-carries)). So `apply` is one command stated whole, and whether
 it has anything to do on a given run is the command's own answer.
 
 The block is a target's and not a project's. One of a project's targets may have a live store and

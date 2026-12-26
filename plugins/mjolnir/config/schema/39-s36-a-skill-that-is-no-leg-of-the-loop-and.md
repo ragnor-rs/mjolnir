@@ -12,7 +12,7 @@ configuration stating one is refused with the key named.
 What decides it is the scope and not the duplication. The de-duplication test is how a candidate is
 *found* — more than one copy, already diverging, nothing in the procedure that belongs to any one
 project — and passing it admits nothing. A candidate that fails that test and one that passes it
-cleanly get the same answer ([the reasons](../../../../docs/configuration-surface.md#skills-outside-the-loop-and-why-none-is-carried)).
+cleanly get the same answer ([the reasons](../../../../docs/configuration-surface/40-skills-outside-the-loop-and-why-none-is.md#skills-outside-the-loop-and-why-none-is-carried)).
 
 The list that decides is [§ The loop](03-the-loop.md#the-loop)'s, and it is closed. A role is on it because the
 route needs a leg there, which is a statable reason and the same one every time; a utility admitted
@@ -54,7 +54,7 @@ pass, and § 39 reports a project keeping no corpus as a stated absence and proc
 once those values are configuration is a role that asks the configured questions and writes the
 configured headings, which is the pointer
 [the subsection below](#why-a-utility-has-no-home-on-this-surface-from-either-direction) forecloses
-([the reasons](../../../../docs/configuration-surface.md#the-role-that-writes-a-specification-and-the-half-already-carried)).
+([the reasons](../../../../docs/configuration-surface/44-the-role-that-writes-a-specification-and.md#the-role-that-writes-a-specification-and-the-half-already-carried)).
 A project that writes its specification by a procedure of its own routes to it, as
 [the last subsection](#a-project-that-writes-its-own-specification-routes-to-a-carrier-of-its-own)
 states.

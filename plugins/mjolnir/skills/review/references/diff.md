@@ -81,6 +81,7 @@ anything is said about it.
   ```
 
   ⛔ The result is a claim, not a verdict: read each document it names and each listed one again,
+  choose the parts of each index again from its own list,
   and where no list is stated, search for one it missed. A document still wrong, new behaviour it
   leaves out, and a result that is missing or out of date are each a finding. Then keep this role's
   own reading, in the fields `product_documents.py form` prints, once the result holds at the head:

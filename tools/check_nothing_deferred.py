@@ -19,7 +19,7 @@ are read here:
 That second one is why this gate holds a token scope where its siblings hold
 none. What the scope is, what it buys, and what it measurably did not buy on
 this repository's history are stated once, in
-docs/single-source-of-truth.md#the-gate-on-the-change-nothing-is-deferred, and
+docs/single-source-of-truth/08-the-gate-on-the-change-nothing-is-deferred.md#the-gate-on-the-change-nothing-is-deferred, and
 are not repeated here or in the workflow file.
 
 Measured on this repository, which is what made the rule procedure: a pull

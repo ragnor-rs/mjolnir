@@ -1,0 +1,85 @@
+## 4. The rulings, part 8
+
+### 105. Whether a long document is split, and what a whole file is held to
+
+| # | Divergence | Ruling | Outcome lives in |
+|---|---|---|---|
+| 105 | A document of `docs/` had a recommended size for each section and none for the file, so three grew to several times what a session can read at once, and the step that reads documents against a change would read one of them whole on every change (#954) | **Every document has a recommended size for the whole file, and one over it is split into an index and parts.** The person's words, 2026-12-26: "repo shouldn't have large docs" and "the large documents should be split as part of #954. budgets should be set". A split moves text and drops none. The sizes stay recommended, by (92): a file kept over its target is named in the baseline with its size. Reading every part of a split document on every change was declined, since the split would then save nothing: the index is read and the parts the change concerns, and the choice is stated and made again by the review | [schema § 38 → A document's size](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-documents-size-held-against-a-budget-the-configuration-states), [schema § 62 → A document split into parts](../../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#a-document-split-into-parts) |
+
+### Where a ruling overrode a stated counter-argument
+
+- **(8) was procedure and is now a choice.** It held that a project able to configure it would be
+  choosing whether its tracker may hold two statements of one job. An appended section is one
+  item, though, and the case against it was the scope's readability. Where somebody outside the
+  build accepts items before work starts, a rewrite changes accepted text with only a comment to
+  show for it. `rewrite` stays the default. A project choosing `append` pays the
+  readability cost: its items' scope is read across the body and every dated section in order.
+- **(5) overrides a direct argument against rounding down**: a deliberate under-statement is as
+  wrong as an invented hour. It pairs with (4), since both cut one way.
+- **(1) overrides its own first form**, the one ruling here replaced rather than extended. It was
+  first settled as a project-level value. A key whose value one project needs two of is the shape to
+  look for, and the axis is then the role rather than the project.
+- **(29) overrides the simplest shape, one file at a stated path.** The four readings that moved it
+  are about what a second reader of the store needs and what a store that is not a file has. One of
+  the four rests on a role that is proposed and not built. A second copy of the contract per port
+  was rejected as a second place a fallback could be defaulted; a sibling module and one entry per
+  day across projects were rejected with the argument recorded beside the port.
+- **(70) overrides its own first form**, which held that a per-deliverable invoice joined two roles
+  each forbidden the other's half. Neither half moved: the hours breakdown still reads no rate, and
+  billing still reads no commit. What made it one role's was reading the breakdown's lines as data
+  rather than calling it, and seeing the second invoice type as general rather than a project's own.
+- **(71), (72) and (73) override three statements of § The loop, each by keeping its reason.**
+  Once per head, the self-answer and the ask's not being configuration each argued from a property
+  — no fresh cap, nothing merged on a self-reading, no loop that merges unasked — and each property
+  is still held, by where the count lives, by which reading a merge may act on, and by the default.
+  What is given up is the sentence, and with it the guarantee that no configuration reaches the
+  merge.
+- **(2) overrides a *measured* claim** rather than a preference — two upstream issue numbers about
+  permission-allowlist pollution, not re-verified. Repeated message flags are right either way.
+- **(12) overrides the key's own stated purpose**, which was to let a reader tell a facet absent by
+  decision from one that did not exist when the file was written. That purpose is met by the
+  requiredness and `absent_reason` markers; what is given up is a diagnostic on a stale file,
+  stated on the surface beside the retirement.
+- **(14) withdraws a deliberate tolerance**: a `mirrors` holding a list of commands, accepted so the
+  collision check could read whatever an entry mirrored rather than hold nothing — and
+  the reader said in as many words that it promised nothing about this shape. The ruling takes
+  the second way of stating one fact and gives back the per-command job and filter the list could
+  not carry. A configuration written the tolerated way stops loading, stated on the surface beside
+  the refusal.
+- **(15) extended a key no consumer read at the time; (16) gave it one**, which matches a trigger's
+  clause against the change's own event type and reports *no answer* where that type was never
+  established. The counter-argument was that no consumer then read a type, and recording the limit
+  would have been legitimate. What decided against it is the consumer that writes a verifier, the
+  drift check (#49): comparing the facet
+  to the workflow files with a dimension the facet cannot express, it could only report drift on a
+  correct entry, green on an incomplete one, or the dimension undeterminable. The ruling rests on
+  one entry: every other workflow in this repository states no `types:` key.
+- **(10) was provisional and is no longer.** *Almost nothing survives extraction* held for the
+  content and not the shape: no host, service, secret, build step or tier selection became
+  shareable, while the third invocation shape, the inversion of liveness, the tracker write and the
+  batch did. What reading a deploying role by its structure alone misses is what it *does with what
+  it learned*.
+- **(41) overrides the shape argument** that one role rendering two outputs is less to configure.
+  Permissions decide: the two are alike in period and reader and differ in what each may do with
+  the hours, and a mode is a switch on a role that may already do both. A project wanting both
+  writes two artifact triples, and the rail keeps a presentation of a figure from becoming a
+  second measurement of it.
+- **(51) overrides a strong case.** A project replacing another plugin with this one needs every
+  capability it used carried over or written down as dropped, and this may be one. Neither available
+  shape survives its own test: a leg whose
+  configured values no other leg reads, or a facet whose values nothing reads. The cost: a project
+  arriving with raw sources and no specification gets only the three source rules on the filing
+  leg, and a route to a carrier of its own for the writing.
+
+### Further things that are configuration, not procedure
+
+The **readiness gate**
+([schema § 5](../../plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md#5-readiness-gate--an-ordered-predicate-list)),
+the day log's **exclusion list**
+([schema § 9](../../plugins/mjolnir/config/schema/12-s9-day-log.md#9-day-log)) and **what counts as done**
+([schema § 13](../../plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check))
+— each an ordered list of named checks drawn from a shared library rather than a fixed sequence. The
+reasons are in `configuration-surface.md`.
+
+What counts as done also has each check state who answers it: one rule can be split between a person
+and a machine in ways a single human-answered flag gets wrong in opposite directions.

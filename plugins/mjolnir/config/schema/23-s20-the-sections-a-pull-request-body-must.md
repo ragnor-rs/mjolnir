@@ -30,7 +30,7 @@ is the only test for membership: a heading a project merely likes is a conventio
 enforced by a gate is this surface's own defect class arriving as continuous integration. One such
 section is a deployment's own preparation — what a change needs done to an environment before it can
 ship — collected by the role that deploys a batch and performed where `when` puts it ([the
-reasons](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
+reasons](../../../../docs/configuration-surface/26-a-section-one-role-writes-and-another-runs.md#a-section-one-role-writes-and-another-runs)).
 
 `[]` is the stated absence and means no section beyond § 6's. A reader reports it as unavailable
 and no gate is installed for it — a gate that holds nothing would report green while asserting
@@ -84,7 +84,7 @@ The step is carried by the change and by nothing else. A step a change owes an e
 discovered while the change is written, and the other places each hold it worse: an item's body is
 written before the work and states a prediction, a facet of the item ([§ 4](07-s4-work-item-facets.md#4-work-item-facets)) is
 written through `set_field`, which [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does) may report unavailable, and [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s grouping is a
-*set* and cannot say which change owes what ([the reasons](../../../../docs/configuration-surface.md#a-section-one-role-writes-and-another-runs)).
+*set* and cannot say which change owes what ([the reasons](../../../../docs/configuration-surface/26-a-section-one-role-writes-and-another-runs.md#a-section-one-role-writes-and-another-runs)).
 
 **`when`, and what each value holds.** The act named is the collecting role's own — the one
 `read_by` exists to name — so this key is read without this section knowing what that act is:

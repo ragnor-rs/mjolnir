@@ -240,7 +240,7 @@ TOLD_ALLOWED: dict[str, dict[str, str]] = {
     "plugins/mjolnir/scripts/_leads_suite.py": {
         "Another project met it.": "a planted text the suite requires to be refused",
     },
-    "docs/configuration-surface.md": {
+    "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md": {
         "The surveyed implementations all ship it off by default":
             "published tools, each cited by its public address",
     },
@@ -2100,7 +2100,8 @@ def _plant_a_configured_command_root(tree: Tree) -> Tree:
     ⚠️ **The sweep cannot reach the other spelling of the same mistake** -- a
     relative directory name written straight into a role, which is
     indistinguishable from a role's own citation of a configured path. That limit
-    is stated in `docs/single-source-of-truth.md` rather than left to be inferred
+    is stated in `docs/single-source-of-truth/07-the-second-sweep-naming-no-other-project.md`
+    rather than left to be inferred
     from this plant being the only one.
     """
     document = reader.as_block(_parsed(tree.text.get(OWN_CONFIG, "")))
@@ -2341,8 +2342,8 @@ def _plant_told_on_the_surface(tree: Tree) -> Tree:
 
 
 def _plant_told_and_no_longer_there(tree: Tree) -> Tree:
-    tree.text["docs/configuration-surface.md"] = tree.text["docs/configuration-surface.md"].replace(
-        "surveyed implementations", "implementations")
+    path = "docs/configuration-surface/56-the-merge-policy-a-proven-change-merges.md"
+    tree.text[path] = tree.text[path].replace("surveyed implementations", "implementations")
     return tree
 
 
