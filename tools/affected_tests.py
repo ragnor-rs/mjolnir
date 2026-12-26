@@ -4,7 +4,8 @@ them.
 
 Which self-tests there are is read from `host.checks` in `.claude/mjolnir.yaml`. An importer with a
 self-test of its own is where the search stops; one without is followed to its own importers. A
-document reaches no self-test. A path this cannot place runs every self-test and is named.
+document reaches no self-test. A path this cannot place runs every self-test and is named. A script
+importing by a name it computes counts as importing every module its own text names in a string.
 
 Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
@@ -13,7 +14,7 @@ Usage:
     affected_tests.py --self-test  assert the selection and the run, over planted trees
 
 Exit status: 0 every self-test that ran is green or none is reached, 1 one is red, 2 nothing ran:
-this Python is not the one `.python-version` states, or no change was named.
+this Python is not the one `.python-version` states or lacks a package, or no change was named.
 """
 
 from __future__ import annotations
@@ -37,13 +38,12 @@ BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
+IMPORTS_BY_NAME = ("import_module", "spec_from_file_location")
 
 Commands = Dict[str, List[str]]
 
 
 class Project(NamedTuple):
-    """What a run reads of the repository."""
-
     root: str
     commands: Commands
     packages: List[str]
@@ -115,8 +115,12 @@ def names_imported(source: str, package: str) -> Set[str]:
     except (SyntaxError, ValueError):
         return set()
     named: Set[str] = set()
+    strings: Set[str] = set()
+    computed = False
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            strings.add(os.path.basename(node.value).removesuffix(".py"))
+        elif isinstance(node, ast.Import):
             named.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             stated = node.module or ""
@@ -128,14 +132,15 @@ def names_imported(source: str, package: str) -> Set[str]:
             called_as = (called.attr if isinstance(called, ast.Attribute)
                          else called.id if isinstance(called, ast.Name) else "")
             first = node.args[0]
-            if (called_as == "import_module" and isinstance(first, ast.Constant)
-                    and isinstance(first.value, str)):
-                named.add(first.value)
-    return named
+            if called_as in IMPORTS_BY_NAME:
+                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                    named.add(first.value)
+                else:
+                    computed = True
+    return named | strings if computed else named
 
 
 def importers_of(project: Project) -> Dict[str, Set[str]]:
-    """The scripts importing each module name."""
     importers: Dict[str, Set[str]] = {}
     for script in scripts_under(project.root):
         directory = script.rpartition("/")[0]
@@ -239,6 +244,10 @@ def answer(argv: List[str], root: str, read: Callable[[str], Project]) -> int:
         return 2
     try:
         project = read(root)
+    except SystemExit as error:
+        print(f"No self-test ran, so none failed: {error}. `python3 tools/local_python.py` prints "
+              "the directory of a Python that has what the self-tests need.", file=sys.stderr)
+        return 2
     except Exception as error:  # noqa: BLE001 -- a module of the toolkit that no longer imports
         print(f"RED    the toolkit's own modules could not be loaded: "
               f"{type(error).__name__}: {error}")
@@ -263,6 +272,9 @@ PLANTED: Dict[str, str] = {
     "plugins/mjolnir/scripts/through.py": "import base\n",
     "plugins/mjolnir/scripts/beyond.py": "import importlib\ndef late():\n"
                                          "    importlib.import_module('through')\n" + GREEN,
+    "plugins/mjolnir/scripts/named.py": "import importlib\ndef late(name):\n"
+                                        "    importlib.import_module(name)\n"
+                                        "if 0:\n    late('base')\n" + GREEN,
     "plugins/mjolnir/scripts/further.py": "import direct\n" + GREEN,
     "plugins/mjolnir/scripts/unrelated.py": GREEN,
     "plugins/mjolnir/scripts/lonely.py": "",
@@ -272,7 +284,7 @@ PLANTED: Dict[str, str] = {
     "plugins/mjolnir/scripts/kinds/one.py": "from . import _shared\n",
     "plugins/mjolnir/scripts/kinds/_shared.py": "",
 }
-WITH_SUITES = ("base", "direct", "inside", "beyond", "further", "unrelated", "port")
+WITH_SUITES = ("base", "direct", "inside", "beyond", "named", "further", "unrelated", "port")
 
 
 def self_test() -> int:
@@ -318,6 +330,8 @@ def self_test() -> int:
               {"base", "direct", "inside"} <= set(reached), reached)
         check("an importer with no self-test is followed to the scripts importing it",
               "beyond" in reached, reached)
+        check("a script importing by a name it computes is selected by a string naming the module",
+              "named" in reached, reached)
         check("an unrelated script, and an importer past one with a self-test, are left out",
               not {"unrelated", "further", "port"} & set(reached), reached)
         check("a module of a port package selects the self-test that loads its directory",
@@ -339,13 +353,13 @@ def self_test() -> int:
               status == 0 and AFFECTS_NO_TEST in printed.splitlines()
               and "executed" not in printed, printed)
 
-        write(f"{SCRIPTS}/direct.py", "import base\nprint('executed 5')\nraise SystemExit(1)\n")
+        write(f"{SCRIPTS}/direct.py", "import base\nprint('executed 9')\nraise SystemExit(1)\n")
         status, printed, _ = said(f"{SCRIPTS}/base.py")
         counts = [line for line in printed.splitlines() if line.strip().startswith("executed")]
         check("a planted defect turns the run red and names the self-test",
               status == 1 and f"RED    python3 {SCRIPTS}/direct.py --self-test" in printed,
               printed)
-        check("a red self-test's own count leaves the run with one", counts == ["executed 4"],
+        check("a red self-test's own count leaves the run with one", counts == ["executed 5"],
               counts)
         write(f"{SCRIPTS}/direct.py", PLANTED[f"{SCRIPTS}/direct.py"])
         status, printed, _ = said(f"{SCRIPTS}/base.py")
@@ -379,6 +393,16 @@ def self_test() -> int:
             os.environ.pop(FILES_VARIABLE, None)
             if kept is not None:
                 os.environ[FILES_VARIABLE] = kept
+
+        def bare(_root: str) -> Project:
+            sys.exit("a planted package is missing")
+
+        warned_there = io.StringIO()
+        with contextlib.redirect_stderr(warned_there):
+            status = answer(["--all"], root, bare)
+        check("a Python lacking a package stops the run and is not a red",
+              status == 2 and "planted package" in warned_there.getvalue()
+              and "none failed" in warned_there.getvalue(), warned_there.getvalue())
 
         def broken(_root: str) -> Project:
             raise ImportError("a planted module does not import")

@@ -2830,7 +2830,8 @@ with nothing reported as failed.
 - **That the affected run finds every break a change makes.** It stops at the first importer with a
   self-test of its own, because followed further nearly every script reaches every other. It reads
   imports, so a script that starts another one, or reads its text, is not found, and a document
-  counts as reaching nothing. The pass before the push runs every self-test and finds these.
+  counts as reaching nothing. A module name computed at the call is matched only against the strings
+  of the script making it. The pass before the push runs every self-test and finds these.
 - **That a check passing here passes on the host.** Another operating system, a base that moved, or
   a tool of another version than the workflow installs, wherever a project's `local_environment`
   does not prepare it, each end in a red the pass could not show.
