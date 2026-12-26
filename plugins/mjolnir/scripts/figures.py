@@ -36,9 +36,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Optional, Protocol, TypedDict, Union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +94,9 @@ class _Configured(Protocol):
     def get(self, path: str, default: Value = None) -> Value: ...
 
     def root(self, key: str) -> _Rooted: ...
+
+
+KEPT = "figures"
 
 
 class Unreadable(Exception):
@@ -249,6 +255,36 @@ def judge(entry: Block, readings: dict[str, str], printed: Printed) -> Verdict:
     }
 
 
+def _where_kept(root: str) -> Path | None:
+    common = reader.common_directory(root)
+    return Path(common) / "mjolnir" / "records" / KEPT if common else None
+
+
+def keep(verdict: Verdict, root: str) -> str | None:
+    import stop_log  # noqa: PLC0415 -- its locked monthly append
+
+    try:
+        where = _where_kept(root)
+        if where is None:
+            return "the code root is in no repository"
+        head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True,
+                              text=True, check=False)
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        lines: list[dict[str, object]] = [
+            {"at": at, "target": verdict["target"], "commit": head.stdout.strip(),
+             "check": one["check"], "figure": one["figure"], "value": one["value"],
+             "bound": one["bound"]} for one in verdict["figures"]]
+        return None if stop_log._append(where, lambda _read: lines) else "its log is held"
+    except Exception as exc:  # noqa: BLE001 -- keeping a figure never changes what it decides
+        return type(exc).__name__
+
+
+def _root_of(config: _Configured, target: str) -> str:
+    entry = next(e for e in reader.as_blocks(config.get("deploy")) if e.get("name") == target)
+    return (config.root(reader.as_text(entry["code_root"])).code_root
+            if entry.get("code_root") else config.code_root)
+
+
 def read(
     config: _Configured, target: str, readings: dict[str, str], grouping: str | None = None
 ) -> Verdict:
@@ -273,10 +309,7 @@ def read(
                 f"was handed {outcome!r} for {name!r}; the outcomes § 33 states are "
                 f"{' | '.join(reader.ADVANCE_OUTCOMES)}.",
             )
-    root = (
-        config.root(reader.as_text(entry["code_root"])).code_root
-        if entry.get("code_root") else config.code_root
-    )
+    root = _root_of(config, target)
     value = reader._grouping_word(target, entry, grouping)
     printed: Printed = {}
     for block in reader.as_blocks(entry.get(reader.FIGURES)):
@@ -464,6 +497,23 @@ def _self_test() -> int:
                   False, "read")
 
     print()
+    print("§ 61, a figure is kept for the review:")
+    import stop_log  # noqa: PLC0415 -- the suite's reading of what was kept
+    with tempfile.TemporaryDirectory() as scratch:
+        subprocess.run(["git", "init", "-q", scratch], check=True)
+        verdict = judge(entry(bounds=[{"figure": "cases", "min": 10}]), {},
+                        {"smoke": {"cases": 12}})
+        why = keep(verdict, scratch)
+        where = Path(scratch, ".git", "mjolnir", "records", KEPT)
+        lines = stop_log.events(where)[0]
+        check("each figure is kept with its bound, one nobody printed as unread",
+              why is None and [(one.get("figure"), one.get("value"), one.get("bound"))
+                               for one in lines]
+              == [("cases", 12, {"min": 10}), ("score", None, None)], f"{why} {lines}")
+        shutil.rmtree(where)
+        where.write_text("", encoding="utf-8")
+        check("a store that cannot be written is said and raises nothing",
+              keep(verdict, scratch) is not None)
     if failures:
         print(f"{len(failures)} failure(s):")
         for failure in failures:
@@ -506,6 +556,9 @@ def main(argv: list[str]) -> int:
         config = reader.load(args.skills_root)
         readings = reader._parse_readings(args.reading)
         answer = read(config, args.target, readings, args.grouping_value)
+        unkept = keep(answer, _root_of(config, args.target)) if answer["figures"] else None
+        if unkept:
+            print(f"the figures were not kept for the review (§ 61): {unkept}", file=sys.stderr)
     except reader.ConfigError as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 2

@@ -1,0 +1,76 @@
+# Start: a review of Mjolnir's own records is due, step 1
+
+[`§ 61`](../../../config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#61-the-review-of-what-mjolnir-recorded)
+states the review: its limits, its sample and where a finding goes. This is the order it is run in,
+once step 1's other answers are read and before step 2. ⛔ Where one of those answers stops this
+start, the review is not run: it stays due. ⛔ No log and no transcript is opened here, and none is
+quoted: this session reads what the commands print.
+
+1. **Collect.** The records are read, earlier fixes are looked at, and a sample is drawn:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" collect --root <skills-root>
+   ```
+
+   - **Exit 3** ⇒ nothing to say. The review is done, and the reply does not mention it.
+   - **Exit 4** ⇒ the reply names what is listed under `unread`, and the start goes on.
+   - **Exit 0 with a `sample`** ⇒ step 2.
+   - **Exit 0 with no `sample`** ⇒ step 4, on what it printed. Under `still to file` is a finding
+     accepted at a review that was cut short: it goes to step 6 with this review's own.
+   - **Any other exit** ⇒ the reply names the refusal, and the start goes on.
+
+2. **Have the sample judged.** `retro.py form --root <skills-root>` prints the brief. Dispatch
+   `mjolnir:critic` with it, whole, and with the arguments
+   `levels.py dispatch --agent critic --model "<this session's model>"` prints, its exit 5 asked
+   first, and each `unapplied` and `report` line goes in the reply
+   ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)).
+   ⛔ This session does not judge a case itself: it made some of those calls. Where the harness does
+   not make the dispatch, or the person refuses it, the reply says so and the start goes on, with
+   the review still due.
+
+3. **Take the verdicts.** `<the kept report>` is the path the hand-back names as `kept:`.
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" judged --file <the kept report> --root <skills-root>
+   ```
+
+   Its exits read as those of `collect`. A refused report is asked for once more from a fresh
+   critic, and after that the review is left due and the reply says so.
+
+4. **Put what was found to the person.** Each entry under `earlier fixes` goes in the reply. The
+   entries under `questions` go through the harness's question tool, together, each with its text
+   and its options as printed. ⛔ None is recommended, and none is added. `left over`, `unread` and
+   the counts under `waits, never compared` go in the reply. With no `questions`, steps 4 and 5 put
+   nothing to the person.
+
+5. **Keep each answer**, one command for each finding:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" answer --finding <its id> --accepted|--declined \
+     --root <skills-root>
+   ```
+
+   An answer in the person's own words that is neither is asked about once more, never guessed.
+   Exit 1 ⇒ the answer was not kept: the reply says so with the printed reason, and that the finding
+   will be asked about again.
+
+6. **File what has a place to go**: each answer that printed `file at`, and each entry under
+   `still to file`. ⛔ Nothing else. The filing role at
+   [`skills/file-work-item/`](../../file-work-item/) is entered on the printed `title` and `text`, in
+   that root's tracker and no other. The person's pick in step 4 is its request. Then the
+   identifier is kept, or that of the open issue the role folded it into, so a later review can say
+   whether the fix worked. Where none was filed, `--nowhere` takes the place of `--item`, and a
+   later review may ask again. ⛔ The review stays due until one of the two is kept:
+
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" filed --finding <its id> --item <the identifier> \
+     --root <skills-root>
+   ```
+
+   Exit 1 ⇒ the reply names the reason and the issue, which stands.
+
+   ⛔ An answer that printed `kept` goes nowhere else: no issue, no message and no other project is
+   told of it.
+
+Then the start goes on at step 2 of its own file. The reply carries each finding with its figures
+and its answer, each issue filed, and each earlier fix with its before and after.

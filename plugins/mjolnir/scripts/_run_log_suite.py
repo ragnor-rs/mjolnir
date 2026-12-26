@@ -443,6 +443,34 @@ class Suite:
         self.check("⛔ a recorder that keeps a refusal's words is caught by the same reading",
                    MARKER.encode() in _bytes_under(planted.runs))
 
+        port = os.fspath(HERE / "port.py")
+        given = [run_log._script_name(port, words) for words in (
+            ["--port", "host.runs.kind", "--invoke", "settle", "--argument", MARKER],
+            ["--port", "host.runs.kind", "--invoke", MARKER.lower()],
+            ["--invoke", "read_comments"])]
+        self.check("an operation is named wherever it stands, and one nobody ships is not",
+                   given == ["port.py --invoke settle", "port.py --invoke",
+                             "port.py --invoke read_comments"], given)
+
+    def versions(self) -> None:
+        self.said.append("which Mjolnir a call ran:")
+        commit = "a1b2c3d4" * 5
+        for label, name, head, said in (
+                ("its own repository gives the commit", "mjolnir", commit, "1.2.3+a1b2c3d4"),
+                ("⛔ another repository's commit is never kept", "another", commit, "1.2.3"),
+                ("an unreadable HEAD leaves the version alone", "mjolnir", "", "1.2.3")):
+            top = self.base / f"version-{name}-{len(head)}"
+            plugin = top / "plugins" / "mjolnir"
+            World._file(plugin / ".claude-plugin" / "plugin.json", _json({"version": "1.2.3"}))
+            World._file(top / ".claude-plugin" / "marketplace.json", _json(
+                {"plugins": [{"name": name, "source": "./plugins/mjolnir"}]}))
+            (top / ".git").mkdir()
+            if head:
+                World._file(top / ".git" / "HEAD", "ref: refs/heads/main\n")
+                World._file(top / ".git" / "refs" / "heads" / "main", f"{head}\n")
+            with mock.patch.object(run_log, "PLUGIN_ROOT", plugin):
+                self.check(label, run_log.version() == said, run_log.version())
+
     def results(self) -> None:
         self.said.append("how a call ended:")
         world = World(self.base, "results")
@@ -766,7 +794,7 @@ def _ran(group: Callable[[Suite], None], base: Path) -> Suite:
 
 def self_test() -> int:
     groups: Sequence[Callable[[Suite], None]] = (
-        Suite.timeline, Suite.killed, Suite.issues, Suite.names, Suite.results, Suite.same_answer,
+        Suite.timeline, Suite.killed, Suite.issues, Suite.names, Suite.versions, Suite.results, Suite.same_answer,
         Suite.written,
         Suite.damage, Suite.silent, Suite.coverage, Suite.store)
     failures = 0
