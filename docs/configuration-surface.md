@@ -2892,8 +2892,8 @@ configured, which is why there are three verdicts.
 
 A project may commit an exempt change to the integration branch, which `§ 10` already derives from
 what the remote advertises as its default. Another may send a release's tooling work to that
-release's branch. So the key exists for the second case and is null for the first, and it names a branch,
-never a working directory —
+release's branch. So the key exists for the second case and is null for the first, and it names a
+branch, never a working directory —
 [`schema.md § 30 → Where an exempt change goes`](../plugins/mjolnir/config/schema/33-s30-the-changes-that-do-not-go-through-the.md#where-an-exempt-change-goes-and-the-one-role-it-runs):
 an exempt change has no item, no claim and no tree cut for it.
 
