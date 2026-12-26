@@ -436,6 +436,9 @@ host:
     - workflow: "Run log"
       mirrors: "python3 plugins/mjolnir/scripts/run_log.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Records review"
+      mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Rules loaded"
       mirrors: "python3 plugins/mjolnir/scripts/load_the_rules.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1407,6 +1410,7 @@ documents:
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/single-source-of-truth.md"
       may_name:
@@ -1453,10 +1457,12 @@ documents:
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
         - "plugins/mjolnir/config/schema/62-what-the-toolkit-installs-into-a-project.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
@@ -1544,6 +1550,7 @@ documents:
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
         - "plugins/mjolnir/config/schema/66-what-a-project-already-holds-that-states.md"
         - "plugins/mjolnir/config/schema/67-s60-the-performance-a-project-holds-a-change-to.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["docs/configuration-surface.md", "docs/divergences-and-rulings.md"]
     # ⚠️ The one carrier that is no leg of the loop, and the row is where that sits: it names the
     # surface alone, like every role carrier, because what admits it and every rule it follows
@@ -1845,6 +1852,7 @@ documents:
         - "plugins/mjolnir/config/schema/55-s52-whether-a-request-fits-the-projects.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
         - "plugins/mjolnir/skills/file-work-item/references/audience.md"
         - "plugins/mjolnir/skills/file-work-item/references/built-check.md"
         - "plugins/mjolnir/skills/file-work-item/references/citation.md"
@@ -1852,10 +1860,10 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/contract.md"
         - "plugins/mjolnir/skills/file-work-item/references/covers.md"
         - "plugins/mjolnir/skills/file-work-item/references/declared-sections.md"
+        - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
         - "plugins/mjolnir/skills/file-work-item/references/duplicate-append.md"
         - "plugins/mjolnir/skills/file-work-item/references/duplicate.md"
         - "plugins/mjolnir/skills/file-work-item/references/exempt.md"
-        - "plugins/mjolnir/skills/file-work-item/references/deeper-round.md"
         - "plugins/mjolnir/skills/file-work-item/references/filing-question.md"
         - "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
         - "plugins/mjolnir/skills/file-work-item/references/grouping.md"
@@ -1972,7 +1980,9 @@ documents:
         - "plugins/mjolnir/config/schema/42-s39-the-specification-corpus-and-which-copy.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/token-item.md"
-      may_name: ["plugins/mjolnir/config/schema/14-s11-session-context.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/window.md"
       may_name: []
@@ -2610,6 +2620,7 @@ documents:
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/61-s58-the-batch-a-person-is-asked-to-qa-and.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
         - "plugins/mjolnir/skills/start/references/assignee-map.md"
         - "plugins/mjolnir/skills/start/references/built.md"
         - "plugins/mjolnir/skills/start/references/claim-refused.md"
@@ -2625,6 +2636,7 @@ documents:
         - "plugins/mjolnir/skills/start/references/port-fallbacks.md"
         - "plugins/mjolnir/skills/start/references/qa-batch.md"
         - "plugins/mjolnir/skills/start/references/relies.md"
+        - "plugins/mjolnir/skills/start/references/review-due.md"
         - "plugins/mjolnir/skills/start/references/running-agents.md"
         - "plugins/mjolnir/skills/start/references/several-roots.md"
         - "plugins/mjolnir/skills/start/references/spec-corpus.md"
@@ -2697,6 +2709,11 @@ documents:
       may_name:
         - "plugins/mjolnir/config/schema/03-the-loop.md"
         - "plugins/mjolnir/config/schema/06-s3-tracker-port.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/start/references/review-due.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/start/references/running-agents.md"
       may_name: ["plugins/mjolnir/config/schema/13-s10-branch-model.md"]
@@ -2783,6 +2800,7 @@ documents:
         - "plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
         - "plugins/mjolnir/config/schema/65-s59-the-practices-a-projects-software-is.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/04-s1-roots.md"
       may_name:
@@ -2961,6 +2979,7 @@ documents:
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/15-s12-ordering.md"
       may_name:
@@ -3245,6 +3264,7 @@ documents:
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
         - "plugins/mjolnir/config/schema/38-s35-the-live-data-step-a-deploy-performs-and.md"
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
       may_name:
@@ -3374,6 +3394,7 @@ documents:
         - "plugins/mjolnir/config/schema/39-s36-a-skill-that-is-no-leg-of-the-loop-and.md"
         - "plugins/mjolnir/config/schema/47-s44-the-criteria-ledger-and-the-evidence.md"
         - "plugins/mjolnir/config/schema/51-s48-the-qa-reading-and-the-evidence-bundle-a.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/45-s42-whether-the-work-is-already-built-and.md"
       may_name:
@@ -3416,6 +3437,7 @@ documents:
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/54-s51-a-groupings-contract-and-the-run-that.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       may_name:
@@ -3660,6 +3682,13 @@ documents:
         - "plugins/mjolnir/config/schema/44-s41-what-a-deployed-item-is-judged-against.md"
         - "plugins/mjolnir/config/schema/52-s49-a-merge-a-projects-policy-admits-and-the.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
+      derived_from: []
+    - document: "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/03-the-loop.md"
+        - "plugins/mjolnir/config/schema/05-s2-code-host.md"
+        - "plugins/mjolnir/config/schema/14-s11-session-context.md"
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
       derived_from: []
   forbidden: []
   # ⛔ Nothing is quoted. The kind goes red on an innocent reword and green when the claim is

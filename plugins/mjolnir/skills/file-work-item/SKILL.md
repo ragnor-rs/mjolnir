@@ -65,7 +65,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/levels.py" check --role file \
 there. ⛔ **Nor is a request a role writes itself out of what its own pass found** — a review
 finding, a defect met while an item is in hand. That work is done in the change in hand, by
 [§ Nothing is deferred](../../config/schema/03-the-loop.md#nothing-is-deferred), and this role is not entered
-for it.
+for it. One pick is a request: a finding the person accepted in
+[`§ 61`](../../config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#what-each-cause-leads-to)'s
+review, filed from the title and text the review printed.
 
 ⛔ **While this session holds an item, or after it landed one, the request is a message the person
 typed that asks for the filing**, by

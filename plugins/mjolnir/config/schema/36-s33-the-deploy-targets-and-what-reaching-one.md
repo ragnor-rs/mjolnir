@@ -723,7 +723,10 @@ check reported nothing: every configuration written before the key behaves exact
 ⚠️ **What reads the figures and applies the bounds is the carrier's**: the role runs
 `figures.py --target <target>` with each outcome it read as `--reading <check>=<outcome>`, and what
 comes back names every figure, its value or why it is unread, its bound, and the outcomes to hand
-on.
+on. It also keeps each figure in the clone's record store, under `figures`, with the target, the
+commit and the time, for the review of
+[§ 61](68-s61-the-review-of-what-mjolnir-recorded.md#what-becomes-a-finding) to compare. A figure that
+could not be kept is said so and changes no outcome.
 
 ### Publishing a grouping, and the precondition that holds the whole target
 

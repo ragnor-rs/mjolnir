@@ -376,6 +376,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The four uses
   - Read-only by its tool list, never by an instruction
   - A critic's report is kept as it is handed back
+  - A sample of cases, judged for the review
   - A critic critiques and never fixes
   - A finding counts only where it was reproduced
   - How many critics run
@@ -519,3 +520,11 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A change that loosens a target says so in the merge ask
   - What setup and the adoption check say about it
   - The performance carrier, and what it holds
+- 61. The review of what Mjolnir recorded
+  [68-s61-the-review-of-what-mjolnir-recorded.md](schema/68-s61-the-review-of-what-mjolnir-recorded.md)
+  - When a review is due, and when it is skipped
+  - What becomes a finding
+  - How a sample is drawn and judged
+  - What each cause leads to
+  - Whether a fix worked
+  - The review's carrier, and what it holds

@@ -49,8 +49,10 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Test runs of a release | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
 | Announcement of a release: its captured entry and images, the texts asked about, and the approval | `records/announcements`, one directory for each version | `announce.py`, for the release role | `announce.py`; `named_work.py`, which lets the composed question through | after the tag, where the project announces a release; a new capture of a version clears the one before it | |
 | Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
-| Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge` | each hand-back | |
-| Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went | each skill, hook, script and agent call | |
+| Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge`; `retro.py`, which also judges the ones it samples | each hand-back | |
+| Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went; `retro.py`, through `_retro_readings.py`, for the start role | each skill, hook, script and agent call | |
+| Deploy figures as they were read | `records/figures` | `figures.py`, for the deploy role | `retro.py`, for the start role | each reading of a deploy's figures | |
+| What the review of Mjolnir's records keeps: when it last ran, the figures it compares with, the sample, each answer and the findings kept for Mjolnir | `records/retro` | `retro.py`, for the start role | `retro.py`; the critic, which reads the sample; the person, through `retro.py findings --mjolnir` | when a review is due at a start | Kept in the clone and sent nowhere |
 | Records of a deploy and of a live data step | the run record store | `deploy_run.py`; `live_data.py` | the same script on its next call | a deploy | |
 | Pull request: summary | the pull request | the finish role | the person at the merge ask; the review role and its critic | opening the change | |
 | Pull request: the change's own plan | the pull request | the finish role, ticked by the review role | the review role; `enforce.py` | opening the change, review | |
@@ -63,7 +65,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Results of the checks run before a push | `records/checks` | `local_checks.py run`, for the finish, review, save and release roles | `local_checks.py`; `enforce.py`, as the guard on a push and on a repeated check; `proof.py` | between a commit and its push, where the project runs its checks there | |
 | A branch's local test runs | `records/tests` | `local_tests.py run`, for the finish and review roles, and for the implement role as it works | `local_tests.py read`, for a session asking whether the last run still holds for the tree; `proof.py` | after the commit and before the push | |
 | An item's end-to-end scenario runs | `records/scenarios` | `scenarios.py run`, for the finish and review roles; its suite is `_scenarios_suite.py` | `scenarios.py read`, for the review role; `ties.py`, which `qa.py` and `merge_policy.py` read them through; `proof.py` | before the change is opened, and after a fix that moved the commit | |
-| Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py` | before the merge ask, where the project states a target | |
+| Runs of the performance targets | `records/performance` | `performance.py measure`, for the finish role | `performance.py`; `merge_policy.py`; `retro.py` | before the merge ask, where the project states a target | |
 | Performance verdict | a comment on the pull request | the finish role, from `performance.py comment` | `enforce.py`, as the merge guard; the person at the merge ask | the same | |
 | Held criteria and their readings | comments on the item | `held.py` | `held.py`; the start and accept roles | before a change that cannot answer them, and when they are read | |
 | Approach ask, batch QA and acceptance records | comments | `approach.py`; `qa_batch.py`; `verify.py` | the same scripts; the person | at that step | |
@@ -89,6 +91,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |
+| `_retro_suite.py` | runs whole reviews, in planted repositories |
 | `test_plan.py` | reads the kept test plan for `ledger.py`, `ties.py` and `research.py`, which writes it |
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
 | `open_change.py` | reads what stands of the test plan before it opens a change |

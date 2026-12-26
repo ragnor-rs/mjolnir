@@ -134,6 +134,33 @@ machine's speed; it failed by chance on five branches
 
 Given on: issue 919
 
+## A finding a person dismissed stays dismissed: a later run does not raise the same one again
+
+Applies to: a recurring check whose findings a person can decline
+
+issue 952: a declined review finding is kept with its figure and is not asked again while that
+figure holds. Its return at a quarter worse is the issue's own rule, which no source read states
+
+Looked up at:
+https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/resolving-code-scanning-alerts
+
+## Lengths are compared by a percentile, the median for the typical case, rather than by the mean
+
+Applies to: comparing how long commands or requests take
+
+issue 952: a script's length is the median of its records. A passing hook's is a mean, because the
+log keeps only its count, total and longest
+
+Looked up at: https://sre.google/sre-book/service-level-objectives/
+
+## A sample nobody picks comes from a closed, ordered pool by a hash rule stated in advance
+
+Applies to: drawing a few cases from a log for somebody to judge
+
+issue 952: the review closes its period, orders a guard's cases by a hash and takes the first ten
+
+Looked up at: https://www.rfc-editor.org/rfc/rfc3797.html
+
 ## Test impact analysis runs every test for a change it cannot understand
 
 Applies to: affected-test selection; test impact analysis
