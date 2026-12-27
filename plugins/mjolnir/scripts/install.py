@@ -1179,7 +1179,7 @@ def refuses_entry(configuration: config.Config, entry: Block,
 
     ⛔ **Which refusals those are is not listed here, and the list that was here
     is deleted rather than extended.** It named six, where the facet's own
-    refusals counted off `config._planted_violations` at the moment it was
+    refusals counted off `_config_suite._planted_violations` at the moment it was
     deleted were thirty -- a lossy copy of a set living one module over, with
     nothing comparing the two. ⚠️ **The wrong remedy is the tempting one**: a
     rule added to the reader reads as something to *synchronise* into this

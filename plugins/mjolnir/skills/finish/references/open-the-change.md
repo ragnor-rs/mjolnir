@@ -113,8 +113,18 @@ item the branch is cut for>`.
 | 2 | a stop, reported as printed. A host run still going, or one not made yet, is waited for by running the command again |
 | 3 | goes on, and says why nothing was owed only where the project has an end-to-end suite |
 | 4 | pushes the branch, then runs the command again before opening anything |
-| 5 | for a suite that costs money, makes the printed `--spends` call, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused`, and a later yes is passed the same way as a first one |
+| 5 | for a suite that costs money, makes the printed `--spends` call whole, its `--radius` included, which itself asks the person; for a workflow started by hand, puts the printed question and makes the call it names with the answer. A no is passed as `--refused`, and a later yes is passed the same way as a first one |
 | 6 | a stop: the printed reason, and each way on it names, go to the person as a question |
+
+Where the project reads how much a change can break, `run` reads it over the commit first and runs
+more scenarios for a larger one, by [`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break):
+
+- **The lines under `reply` go in the reply and in the change's own plan as printed**: the radius
+  and why, a file no scenario covers, a missing smoke set, and how many scenarios did not run.
+- **A no to the wider run leaves the change's own scenarios owed.** `--refused` keeps it, and the
+  command goes on to those, asking about them on their own. ⛔ A scenario under `declined` is written
+  as not run, declined by the person, and never as passed.
+- ⛔ **`--refused` is passed on the person's word only**, never to make a run shorter.
 
 ⛔ Opening a draft is not a way on from any of them: a draft is an open change. A start by hand is
 asked about each time.

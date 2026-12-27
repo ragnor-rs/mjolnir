@@ -112,7 +112,7 @@ FORM: reader.Block = {
 }
 
 SCENARIOS_SUBDIR = "scenarios"
-SCENARIO_KEYS = {"format", "item", "runs", "refused"}
+SCENARIO_KEYS = {"format", "item", "runs", "refused", "started"}
 RAN_ON = "ran_on"
 RECORD_KEYS = {"format", "item", "criteria", "runs"}
 CRITERION_KEYS = {"id", "text", "tests", "reason"}
@@ -278,6 +278,13 @@ def validate_scenarios(value: reader.Value) -> reader.Block:
             raise TieError(f"the record's {key} are not a list ({CITATION}).")
     for index, taken in enumerate(reader.as_list(value.get("runs"))):
         _validate_run(taken, f"runs[{index}]", {*RUN_KEYS, RAN_ON})
+    for index, refused in enumerate(reader.as_list(value.get("refused"))):
+        beyond = refused.get("beyond", []) if isinstance(refused, dict) else None
+        if not isinstance(beyond, list) or not all(isinstance(one, str) for one in beyond):
+            raise TieError(f"refused[{index}] names no list of scenarios beyond the small row "
+                           f"({CITATION}).")
+    if not isinstance(value.get("started", []), list):
+        raise TieError(f"the record's started are not a list ({CITATION}).")
     return value
 
 

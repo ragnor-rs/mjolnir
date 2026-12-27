@@ -24,6 +24,8 @@ going on into step 7 — at a stop or after the merge, and not a no-change pass.
   those the change did not concern included, and any cost the person refused;
 - which of step 8's pre-merge establishments held, and what each found — the dependents, the base,
   the tree, whether the tracker answered, and what the merge closes against what was meant;
+- where the project reads how much a change can break, the `reply` lines `scenarios.py` printed: the
+  radius and why, and how many end-to-end scenarios did not run, each declined one by name;
 - **how the merge ask was answered**, where that answer was recorded, and what the reviewing role's
   record said was read and not read — the depth quoted rather than summarised, a reading nothing
   could take named with what stopped it, and the fact that this pass wrote that record itself where

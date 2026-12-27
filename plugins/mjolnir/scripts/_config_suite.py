@@ -7229,6 +7229,14 @@ def self_test() -> int:
         check(f"remote end-to-end runs: {label}", read_tier["remote"] is remote, repr(read_tier))
     driven = end_to_end_of(a_driven_suite)
     driven_suite = as_blocks(driven["suites"])[0]
+    smoked = end_to_end_of(_a_test_tiers_block(
+        tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+        named={"cases": "e2e/*.py", "command": "a-runner"},
+        smoke_scenarios=["e2e/a.py", "e2e/b.py::one"]))
+    check("an end-to-end suite is read with its smoke set, and with an empty one where none is "
+          "stated",
+          as_blocks(smoked["suites"])[0]["smoke_scenarios"] == ["e2e/a.py", "e2e/b.py::one"]
+          and driven_suite["smoke_scenarios"] == [], repr(smoked))
     check("an end-to-end suite is read with its command for named tests and its copy",
           driven["carried"] is True and driven_suite["starts_copy"] is True
           and as_block(driven_suite["named"]).get("command") == "a-runner", repr(driven))
@@ -11335,6 +11343,25 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "test_tiers.tiers[0].starts_copy",
          _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
                              starts_copy=True)),
+        *((f"a smoke set {label}", f"test_tiers.tiers[0].smoke_scenarios{at}",
+           _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+                               named={"cases": "e2e/*.py", "command": "a-runner"},
+                               smoke_scenarios=as_value(stated)))
+          for label, at, stated in (
+              ("written as a word", "", "e2e/a.py"),
+              ("naming no scenario", "", []),
+              ("holding a blank entry", "[1]", ["e2e/a.py", " "]),
+              ("naming one scenario twice", "[1]", ["e2e/a.py", "e2e/a.py"]),
+              ("naming a path outside the repository", "[0]", ["../a.py"]),
+              ("naming a file with an empty id", "[0]", ["e2e/a.py::"]),
+              ("naming a file the suite does not hold", "[0]", ["other/a.py"]))),
+        ("a suite of another tier with a smoke set",
+         "test_tiers.tiers[0].smoke_scenarios",
+         _a_test_tiers_block(smoke_scenarios=["e2e/a.py"])),
+        ("a person-judged suite with a smoke set",
+         "test_tiers.tiers[0].smoke_scenarios",
+         _a_test_tiers_block(tier="acceptance", needs=["deploy"], stood_up_by=_DROP,
+                             started=_DROP, smoke_scenarios=["e2e/a.py"])),
         # § 55's `named`, each arm a statement nothing could perform.
         ("a way of running named tests that is no mapping",
          "test_tiers.tiers[0].named",

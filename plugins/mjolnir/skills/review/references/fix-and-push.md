@@ -99,7 +99,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/local_tests.py" --skills-root <skills-roo
 ```
 
 For the scenarios, the command and what each exit means are [the opening role's](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened),
-with the push in place of opening the change; on 1 this pass fixes the code and commits again. On
+with the push in place of opening the change; on 1 this pass fixes the code and commits again. Where
+the project reads how much a change can break, the command reads it again over the fix and runs what
+it now owes. A no the person gave at an earlier commit does not hold at this one. On
 4 the host's run needs the push: push the fix, then run the command again before this review ends.
 
 ⛔ **Then push, and check the upstream before doing it.** A branch cut without tracking disabled

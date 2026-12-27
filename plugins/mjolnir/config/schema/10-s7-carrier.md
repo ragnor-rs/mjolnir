@@ -531,8 +531,8 @@ included.
 ⛔ **No change is opened until every test result it owes has passed at the commit it opens with, and
 its body shows those results.** `open_change.py` reads them from the records kept on this machine,
 before the host or the tracker is asked for anything, and one refusal names every result that does
-not hold and the command that would produce it. ⛔ There is no word that opens a change with a test
-marked as not run: a test that was owed and did not run has not passed.
+not hold and the command that would produce it. ⛔ There is no word that opens a change with an owed
+test marked as not run: a test that was owed and did not run has not passed.
 
 | What is owed | Read from | By |
 |---|---|---|
@@ -552,6 +552,7 @@ suite that states an `affected` command is owed as a unit suite is.
 | missing, failed, unfinished, `executed nothing`, or taken at another commit or under another configuration | refuses |
 | no command of the suite printed a readable count, it has no way to run here, or it was not run here for any reason | refuses, naming what to configure |
 | a scenario the commit does not contain | refuses |
+| a scenario [the change's radius added](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break) and the person declined at this commit | not owed, and shown as `not run, declined by the person` |
 | a criterion the test plan leaves to a person, or gives a reason for | shown with that person or that reason, and never refuses |
 
 - **A check that cannot run here lets a push go and holds the opening** where it is an owed unit

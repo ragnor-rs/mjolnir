@@ -307,14 +307,21 @@ def running_scenarios(config: Reads, command: str) -> list[str]:
     lines: list[str] = []
     for position, segment in enumerate(segments(command, launchers_of(config)), start=1):
         scenarios = _agreed_to(segment, SCENARIO_RUNNER, "run", "--scenario")
-        lines.extend(
-            f"segment {position} — runs the end-to-end suite {name!r} with `--spends`, which costs "
-            f"money. The scenarios it runs: {', '.join(scenarios) or 'none is named'}"
-            for name in _agreed_to(segment, SCENARIO_RUNNER, "run"))
+        radius = _agreed_to(segment, SCENARIO_RUNNER, "run", "--radius")
+        for name in _agreed_to(segment, SCENARIO_RUNNER, "run"):
+            shown = [f"segment {position} — runs a paid end-to-end suite",
+                     f"Suite: {name!r}",
+                     f"Cost: {_suite_cost(config, name, 'it costs money')}"]
+            shown += [f"What the change can break: {one}" for one in radius]
+            shown.append(f"Scenarios: {', '.join(scenarios) or 'none is named'}")
+            lines.append("\n    ".join(shown))
     return lines
 
 
-def _suite_cost(config: Reads, name: str) -> str:
+def _suite_cost(
+    config: Reads, name: str,
+    otherwise: str = "a command it starts spends, and the release's own question says which",
+) -> str:
     runs = re.sub(r" \(in [^()]+\)$", "", name)
     tiers = config.get("test_tiers.tiers")
     for one in tiers if isinstance(tiers, list) else []:
@@ -332,7 +339,7 @@ def _suite_cost(config: Reads, name: str) -> str:
     found = matches(runs, entries(config), launchers_of(config))
     if found:
         return f"this project states what it costs: {found[0]['entry'].get('reason')}"
-    return "a command it starts spends, and the release's own question says which"
+    return otherwise
 
 
 def running_a_release(config: Reads, command: str) -> list[str]:
@@ -1066,6 +1073,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               decision(answered) == answers and all(
                   reason(answered).count(named) == 1
                   for named in ("a paid suite", "e2e/a.py", "e2e/b.py")), repr(answered)[:300])
+    priced_suite = guard_answer(_call(
+        f"{runner} run --item 7 --spends a-paid-suite --scenario e2e/a.py "
+        "--radius 'large, app/core.py matches guarded'"),
+        config=_a_config([{"command": "a-paid-suite", "reason": "a dollar a run"}]))
+    check("the question carries what the suite costs and the radius that asks for it, each once",
+          all(reason(priced_suite).count(one) == 1 for one in (
+              "a dollar a run", "large, app/core.py matches guarded", "e2e/a.py")),
+          repr(priced_suite)[:400])
     for free in (f"{runner} run --item 7", f"{runner} read --item 7",
                  f"{runner} run --item 7 --refused 'a paid suite'",
                  "python3 another.py run --spends 'a paid suite'"):
