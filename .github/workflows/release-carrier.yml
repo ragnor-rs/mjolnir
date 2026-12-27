@@ -43,4 +43,4 @@ jobs:
 
       # One step, one command, and the same string `host.checks` states this run mirrors.
       - name: Hold the release carrier to the surface
-        run: python3 plugins/mjolnir/scripts/release.py --self-test
+        run: python3 plugins/mjolnir/scripts/_release_suite.py --self-test

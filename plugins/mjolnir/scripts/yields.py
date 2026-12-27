@@ -37,7 +37,8 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import config  # noqa: E402 -- the one reader of the configuration
-import named_work  # noqa: E402 -- the one rendering of an item named for the person
+import _readiness as starts  # noqa: E402
+import _item_names as item_names  # noqa: E402
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -211,7 +212,7 @@ def label_reading(
         if stood.get("closed") or stood.get("reached"):
             continue
         # ⛔ Named for the person by number and title (§ 8), the title the listing carries.
-        shown = named_work.named(f"{held_in}#{other.lstrip('#')}" if elsewhere
+        shown = item_names.named(f"{held_in}#{other.lstrip('#')}" if elsewhere
                                  else other.lstrip("#"), _text(stood.get("title")) or None,
                                  "the listing carried none")
         role = _text(stood.get("role"))
@@ -279,7 +280,7 @@ def decide(
     answered = tracker.invoke("read_item", item)
     if not answered.performed:
         found["exit"] = UNREAD
-        found["report"] = [f"{named_work.named(item.lstrip('#'), None, answered.detail)}: "
+        found["report"] = [f"{item_names.named(item.lstrip('#'), None, answered.detail)}: "
                            f"every yielding label is taken as holding ({CITATION})."]
         return found
     item_answer: config.Block = {}
@@ -287,7 +288,7 @@ def decide(
         item_answer = answered.result
     if not isinstance(item_answer.get("labels"), list):
         found["exit"] = UNREAD
-        found["report"] = [f"{named_work.named(item.lstrip('#'), None, 'its answer was unread')}:"
+        found["report"] = [f"{item_names.named(item.lstrip('#'), None, 'its answer was unread')}:"
                            f" the tracker's answer carries no label list, so every yielding label"
                            f" is taken as holding ({CITATION})."]
         return found
@@ -308,7 +309,7 @@ def decide(
         found["exit"] = HOLDS
     if not found["labels"]:
         title = _text(item_answer.get("title")) or None
-        found["report"] = [f"{named_work.named(item.lstrip('#'), title, 'the item carried none')}"
+        found["report"] = [f"{item_names.named(item.lstrip('#'), title, 'the item carried none')}"
                            f" carries no yielding label ({CITATION})."]
     return found
 
@@ -449,7 +450,7 @@ def self_test() -> int:
     check("a free, unblocked, unmarked open item holds the label, and is named by title",
           one_free["exit"] == HOLDS and one_free["labels"][0]["takeable"] == ["2"]
           and '#2 "Planted item 2"' in one_free["report"][0]
-          and named_work.bare(one_free["report"][0]) == [], json.dumps(one_free))
+          and item_names.bare(one_free["report"][0]) == [], json.dumps(one_free))
 
     print("\nThe label yields once nothing else in the grouping is takeable:")
     exhausted = run([
@@ -595,7 +596,6 @@ def main(argv: list[str]) -> int:
     try:
         configuration = config.load(args.root)
         import _git_refs as git_refs  # noqa: PLC0415 -- the one reading of a remote's repository
-        import load  # noqa: PLC0415 -- the brief's own blocker reading
         import _ports as port  # noqa: PLC0415 -- the tracker, asked only here
 
         tracker = port.load(args.root)
@@ -605,10 +605,10 @@ def main(argv: list[str]) -> int:
 
     own_repo = git_refs.host_slug(git_refs.remote_url(code_root, "origin") or "") or None
 
-    bar = load.blocker_bar(configuration.get("readiness"))
+    bar = starts.blocker_bar(configuration.get("readiness"))
 
     def blockers(other: str) -> tuple[list[str], Optional[str]]:
-        return load.blockers_of(tracker, other, own_repo, bar)
+        return starts.blockers_of(tracker, other, own_repo, bar)
 
     got = decide(configuration, tracker, args.item, args.grouping_value, args.grouping,
                  blockers, _claims(code_root), own_repo)

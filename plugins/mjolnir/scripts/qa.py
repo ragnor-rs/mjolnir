@@ -86,6 +86,8 @@ from _test_results import (  # noqa: E402
     CITATION, FAILING, PASSING, QAError as QAError, Reads, _cell, _code, counts as counts,
     handed, passes, refuse_live,
 )
+import _host_reads as host_reads  # noqa: E402
+import _done_checks as done_checks  # noqa: E402
 
 if TYPE_CHECKING:
     import proof
@@ -1363,13 +1365,11 @@ def done_held(resolved: Reading, change: str, head: str,
     """Every reason the change's done checks withdraw the ask, read on the host (§ 7), and whether
     the ask is put as the merge offer.
 
-    ⛔ The merge guard's own reading (`enforce.done_held`), never a second one: the
+    ⛔ The merge guard's own reading (`_done_checks.done_held`), never a second one: the
     person-answered checks before `merged`, and a configured try-it target's run, at
     the change's head. A host that does not answer is `Unreadable`, never no reason.
     """
-    import enforce  # noqa: E402 -- imported here, since only `ask` reads the guard
-
-    held, unread, offer = enforce.done_held(resolved, change, head, host=host)
+    held, unread, offer = done_checks.done_held(resolved, change, head, host=host)
     if unread:
         raise Unreadable(f"the change's done checks could not be read on the host: {unread}. "
                          f"The ask is neither put nor withdrawn until the host answers "
@@ -1392,10 +1392,8 @@ def documents_held(resolved: reader.Config, root: str, items: list[str], head: s
 
 
 def _base_of(change: str, host: Callable[[list[str], int], tuple[int, str]] | None) -> str:
-    import enforce  # noqa: PLC0415
-
     slug, _, number = change.rpartition("#")
-    _head, base, unread = enforce.change_head(slug, number, run=host)
+    _head, base, unread = host_reads.change_head(slug, number, run=host)
     if unread:
         raise Unreadable(f"the branch `{change}` is against could not be read on the host: {unread} "
                          "(§ 62)")

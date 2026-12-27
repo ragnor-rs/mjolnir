@@ -17,7 +17,6 @@ if _SCRIPTS not in sys.path:
 import adapter_suites  # noqa: E402
 import config as reader  # noqa: E402
 import corrections  # noqa: E402
-import enforce  # noqa: E402
 import frozen  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
@@ -29,6 +28,7 @@ import radius  # noqa: E402
 import scenarios  # noqa: E402
 import test_plan  # noqa: E402
 import ties  # noqa: E402
+import _planted_hosts as planted_hosts  # noqa: E402
 
 BRANCH = "feature/1-a-change"
 FLOW = "e2e/test_flow.py"
@@ -346,7 +346,7 @@ def self_test() -> int:
         calls: list[list[str]] = []
 
         def on_host() -> bool:
-            answers = enforce._a_host(head=three.head())
+            answers = planted_hosts._a_host(head=three.head())
 
             def host(args: list[str], timeout: int) -> tuple[int, str]:
                 calls.append(args)
@@ -633,7 +633,7 @@ def self_test() -> int:
             with (contextlib.redirect_stdout(io.StringIO()),
                   contextlib.redirect_stderr(io.StringIO())):
                 return qa.main(["--skills-root", loose.root, *argv, "--root", loose.root],
-                               host=enforce._a_host(head=loose.head()))
+                               host=planted_hosts._a_host(head=loose.head()))
 
         ask = ("ask", "--body", file, "--head", loose.head(), "--change", "an-owner/a-repository#7")
         check("⛔ `render` and `ask` with no issue stated either way are refused",

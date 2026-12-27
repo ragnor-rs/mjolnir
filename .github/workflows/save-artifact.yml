@@ -40,4 +40,4 @@ jobs:
 
       # One step, one command — the string `host.checks` states this run mirrors.
       - name: Assert every way an artifact fails the form, then hold the derivations
-        run: python3 plugins/mjolnir/scripts/save.py --self-test
+        run: python3 plugins/mjolnir/scripts/_save_suite.py --self-test

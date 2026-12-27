@@ -205,7 +205,6 @@ class Arguments:
     startable: bool
     bootstrap: bool
     create: bool
-    self_test: bool
 
 
 def identifier(value: object) -> Item:
@@ -1613,10 +1612,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--create", action="store_true",
                         help="bring the grouping the record names into existence, through the "
                              "port — the grouping carrier's half of the bootstrap")
-    parser.add_argument("--self-test", action="store_true", help="this module's own suite")
     args = parser.parse_args(argv, namespace=Arguments())
-    if args.self_test:
-        return self_test()
     # ⚠️ A key or a number, each in the shape the tracker names it -- ABC-12 as itself, and `#12`
     # or `12` as the number -- so a project on a keyed tracker can say which items it tested.
     tested = {identifier(one.group(0))
@@ -1717,12 +1713,6 @@ def main(argv: list[str] | None = None) -> int:
     except Stop as stop:
         print(f"stopped: {stop}", file=sys.stderr)
         return 2
-
-
-def self_test() -> int:
-    """This module's suite, which lives in the module beside it."""
-    from _close_out_suite import self_test as suite  # noqa: PLC0415 -- imported where it is run
-    return suite()
 
 
 if __name__ == "__main__":

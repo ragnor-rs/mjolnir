@@ -210,7 +210,7 @@ host:
     # head falls back to the ask, and that the guard allows the policy's record only under the
     # setting and at its head.
     - workflow: "Merge policy"
-      mirrors: "python3 plugins/mjolnir/scripts/merge_policy.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 50's carrier. What this run holds is whether a pipeline runs, the stages in their order,
     # what each leg is told, the workflow's arguments, the goal's mapping and the records' reading.
@@ -237,7 +237,7 @@ host:
     # no order between its places, and a pass that writes where it should not — are asserted as
     # facts about the calls rather than as the absence of a crash.
     - workflow: "Close-out carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/close_out.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Config reader"
       mirrors: "python3 plugins/mjolnir/scripts/_config_suite.py --self-test"
@@ -256,7 +256,7 @@ host:
     # hold is a measured day — that needs a store and a history, and the acceptance for it is
     # each project's own total reproduced by hand.
     - workflow: "Day log"
-      mirrors: "python3 plugins/mjolnir/scripts/day_log.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_day_log_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⛔ Two entries and not one, and the division is which question each answers. This one reads
     # *this* tree: `documents` below is a carried list, so the run goes red when a document here
@@ -285,7 +285,7 @@ host:
     # about this tree. The merge half *is* live here, and it is live in every session once this
     # lands — which is why the run asserts both fail directions and not only the refusal.
     - workflow: "Enforcement"
-      mirrors: "python3 plugins/mjolnir/scripts/enforce.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ The same reading as the entry above: `executed` below is `none`, so this run holds the
     # carrier's own suite rather than a verdict about this tree. No tier here stands a dependency
@@ -411,15 +411,15 @@ host:
     # ⚠️ What this run holds is the carrier's own suite against planted trees, and never this
     # repository's version files, which `release` below states.
     - workflow: "Release carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/release.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_release_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # A version's own branch: created, cut from, and its fixes brought back (§ 34), held against a
     # bare remote and clones of the suite's own making.
     - workflow: "Release branch carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/release_branch.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Announce carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/announce.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_announce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Release images"
       mirrors: "python3 tools/release_images.py --self-test"
@@ -482,7 +482,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Save artifact"
-      mirrors: "python3 plugins/mjolnir/scripts/save.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_save_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ The counterpart carrier of the entry above, and the one whose suite asserts a **negative**:
     # that every reading it takes creates and removes nothing, with one exception named rather than
@@ -5369,7 +5369,16 @@ levels:
     guarded:
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       - "plugins/mjolnir/scripts/_command_words.py"
+      - "plugins/mjolnir/scripts/_done_checks.py"
+      - "plugins/mjolnir/scripts/_enforce_suite.py"
+      - "plugins/mjolnir/scripts/_exclusive.py"
+      - "plugins/mjolnir/scripts/_guard_answers.py"
+      - "plugins/mjolnir/scripts/_host_reads.py"
       - "plugins/mjolnir/scripts/_leases.py"
+      - "plugins/mjolnir/scripts/_merge_policy_suite.py"
+      - "plugins/mjolnir/scripts/_merge_record.py"
+      - "plugins/mjolnir/scripts/_planted_hosts.py"
+      - "plugins/mjolnir/scripts/_offer.py"
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"
@@ -5378,6 +5387,8 @@ levels:
       - "plugins/mjolnir/scripts/spend.py"
     irreversible:
       - "plugins/mjolnir/scripts/_prune_suite.py"
+      - "plugins/mjolnir/scripts/_release_branch_suite.py"
+      - "plugins/mjolnir/scripts/_version_files.py"
       - "plugins/mjolnir/scripts/announce.py"
       - "plugins/mjolnir/scripts/deploy_run.py"
       - "plugins/mjolnir/scripts/prune.py"

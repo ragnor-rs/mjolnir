@@ -931,3 +931,9 @@ def self_test() -> int:
             failures += not red
     print(f"\n{failures} assertion(s) did not hold." if failures else "\nEvery assertion held.")
     return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

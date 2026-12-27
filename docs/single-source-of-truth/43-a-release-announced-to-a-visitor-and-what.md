@@ -1,7 +1,7 @@
 ## A release announced to a visitor, and what the person is asked about first
 
-`plugins/mjolnir/scripts/announce.py --self-test`, whose cases are in `_announce_suite.py`, runs as
-the `Announce carrier` workflow and holds
+`plugins/mjolnir/scripts/_announce_suite.py --self-test` runs as the `Announce carrier` workflow and
+holds `announce.py` to
 [schema § 34](../../plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md#a-release-announced-to-a-visitor)'s
 rule against repositories and a bare remote of its own making, with a planted host client and no
 network. It then removes the refusals its own list names, one at a time, and requires the cases to

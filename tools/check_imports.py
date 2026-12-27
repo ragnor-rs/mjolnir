@@ -4,8 +4,8 @@
 An import is read wherever it stands: at the top of a file, inside a function, under
 `TYPE_CHECKING` or in the `__main__` block. Red are:
 
-  * a file in an import loop that is not listed here, and a listed file that is in none;
-  * a script importing a test file it is not listed with here, and a listed pair that is not;
+  * a file in an import loop;
+  * a script importing a test file;
   * a script that does not parse;
   * an import by a computed name outside the files listed here;
   * a script the plugin ships importing one it does not, outside the files listed here.
@@ -34,25 +34,6 @@ import affected_tests
 SHIPPED = "plugins/mjolnir/"
 S = affected_tests.SCRIPTS
 
-LOOPED = frozenset(f"{S}/{name}.py" for name in (
-    "_announce_suite", "_close_out_suite", "_day_log_suite", "_proof_suite", "_release_runs_suite",
-    "announce", "close_out", "day_log", "enforce", "load", "local_checks", "local_tests",
-    "merge_offer", "merge_policy", "milestone", "named_work", "open_change", "orchestrate",
-    "performance", "plan_first", "proof", "qa", "release", "release_branch", "save", "scenarios",
-))
-
-TESTS_IMPORTED = {
-    "announce": ("_announce_suite",),
-    "close_out": ("_close_out_suite",),
-    "day_log": ("_day_log_suite",),
-    "merge_offer": ("_product_documents_suite",),
-    "merge_policy": ("_product_documents_suite",),
-    "open_change": ("_product_documents_suite", "_proof_suite",),
-    "release": ("_release_runs_suite",),
-}
-IMPORT_A_TEST_FILE = frozenset((f"{S}/{script}.py", f"{S}/{test}.py")
-                               for script, tests in TESTS_IMPORTED.items() for test in tests)
-
 COMPUTE_A_NAME = frozenset({
     f"{S}/_leads_suite.py",
     f"{S}/_ports.py",
@@ -64,8 +45,6 @@ REACH_WHAT_IS_NOT_SHIPPED = frozenset({f"{S}/configure.py", f"{S}/surface.py"})
 
 
 class Listed(NamedTuple):
-    looped: FrozenSet[str]
-    import_a_test_file: FrozenSet[Tuple[str, str]]
     compute_a_name: FrozenSet[str]
     reach_what_is_not_shipped: FrozenSet[str]
 
@@ -76,7 +55,7 @@ class Reading(NamedTuple):
     unparsed: Tuple[str, ...] = ()
 
 
-LISTED = Listed(LOOPED, IMPORT_A_TEST_FILE, COMPUTE_A_NAME, REACH_WHAT_IS_NOT_SHIPPED)
+LISTED = Listed(COMPUTE_A_NAME, REACH_WHAT_IS_NOT_SHIPPED)
 
 
 def read(root: str, packages: List[str]) -> Reading:
@@ -172,26 +151,17 @@ def is_test_file(script: str) -> bool:
 def problems(reading: Reading, listed: Listed) -> List[str]:
     said = [f"{script}: does not parse, so what it imports was not read."
             for script in reading.unparsed]
-    in_a_loop: Set[str] = set()
     for loop in loops(reading.edges):
-        in_a_loop.update(loop)
-        joined = [script for script in loop if script not in listed.looped]
-        for script in joined:
+        for script in loop:
             closing = "; ".join(back_to(script, reading.edges))
             said.append(f"{script}: is in an import loop of {len(loop)} files: {closing}. Move "
                         "what the two share to a file below both, or have the caller pass it in.")
-    said += [f"{script}: is listed as being in an import loop and is in none: take it out of "
-             "the list." for script in sorted(listed.looped - in_a_loop)]
 
     importing = {(script, target): line for script, targets in reading.edges.items()
                  for target, line in targets.items()
                  if is_test_file(target) and not is_test_file(script)}
     said += [f"{script}: line {line} imports the test file {target}: a test file is imported by "
-             "another one alone." for (script, target), line in sorted(importing.items())
-             if (script, target) not in listed.import_a_test_file]
-    said += [f"{script}: is listed as importing the test file {target} and does not: take it out "
-             "of the list."
-             for script, target in sorted(listed.import_a_test_file - set(importing))]
+             "another one alone." for (script, target), line in sorted(importing.items())]
 
     said += [f"{script}: line {line} imports a name it computes, which no reading of imports "
              "can follow. Write the name out."
@@ -226,7 +196,7 @@ PLANTED: Dict[str, str] = {
     f"{S}/kinds/_shared.py": "import base\n",
     "tools/apart.py": "import base\n",
 }
-NONE_LISTED = Listed(frozenset(), frozenset(), frozenset(), frozenset())
+NONE_LISTED = Listed(frozenset(), frozenset())
 
 
 def self_test(root: str) -> int:
@@ -271,17 +241,12 @@ def self_test(root: str) -> int:
     reddens("a loop through a name given to `import_module`",
             {f"{S}/base.py": "import importlib\nimportlib.import_module('above')\n"},
             f"{S}/base.py: is in an import loop", f"{S}/above.py: is in an import loop")
-    both = NONE_LISTED._replace(looped=frozenset({f"{S}/base.py", f"{S}/above.py"}))
-    reddens("the files listed as looping are allowed to", in_a_function, listed=both)
-    reddens("a file that joins a listed loop",
-            {**in_a_function, f"{S}/above.py": "import base\nimport joining\n",
-             f"{S}/joining.py": "import base\n"},
-            f"{S}/joining.py: is in an import loop of 3 files: {S}/joining.py line 1 imports "
-            f"{S}/base.py; {S}/base.py line 2 imports {S}/above.py; {S}/above.py line 2 imports "
-            f"{S}/joining.py. Move", listed=both)
-    reddens("a listed file that has left its loop", {},
-            f"{S}/base.py: is listed as being in an import loop and is in none",
-            f"{S}/above.py: is listed as being in an import loop and is in none", listed=both)
+    reddens("a loop through a third file",
+            {f"{S}/base.py": "import joining\n", f"{S}/joining.py": "import above\n"},
+            f"{S}/base.py: is in an import loop of 3 files: {S}/base.py line 1 imports "
+            f"{S}/joining.py; {S}/joining.py line 1 imports {S}/above.py; {S}/above.py line 1 "
+            f"imports {S}/base.py. Move", f"{S}/above.py: is in an import loop of 3 files",
+            f"{S}/joining.py: is in an import loop of 3 files")
     for form, text in (
             ("`__import__`", "__import__('above')\n"),
             ("`import_module` under another name",
@@ -293,15 +258,6 @@ def self_test(root: str) -> int:
     imports_a_test = {"tools/apart.py": "def late():\n    import _base_suite\n"}
     reddens("a script that imports a test file", imports_a_test,
             f"tools/apart.py: line 2 imports the test file {S}/_base_suite.py")
-    apart = NONE_LISTED._replace(
-        import_a_test_file=frozenset({("tools/apart.py", f"{S}/_base_suite.py")}))
-    reddens("a script listed as importing one is allowed to", imports_a_test, listed=apart)
-    reddens("a script listed as importing one that imports another",
-            {"tools/apart.py": "import _base_suite\nimport _above_suite\n"},
-            f"tools/apart.py: line 2 imports the test file {S}/_above_suite.py", listed=apart)
-    reddens("a listed script that no longer imports one", {},
-            f"tools/apart.py: is listed as importing the test file {S}/_base_suite.py",
-            listed=apart)
     computes = {f"{S}/above.py": "import importlib\ndef late(x):\n"
                                  "    importlib.import_module(x)\n"}
     reddens("an import by a computed name", computes,
@@ -350,8 +306,7 @@ def main(argv: List[str]) -> int:
     for problem in found:
         print(f"  {problem}")
     if not found:
-        print(f"No import closes a loop but among the {len(LOOPED)} files listed, and no script "
-              f"imports a test file but the {len(TESTS_IMPORTED)} listed.")
+        print("No import closes a loop, and no script imports a test file but another test file.")
     return 1 if failures or found else 0
 
 

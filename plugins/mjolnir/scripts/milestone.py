@@ -72,6 +72,8 @@ import config as reader  # noqa: E402 -- the path is set above
 from _run_modes import (  # noqa: E402
     GROUPING_CITATION as CITATION, MilestoneError, WIDTH_PATH, decide, width,
 )
+from _readiness import ordering as ordering  # noqa: E402
+import _readiness as starts  # noqa: E402
 
 if TYPE_CHECKING:
     import _ports as ports
@@ -326,24 +328,6 @@ def covers(record: reader.Block, body: str) -> reader.Block:
 # --- one link: which items may start ------------------------------------------
 
 
-def ordering(resolved: reader.Config) -> tuple[list[str] | None, str]:
-    """The § 12 ordering, as its command printed it, or `None` with why it could not be read."""
-    if resolved.get("ordering.carrier") != "command":
-        return None, ("the project keeps no ordering (`ordering.carrier: none`), so no item is "
-                      "offered by position: a run over a grouping takes items in the ordering's "
-                      "order and has none to read (§ 12)")
-    command = reader.as_text(resolved.get("ordering.command"))
-    try:
-        done = subprocess.run(command, shell=True, cwd=os.path.abspath(resolved.skills_root),
-                              capture_output=True, text=True, timeout=300, check=False)
-    except (OSError, subprocess.SubprocessError) as error:
-        return None, f"the ordering command could not be run ({type(error).__name__}) (§ 12)"
-    if done.returncode != 0:
-        return None, (f"the ordering command failed with {done.returncode}: "
-                      f"{done.stderr.strip()[-300:]} (§ 12)")
-    return [line.strip() for line in done.stdout.splitlines() if line.strip()], "read"
-
-
 def _number(item: reader.Block) -> str:
     """The identifier of one item as the port names it in a placing (`item`), or as the host does."""
     for key in ("item", "number", "key", "id"):
@@ -496,12 +480,10 @@ def link_batch(resolved: reader.Config, tracker: ports.Port, grouping: str, valu
                root: str, taken: Taken, held_here: list[str],
                landed_here: list[str]) -> reader.Block:
     """One link's batch as the CLI takes it: the ordering run through its own command again."""
-    import load  # noqa: PLC0415 -- the one reading of the bar a blocker clears at
-
     offered, why = ordering(resolved)
     return batch(tracker, grouping, value, offered, why, taken, width(resolved), held_here,
                  landed_here, repo_at(resolved, root),
-                 load.blocker_bar(resolved.get("readiness")))
+                 starts.blocker_bar(resolved.get("readiness")))
 
 
 def repo_at(resolved: reader.Config, root: str) -> str | None:
