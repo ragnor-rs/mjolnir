@@ -8263,7 +8263,7 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          at("environment.inherits", "GH_TOKEN")),
         # ⚠️ The stand-in is worded so the boundary carrier's own outward check
         # reads it as a placeholder rather than as a value: a plant that reddens
-        # the scan § 6 runs over a diff is a plant somebody has to wave through
+        # the scan § 6 runs over a diff is a plant to be waved through
         # on every commit. What this asserts is the name *shape*, and any string
         # carrying an `=` fails that whatever follows it.
         ("an inherited entry that is not a variable name", "environment.inherits[0]",
