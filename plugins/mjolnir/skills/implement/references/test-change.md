@@ -31,8 +31,8 @@ wrong, and wherever `research.py changed` exits 1.
      --why "<why the change is needed>" --root <work-root>
    ```
 
-   Print `message` where the question was cut to fit, then hand `question` to the harness's question
-   tool as it is. It is a design question, by
+   Where it printed `message`, the two texts are only there: write it whole first. Then
+   hand `question` to the harness's question tool as it is. It is a design question, by
    [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none),
    and its rejection starts no deeper round.
 5. **Record what they answered**, in their words and under their name:

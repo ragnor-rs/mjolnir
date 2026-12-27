@@ -100,7 +100,7 @@ asks the person cannot either. Each is returned instead:
 |---|---|
 | `handed_over` | enters the next stage |
 | `dispatch`, with each subagent's type and whole brief | dispatches each one, and enters the same leg again with what each returned |
-| `ask`, with the question and its options | stops, and the session holding the claim puts the question through the harness's own question tool |
+| `ask`, with the question, its options and any text owed whole before it | stops, and the session holding the claim writes that text whole, then puts the question through the harness's own question tool |
 | `stopped`, with what stopped it | stops, and the session reports it |
 
 ⛔ **Only the readers the toolkit ships are dispatched for a leg**: `mjolnir:researcher`,

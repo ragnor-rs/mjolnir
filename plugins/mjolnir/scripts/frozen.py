@@ -29,6 +29,7 @@ CHANGE_LINE = re.compile(r"^- change: (?P<change>[0-9a-f]{16})\s*$", re.MULTILIN
 ANSWER_LINE = re.compile(r"^- answer: (?P<answer>\S+)\s*$", re.MULTILINE)
 HEADER = "Design: test"
 ASK = "Should this change be made?"
+TEXTS_BEFORE = "Both texts are in the message before this question."
 COMMENT_LINES = 400
 NAMES = {"scenarios": "scenario", "units": "unit test", "checks": "check the repository runs",
          "readings": "person's reading", "reason": "nothing can show it",
@@ -681,11 +682,9 @@ def _wrapped(line: str) -> list[str]:
     return textwrap.wrap(line, 100, subsequent_indent="    ") if len(line) > 100 else [line]
 
 
-def _fenced(lines: list[str], room: int) -> list[str]:
-    import try_it
-
+def _fenced(lines: list[str]) -> list[str]:
     text = "\n".join(part for line in lines for part in _wrapped(line)).replace("```", "'''")
-    return ["```", try_it.fitted(text, max(room, try_it.dialog_length(try_it.CUT_TO_FIT))), "```"]
+    return ["```", text, "```"]
 
 
 def ask(read: Reading, ident: str, why: str) -> reader.Block:
@@ -705,25 +704,30 @@ def ask(read: Reading, ident: str, why: str) -> reader.Block:
         if change.kind == PLAN else "A scenario already written would change."
     subject = f"`{change.subject}`" if change.kind == SCENARIO else ""
 
-    def said(room: int) -> str:
+    texts = "\n".join(["What stands:", *_fenced(change.old), "", "What is proposed:",
+                       *_fenced(change.new)])
+
+    def said(shown: str) -> str:
         return "\n".join([
             what, *([f"File: {subject}"] if subject else [f"Criterion: `{_plain(change.subject)}`"]),
-            f"Why: {why.strip()}", "", "What stands:", *_fenced(change.old, room), "",
-            "What is proposed:", *_fenced(change.new, room), "", ASK])
+            f"Why: {why.strip()}", "", shown, "", ASK])
 
-    spare = try_it.DIALOG_CHARS - try_it.dialog_length(said(0)) \
-        + 2 * try_it.dialog_length(try_it.CUT_TO_FIT)
-    question = said(spare // 2)
-    if try_it.dialog_length(question) > try_it.DIALOG_CHARS:
-        raise FrozenError(f"the reason leaves no room for both texts in the question: state it "
-                          f"more shortly ({CITATION}).")
+    question = try_it.whole_or(said(texts), said(TEXTS_BEFORE), try_it.DIALOG_CHARS)
+    over = try_it.dialog_length(question) - try_it.DIALOG_CHARS
+    if over > 0:
+        raise FrozenError(f"the reason and what the change is about are too long for the question "
+                          f"together, by {over} characters: state whichever is long more shortly "
+                          f"({CITATION}).")
     options: list[reader.Value] = [{"label": label, "description": about}
                                    for label, about in OPTIONS]
     questions: list[reader.Value] = [{"question": question, "header": HEADER, "options": options,
                                       "multiSelect": False}]
     answers: reader.Block = {label: chosen for (label, _), chosen in zip(OPTIONS, ANSWERS)}
-    return {"change": ident, "question": {"questions": questions}, "answers": answers,
-            "message": said(10 ** 9)}
+    answer: reader.Block = {"change": ident, "question": {"questions": questions},
+                            "answers": answers}
+    if question != said(texts):
+        answer["message"] = texts
+    return answer
 
 
 def _plain(text: str) -> str:

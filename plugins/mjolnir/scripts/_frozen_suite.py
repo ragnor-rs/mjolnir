@@ -308,21 +308,40 @@ def _the_question(check_that: Check, scratch: str, suite: reader.Block) -> None:
     check_that("the question on a scenario carries the old step, the proposed one and the reason",
                text.index("assert title() == 'Home'") < text.rindex("assert title()")
                and "the title is translated" in text and SCENARIO in text, text)
+    check_that("a change that fits is whole in the question, and no message is owed before it",
+               "message" not in world.ask("the title is translated")
+               and frozen.TEXTS_BEFORE not in text, text)
     many = "\n".join(f"    step({at})  # see #{at} and item {at}" for at in range(400))
     world.put(SCENARIO, f"def test_new():\n{many}\n")
     asked = world.ask("every step moved")
     text = reader.as_text(_question(asked).get("question"))
-    check_that("a change too long for the question is cut, says so, and is whole in the message",
-               try_it.dialog_length(text) <= try_it.DIALOG_CHARS and try_it.CUT_TO_FIT in text
-               and "step(399)" in reader.as_text(asked.get("message"))
+    message = reader.as_text(asked.get("message"))
+    check_that("⛔ a change too long for the question leaves no line of either text in it, and it says "
+               "that both are in the message before it",
+               "step(" not in text and "assert title()" not in text
+               and text.split("\n").count(frozen.TEXTS_BEFORE) == 1
+               and "every step moved" in text and SCENARIO in text
+               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS
                and admitted(asked.get("question")), text)
+    check_that("⛔ and the message holds both whole, repeating no line of the question",
+               all(f"    step({at})  # see" in message for at in range(400))
+               and "assert title() == 'Home'" in message
+               and not {one for one in text.split("\n") if one} & set(message.split("\n")),
+               message[:300])
     long: reader.Block = {**UNIT, "checks": "a half is rounded down " + "and so on " * 200}
     world.put(SCENARIO, WRITTEN)
     world.tests(_agreed(long))
-    text = reader.as_text(_question(world.ask()).get("question"))
-    check_that("one long line is folded, so its start is shown and not only that it was cut",
-               text.count("a half is rounded down") == 2
-               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS, text)
+    asked = world.ask()
+    text, message = (reader.as_text(_question(asked).get("question")),
+                     reader.as_text(asked.get("message")))
+    check_that("one long line is folded in the message, once for each text, and is not in the question",
+               message.count("a half is rounded down") == 2
+               and max(map(len, message.split("\n"))) <= 100
+               and "a half is rounded down" not in text
+               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS, message)
+    ok, detail = _refused(lambda: world.ask("why " * 600), "what the change is about")
+    check_that("⛔ a reason too long for the question is refused, naming both texts that fill it and by "
+               "how much", ok and "characters" in detail, detail)
 
 
 def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:
@@ -457,7 +476,7 @@ def _another_file(check_that: Check, scratch: str, suite: reader.Block) -> None:
     os.remove(os.path.join(world.root, SCENARIO))
     world.put(there, WEAKER)
     waiting = world.waiting()
-    asked = reader.as_text(world.ask().get("message"))
+    asked = reader.as_text(_question(world.ask()).get("question"))
     check_that("⛔ a scenario moved to another file is one change, and the question shows what the "
                "file said and what the new one says", len(waiting) == 1
                and "assert title() == 'Home'" in asked and "    assert title()\n" in asked

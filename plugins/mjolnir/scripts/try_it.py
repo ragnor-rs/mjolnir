@@ -82,7 +82,9 @@ RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -
 RUN_ASK = "Does the change work on the running stack as these steps say?"
 UNSTARTED_ASK = "Have you verified the change yourself, by whatever means you stand it up?"
 DIALOG_CHARS = 1900
-CUT_TO_FIT = "Cut to fit the question. The whole of it is in the message before this question."
+STEPS_BEFORE = "The steps and the addresses are in the message before this question."
+RUNNING_BEFORE = ("No target is configured, so the procedure stood nothing up. What is running is in the "
+                  "message before this question.")
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
 # is only the spelling a role writes and this module reads.
@@ -189,7 +191,8 @@ def decide(
         answer: reader.Block = {"configured": False, "reason": (
             "`try_it.target` is `none`, so no target is configured: the finishing role composes "
             "no launch and stops or starts nothing to stand the change up. The merge offer "
-            "carries the `facts` of this answer; its `question` is for `human_verification` put "
+            "carries the `facts` of this answer, or points at them in the message before it where "
+            "they are too long; its `question` is for `human_verification` put "
             "alone, passed on as printed (§ 53)."
         )}
         if not tree or not change:
@@ -229,22 +232,14 @@ def dialog_length(text: str) -> int:
     return len(text.encode("utf-16-le")) // 2
 
 
-def fitted(text: str, room: int) -> str:
-    if dialog_length(text) <= room:
-        return text
-    kept: list[str] = []
-    left = room - dialog_length(CUT_TO_FIT)
-    for line in text.splitlines():
-        left -= dialog_length(line) + 1
-        if left < 0:
-            break
-        kept.append(line)
-    return "\n".join([*kept, CUT_TO_FIT])
+def whole_or(text: str, line: str, room: int) -> str:
+    return text if dialog_length(text) <= room else line
 
 
-def _asked(facts: list[str], ask: str) -> str:
+def _asked(change: str, facts: list[str], line: str, ask: str) -> str:
     room = DIALOG_CHARS - dialog_length(ask) - 2
-    return "\n".join([fitted("\n".join(facts), room), "", ask])
+    pointed = f"The change: {change}.\n\n{line}"
+    return "\n".join([whole_or("\n".join(facts), pointed, room), "", ask])
 
 
 def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> reader.Block:
@@ -309,7 +304,7 @@ def _unconfigured_question(resolved: reader.Config, tree: str, change: str) -> r
         "listing": listing,
         "running": running,
         "facts": "\n".join(facts),
-        "question": _asked(facts, UNSTARTED_ASK),
+        "question": _asked(change, facts, RUNNING_BEFORE, UNSTARTED_ASK),
     }
 
 
@@ -1142,12 +1137,16 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
             f"{len(not_run)} of {len(steps)} step(s) were not exercised by the procedure: "
             + ", ".join(reader.as_text(step["name"]) for step in given if not step["ran"]) + ".",
         ]
+    pointed = STEPS_BEFORE + ("" if not not_run else (
+        f"\nNot every step was run: {len(not_run)} of {len(steps)} were left out by the procedure, and "
+        "that message says which and why."))
     answer: reader.Block = {
         "all_run": not not_run,
         "not_run": [step["name"] for step in not_run],
         "comment": "\n".join(lines),
         "facts": "\n".join(facts),
-        "question": _asked(facts, RUN_ASK),
+        "pointed": pointed,
+        "question": _asked(change, facts, pointed, RUN_ASK),
     }
     if withheld:
         answer["withheld"] = [
@@ -1381,6 +1380,15 @@ def self_test() -> int:
         check_that("a listing naming only another tree says nothing listed serves this change",
                    "Nothing listed serves this change." in reader.as_text(away["question"]),
                    reader.as_text(away["question"]))
+        crowded = decide(_resolved(root, listing(
+            f"for one in $(seq 60); do printf '{other}\\tstack-%s\\n' $one; done")),
+            FINISH, item, change)
+        check_that("⛔ a listing longer than the dialog shows leaves one line saying where what is "
+                   "running is, and none about steps, and the facts hold it whole",
+                   reader.as_text(crowded["question"])
+                   == f"The change: {change}.\n\n{RUNNING_BEFORE}\n\n{UNSTARTED_ASK}"
+                   and "stack-60: from" in reader.as_text(crowded["facts"]),
+                   reader.as_text(crowded["question"]))
         unread = decide(_resolved(root, listing(None)), FINISH, item, change)
         check_that("⛔ an unstated listing reads unread, never nothing running",
                    unread["listing"] == "unread" and unread["running"] == []
@@ -1846,17 +1854,27 @@ def self_test() -> int:
                    and f"- step 4, `{mark}`: a person's name out of private data" in page, page)
         check_that("and outside a command it stands in backticks, or the host drops it as a tag",
                    f"three lines about `{mark}`" in page, page)
+        some = check(record(steps=[*steps_with(2, ran=False, observed=None, not_run_because="no data"),
+                                   asking(expected="three lines, " * 200)]), decided, root)
+        some_asked = reader.as_text(some["question"])
+        check_that("⛔ a question too long over a run with a step left out says how many were, and the "
+                   "facts say which and why",
+                   f"{STEPS_BEFORE}\nNot every step was run: 1 of 4 were left out" in some_asked
+                   and "no data" not in some_asked and "Running at:" not in some_asked
+                   and "NOT RUN by the procedure: no data" in reader.as_text(some["facts"]), some_asked)
         rest: reader.Block = {k: v for k, v in kept.items() if k not in ("question", "facts")}
         check_that("the facts are the question without its ask, for the merge offer to carry",
                    put == f"{kept['facts']}\n\n{RUN_ASK}" and RUN_ASK not in
                    reader.as_text(kept["facts"]), f"{kept}")
         long = asked_with(expected="three lines, " * 200)
-        check_that("⛔ a question longer than the dialog shows is cut to it at a line, saying "
-                   "where the whole is, and the facts stay whole",
-                   dialog_length(reader.as_text(long["question"])) <= DIALOG_CHARS
-                   and reader.as_text(long["question"]).endswith(f"\n{CUT_TO_FIT}\n\n{RUN_ASK}")
-                   and "three lines, " * 200 in reader.as_text(long["facts"])
-                   and CUT_TO_FIT not in reader.as_text(long["facts"]),
+        whole = reader.as_text(long["facts"])
+        check_that("⛔ a question longer than the dialog shows holds the change, one line saying "
+                   "where the steps are and the ask, no step and no address, and the facts stay "
+                   "whole",
+                   reader.as_text(long["question"])
+                   == f"The change: owner/repo#38.\n\n{STEPS_BEFORE}\n\n{RUN_ASK}"
+                   and "three lines, " * 200 in whole and "Running at:" in whole
+                   and "\n1. " in whole and STEPS_BEFORE not in whole,
                    reader.as_text(long["question"]))
         check_that("⛔ no part of the answer but the question and its facts holds the value",
                    secret not in json.dumps(rest),
@@ -2019,7 +2037,7 @@ def self_test() -> int:
         check_that("⛔ a record using neither field is answered as it was before either existed",
                    plain == {"all_run": True, "not_run": [], "comment": plain_page,
                              "facts": plain_ask.removesuffix(f"\n\n{RUN_ASK}"),
-                             "question": plain_ask}, f"{plain}")
+                             "question": plain_ask, "pointed": STEPS_BEFORE}, f"{plain}")
         for wanted_text in ("`withheld`", "`ran_by`", "in the session alone",
                             "never in a tree"):
             check_that(f"⛔ the shipped finish reference tells the role about {wanted_text}",
