@@ -287,7 +287,7 @@ def _branch(root: str) -> str:
     ⚠️ The variable is the one fact about the host this file reads directly;
     everything else about the base is derived below.
 
-    Where nothing states it, `claim.integration_branch` answers -- the one
+    Where nothing states it, `_git_refs.integration_branch` answers -- the one
     derivation this repository has for which branch that is, the surface
     carrying no key for it.
     """

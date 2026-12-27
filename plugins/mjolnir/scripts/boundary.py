@@ -1558,14 +1558,6 @@ def hook(stream: IO[str], out: IO[str] | None = None) -> int:
     return 0
 
 
-#
-# ⛔ Every plant is assembled at run time from pieces. A literal of a credential
-# shape written into this file would be a secret committed by the check that
-# exists to stop that, and the host's own push protection refuses such a push --
-# so a plant that reddened the gate by existing would be the defect, not the
-# test.
-
-
 # --- entry point -----------------------------------------------------------
 
 

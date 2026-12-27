@@ -1084,9 +1084,9 @@ test_tiers:
         every module under a port's implementation directory whose name does not begin with an
         underscore and which declares a `KIND`, each contributing the suite it exposes
       # ⛔ No `selection_held_by`, and it is this repository's own open gap rather than an
-      # oversight: nothing compares the implementations installed against the suites among them,
-      # so the criterion is reported **unheld**. The run names an implementation it found with no
-      # suite; nothing says an implementation stopped being one.
+      # oversight: an implementation renamed to a leading underscore leaves the set with nothing
+      # saying so, and the criterion is reported **unheld**. One installed with no test file fails
+      # the run.
       workflow: "Adapter suites"
       # The self-tests a change reaches, this tier's own suite among them: every script here is
       # held by the self-test beside it, so the quick answer is taken over all of those.
@@ -5377,6 +5377,7 @@ levels:
       - "plugins/mjolnir/scripts/performance.py"
       - "plugins/mjolnir/scripts/spend.py"
     irreversible:
+      - "plugins/mjolnir/scripts/_prune_suite.py"
       - "plugins/mjolnir/scripts/announce.py"
       - "plugins/mjolnir/scripts/deploy_run.py"
       - "plugins/mjolnir/scripts/prune.py"

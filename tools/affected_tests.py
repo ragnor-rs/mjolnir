@@ -51,6 +51,7 @@ class Project(NamedTuple):
     commands: Commands
     packages: List[str]
     loaders: List[str]
+    test_loaders: List[str]
     environment: Dict[str, str]
 
 
@@ -97,7 +98,8 @@ def this_repository(root: str) -> Project:
                    if name not in (BASE_VARIABLE, FILES_VARIABLE)}
     packages = [f"{SCRIPTS}/{spec.package}" for spec in port.surface_ports().values()]
     return Project(root, commands, sorted(set(packages)),
-                   [f"{SCRIPTS}/_ports.py", f"{SCRIPTS}/adapter_suites.py"], environment)
+                   [f"{SCRIPTS}/_port_suite.py", f"{SCRIPTS}/adapter_suites.py"],
+                   [f"{SCRIPTS}/adapter_suites.py"], environment)
 
 
 def scripts_under(root: str) -> List[str]:
@@ -181,7 +183,8 @@ def importers_of(project: Project) -> Dict[str, Set[str]]:
         for name in names_imported(source_of(script, project.root), package):
             importers.setdefault(name, set()).add(script)
         if package:
-            importers.setdefault(name_of(script, project.packages), set()).update(project.loaders)
+            importers.setdefault(name_of(script, project.packages), set()).update(
+                project.test_loaders if script_tested_by(script) else project.loaders)
     return importers
 
 
@@ -332,6 +335,7 @@ PLANTED: Dict[str, str] = {
     "plugins/mjolnir/scripts/kinds/__init__.py": "",
     "plugins/mjolnir/scripts/kinds/one.py": "from . import _shared\n",
     "plugins/mjolnir/scripts/kinds/_shared.py": "",
+    "plugins/mjolnir/scripts/kinds/_one_suite.py": "",
 }
 WITH_SUITES = ("base", "direct", "inside", "beyond", "named", "further", "unrelated", "port",
                "_tested_suite", "after_tested", "_parted_suite_one", "_parted_suite_two",
@@ -358,7 +362,7 @@ def self_test() -> int:
             commands = {f"{SCRIPTS}/{name}.py": [f"{SCRIPTS}/{name}.py", "--self-test"]
                         for name in WITH_SUITES}
             return Project(at, commands, [f"{SCRIPTS}/kinds"], [f"{SCRIPTS}/port.py"],
-                           dict(os.environ))
+                           [f"{SCRIPTS}/unrelated.py"], dict(os.environ))
 
         def stems(*changed: str) -> List[str]:
             chosen = select(changed, planted(root)).scripts
@@ -387,6 +391,9 @@ def self_test() -> int:
               not {"unrelated", "further", "port"} & set(reached), reached)
         check("a module of a port package selects the self-test that loads its directory",
               stems(f"{SCRIPTS}/kinds/one.py") == ["port"], stems(f"{SCRIPTS}/kinds/one.py"))
+        check("the test file of such a module selects the self-test that loads it, and no other",
+              stems(f"{SCRIPTS}/kinds/_one_suite.py") == ["unrelated"],
+              stems(f"{SCRIPTS}/kinds/_one_suite.py"))
         check("a changed test file selects itself alone",
               stems(f"{SCRIPTS}/_tested_suite.py") == ["_tested_suite"],
               stems(f"{SCRIPTS}/_tested_suite.py"))
@@ -489,8 +496,14 @@ def self_test() -> int:
     adapter = select(installed[:1], own).scripts
     loading = {f"{SCRIPTS}/_port_suite.py", f"{SCRIPTS}/adapter_suites.py"}
     check("an implementation of this repository's own port selects the suites that load it",
-          bool(installed) and loading <= set(adapter)
-          and len(adapter) < len(own.commands), adapter)
+          bool(installed) and loading <= set(adapter), adapter)
+    past = f"{SCRIPTS}/_claim_suite.py"
+    check("and not the self-test of a script that only asks a port",
+          past in select([f"{SCRIPTS}/_ports.py"], own).scripts and past not in adapter, adapter)
+    directory, _, file_name = installed[0].rpartition("/")
+    its_test = select([f"{directory}/_{file_name[:-len('.py')]}_suite.py"], own).scripts
+    check("a change to the test file of that implementation alone runs the suite that loads it",
+          its_test == [f"{SCRIPTS}/adapter_suites.py"], its_test)
     config_suite = f"{SCRIPTS}/_config_suite.py"
     check("a change to the test file of `config.py` alone runs that one self-test",
           select([config_suite], own).scripts == [config_suite], select([config_suite], own))

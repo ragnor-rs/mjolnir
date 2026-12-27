@@ -140,7 +140,7 @@ class Suite:
 
 
 class _Place:
-    """A directory with the one attribute `claim._bare_world` reads off its argument.
+    """A directory with the one attribute `_bare_world` reads off its argument.
 
     ⚠️ Not a `TemporaryDirectory`, deliberately: one created inside a helper is finalised when the
     helper returns, which deletes the bare repository and every clone of it the moment the fixture
