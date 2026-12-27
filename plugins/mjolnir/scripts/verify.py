@@ -1620,7 +1620,7 @@ def self_test() -> int:
         # anything else is refused -- including as the procedure, which is what every
         # role but § 33's asks as.
         try:
-            import port as the_port
+            import _ports as the_port
         except ImportError as broken:  # pragma: no cover -- a sibling module
             check("the port is importable, so the writer arms have a subject", False,
                   str(broken))

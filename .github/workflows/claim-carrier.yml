@@ -42,4 +42,4 @@ jobs:
       # test-and-set is planted away in turn before the rule is held, because an arm attributed
       # to the wrong mechanism is the defect this suite exists to have caught once already.
       - name: Assert each check can fail, then hold the claim to the rule
-        run: python3 plugins/mjolnir/scripts/claim.py --self-test
+        run: python3 plugins/mjolnir/scripts/_claim_suite.py --self-test

@@ -80,7 +80,7 @@ def this_repository(root: str) -> Project:
     sys.path.insert(0, os.path.join(root, SCRIPTS))
     import config
     import local_checks
-    import port
+    import _ports as port
 
     resolved = config.load(root)
     tiers = config.as_blocks(resolved.get("test_tiers.tiers"))
@@ -97,7 +97,7 @@ def this_repository(root: str) -> Project:
                    if name not in (BASE_VARIABLE, FILES_VARIABLE)}
     packages = [f"{SCRIPTS}/{spec.package}" for spec in port.surface_ports().values()]
     return Project(root, commands, sorted(set(packages)),
-                   [f"{SCRIPTS}/port.py", f"{SCRIPTS}/adapter_suites.py"], environment)
+                   [f"{SCRIPTS}/_ports.py", f"{SCRIPTS}/adapter_suites.py"], environment)
 
 
 def scripts_under(root: str) -> List[str]:
@@ -487,8 +487,9 @@ def self_test() -> int:
                  if script.rpartition("/")[0] in own.packages
                  and not os.path.basename(script).startswith("_")]
     adapter = select(installed[:1], own).scripts
+    loading = {f"{SCRIPTS}/_port_suite.py", f"{SCRIPTS}/adapter_suites.py"}
     check("an implementation of this repository's own port selects the suites that load it",
-          bool(installed) and set(own.loaders) <= set(adapter)
+          bool(installed) and loading <= set(adapter)
           and len(adapter) < len(own.commands), adapter)
     config_suite = f"{SCRIPTS}/_config_suite.py"
     check("a change to the test file of `config.py` alone runs that one self-test",

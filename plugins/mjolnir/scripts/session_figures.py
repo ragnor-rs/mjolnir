@@ -104,7 +104,8 @@ import config as reader  # noqa: E402 -- the path is set above
 import entering  # noqa: E402 -- the one walker of a transcript's tool calls
 import levels  # noqa: E402 -- the effort words a record may carry
 import load  # noqa: E402 -- where the harness keeps a session
-import research  # noqa: E402 -- the toolkit's and git's commands that write nothing
+import _read_only_commands as read_only  # noqa: E402 -- the toolkit's and git's commands that write nothing
+from _hand_backs import SYNTHETIC  # noqa: E402
 import window  # noqa: E402 -- what a request is, and what its window sums
 
 UNOPENED = "it could not be opened"
@@ -421,12 +422,12 @@ def _command_reads(words: list[str]) -> bool:
         return "-n" in options and options <= {"-n", "-E", "-r"} and not set("wWe") & set(script)
     if name == "git":
         rest = words[3:] if words[1:2] == ["-C"] else words[1:]
-        return bool(rest) and (rest[0] in GIT_ALSO_READS or research.git_reason(rest) is None)
-    if name in research.INTERPRETERS and len(words) > 1:
+        return bool(rest) and (rest[0] in GIT_ALSO_READS or read_only.git_reason(rest) is None)
+    if name in read_only.INTERPRETERS and len(words) > 1:
         script, rest = words[1].rsplit("/", 1)[-1], words[2:]
         if script == "surface.py":
             return True
-        return research.script_reason(script, rest) is None
+        return read_only.script_reason(script, rest) is None
     return name in SHELL_READS
 
 
@@ -1327,7 +1328,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     check("no role run gives no figure per run", reader.as_block(_printed(_ran(
         store.command())[1])["toolkit_text"])["alone_per_role_run"] is None)
     side = {**_asked("s1", 999, 5, _call("us1", "Bash")), "isSidechain": True}
-    synthetic = _asked("s2", 11, 6, _text("API error"), model=window.SYNTHETIC)
+    synthetic = _asked("s2", 11, 6, _text("API error"), model=SYNTHETIC)
     store.write(_named(1), *_session_a(), side, synthetic)
     got = _printed(_ran(store.command())[1])
     check("a session's inline side records and a synthetic one are no request",

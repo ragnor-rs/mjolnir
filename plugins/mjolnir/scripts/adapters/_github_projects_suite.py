@@ -31,9 +31,9 @@ if _SUITE_SCRIPTS not in sys.path:
     sys.path.append(_SUITE_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 from _values import Block, ConfigError, Value
-from port import HostUnavailable  # noqa: E402
+from _ports import HostUnavailable  # noqa: E402
 
 # ⚠️ Not `board`: a case below names a resolved board that, so the module alias
 # has to be the thing under test rather than the thing it answers about.
@@ -764,10 +764,6 @@ def self_test() -> int:
         not set(ADAPTER.operations) - set(stated),
         f"implements {sorted(set(ADAPTER.operations) - set(stated))}",
     )
-    # ⚠️ Compared by the operations it declares rather than by identity: under
-    # `--self-test` this module runs as `__main__` and discovery imports it a
-    # second time as a package member, so the two `ADAPTER` objects are different
-    # objects stating the same thing -- the caveat `adapters/__init__.py` records.
     discovered = port.Port(configuration).adapter
     check(
         "the port resolves an implementation of this kind, declaring these operations",

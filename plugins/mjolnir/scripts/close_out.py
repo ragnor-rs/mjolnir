@@ -46,7 +46,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
-import port as ports  # noqa: E402 -- the one way to a tracker (§ 3)
+import _ports as ports  # noqa: E402 -- the one way to a tracker (§ 3)
 
 # § 40's keys, spelled once each. ⛔ Read through the reader rather than out of the file, so a
 # project that resolves `dir` from § 28's private layer is answered and one that cannot is refused

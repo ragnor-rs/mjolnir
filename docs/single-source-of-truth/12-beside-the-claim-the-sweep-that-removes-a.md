@@ -1,6 +1,6 @@
 ## Beside the claim: the sweep that removes a tree whose branch has landed
 
-`plugins/mjolnir/scripts/prune.py --self-test` runs in the `Landed trees` workflow, with no
+`plugins/mjolnir/scripts/_prune_suite.py --self-test` runs in the `Landed trees` workflow, with no
 credential and no network. Unlike every other run in the list, which fails by reporting something
 wrong, this one can fail by **deleting a working tree** — the only copy of everything in it that
 version control does not track.

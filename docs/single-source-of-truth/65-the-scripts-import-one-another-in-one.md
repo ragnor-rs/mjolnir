@@ -28,7 +28,8 @@ is still to be taken apart, and neither is added to.
 
 What two scripts share stands in a file below both, whose name starts with `_`, and a function that
 needs something from above has it passed in by its caller. `_planted_configs.py` is such a file: it
-holds the planted configurations several self-tests start from, and no case.
+holds the planted configurations several self-tests start from, and no case. So are
+`_test_fixtures.py`, for planted repositories, and `_test_transcripts.py`, for a session's records.
 
 The self-test also loads each shipped script from a copy that holds only what the plugin ships.
 
@@ -43,7 +44,7 @@ one for each list admitting what it names. The tree is held after the plants ans
   process and no import.
 - **`import_module` kept under another name by an assignment.** Another name given in the import
   statement is followed.
-- **What a computed import reaches.** `port.py` loads each adapter by its file's name, and that edge
-  is in no reading here.
+- **What a computed import reaches.** `_ports.py` loads each adapter by its file's name and
+  `adapter_suites.py` each adapter's test file, and those edges are in no reading here.
 - **Whether a self-test is independent in what it runs.** Two that write one directory, or that need
   an order, import nothing of each other.

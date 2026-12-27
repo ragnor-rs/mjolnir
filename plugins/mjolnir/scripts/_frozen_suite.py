@@ -9,7 +9,7 @@ from functools import partial
 from typing import Callable
 from unittest import mock
 
-import claim
+import _git_refs as git_refs
 import config as reader
 import corrections
 import frozen
@@ -526,7 +526,7 @@ def _the_command(check_that: Check, scratch: str, project: str) -> None:
     code, said = run("changed")
     check_that("⛔ a branch that names itself as its base is unread, which exits 2",
                code == 2 and "its own base" in said, said)
-    _git(root, "config", f"branch.feature.{claim.BASE_KEY}", "main")
+    _git(root, "config", f"branch.feature.{git_refs.BASE_KEY}", "main")
     code, said = run("changed")
     check_that("with nothing changed it exits 0", code == 0, said)
     with open(os.path.join(directory, test_plan.TESTS), "w", encoding="utf-8") as out:

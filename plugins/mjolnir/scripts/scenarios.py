@@ -47,7 +47,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import check_e2e_register as register  # noqa: E402
-import claim  # noqa: E402
+import _branch_names as branch_names  # noqa: E402
+import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import executed  # noqa: E402
 import globs  # noqa: E402
@@ -162,7 +163,7 @@ def _branch(root: str) -> str:
 
 def _on_another_branch(this: Pass) -> bool:
     branch = _branch(this.root)
-    return bool(holder.item_of(branch)) and not claim.ref_is_for_item(
+    return bool(holder.item_of(branch)) and not branch_names.ref_is_for_item(
         branch, this.asked.carried_by or this.item)
 
 
@@ -231,8 +232,8 @@ def _against(this: Pass, run: radius.Runner) -> tuple[str, str]:
     name = this.base
     if name is None:
         try:
-            name = claim.base_branch(this.root, REMOTE, _branch(this.root))[0]
-        except claim.ClaimError as error:
+            name = git_refs.base_branch(this.root, REMOTE, _branch(this.root))[0]
+        except git_refs.ClaimError as error:
             return "", f"the branch this change is against: {error}"
     for ref in (f"{REMOTE}/{name}", name):
         if radius.listed(run, ["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"]):
@@ -821,7 +822,7 @@ def _pushed(this: Pass, branch: str, head: str) -> bool:
 
 
 def _started_by(this: Pass, workflow: str, branch: str) -> tuple[str, str]:
-    _name, _base, paths, unread = claim.change_in(this.root, REMOTE)
+    _name, _base, paths, unread = git_refs.change_in(this.root, REMOTE)
     if unread is not None:
         raise Unread(f"what a push of this change starts could not be read: {unread}")
     return how_started(this, workflow, branch, paths)

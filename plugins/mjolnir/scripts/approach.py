@@ -464,7 +464,7 @@ def main(argv: list[str]) -> int:
                 return 2
             answer = check(ask, resolved, kept)
         else:
-            import port as ports  # noqa: PLC0415 -- only the two tracker arms need it
+            import _ports as ports  # noqa: PLC0415 -- only the two tracker arms need it
 
             tracker = ports.load(skills_root)
             item = _arg(args, "item") or ""

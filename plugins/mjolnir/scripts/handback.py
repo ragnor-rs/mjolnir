@@ -362,9 +362,9 @@ def main(argv: list[str]) -> int:
 
 def tools_widened(text: str) -> list[str]:
     """Every writing tool an agent definition's tool list names."""
-    import critic  # noqa: PLC0415
+    import _frontmatter as agent_files  # noqa: PLC0415
 
-    named = critic.tools_of(critic.frontmatter(text)) or []
+    named = agent_files.tools_of(agent_files.frontmatter(text)) or []
     return [tool for tool in named if tool in WRITING_TOOLS]
 
 

@@ -39,7 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim  # noqa: E402
+import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import documents  # noqa: E402
 import ledger  # noqa: E402
@@ -578,8 +578,8 @@ def base_of(root: str, given: str | None) -> str:
         return branch_named(given)
     branch = _git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
     try:
-        return claim.base_branch(root, REMOTE, branch)[0]
-    except claim.ClaimError as error:
+        return git_refs.base_branch(root, REMOTE, branch)[0]
+    except git_refs.ClaimError as error:
         raise Unreadable(f"the branch this change is against could not be read: {error}. Name it with "
                          f"`--base` ({CITATION}).") from error
 

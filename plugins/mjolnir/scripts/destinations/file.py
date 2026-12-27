@@ -68,7 +68,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 
 KIND = "file"
 
@@ -586,21 +586,3 @@ ADAPTER = port.Adapter(binder=bind, operations={
     "read_hours": read_hours,
     "locate": locate,
 })
-
-
-def self_test() -> int:
-    """This implementation's own decisions, held beside it.
-
-    What the contract's suite holds is the contract -- the operation list, the
-    absent case, the writer refusal. These are this store's own: the path § 9
-    fixed, a rebuild that leaves one entry, a hand-edited entry that is reported
-    rather than counted as nothing, and the two directories that are refused.
-    """
-    from destinations import _file_suite as suite
-
-    return suite.self_test()
-
-
-if __name__ == "__main__":
-    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
-    sys.exit(run_log.run(__file__, self_test))

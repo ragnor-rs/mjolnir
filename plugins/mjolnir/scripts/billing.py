@@ -50,7 +50,7 @@ if HERE not in sys.path:
 
 import boundary as ingestion  # noqa: E402 -- § 11's step, run where the store is read
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
-import port as ports  # noqa: E402 -- the one way into another project's store (§ 37)
+import _ports as ports  # noqa: E402 -- the one way into another project's store (§ 37)
 import hours_breakdown as breakdowns  # noqa: E402 -- `Duration` and `distribute`, not a copy
 from _values import Block, Value
 

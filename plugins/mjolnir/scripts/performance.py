@@ -498,7 +498,7 @@ class Throttled(PerformanceError):
 
 def _through_the_port(skills_root: str) -> HostRead:
     def read(operation: str, arguments: list[str], root: str | None) -> reader.Block:
-        import port  # noqa: PLC0415
+        import _ports as port  # noqa: PLC0415
 
         outcome = port.load(skills_root, RUNS_PORT, root=root).invoke(operation, *arguments)
         if outcome.throttled:

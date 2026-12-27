@@ -7,9 +7,9 @@ the day-log carrier `plugins/mjolnir/scripts/day_log.py`, whose are likewise its
 document records nowhere else; the prose-width sweep; the reply hook; and the port contract
 recorded here. Each carries its own workflow and its own `host.checks` entry.
 
-`plugins/mjolnir/scripts/port.py --self-test` runs in the `Port contract` workflow. It is not a
-document check; it holds a claim about the tree that a reviewer would otherwise be the only thing
-holding.
+`plugins/mjolnir/scripts/_port_suite.py --self-test` runs in the `Port contract` workflow. It is
+not a document check; it holds a claim about the tree that a reviewer would otherwise be the only
+thing holding.
 
 What it holds: that the operation list and every absent case are read out of
 [schema § 3](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)
@@ -34,17 +34,18 @@ One check is the half the per-port lookup cannot see: an operation table sitting
 adapter is held to.
 
 One check runs the file as a script, in a subprocess. The contract states *three answers, never a
-traceback* — the stated fallback where a capability is absent, the result where it is present, and
-a `failed` outcome naming the host's own words where a call did not go through, per
-[schema § 3](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
-rule that no absence is an error and that a host which did not answer is not a tracker that
-cannot. An implementation does `import port`, so running the file as a script loads it twice —
-once as the entry point and once under its own name — and the contract's exception becomes two
-unrelated classes, which the `except` in the invoking code cannot bridge. An in-process suite has
-one class and cannot see this, so the script has its own dispatch and the case is a subprocess.
-The failure is provoked with no host and no credential: the client is absent from the path handed
-to the child, so the first call out raises from inside an implementation. The verdict is read off
-what was printed, not off the exit status — a reported failure and a traceback both exit non-zero.
+traceback* — the stated fallback where a capability is absent, the result where it is present, and a
+`failed` outcome naming the host's own words where a call did not go through, per [schema §
+3](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s
+rule that no absence is an error and that a host which did not answer is not a tracker that cannot.
+A script that an implementation imports is loaded twice when it is run — once as the entry point and
+once under its own name — and an exception it declares becomes two unrelated classes, which the
+`except` in the invoking code cannot bridge. So `port.py` declares no class, which is asserted: an
+implementation imports `_port_contract.py`, where the exceptions stand. An in-process suite has one
+class and cannot see this, so the case is a subprocess. The failure is provoked with no host and no
+credential: the client is absent from the path handed to the child, so the first call out raises
+from inside an implementation. The verdict is read off what was printed, not off the exit status — a
+reported failure and a traceback both exit non-zero.
 
 The kinds are
 [the same two](02-the-three-kinds-and-why-one-of-them-is.md#the-three-kinds-and-why-one-of-them-is-absent). Reading the operation list and the fallback text out of the

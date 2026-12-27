@@ -76,9 +76,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import boundary as ingestion  # noqa: E402 -- § 11's step, run where text from outside is read
-import claim  # noqa: E402 -- § 10's derivation of the integration branch, not a second one
+import _git_refs as git_refs  # noqa: E402 -- § 10's derivation of the integration branch, not a second one
 import config as reader  # noqa: E402 -- the one reader of the surface
-import port as ports  # noqa: E402 -- the one door to a tracker and to a day log's store
+import _ports as ports  # noqa: E402 -- the one door to a tracker and to a day log's store
 import title_form  # noqa: E402 -- § 2's title form, read beside the closing reference
 from _values import Block, Value
 
@@ -483,8 +483,8 @@ def shipped(root_name: str, view: reader.Config, first: str, last: str,
     """
     code_root = view.code_root
     try:
-        branch = claim.integration_branch(code_root, REMOTE, timeout=30)
-    except claim.ClaimError as error:
+        branch = git_refs.integration_branch(code_root, REMOTE, timeout=30)
+    except git_refs.ClaimError as error:
         raise Stop(f"{root_name}: {error}") from error
     remote_ref = f"refs/remotes/{REMOTE}/{branch}"
     known = subprocess.run(["git", "-C", code_root, "rev-parse", "--verify", "-q", remote_ref],

@@ -76,7 +76,6 @@ project for itself.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -92,7 +91,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 from _values import Block, ConfigError, Value
 from config import _at, _must_block, _must_list, _must_text
 
@@ -102,7 +101,7 @@ from adapters import _code_host_dependency as relation  # noqa: E402
 from adapters import _code_host_milestone as milestone  # noqa: E402
 from adapters import _code_host_type as native_type  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
-from port import HostUnavailable  # noqa: E402
+from _port_contract import HostUnavailable  # noqa: E402
 
 KIND = "github-projects"
 
@@ -2333,50 +2332,3 @@ DELIBERATELY_ABSENT = (
     "checklist_write",
     "checklist_item_delete",
 )
-
-
-def self_test() -> int:
-    """This implementation's own suite, which lives in the module beside it.
-
-    ⛔ **A module of its own, and the host decided that rather than taste**: a file
-    this size reaches the code host with **no patch at all**, and the gate that
-    holds every added line to the deferral rule then refuses the change -- a marker
-    in a file nothing read is not an absence of markers. Measured on this
-    implementation's own first change, where the host supplied a patch for every
-    other file in it.
-
-    ⚠️ The suite's module name opens with `_`, which is what keeps discovery from
-    reading it as an implementation that names no kind.
-    """
-    from adapters import _github_projects_suite as suite
-
-    run: object = getattr(suite, "self_test", None)
-    if callable(run):
-        outcome: object = run()
-        if isinstance(outcome, int):
-            return outcome
-    return 1
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        description="A board behind the tracker port: its own suite.",
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        help="hold this implementation to the shapes the board answers in",
-    )
-    args = parser.parse_args(argv)
-    self_testing: object = getattr(args, "self_test", False)
-    if not self_testing:
-
-        parser.print_help()
-        return 0
-    print(f"Holding the `{KIND}` implementation to the shapes it was measured against:")
-    return self_test()
-
-
-if __name__ == "__main__":
-    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
-    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

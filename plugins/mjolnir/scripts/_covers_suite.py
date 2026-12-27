@@ -13,13 +13,14 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from unittest import mock
 
+import _ports as port
+import _test_fixtures as fixtures
+import _test_transcripts as shapes
 import claim
 import config
 import covers
-import found_work
 import holder
 import named_work
-import port
 
 HERE = Path(__file__).resolve().parent
 SKILLS = HERE.parent / "skills"
@@ -117,7 +118,7 @@ def _changed(question: Mapping[str, object], old: str, new: str) -> dict[str, ob
 
 
 def _picked(question: Mapping[str, object], value: str, **mark: str) -> list[dict[str, object]]:
-    return [found_work.put_question(question), found_work.answered(question, value, **mark)]
+    return [shapes.put_question(question), shapes.answered(question, value, **mark)]
 
 
 def _hold_the_rows(check: Check) -> None:
@@ -292,7 +293,7 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
         ("⛔ words of their own do not", _picked(question, "hm, maybe"), covers.OPEN),
         ("⛔ an answer nobody is shown to have given does not",
          _picked(question, covers.LEAVE, source="config"), covers.OPEN),
-        ("⛔ nor a question put and not answered", [found_work.put_question(question)], covers.OPEN),
+        ("⛔ nor a question put and not answered", [shapes.put_question(question)], covers.OPEN),
     ):
         ruled = _judged(document, body=body, records=records)
         check(label, ruled.code == code, str(ruled.report()))
@@ -307,10 +308,10 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
     check("⛔ words typed as the answer to the question are the person's, and can be quoted", _judged(
         quoted, body=body, records=_picked(question, own)).code == covers.HOLDS, "")
     check("⛔ words typed before a pick to cover it do not undo the pick", _judged(
-        quoted, body=body, records=[found_work.prompt(own), *_picked(question, covers.COVER)]
+        quoted, body=body, records=[shapes.prompt(own), *_picked(question, covers.COVER)]
     ).code == covers.REFUSED, "")
     check("and words typed after it do", _judged(
-        quoted, body=body, records=[*_picked(question, covers.COVER), found_work.prompt(own)]
+        quoted, body=body, records=[*_picked(question, covers.COVER), shapes.prompt(own)]
     ).code == covers.HOLDS, "")
     other = _judged(document, body=FULL + "\nOut of scope: the menu itself.\n",
                     records=_picked(question, covers.LEAVE))
@@ -319,7 +320,7 @@ def _hold_what_the_text_leaves_out(check: Check) -> None:
     check("one the request states is held", _judged(
         stated, body=body, request=REQUEST + " Leave the archive for later.").code == covers.HOLDS, "")
     check("and one the person typed", _judged(
-        stated, body=body, records=[found_work.prompt("leave the archive for later")]
+        stated, body=body, records=[shapes.prompt("leave the archive for later")]
     ).code == covers.HOLDS, "")
     check("⛔ words that stand nowhere are refused", _judged(stated, body=body).code == covers.REFUSED, "")
 
@@ -389,9 +390,9 @@ def _hold_the_picks(check: Check) -> None:
 
     print("\nthe question at the hook:")
     with tempfile.TemporaryDirectory() as raw:
-        checkout, tree = holder.plant_repository(Path(raw))
+        checkout, tree = fixtures.plant_repository(Path(raw))
         holder.record(tree, "session-a")
-        transcript = found_work.write_transcript(Path(raw) / "t.jsonl", [found_work.prompt("go on")])
+        transcript = shapes.write_transcript(Path(raw) / "t.jsonl", [shapes.prompt("go on")])
 
         def put(tool_input: Mapping[str, object]) -> dict[str, object]:
             return named_work.answer(
@@ -729,3 +730,9 @@ def self_test() -> int:
     _hold_the_texts(check)
     print(f"\n{f'{len(failures)} assertion(s) did not hold.' if failures else 'every check passed.'}")
     return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, self_test))

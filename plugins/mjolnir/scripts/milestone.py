@@ -69,24 +69,21 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the path is set above
+from _run_modes import (  # noqa: E402
+    GROUPING_CITATION as CITATION, MilestoneError, WIDTH_PATH, decide, width,
+)
 
 if TYPE_CHECKING:
-    import port as ports
+    import _ports as ports
 
     Taken = Callable[[str], tuple[str, str]]
 
-CITATION = "§ 51"
 WORKFLOW_PLUGIN = "mjolnir-orchestration"
 WORKFLOW_NAME = "milestone"
 WORKFLOW = f"{WORKFLOW_PLUGIN}:{WORKFLOW_NAME}"
 MARKETPLACE = "mjolnir"
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(HERE)), WORKFLOW_PLUGIN, "workflows",
                       "milestone.js")
-MODES: tuple[str, ...] = ("none", "workflow")
-DEFAULT_MODE = "none"
-MODE_PATH = "orchestration.milestone"
-WIDTH_PATH = "orchestration.width"
-DEFAULT_WIDTH = 1
 SUBDIR = "milestone"
 FORMAT = 1
 ANSWERS: tuple[str, ...] = ("approved", "declined")
@@ -103,57 +100,11 @@ CRITERION_ID = re.compile(r"^G[1-9][0-9]*$")
 PASSING, FAILING, STALE, OPEN, UNCOVERED = "passing", "failing", "stale", "open", "uncovered"
 
 
-class MilestoneError(Exception):
-    """A request § 51 refuses, named so the role can fix it."""
-
-
 class Unreadable(Exception):
     """The configuration, the tracker, the tree or a record could not be read."""
 
 
 # --- the setting ------------------------------------------------------------
-
-
-def width(resolved: reader.Config) -> int:
-    """How many item pipelines one link runs at once: one where the project states nothing."""
-    stated = resolved.get(WIDTH_PATH)
-    return stated if isinstance(stated, int) and not isinstance(stated, bool) else DEFAULT_WIDTH
-
-
-def decide(resolved: reader.Config) -> reader.Block:
-    """Whether the project runs a grouping's items as a set, through what, and how wide."""
-    import orchestrate
-
-    stated = resolved.get(MODE_PATH)
-    held_back = [path for path in resolved.undeclared()
-                 if path in ("orchestration", MODE_PATH)]
-    if held_back:
-        mode, why = DEFAULT_MODE, (f"`{held_back[0]}` is a key the surface declares nowhere yet, "
-                                   "so it resolves nothing")
-    elif stated in (None, DEFAULT_MODE):
-        mode, why = DEFAULT_MODE, (f"the project states `{MODE_PATH}: none`" if stated else
-                                   f"the project states no `{MODE_PATH}`")
-    elif stated not in MODES:
-        raise MilestoneError(f"`{MODE_PATH}` is {stated!r}, which is none of {', '.join(MODES)} "
-                             f"({CITATION}).")
-    else:
-        mode, why = str(stated), f"the project states `{MODE_PATH}: {stated}`"
-    if mode == DEFAULT_MODE:
-        return {"mode": mode, "runs": False, "width": width(resolved),
-                "reason": f"{why}; items are started one at a time, from the ordering (§ 12, "
-                          f"{CITATION})."}
-    if not resolved.groupings:
-        raise MilestoneError(f"{why}, and the project plans its items into no grouping "
-                             f"(`work_item.grouping.carrier: none`), so there is no set to run. "
-                             f"State `{MODE_PATH}: none`, or carry a grouping (§ 4.8, {CITATION}).")
-    try:
-        orchestrate._legs_enterable(resolved.data, why)  # noqa: SLF001 -- one statement of § 50's rule
-    except orchestrate.OrchestrateError as error:
-        raise MilestoneError(str(error)) from error
-    count = width(resolved)
-    return {"mode": mode, "runs": True, "width": count,
-            "reason": f"{why}; each link of the chain is one workflow running at most {count} "
-                      f"item pipeline(s) side by side, and stops at every ask ({CITATION})."}
 
 
 def grouping_name(resolved: reader.Config, given: str | None) -> str:
@@ -591,7 +542,7 @@ def script_args(resolved: reader.Config, grouping: str, value: str,
                 changes: dict[str, str] | None = None, *,
                 asked: list[str] | None = None) -> reader.Block:
     """The link's workflow name and arguments. ⛔ Refused past the width, and over a tree no claim knows."""
-    import claim
+    import _branch_names as branch_names
     import orchestrate
 
     decided = decide(resolved)
@@ -611,7 +562,7 @@ def script_args(resolved: reader.Config, grouping: str, value: str,
             raise MilestoneError(f"item {item} is named twice ({CITATION}).")
         seen.add(item)
         branch = orchestrate._branch(tree) if os.path.isdir(tree) else ""  # noqa: SLF001
-        if not branch or not claim.ref_is_for_item(branch, item):
+        if not branch or not branch_names.ref_is_for_item(branch, item):
             raise MilestoneError(f"{tree} is not a tree on item {item}'s claim (it is on "
                                  f"`{branch or 'no branch'}`): a link's pipeline runs in the tree "
                                  f"the starting role cut, so claim the item first ({CITATION}).")
@@ -908,7 +859,7 @@ def main(argv: list[str]) -> int:
                                asked=orchestrate.comments_asked(args)))
             return 0
         if chosen == "batch":
-            import port as ports
+            import _ports as ports
 
             tree_dir = reader.as_text(resolved.get("branch_model.tree_dir")) or ".claude/worktrees"
             ours: object = getattr(args, "held", None)
@@ -1057,7 +1008,7 @@ def _run_link() -> reader.Block:
 def _planted_tracker(resolved: reader.Config, items: list[reader.Block],
                      blockers: dict[str, list[reader.Block]], *, failing: bool = False
                      ) -> ports.Port:
-    import port as ports
+    import _ports as ports
 
     def grouping_items(value: str, *, grouping: reader.Block) -> reader.Block:
         if failing:
@@ -1375,7 +1326,7 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
     def cut_listing(value: str, *, grouping: reader.Block) -> reader.Block:
         return {"items": [item(5, "terminal")], "at_limit": True, "limit": 1}
 
-    import port as ports
+    import _ports as ports
 
     cut = batch(ports.Port(running, ports.port_spec(), adapter=ports.Adapter(
         {"grouping_items": cut_listing})), "grouping", "Sprint 4", [], "read",

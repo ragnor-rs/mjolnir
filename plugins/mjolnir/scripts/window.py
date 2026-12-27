@@ -48,6 +48,8 @@ from typing import IO, TYPE_CHECKING, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from _hand_backs import SYNTHETIC  # noqa: E402
+
 if TYPE_CHECKING:
     from _values import Block, Value
 
@@ -60,8 +62,6 @@ KEY = "context.window.save_at"
 EVENTS = ("PostToolUse", "Stop")
 # Where a project that decided no threshold is told so, no reading being taken there.
 OPENING = "SessionStart"
-# The model a harness writes on a record that is no request, carrying zero usage.
-SYNTHETIC = "<synthetic>"
 # What the window a request was sent with is the sum of.
 USAGE_PARTS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 CARRIER = Path(__file__).resolve().parent.parent / "hooks" / "hooks.json"

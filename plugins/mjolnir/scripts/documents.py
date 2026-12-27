@@ -2331,11 +2331,11 @@ import tempfile  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config as reader  # noqa: E402  -- the one reader, never a second parser
-import claim as carrier  # noqa: E402 -- the one derivation of the integration branch
+import _git_refs as git_refs  # noqa: E402 -- the one derivation of the integration branch
 
 
 def _from_the_claim_carrier(root: str) -> str:
-    return carrier.integration_branch(root, "origin")
+    return git_refs.integration_branch(root, "origin")
 
 
 def _budget_from_the_configuration(root: str, base: str) -> Block | None:

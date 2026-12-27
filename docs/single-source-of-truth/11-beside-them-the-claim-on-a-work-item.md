@@ -1,6 +1,6 @@
 ## Beside them: the claim on a work item
 
-`plugins/mjolnir/scripts/claim.py --self-test` runs in the `Claim carrier` workflow, with no
+`plugins/mjolnir/scripts/_claim_suite.py --self-test` runs in the `Claim carrier` workflow, with no
 credential and no network. A reviewer could not hold its claim at all: what is asserted is that an
 operation *races* correctly.
 

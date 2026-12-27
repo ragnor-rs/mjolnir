@@ -10,7 +10,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import check_e2e_register as register  # noqa: E402
-import claim  # noqa: E402
+import _branch_names as branch_names  # noqa: E402
+import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import holder  # noqa: E402
 import ledger  # noqa: E402
@@ -110,7 +111,7 @@ def _kept_on(resolved: reader.Config, root: str, branch: str) -> list[str]:
     names |= {name.removesuffix(".json")
               for name in (os.listdir(ledgers) if os.path.isdir(ledgers) else [])
               if name.endswith(".json")}
-    return sorted(name for name in names if claim.ref_is_for_item(branch, name))
+    return sorted(name for name in names if branch_names.ref_is_for_item(branch, name))
 
 
 def items_of(resolved: reader.Config, root: str, branch: str, given: list[str],
@@ -127,7 +128,7 @@ def items_of(resolved: reader.Config, root: str, branch: str, given: list[str],
         return []
     if kept and named not in kept:
         given = [one for one in given if one != named]
-    elif not kept and named and not any(claim.ref_is_for_item(branch, one) for one in given):
+    elif not kept and named and not any(branch_names.ref_is_for_item(branch, one) for one in given):
         kept = [named]
     items = sorted({*given, *kept})
     if not items:
@@ -137,7 +138,7 @@ def items_of(resolved: reader.Config, root: str, branch: str, given: list[str],
 
 
 def tree_of(root: str, branch: str) -> str | None:
-    listed = claim.git(root, "worktree", "list", "--porcelain", check=False)
+    listed = git_refs.git(root, "worktree", "list", "--porcelain", check=False)
     at = ""
     for line in listed.stdout.splitlines():
         if line.startswith("worktree "):
@@ -297,7 +298,7 @@ def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str, _Asked
                           bound=subject.binding())
     answer = scenarios.read(this)
     ours = holder.item_of(subject.branch)
-    carried = f" --carried-by {ours}" if ours and not claim.ref_is_for_item(
+    carried = f" --carried-by {ours}" if ours and not branch_names.ref_is_for_item(
         subject.branch, item) else ""
     produce = _run_here(subject, "scenarios.py", f" --item {item}{carried}")
     notes = _asked_for(answer)

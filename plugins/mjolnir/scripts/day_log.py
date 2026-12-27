@@ -83,8 +83,8 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import config  # noqa: E402
-import load  # noqa: E402
-import port  # noqa: E402
+import _harness_store as harness_store  # noqa: E402
+import _ports as port  # noqa: E402
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 from _values import Block, Value
 
@@ -203,8 +203,8 @@ NEUTRAL = re.compile(r"^<(local-command-|task-notification|system-reminder|bash-
 # relocated one measured nothing and said the day was empty.
 def store_root() -> str | None:
     """Where the harness keeps every project's transcripts, or `None`."""
-    found = load.harness_dir()
-    return str(found / load.SESSIONS_UNDER) if found is not None else None
+    found = harness_store.harness_dir()
+    return str(found / harness_store.SESSIONS_UNDER) if found is not None else None
 
 # The sidecar a delegated sub-window writes, and the offloaded tool output beside
 # it. ⚠️ **The sidecars are read**, and that is a decision rather than a detail:

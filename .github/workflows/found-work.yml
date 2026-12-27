@@ -42,4 +42,4 @@ jobs:
 
       # One step, one command — the string `host.checks` states this run mirrors.
       - name: Plant each filing and assert the refusal
-        run: python3 plugins/mjolnir/scripts/found_work.py --self-test
+        run: python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test

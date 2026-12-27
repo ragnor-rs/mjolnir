@@ -54,8 +54,8 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import ledger  # noqa: E402 -- § 44's binding, never a second one
+from _frontmatter import CITATION, Unreadable as Unreadable, frontmatter, tools_of  # noqa: E402
 
-CITATION = "§ 45"
 FORMAT = 1
 AGENT = os.path.join(HERE, "..", "agents", "critic.md")
 AGENT_TYPE = "mjolnir:critic"
@@ -135,59 +135,11 @@ class CriticError(Exception):
     """A request § 45 refuses, named so the role can fix it."""
 
 
-class Unreadable(Exception):
-    """A file or the tree could not be read."""
-
-
 class Malformed(Unreadable):
     """A findings file that does not hold to the format."""
 
 
 # --- the agent's tool list --------------------------------------------------
-
-
-def frontmatter(text: str) -> reader.Block:
-    """The agent file's frontmatter, parsed as YAML by the one reader.
-
-    ⛔ A YAML parse and never a line reader: a harness reads the frontmatter as
-    YAML, so a reading of fewer forms than YAML has is a reading a writer can
-    hide in -- a plain scalar continued onto an indented line is one more tool
-    to the harness and no tool to a line reader.
-    """
-    lines = text.splitlines()
-    if not lines or lines[0].strip() != "---":
-        raise Unreadable(f"the agent definition opens with no frontmatter ({CITATION}).")
-    for end, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            try:
-                loaded = reader._load_yaml("\n".join(lines[1:end]), "the agent definition")
-            except reader.ConfigError as error:
-                raise Unreadable(f"{error} ({CITATION}).") from error
-            if loaded is None:
-                return {}
-            if not isinstance(loaded, dict):
-                raise Unreadable(f"the agent definition's frontmatter is not a mapping ({CITATION}).")
-            return reader.as_block(loaded)
-    raise Unreadable(f"the agent definition's frontmatter is never closed ({CITATION}).")
-
-
-def tools_of(held: reader.Block) -> list[str] | None:
-    """The tools the frontmatter names, or None where it names no tool list at all.
-
-    A list entry that is not text is kept as its own spelling, so it is refused
-    rather than dropped.
-    """
-    if "tools" not in held:
-        return None
-    value = held["tools"]
-    if value is None:
-        return []
-    if isinstance(value, list):
-        return [entry.strip() if isinstance(entry, str) else repr(entry) for entry in value
-                if entry != ""]
-    if isinstance(value, str):
-        return [part.strip() for part in value.split(",") if part.strip()]
-    return [repr(value)]
 
 
 def check_agent(text: str, allowed: tuple[str, ...] = READ_ONLY, holder: str = "a critic",

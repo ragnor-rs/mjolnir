@@ -92,7 +92,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/check_body_sections.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Boundary"
-      mirrors: "python3 plugins/mjolnir/scripts/boundary.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_boundary_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ `built_check` below names no point, so no role here hands the carrier a finding. What
     # this run holds is every shape § 42 refuses, planted against a repository the suite builds.
@@ -230,7 +230,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/needs.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Claim carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/claim.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_claim_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 40's carrier. ⚠️ What a gate can hold about it is every reading that needs no tracker:
     # both record carriers are driven over a fake, so the two quiet readings — a grouping having
@@ -300,7 +300,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/performance.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Coverage carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/covers.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_covers_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Filing window"
       mirrors: "python3 plugins/mjolnir/scripts/file_window.py --self-test"
@@ -353,7 +353,7 @@ host:
     # tree. What the suite behind it holds is therefore both directions per arm — a must-keep and a
     # must-remove — since a sweep that removes nothing passes a red-side-only check.
     - workflow: "Landed trees"
-      mirrors: "python3 plugins/mjolnir/scripts/prune.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_prune_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ The same reading as the two entries above, on the guard that holds a session: no command
     # in this repository opens one on another machine, so `live_guard` below is `[]` and this run
@@ -403,7 +403,7 @@ host:
         - "push -> release/*"
       not_locally: "it reads the open pull request's description and review threads on GitHub"
     - workflow: "Port contract"
-      mirrors: "python3 plugins/mjolnir/scripts/port.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_port_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Prose width"
       mirrors: "python3 tools/check_prose_width.py --self-test"
@@ -452,7 +452,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Private leads"
-      mirrors: "python3 plugins/mjolnir/scripts/leads.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_leads_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Published texts"
       mirrors: "python3 tools/public_texts.py --self-test"
@@ -464,7 +464,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/entering.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Claim holder"
-      mirrors: "python3 plugins/mjolnir/scripts/holder.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_holder_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Plan first"
       mirrors: "python3 plugins/mjolnir/scripts/plan_first.py --self-test"
@@ -476,7 +476,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/named_work.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Found work"
-      mirrors: "python3 plugins/mjolnir/scripts/found_work.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_found_work_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Role levels"
       mirrors: "python3 plugins/mjolnir/scripts/levels.py --self-test"
@@ -1043,14 +1043,14 @@ test_tiers:
   #
   # ⚠️ And the selection is unheld, which is why stating it is worth more than the absence was —
   # ⛔ but the hazard is narrow, and narrower than this comment first claimed. A module that omits
-  # `KIND` does **not** drop out silently: `port.load_adapters` raises on it, keyed on the module,
+  # `KIND` does **not** drop out silently: `_ports.load_adapters` raises on it, keyed on the module,
   # and the runner turns that into a red. What is silent is the **rename**: an implementation moved
   # to a leading-underscore name stops being an implementation by the package's own rule, so it
   # leaves the discovered set with nothing saying an adapter has gone.
   #
   # ⚠️ What holds the other direction is already recorded in docs/single-source-of-truth.md — that
-  # every declared port has an implementation installed — so it is cited here and not restated.
-  # What nothing holds is the set of implementations against the suites among them.
+  # every declared port has an implementation installed, and every implementation a test file — so
+  # it is cited here and not restated.
   #
   # ⚠️ And this runner is why the facets above carry no one property of the gate list: it ships no
   # `--self-test` by its own design statement, so it carries no planted violations and is not its
@@ -1061,8 +1061,8 @@ test_tiers:
   # false of this tree. «Every fixture is created inside the assertion using it» is false — several
   # suites build one per block — and «a failure to create one raises rather than skipping» is false
   # wherever a missing binary or a uid-0 process drops a block of assertions and the run still
-  # exits zero. Among them: `destinations/_file_suite.py` under uid 0, `claim.py` where `lsof` is
-  # absent, and `tools/check_nothing_deferred.py` where git cannot be reached.
+  # exits zero. Among them: `destinations/_file_suite.py` under uid 0, `_claim_suite.py` where `lsof`
+  # is absent, and `tools/check_nothing_deferred.py` where git cannot be reached.
   #
   # ⚠️ The gates are deliberately not rows of `tiers`, by § 31's rule that the list is the suites
   # that need something rather than an inventory. `at_release.full_suite` below is the inventory
@@ -5358,6 +5358,7 @@ levels:
     guarded:
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       - "plugins/mjolnir/scripts/_command_words.py"
+      - "plugins/mjolnir/scripts/_leases.py"
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"

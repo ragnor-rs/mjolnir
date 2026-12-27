@@ -37,7 +37,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import host_checks  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 from runs import github as implementation  # noqa: E402
 
 # The port this suite drives. ⚠️ Written out, which a suite may do about the thing

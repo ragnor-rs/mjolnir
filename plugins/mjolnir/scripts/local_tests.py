@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
+import _git_refs as git_refs  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
 import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
 import ledger  # noqa: E402 -- § 44's binding and store, never a second
@@ -80,7 +80,7 @@ class Unreadable(Exception):
 
 
 def branch_of(root: str) -> str:
-    named = claim.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+    named = git_refs.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
     branch = named.stdout.strip() if named.returncode == 0 else ""
     if not branch or branch == "HEAD":
         raise Unreadable(f"{root} is on no branch, so its tests belong to no change ({CITATION}).")
@@ -263,7 +263,7 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
     config = ledger.config_digest(resolved)
     before = ledger.binding(root, config)
     head = reader.as_text(before.get("head"))
-    _branch, base, paths, unread = claim.change_in(root, REMOTE)
+    _branch, base, paths, unread = git_refs.change_in(root, REMOTE)
     if unread is None and any("\n" in name or "\r" in name for name in paths):
         unread = "a changed path holds a line break, which a file of one path to a line cannot carry"
     suites: list[reader.Value] = []

@@ -702,14 +702,15 @@ def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
     landed; and the questions about the work itself, which must still reach the person."""
     import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
 
-    import found_work  # noqa: PLC0415 -- the path is set at the top
+    import _test_transcripts as shapes  # noqa: PLC0415
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import holder  # noqa: PLC0415
 
     scratch = Path(tempfile.mkdtemp())
-    checkout, tree = holder.plant_repository(scratch)
+    checkout, tree = fixtures.plant_repository(scratch)
     holder.record(tree, "session-a")
     typed = "file an issue for the export bug"
-    transcript = found_work.write_transcript(scratch / "t.jsonl", [found_work.prompt(typed)])
+    transcript = shapes.write_transcript(scratch / "t.jsonl", [shapes.prompt(typed)])
 
     def put(tool_input: dict[str, object], session: str = "session-a") -> dict[str, object]:
         return answer({"tool_name": QUESTION_TOOL, "cwd": str(checkout), "session_id": session,
@@ -719,24 +720,24 @@ def _hold_filing(check: Callable[[str, bool, str], None], key: str) -> None:
     module = sys.modules[__name__]
     for state in ("held", "landed"):
         print(f"\nQuestions offering to file found work, the session's item {state}:")
-        for options in found_work.MEASURED:
-            said = put(found_work.question(*options))
+        for options in shapes.MEASURED:
+            said = put(shapes.question(*options))
             check(f"{' / '.join(options)}: refused, naming the item",
                   _refused(said) and "belongs to item 7" in _reason(said), json.dumps(said))
             check("and admitted for a session that took no item",
-                  put(found_work.question(*options), "session-b") == {}, "refused")
+                  put(shapes.question(*options), "session-b") == {}, "refused")
         for label, tool_input in (
             ("ways of doing the work under the item",
-             found_work.question("Fix it in the reader", "Fix it in the writer")),
-            ("a merge ask", found_work.question("Merge now", "Later: leave the PR open")),
-            ("the filing the person typed a request for, quoted", found_work.question(
+             shapes.question("Fix it in the reader", "Fix it in the writer")),
+            ("a merge ask", shapes.question("Merge now", "Later: leave the PR open")),
+            ("the filing the person typed a request for, quoted", shapes.question(
                 "File it as one item", "File it as two", text=f'You asked to "{typed}". Which?')),
         ):
             said = put(tool_input)
             check(f"{label}: admitted", said == {}, json.dumps(said))
         kept: object = getattr(module, "_filing_refusal")
         setattr(module, "_filing_refusal", _no_refusal)
-        planted = put(found_work.question(*found_work.MEASURED[0]))
+        planted = put(shapes.question(*shapes.MEASURED[0]))
         setattr(module, "_filing_refusal", kept)
         check("with the reading planted away the measured question passes (so it is what refuses)",
               planted == {}, json.dumps(planted))
@@ -776,14 +777,16 @@ def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
 
 def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> None:
     """The filing check's own question, over a title and a message carrying bare numbers."""
+    import _test_transcripts as shapes  # noqa: PLC0415
     import found_work  # noqa: PLC0415 -- the path is set at the top
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import holder  # noqa: PLC0415
 
     scratch = Path(tempfile.mkdtemp())
-    checkout, tree = holder.plant_repository(scratch)
+    checkout, tree = fixtures.plant_repository(scratch)
     holder.record(tree, "session-a")
     typed = "make sure you filed them, item 9 too"
-    transcript = found_work.write_transcript(scratch / "t.jsonl", [found_work.prompt(typed)])
+    transcript = shapes.write_transcript(scratch / "t.jsonl", [shapes.prompt(typed)])
 
     def put(tool_input: dict[str, object]) -> dict[str, object]:
         return answer({"tool_name": QUESTION_TOOL, "cwd": str(checkout), "session_id": "session-a",

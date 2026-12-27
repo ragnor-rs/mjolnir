@@ -297,11 +297,11 @@ def _branch(root: str) -> str:
 
     sys.path.insert(0, os.path.join(root, "plugins", "mjolnir", "scripts"))
     try:
-        import claim as carrier  # noqa: PLC0415  -- the one derivation, not a second
+        import _git_refs as git_refs  # noqa: PLC0415  -- the one derivation, not a second
     except ImportError as exc:
         raise Unreadable(f"the claim carrier could not be imported: {exc}") from exc
     try:
-        return carrier.integration_branch(root, "origin")
+        return git_refs.integration_branch(root, "origin")
     except Exception as exc:  # the carrier names what it could not derive
         raise Unreadable(f"the integration branch could not be derived: {exc}") from exc
 

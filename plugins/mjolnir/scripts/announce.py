@@ -49,7 +49,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import claim  # noqa: E402
+import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 
 CITATION = "schema § 34 → A release announced to a visitor"
@@ -209,7 +209,7 @@ CAPTURE, BUNDLE, APPROVAL, PICTURES = "capture.json", "bundle.json", "approval.j
 
 
 def _git(root: str, *args: str) -> str:
-    done = claim.git(root, *args, check=False)
+    done = git_refs.git(root, *args, check=False)
     if done.returncode != 0:
         raise Unread(f"`git {' '.join(args)}` failed: {done.stderr.strip() or done.returncode}")
     return done.stdout
@@ -234,7 +234,7 @@ def tag_commit(release: Release) -> str:
     if commit is None:
         raise Stop(f"the tag `{release.tag}` is missing on `{REMOTE}`. The tag is the project's own "
                    "act and nothing here creates it: push it, then run this again.")
-    local = claim.git(release.root, "rev-parse", "--quiet", "--verify", ref + "^{commit}",
+    local = git_refs.git(release.root, "rev-parse", "--quiet", "--verify", ref + "^{commit}",
                       check=False).stdout.strip()
     if local and local != commit:
         raise Stop(f"the tag `{release.tag}` is on {local} here and on {commit} on `{REMOTE}`.")
@@ -244,12 +244,12 @@ def tag_commit(release: Release) -> str:
 
 def default_tip(release: Release) -> str:
     try:
-        branch = claim.integration_branch(release.root, REMOTE)
-    except claim.ClaimError as error:
+        branch = git_refs.integration_branch(release.root, REMOTE)
+    except git_refs.ClaimError as error:
         raise Unread(f"the default branch could not be read: {error}") from None
     tracking = f"refs/remotes/{REMOTE}/{branch}"
     _git(release.root, "fetch", "--quiet", "--no-tags", REMOTE,
-         f"+{claim.REFS_PREFIX}{branch}:{tracking}")
+         f"+{git_refs.REFS_PREFIX}{branch}:{tracking}")
     return _git(release.root, "rev-parse", tracking).strip()
 
 
@@ -306,9 +306,9 @@ def _clean_copy(release: Release, commit: str) -> Iterator[str]:
             raise Stop(f"the code root is not in the code tagged `{release.tag}`.")
         yield inner
     finally:
-        claim.git(release.root, "worktree", "remove", "--force", tree, check=False)
+        git_refs.git(release.root, "worktree", "remove", "--force", tree, check=False)
         shutil.rmtree(where, ignore_errors=True)
-        claim.git(release.root, "worktree", "prune", check=False)
+        git_refs.git(release.root, "worktree", "prune", check=False)
 
 
 def _run_images(command: str, cwd: str, env: Mapping[str, str],
@@ -747,9 +747,9 @@ def apply(release: Release, tree: str) -> dict[str, object]:
     bundle, _ = approved(release)
     try:
         same = ledger.repository_key(tree) == ledger.repository_key(release.root)
-        branch = claim.git(tree, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-        default = claim.integration_branch(release.root, REMOTE)
-    except (ledger.LedgerError, ledger.Unreadable, claim.ClaimError) as error:
+        branch = git_refs.git(tree, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        default = git_refs.integration_branch(release.root, REMOTE)
+    except (ledger.LedgerError, ledger.Unreadable, git_refs.ClaimError) as error:
         raise Unread(f"{tree} could not be read as a tree of this repository: {error}") from None
     if not same or branch in ("HEAD", default):
         raise Stop(f"{tree} has to be a tree of this repository on a branch of its own, and it is on "
@@ -842,7 +842,7 @@ def page(release: Release, commit: str, host: HostRun = _host) -> dict[str, obje
         if wrong := differences(release, bundle, commit):
             raise Stop(f"{commit} does not carry what the person approved: {', '.join(wrong)}. "
                        f"{AGAIN}")
-        if claim.git(release.root, "merge-base", "--is-ancestor", commit, tip,
+        if git_refs.git(release.root, "merge-base", "--is-ancestor", commit, tip,
                      check=False).returncode != 0:
             raise Stop(f"{commit} is not on the default branch, so its images could disappear. Merge "
                        "the pull request first.")
@@ -960,7 +960,7 @@ def main(argv: list[str]) -> int:
     except Stop as stopped:
         print(_shown({"done": False, "stopped": f"{stopped} ({CITATION})"}))
         return STOPPED
-    except (Unread, reader.ConfigError, claim.ClaimError, OSError) as error:
+    except (Unread, reader.ConfigError, git_refs.ClaimError, OSError) as error:
         print(f"{error} ({CITATION})", file=sys.stderr)
         return UNREAD
 

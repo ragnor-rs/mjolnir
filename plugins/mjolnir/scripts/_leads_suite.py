@@ -23,15 +23,18 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import _boundary_suite as boundary_suite  # noqa: E402
+import _lead_records as lead_records  # noqa: E402
+import _ports as port  # noqa: E402
 import _retro_readings as readings  # noqa: E402
 import _retro_suite as review  # noqa: E402
+import _test_transcripts as shapes  # noqa: E402
 import boundary  # noqa: E402
 import config  # noqa: E402
 import enforce  # noqa: E402
 import found_work  # noqa: E402
 import land  # noqa: E402
 import leads  # noqa: E402
-import port  # noqa: E402
 import run_log  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
 
@@ -110,9 +113,9 @@ class World:
 
     def opened(self, where: Path, *typed: str, session: str = SESSION) -> None:
         self.session = session
-        records = [found_work.prompt(one, cwd=os.fspath(where)) for one in (*typed, "go on")]
-        records.append(found_work.prompt("and there", cwd=os.fspath(self.mjolnir)))
-        found_work.write_transcript(self.home / "projects" / "-p" / f"{session}.jsonl", records)
+        records = [shapes.prompt(one, cwd=os.fspath(where)) for one in (*typed, "go on")]
+        records.append(shapes.prompt("and there", cwd=os.fspath(self.mjolnir)))
+        shapes.write_transcript(self.home / "projects" / "-p" / f"{session}.jsonl", records)
 
     @contextlib.contextmanager
     def on(self, **more: str) -> Iterator[None]:
@@ -395,7 +398,7 @@ class Suite:
         path.write_text(whole + "{torn\n", encoding="utf-8")
         reported("a damaged file", "damaged")
         path.write_text(whole, encoding="utf-8")
-        with mock.patch.object(leads, "_owner", lambda: os.getuid() + 1):
+        with mock.patch.object(lead_records, "_owner", lambda: os.getuid() + 1):
             reported("another user's file", "another user")
         real = path.with_name("elsewhere")
         path.rename(real)
@@ -765,7 +768,7 @@ class Suite:
         own = planted.world("own", True)
         own.home = world.home
         own.store = own.home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.fspath(own.root))
-        own.transcript(SESSION, [found_work.prompt("start")])
+        own.transcript(SESSION, [shapes.prompt("start")])
         own.log("one", review.NOW - timedelta(days=8), [review.call(review.SCRIPT)])
         own.due()
         code = own.run("decide")[0]
@@ -810,10 +813,10 @@ class Suite:
         text = config.read_surface(os.fspath(boundary.SURFACE))
         slug = boundary.ARM_ANCHORS["figures"]
         found = [line for line in text.splitlines() if line.startswith("#")
-                 and boundary._anchor(line.lstrip("#").strip()) == slug]
+                 and boundary_suite._anchor(line.lstrip("#").strip()) == slug]
         self.check("⛔ its heading stands exactly once", len(found) == 1, found)
         self.check("⛔ and the outward check reddens where it is gone", bool(found) and bool(
-            boundary.check_the_surface_still_states_this(text.replace(found[0], "### Gone"))))
+            boundary_suite.check_the_surface_still_states_this(text.replace(found[0], "### Gone"))))
 
 
 Group = Callable[[Suite], None]
@@ -879,9 +882,13 @@ def _whole(scratch: str, number: int) -> tuple[str, int]:
 
 def _broken(scratch: str, number: int) -> tuple[str, int]:
     label, group, module, name, planted = BROKEN[number]
-    with mock.patch.object(module, name, planted):
+    homes = [one for one in ((leads, lead_records) if module is leads else (module,))
+             if hasattr(one, name)]
+    with contextlib.ExitStack() as planting:
+        for one in homes:
+            planting.enter_context(mock.patch.object(one, name, planted))
         suite = _ran(scratch, f"broken-{number}", group)
-    held = any("FAIL ⛔" in line for line in suite.said)
+    held = bool(homes) and any("FAIL ⛔" in line for line in suite.said)
     return f"  {'ok  ' if held else 'FAIL'} {label}", not held
 
 

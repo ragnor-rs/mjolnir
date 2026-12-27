@@ -40,7 +40,7 @@ if _SCRIPTS not in sys.path:
 
 import boundary  # noqa: E402
 import config  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 from destinations import google_sheet as implementation  # noqa: E402
 
 # The port this suite drives. ⚠️ Written out, which a suite may do about the thing

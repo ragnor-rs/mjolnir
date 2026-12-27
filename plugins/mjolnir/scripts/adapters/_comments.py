@@ -21,7 +21,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 from _values import Block, Value
 
 

@@ -22,7 +22,7 @@ import frozen  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
 import local_tests  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 import proof  # noqa: E402
 import qa  # noqa: E402
 import radius  # noqa: E402

@@ -76,7 +76,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim  # noqa: E402 -- the one derivation of the integration branch (§ 10)
+import _git_refs as git_refs  # noqa: E402 -- the one derivation of the integration branch (§ 10)
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 from documents import glob_regex  # noqa: E402 -- § 38's glob semantics, stated once
 
@@ -143,7 +143,7 @@ def governed(path: str, globs: Sequence[str]) -> bool:
 
 
 def _git(root: str, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return claim.git(root, *args, check=check)
+    return git_refs.git(root, *args, check=check)
 
 
 def _resolvable(root: str, ref: str) -> str | None:
@@ -181,11 +181,11 @@ def _on_the_remote(root: str, ref: str) -> bool:
     resolve above does not exist, and the fallback is the right arm rather than
     `UNREAD`.
     """
-    if not claim.remote_url(root, REMOTE):
+    if not git_refs.remote_url(root, REMOTE):
         return False
     try:
-        return claim.remote_ref_sha(root, REMOTE, ref) is not None
-    except claim.ClaimError:
+        return git_refs.remote_ref_sha(root, REMOTE, ref) is not None
+    except git_refs.ClaimError:
         # ⛔ A remote that could not be reached is **not** a ref that is absent:
         # reporting it as absent would take the fallback and produce a verdict
         # about the wrong copy, so it is reported as the unread arm instead.
@@ -321,7 +321,7 @@ def read_corpus(root: str, facet: reader.Block | None, version: str | None,
         }
     else:
         outcome = FALLBACK
-        ref = claim.integration_branch(root, REMOTE)
+        ref = git_refs.integration_branch(root, REMOTE)
         if not _resolvable(root, ref):
             raise CorpusError(
                 f"the version's branch `{asked_for}` does not exist and the "
@@ -954,7 +954,7 @@ def main(argv: list[str]) -> int:
         # the key twice and reads as two refusals.
         print(str(error), file=sys.stderr)
         return 2
-    except (CorpusError, claim.ClaimError) as error:
+    except (CorpusError, git_refs.ClaimError) as error:
         print(str(error), file=sys.stderr)
         return 2
     print(render(answer, reason if facet is None else None))

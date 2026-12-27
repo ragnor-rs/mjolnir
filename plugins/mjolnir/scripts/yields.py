@@ -594,16 +594,16 @@ def main(argv: list[str]) -> int:
     code_root = args.code_root or args.root
     try:
         configuration = config.load(args.root)
-        import claim  # noqa: PLC0415 -- the one reading of a remote's repository
+        import _git_refs as git_refs  # noqa: PLC0415 -- the one reading of a remote's repository
         import load  # noqa: PLC0415 -- the brief's own blocker reading
-        import port  # noqa: PLC0415 -- the tracker, asked only here
+        import _ports as port  # noqa: PLC0415 -- the tracker, asked only here
 
         tracker = port.load(args.root)
     except (config.ConfigError, OSError) as error:
         print(f"refused: {error}", file=sys.stderr)
         return REFUSED
 
-    own_repo = claim.host_slug(claim.remote_url(code_root, "origin") or "") or None
+    own_repo = git_refs.host_slug(git_refs.remote_url(code_root, "origin") or "") or None
 
     bar = load.blocker_bar(configuration.get("readiness"))
 

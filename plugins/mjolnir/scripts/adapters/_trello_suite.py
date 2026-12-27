@@ -31,9 +31,9 @@ if _SUITE_SCRIPTS not in sys.path:
     sys.path.append(_SUITE_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 from _values import Block, ConfigError, Value
-from port import HostUnavailable  # noqa: E402
+from _ports import HostUnavailable  # noqa: E402
 
 from adapters import trello as under_test  # noqa: E402
 from adapters.trello import (  # noqa: E402
@@ -633,10 +633,6 @@ def self_test() -> int:
         not set(ADAPTER.operations) - set(stated),
         f"implements {sorted(set(ADAPTER.operations) - set(stated))}",
     )
-    # ⚠️ Compared by the operations it declares rather than by identity: under
-    # `--self-test` this module runs as `__main__` and discovery imports it a
-    # second time as a package member, so the two `ADAPTER` objects are
-    # different objects stating the same thing.
     # ⛔ Read through `check`, not beside it. Discovery refuses a module in the
     # package it cannot import, so a stray file beside this one takes the
     # registry down -- and an uncaught refusal here ends the run on a traceback
@@ -1801,3 +1797,9 @@ def self_test() -> int:
     if failures:
         print(f"\n{failures} assertion(s) did not hold.")
     return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, self_test))

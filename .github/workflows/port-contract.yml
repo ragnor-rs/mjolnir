@@ -55,4 +55,4 @@ jobs:
       # diverges the same way. That divergence is stated where the discipline is, in
       # docs/single-source-of-truth.md, and not in this comment.
       - name: Hold the port contract to the surface and the examples
-        run: python3 plugins/mjolnir/scripts/port.py --self-test
+        run: python3 plugins/mjolnir/scripts/_port_suite.py --self-test

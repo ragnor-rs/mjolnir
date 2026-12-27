@@ -11,7 +11,7 @@ in the implementation and are held by a suite beside them.
 toolkit the thing behind it may be named, and a gate entry per implementation
 would spell one in the configuration and again in a workflow file. So the gate
 runs *this*, which asks the surface which ports there are, asks each port what is
-installed, and runs whatever suite each module exposes -- a new implementation,
+installed, and runs the test file beside each module -- a new implementation,
 and a new port, are covered the moment they land, with nothing to remember.
 
 ⚠️ **What a check holds is every kind whose spelling is a *slug*, and the kinds it
@@ -26,13 +26,8 @@ this paragraph used to state** -- it read as the whole destination port being
 unsweepable, which stopped being true the first time that port stated a kind with
 a hyphen in it.
 
-⚠️ **An implementation with no suite is reported, not failed**, which is a
-decision about what this runner is for rather than about any one implementation:
-whether a module has a suite beside it is that module's item's to answer, and a
-runner that reddened would be refusing somebody's decision. ⚠️ The run says which
-implementations are in that state, so whether the branch below is reachable is
-read off a run rather than claimed here. What *is* a
-failure is finding no implementation at all: that is a runner holding nothing
+⛔ **An implementation with no test file beside it is a failure**, named in the
+run, and so is finding no implementation at all: that is a runner holding nothing
 while reporting green, which is the one shape every check here is written against.
 
 ⛔ **There is no `--self-test`, deliberately.** The sibling scripts carry one
@@ -46,6 +41,7 @@ Usage:
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 from typing import Protocol, runtime_checkable
@@ -54,19 +50,19 @@ _SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
-import port  # noqa: E402
-from _values import ConfigError
+import _ports as port  # noqa: E402
+from _values import ConfigError  # noqa: E402
 
 
 @runtime_checkable
 class _Suite(Protocol):
-    """What a module's `self_test` is called as: no argument, an exit status back."""
+    """What a test file's `self_test` is called as: no argument, an exit status back."""
 
     def __call__(self) -> int: ...
 
 
 def installed_suites() -> dict[tuple[str, str], object]:
-    """`(port name, kind) -> the suite that module exposes, or None`.
+    """`(port name, kind) -> the suite of the test file beside that module, or None`.
 
     Read from the modules discovery imported rather than from a list: the port
     already knows what is installed, and a second list here is the shape § 3
@@ -89,11 +85,16 @@ def installed_suites() -> dict[tuple[str, str], object]:
             # its own counts as a second implementation of its own kind -- it
             # imports the names it exercises, `KIND` among them -- and its suite
             # would be run twice while the count read one too many.
-            if module_name.rpartition(".")[2].startswith("_"):
+            stem = module_name.rpartition(".")[2]
+            if stem.startswith("_"):
                 continue
             kind: object = getattr(module, "KIND", None)
             if kind:
-                self_test: object = getattr(module, "self_test", None)
+                tests = f"_{stem}_suite"
+                self_test: object = None
+                if os.path.isfile(os.path.join(spec.directory, f"{tests}.py")):
+                    self_test = getattr(importlib.import_module(f"{spec.package}.{tests}"),
+                                        "self_test", None)
                 suites[(name, str(kind))] = self_test
     return suites
 
@@ -143,17 +144,15 @@ def main(argv: list[str]) -> int:
     print()
     print(f"{len(suites)} implementation(s) installed, {len(suites) - len(without)} with a suite.")
     for label in without:
-        print(
-            f"  no suite: `{label}` -- reported rather than failed, which is a "
-            "decision somebody made and not an absence this runner can judge."
-        )
+        print(f"  FAIL  `{label}` has no test file beside it")
     for name in missing:
         print(f"  FAIL  no implementation is installed for the `{name}` port")
-    if failed or missing:
-        shortfall = failed + [f"nothing installed for {name}" for name in missing]
+    print(f"executed {len(suites) - len(without)}")
+    if failed or missing or without:
+        shortfall = [*failed, *(f"no test file for {label}" for label in without),
+                     *(f"nothing installed for {name}" for name in missing)]
         print(f"\n{len(shortfall)} implementation(s) did not hold: {', '.join(shortfall)}.")
         return 1
-    print(f"executed {len(suites) - len(without)}")
     return 0
 
 

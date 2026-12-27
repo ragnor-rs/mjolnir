@@ -437,12 +437,12 @@ _LATER_HEAD = "b" * 40
 
 
 def picked(put: Mapping[str, object], value: str, **more: object) -> list[dict[str, object]]:
-    import found_work  # noqa: PLC0415
+    import _test_transcripts as shapes  # noqa: PLC0415
 
     decision, source = _text(more.pop("decision", "accept")), _text(more.pop("source",
                                                                              "user_temporary"))
-    return [found_work.put_question(put, "o1"),
-            found_work.answered(put, value, "o1", decision=decision, source=source, **more)]
+    return [shapes.put_question(put, "o1"),
+            shapes.answered(put, value, "o1", decision=decision, source=source, **more)]
 
 
 def reworded(put: Mapping[str, object], said: str, instead: str) -> dict[str, object]:
@@ -517,7 +517,7 @@ def _hold_the_answer(check: Callable[[str, bool, str], None]) -> None:
 
 
 def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
-    import found_work  # noqa: PLC0415
+    import _test_transcripts as shapes  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
     offer = its_question(_CHANGE, _HEAD, _FACTS)
@@ -530,21 +530,21 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         path = Path(where) / "t.jsonl"
 
         def proof(records: list[dict[str, object]], head: str = _HEAD) -> str:
-            return waiver_unproved(str(found_work.write_transcript(path, records)), _CHANGE, head)
+            return waiver_unproved(str(shapes.write_transcript(path, records)), _CHANGE, head)
 
         check("a waiver the transcript shows picked is proved",
               proof(picked(offer, UNCHECKED)) == "", proof(picked(offer, UNCHECKED)))
         for label, said in (
             ("another option picked", proof(picked(offer, CHECKED_IT))),
-            ("no offer put", proof(picked(found_work.question("Merge now"), "Merge now"))),
+            ("no offer put", proof(picked(shapes.question("Merge now"), "Merge now"))),
             ("the pick at another head", proof(picked(offer, UNCHECKED), _LATER_HEAD)),
             ("a transcript that is not there", waiver_unproved(str(path) + "x", _CHANGE, _HEAD)),
             ("no transcript named", waiver_unproved("", _CHANGE, _HEAD)),
         ):
             check(f"⛔ {label}: the waiver is not proved", bool(said), said)
-    alone = found_work.question("It works", "It does not", text=f"{_CHANGE}: {try_it.RUN_ASK}")
-    by_address = found_work.question("It works", "It does not", text=f"{_ADDRESS}: does it work?")
-    other = found_work.question("It works", "It does not", text=f"{_ADDRESS}1: does it work?")
+    alone = shapes.question("It works", "It does not", text=f"{_CHANGE}: {try_it.RUN_ASK}")
+    by_address = shapes.question("It works", "It does not", text=f"{_ADDRESS}: does it work?")
+    other = shapes.question("It works", "It does not", text=f"{_ADDRESS}1: does it work?")
     for label, records, refused in (
         ("the offer waived", picked(offer, UNCHECKED), True),
         ("the offer put off", picked(offer, LATER), True),
