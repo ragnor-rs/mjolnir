@@ -16,6 +16,7 @@ if _SCRIPTS not in sys.path:
     sys.path.insert(0, _SCRIPTS)
 
 import config as reader  # noqa: E402
+import _planted_ledgers as plants  # noqa: E402
 import ledger  # noqa: E402
 import product_documents as carrier  # noqa: E402
 
@@ -49,14 +50,14 @@ def plant(resolved: reader.Config, root: str, item: str, base: str = HOST_BASE,
 class _World:
     def __init__(self, where: str, listed: list[str] | None) -> None:
         os.makedirs(where)
-        self.root = ledger._scratch_repository(where)
+        self.root = plants._scratch_repository(where)
         self.git("branch", "-M", BASE)
         self.write("README.md", "It prints one line.\n")
         self.write(GUIDE, "A guide.\n")
         self.write("app.py", "print(1)\n")
         self.commit("the start")
         self.git("checkout", "-q", "-b", f"feature/{ITEM}-x")
-        self.project = ledger._scratch_project(where, self.root, None)
+        self.project = plants._scratch_project(where, self.root, None)
         self.state(listed)
 
     def state(self, listed: list[str] | None) -> None:

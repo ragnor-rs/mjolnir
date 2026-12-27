@@ -161,7 +161,7 @@ def _shown(answer: Mapping[str, object]) -> str:
 
 
 def release_of(resolved: reader.Config, version: str) -> Release:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     facet = resolved.release()
     stated = reader.as_block(facet.get("announce")) if facet is not None else {}
@@ -173,9 +173,9 @@ def release_of(resolved: reader.Config, version: str) -> Release:
              if entry.get("kind") == "changelog"]
     root = str(resolved.code_root)
     try:
-        store = os.path.join(ledger.record_store(resolved, root), SUBDIR,
-                             ledger.repository_key(root), version)
-    except (ledger.LedgerError, ledger.Unreadable) as error:
+        store = os.path.join(record_store.record_store(resolved, root), SUBDIR,
+                             record_store.repository_key(root), version)
+    except (record_store.LedgerError, record_store.Unreadable) as error:
         raise Unread(f"the store the release is kept in could not be resolved: {error}") from None
     return Release(
         resolved=resolved, root=root, version=version, stated=stated,
@@ -331,26 +331,26 @@ def _run_images(command: str, cwd: str, env: Mapping[str, str],
 
 
 def _allowed(release: Release, command: str) -> None:
-    import qa  # noqa: PLC0415
+    import _test_results as test_results  # noqa: PLC0415
     import spend  # noqa: PLC0415
 
     if spend.matches(command, spend.entries(release.resolved), spend.launchers_of(release.resolved)):
         raise Stop(f"the images' command `{command}` spends money (§ 19), so it was not run.")
     try:
-        qa.refuse_live(release.resolved, command)
-    except qa.QAError as error:
+        test_results.refuse_live(release.resolved, command)
+    except test_results.QAError as error:
         raise Stop(f"the images' command `{command}` was not run: {error}") from None
 
 
 def _make_images(release: Release, commit: str, seconds: float) -> list[object]:
-    import qa  # noqa: PLC0415
+    import _test_results as test_results  # noqa: PLC0415
 
     command = reader.as_text(release.images["command"])
     _allowed(release, command)
     pictures = os.path.join(release.store, PICTURES)
     with tempfile.TemporaryDirectory(prefix="mjolnir-images-") as out:
         with _clean_copy(release, commit) as tree:
-            env = {**qa.handed(release.resolved, dict(os.environ)), OUT: out,
+            env = {**test_results.handed(release.resolved, dict(os.environ)), OUT: out,
                    CODE_ROOT: os.path.abspath(release.root)}
             code, printed, said = _run_images(command, tree, env, seconds)
         told = f"\nIt printed:\n{(printed + said).strip()[-TAIL:] or '(nothing)'}"
@@ -674,13 +674,14 @@ def _the_same(put: Mapping[str, object], question: reader.Value) -> bool:
 
 
 def is_its_question(put: Mapping[str, object], root: str) -> bool:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     if f'"{HEADER}"' not in json.dumps(put, default=str):
         return False
     resolved = reader.load(root)
     code_root = str(resolved.code_root)
-    kept = Path(ledger.record_store(resolved, code_root), SUBDIR, ledger.repository_key(code_root))
+    kept = Path(record_store.record_store(resolved, code_root), SUBDIR,
+                record_store.repository_key(code_root))
     return any(_the_same(put, reader.as_block(_parsed(one.read_text(encoding="utf-8"))).get("question"))
                for one in kept.glob(f"*/{BUNDLE}"))
 
@@ -742,14 +743,14 @@ def approved(release: Release) -> tuple[reader.Block, bool]:
 
 
 def apply(release: Release, tree: str) -> dict[str, object]:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     bundle, _ = approved(release)
     try:
-        same = ledger.repository_key(tree) == ledger.repository_key(release.root)
+        same = record_store.repository_key(tree) == record_store.repository_key(release.root)
         branch = git_refs.git(tree, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         default = git_refs.integration_branch(release.root, REMOTE)
-    except (ledger.LedgerError, ledger.Unreadable, git_refs.ClaimError) as error:
+    except (record_store.LedgerError, record_store.Unreadable, git_refs.ClaimError) as error:
         raise Unread(f"{tree} could not be read as a tree of this repository: {error}") from None
     if not same or branch in ("HEAD", default):
         raise Stop(f"{tree} has to be a tree of this repository on a branch of its own, and it is on "

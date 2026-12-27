@@ -1,7 +1,7 @@
 ## The full test suite a release rests on, and what its carrier cannot promise
 
-`plugins/mjolnir/scripts/release_runs.py --self-test`, whose cases are in `_release_runs_suite.py`,
-runs as the `Release runs carrier` workflow and holds
+`plugins/mjolnir/scripts/_release_runs_suite.py --self-test` runs as the `Release runs carrier`
+workflow and holds `release_runs.py` to
 [schema § 56](../../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)'s
 rule. The keys are `Config.release_suites`, held by `_config_suite.py --self-test`. Each suite is
 taken by `release_suites.py` through `scenarios.py`'s launch and its reading of a host run. The cut

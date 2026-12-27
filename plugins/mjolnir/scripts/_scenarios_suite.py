@@ -18,7 +18,7 @@ if _SCRIPTS not in sys.path:
 import _planted_configs as planted_configs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
-import ledger  # noqa: E402
+import _record_store as record_store  # noqa: E402
 import performance  # noqa: E402
 import radius  # noqa: E402
 import scenarios  # noqa: E402
@@ -162,7 +162,7 @@ class _Repository:
 
     def store(self) -> str:
         return os.path.join(self.root, ".git", "mjolnir", "records", test_plan.SUBDIR,
-                            ledger.repository_key(self.root), ITEM)
+                            record_store.repository_key(self.root), ITEM)
 
     def was_read(self, read_as: str) -> None:
         radius.keep_reading(self.store(), {

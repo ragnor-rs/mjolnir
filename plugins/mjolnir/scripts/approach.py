@@ -381,14 +381,14 @@ def form() -> reader.Block:
 
 def _kept_plan(resolved: reader.Config, root: str, item: str) -> str | None:
     """The implementation plan § 47 keeps for the item, or None where none is kept."""
-    import ledger  # noqa: PLC0415 -- § 11's record store, never a second one
-    import research  # noqa: PLC0415 -- § 47's store, never a second one
+    import _record_store as record_store  # noqa: PLC0415 -- § 11's record store, never a second one
+    import _research_store as research_store  # noqa: PLC0415 -- § 47's store, never a second one
 
     try:
-        directory = research.item_dir(ledger.record_store(resolved, root), root, item)
-    except (research.Unreadable, research.ResearchError) as error:
+        directory = research_store.item_dir(record_store.record_store(resolved, root), root, item)
+    except (research_store.Unreadable, research_store.ResearchError) as error:
         raise ValueError(str(error)) from error
-    path = os.path.join(directory, research.FILES["implementation"])
+    path = os.path.join(directory, research_store.FILES["implementation"])
     if not os.path.isfile(path):
         return None
     with open(path, encoding="utf-8") as handle:

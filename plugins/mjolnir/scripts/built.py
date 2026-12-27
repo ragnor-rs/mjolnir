@@ -113,15 +113,15 @@ def research_kept(resolved: reader.Config, root: str, item: str) -> bool:
     kept under the repository's own key, so nothing can have been kept there. Research read
     `stale` — the branch cut again under it — is the stage starting over, which this step opens.
     """
-    import ledger
+    import _record_store as record_store
     import research
 
     try:
-        directory = research.item_dir(ledger.record_store(resolved, root), root, item)
+        directory = research.item_dir(record_store.record_store(resolved, root), root, item)
         if not os.path.isfile(os.path.join(directory, research.FILES["research"])):
             return False
         return research.read(directory, root, item).get("stale") is not True
-    except (research.Unreadable, research.ResearchError, ledger.Unreadable):
+    except (research.Unreadable, research.ResearchError, record_store.Unreadable):
         return False
 
 
@@ -584,13 +584,13 @@ def self_test() -> int:
             check_that(f"{name} is refused", ok, said)
 
         print("\nThe order at the implementing leg:")
-        import ledger
+        import _record_store as record_store
         import research
 
         at_implement = finding(point=IMPLEMENT_POINT)
         check_that("a check at the implementing leg before any research holds",
                    check(at_implement, report, root)["holds"] is True)
-        kept = research.item_dir(ledger.record_store(report, root), root, "7")
+        kept = research.item_dir(record_store.record_store(report, root), root, "7")
         os.makedirs(kept, exist_ok=True)
         try:
             with open(os.path.join(kept, research.FILES["research"]), "w",

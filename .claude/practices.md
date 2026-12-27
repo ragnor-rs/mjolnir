@@ -553,8 +553,8 @@ https://raw.githubusercontent.com/kubernetes/client-go/master/tools/leaderelecti
 ## State files are moved between directories under an exclusive lock
 
 An flock on a fixed lock file, each entry re-checked under the lock, renamed within a filesystem and
-copied then deleted across one. Issue 846: ledger._adopt moving the records from the old store into
-the git common directory
+copied then deleted across one. Issue 846: _record_store._adopt moving the records from the old
+store into the git common directory
 
 Looked up at: https://man7.org/linux/man-pages/man2/flock.2.html
 

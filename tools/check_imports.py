@@ -35,15 +35,10 @@ SHIPPED = "plugins/mjolnir/"
 S = affected_tests.SCRIPTS
 
 LOOPED = frozenset(f"{S}/{name}.py" for name in (
-    "_announce_suite", "_close_out_suite", "_day_log_suite", "_frozen_suite", "_hand_back_store",
-    "_performance_suite", "_product_documents_suite", "_proof_suite", "_release_runs_suite",
-    "_scenarios_suite", "_test_plan_suite", "announce", "approach", "built",
-    "check_reply_defers_nothing", "close_out", "corrections", "covers", "critic", "day_log",
-    "enforce", "figures", "frozen", "handback", "ledger", "load", "local_checks", "local_tests",
-    "merge_offer", "merge_policy", "milestone", "named_work", "needs", "open_change", "orchestrate",
-    "performance", "plan_first", "practices", "product_documents", "proof", "qa", "qa_batch",
-    "release", "release_branch", "release_runs", "release_suites", "research", "save", "scenarios",
-    "stop_log", "test_plan", "ties", "verify", "window",
+    "_announce_suite", "_close_out_suite", "_day_log_suite", "_proof_suite", "_release_runs_suite",
+    "announce", "close_out", "day_log", "enforce", "load", "local_checks", "local_tests",
+    "merge_offer", "merge_policy", "milestone", "named_work", "open_change", "orchestrate",
+    "performance", "plan_first", "proof", "qa", "release", "release_branch", "save", "scenarios",
 ))
 
 TESTS_IMPORTED = {
@@ -53,14 +48,7 @@ TESTS_IMPORTED = {
     "merge_offer": ("_product_documents_suite",),
     "merge_policy": ("_product_documents_suite",),
     "open_change": ("_product_documents_suite", "_proof_suite",),
-    "performance": ("_performance_suite",),
-    "product_documents": ("_product_documents_suite",),
-    "qa": ("_product_documents_suite", "_proof_suite",),
     "release": ("_release_runs_suite",),
-    "release_runs": ("_release_runs_suite",),
-    "research": ("_frozen_suite", "_test_plan_suite",),
-    "retro": ("_retro_suite",),
-    "scenarios": ("_scenarios_suite",),
 }
 IMPORT_A_TEST_FILE = frozenset((f"{S}/{script}.py", f"{S}/{test}.py")
                                for script, tests in TESTS_IMPORTED.items() for test in tests)

@@ -1,7 +1,7 @@
 ## What a change's tests showed, and the four readers of one answer
 
 `plugins/mjolnir/scripts/proof.py` holds [schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)'s rule, and its cases are in
-`_proof_suite.py`, which `qa.py --self-test` runs. The opening command, the change's `Evidence`
+`_proof_suite.py`, which `_qa_suite.py --self-test` runs. The opening command, the change's `Evidence`
 section, the merge ask and the merge policy each take this one reading. The records it reads are
 `local_tests.py`'s, `local_checks.py`'s and `scenarios.py`'s, and the plan is `test_plan.py`'s.
 A scenario the person declined for the change's radius is shown as not run and holds nothing back at

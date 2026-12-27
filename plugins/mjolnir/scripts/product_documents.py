@@ -16,7 +16,6 @@ Usage:
                                     what is kept, and whether it still holds
                                     each of the four reads that commit in place of the work tree
                                     with `--commit C`
-    product_documents.py --self-test
 
 Exit status: 0 the answer was produced, or what is kept holds; 1 a result was refused, a listed
 pattern matches no file, or what is kept no longer holds; 2 the configuration, the repository or a
@@ -42,7 +41,7 @@ if HERE not in sys.path:
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import documents  # noqa: E402
-import ledger  # noqa: E402
+import _record_store as record_store  # noqa: E402
 
 CITATION = "§ 62"
 SUBDIR = "product-documents"
@@ -513,9 +512,10 @@ def check_review(given: reader.Value, item: str, covers: list[str], decided: rea
 
 
 def _directory(resolved: reader.Config, root: str, item: str) -> str:
-    path = ledger.item_file(ledger.record_store(resolved, root), ledger.repository_key(root), item)
+    path = record_store.item_file(record_store.record_store(resolved, root),
+                                  record_store.repository_key(root), item)
     store = os.path.dirname(os.path.dirname(os.path.dirname(path)))
-    return os.path.join(store, SUBDIR, ledger.repository_key(root), item)
+    return os.path.join(store, SUBDIR, record_store.repository_key(root), item)
 
 
 def _load(path: str) -> reader.Value:
@@ -656,7 +656,7 @@ def review_missing(resolved: reader.Config, root: str, item: str,
 
 
 def withheld(resolved: reader.Config, root: str, item: str, commit: str, base: str) -> list[str]:
-    top = ledger.top(root)
+    top = record_store.top(root)
     missing = result_missing(resolved, top, item, commit, base)
     return [missing] if missing else [
         why for why in (review_missing(resolved, top, item, commit),) if why]
@@ -671,7 +671,6 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
-    parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     sub.add_parser("form")
     for name in ("decide", "check", "keep", "review", "read"):
@@ -692,7 +691,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _run(chosen: str, args: argparse.Namespace) -> tuple[reader.Block, int]:
     resolved = reader.load(_arg(args, "skills_root") or ".")
-    root = ledger.top(os.path.abspath(_arg(args, "root") or resolved.code_root))
+    root = record_store.top(os.path.abspath(_arg(args, "root") or resolved.code_root))
     files, item = Files(root, _arg(args, "commit")), _arg(args, "item") or ""
     if chosen == "decide":
         return decide(resolved, files), 0
@@ -743,11 +742,6 @@ def _run(chosen: str, args: argparse.Namespace) -> tuple[reader.Block, int]:
 def main(argv: list[str]) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    self_testing: object = args.self_test
-    if self_testing:
-        import _product_documents_suite  # noqa: PLC0415
-
-        return _product_documents_suite.self_test()
     chosen = _arg(args, "operation")
     if chosen is None:
         parser.print_usage(sys.stderr)
@@ -758,11 +752,11 @@ def main(argv: list[str]) -> int:
         return 0
     try:
         answer, status = _run(chosen, args)
-    except (Refused, ledger.LedgerError) as error:
+    except (Refused, record_store.LedgerError) as error:
         refusal: reader.Block = {"holds": False, "refused": str(error)}
         print(_said(refusal))
         return 1
-    except (Unreadable, ledger.Unreadable, reader.ConfigError, OSError) as error:
+    except (Unreadable, record_store.Unreadable, reader.ConfigError, OSError) as error:
         print(_plain(str(error)), file=sys.stderr)
         return 2
     print(_said(answer))

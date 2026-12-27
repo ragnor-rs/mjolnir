@@ -49,4 +49,4 @@ jobs:
       # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
       # by the `Host checks drift` run.
       - name: Plant each refused reading and bundle, and assert only a counted, current pass holds
-        run: python3 plugins/mjolnir/scripts/qa.py --self-test
+        run: python3 plugins/mjolnir/scripts/_qa_suite.py --self-test

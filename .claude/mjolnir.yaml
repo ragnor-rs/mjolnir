@@ -174,7 +174,7 @@ host:
     # which a test critic confirmed, and the shipped test writer's tool list, against a repository
     # the suite builds.
     - workflow: "Criteria ledger"
-      mirrors: "python3 plugins/mjolnir/scripts/ledger.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_ledger_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 45's carrier. What this run holds is the shipped critic's read-only tool list, every
     # refused definition and finding, and that only a reproduced finding counts.
@@ -185,25 +185,25 @@ host:
     # is held to, each shipped worker definition's tool list, and the order the research
     # documents are kept in.
     - workflow: "Research carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/research.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_research_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 48's carrier. What this run holds is that a reading passes only on an executed count, that
     # a reading from an earlier head or a reasonless uncovered criterion is refused, and that a
     # reading cannot be pointed at a deploy target.
     - workflow: "QA carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/qa.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_qa_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 55's carrier. What this run holds is that a named test the suites do not hold is refused, a
     # judged change's criterion names a scenario or a reason, each suite runs exactly the tests an
     # item names, and a run that executed nothing or ran at another head never reads passing.
     - workflow: "Ties carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/ties.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_ties_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 56's carrier. What this run holds is that a release needs the project's full test suite passed
     # at its own commit, or the stated absence of tests, and that a suite not passing, not run, or
     # read at another commit refuses the cut before anything is written.
     - workflow: "Release runs carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/release_runs.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_release_runs_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # § 49's carrier. What this run holds is that a change outside every tier a project states, over
     # a bundle that does not hold, with no recorded critic, or with a scenario not passed at its
@@ -297,7 +297,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/figures.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Performance carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/performance.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_performance_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Coverage carrier"
       mirrors: "python3 plugins/mjolnir/scripts/_covers_suite.py --self-test"
@@ -434,10 +434,10 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/local_tests.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Scenarios carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/scenarios.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_scenarios_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Product documents carrier"
-      mirrors: "python3 plugins/mjolnir/scripts/product_documents.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_product_documents_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Artifacts table"
       mirrors: "python3 tools/check_artifacts.py --self-test"
@@ -449,7 +449,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/_run_log_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Records review"
-      mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_retro_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Private leads"
       mirrors: "python3 plugins/mjolnir/scripts/_leads_suite.py --self-test"

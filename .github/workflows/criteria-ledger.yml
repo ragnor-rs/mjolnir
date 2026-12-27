@@ -51,4 +51,4 @@ jobs:
       # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
       # by the `Host checks drift` run.
       - name: Plant each refused ledger and stale reading, and assert the count survives
-        run: python3 plugins/mjolnir/scripts/ledger.py --self-test
+        run: python3 plugins/mjolnir/scripts/_ledger_suite.py --self-test

@@ -2485,8 +2485,8 @@ Loader = Callable[[str], reader.Config]
 
 def radius_cli(args: _Arguments, config: reader.Config) -> int:
     import holder  # noqa: PLC0415
-    import ledger  # noqa: PLC0415
-    import research  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
+    import _research_store as research_store  # noqa: PLC0415
 
     if config.get(reader.RADIUS_MODE) != reader.RADIUS_READ:
         off: dict[str, object] = {"reads": False, "reason": (
@@ -2494,7 +2494,8 @@ def radius_cli(args: _Arguments, config: reader.Config) -> int:
         print(json.dumps(off, indent=2, ensure_ascii=False))
         return RADIUS_OFF
     try:
-        directory = research.item_dir(ledger.record_store(config, args.root), args.root, args.item)
+        directory = research_store.item_dir(
+            record_store.record_store(config, args.root), args.root, args.item)
         if args.action == "show":
             readings = kept_readings(directory)
             if not readings:
@@ -2509,7 +2510,7 @@ def radius_cli(args: _Arguments, config: reader.Config) -> int:
             text = ""
             if args.at != "diff":
                 source = args.file if args.at == "item" and args.file else os.path.join(
-                    directory, research.FILES["implementation"])
+                    directory, research_store.FILES["implementation"])
                 text = Path(source).read_text(encoding="utf-8")
             holder.guard_write(args.root, args.item, "`levels.py radius read`")
             run = git_runner(args.root)
@@ -2521,7 +2522,8 @@ def radius_cli(args: _Arguments, config: reader.Config) -> int:
                 "files": signals["files"], "unread": signals["unread"],
                 "head": head[0].strip() if head else NOT_READ})
         print(json.dumps(shown(config, readings), indent=2, ensure_ascii=False))
-    except (OSError, ValueError, research.ResearchError, research.Unreadable, ledger.Unreadable,
+    except (OSError, ValueError, research_store.ResearchError, research_store.Unreadable,
+            record_store.Unreadable,
             holder.HolderError) as error:
         print(str(error), file=sys.stderr)
         return USAGE

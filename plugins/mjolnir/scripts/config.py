@@ -19233,11 +19233,12 @@ def run_record_store(configuration: _Stores) -> str:
 
     ⛔ **The one resolution of `context.artifacts.dir` for a record a command writes**, shared by
     the deploy run and the live data step. ⛔ Not for a record a merge, a review or a later leg is
-    held to -- a ledger, a bundle, research, a critic's record and the rest `ledger.HELD` names:
-    those are the clone's, kept by `ledger.record_store`, which reads this directory only to move
-    what an earlier version left here (§ 11). The reader stores the value as written and the role's
-    own command expands it (§ 11), so each carrier expanding it for itself is what let one of them
-    expand `$VAR` and not `~` and write its records under a literal `./~` inside the code root.
+    held to -- a ledger, a bundle, research, a critic's record and the rest `_record_store.HELD`
+    names: those are the clone's, kept by `_record_store.record_store`, which reads this directory
+    only to move what an earlier version left here (§ 11). The reader stores the value as written
+    and the role's own command expands it (§ 11), so each carrier expanding it for itself is what
+    let one of them expand `$VAR` and not `~` and write its records under a literal `./~` inside
+    the code root.
 
     - Absent ⇒ the system temporary directory, which is where these records went before.
     - `~` and shell variables are expanded; a variable the environment does not set is refused

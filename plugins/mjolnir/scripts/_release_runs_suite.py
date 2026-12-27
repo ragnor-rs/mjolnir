@@ -19,6 +19,7 @@ if _SCRIPTS not in sys.path:
 import _scenarios_suite as planted_world  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
+import _planted_ledgers as plants  # noqa: E402
 import ledger  # noqa: E402
 import performance  # noqa: E402
 import release  # noqa: E402
@@ -123,14 +124,14 @@ def why_of(answer: reader.Block, name: str) -> str:
 
 
 def _an_item_project(where: str, code_root: str, store: str, at_release: str) -> str:
-    project = ties._a_project(where, code_root, store, register_carried=False,
-                              e2e_needs="dependency", name="release")
+    project = plants._a_project(where, code_root, store, register_carried=False,
+                                e2e_needs="dependency", name="release")
     config_path = os.path.join(project, ".claude", "mjolnir.yaml")
     with open(config_path, encoding="utf-8") as handle:
         text = handle.read()
     text = text.replace("test_tiers:\n  carrier: list\n",
                         f"test_tiers:\n  carrier: list\n  at_release:\n{at_release}", 1)
-    text = ties._drop_block(text, "release")
+    text = plants._drop_block(text, "release")
     text += ("release:\n  carrier: list\n  publishes_packages: false\n"
              "  changelog_ci_owned: false\n  files:\n    - path: VERSION\n      kind: regex\n"
              "      pattern: '(?P<version>\\d+\\.\\d+\\.\\d+)'\n"
@@ -712,7 +713,7 @@ def _hold_the_items(scratch: str, check: Check) -> None:
     print("The carried items' named tests:")
     at = os.path.join(scratch, "items")
     os.makedirs(at)
-    root = ties._a_repository(at)
+    root = plants._a_repository(at)
     listed = "    full_suite:\n      - tier: unit\n      - tier: integration\n    item_tests: true\n"
     resolved = reader.load(_an_item_project(at, root, os.path.join(at, "store"), listed))
     for item, test in (("21", "tests/test_core.py::test_value"),
@@ -749,7 +750,7 @@ def _hold_the_items(scratch: str, check: Check) -> None:
           taken("October 2026", ["21"])["holds"] is True
           and release_runs.gate(resolved, root, "October 2026", ["21"]) == [])
     bumped = release.apply(resolved, "1.0.0", ["21", "23"])
-    ties._git(root, "commit", "-qam", "release 1.0.0")
+    plants._git(root, "commit", "-qam", "release 1.0.0")
     check("the release writes its version over runs that hold, and they stand at that commit",
           bumped is not None and bumped["holds"] is True
           and release_runs.gate(resolved, root, "1.0.0", ["21", "23"]) == [],

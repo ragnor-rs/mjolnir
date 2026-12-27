@@ -841,8 +841,8 @@ REMOVED: tuple[tuple[str, str, Callable[[_Carrier, Check], None]], ...] = (
     ("\"\" if kind == PAGED_KIND else (", "\"\" if kind else (", _pageless),
     ("    if not entry:\n", "    if False:\n", _ci_owned),
     ("if spend.matches(", "if False and spend.matches(", _captures),
-    ("        qa.refuse_live(release.resolved, command)", "        pass", _captures),
-    ("**qa.handed(release.resolved, dict(os.environ))", "**os.environ", _captures),
+    ("        test_results.refuse_live(release.resolved, command)", "        pass", _captures),
+    ("**test_results.handed(release.resolved, dict(os.environ))", "**os.environ", _captures),
     ("if not suffixes and one.suffix.lower() in SUFFIXES:", "if False:", _captures),
     ("return \"another\" if", "return None if", _approvals),
     ("if (bundle.get(\"repository\"), bundle.get(\"tag\")) != (_slug(release), release.tag):",
@@ -865,7 +865,7 @@ REMOVED: tuple[tuple[str, str, Callable[[_Carrier, Check], None]], ...] = (
     ("if local and local != commit:", "if False:", _untagged),
 )
 LOCAL_OF = ("\n\ndef local_of(release: Release, ref: str) -> str:\n"
-            "    return claim.git(release.root, 'rev-parse', ref, check=False).stdout.strip()\n")
+            "    return git_refs.git(release.root, 'rev-parse', ref, check=False).stdout.strip()\n")
 
 
 def _without(old: str, new: str) -> _Carrier:
@@ -898,6 +898,8 @@ def _reddens(at: int) -> tuple[str, bool]:
     module = _without(old, new)
     try:
         group(module, check)
+    except NameError:
+        raise
     except Exception as error:  # noqa: BLE001
         wrong.append(str(error))
     return old.strip().splitlines()[0], bool(wrong)

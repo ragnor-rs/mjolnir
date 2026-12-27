@@ -40,10 +40,10 @@ if HERE not in sys.path:
 import _git_refs as git_refs  # noqa: E402 -- § 10's one derivation of the change a tree is pushed as
 import config as reader  # noqa: E402 -- the one reader
 import executed  # noqa: E402 -- § 16's grammar of a count
-import ledger  # noqa: E402 -- § 44's binding and store, never a second
+import _record_store as record_store  # noqa: E402 -- § 44's binding and store, never a second
 import local_checks  # noqa: E402 -- § 18's pass, whose launch rules this one shares
 import needs  # noqa: E402 -- § 31's establishment, never a second
-import qa  # noqa: E402 -- § 16's counts and what a passing run is
+import _test_results as test_results  # noqa: E402 -- § 16's counts and what a passing run is
 import ties  # noqa: E402 -- § 19's one matcher, as the ties carrier reads it
 
 CITATION = "§ 31"
@@ -90,8 +90,8 @@ def branch_of(root: str) -> str:
 def path_for(resolved: reader.Config, root: str, branch: str) -> str:
     readable = re.sub(r"[^A-Za-z0-9._+-]", "_", branch)[:40]
     name = f"{readable}-{hashlib.sha256(branch.encode('utf-8')).hexdigest()[:12]}"
-    return os.path.join(ledger.record_store(resolved, root), SUBDIR,
-                        ledger.repository_key(root), f"{name}.json")
+    return os.path.join(record_store.record_store(resolved, root), SUBDIR,
+                        record_store.repository_key(root), f"{name}.json")
 
 
 def _launch(command: str, at: str, told: dict[str, str],
@@ -130,7 +130,7 @@ def reading_of(status: int, count: int | None, skipped: list[reader.Value], said
                basis: str) -> str:
     if status != 0:
         return FAILING
-    if qa.passes(status, count, skipped):
+    if test_results.passes(status, count, skipped):
         return PASSING
     if said_none and basis == reader.LOCAL_AFFECTED and not count:
         return AFFECTS_NO_TEST
@@ -211,10 +211,10 @@ def _suite(resolved: reader.Config, root: str, suite: reader.Block, head: str,
             kept.update({"ran": False, "why": why, "reading": NOT_ESTABLISHED})
         else:
             within = os.path.normpath(os.path.join(root, os.path.relpath(
-                os.path.realpath(at), os.path.realpath(ledger.top(resolved.code_root)))))
+                os.path.realpath(at), os.path.realpath(record_store.top(resolved.code_root)))))
             status, output = _launch(reader.as_text(one.get("runs")), within,
                                      {**held, **told}, timeout)
-            count, skipped = qa.counts(output)
+            count, skipped = test_results.counts(output)
             said_none = says_none(output, count)
             kept.update({"ran": True, "status": status, "executed": count,
                          "skipped": [*skipped], "said_none": said_none,
@@ -260,8 +260,8 @@ def plan(resolved: reader.Config) -> reader.Block:
 def run(resolved: reader.Config, root: str, timeout: float | None = None) -> reader.Block:
     local = plan(resolved)
     branch = branch_of(root)
-    config = ledger.config_digest(resolved)
-    before = ledger.binding(root, config)
+    config = record_store.config_digest(resolved)
+    before = record_store.binding(root, config)
     head = reader.as_text(before.get("head"))
     _branch, base, paths, unread = git_refs.change_in(root, REMOTE)
     if unread is None and any("\n" in name or "\r" in name for name in paths):
@@ -278,8 +278,8 @@ def run(resolved: reader.Config, root: str, timeout: float | None = None) -> rea
         for suite in reader.as_blocks(local.get("suites")):
             suites.append(_suite(resolved, root, suite, head, told, unread, timeout,
                                  prepared))
-    after = ledger.binding(root, config)
-    moved = ledger.stale_by(before, after)
+    after = record_store.binding(root, config)
+    moved = record_store.stale_by(before, after)
     if moved:
         raise LocalTestError(f"the tree's {', '.join(moved)} moved while the tests ran, so what "
                              f"they showed is of no state of it; nothing was kept ({CITATION}).")
@@ -331,7 +331,7 @@ def _held_to_itself(record: reader.Block, path: str) -> None:
 
 def read(resolved: reader.Config, root: str) -> tuple[reader.Block, int]:
     return read_at(resolved, root, branch_of(root),
-                   ledger.binding(root, ledger.config_digest(resolved)))
+                   record_store.binding(root, record_store.config_digest(resolved)))
 
 
 def read_at(resolved: reader.Config, root: str, branch: str,
@@ -350,7 +350,7 @@ def read_at(resolved: reader.Config, root: str, branch: str,
     if record.get("format") != FORMAT or record.get("branch") != branch:
         raise Unreadable(f"the record at {path} is not {branch}'s in this format ({CITATION}).")
     _held_to_itself(record, path)
-    moved = ledger.stale_by(record, binding)
+    moved = record_store.stale_by(record, binding)
     lines = report(record)
     if moved:
         lines = [f"The kept run was taken at another {', '.join(moved)} "
@@ -394,7 +394,7 @@ def main(argv: list[str]) -> int:
         if chosen == "plan":
             _print(plan(resolved))
             return 0
-        root = ledger.top(os.path.abspath(given or resolved.code_root))
+        root = record_store.top(os.path.abspath(given or resolved.code_root))
         if chosen == "path":
             branch = branch_of(root)
             _print({"branch": branch, "path": path_for(resolved, root, branch)})
@@ -410,7 +410,7 @@ def main(argv: list[str]) -> int:
     except LocalTestError as error:
         _print({"holds": False, "reply": [str(error)]})
         return 1
-    except (reader.ConfigError, Unreadable, ledger.Unreadable, OSError) as error:
+    except (reader.ConfigError, Unreadable, record_store.Unreadable, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
 
@@ -422,25 +422,29 @@ TELLS = ('printf "%s\\n" "$MJOLNIR_BASE" > "$SEEN"\n'
 
 
 def _a_change(where: str) -> str:
-    root = ties._a_repository(where)  # noqa: SLF001 -- § 55's own scratch repository
-    ties._write(root, "affected.sh", "echo executed 2\n")  # noqa: SLF001
-    ties._write(root, "whole.sh", "echo executed 9\n")  # noqa: SLF001
-    ties._git(root, "add", "-A")  # noqa: SLF001
-    ties._git(root, "commit", "-qm", "the runners")  # noqa: SLF001
-    ties._git(root, "update-ref", "refs/remotes/origin/main", "HEAD")  # noqa: SLF001
-    ties._git(root, "symbolic-ref", "refs/remotes/origin/HEAD",  # noqa: SLF001
-              "refs/remotes/origin/main")
+    import _planted_ledgers as plants  # noqa: PLC0415
+
+    root = plants._a_repository(where)  # noqa: SLF001 -- § 55's own scratch repository
+    plants._write(root, "affected.sh", "echo executed 2\n")  # noqa: SLF001
+    plants._write(root, "whole.sh", "echo executed 9\n")  # noqa: SLF001
+    plants._git(root, "add", "-A")  # noqa: SLF001
+    plants._git(root, "commit", "-qm", "the runners")  # noqa: SLF001
+    plants._git(root, "update-ref", "refs/remotes/origin/main", "HEAD")  # noqa: SLF001
+    plants._git(root, "symbolic-ref", "refs/remotes/origin/HEAD",  # noqa: SLF001
+                "refs/remotes/origin/main")
     return root
 
 
 def _a_stated(where: str, root: str, tiers: str) -> reader.Config:
-    project = ties._a_project(where, root, os.path.join(where, "store"),  # noqa: SLF001
-                              register_carried=False, e2e_needs="", name="local")
+    import _planted_ledgers as plants  # noqa: PLC0415
+
+    project = plants._a_project(where, root, os.path.join(where, "store"),  # noqa: SLF001
+                                register_carried=False, e2e_needs="", name="local")
     path = os.path.join(project, ".claude", "mjolnir.yaml")
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     for key in ("checks_local", "test_tiers"):
-        text = ties._drop_block(text, key)  # noqa: SLF001
+        text = plants._drop_block(text, key)  # noqa: SLF001
     text += f"\nchecks_local:\n  - command: \"{WHOLE}\"\n    proves: every case passes\n{tiers}"
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text)
@@ -467,6 +471,8 @@ def _tiers(affected: str | None = AFFECTED, whole: bool = True, setting: bool = 
 
 
 def self_test() -> int:
+    import _planted_ledgers as plants  # noqa: PLC0415
+
     failures = 0
 
     def check_that(name: str, ok: bool, detail: str = "") -> None:
@@ -490,10 +496,10 @@ def self_test() -> int:
         root = _a_change(scratch)
 
         def write(name: str, text: str) -> None:
-            ties._write(root, name, text)  # noqa: SLF001
+            plants._write(root, name, text)  # noqa: SLF001
 
         def git(*args: str) -> None:
-            ties._git(root, *args)  # noqa: SLF001
+            plants._git(root, *args)  # noqa: SLF001
 
         def stated(name: str, tiers: str) -> reader.Config:
             return _a_stated(os.path.join(scratch, name), root, tiers)
@@ -521,7 +527,7 @@ def self_test() -> int:
                    and [one.get("command") for one in ran] == [AFFECTED], repr(suite))
         check_that("the record carries the command, its exit status, the commit and the count",
                    ran[0].get("status") == 0 and ran[0].get("executed") == 2
-                   and ran[0].get("head") == ledger.head(root), repr(ran))
+                   and ran[0].get("head") == record_store.head(root), repr(ran))
         answer, status = read(reaching, root)
         check_that("the kept record holds for the same tree",
                    answer.get("holds") is True and status == 0, repr(answer))

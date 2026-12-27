@@ -744,7 +744,7 @@ class Suite:
 
     def store(self) -> None:
         self.said.append("the store:")
-        import ledger  # noqa: PLC0415 -- the one statement of where records are kept
+        import _record_store as record_store  # noqa: PLC0415 -- where records are kept
 
         world = World(self.base, "store")
         world.claims("s1", "7")
@@ -754,7 +754,7 @@ class Suite:
         world.script("s1", world.tree("7"), "one")
         left = sorted(one.name for one in world.runs.iterdir())
         self.check("it stands beside the other records",
-                   world.runs == world.root / ".git" / ledger.RECORDS / run_log.KIND
+                   world.runs == world.root / ".git" / record_store.RECORDS / run_log.KIND
                    and (world.month() / "s1.jsonl").is_file())
         trees = (world.root, world.tree("7"))
         places = [run_log._places(str(cwd), "s 1/x") for cwd in trees]

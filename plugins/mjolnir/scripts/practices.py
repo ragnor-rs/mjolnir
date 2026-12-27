@@ -686,9 +686,9 @@ def keep(path: str, note: reader.Value, design: str | None = None,
     except OSError as error:
         raise Unreadable(f"{path} could not be written: {error}") from error
     if design is not None:
-        import research  # noqa: PLC0415 -- whose drafts directory the note came through
+        import _research_store as research_store  # noqa: PLC0415
 
-        research.drop_draft(design, source)
+        research_store.drop_draft(design, source)
 
 
 def kept(path: str) -> reader.Value | None:
@@ -954,13 +954,13 @@ def _each(args: argparse.Namespace, name: str) -> list[str]:
 
 def store_path(resolved: reader.Config, root: str, item: str) -> str:
     """Where the item's note is kept, read by § 47's carrier too, which holds a plan to it."""
-    import ledger  # § 44's key for a repository, never a second one
+    import _record_store as record_store  # § 44's key for a repository, never a second one
 
     try:
-        repository = ledger.repository_key(root)
-    except ledger.Unreadable as error:
+        repository = record_store.repository_key(root)
+    except record_store.Unreadable as error:
         raise Unreadable(str(error)) from error
-    return note_path(ledger.record_store(resolved, root), repository, item)
+    return note_path(record_store.record_store(resolved, root), repository, item)
 
 
 def _load(path: str | None) -> reader.Value:
@@ -1094,11 +1094,11 @@ def main(argv: list[str]) -> int:
                     f"the note is about item {answer['item']!r} and was handed over for "
                     f"{item!r} ({CITATION})."
                 )
-            import ledger  # noqa: PLC0415 -- the one record store
-            import research  # noqa: PLC0415 -- whose directory for the item holds its drafts
+            import _record_store as record_store  # noqa: PLC0415 -- the one record store
+            import _research_store as research_store  # noqa: PLC0415
 
             keep(store_path(resolved, root, item), note,
-                 research.item_dir(ledger.record_store(resolved, root), root, item),
+                 research_store.item_dir(record_store.record_store(resolved, root), root, item),
                  _arg(args, "file"))
             answer["kept"] = True
     except PracticeError as error:
@@ -1594,11 +1594,11 @@ def self_test() -> int:
         again = kept(path)
         check_that("a second note for the item replaces the first",
                    isinstance(again, dict) and again["design"] == "a second design", f"{again}")
-        import research  # noqa: PLC0415 -- the drafts a planner hands a note over from
+        import _research_store as research_store  # noqa: PLC0415
 
         design = os.path.join(store, "research", "12")
-        drafted = str(research.draft(design, "note.json", json.dumps(note()))["path"])
-        other = str(research.draft(design, "questions.txt", "a question")["path"])
+        drafted = str(research_store.draft(design, "note.json", json.dumps(note()))["path"])
+        other = str(research_store.draft(design, "questions.txt", "a question")["path"])
         keep(path, note(), design, drafted)
         check_that("⛔ the draft a note was kept from is removed, and no other draft is",
                    kept(path) == note() and not os.path.exists(drafted)

@@ -19,7 +19,7 @@ if _SCRIPTS not in sys.path:
 import _planted_configs as planted_configs  # noqa: E402
 import config as reader  # noqa: E402
 import host_checks  # noqa: E402
-import ledger  # noqa: E402
+import _record_store as record_store  # noqa: E402
 import performance  # noqa: E402
 
 FIGURE = "startup_ms"
@@ -664,7 +664,7 @@ def self_test() -> int:  # noqa: PLR0915
         check("⛔ a starting configuration that cannot be read is unread, never one stating nothing",
               status == 2 and "unread" in printed, (status, printed))
         check("the runs are kept with the records the clone holds",
-              performance.SUBDIR in ledger.HELD)
+              performance.SUBDIR in record_store.HELD)
 
     print()
     if failures:
@@ -672,3 +672,9 @@ def self_test() -> int:  # noqa: PLR0915
         return 1
     print("Every arm of § 60 held.")
     return 0
+
+
+if __name__ == "__main__":
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+
+    sys.exit(run_log.run(__file__, self_test))

@@ -29,7 +29,8 @@ is still to be taken apart, and neither is added to.
 What two scripts share stands in a file below both, whose name starts with `_`, and a function that
 needs something from above has it passed in by its caller. `_planted_configs.py` is such a file: it
 holds the planted configurations several self-tests start from, and no case. So are
-`_test_fixtures.py`, for planted repositories, and `_test_transcripts.py`, for a session's records.
+`_test_fixtures.py`, for planted repositories, `_planted_ledgers.py`, for a repository beside a
+project that keeps an item's records, and `_test_transcripts.py`, for a session's records.
 
 The self-test also loads each shipped script from a copy that holds only what the plugin ships.
 
