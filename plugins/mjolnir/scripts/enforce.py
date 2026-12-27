@@ -14663,26 +14663,27 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # ⛔ An install whose reader cannot be loaded: every hook arm answers nothing and
     # exits clean, and an arm somebody asked for stops on the missing reader. Run from a
     # copy of the scripts with no reader beside them, since the import is what is held.
-    with tempfile.TemporaryDirectory() as bare:
-        for script in Path(__file__).resolve().parent.glob("*.py"):
-            if script.name != "config.py":
-                (Path(bare) / script.name).write_bytes(script.read_bytes())
-        copied = str(Path(bare) / Path(__file__).name)
-        unread_payload = _dumps({"tool_name": GUARDED_TOOL,
-                                 "tool_input": {"command": "gh pr merge 1"}})
-        for arm in ("guard", "release"):
-            unread_arm: subprocess.CompletedProcess[str] = subprocess.run(
-                [sys.executable, copied, arm], input=unread_payload, capture_output=True, text=True,
-                check=False, timeout=60)
-            check(f"with no reader beside it, the `{arm}` arm answers nothing and exits clean",
-                  unread_arm.returncode == 0 and not unread_arm.stdout.strip()
-                  and not unread_arm.stderr.strip(),
-                  f"exit {unread_arm.returncode}: {unread_arm.stderr.strip()[-160:]}")
-        unread_held = subprocess.run([sys.executable, copied, "held"], capture_output=True,
-                                     text=True, check=False, timeout=60)
-        check("and an arm somebody asked for stops on the missing reader",
-              unread_held.returncode != 0 and "config" in unread_held.stderr,
-              f"exit {unread_held.returncode}: {unread_held.stderr.strip()[-160:]}")
+    for unloaded, without in (("reader", "config.py"), ("reader's values", "_values.py")):
+        with tempfile.TemporaryDirectory() as bare:
+            for script in Path(__file__).resolve().parent.glob("*.py"):
+                if script.name != without:
+                    (Path(bare) / script.name).write_bytes(script.read_bytes())
+            copied = str(Path(bare) / Path(__file__).name)
+            unread_payload = _dumps({"tool_name": GUARDED_TOOL,
+                                     "tool_input": {"command": "gh pr merge 1"}})
+            for arm in ("guard", "release"):
+                unread_arm: subprocess.CompletedProcess[str] = subprocess.run(
+                    [sys.executable, copied, arm], input=unread_payload, capture_output=True, text=True,
+                    check=False, timeout=60)
+                check(f"with no {unloaded} beside it, the `{arm}` arm answers nothing and exits clean",
+                      unread_arm.returncode == 0 and not unread_arm.stdout.strip()
+                      and not unread_arm.stderr.strip(),
+                      f"exit {unread_arm.returncode}: {unread_arm.stderr.strip()[-160:]}")
+            unread_held = subprocess.run([sys.executable, copied, "held"], capture_output=True,
+                                         text=True, check=False, timeout=60)
+            check(f"and an arm somebody asked for stops on the missing {unloaded}",
+                  unread_held.returncode != 0 and Path(without).stem in unread_held.stderr,
+                  f"exit {unread_held.returncode}: {unread_held.stderr.strip()[-160:]}")
 
     # ⛔ The base-reading arm rides the release registration and registers
     # nothing of its own, so each point it answers at has to be one of those

@@ -255,8 +255,8 @@ GIT_REMOTE, GIT_TREE, HOST_CLIENT, TRACKER_VOCABULARY = (
 )
 
 # ⛔ One entry per key the surface declares, keyed on the **normalized** path --
-# a collection's entry name replaced by `*` per `COLLECTIONS` above. The
-# questions are this module's own content; everything about them that the
+# a collection's entry name replaced by `*` per `COLLECTIONS` in
+# `_key_inventory.py`. The questions are this module's own content; everything about them that the
 # surface already states is read from it instead: the menu, the requiredness,
 # the condition, the default, and whether the facet has a real absent case.
 #
@@ -2947,7 +2947,7 @@ def scopes(surface_text: str) -> dict[str, list[tuple[str, str] | None]]:
 # The facets whose keys no stated block of their own rules out, because what
 # makes them unreachable is **another** facet's answer. ⛔ Each is a decision the
 # surface states in prose and no fence carries, which is why the reason sits
-# beside it -- the same placement `COLLECTIONS` above has for its grammar.
+# beside it -- the same placement `COLLECTIONS` has for its grammar.
 UNREACHABLE: dict[str, tuple[str, Callable[[Block, Facts], bool]]] = {
     "work_item.code_root": (
         "§ 4.7 answers which of several repositories an item belongs to, and the "

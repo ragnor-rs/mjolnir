@@ -38,8 +38,8 @@ document.
 
 The surface's own subsection list is read out at run time, so a heading reworded
 there reddens `--self-test` until somebody either holds the new shape or says why
-it is not held. The grammars -- what renders as nothing, what a credential looks
-like, what an imperative looks like -- are grammar and live here.
+it is not held. The grammars of what renders as nothing and of what an imperative
+looks like live here, and that of what a credential looks like in `_credentials.py`.
 
 Usage:
     boundary.py read  [--file F] [--source S]   F, or stdin

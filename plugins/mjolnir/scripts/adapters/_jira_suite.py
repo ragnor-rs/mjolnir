@@ -3655,4 +3655,5 @@ def self_test() -> int:
 # module invoked as a script reported green because the module exited zero without
 # running a single assertion, which reads exactly like a held mechanism.
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+    sys.exit(run_log.run(__file__, self_test))

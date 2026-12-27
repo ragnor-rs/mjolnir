@@ -1,5 +1,3 @@
-"""One hand-back as its log keeps it, and how the log's lines fold into it."""
-
 from __future__ import annotations
 
 import json

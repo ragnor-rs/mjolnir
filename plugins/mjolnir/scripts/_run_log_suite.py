@@ -240,7 +240,7 @@ def _has_entry(source: str) -> bool:
 def uncovered(plugin: Path) -> list[str]:
     found: list[str] = []
     hooks = run_log.registered(plugin / "hooks" / "hooks.json")
-    shipped = [*sorted((plugin / "scripts").glob("*.py")),
+    shipped = [*sorted((plugin / "scripts").rglob("*.py")),
                *sorted((plugin / "skills").glob("*/scripts/*.py"))]
     hooked = {script for _event, script, _words in hooks}
     for path in shipped:
@@ -719,7 +719,11 @@ class Suite:
         (copied / "scripts" / "planted.py").rename(copied / "scripts" / "_planted_suite.py")
         self.check("⛔ and a new test file run as a command without it",
                    uncovered(copied) == ["_planted_suite.py"], uncovered(copied))
-        (copied / "scripts" / "_planted_suite.py").unlink()
+        (copied / "scripts" / "_planted_suite.py").rename(
+            copied / "scripts" / "adapters" / "_planted_suite.py")
+        self.check("⛔ in a package of the scripts too",
+                   uncovered(copied) == ["_planted_suite.py"], uncovered(copied))
+        (copied / "scripts" / "adapters" / "_planted_suite.py").unlink()
         carrier.write_text(text.replace("scripts/window.py", "scripts/absent.py"),
                            encoding="utf-8")
         self.check("⛔ and a hook on a script that is not shipped",

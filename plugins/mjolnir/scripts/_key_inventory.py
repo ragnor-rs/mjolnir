@@ -1,5 +1,3 @@
-"""Every key the surface shows, by its path, and the keys a configuration carries beside them."""
-
 from __future__ import annotations
 
 import fnmatch
@@ -136,12 +134,10 @@ def _groupings(data: Block, facts: Facts) -> tuple[dict[str, Block], bool]:
     return groupings, True
 
 
-# § 4.8's facet, the key its single form resolves under, and the two gate checks
-# that read it. ⛔ Four names rather than one, for the reason the pair above is
-# two: the facet's path, the name a report gives the one grouping of a project
-# that has one, and each check's spelling in a gate are separate facts, and a
-# rule reading one of them where it means another is what keeping them apart is
-# for. ⚠️ `ONE_GROUPING` is derived from the path exactly as `ONE_ROOT` is from
+# § 4.8's facet, and the key its single form resolves under. ⛔ Two names rather
+# than one: the facet's path and the name a report gives the one grouping of a
+# project that has one are separate facts, and a rule reading one of them where
+# it means the other is what keeping them apart is for. ⚠️ `ONE_GROUPING` is derived from the path exactly as `ONE_ROOT` is from
 # § 1's, because it *is* the key's own last segment and a literal beside it would
 # be free to disagree with the path a refusal names.
 GROUPING_KEY = "work_item.grouping"

@@ -1,5 +1,3 @@
-"""Where a session's calls are recorded, and the readers its records are read back with."""
-
 from __future__ import annotations
 
 import os

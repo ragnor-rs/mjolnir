@@ -1,5 +1,3 @@
-"""The shapes a parsed configuration is read in, the readers that narrow one, and its refusal."""
-
 from __future__ import annotations
 
 import sys
@@ -89,10 +87,10 @@ def _yaml() -> ModuleType:
     """PyYAML, or a stop naming the install that is missing.
 
     ⛔ Reached through here rather than imported at module load, because one
-    question this module answers needs no parser at all: whether a project
+    question `config.py` answers needs no parser at all: whether a project
     states a configuration is a path, and it is what every hook carrier asks
-    before it does anything. A missing library stopping the interpreter as this
-    module is imported would make a carrier fall silent in a project that *is*
+    before it does anything. A missing library stopping the interpreter as the
+    reader is imported would make a carrier fall silent in a project that *is*
     configured -- the one answer that rule may never produce -- so the stop
     happens where a parse is actually needed.
     """

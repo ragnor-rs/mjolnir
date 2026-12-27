@@ -1,5 +1,3 @@
-"""What `config.py` refuses, resolves and reports, over planted configurations and the surface."""
-
 from __future__ import annotations
 
 import contextlib

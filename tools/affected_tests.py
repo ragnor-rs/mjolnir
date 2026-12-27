@@ -2,11 +2,12 @@
 """Run the self-tests a change reaches: those of the changed scripts and of the scripts importing
 them.
 
-Which self-tests there are is read from `host.checks` in `.claude/mjolnir.yaml`. A script's self-test
-is its own command, or the test files beside it that `host.checks` names: `_<name>_suite.py` and
-`_<name>_suite_<part>.py`. An importer with a self-test is where the search stops; one without is
-followed to its own importers. A document reaches no self-test. A path this cannot place runs every self-test and is named. A script
-importing by a name it computes counts as importing every module its own text names in a string.
+Which self-tests there are is read from `host.checks` in `.claude/mjolnir.yaml`. A script's
+self-test is its own command, or the test files beside it that `host.checks` names:
+`_<name>_suite.py` and `_<name>_suite_<part>.py`. An importer with a self-test is where the search
+stops; one without is followed to its own importers. A document reaches no self-test. A path this
+cannot place runs every self-test and is named. A script importing by a name it computes counts as
+importing every module its own text names in a string.
 
 Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
@@ -40,7 +41,7 @@ BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
-IMPORTS_BY_NAME = ("import_module", "spec_from_file_location")
+IMPORTS_BY_NAME = ("import_module", "spec_from_file_location", "__import__")
 
 Commands = Dict[str, List[str]]
 
@@ -62,6 +63,7 @@ class Imports(NamedTuple):
     named: Dict[str, int]
     strings: Set[str]
     computed: List[int]
+    parsed: bool = True
 
 
 def wrong_version(root: str) -> Optional[str]:
@@ -134,7 +136,12 @@ def imports_in(source: str, package: str) -> Imports:
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
-        return Imports(named, strings, computed)
+        return Imports(named, strings, computed, False)
+    by_name = set(IMPORTS_BY_NAME)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("importlib"):
+            by_name.update(alias.asname for alias in node.names
+                           if alias.asname and alias.name in IMPORTS_BY_NAME)
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             strings.add(os.path.basename(node.value).removesuffix(".py"))
@@ -147,13 +154,15 @@ def imports_in(source: str, package: str) -> Imports:
             named.setdefault(base, node.lineno)
             for alias in node.names:
                 named.setdefault(f"{base}.{alias.name}" if base else alias.name, node.lineno)
-        elif isinstance(node, ast.Call) and node.args:
+        elif isinstance(node, ast.Call):
             called = node.func
             called_as = (called.attr if isinstance(called, ast.Attribute)
                          else called.id if isinstance(called, ast.Name) else "")
-            first = node.args[0]
-            if called_as in IMPORTS_BY_NAME:
-                if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            if called_as in by_name:
+                stated_as = [word.value for word in node.keywords if word.arg == "name"]
+                first = (node.args + stated_as + [None])[0]
+                if (isinstance(first, ast.Constant) and isinstance(first.value, str)
+                        and not first.value.startswith(".")):
                     named.setdefault(first.value, node.lineno)
                 else:
                     computed.append(node.lineno)

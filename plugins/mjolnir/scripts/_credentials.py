@@ -1,5 +1,3 @@
-"""The shape of a credential in a text, and what only stands in for one."""
-
 from __future__ import annotations
 
 import re

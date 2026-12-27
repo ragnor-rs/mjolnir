@@ -5,7 +5,8 @@ An import is read wherever it stands: at the top of a file, inside a function, u
 `TYPE_CHECKING` or in the `__main__` block. Red are:
 
   * a file in an import loop that is not listed here, and a listed file that is in none;
-  * a script importing a test file that is not listed here, and a listed one that imports none;
+  * a script importing a test file it is not listed with here, and a listed pair that is not;
+  * a script that does not parse;
   * an import by a computed name outside the files listed here;
   * a script the plugin ships importing one it does not, outside the files listed here.
 
@@ -15,15 +16,18 @@ another in one direction*.
 Usage:
     check_imports.py              hold the tree
     check_imports.py --self-test  assert every rule reddens on its planted violation, then hold
-                                  the tree
+                                  the tree, and load each shipped script from a copy of what ships
 """
 
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
-from typing import Dict, FrozenSet, List, NamedTuple, Set
+from concurrent.futures import ThreadPoolExecutor
+from typing import Dict, FrozenSet, List, NamedTuple, Set, Tuple
 
 import affected_tests
 
@@ -50,13 +54,33 @@ LOOPED = frozenset(f"{S}/{name}.py" for name in (
     "test_plan", "ties", "try_it", "verify", "window",
 ))
 
-IMPORT_A_TEST_FILE = frozenset(f"{S}/{name}.py" for name in (
-    "adapters/github_issues", "adapters/github_projects", "adapters/jira", "adapters/trello",
-    "announce", "close_out", "covers", "day_log", "destinations/file",
-    "destinations/google_sheet", "leads", "merge_offer", "merge_policy", "open_change",
-    "performance", "product_documents", "qa", "release", "release_runs", "research", "retro",
-    "runs/github", "scenarios",
-))
+TESTS_IMPORTED = {
+    "adapters/github_issues": ("adapters/_github_issues_suite",),
+    "adapters/github_projects": ("adapters/_github_projects_suite",),
+    "adapters/jira": ("adapters/_jira_suite",),
+    "adapters/trello": ("adapters/_trello_suite",),
+    "announce": ("_announce_suite",),
+    "close_out": ("_close_out_suite",),
+    "covers": ("_covers_suite",),
+    "day_log": ("_day_log_suite",),
+    "destinations/file": ("destinations/_file_suite",),
+    "destinations/google_sheet": ("destinations/_google_sheet_suite",),
+    "leads": ("_leads_suite",),
+    "merge_offer": ("_product_documents_suite",),
+    "merge_policy": ("_product_documents_suite",),
+    "open_change": ("_product_documents_suite", "_proof_suite",),
+    "performance": ("_performance_suite",),
+    "product_documents": ("_product_documents_suite",),
+    "qa": ("_product_documents_suite", "_proof_suite",),
+    "release": ("_release_runs_suite",),
+    "release_runs": ("_release_runs_suite",),
+    "research": ("_frozen_suite", "_test_plan_suite",),
+    "retro": ("_retro_suite",),
+    "runs/github": ("runs/_github_suite",),
+    "scenarios": ("_scenarios_suite",),
+}
+IMPORT_A_TEST_FILE = frozenset((f"{S}/{script}.py", f"{S}/{test}.py")
+                               for script, tests in TESTS_IMPORTED.items() for test in tests)
 
 COMPUTE_A_NAME = frozenset({
     f"{S}/_leads_suite.py",
@@ -69,7 +93,7 @@ REACH_WHAT_IS_NOT_SHIPPED = frozenset({f"{S}/configure.py", f"{S}/surface.py"})
 
 class Listed(NamedTuple):
     looped: FrozenSet[str]
-    import_a_test_file: FrozenSet[str]
+    import_a_test_file: FrozenSet[Tuple[str, str]]
     compute_a_name: FrozenSet[str]
     reach_what_is_not_shipped: FrozenSet[str]
 
@@ -77,6 +101,7 @@ class Listed(NamedTuple):
 class Reading(NamedTuple):
     edges: Dict[str, Dict[str, int]]
     computed: Dict[str, List[int]]
+    unparsed: Tuple[str, ...] = ()
 
 
 LISTED = Listed(LOOPED, IMPORT_A_TEST_FILE, COMPUTE_A_NAME, REACH_WHAT_IS_NOT_SHIPPED)
@@ -89,6 +114,7 @@ def read(root: str, packages: List[str]) -> Reading:
         named.setdefault(affected_tests.name_of(script, packages), []).append(script)
     edges: Dict[str, Dict[str, int]] = {}
     computed: Dict[str, List[int]] = {}
+    unparsed: List[str] = []
     for script in scripts:
         found = affected_tests.imports_in(affected_tests.source_of(script, root),
                                           affected_tests.package_of(script, packages))
@@ -99,7 +125,9 @@ def read(root: str, packages: List[str]) -> Reading:
                     edges[script].setdefault(target, line)
         if found.computed:
             computed[script] = found.computed
-    return Reading(edges, computed)
+        if not found.parsed:
+            unparsed.append(script)
+    return Reading(edges, computed, tuple(unparsed))
 
 
 def reachable(start: str, edges: Dict[str, Dict[str, int]]) -> Set[str]:
@@ -120,36 +148,78 @@ def loops(edges: Dict[str, Dict[str, int]]) -> List[List[str]]:
     return [list(one) for one in sorted(found, key=len, reverse=True)]
 
 
+def back_to(start: str, edges: Dict[str, Dict[str, int]]) -> List[str]:
+    paths = [[start]]
+    seen: Set[str] = set()
+    for path in paths:
+        for target in sorted(edges[path[-1]]):
+            if target == start:
+                return [f"{one} line {edges[one][after]} imports {after}"
+                        for one, after in zip(path, path[1:] + [start])]
+            if target not in seen:
+                seen.add(target)
+                paths.append(path + [target])
+    return []
+
+
+def loaded_alone(root: str, packages: List[str]) -> List[str]:
+    environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+    environment.pop("PYTHONPATH", None)
+
+    def load(script: str) -> str:
+        name = affected_tests.name_of(script, packages)
+        paths = [os.path.join(root, S), os.path.dirname(os.path.join(root, script))]
+        ran = subprocess.run(
+            [sys.executable, "-c", f"import importlib, sys; sys.path[:0] = {paths!r}; "
+                                   f"importlib.import_module({name!r})"],
+            cwd=root, env=environment, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if not ran.returncode:
+            return ""
+        last = (ran.stderr.strip().splitlines() or [f"exit {ran.returncode}"])[-1]
+        return f"{script}: does not load from what the plugin ships: {last}"
+
+    with ThreadPoolExecutor(max_workers=max(2, (os.cpu_count() or 2) // 2)) as pool:
+        return [said for said in pool.map(load, affected_tests.scripts_under(root)) if said]
+
+
+def caches(_directory: str, names: List[str]) -> List[str]:
+    return [name for name in names if name == "__pycache__"]
+
+
+def shipped_alone(root: str, packages: List[str], scratch: str) -> List[str]:
+    with tempfile.TemporaryDirectory(dir=scratch) as copy:
+        shutil.copytree(os.path.join(root, SHIPPED), os.path.join(copy, SHIPPED),
+                        ignore=caches)
+        return loaded_alone(copy, packages)
+
+
 def is_test_file(script: str) -> bool:
     return bool(affected_tests.script_tested_by(script))
 
 
 def problems(reading: Reading, listed: Listed) -> List[str]:
-    said: List[str] = []
+    said = [f"{script}: does not parse, so what it imports was not read."
+            for script in reading.unparsed]
     in_a_loop: Set[str] = set()
     for loop in loops(reading.edges):
         in_a_loop.update(loop)
         joined = [script for script in loop if script not in listed.looped]
         for script in joined:
-            closing = ", ".join(f"line {line} imports {target}"
-                                for target, line in sorted(reading.edges[script].items())
-                                if target in loop)
+            closing = "; ".join(back_to(script, reading.edges))
             said.append(f"{script}: is in an import loop of {len(loop)} files: {closing}. Move "
                         "what the two share to a file below both, or have the caller pass it in.")
     said += [f"{script}: is listed as being in an import loop and is in none: take it out of "
              "the list." for script in sorted(listed.looped - in_a_loop)]
 
-    importing: Set[str] = set()
-    for script, targets in reading.edges.items():
-        tests = [(target, line) for target, line in sorted(targets.items())
-                 if is_test_file(target)]
-        if tests and not is_test_file(script):
-            importing.add(script)
-            if script not in listed.import_a_test_file:
-                said += [f"{script}: line {line} imports the test file {target}: a test file is "
-                         "imported by another one alone." for target, line in tests]
-    said += [f"{script}: is listed as importing a test file and imports none: take it out of "
-             "the list." for script in sorted(listed.import_a_test_file - importing)]
+    importing = {(script, target): line for script, targets in reading.edges.items()
+                 for target, line in targets.items()
+                 if is_test_file(target) and not is_test_file(script)}
+    said += [f"{script}: line {line} imports the test file {target}: a test file is imported by "
+             "another one alone." for (script, target), line in sorted(importing.items())
+             if (script, target) not in listed.import_a_test_file]
+    said += [f"{script}: is listed as importing the test file {target} and does not: take it out "
+             "of the list."
+             for script, target in sorted(listed.import_a_test_file - set(importing))]
 
     said += [f"{script}: line {line} imports a name it computes, which no reading of imports "
              "can follow. Write the name out."
@@ -213,8 +283,9 @@ def self_test(root: str) -> int:
     check("a tree importing in one direction is green", said({}) == [], said({}))
     in_a_function = {f"{S}/base.py": "def late():\n    import above\n"}
     reddens("a loop through an import inside a function", in_a_function,
-            f"{S}/base.py: is in an import loop of 2 files: line 2 imports {S}/above.py",
-            f"{S}/above.py: is in an import loop of 2 files: line 1 imports {S}/base.py")
+            f"{S}/base.py: is in an import loop of 2 files: {S}/base.py line 2 imports "
+            f"{S}/above.py; {S}/above.py line 1 imports {S}/base.py. Move",
+            f"{S}/above.py: is in an import loop of 2 files: {S}/above.py line 1 imports ")
     reddens("a loop through an import for types alone",
             {f"{S}/base.py": "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n"
                              "    from above import x\n"},
@@ -233,17 +304,32 @@ def self_test(root: str) -> int:
     reddens("a file that joins a listed loop",
             {**in_a_function, f"{S}/above.py": "import base\nimport joining\n",
              f"{S}/joining.py": "import base\n"},
-            f"{S}/joining.py: is in an import loop of 3 files", listed=both)
+            f"{S}/joining.py: is in an import loop of 3 files: {S}/joining.py line 1 imports "
+            f"{S}/base.py; {S}/base.py line 2 imports {S}/above.py; {S}/above.py line 2 imports "
+            f"{S}/joining.py. Move", listed=both)
     reddens("a listed file that has left its loop", {},
             f"{S}/base.py: is listed as being in an import loop and is in none",
             f"{S}/above.py: is listed as being in an import loop and is in none", listed=both)
+    for form, text in (
+            ("`__import__`", "__import__('above')\n"),
+            ("`import_module` under another name",
+             "from importlib import import_module as late\nlate('above')\n"),
+            ("a name given to `import_module` by its keyword",
+             "import importlib\nimportlib.import_module(name='above')\n")):
+        reddens(f"a loop through {form}", {f"{S}/base.py": text},
+                f"{S}/base.py: is in an import loop", f"{S}/above.py: is in an import loop")
     imports_a_test = {"tools/apart.py": "def late():\n    import _base_suite\n"}
     reddens("a script that imports a test file", imports_a_test,
             f"tools/apart.py: line 2 imports the test file {S}/_base_suite.py")
-    apart = NONE_LISTED._replace(import_a_test_file=frozenset({"tools/apart.py"}))
+    apart = NONE_LISTED._replace(
+        import_a_test_file=frozenset({("tools/apart.py", f"{S}/_base_suite.py")}))
     reddens("a script listed as importing one is allowed to", imports_a_test, listed=apart)
+    reddens("a script listed as importing one that imports another",
+            {"tools/apart.py": "import _base_suite\nimport _above_suite\n"},
+            f"tools/apart.py: line 2 imports the test file {S}/_above_suite.py", listed=apart)
     reddens("a listed script that no longer imports one", {},
-            "tools/apart.py: is listed as importing a test file and imports none", listed=apart)
+            f"tools/apart.py: is listed as importing the test file {S}/_base_suite.py",
+            listed=apart)
     computes = {f"{S}/above.py": "import importlib\ndef late(x):\n"
                                  "    importlib.import_module(x)\n"}
     reddens("an import by a computed name", computes,
@@ -262,6 +348,18 @@ def self_test(root: str) -> int:
     reddens("a listed script that reaches nothing outside", {},
             f"{S}/above.py: is listed as importing what the plugin does not ship",
             listed=NONE_LISTED._replace(reach_what_is_not_shipped=above))
+    with tempfile.TemporaryDirectory(dir=root) as tree:
+        for path, text in {**PLANTED, **reaches}.items():
+            at = os.path.join(tree, path)
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            with open(at, "w", encoding="utf-8") as out:
+                out.write(text)
+        alone = shipped_alone(tree, [f"{S}/kinds"], root)
+    check("a script that needs a file the plugin does not ship fails to load alone",
+          [one.partition(":")[0] for one in alone] == [f"{S}/_above_suite.py", f"{S}/above.py"],
+          alone)
+    reddens("a script that does not parse", {f"{S}/above.py": "import base\ndef (\n"},
+            f"{S}/above.py: does not parse, so what it imports was not read")
     print(f"{failures} failed" if failures else "every rule reddens on its plant")
     return failures
 
@@ -270,17 +368,18 @@ def main(argv: List[str]) -> int:
     if argv not in ([], ["--self-test"]):
         print(__doc__, file=sys.stderr)
         return 2
+    project = affected_tests.this_repository(affected_tests.ROOT)
+    found = problems(read(project.root, project.packages), LISTED)
     failures = 0
     if argv:
         with tempfile.TemporaryDirectory() as scratch:
             failures = self_test(scratch)
-    project = affected_tests.this_repository(affected_tests.ROOT)
-    found = problems(read(project.root, project.packages), LISTED)
+            found += shipped_alone(project.root, project.packages, scratch)
     for problem in found:
         print(f"  {problem}")
     if not found:
         print(f"No import closes a loop but among the {len(LOOPED)} files listed, and no script "
-              f"imports a test file but the {len(IMPORT_A_TEST_FILE)} listed.")
+              f"imports a test file but the {len(TESTS_IMPORTED)} listed.")
     return 1 if failures or found else 0
 
 

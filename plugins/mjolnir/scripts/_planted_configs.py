@@ -1,5 +1,3 @@
-"""Planted configurations the self-tests share, and the readers that take a planted block apart."""
-
 from __future__ import annotations
 
 import copy

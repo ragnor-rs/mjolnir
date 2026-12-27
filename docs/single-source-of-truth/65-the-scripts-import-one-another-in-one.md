@@ -1,18 +1,20 @@
 ## The scripts import one another in one direction
 
 `tools/check_imports.py --self-test` runs in the `Imports` workflow, with no credential. A self-test
-is independent of a change to a script it does not import, and `tools/affected_tests.py` leaves it
-out on that ground. In an import loop each file imports every other, itself or through a third, so
-no self-test among them can be left out.
+is independent of a change to a script it reaches by no import. In an import loop each file reaches
+every other, itself or through a third, so no self-test among them can be shown to be independent of
+a change to another. What `tools/affected_tests.py` leaves out inside a loop is a choice, and
+[its own section](26-the-checks-a-push-starts-run-on-the.md#what-these-checks-deliberately-do-not-hold)
+says what that misses.
 
 The check reads the imports of every script under `plugins/` and `tools/` with the reading
 `tools/affected_tests.py` selects by: at the top of a file, inside a function, under
-`TYPE_CHECKING`, in the `__main__` block, and a name written out in a call to `import_module`. It
-holds:
+`TYPE_CHECKING`, in the `__main__` block, and a name written out in a call to `import_module`
+or `__import__`. A script that does not parse is reported as unread. It holds:
 
 - **no import loop** but among the files the check lists. A file that joins a loop reddens it with
-  the lines that close the loop, and so does a listed file that has left;
-- **no script importing a test file** but the ones the check lists. A test file is known by its
+  the imports that lead from it back to it, and so does a listed file that has left;
+- **no script importing a test file** but the pairs the check lists. A test file is known by its
   name, `_<name>_suite.py` or `_<name>_suite_<part>.py`, and another test file may import it. An
   edit to a test then selects that test, and not those of every script that imports the script it
   tests;
@@ -28,6 +30,8 @@ What two scripts share stands in a file below both, whose name starts with `_`, 
 needs something from above has it passed in by its caller. `_planted_configs.py` is such a file: it
 holds the planted configurations several self-tests start from, and no case.
 
+The self-test also loads each shipped script from a copy that holds only what the plugin ships.
+
 Each rule has a planted violation, beside a green plant for a tree that imports in one direction and
 one for each list admitting what it names. The tree is held after the plants answer.
 
@@ -37,6 +41,8 @@ one for each list admitting what it names. The tree is held after the plants ans
   already.
 - **A script loaded from a path**, a hook's command or a run of `python3` among them. It is another
   process and no import.
+- **`import_module` kept under another name by an assignment.** Another name given in the import
+  statement is followed.
 - **What a computed import reaches.** `port.py` loads each adapter by its file's name, and that edge
   is in no reading here.
 - **Whether a self-test is independent in what it runs.** Two that write one directory, or that need

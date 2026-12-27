@@ -2527,6 +2527,7 @@ def self_test() -> int:
 # ⛔ An entry point, for the reason the hosted tracker's suite beside this one
 # states: a run that asserts nothing exits zero and reads as a held mechanism.
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+    sys.exit(run_log.run(__file__, self_test))
 
 

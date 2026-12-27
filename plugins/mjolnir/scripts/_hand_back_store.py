@@ -1,5 +1,3 @@
-"""Where this clone's hand-backs are kept, and the write a `Stop` hook makes there."""
-
 from __future__ import annotations
 
 import contextlib

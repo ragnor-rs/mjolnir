@@ -1,12 +1,12 @@
-"""Where the commands are in one shell call: its words, its nested calls and what a wrapper runs."""
-
 from __future__ import annotations
 
 import os
 import re
 import shlex
-from _values import Block
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
+
+if TYPE_CHECKING:
+    from _values import Block
 
 # What a launcher's plain words are, by the surface's own alternation.
 OPERANDS_COMMAND = "command"
@@ -91,7 +91,7 @@ INTRODUCERS = {"if", "while", "until", "then", "do", "else", "elif", "exec", "co
 # read as the command.
 #
 # ⚠️ These are the shell's own runners rather than any project's tooling, by the
-# boundary rule this file's docstring cites. A project whose own paid command is
+# boundary rule `spend.py`'s docstring cites. A project whose own paid command is
 # spelled like one of them is still guarded, because every command position of a
 # call is matched rather than the innermost one.
 # ⚠️ **And a second number per runner, because some of them take an argument of
