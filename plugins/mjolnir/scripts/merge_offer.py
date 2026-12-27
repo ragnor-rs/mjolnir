@@ -616,13 +616,13 @@ def _a_run(steps: int) -> str:
 
 
 def _hold_the_run(check: Callable[[str, bool, str], None],
-                  composed: Callable[..., tuple[dict[str, object] | None, str]],
-                  resolved: reader.Config, held: dict[str, object], ran: object) -> None:
+                  composed: Callable[[str], tuple[dict[str, object] | None, str]],
+                  held: dict[str, object]) -> None:
     import config as reader  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
     def offered(facts: str = _FACTS) -> tuple[dict[str, object], str, str]:
-        put, before = composed(resolved, facts, run=ran)
+        put, before = composed(facts)
         listed = _items((put or {}).get("questions"))
         return put or {}, _text(_block(listed[0]).get("question")) if listed else "", before
 
@@ -783,7 +783,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             said = json.dumps(put)
             check("where a target is named the offer carries what the run observed and its steps",
                   "observed: 200" in said and "a command" in said, why)
-            _hold_the_run(check, composed, resolved, held, ran)
+            _hold_the_run(check, lambda facts: composed(resolved, facts, run=ran), held)
             host = enforce._a_host(head=head)  # noqa: SLF001
             over_a_host = functools.partial(compose, host=host)
             body_file.write_text(body, encoding="utf-8")
@@ -798,7 +798,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
                     main(["--skills-root", project, "compose", "--change", _CHANGE, "--head", head,
                           "--item", "7", "--root", repo, "--body", str(body_file), "--facts",
                           str(facts_file), "--run", str(run_file)])
-                printed = json.loads(out.getvalue())
+                loaded: object = json.loads(out.getvalue())
+                printed = _block(loaded)
                 check(label, printed.get("put") is True and ("before" in printed) is owed
                       and printed.get("before", held["facts"]) == held["facts"], out.getvalue())
             for label, attempt, fragment in (

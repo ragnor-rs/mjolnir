@@ -778,8 +778,9 @@ def _parts(module: _Carrier, check: Check) -> None:
         said = world.stops(lambda: world.answer(long, announce.REPLACE))
         check("and the pick on a question shortened so is recorded", said == "", said)
         release = world.of()
-        bundle = _block(announce._kept(release, "bundle.json").get("bundle"))
-        many = {**bundle, "images": [{"name": f"picture-{one}.svg", "bytes": 9} for one in range(200)]}
+        bundle = reader.as_block(announce._kept(release, "bundle.json").get("bundle"))
+        pictures: list[reader.Value] = [{"name": f"picture-{one}.svg", "bytes": 9} for one in range(200)]
+        many: reader.Block = {**bundle, "images": pictures}
         put, before = announce._question(release, many)
         text = _asked({"question": put})[0]
         check("images too many for the question are owed before it too, and it still asks to look in "
