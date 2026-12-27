@@ -34,6 +34,11 @@ A review is done once its last finding is answered and each accepted one with a 
 filed, or said to be filed nowhere. It is done as well where it found nothing. One cut short stays
 due, and so does one over a run log that does not read at all.
 
+**A drafted issue about Mjolnir waits for no review.** In Mjolnir's own repository `decide` lists
+each kept draft nobody has filed or declined, with `due: false` where no review is due, and
+whatever the interval and `absent_reason` say. The rows on an item held, on a prompt nobody typed
+and on another session apply to it as well. One whose fault did not show here is not listed again.
+
 Both numbers are positive whole numbers. `absent_reason` stands in their place, and is refused
 beside either and where it is blank. A project that states none of the three has the defaults.
 
@@ -79,7 +84,7 @@ handed each case as a transcript's path and a line, and returns a verdict and a 
 |---|---|
 | the project | is filed as an issue in that project's tracker, by the filing role |
 | its configuration | the same, with the lines of `.claude/mjolnir.yaml` it proposes. Where the records do not say which value is right, the issue shows the setting as it stands |
-| Mjolnir | in Mjolnir's own repository, is filed there. In any other project it is kept as a lead on this machine, and nothing is filed or sent |
+| Mjolnir | in Mjolnir's own repository, is filed there. In any other project the finding is kept as a lead on this machine, and nothing is filed or sent |
 
 What may leave a project, how a lead is kept and what turns one into an issue are
 [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)'s.
@@ -113,7 +118,7 @@ a sampled hand-back into the log of `Stop` hand-backs. A lead's file is `leads.p
 
 | command | what it does |
 |---|---|
-| `decide` | whether a review is due. Exit 0 due, and this session has it; 3 nothing to say; 4 a record is unread, and named |
+| `decide` | whether a review is due, and which drafted issues wait. Exit 0 one of the two, and this session has it; 3 nothing to say; 4 a record is unread, and named |
 | `collect` | reads the records, reads whether earlier fixes worked, and draws the sample |
 | `form` | the brief the critic is handed with the sample |
 | `judged` | takes the critic's kept report and prints the findings, with the question for each |

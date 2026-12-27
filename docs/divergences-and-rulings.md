@@ -59,6 +59,7 @@ No other project is named or described here.
   - 104. A fault of Mjolnir's met in another project
 - [4. The rulings, part 8](divergences-and-rulings/11-4-the-rulings-part-8.md)
   - 105. Whether a long document is split, and what a whole file is held to
+  - 106. Whether a Mjolnir bug is filed from a session opened on another project
   - Where a ruling overrode a stated counter-argument
   - Further things that are configuration, not procedure
 - [5. What the day log adds](divergences-and-rulings/12-5-what-the-day-log-adds.md)

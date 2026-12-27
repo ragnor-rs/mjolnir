@@ -246,6 +246,28 @@ def _holds_an_item(session: str, kept: Kept) -> bool:
 
 
 def decide(kept: Kept) -> tuple[Record, int]:
+    said, code = _review_due(kept)
+    waiting, unread = _drafts(kept, session_id())
+    if unread:
+        said["unread"] = [*_list(said.get("unread")), *unread]
+        code = UNREAD if code == NOTHING else code
+    if waiting:
+        said["drafts"] = waiting
+        code = SOMETHING
+    return said, code
+
+
+def _drafts(kept: Kept, session: str) -> tuple[list[Record], list[str]]:
+    if (not session or not run_log.own_repository(kept.top) or not leads.any_draft()
+            or not _somebody_answers(session) or _holds_an_item(session, kept)):
+        return [], []
+    try:
+        return leads.waiting(kept.where, session)
+    except (leads.Unread, OSError) as why:
+        return [], [str(why) if isinstance(why, leads.Unread) else type(why).__name__]
+
+
+def _review_due(kept: Kept) -> tuple[Record, int]:
     import config  # noqa: PLC0415
 
     session = session_id()

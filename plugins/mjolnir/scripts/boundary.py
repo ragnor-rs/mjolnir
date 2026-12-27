@@ -935,16 +935,36 @@ def opened_elsewhere(session: str, transcript: Path | None = None) -> str:
         return ""
     why = ("where this session was opened could not be read" if first is None else
            "this session was opened outside Mjolnir's own repository and has seen what is there")
-    return (f"{why}, so it writes nothing to Mjolnir's public tracker ({leads.CITATION}). What "
-            "the person described is kept privately instead, in their own words: `python3 "
-            f"\"{PLUGIN / 'scripts' / 'leads.py'}\" note --text '<their words>'`. A session "
-            "opened on Mjolnir's repository reproduces it and files it.")
+    return (f"{why}, so it writes nothing to Mjolnir's public tracker but an issue whose exact text "
+            f"the person said yes to here ({leads.CITATION}). For a bug they asked to file, keep "
+            f"the whole issue with `python3 \"{PLUGIN / 'scripts' / 'leads.py'}\" draft --text "
+            "'<their words>' --title '<title>' --file <the body>`: it prints the question to put, "
+            "and the command that files the draft from Mjolnir's repository")
 
 
-def sent_refusal(texts: list[str], target: Side, session: str) -> str:
+def sent_refusal(texts: list[str], target: Side, session: str,
+                 issue: tuple[str, str] | None = None) -> str:
     if not is_mjolnir(target):
         return ""
-    return opened_elsewhere(session) or kept_back(texts, target)
+    import leads  # noqa: PLC0415
+
+    elsewhere = opened_elsewhere(session)
+    if elsewhere and issue is not None and _is_the_public_tracker(target):
+        lead, why = leads.approved(*issue)
+        if lead:
+            return kept_back(texts, target)
+        return f"{elsewhere}. {why}."
+    if elsewhere:
+        return f"{elsewhere}."
+    held = kept_back(texts, target)
+    if held or issue is None:
+        return held
+    why = leads.not_offered(*issue, target["root"] or ".")
+    return f"{why}. `leads.py offer` prints the question to put." if why else ""
+
+
+def _is_the_public_tracker(target: Side) -> bool:
+    return {one.casefold() for one in target["repos"]} == {toolkit_repository().casefold()}
 
 
 _VOCABULARY: list[frozenset[str]] = []
@@ -999,6 +1019,12 @@ def _machine_facts(machine: Machine) -> list[Fact]:
 
 def identity(text: str, target: Side, source: Side, machine: Machine,
              project: bool = True) -> tuple[list[str], str | None]:
+    hits, unread = identity_spans(text, target, source, machine, project)
+    return [f"{_position(text, at)}: {kind}" for at, (_end, kind) in sorted(hits.items())], unread
+
+
+def identity_spans(text: str, target: Side, source: Side, machine: Machine,
+                   project: bool = True) -> tuple[dict[int, tuple[int, str]], str | None]:
     """Every identity fact in `text` that may not reach the target, by kind and position.
 
     The second value is why the source half is unread, where it is; a machine or person fact is
@@ -1019,9 +1045,9 @@ def identity(text: str, target: Side, source: Side, machine: Machine,
         facts += source["facts"]
         if source["unread"]:
             unread = f"the source was read in part: {source['unread']}"
-    hits: dict[int, str] = {}
+    hits: dict[int, tuple[int, str]] = {}
     for match in HOME_PATH.finditer(text):
-        hits.setdefault(match.start(), "an absolute path under a home directory")
+        hits.setdefault(match.start(), (match.end(), "an absolute path under a home directory"))
     vocabulary = _vocabulary()
     for fact in facts:
         if fact["value"].casefold() in exempt:
@@ -1034,9 +1060,9 @@ def identity(text: str, target: Side, source: Side, machine: Machine,
         pattern = _matcher(fact, bare=not word)
         for match in (pattern.finditer(text) if pattern else ()):
             keyed = fact["shape"] == "key" and len(match.group(0)) > len(fact["value"])
-            hits.setdefault(match.start(),
-                            "an issue key of the source tracker" if keyed else fact["kind"])
-    return [f"{_position(text, at)}: {kind}" for at, kind in sorted(hits.items())], unread
+            hits.setdefault(match.start(), (
+                match.end(), "an issue key of the source tracker" if keyed else fact["kind"]))
+    return hits, unread
 
 
 # --- the env arm -----------------------------------------------------------
@@ -1594,7 +1620,7 @@ def _private_in_command(command: str, payload: Mapping[str, object]) -> str:
             elsewhere = opened_elsewhere(_string(payload.get("session_id")),
                                          Path(stated) if stated else None)
             if elsewhere:
-                return reaches + elsewhere[0].upper() + elsewhere[1:]
+                return reaches + elsewhere[0].upper() + elsewhere[1:] + "."
         why = kept_back([_sent_text(command)[0]], target)
         if why:
             return reaches + why
