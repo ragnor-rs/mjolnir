@@ -99,7 +99,7 @@ from _values import (  # noqa: E402
 )
 from _key_inventory import (  # noqa: E402
     GROUPING_KEY as GROUPING_KEY, ONE_GROUPING as ONE_GROUPING, _fences as _fences, _get as _get,
-    _grouping_keys as _grouping_keys, _groupings as _groupings, undeclared,
+    _grouping_keys as _grouping_keys, _groupings as _groupings, _remember, undeclared,
 )
 
 
@@ -496,12 +496,37 @@ def _walk_keys(block: str) -> Iterator[tuple[str, str]]:
         yield ".".join(key for _, key in stack), rest
 
 
+_FACTS: dict[str, Facts] = {}
+
+
 def surface_facts(surface_text: str) -> Facts:
     """Everything this reader needs that the surface already states.
 
     Returns the marked defaults and every alternation, keyed by the dotted path
     of the line that states it.
     """
+    held = _FACTS.get(surface_text)
+    if held is None:
+        held = _remember(_FACTS, surface_text, _facts_in(surface_text))
+    return {
+        "defaults": copy.deepcopy(held["defaults"]),
+        "enums": {path: list(members) for path, members in held["enums"].items()},
+        "lists": {path: list(members) for path, members in held["lists"].items()},
+        "required": dict(held["required"]),
+        "required_when": dict(held["required_when"]),
+        "absent_reason": dict(held["absent_reason"]),
+        "private": dict(held["private"]),
+        "private_blocks": dict(held["private_blocks"]),
+        "unread": dict(held["unread"]),
+        "suggested": copy.deepcopy(held["suggested"]),
+        "procedure": dict(held["procedure"]),
+        "ports": dict(held["ports"]),
+        "per_root": list(held["per_root"]),
+        "declared": set(held["declared"]),
+    }
+
+
+def _facts_in(surface_text: str) -> Facts:
     defaults: dict[str, Value] = {}
     enums: dict[str, list[str]] = {}
     lists: dict[str, list[str]] = {}
@@ -18905,8 +18930,8 @@ def load(skills_root: str = ".", *, check_paths: bool = True) -> Config:
     `check_paths` tests that the configured `code` root exists. A role leaves it
     on: a fresh clone of an outer repository does not contain the inner one, and
     proceeding from there addresses the wrong repository having done something
-    plausible first. The examples are shapes rather than projects, so the
-    self-test below turns it off for them.
+    plausible first. The examples are shapes rather than projects, so
+    `_config_suite.py` turns it off for them.
     """
     surface = surface_for(skills_root)
     with open_surface(surface) as handle:

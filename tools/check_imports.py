@@ -41,7 +41,7 @@ COMPUTE_A_NAME = frozenset({
     f"{S}/adapter_suites.py",
 })
 
-REACH_WHAT_IS_NOT_SHIPPED = frozenset({f"{S}/configure.py", f"{S}/surface.py"})
+REACH_WHAT_IS_NOT_SHIPPED = frozenset({f"{S}/_configure_suite.py", f"{S}/surface.py"})
 
 
 class Listed(NamedTuple):

@@ -12,6 +12,7 @@ if str(HERE) not in sys.path:
 
 import config  # noqa: E402
 import throttle  # noqa: E402
+from _key_inventory import _remember  # noqa: E402
 from _values import ConfigError  # noqa: E402
 
 OPERATION_COLUMN = "Operation"
@@ -166,7 +167,11 @@ def _row(line: str) -> list[str]:
 SECTION_HEADING = re.compile(r"^##\s+(?P<title>.+?)\s*$")
 
 
-def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
+_Tables = tuple[tuple[str, tuple[tuple[str, ...], ...]], ...]
+_TABLES: dict[str, _Tables] = {}
+
+
+def _tables(text: str) -> _Tables:
     """Every markdown table in document order, with the heading it sits under.
 
     Fenced blocks are skipped by a line toggle rather than a paired regex, for
@@ -183,14 +188,16 @@ def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
     section the document does not have, which is the mistake `config.py`'s own
     fence walk records paying for.
     """
-    tables: list[tuple[str, list[list[str]]]] = []
-    current: list[list[str]] = []
+    if text in _TABLES:
+        return _TABLES[text]
+    tables: list[tuple[str, tuple[tuple[str, ...], ...]]] = []
+    current: list[tuple[str, ...]] = []
     heading = ""
 
     def flush() -> None:
         nonlocal current
         if current:
-            tables.append((heading, current))
+            tables.append((heading, tuple(current)))
             current = []
 
     fenced = False
@@ -204,17 +211,17 @@ def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
         if line.lstrip().startswith("|"):
             cells = _row(line)
             if not all(set(cell) <= set("-: ") for cell in cells):
-                current.append(cells)
+                current.append(tuple(cells))
             continue
         flush()
         titled = SECTION_HEADING.match(line)
         if titled:
             heading = titled.group("title").strip()
     flush()
-    return tables
+    return _remember(_TABLES, text, tuple(tables))
 
 
-def _is_operation_table(header: list[str]) -> bool:
+def _is_operation_table(header: tuple[str, ...]) -> bool:
     return header[0] == OPERATION_COLUMN and header[-1] == ABSENT_COLUMN
 
 
