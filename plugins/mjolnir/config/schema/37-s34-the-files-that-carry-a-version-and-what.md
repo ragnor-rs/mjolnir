@@ -238,7 +238,8 @@ print it back. The images are of a demo project or made-up data.
 ones that are missing. The tagged release stands.
 
 **One question comes before anything is public**, put alone, with its header `Public: go?`. It
-shows both texts and names every image, and it is owed whatever `publishes_packages` states.
+shows both texts and names every image, and it is owed whatever `publishes_packages` states. What
+is too long for the question is written whole in the message before it, and the question says so.
 [§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#an-outward-text-names-only-the-project-that-owns-the-surface-and-the-toolkit)'s
 check reads text and cannot read a picture, so the question asks the person to look in the images
 for private names, paths and data. ⛔ The approval is of those exact texts and images: one changed

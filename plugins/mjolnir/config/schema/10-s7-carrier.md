@@ -688,9 +688,11 @@ to repeat it, and three options:
 | `Later` | `later` | `later` | the change stays open |
 
 - ⛔ **The offer fits the question tool.** The tool refuses a question over about 2,000 characters
-  and shows the person nothing (measured 2026-12-25). `compose` holds the offer to 1,900: a longer
-  run is cut at a line, the question says so, and the whole is printed for the message before it.
-  Facts that leave the run no room are refused with the count to shorten them by.
+  and shows the person nothing (measured 2026-12-25). `compose` holds the offer to 1,900. A run
+  that fits is in the offer whole. A longer one is not in it at all: the offer carries the line
+  `The steps and the addresses are in the message before this question.`, or its counterpart for
+  what is running where no target is configured, and the whole run is printed for that message.
+  Facts that leave no room even for that line are refused with the count to shorten them by.
 - **One answer is one comment carrying both records**, at the one commit the offer named.
   `merge_offer.py record` writes it, and takes no verdict and no words: it reads the option the
   person picked off this session's transcript, under the question it composed itself.

@@ -27,8 +27,8 @@
 
   - **Exit 0** ⇒ hand `question` to the question tool exactly as printed, alone in its call. A
     reworded offer is refused by the question hook. ⛔ Where it printed `before`, the run was too
-    long for the question: write `before` whole in the message ahead of that call, and post it
-    nowhere, since it may carry a withheld value.
+    long for the question, which only points at it: write `before` whole in the message
+    ahead of that call, and post it nowhere, since it may carry a withheld value.
   - **Exit 1** ⇒ no offer is put: what it printed names the reason and what answers it. Facts too
     long for the question are shortened by the count it gives, and composed again.
   - **Exit 2** ⇒ something could not be read, which is a stop and never a pass.

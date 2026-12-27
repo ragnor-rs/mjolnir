@@ -605,6 +605,10 @@ def _page(release: Release, entry: str, captions: Mapping[str, str], latest: boo
             if found else None}
 
 
+STAYS, WRITTEN, PICTURED = "stays", "written", "pictured"
+REST_BEFORE = "The rest is in the message before this question."
+
+
 def _lead(release: Release) -> str:
     return f"Release {release.version} of {_slug(release)}: what becomes public."
 
@@ -617,23 +621,30 @@ def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object]
     lead = _lead(release)
     listed = [f"- {os.path.join(release.store, PICTURES, reader.as_text(one['name']))} "
               f"({one['bytes']} bytes)" for one in reader.as_blocks(bundle["images"])]
-    parts: list[str] = [lead]
+    look = "Images. No check reads a picture: open each one and look for private names, paths and data."
+    pictures = "\n".join(listed)
+    parts: list[tuple[str, str]] = [(STAYS, lead)]
     if listed:
-        parts.append("Images. No check reads a picture: open each one and look for private names, "
-                     "paths and data.\n" + "\n".join(listed))
+        parts.append((PICTURED, f"{look}\n{pictures}"))
     if found:
         kind = "a draft of a release page, which no visitor sees" if found["draft"] else "a release page"
-        parts.append(f"`{release.tag}` already has {kind}: {found['address']}")
+        parts.append((STAYS, f"`{release.tag}` already has {kind}: {found['address']}"))
     if section:
-        parts.append(f"The section in {section['path']}:\n\n{section['text']}")
+        parts.append((WRITTEN, f"The section in {section['path']}:\n\n{section['text']}"))
     if page:
-        parts.append(f"The release page `{page['title']}`:\n\n{page['text']}")
+        parts.append((WRITTEN, f"The release page `{page['title']}`:\n\n{page['text']}"))
         if page["latest"] is not True and not found:
-            parts.append(NOT_LATEST)
-    told = "\n\n".join(parts)
+            parts.append((STAYS, NOT_LATEST))
     closing = f"\n\nApproval: {_digest(bundle)[:16]}\n\n{THE_ASK}"
     room = try_it.DIALOG_CHARS - try_it.dialog_length(closing)
-    cut = try_it.fitted(told, room)
+    told, before = "\n\n".join(text for _, text in parts), ""
+    for moved in ((WRITTEN,), (WRITTEN, PICTURED)):
+        if try_it.dialog_length(told) <= room:
+            break
+        told = "\n\n".join([*(look if kind in moved else text for kind, text in parts
+                              if kind != WRITTEN), REST_BEFORE])
+        before = "\n\n".join(f"The images:\n{pictures}" if kind == PICTURED else text
+                             for kind, text in parts if kind in moved)
     lands = "A pull request carries the section and images" if section or listed else ""
     after = "; the page is published after its merge" if lands and page else ""
     approves = "Approves exactly these texts and images. " + (
@@ -648,9 +659,9 @@ def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object]
         options.append((PUBLISH, approves))
     options.append((PRIVATE, "Nothing is pushed, changed or published. The release stands."))
     shown: list[object] = [{"label": label, "description": said} for label, said in options]
-    one: dict[str, object] = {"question": cut + closing, "header": HEADER, "options": shown,
+    one: dict[str, object] = {"question": told + closing, "header": HEADER, "options": shown,
                               "multiSelect": False}
-    return {"questions": [one]}, "" if cut == told else told
+    return {"questions": [one]}, before
 
 
 def _the_same(put: Mapping[str, object], question: reader.Value) -> bool:

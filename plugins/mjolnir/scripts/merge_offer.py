@@ -5,7 +5,7 @@ Usage:
     merge_offer.py compose --change O/R#N --head SHA [--item I... | --no-item] --body F --facts F --root T
                            [--run F]
                                       print the question tool's whole input under `question`, and under
-                                      `before` the message owed first where the run was cut. `--body`
+                                      `before` the run, owed first where it did not fit. `--body`
                                       is the change's body as the host holds it, `--facts` the grouped
                                       facts the ask carries, `--run` the try-it run record where
                                       `try_it.target` names a target
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import hashlib
 import io
 import json
@@ -63,7 +64,6 @@ OPTIONS = (
                 "not made and that you waived it."),
     (LATER, "Approves neither. The change stays open."),
 )
-LEAST_RUN = 400
 _CLOSING = ("\n\nChange: {change}\nCommit: {head}\nOffer: {digest}\n\n" + THE_ASK)
 _ITS_TEXT = re.compile(
     r"(?P<facts>.+)\n\nChange: (?P<change>[\w.-]+/[\w.-]+#\d+)\nCommit: (?P<head>[0-9a-f]{40})\n"
@@ -165,21 +165,21 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
         if _block(run).get("head") != head:
             raise OfferError(f"the run record is of {_block(run).get('head')} and the offer is for "
                              f"{head}.")
-        running = reader.as_text(checked["facts"])
+        running, line = reader.as_text(checked["facts"]), try_it.STEPS_BEFORE
     else:
-        running = reader.as_text(decided["facts"])
+        running, line = reader.as_text(decided["facts"]), try_it.RUNNING_BEFORE
     lead = "\n\n".join([told, f"Evidence at this commit:\n- {verdict['summary']}",
                         "The running change:\n"])
     ending = _CLOSING.format(change=change, head=head, digest="0" * 12)
     room = try_it.DIALOG_CHARS - try_it.dialog_length(lead + ending)
-    over = min(try_it.dialog_length(running), LEAST_RUN) - room
+    over = min(try_it.dialog_length(running), try_it.dialog_length(line)) - room
     if over > 0:
         raise OfferError(f"the question tool refuses a question over about 2,000 characters, and "
-                         f"these facts leave no room for the run: shorten the facts file by {over} "
-                         "characters, name each design decision in one line, and point at the "
+                         f"these facts leave no room even for the line that points at the run: "
+                         f"shorten the facts file by {over} characters, name each design decision in one line, and point at the "
                          f"change for the rest ({CITATION}).")
-    cut = try_it.fitted(running, room)
-    return its_question(change, head, lead + cut), "" if cut == running else running
+    shown = try_it.whole_or(running, line, room)
+    return its_question(change, head, lead + shown), "" if shown == running else running
 
 
 @dataclass(frozen=True)
@@ -609,6 +609,64 @@ def _hold_the_readings(check: Callable[[str, bool, str], None]) -> None:
         check(f"{label}: admitted", refusal is None, str(refusal))
 
 
+def _a_run(steps: int) -> str:
+    return "\n".join([f"The change: {_ADDRESS}.", "Running at:", "- app: http://localhost:18080", "",
+                      *(f"{one}. a step at http://localhost:18080/{one} -- observed: 200"
+                        for one in range(1, steps + 1))])
+
+
+def _hold_the_run(check: Callable[[str, bool, str], None],
+                  composed: Callable[..., tuple[dict[str, object] | None, str]],
+                  resolved: reader.Config, held: dict[str, object], ran: object) -> None:
+    import config as reader  # noqa: PLC0415
+    import try_it  # noqa: PLC0415
+
+    def offered(facts: str = _FACTS) -> tuple[dict[str, object], str, str]:
+        put, before = composed(resolved, facts, run=ran)
+        listed = _items((put or {}).get("questions"))
+        return put or {}, _text(_block(listed[0]).get("question")) if listed else "", before
+
+    held["facts"] = _a_run(3)
+    put, said, before = offered()
+    check("a run that fits is in the offer whole, and nothing is owed before it",
+          _a_run(3) in said and before == "" and try_it.STEPS_BEFORE not in said, said)
+    long = held["facts"] = _a_run(200)
+    put, said, before = offered()
+    lines = said.split("\n")
+    check("⛔ a run longer than the tool shows leaves no step and no address of it in the offer, and "
+          "is handed over whole for the message before it",
+          bool(said) and "localhost" not in said and "Running at:" not in said
+          and "a step" not in said and before == long, said or before)
+    check("⛔ the offer says once, alone on its line, that the steps are in the message before it",
+          lines.count(try_it.STEPS_BEFORE) == 1 and said.count(try_it.STEPS_BEFORE) == 1, said)
+    check("⛔ and that offer is the one the hook and the recorder recognise",
+          read_offer(put) is not None and question_refusal(put) is None, said)
+    check("⛔ the same offer with that line reworded is refused",
+          bool(question_refusal(reworded(put, try_it.STEPS_BEFORE, "The steps are above."))), said)
+    crowded = _FACTS + "\n- a decision" * 130
+    _, _, why = offered(crowded)
+    count = re.search(r"by (\d+) characters", why)
+    over = int(count[1]) if count else 0
+    fits, _, _ = offered(crowded[:-over] if over else crowded)
+    short, _, _ = offered(crowded[:1 - over] if over > 1 else crowded)
+    check("facts shortened by exactly the count the refusal gives are composed, and by one less are "
+          "not", bool(fits) and not short, why)
+    with reader.open_surface() as surface:
+        rule = " ".join(surface.read().split())
+    check("⛔ § 7 quotes the line the offer carries, and no longer says a run is cut at a line",
+          f"`{try_it.STEPS_BEFORE}`" in rule and "run is cut at a line" not in rule,
+          try_it.STEPS_BEFORE)
+    listing = "What is running:\n" + "\n".join(f"- stack-{one}" for one in range(300))
+    from unittest import mock  # noqa: PLC0415
+
+    unset: dict[str, object] = {"configured": False, "facts": listing}
+    with mock.patch.object(try_it, "decide", return_value=unset):
+        _, said, before = offered()
+    check("a long listing under no target is pointed at as what is running, and not as steps",
+          try_it.RUNNING_BEFORE in said.split("\n") and "stack-" not in said
+          and try_it.STEPS_BEFORE not in said and before == listing, said or before)
+
+
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
     import _product_documents_suite  # noqa: PLC0415
     import config as reader  # noqa: PLC0415
@@ -725,17 +783,24 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             said = json.dumps(put)
             check("where a target is named the offer carries what the run observed and its steps",
                   "observed: 200" in said and "a command" in said, why)
-            held["facts"] = "\n".join(f"{one}. a step -- observed: 200" for one in range(200))
-            put, before = composed(resolved, run=ran)
-            said = _text(_block(_items((put or {}).get("questions"))[0]).get("question"))
-            check("⛔ a run longer than the tool shows is cut at a line, saying where the whole is, "
-                  "and the whole is handed over for the message before the offer",
-                  try_it.dialog_length(said) <= try_it.DIALOG_CHARS
-                  and "\n0. a step" in said and "\n199. a step" not in said
-                  and try_it.CUT_TO_FIT in said and before == held["facts"], said)
-            check("and the cut offer is still the one the hook and the recorder recognise",
-                  put is not None and read_offer(put) is not None
-                  and question_refusal(put) is None, said)
+            _hold_the_run(check, composed, resolved, held, ran)
+            host = enforce._a_host(head=head)  # noqa: SLF001
+            over_a_host = functools.partial(compose, host=host)
+            body_file.write_text(body, encoding="utf-8")
+            run_file = Path(where) / "run.json"
+            run_file.write_text(json.dumps(ran), encoding="utf-8")
+            for label, steps, owed in (("a run that fits prints no `before`", 2, False),
+                                       ("a run that does not prints it whole", 200, True)):
+                held["facts"] = _a_run(steps)
+                out = io.StringIO()
+                with (mock.patch.object(sys.modules[__name__], "compose", over_a_host),
+                      contextlib.redirect_stdout(out)):
+                    main(["--skills-root", project, "compose", "--change", _CHANGE, "--head", head,
+                          "--item", "7", "--root", repo, "--body", str(body_file), "--facts",
+                          str(facts_file), "--run", str(run_file)])
+                printed = json.loads(out.getvalue())
+                check(label, printed.get("put") is True and ("before" in printed) is owed
+                      and printed.get("before", held["facts"]) == held["facts"], out.getvalue())
             for label, attempt, fragment in (
                 ("⛔ a target and no run record", composed(resolved), "--run"),
                 ("a run at another head", composed(resolved, run={"head": _LATER_HEAD}),

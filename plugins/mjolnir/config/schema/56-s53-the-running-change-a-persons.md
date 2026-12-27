@@ -280,8 +280,10 @@ the stop under `none` names the key and not `human_verification`.
 | `form` | prints the run record's format |
 | `check --file` | holds a run record to this section, then prints the comment the change carries, the `question` the person is asked and its `facts` for the merge offer, all at the tree's addresses. The comment opens on the run's marker, which the carrier owns and reads back for the merge guard and the merge ask |
 
-A `question` longer than the question tool shows is cut at a line and says so. `facts` is always
-whole, and is written in the message before a question that was cut.
+Where the whole is longer than the question tool shows, `question` names the change and says in one
+line that the steps, or what is running, are in the message before it. `facts` is always whole, and
+is written in that message. The two together then carry what the ask carries, a withheld value
+included.
 
 `decide` and `start` take `--for finish` or `--for review`. The default is `finish`. The option
 changes the wording of an answer and nothing that it holds.
