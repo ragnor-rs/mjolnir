@@ -12,8 +12,8 @@ is not an enumeration in this module and never becomes one: `config.surface_fact
 already parses every fenced block of `../config/schema.md`, and what this module
 adds is one fact per key -- whether that key is **detected**, **asked**, or
 deliberately **not asked** with the reason stated. A facet the surface states and
-this module places in none of the three is a **bug in this module**, and the
-suite below is what says so.
+this module places in none of the three is a **bug in this module**, and
+`_configure_suite.py` is what says so.
 
 ⛔ **The install is a different step and this one asks nothing of it.** That split
 is § What the toolkit installs into a project's own, and the reason is here: the
@@ -3610,7 +3610,7 @@ def shortfall(surface_text: str, answers: Block) -> list[str]:
 # not in the plugin, so an import would be a plugin reaching for a file no
 # adopter has -- while two spellings free to disagree would mean this step
 # routing a value that sweep reddens on, or leaving one it does not. What closes
-# that is an arm of the suite below, which runs where both files exist.
+# that is an arm of `_configure_suite.py`, which runs where both files exist.
 A_PLACEHOLDER = re.compile(r"^(?:<.*>|[^\n]*[<…][^\n]*)$")
 
 

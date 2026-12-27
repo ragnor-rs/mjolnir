@@ -18930,8 +18930,8 @@ def load(skills_root: str = ".", *, check_paths: bool = True) -> Config:
     `check_paths` tests that the configured `code` root exists. A role leaves it
     on: a fresh clone of an outer repository does not contain the inner one, and
     proceeding from there addresses the wrong repository having done something
-    plausible first. The examples are shapes rather than projects, so the
-    self-test below turns it off for them.
+    plausible first. The examples are shapes rather than projects, so
+    `_config_suite.py` turns it off for them.
     """
     surface = surface_for(skills_root)
     with open_surface(surface) as handle:

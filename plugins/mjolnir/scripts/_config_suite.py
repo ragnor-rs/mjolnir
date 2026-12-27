@@ -634,19 +634,26 @@ def self_test() -> int:
           and "a_planted_key" not in surface_facts(shipped_surface)["defaults"]
           and surface_facts(shipped_surface) == landing_facts,
           repr(grown_facts["defaults"].get("a_planted_key")))
+    whole_facts = copy.deepcopy(grown_facts)
     _must_list(grown_facts["defaults"]["a_planted_key"]).append("three")
-    grown_facts["enums"].clear()
+    for grown_lists in (grown_facts["enums"], grown_facts["lists"]):
+        for members in grown_lists.values():
+            members.append("a planted member")
+        grown_lists["a_planted_key"] = []
     grown_facts["declared"].clear()
+    grown_facts["per_root"].append("a_planted_key")
+    grown_facts["ports"].clear()
     read_again = surface_facts(grown_surface)
     check("and what one caller does to the facts it was given reaches no other caller",
-          read_again["defaults"]["a_planted_key"] == ["one", "two"]
-          and read_again["enums"] == landing_facts["enums"]
-          and read_again["declared"] == landing_facts["declared"] | {"a_planted_key"},
-          repr(read_again["defaults"]["a_planted_key"]))
+          grown_facts != whole_facts and read_again == whole_facts,
+          repr([part for part, held in read_again.items() if held != whole_facts.get(part)]))
     parsed_example = _must_block(_example_at(paths[0]))
-    parsed_example.clear()
-    check("and an example one case changed is whole for the next",
-          bool(_example_at(paths[0])))
+    whole_example = copy.deepcopy(parsed_example)
+    for nested in parsed_example.values():
+        if isinstance(nested, (dict, list)):
+            nested.clear()
+    check("and an example one case changed, at any depth, is whole for the next",
+          parsed_example != whole_example and _example_at(paths[0]) == whole_example)
     for method in ("rebase", "merge_commit"):
         landing_example = _example_meeting("host.landing.method", method)
         check(f"an example states `host.landing.method: {method}`", landing_example is not None)

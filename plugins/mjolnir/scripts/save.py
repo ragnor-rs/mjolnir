@@ -45,7 +45,7 @@ a form demanding English headings would be this module shipping one project's
 vocabulary to every project -- the thing the surface refuses twice over. A key is
 not prose: the value beside it is, in whatever language the project states.
 
-⚠️ **What the round trip proves and what it does not.** The suite below writes a
+⚠️ **What the round trip proves and what it does not.** `_save_suite.py` writes a
 form, reads it back and asserts every field is recovered, which is the decidable
 end of *resumable from the artifact alone*. What it cannot establish is whether
 the prose a role wrote into those fields is enough for a person or a later
@@ -1930,7 +1930,7 @@ def main(argv: list[str] | None = None) -> int:
     # ⛔ These two do read the configuration, and both take the working directory
     # explicitly rather than reading `os.getcwd()`: the decision they answer is
     # *about* a directory, so a caller asking about one it is not standing in --
-    # the suite below, and a role reporting what a tree would get -- has to be
+    # `_save_suite.py`, and a role reporting what a tree would get -- has to be
     # able to ask. ⚠️ The default is the current directory, which is the case a
     # role actually invokes.
     located = sub.add_parser("memory", help="§ 25's store, and the write decision")

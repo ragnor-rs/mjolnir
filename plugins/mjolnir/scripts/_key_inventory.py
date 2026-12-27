@@ -20,15 +20,16 @@ HEADING = re.compile(r"^#{2,}\s+(?P<title>.+?)\s*$")
 # is read once per question and the surface does not change within a run. ⚠️
 # Bounded, so a suite planting surfaces does not keep them all.
 _REMEMBERED = 4
+_PATHS_REMEMBERED = 4096
 _T = TypeVar("_T")
 _FENCES: dict[str, tuple[tuple[str, str], ...]] = {}
 _WALKS: dict[str, tuple[tuple[str, str], ...]] = {}
 _SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
 
 
-def _remember(cache: dict[str, _T], key: str, value: _T) -> _T:
+def _remember(cache: dict[str, _T], key: str, value: _T, most: int = _REMEMBERED) -> _T:
     """`value`, kept in `cache` under `key`, the oldest entry dropped past the bound."""
-    while len(cache) >= _REMEMBERED:
+    while len(cache) >= most:
         del cache[next(iter(cache))]
     cache[key] = value
     return value
@@ -255,8 +256,7 @@ def normalized(path: str) -> str:
             "*" if any(fnmatch.fnmatch(prefix, known) for known in COLLECTIONS)
             else segment
         )
-    _NORMALIZED[path] = ".".join(out)
-    return _NORMALIZED[path]
+    return _remember(_NORMALIZED, path, ".".join(out), _PATHS_REMEMBERED)
 
 
 # A list entry's own opening key, which the reader beside this module
