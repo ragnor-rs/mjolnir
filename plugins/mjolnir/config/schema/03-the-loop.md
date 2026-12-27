@@ -666,10 +666,13 @@ again, and after the third the same words are refused, `file it` typed as a prom
 there. The question hook admits this question in its exact form alone, over words the person typed;
 one changed in any part is read as a role's own menu.
 
-⛔ **One request is not filed where it is typed**: a bug of Mjolnir's, asked for in a session opened
-on another project. Its words are kept as a lead, `leads.py note`, and the port and the shell's hook
-refuse that session every text for Mjolnir's tracker
+⛔ **One request is admitted by the text and not by the words**: a bug of Mjolnir's, asked for in a
+session opened on another project. The whole issue is kept as a draft, `leads.py draft`, and that
+session files it only on the person's pick of `File it` under exactly that text, an item held or
+not. Every other text for Mjolnir's tracker is refused there
 ([§ 14](17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
+For the draft alone, words typed as the person's own answer in the question tool count as typed; an
+option they picked does not. The question hook admits that question too in its exact form alone.
 
 **Three short wordings are requests too.** A filing verb with a project's own noun and no article,
 *file mjolnir bug*; `file` alone, as the whole prompt or closing a sentence as an instruction; and

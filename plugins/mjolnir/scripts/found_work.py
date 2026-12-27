@@ -1192,6 +1192,47 @@ def results(records: Iterable[Mapping[str, object]],
     return found
 
 
+def _own_part(value: str, labels: list[str], several: bool) -> str:
+    if not several:
+        return "" if value in labels else value
+    for label in sorted(labels, key=len, reverse=True):
+        value = re.sub(rf"(?:^|(?<=,)|(?<=, )){re.escape(label)}(?=,|$)", "", value)
+    return value.strip(", ")
+
+
+def answered_words(records: Iterable[Mapping[str, object]]) -> list[Typed]:
+    put: dict[str, object] = {}
+    found: list[Typed] = []
+    for at, record in enumerate(records):
+        if record.get("isSidechain") or record.get("type") not in ("assistant", "user"):
+            continue
+        for part in map(_block, _items(_block(record.get("message")).get("content"))):
+            if record.get("type") == "assistant":
+                if part.get("type") == "tool_use" and part.get("name") == QUESTION_TOOL:
+                    put[_text(part.get("id"))] = _block(part.get("input")).get("questions")
+                continue
+            asked_with = put.get(_text(part.get("tool_use_id")))
+            decided = _block(record.get("permissionDecision"))
+            result = _block(record.get("toolUseResult"))
+            if (part.get("type") != "tool_result" or not asked_with
+                    or decided.get("decision") != "accept"
+                    or decided.get("source") != "user_temporary"
+                    or result.get("questions") != asked_with
+                    or result.get("afkTimeoutMs") is not None):
+                continue
+            for one in map(_block, _items(asked_with)):
+                text = _text(one.get("question"))
+                if _block(_block(result.get("annotations")).get(text)).get("unanswered"):
+                    continue
+                labels = [_text(_block(each).get("label")) for each in _items(one.get("options"))]
+                own = _own_part(_text(_block(result.get("answers")).get(text)), labels,
+                                one.get("multiSelect") is True)
+                own = _PASTED.sub("\n", own)
+                if own.strip():
+                    found.append(Typed(own, at=at))
+    return found
+
+
 def _yes_stands(answer: Answer, prompts: Iterable[Typed]) -> bool:
     """Whether an answer is a yes, and the person has typed nothing since. ⛔ Whatever they typed: no
     list of wordings says which message takes a yes back, and asking again costs a pick."""
@@ -2017,6 +2058,37 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
                        answered(whole, FILE_IT)["permissionDecision"]}) == [YES])
 
 
+def _hold_answered_words(check: Callable[[str, bool, object], None]) -> None:
+    put = question("Fix it, now", "Leave it")
+    several = question("Fix it, now", "Leave it")
+    _block(_items(several["questions"])[0])["multiSelect"] = True
+    text = _text(_block(_items(put["questions"])[0]).get("question"))
+    unanswered: dict[str, object] = {text: {"unanswered": True}}
+    typed = "claim.py hangs"
+    cases: tuple[tuple[str, Mapping[str, object], Mapping[str, object], list[str]], ...] = (
+        ("text typed as an answer is theirs", put, answered(put, typed), [typed]),
+        ("⛔ an option they picked is not", put, answered(put, "Leave it"), []),
+        ("⛔ nor several of them", several, answered(several, "Fix it, now, Leave it"), []),
+        ("beside picked options, only what they typed is", several,
+         answered(several, f"Fix it, now, {typed}"), [typed]),
+        ("⛔ an answer a hook supplied is not", put, answered(put, typed, source="hook"), []),
+        ("⛔ nor one with no mark", put, {**answered(put, typed), "permissionDecision": None}, []),
+        ("⛔ nor one to a dialog that timed out", put, answered(put, typed, afkTimeoutMs=60000), []),
+        ("⛔ nor one marked unanswered", put, answered(put, typed, annotations=unanswered), []),
+        ("⛔ nor one to another question than was put", put,
+         answered(put, typed, questions=question("Other")["questions"]), []),
+        ("⛔ nor one of another agent's", put, {**answered(put, typed), "isSidechain": True}, []),
+        ("⛔ nor text pasted into it", put, answered(
+            put, f"<pasted_content id=\"1\">{typed}</pasted_content id=\"1\">"), []),
+    )
+    for label, asked_with, came_back, wanted in cases:
+        records = [prompt("go on"), put_question(asked_with), dict(came_back)]
+        found = [one.text for one in answered_words(records)]
+        check(label, found == wanted, found)
+        check(f"{label}, and it is no typed prompt", len(typed_prompts(records)) == 1,
+              typed_prompts(records))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -2024,6 +2096,10 @@ def self_test() -> int:
         nonlocal failures
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + ("" if held else f": {detail}"))
         failures += 0 if held else 1
+
+    print("Words typed as an own answer in the question tool:")
+    _hold_answered_words(check)
+    print()
 
     words = "file an issue for the export bug"
     human = prompt("go on", promptSource="typed")

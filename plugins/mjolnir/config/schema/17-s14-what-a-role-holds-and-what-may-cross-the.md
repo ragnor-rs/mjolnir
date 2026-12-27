@@ -109,6 +109,10 @@ nothing more. It becomes an issue in Mjolnir's own tracker in this order:
 3. Only a reproduced lead is offered. `leads.py offer` prints the question, which carries the whole
    text of the issue, and a text changed since is offered again before it is filed.
 
+A lead can carry a whole issue, drafted in the session where the person asked for it. The next
+session opened on Mjolnir's repository lists it at its start, whether or not a review is due, and it
+goes through the same three steps.
+
 The issue, and every text after it, carries that case and Mjolnir's own figures alone. A lead
 nothing reproduces stays private, and so does one on a machine with no checkout of Mjolnir's.
 
@@ -120,13 +124,30 @@ by one, the message and the added lines. A figure is found under a thousands sep
 percentage or a fraction, in seconds or milliseconds, and encoded. Where the file does not read, a
 text for Mjolnir's own tracker is refused with the cause.
 
-⛔ **A session opened on another project writes nothing to Mjolnir's tracker**, wherever it has
-moved since, because it has seen that project. A request typed there to file a Mjolnir bug is kept
-as a lead, by [§ Nothing is deferred](03-the-loop.md#what-holds-found-work-to-its-item).
+⛔ **A session opened on another project writes nothing to Mjolnir's tracker, one issue's exact text
+apart**, wherever it has moved since, because it has seen that project. The exception is a Mjolnir
+bug the person asked for there ([§ Nothing is
+deferred](03-the-loop.md#what-holds-found-work-to-its-item)), and all of these hold for it:
 
-What this does not hold: free wording that says another project met the fault; a figure too short
-to tell from any other number, which is one of fewer than three digits that count, a round number
-of four digits apart; a text sent by a tool other than the shell; a text a shell command puts
+- `leads.py draft` keeps the whole issue on the machine before anything is asked: its title, the
+  cause, the steps to reproduce and the acceptance check.
+- **The check finds nothing in it**: no credential, no name, address or key of a project the session
+  worked in or of the machine, no kept figure, no wording that says where the fault was met. A
+  project whose names cannot be read is a finding. ⛔ A yes never overrides the check, which runs
+  again at the create.
+- **The person picked `File it` on the question that shows that text**, in this session, with
+  nothing typed since, in a prompt or as their own answer. Where the question tool cannot hold the
+  text, the question points to it and the whole was written out before it.
+
+The port then creates that title and that body and nothing else. One changed character, a comment,
+an edit, a label, a type, a second create, a shell command, a change and a push stay refused.
+Without the yes the draft stays on the machine, and the reply says at once that the issue is not
+filed, why, and the command that files it from Mjolnir's repository.
+
+What this does not hold: free wording that says another project met the fault, or describes it,
+which on an issue filed from there only the person's reading finds, as the question says; a figure
+too short to tell from any other number, which is one of fewer than three digits that count, a round
+number of four digits apart; a text sent by a tool other than the shell; a text a shell command puts
 together as it runs, other than out of a file it reads whole; a session that opens the file by hand;
 and a home directory versioned by a repository kept elsewhere.
 
