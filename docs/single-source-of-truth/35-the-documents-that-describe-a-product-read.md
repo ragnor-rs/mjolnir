@@ -4,9 +4,9 @@
 carrier` workflow and holds `product_documents.py` to
 [schema § 62](../../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them)'s
 rule. The setting is held by `_config_suite.py --self-test`, the refusal at the open by
-`open_change.py --self-test`, and the ones at the merge ask, the merge offer and a merge a policy
-admits by `_qa_suite.py --self-test`, `merge_offer.py --self-test` and
-`merge_policy.py --self-test`.
+`_open_change_suite.py --self-test`, and the ones at the merge ask, the merge offer and a merge a policy
+admits by `_qa_suite.py --self-test`, `_merge_offer_suite.py --self-test` and
+`_merge_policy_suite.py --self-test`.
 
 This repository is a subject of the rule. `product_documents.files` in `.claude/mjolnir.yaml` lists
 its documents, the list of these parts among them, so an item's change here is read against each of

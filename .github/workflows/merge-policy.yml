@@ -51,4 +51,4 @@ jobs:
       # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
       # by the `Host checks drift` run.
       - name: Plant each change the policy must not admit, and assert only a proven one is
-        run: python3 plugins/mjolnir/scripts/merge_policy.py --self-test
+        run: python3 plugins/mjolnir/scripts/_merge_policy_suite.py --self-test

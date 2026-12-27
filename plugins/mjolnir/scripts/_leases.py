@@ -59,6 +59,19 @@ def _whole(value: Value, absent: int) -> int:
                     f"'{type(value).__name__}'")
 
 
+# --- the store --------------------------------------------------------------
+#
+# ⛔ Derived, never configured. A lease is not an artifact a role hands the next
+# one (§ 11's store), and nothing reads it to decide what to do next: it is this
+# guard's own scratch, and a key for it would be one more thing an adopting
+# project has to get right before anything is held.
+#
+# ⚠️ Under the system temp directory **on purpose**, which is the one place § 11
+# warns a store does not survive a reboot. For a lease that is the wanted
+# behaviour and not a cost: a reboot releases the resource too, so a lease that
+# outlived one would hold a place on something that is no longer running.
+
+
 def store_key(skills_root: str | Path, git: GitRun | None = None) -> str:
     """What one project's leases are counted under, the same from every tree of it.
 

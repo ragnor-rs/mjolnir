@@ -17,7 +17,6 @@ Usage:
     announce.py page    --version V [--commit SHA]
                                         publish the release page; SHA is the merged commit that
                                         carries the section or the images
-    announce.py --self-test
 
 `--skills-root` names where the configuration is read, the working directory by default.
 
@@ -51,6 +50,7 @@ if str(HERE) not in sys.path:
 
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
+import _offer as offer  # noqa: E402
 
 CITATION = "schema § 34 → A release announced to a visitor"
 SUBDIR = "announcements"
@@ -889,7 +889,6 @@ def _publish(release: Release, ours: Page, was: reader.Block, latest: bool,
 
 
 class _Arguments(argparse.Namespace):
-    self_test: bool = False
     skills_root: str = "."
     operation: str | None = None
     version: str = ""
@@ -915,13 +914,11 @@ def _captions_in(path: str) -> reader.Block:
 
 
 def _performed(args: _Arguments) -> dict[str, object]:
-    import merge_offer  # noqa: PLC0415
-
     release = release_of(reader.load(args.skills_root), args.version)
     acts: dict[str, Callable[[], dict[str, object]]] = {
         "capture": lambda: capture(release),
         "compose": lambda: compose(release, _file(args.section), _captions_in(args.captions)),
-        "record": lambda: record(release, args.by, merge_offer.session_records()),
+        "record": lambda: record(release, args.by, offer.session_records()),
         "apply": lambda: apply(release, os.path.abspath(args.root)),
         "held": lambda: held(release, args.commit),
         "page": lambda: page(release, args.commit),
@@ -933,7 +930,6 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
-    parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     wanted: dict[str, tuple[tuple[str, bool], ...]] = {
         "capture": (), "compose": (("--section", False), ("--captions", False)),
@@ -945,10 +941,6 @@ def main(argv: list[str]) -> int:
         for flag, required in flags:
             command.add_argument(flag, required=required, default="")
     args = parser.parse_args(argv, namespace=_Arguments())
-    if args.self_test:
-        import _announce_suite  # noqa: PLC0415
-
-        return _announce_suite.self_test()
     if args.operation is None:
         parser.print_usage(sys.stderr)
         return UNREAD

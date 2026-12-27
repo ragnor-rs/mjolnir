@@ -48,8 +48,10 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-import named_work  # noqa: E402 -- the one rendering of an item named for the person
 import save  # noqa: E402 -- the plan's one reading, never a second one
+from _readiness import read_ordering as read_ordering  # noqa: E402
+import _readiness as starts  # noqa: E402
+import _item_names as item_names  # noqa: E402
 
 if TYPE_CHECKING:
     import config
@@ -109,7 +111,7 @@ OrderingReading = tuple[Optional[list[str]], str]
 Orderer = Callable[[str], OrderingReading]
 # An item's title as the tracker holds it, or None with why it went unread.
 Titler = Callable[[str], "tuple[Optional[str], Optional[str]]"]
-# What a start of one item would stop on, by the restoring role's own reading (`load.Gate`):
+# What a start of one item would stop on, by the restoring role's own reading (`_readiness.Gate`):
 # (why the project's checks hold it, the open items it waits on, why that went unread).
 Gate = Callable[[str], "tuple[list[str], list[str], Optional[str]]"]
 # The gate the configuration at a root states, or None with why no gate could be read.
@@ -350,14 +352,14 @@ def namer_from(titles: Titler) -> Namer:
     """Each identifier named for the person with its title (§ 8)."""
     def name(identifier: str) -> str:
         title, why = titles(identifier)
-        return named_work.named(_bare(identifier), title, why)
+        return item_names.named(_bare(identifier), title, why)
 
     return name
 
 
 def _unasked(identifier: str) -> str:
     """An identifier named where no tracker was asked: its title said to be unread."""
-    return named_work.named(_bare(identifier), None, "no tracker was asked")
+    return item_names.named(_bare(identifier), None, "no tracker was asked")
 
 
 def read_titles(root: str) -> Titler:
@@ -366,7 +368,6 @@ def read_titles(root: str) -> Titler:
     ⛔ A port that cannot be loaded leaves every title unread, said so per item, and never a bare
     number (§ 8).
     """
-    import load  # noqa: PLC0415 -- the one reading of an item's title
     import _ports as port  # noqa: PLC0415 -- asked only where a plan is recorded
 
     try:
@@ -374,7 +375,7 @@ def read_titles(root: str) -> Titler:
     except Exception as error:  # noqa: BLE001 -- the port's absence is reported per title
         why = f"the tracker could not be reached ({type(error).__name__})"
         return lambda _identifier: (None, why)
-    return load.titles_from(tracker, root)
+    return starts.titles_from(tracker, root)
 
 
 def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[str]:
@@ -386,9 +387,9 @@ def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[s
     about a token or left bare.
     """
     def title_of(identifier: str) -> str:
-        return named_work.title_part(*titles(identifier))
+        return item_names.title_part(*titles(identifier))
 
-    return [named_work.titled_text(step, title_of, key) for step in steps]
+    return [item_names.titled_text(step, title_of, key) for step in steps]
 
 
 def _stops(gate: Gate, item: str, naming: Namer) -> tuple[list[str], Optional[str]]:
@@ -473,8 +474,6 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
     is left to the question tool's free-text answer, and the question says so. Retiring the plan,
     run at `home`, is never the answer left out. `unfinishable` says no reading can finish it.
     """
-    import load  # noqa: PLC0415 -- the one walk of the ordering through the gate
-
     naming = name or _unasked
     if held is not None:
         candidates = []
@@ -498,8 +497,8 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             return gate(one) if gate is not None else ([], [], None)
 
     if candidates:
-        walked = load.next_offered("", [], orderer=lambda _root: (list(candidates), "read"),
-                                   gate=walk_gate, namer=naming, yielding=yielding)
+        walked = starts.next_offered("", [], orderer=lambda _root: (list(candidates), "read"),
+                                     gate=walk_gate, namer=naming, yielding=yielding)
         first, passed_over = walked["item"], walked["passed_over"]
         first_unchecked = ungated if gate is None else walked["unchecked"]
         if walked["yielded"]:
@@ -510,7 +509,7 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
         cut = walked["cut"]
         if cut:
             first_unchecked = None
-            passed_over.append(f"the rest, past the first {load.CANDIDATES_READ} asked, "
+            passed_over.append(f"the rest, past the first {starts.CANDIDATES_READ} asked, "
                                "were not checked")
     stopped: list[str] = []
     item_unread: Optional[str] = ungated if gate is None else None
@@ -571,9 +570,9 @@ def question_for(plan: save.Plan, candidates: Optional[list[str]],
             return "(offered below)"
         if _bare(identifier) in listed:
             return "(listed below)"
-        return named_work.title_part(*titles(identifier)) if titles else ""
+        return item_names.title_part(*titles(identifier)) if titles else ""
 
-    steps = [named_work.titled_text(step, title_of, key) if titles else step
+    steps = [item_names.titled_text(step, title_of, key) if titles else step
              for step in plan["steps"]]
     lines = [f"A plan stated {plan['stated']} is recorded:"]
     lines += [f"{place}. {step}" for place, step in enumerate(steps, start=1)]
@@ -770,7 +769,7 @@ def names_no_work(steps: Sequence[str], values: Optional[Sequence[str]],
     the answer is no.
     """
     return values is not None and not any(
-        identifiers_in(step) or named_work.occurrences(step, key)
+        identifiers_in(step) or item_names.occurrences(step, key)
         or values_in(step, list(values)) for step in steps)
 
 
@@ -1127,8 +1126,6 @@ def finished_from(tracker: ItemReader, root: str) -> Finished:
     """`read_finished` over a tracker already loaded: `reached` at terminal, each item read once."""
     import claim  # noqa: PLC0415 -- the identifier as the tracker is asked for it
     import config  # noqa: PLC0415
-    import load  # noqa: PLC0415 -- the terminal role's one name
-
     held: dict[str, Optional[str]] = {}
 
     def read(identifier: str) -> Optional[str]:
@@ -1141,7 +1138,7 @@ def finished_from(tracker: ItemReader, root: str) -> Finished:
                 answered = tracker.invoke(
                     "read_item", claim.tracker_identifier(bare, skills_root=root))
                 if answered.performed and not answered.failed:
-                    standing = tracker.standing(load.TERMINAL, config.as_value(answered.result))
+                    standing = tracker.standing(starts.TERMINAL, config.as_value(answered.result))
                     word = standing.get("status")
                     if standing.get("reached") is True:
                         status = (word if isinstance(word, str) else "") or TERMINAL_UNNAMED
@@ -1153,25 +1150,11 @@ def finished_from(tracker: ItemReader, root: str) -> Finished:
     return read
 
 
-def read_ordering(root: str) -> OrderingReading:
-    """The ordering the configuration at `root` states, through its one runner (§ 12)."""
-    import config  # noqa: PLC0415 -- only a recorded plan reads the ordering
-    import milestone  # noqa: PLC0415 -- the one runner of `ordering.command`
-
-    try:
-        resolved = config.load(root)
-    except (config.ConfigError, OSError, ValueError) as error:
-        return None, f"the configuration could not be read ({type(error).__name__}: {error})"
-    return milestone.ordering(resolved)
-
-
 def read_yielding(root: str) -> list[str]:
     """The labels the configuration at `root` states yield once their grouping is exhausted (§ 5)."""
     import config  # noqa: PLC0415 -- only a recorded plan reads the gate
-    import load  # noqa: PLC0415 -- the one reading of the readiness list
-
     try:
-        return load.yielding_labels(config.load(root).get("readiness"))
+        return starts.yielding_labels(config.load(root).get("readiness"))
     except (config.ConfigError, OSError, ValueError):
         return []
 
@@ -1184,7 +1167,6 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
     question then says each item it offers was not gated, with why.
     """
     import config  # noqa: PLC0415 -- only a recorded plan reads the gate
-    import load  # noqa: PLC0415 -- the one reading of what a start stops on
     import _ports as port  # noqa: PLC0415
 
     try:
@@ -1193,10 +1175,10 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
     except (config.ConfigError, OSError, ValueError) as error:
         return None, f"the readiness list could not be read ({type(error).__name__}: {error})"
     readiness = configuration.get("readiness")
-    return load.gate_from(tracker, root, load.label_checks(readiness), {},
-                          startable=load.startable_roles(readiness),
-                          repo=load.own_repo(configuration),
-                          clears_at=load.blocker_bar(readiness)), ""
+    return starts.gate_from(tracker, root, starts.label_checks(readiness), {},
+                            startable=starts.startable_roles(readiness),
+                            repo=starts.own_repo(configuration),
+                            clears_at=starts.blocker_bar(readiness)), ""
 
 
 def plan_since(plan: save.Plan) -> tuple[Optional[datetime.datetime], str]:
@@ -1288,9 +1270,9 @@ def stale_question(plan: save.Plan, where: str, place: int, value: str, take: st
     def title_of(identifier: str) -> str:
         if _bare(identifier) == _bare(take):
             return "(offered below)"
-        return named_work.title_part(*titles(identifier)) if titles else ""
+        return item_names.title_part(*titles(identifier)) if titles else ""
 
-    steps = [named_work.titled_text(step, title_of, key) if titles else step
+    steps = [item_names.titled_text(step, title_of, key) if titles else step
              for step in plan["steps"]]
     stated = plan["stated"]
     lines = [f"A plan stated {stated} is recorded {where}:"]
@@ -1430,7 +1412,7 @@ def _decide(
         return blank
     home = plan_home(root, found["from_checkout"])
     unfinishable = names_no_work(plan["steps"], spent_values(grouping),
-                                 named_work.project_key(root))
+                                 item_names.project_key(root))
     candidates, why = (orderer or read_ordering)(root)
     blank["plan"] = plan
     blank["ordering_unread"] = None if candidates is not None else why
@@ -1440,13 +1422,13 @@ def _decide(
             list(candidates), (claims or read_claims)(root, list(candidates)))
     blank["candidates"] = list(free or [])
     blank["candidates_named"] = [name(one) for one in blank["candidates"]]
-    blank["steps_named"] = _steps_named(plan["steps"], read, named_work.project_key(root))
+    blank["steps_named"] = _steps_named(plan["steps"], read, item_names.project_key(root))
     gate, ungated = (gating or read_gate)(root)
     # The question is built whatever arm is taken: where the start takes an item and the gate
     # then stops every one it may take, this is the question it puts.
     question = question_for(plan, free, name, gate, ungated or UNGATED,
                             read_yielding(root) if gating is None else (), done,
-                            read, named_work.project_key(root), values=values, released=shipped,
+                            read, item_names.project_key(root), values=values, released=shipped,
                             ordered=candidates, home=home, unfinishable=unfinishable)
     blank["question"] = question
     confined_to: Optional[str] = None
@@ -1514,7 +1496,7 @@ def _decide(
                        else f"Step {place} names {value}, which holds no open item.")
         question = question_for(plan, free, name, gate, ungated or UNGATED,
                                 read_yielding(root) if gating is None else (), done,
-                                read, named_work.project_key(root), held=(heading, items),
+                                read, item_names.project_key(root), held=(heading, items),
                                 values=values, released=shipped, ordered=candidates, home=home)
         confined_to = value
         blank["question"] = question
@@ -1535,7 +1517,7 @@ def _decide(
                               "takeable": takeable})
                 blank["question"] = stale_question(
                     plan, where, place, value, take, since, landed, name,
-                    home, read, named_work.project_key(root))
+                    home, read, item_names.project_key(root))
                 why = (f"`stated` ({since[1]}) is not a time with its zone" if since[0] is None
                        else f"the landing went unread ({landed['why']})" if landed["why"]
                        else f"`{landed['branch']}` moved at {landed['at']}, after {since[1]}")
@@ -1588,8 +1570,7 @@ def _decide(
                     "already done: "
                     + "; ".join(question["passed_over"]) + ".")
     if question["offered_cut"]:
-        import load  # noqa: PLC0415 -- the walk's own bound, stated once
-        said.append(f"None of the first {load.CANDIDATES_READ} candidates asked is one the "
+        said.append(f"None of the first {starts.CANDIDATES_READ} candidates asked is one the "
                     "readiness list admits and the rest were not asked, so the question offers "
                     "none of them.")
     elif candidates and question["offered_item"] is None and confined_to is None:
@@ -1791,9 +1772,7 @@ def _holds_plan_item_gated(question: Questioner) -> bool:
 
 def _holds_cut_said(report: Callable[[list[str]], list[str]]) -> bool:
     """A walk cut at its bound with every candidate asked stopped says the rest went unasked."""
-    import load  # noqa: PLC0415 -- the walk's own bound
-
-    said = "\n".join(report([str(100 + one) for one in range(load.CANDIDATES_READ + 2)]))
+    said = "\n".join(report([str(100 + one) for one in range(starts.CANDIDATES_READ + 2)]))
     empty = "\n".join(report([]))
     return ("the rest were not asked" in said and "No candidate of the ordering" not in said
             and "readiness list admits" not in empty)
@@ -1838,11 +1817,11 @@ def _holds_titled(decider: Decider, root: str) -> bool:
     # and `steps_named` titling a step's item do not title it in the question.
     payload = "\n".join([question["question"], *(one["label"] for one in question["options"])]
                         ) if question is not None else ""
-    return (question is not None and named_work.bare(shown) == []
-            and named_work.bare(payload) == []
-            and all(named_work.bare(line) == [] for line in lines)
+    return (question is not None and item_names.bare(shown) == []
+            and item_names.bare(payload) == []
+            and all(item_names.bare(line) == [] for line in lines)
             and '#12 "Read the plan first"' in shown and '#13 "Name work by title"' in shown
-            and f"#77 ({named_work.UNREAD}: planted: the tracker said no)" in shown)
+            and f"#77 ({item_names.UNREAD}: planted: the tracker said no)" in shown)
 
 
 def _real(root: str, named: Optional[str], reader: Optional[Reader],
@@ -2156,7 +2135,7 @@ def _holds_stale(decider: StaleDecider) -> bool:
         and "retire-plan" in options[1].get("records", "")
         and labels[2] == "Take an item the person names" and options[2]["claims"] is None
         and "#30" not in question["question"]
-        and named_work.bare("\n".join([question["question"], *labels])) == []
+        and item_names.bare("\n".join([question["question"], *labels])) == []
         and any("asks whether the plan still stands" in line for line in got["report"])
     )
 
@@ -2481,7 +2460,7 @@ def _holds_titled_once(question: TitledQuestioner) -> bool:
                    _finished({"12": "Done"}), held_titles(_titles))
     text = got["question"]
     shown = "\n".join([text, *(one["label"] for one in got["options"])])
-    return (named_work.bare(shown) == []
+    return (item_names.bare(shown) == []
             and all(shown.count(f'"{_TITLES[one]}"') == 1 for one in ("12", "13", "5"))
             and "#13 (offered below)" in text)
 
@@ -3459,7 +3438,7 @@ def self_test() -> int:
         said = "\n".join(reported["report"])
         suite.ok("the start's report names every candidate passed over, with its title",
                  "Passed over" in said and '#65 (' in said and "hands-on" in said
-                 and named_work.bare(_put_to_the_person(reported)) == [], said)
+                 and item_names.bare(_put_to_the_person(reported)) == [], said)
         suite.ok("a walk cut at its bound says the candidates past it were not asked, and an "
                  "empty ordering is no gate verdict",
                  _holds_cut_said(lambda candidates: decide(
@@ -3478,7 +3457,7 @@ def self_test() -> int:
 
         steps = _steps_named(["land PR 598, then " + "UTF" + "-8 and #12"], recording, None)
         suite.ok("a step's work named in words is titled, and a token that is no item is not "
-                 "asked about", asked == ["12", "598"] and named_work.bare(steps[0]) == [],
+                 "asked about", asked == ["12", "598"] and item_names.bare(steps[0]) == [],
                  f"asked {asked}, shown {steps}")
         suite.ok("an item named goes on, and neither the plan nor the ordering is read",
                  _holds_named(_real))

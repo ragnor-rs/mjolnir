@@ -115,5 +115,8 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `frozen.py` | holds what stands of the test plan for `research.py`, which writes it, and `open_change.py` |
 | `open_change.py` | reads what stands of the test plan, and the reading of the documents that describe the product, before it opens a change |
 | `proof.py` | reads the test plan and the three records of test results for `open_change.py`, `qa.py`, `merge_offer.py` and `merge_policy.py`, and writes none |
+| `_open_change_suite.py` | opens planted changes over a kept test plan and a kept reading of the documents, in planted repositories |
+| `_merge_policy_suite.py` | keeps ledgers and evidence and has the policy read them, in planted repositories |
+| `_save_suite.py` | keeps saves, plans and memory entries, in planted repositories |
 | `_proof_suite.py` | asserts what `proof.py` answers, in a planted repository |
 | `configure.py` | names the store in the questions setup puts |

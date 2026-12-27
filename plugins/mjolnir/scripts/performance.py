@@ -48,6 +48,7 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402
 import figures  # noqa: E402
 import host_checks  # noqa: E402
+from globs import glob  # noqa: E402
 
 CITATION = "§ 60"
 SUBDIR = "performance"
@@ -223,7 +224,6 @@ def _blocks(target: reader.Block) -> bool:
 
 def unconcerned(resolved: reader.Config, target: reader.Block, change: Change) -> str:
     import _record_store as record_store  # noqa: PLC0415
-    import merge_policy  # noqa: PLC0415
 
     named = target.get("code_root")
     if isinstance(named, str):
@@ -231,7 +231,7 @@ def unconcerned(resolved: reader.Config, target: reader.Block, change: Change) -
         if record_store.repository_key(own) != record_store.repository_key(change.root):
             return f"it is measured in the `{named}` repository"
     globs = reader.as_texts(target.get("paths"))
-    if globs and not any(merge_policy.glob(one).fullmatch(path)
+    if globs and not any(glob(one).fullmatch(path)
                          for one in globs for path in change.files):
         return f"the change touches nothing under {', '.join(globs)}"
     return ""

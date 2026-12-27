@@ -49,11 +49,13 @@ if HERE not in sys.path:
 
 import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
-import enforce  # noqa: E402
 import host_checks  # noqa: E402
 import _record_store as record_store  # noqa: E402
 import _test_results as test_results  # noqa: E402
 import spend  # noqa: E402
+import _leases as leases  # noqa: E402
+import _exclusive as exclusive  # noqa: E402
+import _host_reads as host_reads  # noqa: E402
 
 CITATION = "§ 18"
 FORMAT = 1
@@ -118,8 +120,8 @@ def base_of(resolved: reader.Config, root: str, branch: str, remote: str,
             timeout: float | None = None) -> str:
     published = git_refs.git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}",
                           check=False, timeout=timeout)
-    if published.returncode == 0 and enforce.held_name(root, branch,
-                                                       resolved.get(enforce.PROTECTED)):
+    if published.returncode == 0 and exclusive.held_name(root, branch,
+                                                         resolved.get(exclusive.PROTECTED)):
         return branch
     return git_refs.base_branch(root, remote, branch, timeout=timeout)[0]
 
@@ -417,13 +419,13 @@ class Places:
         self.config = resolved
         self.tree = tree
         self.session = f"local-checks-{os.getpid()}-{time.time_ns()}"
-        self.resources = enforce.resources_here(resolved)
+        self.resources = exclusive.resources_here(resolved)
         self.launchers = spend.launchers_of(resolved)
-        self.store = enforce.store_for(resolved.skills_root) if self.resources else None
+        self.store = leases.store_for(resolved.skills_root) if self.resources else None
 
     def claimed(self, command: str) -> list[reader.Block]:
         return [entry for entry in self.resources
-                if enforce.claims(entry, command, self.launchers)]
+                if exclusive.claims(entry, command, self.launchers)]
 
     def bound(self, command: str) -> float:
         waits = [entry.get("wait_up_to") for entry in self.claimed(command)]
@@ -437,8 +439,8 @@ class Places:
     def take(self, command: str, key: str) -> str | None:
         if not self.claimed(command):
             return None
-        answered = enforce.capacity_guard(self.config, command, self.session, self.tree, False,
-                                          now=time.time(), store=self.store, call=key)
+        answered = exclusive.capacity_guard(self.config, command, self.session, self.tree, False,
+                                            now=time.time(), store=self.store, call=key)
         refused = reader.as_block(answered.get("hookSpecificOutput"))
         return reader.as_text(refused.get("permissionDecisionReason")) if refused else None
 
@@ -446,8 +448,8 @@ class Places:
         if self.store is None:
             return
         keeps_tree = self.shares(command, others)
-        for store in [self.store, *enforce.shared_stores()]:
-            for path, lease in enforce.live_leases(store, time.time()):
+        for store in [self.store, *leases.shared_stores()]:
+            for path, lease in leases.live_leases(store, time.time()):
                 if lease.get("session") != self.session:
                     continue
                 if lease.get("subject") == "tree":
@@ -459,8 +461,8 @@ class Places:
     def give_all_back(self) -> None:
         if self.store is None:
             return
-        for store in [self.store, *enforce.shared_stores()]:
-            enforce.release(store, self.session, "session", "", time.time())
+        for store in [self.store, *leases.shared_stores()]:
+            exclusive.release(store, self.session, "session", "", time.time())
 
 
 class Launched:
@@ -873,7 +875,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
         raise Unreadable(f"`{workflow}` gave no verdict at the base commit {base[:12]}: "
                          f"{there.get('why')} ({CITATION}).")
     slug = resolved.get("host.repo")
-    listed, unread = (host or enforce.runs_for_commit)(str(slug or ""), base, root)
+    listed, unread = (host or host_reads.runs_for_commit)(str(slug or ""), base, root)
     mine = [one for one in listed if one.get("workflowName") == workflow]
     concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
     if unread is not None or concluded not in ("success", "failure"):
@@ -1392,7 +1394,7 @@ def self_test() -> int:
         places = Places(bounded, limited)
         check_that("and the pass gives its place back",
                    places.store is not None
-                   and not enforce.live_leases(places.store, time.time()))
+                   and not leases.live_leases(places.store, time.time()))
         commit_in(limited, "app/more.txt", "still more\n")
         places.take("sh hold.sh elsewhere", "another check")
         waiting = run(bounded, limited, ["Check a"])
@@ -1412,7 +1414,7 @@ def self_test() -> int:
         both_held = [twice.take("sh hold.sh", root) for root in ("one root", "another root")]
         over = twice.take("sh hold.sh", "a third root")
         twice.give_back("sh hold.sh", "one root", ["sh hold.sh"])
-        left = [] if twice.store is None else enforce.live_leases(twice.store, time.time())
+        left = [] if twice.store is None else leases.live_leases(twice.store, time.time())
         twice.give_all_back()
         check_that("one command run in two roots holds a place for each, and ends giving back its own",
                    both_held == [None, None] and over is not None

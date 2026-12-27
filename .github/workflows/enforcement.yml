@@ -52,4 +52,4 @@ jobs:
       # build all of them twice. ⚠️ The same string `host.checks` states this run mirrors, held
       # together by eye and not by a check, since nothing here reads a workflow file. That is #49.
       - name: Assert every exit path is covered, both fail directions hold, and the carrier calls this
-        run: python3 plugins/mjolnir/scripts/enforce.py --self-test
+        run: python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test

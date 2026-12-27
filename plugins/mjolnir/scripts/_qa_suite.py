@@ -26,6 +26,7 @@ from qa import (  # noqa: E402
     answer_at_cap, ask, at_cap, confirm, current, done_held, into, latest, load, main,
     passes_cap, path_for, proven_at, read, section, settle, take, uncover, validate,
 )
+import _planted_hosts as planted_hosts  # noqa: E402
 
 
 def _quiet(call: Callable[[], int]) -> int:
@@ -607,14 +608,14 @@ def self_test() -> int:
                    _quiet(lambda: main(["--skills-root", project, "render", "--item", "7",
                                         "--root", repo, "--into", body_file])) == 0
                    and _body(body_file) == body, _body(body_file))
-        import enforce  # noqa: E402 -- the guard's reading `ask` holds the change to
+        import _merge_record as merge_record  # noqa: E402 -- the record a person's answer is
         import try_it  # noqa: E402 -- § 53's run marker
 
         a_change = "an-owner/a-repository#7"
 
         def on_host(at: str, comments: list[str] | None = None,
                     code: int = 0) -> Callable[[list[str], int], tuple[int, str]]:
-            return enforce._a_host(comments=comments, head=at, code=code)  # noqa: SLF001
+            return planted_hosts._a_host(comments=comments, head=at, code=code)  # noqa: SLF001
 
         def asked(at: str, host: Callable[[list[str], int], tuple[int, str]] | None = None,
                   *, change: str | None = a_change) -> int:
@@ -648,11 +649,11 @@ def self_test() -> int:
 
         print("the done checks the ask is held to (§ 7, issue 801)")
         checked = "human_verification"
-        project_done = enforce._a_config([])  # noqa: SLF001 -- the guard's own stand-in
+        project_done = planted_hosts._a_config([])  # noqa: SLF001 -- the guard's own stand-in
         project_done.data["done"] = [{"check": checked, "answered_by": "human", "stop": "x"},
                                      {"check": "merged", "answered_by": "procedure", "stop": "x"}]
-        answered = enforce.record_body(checked, "it works", "a-person", "x", head,
-                                       enforce.APPROVED)
+        answered = merge_record.record_body(checked, "it works", "a-person", "x", head,
+                                            merge_record.APPROVED)
         withheld, as_offer = done_held(project_done, a_change, head, on_host(head))
         check_that("an unanswered `human_verification` withdraws nothing: the ask is put as the "
                    "merge offer (issue 873)", withheld == [] and as_offer, f"{withheld}")
@@ -663,7 +664,7 @@ def self_test() -> int:
         verdict = put(None, into(draft, its_section(None)), head, head, True)
         check_that("where no check waits it is the plain ask", verdict["offer"] is False
                    and verdict["put_as"] == "the merge ask", str(verdict))
-        failed = enforce.record_body(checked, "it fails", "a-person", "x", head, "declined")
+        failed = merge_record.record_body(checked, "it fails", "a-person", "x", head, "declined")
         withheld, as_offer = done_held(project_done, a_change, head, on_host(head, [failed]))
         check_that("⛔ one a person declined at this head withdraws the ask, naming the check",
                    len(withheld) == 1 and f"`{checked}`" in withheld[0] and not as_offer,
@@ -728,8 +729,8 @@ def self_test() -> int:
         }
 
         def gate_asked(made: str, shape: str, code: int = 0) -> tuple[int, str]:
-            host = enforce._a_host(head=head, gate=gate_shapes[shape],  # noqa: SLF001
-                                   edited="2026-01-01T00:04:00Z", gate_code=code)
+            host = planted_hosts._a_host(head=head, gate=gate_shapes[shape],  # noqa: SLF001
+                                         edited="2026-01-01T00:04:00Z", gate_code=code)
             # Item 70 keeps no ledger: the store is the clone's (§ 11), so a configuration of
             # its own no longer hides item 7's.
             argv = ["--skills-root", made, "ask", "--item", "70", "--root", repo,

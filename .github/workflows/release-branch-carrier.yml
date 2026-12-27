@@ -44,4 +44,4 @@ jobs:
 
       # One step, one command, and the same string `host.checks` states this run mirrors.
       - name: Hold the release branch carrier to the surface
-        run: python3 plugins/mjolnir/scripts/release_branch.py --self-test
+        run: python3 plugins/mjolnir/scripts/_release_branch_suite.py --self-test

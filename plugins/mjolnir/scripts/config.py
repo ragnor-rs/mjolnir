@@ -177,7 +177,7 @@ CONFIG_PATH = os.path.join(".claude", "mjolnir.yaml")
 # § 10's least `wait_holds_for`: the longest a waiter goes between two of its own
 # readings -- the wait's rest plus the longest probe the reader admits -- so a
 # place in line is never given up while its waiter is still waiting.
-# `enforce.py --self-test` holds this to its own figures.
+# `_enforce_suite.py` holds this to its own figures.
 WAIT_HOLDS_LEAST = 10
 # The same where the resource states `room`: the waiter's own reading then runs that
 # command too, and asks about backgrounded work, before it reads the line again.

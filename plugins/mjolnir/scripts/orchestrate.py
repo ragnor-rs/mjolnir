@@ -63,6 +63,8 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402 -- the path is set above
 import surface
 from _run_modes import CITATION, OrchestrateError, ROLES, _legs_enterable  # noqa: E402
+import _host_reads as host_reads  # noqa: E402
+import _merge_record as merge_record  # noqa: E402
 
 if TYPE_CHECKING:
     HostRun = Callable[[list[str], int], tuple[int, str]]
@@ -709,7 +711,6 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
     """Every record the hooks and the later legs read, each present, absent or not due."""
     import _branch_names as branch_names
     import _git_refs as git_refs
-    import enforce
 
     matched = CHANGE.match(change)
     if not matched:
@@ -737,20 +738,20 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
             + ("not published" if on_item else f"no claim on item {item}"),
             "claim.py status, every later start")
 
-    head, _, unread = enforce.change_head(slug, number, run=host)
+    head, _, unread = host_reads.change_head(slug, number, run=host)
     if unread:
         row("change", "unread", unread, "the finishing role's second pass, enforce.py guard")
     else:
         row("change", "present", f"{change} at {head[:12]}",
             "the finishing role's second pass, enforce.py guard")
-    comments, unread_comments = enforce.host_comments(slug, number, run=host)
+    comments, unread_comments = host_reads.host_comments(slug, number, run=host)
     # Due whether or not the project maps a reviewing role: with none, the
     # finishing pass answers both about its own pass (§ The loop).
     for question in ("review_depth", "plan_run_by"):
         if unread_comments:
             row(question, "unread", unread_comments, "the merge ask, which discloses it")
             continue
-        answer = enforce.recorded_answer(comments, question)
+        answer = merge_record.recorded_answer(comments, question)
         if answer is None:
             row(question, "absent", f"no answer to `{question}` is recorded on {change}",
                 "the merge ask, which discloses it")
@@ -1553,9 +1554,9 @@ def _suite() -> int:
         root = _scratch_repository(where, "feature/7-the-export")
         workflow = _example(**{"orchestration.item": "workflow"})
         head = "a" * 40
-        review = [enforce.record_body("review_depth", "delegated", "the suite", "now", head),
-                  enforce.record_body("plan_run_by", "the reviewing role", "the suite", "now",
-                                      head)]
+        review = [merge_record.record_body("review_depth", "delegated", "the suite", "now", head),
+                  merge_record.record_body("plan_run_by", "the reviewing role", "the suite", "now",
+                                           head)]
 
         def host(comments: list[str]) -> HostRun:
             def answer(argv: list[str], _timeout: int) -> tuple[int, str]:

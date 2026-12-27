@@ -53,4 +53,4 @@ jobs:
       # mirrors is configured and never inferred. The workflow *name* above is held mechanically,
       # by the `Host checks drift` run.
       - name: Assert both record carriers are read, and that a pass with nothing to do writes nothing
-        run: python3 plugins/mjolnir/scripts/close_out.py --self-test
+        run: python3 plugins/mjolnir/scripts/_close_out_suite.py --self-test

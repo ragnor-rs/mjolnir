@@ -1,6 +1,6 @@
 ## The enforcement half: a guard that refuses, and a place that comes back
 
-`plugins/mjolnir/scripts/enforce.py --self-test` runs in the `Enforcement` workflow, with no
+`plugins/mjolnir/scripts/_enforce_suite.py --self-test` runs in the `Enforcement` workflow, with no
 credential and no network. The rules are
 [schema § 7 → What a hook refuses, and the record it reads](../../plugins/mjolnir/config/schema/10-s7-carrier.md#what-a-hook-refuses-and-the-record-it-reads),
 [schema § 7 → Which direction a guard fails in](../../plugins/mjolnir/config/schema/10-s7-carrier.md#which-direction-a-guard-fails-in),

@@ -59,7 +59,6 @@ straddles that boundary, which is the one way two entries can claim one minute.
   python3 day_log.py --keep-ritual              # the total before the upkeep deduction
   python3 day_log.py --check                    # audit every recorded entry
   python3 day_log.py --month 2026-10            # sum a month's stated hours
-  python3 day_log.py --self-test
 """
 
 from __future__ import annotations
@@ -1899,7 +1898,6 @@ class _Arguments:
     keep_ritual: bool
     check: bool
     month: str | None
-    self_test: bool
 
 
 def main(argv: list[str]) -> int:
@@ -1939,16 +1937,7 @@ def main(argv: list[str]) -> int:
              "an unreadable entry or an off-grid figure",
     )
     parser.add_argument("--month", help="YYYY-MM — sum that month's stated hours")
-    parser.add_argument(
-        "--self-test", action="store_true",
-        help="hold this script to the surface and to its own corpus",
-    )
     args = parser.parse_args(argv, namespace=_Arguments())
-
-    if args.self_test:
-        from _day_log_suite import self_test
-
-        return self_test()
 
     try:
         settings = Settings(config.load(args.skills_root))

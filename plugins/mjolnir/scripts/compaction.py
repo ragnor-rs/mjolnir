@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, NamedTuple, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _item_names as item_names  # noqa: E402
 
 if TYPE_CHECKING:
     from _values import Block, Value
@@ -96,12 +97,11 @@ def _git(where: str, *args: str, strip: bool = True) -> str | None:
 def resolve(cwd: str) -> Project | None:
     """The project's store, code root and key, through the one reader; None where none resolves."""
     import config as reader  # noqa: PLC0415 -- the path is set at import time
-    import load  # noqa: PLC0415
 
     loaded, _stop = reader.read_or_why(reader.hook_root(cwd, os.environ.get("CLAUDE_PROJECT_DIR")))
     if loaded is None:
         return None
-    return Project(store_of(loaded), loaded.code_root, load.project_key(loaded.skills_root))
+    return Project(store_of(loaded), loaded.code_root, item_names.tracker_key(loaded.skills_root))
 
 
 def store_of(loaded: Stores) -> str | None:

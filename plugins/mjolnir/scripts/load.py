@@ -125,6 +125,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _git_refs as git_refs  # noqa: E402
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
+from _item_names import tracker_key as tracker_key  # noqa: E402
+from _readiness import (  # noqa: E402
+    Answer, Asks, CANDIDATES_READ as CANDIDATES_READ, Change, Flight, INITIAL, Offered, Orderer,
+    Project, REMOTE, Stood, TERMINAL as TERMINAL, Titles, _forms, blocker_bar as blocker_bar,
+    blockers_of as blockers_of, gate_from as gate_from, label_checks as label_checks, named_item,
+    next_offered as next_offered, own_repo as own_repo, startable_roles as startable_roles,
+    titles_from as titles_from, yielding_labels as yielding_labels,
+)
 
 # The command line's exit statuses, stated above the reader's import because the
 # arm that stops on a reader it could not load is the first to need one.
@@ -674,8 +682,6 @@ def report_for(configuration: Gets, taken: list[Reading]) -> list[str]:
 # of them, and the two that bite -- a commit that was never pushed, and a branch
 # behind the ref it is published on -- are the two that read as *nothing to do*.
 
-# What a position is read against where the remote names itself nothing else.
-REMOTE = "origin"
 
 # How long the one network-touching derivation may take before the position is
 # reported with the base unestablished. ⚠️ A bound rather than none, which is
@@ -1584,71 +1590,6 @@ def _config(cwd: str | None) -> config.Config | None:
 # nothing.
 
 
-class Answer(Protocol):
-    """What the tracker port hands back for one operation."""
-
-    @property
-    def performed(self) -> bool: ...
-
-    @property
-    def detail(self) -> str: ...
-
-    @property
-    def result(self) -> object: ...
-
-
-class Asks(Protocol):
-    """What the opening asks of the tracker port."""
-
-    def implements(self, operation: str, /) -> bool: ...
-
-    def invoke(self, operation: str, *args: object, **kwargs: object) -> Answer: ...
-
-    def current_in(self, grouping: str | None = None) -> Answer: ...
-
-    def open_in(self, grouping: str | None = None) -> Answer: ...
-
-    def items_in(self, grouping: str | None = None, *args: object,
-                 **kwargs: object) -> Answer: ...
-
-    def standing(self, role: str, item: Value) -> Block: ...
-
-    def roles_before(self, role: str, item: object = None, /) -> list[str]: ...
-
-    def differs_by_type(self) -> bool: ...
-
-    def deploy_moves(self, role: str, item: object, /) -> str | None: ...
-
-    def class_writer(
-        self, role: str, item: object = None, paths: Sequence[str] | None = None, /,
-    ) -> tuple[str | None, str | None, bool]: ...
-
-
-class Change(TypedDict):
-    """One open change on the host, by the branch it was opened from."""
-
-    number: Value
-    state: str
-    url: Optional[str]
-
-
-class Flight(TypedDict):
-    """One item in flight: what it is, where its work is, and who holds it."""
-
-    item: Optional[str]
-    title: Optional[str]
-    title_unread: Optional[str]
-    branch: str
-    change: Optional[Change]
-    change_unread: bool
-    working_copy: Optional[str]
-    mine: bool
-    landed: bool
-    holder: str
-    said: str
-    unestablished: list[str]
-
-
 class InFlight(TypedDict):
     """Every item in flight in one repository, and what was checked to say so."""
 
@@ -1657,22 +1598,6 @@ class InFlight(TypedDict):
     unread: list[str]
     why: list[str]
     items: list[Flight]
-
-
-class Stood(TypedDict):
-    """One item of an iteration: where it stands, and what a start of it would stop on."""
-
-    item: str
-    title: Optional[str]
-    status: Optional[str]
-    role: Optional[str]
-    started: bool
-    stopped_by: list[str]
-    blocked_by: list[str]
-    blockers_read: bool
-    owes: list[str]
-    finishing: list[str]
-    writer_unread: Optional[str]
 
 
 class Owed(TypedDict):
@@ -1720,20 +1645,6 @@ class Iteration(TypedDict):
     why: list[str]
 
 
-class Offered(TypedDict):
-    """The item the ordering offers next, which a start would take."""
-
-    item: Optional[str]
-    title: Optional[str]
-    title_unread: Optional[str]
-    passed_over: list[str]
-    unchecked: Optional[str]
-    cut: bool
-    unread: Optional[str]
-    # The yielding labels the offered item carries, where nothing else was free (§ 5).
-    yielded: list[str]
-
-
 class Brief(TypedDict):
     """The opening of a load's reply, and what it was written from."""
 
@@ -1776,40 +1687,13 @@ class Shortened(TypedDict):
     report: list[str]
 
 
-class Rooted(Protocol):
-    """One code root of a project, as the opening reads it."""
-
-    @property
-    def code_root(self) -> str: ...
-
-
-class Project(Protocol):
-    """What the opening asks of a configuration."""
-
-    @property
-    def skills_root(self) -> str: ...
-
-    @property
-    def groupings(self) -> Mapping[str, Block]: ...
-
-    @property
-    def views(self) -> Mapping[str, Rooted]: ...
-
-    def get(self, path: str, /) -> Value: ...
-
-
-Titles = Callable[[str], "tuple[Optional[str], Optional[str]]"]
 Changes = Callable[[str, str], "tuple[Optional[dict[str, Change]], Optional[str]]"]
 Statuses = Callable[[str, str, str, Optional[str]], "carrier.Status"]
 Occupants = Callable[[str], "Optional[list[tuple[int, str]]]"]
 # Whether § 7 routes an item to the person: True, False, or None where it went unread.
 Persons = Callable[[str], "Optional[bool]"]
-Orderer = Callable[[str], "tuple[Optional[list[str]], str]"]
 # What the change that closed one item touched: (its paths, why they went unread).
 Paths = Callable[[object], "tuple[Optional[list[str]], Optional[str]]"]
-# What a start of one item would stop on: (why the project's own checks hold it,
-# in the opening's words, the open items it waits on, why that went unread).
-Gate = Callable[[str], "tuple[list[str], list[str], Optional[str]]"]
 
 # The holders an item in flight is reported under. ⛔ Stated here and nowhere
 # else: the surface says the holder is the claim reading's and lists none, so a
@@ -1834,27 +1718,17 @@ LANDED = "landed"
 HOLDER_UNREAD = "unread"
 SAID_WHOLE = (STARTING, POSSIBLY_ABANDONED, HOLDER_ENDED, HOLDER_UNREAD)
 
-# The status role a closed item stands in (§ 4.2).
-TERMINAL = "terminal"
 
 # The two writers of a status several writers reach that the brief tells apart (§ 4.2): the
 # procedure's move is the finishing role's, and only the deploy's is a deploy owed (#749).
 PROCEDURE = "procedure"
 DEPLOY = "deploy"
 
-# The readiness check that holds an item back by a label it carries (§ 5), which
-# is how a project says an item is not a session's to start: reserved for a
-# person, waiting on an answer, planned for later.
-LABEL_CHECK = "label_absent"
 
 # The name a project planning in one grouping gives it without writing one, where
 # the opening says the grouping's `kind` instead.
 ONE_GROUPING = "grouping"
 
-# The readiness check that says which statuses a start accepts (§ 5), and the
-# role it accepts where a project lists none.
-STATE_CHECK = "state_is"
-INITIAL = "initial"
 
 # How many open values of a grouping one opening counts, how many items it asks
 # the tracker what blocks, and how many of the ordering's candidates it reads
@@ -1863,7 +1737,6 @@ INITIAL = "initial"
 # neither is ever said as empty or as free of blockers.
 VALUES_COUNTED = 12
 BLOCKERS_ASKED = 40
-CANDIDATES_READ = 12
 
 # § 40's record and the two `order` values that state an order between the
 # values of its grouping, as the closing-out pass reads them.
@@ -1905,11 +1778,6 @@ DETAIL_SUFFIX = ".brief.json"
 VERDICTS = ("taken", "unavailable", "unanswered")
 
 
-def named_item(item: str) -> str:
-    """An item's identifier as a person writes it: a bare number takes the host's `#`."""
-    return f"#{item}" if item.isdigit() else item
-
-
 def item_of(branch: str, key: str | None = None) -> str | None:
     """The item a branch names: its number, or on a tracker that keys its items, its key.
 
@@ -1927,16 +1795,6 @@ def item_of(branch: str, key: str | None = None) -> str | None:
     rest = leaf[len(lead):]
     digits = re.match(r"[1-9]\d*(?=-|$)", rest)
     return f"{key}-{rest[:digits.end()]}" if digits else None
-
-
-def project_key(skills_root: str | Path) -> str | None:
-    """The key this project's tracker puts in front of an item's number, or None where it puts none."""
-    try:
-        named = carrier.tracker_identifier("1", skills_root=skills_root)
-    except (carrier.ClaimError, config.ConfigError):
-        return None
-    match = carrier.KEYED_ITEM.match(named)
-    return named.rsplit("-", 1)[0] if match else None
 
 
 def _work_copies(
@@ -2452,130 +2310,6 @@ def persons_from(skills_root: str | Path) -> Persons:
     return theirs
 
 
-def titles_from(tracker: Asks | None, skills_root: str | Path) -> Titles:
-    """An item's title as the tracker holds it, or why it went unread."""
-
-    def titled(item: str) -> tuple[Optional[str], Optional[str]]:
-        if tracker is None:
-            return None, "the tracker could not be reached"
-        if not tracker.implements("read_item"):
-            return None, "this tracker cannot be asked for an item"
-        try:
-            named = carrier.tracker_identifier(item, skills_root=skills_root)
-            answered = tracker.invoke("read_item", named)
-        except (carrier.ClaimError, config.ConfigError) as error:
-            return None, str(error)
-        if not answered.performed:
-            return None, answered.detail
-        held = as_block(as_value(answered.result))
-        for key in ("title", "summary", "name"):
-            text = as_text(held.get(key)) or as_text(as_block(held.get("fields")).get(key))
-            if text.strip():
-                return text.strip(), None
-        return None, "the tracker's answer carries no title"
-
-    return titled
-
-
-def label_checks(readiness: Value) -> list[tuple[str, str]]:
-    """(label, the project's own stop) for each check of § 5's list that holds an item by a label.
-
-    ⛔ **Read off the project's list and never stated here**: which label means
-    *a person writes this one* is the project's, and so are the words for it.
-    """
-    found: list[tuple[str, str]] = []
-    for entry in as_blocks(readiness):
-        label = as_text(entry.get("label")).strip()
-        if entry.get("check") == LABEL_CHECK and label:
-            found.append((label, as_text(entry.get("stop")).strip()))
-    return found
-
-
-def yielding_labels(readiness: Value) -> list[str]:
-    """The labels of § 5's list stated to yield once their grouping is exhausted."""
-    return [as_text(entry.get("label")).strip() for entry in as_blocks(readiness)
-            if entry.get("check") == LABEL_CHECK and as_text(entry.get("label")).strip()
-            and entry.get(config.YIELDS_KEY) == config.YIELDS_EXHAUSTED]
-
-
-def startable_roles(readiness: Value) -> tuple[str, ...]:
-    """The status roles a start accepts: § 5's `state_is` roles, or the first one where none is listed."""
-    found: list[str] = []
-    for entry in as_blocks(readiness):
-        if entry.get("check") == STATE_CHECK:
-            found.extend(str(role) for role in as_list(entry.get("roles")) if role)
-    return tuple(found) or (INITIAL,)
-
-
-def blocker_bar(readiness: Value) -> str:
-    """The status role a blocker clears at: § 5's `no_open_blockers` `clears_at`, else terminal.
-
-    ⛔ **One bar for every reader** -- the start gate, the progress listing, the
-    plan's candidates and the yields reading each take it from here, so a listing
-    and a start never disagree about the same item. The configuration reader
-    refuses two entries stating different bars and a role no status list maps.
-    """
-    for entry in as_blocks(readiness):
-        if (entry.get("check") == config.BLOCKERS_CHECK
-                and as_text(entry.get(config.CLEARS_AT_KEY))):
-            return as_text(entry.get(config.CLEARS_AT_KEY))
-    return TERMINAL
-
-
-def _forms(item: str) -> set[str]:
-    """An identifier in each form a claim and a tracker may carry it in: the key, and its number."""
-    keyed = carrier.KEYED_ITEM.match(item.lstrip("#"))
-    return {item.lstrip("#"), str(keyed.group(1))} if keyed else {item.lstrip("#")}
-
-
-def _held_for(stopped_by: Sequence[str], started: bool, status: Optional[str]) -> list[str]:
-    """Why a start would stop on an item, in the opening's words; empty where nothing holds it."""
-    reasons = [f"held back by `{label}`" for label in stopped_by]
-    if started:
-        reasons.append(f"already in `{status}`" if status else "already started")
-    return reasons
-
-
-def blockers_of(
-    tracker: Asks, item: str, repo: str | None = None, clears_at: str = TERMINAL,
-) -> tuple[list[str], Optional[str]]:
-    """(the open items `item` waits on, why they went unread).
-
-    ⛔ **Asked of the port's own `read_blockers`**, which is what § 5's blocker
-    check reads, and never read off an item's body. ⛔ **A blocker is cleared
-    only by having reached the project's bar**: `clears_at`, the role § 5's
-    `no_open_blockers` states (`blocker_bar`), terminal where it states none --
-    a status at or past that role's, or closed with its work done. One closed
-    without its work -- not planned, a duplicate -- still blocks at any bar,
-    since what the dependent waits on was never produced; and one whose
-    standing could not be placed is counted as open, an unplaced blocker read
-    as landed being an item offered that a start would refuse. A blocker held
-    in another repository than `repo` is named with its repository.
-    """
-    if not tracker.implements("read_blockers"):
-        return [], "this tracker cannot be asked what blocks an item"
-    try:
-        answered = tracker.invoke("read_blockers", item)
-    except (carrier.ClaimError, config.ConfigError) as error:
-        return [], str(error)
-    if not answered.performed:
-        return [], answered.detail
-    waiting: list[str] = []
-    for one in as_blocks(as_block(as_value(answered.result)).get("blockers")):
-        try:
-            stood = tracker.standing(clears_at, one)
-        except config.ConfigError as error:
-            return [], str(error)
-        if not stood.get("dropped") and (stood.get("reached") or stood.get("closed")):
-            continue
-        named = str(stood.get("item"))
-        abroad = as_text(stood.get("repo"))
-        if abroad and repo and abroad.casefold() != repo.casefold():
-            named = f"{abroad}#{named}"
-        waiting.append(named)
-    return waiting, None
-
-
 def _label_of(name: str, block: Block) -> str:
     """What the opening calls a grouping: its own name, or its kind where it was given none."""
     word = name
@@ -2928,107 +2662,6 @@ def iteration(
             else:
                 found["why"].append(f"what blocks {named_item(stood['item'])}: {unread}")
     return found
-
-
-def read_ordering(skills_root: str) -> tuple[Optional[list[str]], str]:
-    """The project's ordering through its one runner (§ 12), or why it went unread."""
-    import plan_first  # noqa: PLC0415 -- the start's own reader of the ordering
-
-    return plan_first.read_ordering(skills_root)
-
-
-def next_offered(
-    skills_root: str | Path, flights: list[Flight], *, titles: Titles | None = None,
-    orderer: Orderer | None = None, gate: Gate | None = None,
-    read: int = CANDIDATES_READ, namer: Callable[[str], str] | None = None,
-    yielding: Sequence[str] = (),
-) -> Offered:
-    """The item the ordering offers next that can actually be taken.
-
-    ⛔ **Reported and never taken** (§ 24): naming it is a report, and claiming it
-    is the starting role's act. ⛔ **Read and never re-derived** (§ 12): the
-    first candidate the ordering printed that nothing in flight names, the
-    claims being the ones `in_flight` already read. A candidate somebody holds
-    is passed over, and so is one whose work has already merged: it is not open
-    work, whatever the ordering still lists.
-
-    ⛔ **A candidate a start would stop on is passed over too** (#634): one
-    carrying a label the project's own checks hold an item back by, one already
-    past the statuses a start accepts, and one waiting on an open item. An ordering offers and does not gate, so its first
-    line is routinely an item nobody can start. Where what holds a candidate
-    could not be read it is offered with `unchecked` saying so, never as free;
-    and past `read` candidates the answer is `cut`, never a longer wait.
-    `namer` names each item passed over, where a reader shows them with titles.
-
-    ⛔ **A candidate held only by labels that yield** (§ 5, `yielding`) is passed
-    over while anything later is free, and offered once nothing is, with
-    `yielded` naming them: the start's own reading of its grouping decides.
-    """
-    naming = namer or named_item
-    offered: Offered = {
-        "item": None, "title": None, "title_unread": None, "passed_over": [],
-        "unchecked": None, "cut": False, "unread": None, "yielded": [],
-    }
-    fallback: Optional[tuple[str, list[str], Optional[str]]] = None
-    candidates, why = (orderer or read_ordering)(str(skills_root))
-    if candidates is None:
-        offered["unread"] = why
-        return offered
-    held: dict[str, Flight] = {}
-    for flight in flights:
-        named = flight["item"]
-        if named is None:
-            continue
-        held.setdefault(named, flight)
-        keyed = carrier.KEYED_ITEM.match(named)
-        if keyed:
-            held.setdefault(str(keyed.group(1)), flight)
-    asked = 0
-    for candidate in candidates:
-        bare = candidate.lstrip("#")
-        match = carrier.KEYED_ITEM.match(bare)
-        holder = held.get(bare) or (held.get(str(match.group(1))) if match else None)
-        if holder is not None:
-            offered["passed_over"].append(f"{naming(bare)} ({holder['said']})")
-            continue
-        if gate is not None:
-            if asked >= read:
-                offered["cut"] = True
-                return offered
-            asked += 1
-            stopped, waiting, unread = gate(bare)
-            only = [label for label in yielding if f"held back by `{label}`" in stopped]
-            if stopped and not waiting and len(only) == len(stopped) and fallback is None:
-                # ⚠️ A label that held it stopped the reading before its blockers were asked.
-                fallback = (bare, only,
-                            unread or "what blocks it was not read while a label held it")
-            if stopped:
-                offered["passed_over"].append(f"{naming(bare)} ({'; '.join(stopped)})")
-                continue
-            if waiting:
-                offered["passed_over"].append(
-                    f"{naming(bare)} (blocked by "
-                    f"{', '.join(naming(one) for one in waiting)})"
-                )
-                continue
-            offered["unchecked"] = unread
-        return _offer(offered, bare, titles)
-    if fallback is not None:
-        bare, offered["yielded"], offered["unchecked"] = fallback
-        offered["passed_over"] = [one for one in offered["passed_over"]
-                                  if not one.startswith(f"{naming(bare)} (")]
-        return _offer(offered, bare, titles)
-    return offered
-
-
-def _offer(offered: Offered, bare: str, titles: Titles | None) -> Offered:
-    """`offered` naming `bare` as the item, with its title read where a reader is handed."""
-    offered["item"] = bare
-    if titles:
-        offered["title"], offered["title_unread"] = titles(bare)
-    else:
-        offered["title_unread"] = "the tracker was not asked"
-    return offered
 
 
 def _named(item: Optional[str], title: Optional[str]) -> str:
@@ -3484,63 +3117,6 @@ def moved_on_by(
     return owed
 
 
-def gate_from(
-    tracker: Asks | None, skills_root: str | Path, checks: Sequence[tuple[str, str]],
-    known: Mapping[str, Stood], *, startable: Sequence[str] = (INITIAL,),
-    repo: str | None = None, clears_at: str = TERMINAL,
-) -> Gate:
-    """What a start of one item would stop on, from what the iteration already read or the tracker."""
-    by_form: dict[str, Stood] = {}
-    for stood in known.values():
-        for form in _forms(stood["item"]):
-            by_form.setdefault(form, stood)
-
-    def gate(item: str) -> tuple[list[str], list[str], Optional[str]]:
-        seen = next((by_form[form] for form in _forms(item) if form in by_form), None)
-        if seen is not None:
-            held = _held_for(seen["stopped_by"], seen["started"], seen["status"])
-            if held or seen["blockers_read"]:
-                return held, seen["blocked_by"], None
-        if tracker is None:
-            return [], [], "the tracker could not be reached"
-        try:
-            named = carrier.tracker_identifier(item, skills_root=skills_root)
-            if seen is None:
-                if not tracker.implements("read_item"):
-                    return [], [], "this tracker cannot be asked for an item"
-                answered = tracker.invoke("read_item", named)
-                if not answered.performed:
-                    return [], [], answered.detail
-                read = tracker.standing(TERMINAL, as_value(answered.result))
-                carried = [str(one) for one in as_list(read.get("labels"))]
-                role = as_text(read.get("role")) or None
-                held = _held_for(
-                    [label for label, _stop in checks if label in carried],
-                    role is not None and role not in startable,
-                    as_text(read.get("status")) or None,
-                )
-                if held:
-                    return held, [], None
-        except (carrier.ClaimError, config.ConfigError) as error:
-            return [], [], str(error)
-        waiting, unread = blockers_of(tracker, named, repo, clears_at)
-        return [], waiting, unread
-
-    return gate
-
-
-def own_repo(configuration: Project) -> str | None:
-    """Which repository this is, for a blocker held in another.
-
-    ⚠️ One root's own remote, and none where the project carries several.
-    """
-    views = configuration.views
-    if len(views) != 1:
-        return None
-    return carrier.host_slug(
-        carrier.remote_url(next(iter(views.values())).code_root, REMOTE) or "") or None
-
-
 def brief(
     configuration: Project, *, tracker: Asks | None = None, here: str | None = None,
     changes: Changes | None = None, orderer: Orderer | None = None,
@@ -3562,7 +3138,7 @@ def brief(
     stated_prefixes = as_block(configuration.get("work_item.type_branch_prefix"))
     prefixes = tuple(sorted({str(value) for value in stated_prefixes.values() if value}))
     titled = titles or titles_from(tracker, configuration.skills_root)
-    key = project_key(configuration.skills_root)
+    key = tracker_key(configuration.skills_root)
     checks = label_checks(configuration.get("readiness"))
     startable = startable_roles(configuration.get("readiness"))
     bar = blocker_bar(configuration.get("readiness"))

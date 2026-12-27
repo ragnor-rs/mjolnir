@@ -1,6 +1,6 @@
 ## The bookkeeping role's derivations, and the round trip that is the resumability arm
 
-`plugins/mjolnir/scripts/save.py --self-test` runs in the `Save artifact` workflow, with no
+`plugins/mjolnir/scripts/_save_suite.py --self-test` runs in the `Save artifact` workflow, with no
 credential and no network. The rules are
 [schema § 23](../../plugins/mjolnir/config/schema/26-s23-session-bookkeeping--which-thirds-a.md#23-session-bookkeeping--which-thirds-a-project-runs)
 and its two subsections, together with

@@ -5,7 +5,7 @@ workflow and holds `release_runs.py` to
 [schema § 56](../../plugins/mjolnir/config/schema/59-s56-the-runs-a-release-takes-at-the-head-it.md#56-the-runs-a-release-takes-at-the-head-it-releases)'s
 rule. The keys are `Config.release_suites`, held by `_config_suite.py --self-test`. Each suite is
 taken by `release_suites.py` through `scenarios.py`'s launch and its reading of a host run. The cut
-reads the result through one gate, whose cases `release.py --self-test` runs too. The question over
+reads the result through one gate, whose cases `_release_suite.py --self-test` runs too. The question over
 a paid suite is `spend.py`'s, and the resources a run claims are `enforce.py`'s.
 
 ### What this check deliberately does not hold
