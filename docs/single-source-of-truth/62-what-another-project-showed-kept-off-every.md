@@ -14,7 +14,12 @@ host's client and a remote on disk, and holds:
   form the rule lists, and to printing no figure in the refusal;
 - a push to being read commit by commit, so a figure a later commit removes is still refused;
 - filing to a recorded reproduction and to the text the person was shown;
-- a session opened on another project to writing nothing to Mjolnir's tracker;
+- a session opened on another project to writing nothing to Mjolnir's tracker but the one issue
+  whose exact title and body the person picked `File it` on there;
+- a draft that holds a planted name, key, address or figure to being refused on both routes, with a
+  yes too, and to printing none of them;
+- a kept draft to being listed at a start on Mjolnir's repository, to one session at a time, and to
+  being filed there only after a reproduction and a yes;
 - one whole run of both reviews, the filing, the push and the change to carrying no planted value.
 
 Each rule is then broken in a copy, and the group that holds it has to redden.

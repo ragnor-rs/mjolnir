@@ -33,6 +33,15 @@ VERSION = re.compile(r"^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?(?:\+[0-9a-f]{8})?$")
 FIGURES = ("figure", "before", "calls", "calls_before", "hits", "judged", "wrong", "no_issue")
 STATED = ("kind", "name", "reason", "versions")
 KINDS = (*GUARDS, FAILURES, LENGTH, NOTE)
+DRAFTS = "drafts"
+DRAFT_FORMAT = 1
+DRAFT_NAME = re.compile(r"^lead-[0-9a-f]{8}\.json$")
+CREDENTIAL = "a credential"
+IDENTITY = "a name, an address or a key of the project this session is in, or of this machine"
+FIGURE = "a figure or a name kept privately"
+TOLD = "wording that says where the fault was met"
+UNKNOWN = "a project whose identity could not be read, or a private file that does not read"
+DRAFT_REFUSALS = (CREDENTIAL, IDENTITY, FIGURE, TOLD, UNKNOWN)
 
 
 class Refused(Exception):
@@ -243,6 +252,92 @@ def read() -> Reading:
 
 
 @dataclass
+class Draft:
+    lead: str
+    title: str
+    body: str
+    refused: list[str]
+    spans: list[tuple[int, int]]
+    version: str
+    at: str
+    filed: str = ""
+
+    def whole(self) -> str:
+        return f"{self.title}\n\n{self.body}"
+
+    def names(self) -> list[str]:
+        said = _decoded(self.whole())
+        return [said[start:end] for start, end in self.spans]
+
+
+@dataclass
+class Drafts:
+    found: dict[str, Draft] = field(default_factory=dict)
+    unread: list[str] = field(default_factory=list)
+    foreign: int = 0
+
+
+def _spans(listed: object) -> list[tuple[int, int]]:
+    found: list[tuple[int, int]] = []
+    for one in _list(listed):
+        start, end = (_list(one) + [None, None])[:2]
+        if not isinstance(start, int) or not isinstance(end, int) or not 0 <= start < end:
+            raise Unread("it is damaged")
+        found.append((start, end))
+    return found
+
+
+def _draft(path: Path) -> Draft | None:
+    try:
+        loaded: object = json.loads("\n".join(_lines(path)))
+    except ValueError:
+        raise Unread("it is damaged") from None
+    one = _block(loaded)
+    stated = one.get("format")
+    if isinstance(stated, int) and stated > DRAFT_FORMAT:
+        return None
+    refused = [_text(each) for each in _list(one.get("refused"))]
+    draft = Draft(_text(one.get("lead")), _text(one.get("title")), _text(one.get("body")), refused,
+                  _spans(one.get("spans")), _text(one.get("version")), _text(one.get("at")),
+                  _text(one.get("filed")))
+    if (stated != DRAFT_FORMAT or draft.lead != path.stem or not draft.title or not draft.body
+            or set(refused) - set(DRAFT_REFUSALS) or run_log._moment(draft.at) is None):
+        raise Unread("it is damaged")
+    return draft
+
+
+def _expired(draft: Draft) -> bool:
+    now, at = run_log._now(), run_log._moment(draft.at)
+    return at is None or at.year * 12 + at.month <= now.year * 12 + now.month - KEEP_MONTHS
+
+
+def drafts() -> Drafts:
+    where, found = place() / DRAFTS, Drafts()
+    try:
+        fault = _fault(os.lstat(where), True)
+        paths = [] if fault else sorted(where.iterdir())
+    except (FileNotFoundError, NotADirectoryError):
+        return found
+    except OSError as error:
+        fault, paths = f"the drafts do not read ({type(error).__name__})", []
+    if fault:
+        return Drafts(unread=[f"the kept drafts: {fault}"])
+    for path in paths:
+        if not DRAFT_NAME.match(path.name):
+            continue
+        try:
+            one = _draft(path)
+        except Unread as why:
+            found.unread.append(f"the kept draft of {path.stem}: {why}")
+            continue
+        if one is None:
+            found.foreign += 1
+        elif not _expired(one):
+            found.found[one.lead] = one
+    return found
+
+
+@dataclass
 class Lead:
     id: str
     kind: str
@@ -355,6 +450,13 @@ def _names(lead: Lead) -> re.Pattern[str]:
 class Held:
     names: list[str] = field(default_factory=list)
     unread: list[str] = field(default_factory=list)
+    words: list[str] = field(default_factory=list)
+
+
+def _carries_a_name(lead: Lead, draft: Draft, text: str) -> bool:
+    return bool(_names(lead).search(text)) and any(
+        re.search(rf"(?<![A-Za-z0-9]){re.escape(one)}(?![A-Za-z0-9])", text, re.IGNORECASE)
+        for one in draft.names())
 
 
 def _carried(lead: Lead, text: str) -> bool:
@@ -373,7 +475,8 @@ def _called(lead: Lead) -> str:
 
 def held(texts: Sequence[str], reading: Reading | None = None) -> Held:
     found = reading if reading is not None else read()
-    answer = Held(unread=list(found.unread))
+    kept = Drafts() if reading is not None else drafts()
+    answer = Held(unread=[*found.unread, *kept.unread])
     leads = list(joined(found.leads).values())
     if found.foreign:
         leads.append(Lead("", LENGTH, "", "", [], found.foreign))
@@ -384,10 +487,18 @@ def held(texts: Sequence[str], reading: Reading | None = None) -> Held:
         for lead in leads:
             if _called(lead) not in answer.names and _carried(lead, whole):
                 answer.names.append(_called(lead))
+            draft = kept.found.get(lead.id)
+            if (draft is not None and _called(lead) not in answer.words
+                    and _carries_a_name(lead, draft, whole)):
+                answer.words.append(_called(lead))
     return answer
 
 
 def refusal(found: Held, mjolnir: bool) -> str:
+    if found.words:
+        return (f"The text names {' and '.join(found.words)} beside a name kept privately from "
+                f"another project, and no name is printed here ({CITATION}). State the fault in "
+                "the terms of Mjolnir's own repository.")
     if found.names:
         return (f"The text names {' and '.join(found.names)} beside a figure kept privately from "
                 f"another project, and no figure is printed here ({CITATION}). Take the figure "

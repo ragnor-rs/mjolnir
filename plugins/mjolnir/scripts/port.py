@@ -91,9 +91,9 @@ import holder
 from _ports import (
     ASKED_AS, ASKS_FIRST, CLOSE_ITEM, CLOSING_LIST, FILED_INTO, GROUPING_ITEMS, LINK_DEPENDENCY,
     MARK_RELEASED, OPEN_GROUPINGS, Outcome, Port, READ_CURRENT, READ_RELEASED, TRACKER,
-    WRITE_BODY, WROTE_A_STATUS, _filing_grouping, _set_from, filing_grouping_refusal,
-    invocation_report, load as load, load_every, private_refusal, question_report,
-    refusal_report, set_report, tracker_named,
+    WRITE_BODY, WROTE_A_STATUS, _agreed_elsewhere, _filing_grouping, _mark_filed, _set_from,
+    filing_grouping_refusal, invocation_report, load as load, load_every, private_refusal,
+    question_report, refusal_report, set_report, tracker_named,
 )
 from _values import ConfigError
 
@@ -901,7 +901,7 @@ def main(argv: list[str]) -> int:
 
         import covers  # noqa: PLC0415
 
-        private = private_refusal(invoked, arguments, skills_root)
+        private = private_refusal(invoked, arguments, skills_root, filed_type)
         if private:
             print(f"Refused: {private}", file=sys.stderr)
             return 2
@@ -915,11 +915,12 @@ def main(argv: list[str]) -> int:
                 # ⛔ Before the port is loaded: a filing this session may not make is refused
                 # whatever its configuration says, and before anything is asked of the host.
                 # The tracker is named, and so the port loaded, only for a question.
-                filing = found_work.create_verdict(
-                    asked_words, title=arguments[0] if arguments else "",
-                    tracker=lambda: tracker_named(answering_port()),
-                    session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
-                )
+                if not _agreed_elsewhere(skills_root):
+                    filing = found_work.create_verdict(
+                        asked_words, title=arguments[0] if arguments else "",
+                        tracker=lambda: tracker_named(answering_port()),
+                        session=holder.identity(), cwd=os.getcwd(), skills_root=skills_root,
+                    )
                 if filing.refusal:
                     print(f"Refused: {filing.refusal}.", file=sys.stderr)
                     return 2
@@ -975,6 +976,9 @@ def main(argv: list[str]) -> int:
             )
             return 1
         said = {**invocation_report(answering.name, invoked, outcome), **covered}
+        if (invoked == "create_item" and (outcome.performed or outcome.failed)
+                and len(arguments) > 1):
+            said.update(_mark_filed(arguments, outcome, skills_root))
         if asked_words is not None:
             # Printed so whoever reads the reply can judge them, and as the person's only where
             # they are: a session that took no item files without them, and they went unchecked.

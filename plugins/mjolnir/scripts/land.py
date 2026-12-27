@@ -316,9 +316,10 @@ def private_refusal(args: _Arguments, landing: Landing) -> str:
     if not landing["slug"]:
         return ""
     import boundary  # noqa: PLC0415
+    import leads  # noqa: PLC0415
 
-    return boundary.sent_refusal([said], boundary.side_of_repo(str(landing["slug"])),
-                                 holder.identity())
+    return leads.sent_refusal([said], boundary.side_of_repo(str(landing["slug"])),
+                              holder.identity())
 
 
 def land(args: _Arguments, landing: Landing, run: Runner) -> dict[str, object]:

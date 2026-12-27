@@ -61,6 +61,7 @@ import claim  # noqa: E402 -- the one derivation of a change's base
 import config  # noqa: E402 -- the one typing of a parsed document
 import frozen  # noqa: E402
 import holder  # noqa: E402
+import leads  # noqa: E402
 import test_plan  # noqa: E402
 import title_form  # noqa: E402 -- what a title opens with
 
@@ -291,8 +292,8 @@ def prepared(args: _Arguments,
                                        args.skills_root, args.source_root)
     if code != 0:
         raise Refused(f"the outward check refused the title or the body:\n{said}")
-    private = boundary.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
-                                    holder.identity())
+    private = leads.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
+                                 holder.identity())
     if private:
         raise Refused(private)
     return base, body, notes
@@ -912,7 +913,7 @@ def self_test() -> int:
         def elsewhere(*_given: object) -> str:
             return "this session was opened elsewhere"
 
-        with unittest.mock.patch.object(boundary, "sent_refusal", elsewhere):
+        with unittest.mock.patch.object(leads, "sent_refusal", elsewhere):
             try:
                 prepared(leaking)
                 said = ""
@@ -921,7 +922,6 @@ def self_test() -> int:
         check("⛔ a session that may not write to Mjolnir's tracker opens no change",
               "opened elsewhere" in said, said)
 
-        import leads  # noqa: PLC0415
 
         (Path(one) / "plugins/mjolnir/.claude-plugin").mkdir(parents=True)
         (Path(one) / "plugins/mjolnir/.claude-plugin/plugin.json").write_text('{"name": "mjolnir"}')

@@ -5,7 +5,7 @@ import os
 import re
 import sys
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,10 +21,10 @@ from _test_transcripts import (  # noqa: E402
     write_transcript,
 )
 from found_work import (  # noqa: E402
-    ASKED_FLAG, A_CHOICE, Asking, DISMISSED, ENOUGH, FILE_IT, HERE, LEAVE_IT, NO, NOBODY,
-    NONE_OPEN, NOTHING_BEFORE, NOT_OURS, NO_FILING, NO_REPLY, NO_WORK, OWN_WORDS, SECOND_ACT,
-    SEVERAL, TITLE_APART, UNMARKED, Verdict, YES, _ANOTHER_ACT, _HUMAN, _OPENING, _SHOWN,
-    _THE_ASK, _block, _folded, _forbids, _items, _text, admitted, answers, asked, asked_report,
+    ASKED_FLAG, A_CHOICE, Asking, DISMISSED, ENOUGH, FILE_IT, HERE, LEAVE_IT, NO, NOBODY, NONE_OPEN,
+    NOTHING_BEFORE, NOT_OURS, NO_FILING, NO_REPLY, NO_WORK, OWN_WORDS, SECOND_ACT, SEVERAL,
+    TITLE_APART, UNMARKED, Verdict, YES, _ANOTHER_ACT, _HUMAN, _OPENING, _SHOWN, _THE_ASK, _block,
+    _folded, _forbids, _items, _text, admitted, answered_words, answers, asked, asked_report,
     asks_for_filing, create_verdict, fits, its_question, offers_filing, question_refusal,
     read_its_question, shown_words, stands_in, transcript_of, typed_prompts, typed_request,
 )
@@ -421,6 +421,37 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
                        answered(whole, FILE_IT)["permissionDecision"]}) == [YES])
 
 
+def _hold_answered_words(check: Callable[[str, bool, object], None]) -> None:
+    put = question("Fix it, now", "Leave it")
+    several = question("Fix it, now", "Leave it")
+    _block(_items(several["questions"])[0])["multiSelect"] = True
+    text = _text(_block(_items(put["questions"])[0]).get("question"))
+    unanswered: dict[str, object] = {text: {"unanswered": True}}
+    typed = "claim.py hangs"
+    cases: tuple[tuple[str, Mapping[str, object], Mapping[str, object], list[str]], ...] = (
+        ("text typed as an answer is theirs", put, answered(put, typed), [typed]),
+        ("⛔ an option they picked is not", put, answered(put, "Leave it"), []),
+        ("⛔ nor several of them", several, answered(several, "Fix it, now, Leave it"), []),
+        ("beside picked options, only what they typed is", several,
+         answered(several, f"Fix it, now, {typed}"), [typed]),
+        ("⛔ an answer a hook supplied is not", put, answered(put, typed, source="hook"), []),
+        ("⛔ nor one with no mark", put, {**answered(put, typed), "permissionDecision": None}, []),
+        ("⛔ nor one to a dialog that timed out", put, answered(put, typed, afkTimeoutMs=60000), []),
+        ("⛔ nor one marked unanswered", put, answered(put, typed, annotations=unanswered), []),
+        ("⛔ nor one to another question than was put", put,
+         answered(put, typed, questions=question("Other")["questions"]), []),
+        ("⛔ nor one of another agent's", put, {**answered(put, typed), "isSidechain": True}, []),
+        ("⛔ nor text pasted into it", put, answered(
+            put, f"<pasted_content id=\"1\">{typed}</pasted_content id=\"1\">"), []),
+    )
+    for label, asked_with, came_back, wanted in cases:
+        records = [prompt("go on"), put_question(asked_with), dict(came_back)]
+        found = [one.text for one in answered_words(records)]
+        check(label, found == wanted, found)
+        check(f"{label}, and it is no typed prompt", len(typed_prompts(records)) == 1,
+              typed_prompts(records))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -428,6 +459,10 @@ def self_test() -> int:
         nonlocal failures
         print(f"  {'ok  ' if held else 'FAIL'}  {label}" + ("" if held else f": {detail}"))
         failures += 0 if held else 1
+
+    print("Words typed as an own answer in the question tool:")
+    _hold_answered_words(check)
+    print()
 
     words = "file an issue for the export bug"
     human = prompt("go on", promptSource="typed")

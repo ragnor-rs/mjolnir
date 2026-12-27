@@ -1375,6 +1375,7 @@ documents:
         - "plugins/mjolnir/config/schema/11-s8-language-register-audience--per-artifact.md"
         - "plugins/mjolnir/config/schema/13-s10-branch-model.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/22-s19-a-command-that-spends-and-the.md"
         - "plugins/mjolnir/config/schema/24-s21-a-command-that-could-open-a-session-on-a.md"
         - "plugins/mjolnir/config/schema/25-s22-what-enters-the-window-bounded-where-the.md"
@@ -2236,7 +2237,9 @@ documents:
         - "plugins/mjolnir/config/schema/08-s5-readiness-gate--an-ordered-predicate.md"
         - "plugins/mjolnir/config/schema/12-s9-day-log.md"
         - "plugins/mjolnir/config/schema/16-s13-what-counts-as-done--an-ordered-check.md"
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
         - "plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md"
+        - "plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md"
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
       derived_from: ["docs/configuration-surface.md"]
     - document: "docs/divergences-and-rulings/12-5-what-the-day-log-adds.md"
@@ -3165,6 +3168,7 @@ documents:
         - "plugins/mjolnir/skills/file-work-item/references/fit-check.md"
         - "plugins/mjolnir/skills/file-work-item/references/grouping.md"
         - "plugins/mjolnir/skills/file-work-item/references/levels.md"
+        - "plugins/mjolnir/skills/file-work-item/references/mjolnir-bug.md"
         - "plugins/mjolnir/skills/file-work-item/references/no-checklist.md"
         - "plugins/mjolnir/skills/file-work-item/references/no-type-or-template.md"
         - "plugins/mjolnir/skills/file-work-item/references/open-questions.md"
@@ -3237,6 +3241,11 @@ documents:
     - document: "plugins/mjolnir/skills/file-work-item/references/levels.md"
       may_name: ["plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"]
       derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/file-work-item/references/mjolnir-bug.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md"
+        - "plugins/mjolnir/skills/start/references/review-due.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/no-checklist.md"
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
@@ -3253,7 +3262,9 @@ documents:
       may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/priority.md"
-      may_name: ["plugins/mjolnir/config/schema/07-s4-work-item-facets.md"]
+      may_name:
+        - "plugins/mjolnir/config/schema/07-s4-work-item-facets.md"
+        - "plugins/mjolnir/skills/file-work-item/references/mjolnir-bug.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/file-work-item/references/relation.md"
       may_name: ["plugins/mjolnir/config/schema/06-s3-tracker-port.md"]

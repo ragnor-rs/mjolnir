@@ -9,3 +9,5 @@ the item is filed without one. Where the facet is absent the reader says so and 
 reported as **unused** rather than silently dropped. **No tier is ever derived** — not from the
 request's urgency, not from what the item blocks — so an argument that carries none leaves the item
 unranked.
+
+A lead's id, `lead-…`, is no priority: [`mjolnir-bug.md`](mjolnir-bug.md) is read for it instead.

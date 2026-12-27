@@ -6496,8 +6496,9 @@ def write_offer(address: str, checked: str, merged: str, given: str, by: str, at
 def _post_record(slug: str, number: str, body: str, said: str,
                  runner: HostRun) -> tuple[str, int]:
     import boundary  # noqa: PLC0415
+    import leads  # noqa: PLC0415
 
-    private = boundary.sent_refusal([body], boundary.side_of_repo(slug), holder.identity())
+    private = leads.sent_refusal([body], boundary.side_of_repo(slug), holder.identity())
     if private:
         return f"Refused: {private} Nothing was written.", 2
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False, encoding="utf-8") as out:

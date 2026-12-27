@@ -1170,6 +1170,47 @@ def results(records: Iterable[Mapping[str, object]],
     return found
 
 
+def _own_part(value: str, labels: list[str], several: bool) -> str:
+    if not several:
+        return "" if value in labels else value
+    for label in sorted(labels, key=len, reverse=True):
+        value = re.sub(rf"(?:^|(?<=,)|(?<=, )){re.escape(label)}(?=,|$)", "", value)
+    return value.strip(", ")
+
+
+def answered_words(records: Iterable[Mapping[str, object]]) -> list[Typed]:
+    put: dict[str, object] = {}
+    found: list[Typed] = []
+    for at, record in enumerate(records):
+        if record.get("isSidechain") or record.get("type") not in ("assistant", "user"):
+            continue
+        for part in map(_block, _items(_block(record.get("message")).get("content"))):
+            if record.get("type") == "assistant":
+                if part.get("type") == "tool_use" and part.get("name") == QUESTION_TOOL:
+                    put[_text(part.get("id"))] = _block(part.get("input")).get("questions")
+                continue
+            asked_with = put.get(_text(part.get("tool_use_id")))
+            decided = _block(record.get("permissionDecision"))
+            result = _block(record.get("toolUseResult"))
+            if (part.get("type") != "tool_result" or not asked_with
+                    or decided.get("decision") != "accept"
+                    or decided.get("source") != "user_temporary"
+                    or result.get("questions") != asked_with
+                    or result.get("afkTimeoutMs") is not None):
+                continue
+            for one in map(_block, _items(asked_with)):
+                text = _text(one.get("question"))
+                if _block(_block(result.get("annotations")).get(text)).get("unanswered"):
+                    continue
+                labels = [_text(_block(each).get("label")) for each in _items(one.get("options"))]
+                own = _own_part(_text(_block(result.get("answers")).get(text)), labels,
+                                one.get("multiSelect") is True)
+                own = _PASTED.sub("\n", own)
+                if own.strip():
+                    found.append(Typed(own, at=at))
+    return found
+
+
 def _yes_stands(answer: Answer, prompts: Iterable[Typed]) -> bool:
     """Whether an answer is a yes, and the person has typed nothing since. ⛔ Whatever they typed: no
     list of wordings says which message takes a yes back, and asking again costs a pick."""

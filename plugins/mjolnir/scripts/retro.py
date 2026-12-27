@@ -4,7 +4,9 @@
 The rule is `schema.md § 61`, cited and not restated.
 
 Usage:
-    retro.py decide   [--root DIR]     whether a review is due; exit 0 has this session hold it
+    retro.py decide   [--root DIR]     whether a review is due, and under `drafts` the drafted
+                                       issues that wait; exit 0 has this session hold what is
+                                       listed, and `due` says whether that is the review
     retro.py collect  [--root DIR]     read the records and earlier fixes, and draw the sample
     retro.py form     [--root DIR]     the brief the critic is handed with the sample
     retro.py judged   --file REPORT [--root DIR]
@@ -246,6 +248,29 @@ def _holds_an_item(session: str, kept: Kept) -> bool:
 
 
 def decide(kept: Kept) -> tuple[Record, int]:
+    said, code = _review_due(kept)
+    waiting, unread = _drafts(kept, session_id())
+    if unread:
+        said["unread"] = [*_list(said.get("unread")), *unread]
+        code = UNREAD if code == NOTHING else code
+    if waiting:
+        said["drafts"] = waiting
+        code = SOMETHING
+    return said, code
+
+
+def _drafts(kept: Kept, session: str) -> tuple[list[Record], list[str]]:
+    asked = (session and run_log.own_repository(kept.top) and leads.any_draft()
+             and _somebody_answers(session))
+    if not asked or _holds_an_item(session, kept):
+        return [], []
+    try:
+        return leads.waiting(kept.where, session)
+    except (leads.Unread, OSError) as why:
+        return [], [str(why) if isinstance(why, leads.Unread) else type(why).__name__]
+
+
+def _review_due(kept: Kept) -> tuple[Record, int]:
     import config  # noqa: PLC0415
 
     session = session_id()

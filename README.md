@@ -154,6 +154,8 @@ the loop above, on [`.claude/mjolnir.yaml`](.claude/mjolnir.yaml).
 ## Help and contributing
 
 Questions and defects go to [the issue tracker](https://github.com/ragnor-rs/mjolnir/issues).
+From a session in your own project, ask it to file a Mjolnir bug: you read the whole issue first,
+and nothing is sent without your yes ([§ 14](plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine)).
 
 ### Who this page is written for
 

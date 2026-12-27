@@ -419,6 +419,10 @@ file a month, readable by this user alone, for six months.
   symbolic link, another user's or inside a repository is reported as unread, with the cause.
 - **An entry another version kept can name what this one does not ship.** It is reported and not
   shown, its figures are still held, and it stops no text by itself.
+- **A drafted issue is a file of its own**, under `drafts`, named by its lead's id. It holds the
+  title, the body, the kinds the check found and where in the text, and the issue's number once
+  filed. The same limits of place, owner and age hold. ⛔ One the check found something in is shown
+  to no session: the person reads it with `leads.py figures`.
 
 What was reproduced, offered, filed or declined is kept beside the review's own record, in the
 clone of Mjolnir's repository.

@@ -105,7 +105,8 @@ Whether a review of what Mjolnir recorded here is due is read before an item is 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/retro.py" decide --root <skills-root>
 ```
 
-⛔ Read [`references/review-due.md`](references/review-due.md) when it exits 0. Exit 3 ⇒ the reply
+⛔ Read [`references/review-due.md`](references/review-due.md) when it exits 0: `due: false` beside
+`drafts` means no review is due and a kept draft of a Mjolnir bug waits. Exit 3 ⇒ the reply
 says nothing of it. Whatever it exits, the reply names each record listed under `unread`, and a
 refusal. None of them stops this start.
 
