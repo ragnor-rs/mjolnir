@@ -287,7 +287,7 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
     check("a small change runs its own scenarios, and starts no smoke scenario it does not reach",
           answer["exit"] == 0 and one.started() == [FLOW], answer)
     check("and the ones left out are counted as not run, with the radius as the reason",
-          left.get("count") == 2 and left.get("scenarios") == [OTHER, THIRD]
+          left.get("count") == 2 and left.get("scenarios") == [f"{OTHER}::test_other", f"{THIRD}::test_third"]
           and "Not run: 2 scenarios, since a small radius" in said, answer)
     one = planted(WIDER)
     one.was_read("medium")
@@ -316,6 +316,48 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
           answer["exit"] == 6 and "named.cases" in why(answer) and shown["exit"] == 6
           and "named.cases" in why(shown) and not one.started(), (answer, shown))
 
+    one = planted({**WIDER, OTHER: "def test_other():\n    pass\ndef test_two():\n    pass\n"})
+    one.write("e2e/pages.spec.ts", "test('a page')\n")
+    one.commit("a file no parser here reads")
+    mixed = one.resolved(one.suite(named={"cases": "e2e/*.[pt][ys]", "command": one.runner},
+                                    smoke_scenarios=[f"{OTHER}::test_two"]),
+                          follows={"uncounted": ["e2e/**"]})
+    answer, said = took(one, mixed)
+    check("⛔ each scenario of a file left out whole is counted, and a file no parser reads is "
+          "counted as a file", "Not run: 3 scenarios and 1 file whose scenarios cannot be counted"
+          in said, answer)
+    one.was_read("medium")
+    answer, said = took(one, mixed)
+    check("and running one of a file's scenarios lowers that count by one",
+          "Not run: 2 scenarios and 1 file" in said and answer["exit"] == 0, answer)
+    one = planted(WIDER)
+    one.was_read("medium")
+    renamed = one.resolved(one.suite(smoke_scenarios=[f"{OTHER}::test_gone"]), follows=READS)
+    answer, said = took(one, renamed)
+    check("⛔ a smoke scenario named by id is missing where its file no longer states it",
+          answer["exit"] == 1 and answer["missing"] == [f"{OTHER}::test_gone"]
+          and not one.started(), answer)
+    one = planted(WIDER)
+    one.was_read("medium")
+    one.write(OTHER, "def test_other():\n    assert True\n")
+    one.commit("edit a smoke scenario")
+    answer, said = took(one, one.resolved(one.suite(smoke_scenarios=[OTHER]), follows=READS))
+    check("a medium change that edits a smoke scenario is not widened by that file",
+          answer["exit"] == 0 and answer["widened_by"] == []
+          and one.started() == [f"{FLOW} {OTHER}"], answer)
+    one = planted(WIDER)
+    guarded = one.resolved(follows=GUARDED)
+    foreign = scenarios.run(scenarios.Pass(guarded, one.root, "8", None, _no_host))
+    check("⛔ a run on another item's branch is refused, and keeps no radius for the item it names",
+          foreign["exit"] == 6 and "not item 8" in why(foreign) and not radius.kept_readings(
+              os.path.join(os.path.dirname(one.store()), "8")), foreign)
+    one.write("loose.py", "VALUE = 2\n")
+    one.commit("a loose file")
+    answer, said = took(one, guarded)
+    check("a change already large names a file nothing covers, and is not said to be widened by it",
+          answer["widened_by"] == [] and "`loose.py`" in said and "so more run" not in said
+          and answer["coverage"] == scenarios.NO_COVERAGE, answer)
+
     print("\nA radius that could not be read:")
     one = planted(WIDER)
     one.write("app/core.py", "VALUE = 2\n")
@@ -325,6 +367,9 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
     check("⛔ with one signal unread and the others small the smoke set runs, and the reply names it",
           answer["exit"] == 0 and one.started() == [f"{FLOW} {OTHER}"]
           and "Not read" in said and "app/core.py" in said, answer)
+    took(one, one.resolved(one.suite(smoke_scenarios=[OTHER]), covers=True, follows=READS))
+    check("and a second run at the same commit keeps no second copy of that reading",
+          len(kept(one)) == 1, kept(one))
     one = planted(WIDER)
     this = one.passing(one.resolved(one.suite(smoke_scenarios=[OTHER]), follows=READS), _no_host)
     this.base = "nowhere"
@@ -394,7 +439,7 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
     check("⛔ after a no the wider ones are declined, and the small row is asked about alone",
           answer["exit"] == 5 and answer["declined"] == [OTHER] and answer["owed"] == [FLOW]
           and f"--scenario {OTHER}" not in why(answer) and not one.started()
-          and "declined by the person: 1 scenario" in said, answer)
+          and "declined by the person: " + OTHER + "." in said, answer)
     check("and the change still owes it",
           scenarios.read(one.passing(paid, _no_host))["exit"] == 1, answer)
     answer, said = took(one, paid, asked=scenarios.Asked(spends=NAME, scenarios=(FLOW,),
@@ -435,12 +480,35 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
     host = _Host(listed=False)
     answer, said = took(one, by_hand, host, scenarios.Asked(refused=WORKFLOW))
     check("a no to a start by hand declines the wider ones, and the small row is asked about",
-          answer["exit"] == 5 and answer["declined"] == [OTHER] and OTHER not in why(answer)
+          answer["exit"] == 5 and answer["declined"] == [OTHER]
+          and f"--scenario {OTHER}" not in why(answer)
+          and f"declined before still count as not run: {OTHER}." in why(answer)
           and not host.did("dispatch"), answer)
+    bare = f"yes, {WORKFLOW} on {BRANCH}"
+    answer, said = took(one, by_hand, host, scenarios.Asked(go=bare))
+    check("⛔ a go that names no scenarios and no radius starts nothing, and undoes no no",
+          answer["exit"] == 5 and answer["declined"] == [OTHER] and not host.did("dispatch"),
+          answer)
     answer, said = took(one, by_hand, _Host("executed 2"))
     check("and a run the person starts on the host is read over that no",
           answer["exit"] == 0 and answer["declined"] == []
           and answer["owed"] == [FLOW, OTHER], answer)
+    one.commit("one more")
+    one.push()
+    host = _Host("executed 2", listed=False)
+    took(one, by_hand, host, scenarios.Asked(refused=WORKFLOW))
+    answer, said = took(one, by_hand, host, scenarios.Asked(
+        go=bare, scenarios=(FLOW,), radius=text_of(one, by_hand)))
+    again, said = took(one, by_hand, host)
+    check("⛔ a go for the small row starts the workflow once, and the declined one stays not run",
+          answer["exit"] == 0 and host.did("dispatch") == 1 and answer["declined"] == [OTHER]
+          and again["exit"] == 0 and again["declined"] == [OTHER], (answer, again))
+    one.commit("another free one")
+    free_push = one.resolved(hosted, remote=True, follows=READS)
+    answer, said = took(one, free_push, _Host(listed=False), scenarios.Asked(refused=WORKFLOW))
+    check("⛔ a no to a free workflow the push starts is kept nowhere",
+          answer["exit"] == 6 and "costs nothing" in why(answer)
+          and all(one_no.get("head") != one.head() for one_no in refusals(one, free_push)), answer)
     one.commit("another")
     costs = one.suite(workflow=WORKFLOW, starts_copy=None, needs=["deploy", "money"],
                       smoke_scenarios=[OTHER])
@@ -504,9 +572,22 @@ def _follow_the_radius(planted: Callable[[dict[str, str] | None], _Repository], 
     off = one.resolved(one.suite(smoke_scenarios=[OTHER]), covers=True)
     before = scenarios.owed(one.passing(off, _no_host))
     answer, said = took(one, off)
-    check("with the radius off nothing is added to what is owed or printed, and none is kept",
-          set(before) == KEYS and set(answer) == KEYS | {"suites", "why"} and not kept(one)
-          and one.started() == [FLOW], (before, answer))
+    shown = scenarios.read(one.passing(off, _no_host))
+    owes: reader.Block = {
+        "item": ITEM, "planned": [FLOW], "reached": [FLOW], "reaches_no_scenario": ["loose.py"],
+        "coverage": None, "head": one.head(), "owed": [FLOW], "missing": [], "remote": False,
+        "against_their_record": {"state": "unrecorded", "files": [FLOW]}, "exit": 0}
+    suite_ran: reader.Block = {"suite": "test_tiers.tiers[0]", "scenarios": [FLOW],
+                               "read_from_the_record": [], "exit": 0}
+    passed: reader.Block = {"scenario": FLOW, "state": ties.PASSING, "said": "passed",
+                            "executed": 1, "where": ties.HERE_RUN}
+    ran_all: reader.Block = {**owes, "why": "every owed scenario passed at this commit",
+                             "suites": [suite_ran]}
+    read_all: reader.Block = {**owes, "results": [passed]}
+    check("⛔ with the radius off `plan`, `run` and `read` print what they print with no radius "
+          "stated anywhere, and none is kept",
+          before == owes and answer == ran_all and shown == read_all
+          and not kept(one) and one.started() == [FLOW], (before, answer, shown))
     one.was_read("large")
     unit: reader.Block = {"tier": "unit", "needs": [], "started": "automatic",
                           "selects": "every case"}

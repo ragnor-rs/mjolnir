@@ -2451,8 +2451,10 @@ ANSWERED_BY: dict[str, Answer] = {
         "Should the effort of planning and review follow how much a change can break? With "
         "`read`, a change few files depend on is planned one effort step lower, and one that "
         "touches a path you name, or a file many others name, is planned and reviewed one step "
-        "higher, with at least two reviewing agents on its diff. That costs less on small "
-        "changes and more on risky ones. With `none`, or a stated reason, every change is "
+        "higher, with at least two reviewing agents on its diff. Where the project has an "
+        "end-to-end suite, a larger change also runs more of its scenarios before its pull "
+        "request opens, up to all of them, and a paid run is still asked about first. That costs "
+        "less on small changes and more on risky ones. With `none`, or a stated reason, every change is "
         "planned and reviewed at the same level (§ 57).",
     ),
     "levels.radius.guarded": ask(

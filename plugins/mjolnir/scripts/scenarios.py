@@ -9,7 +9,7 @@ Usage:
                                               what is owed, each missing scenario named
     scenarios.py [--skills-root S] run --item N [--root R] [--base B] [--timeout S]
                  [--spends SUITE --scenario FILE_OR_ID... [--radius TEXT]]
-                 [--refused SUITE] [--go TEXT]
+                 [--refused SUITE] [--go TEXT [--scenario FILE_OR_ID... --radius TEXT]]
                                               run what has no result at this commit
     scenarios.py [--skills-root S] read --item N [--root R] [--base B] [--scenario FILE_OR_ID...]
                                               the kept results at this commit; starts nothing.
@@ -18,9 +18,9 @@ Usage:
     scenarios.py [--skills-root S] path --item N [--root R]
     scenarios.py --self-test
 
-Exit status: 0 every owed scenario passed at this commit, 1 a planned scenario
-is missing from the commit, or one failed or executed nothing (for `read`: one
-has no pass at this commit), 2 the configuration, the tree, the record or the
+Exit status: 0 every owed scenario passed at this commit, 1 a planned or a smoke
+scenario is missing from the commit, or one failed or executed nothing (for
+`read`: one has no pass at this commit), 2 the configuration, the tree, the record or the
 host could not be read, or a host run has no result yet, 3 nothing is owed,
 4 the local ones passed and a host run waits for the push, 5 the person is
 asked, the question printed, 6 a stop for the printed reason. Where several
@@ -79,6 +79,8 @@ REASONS_SHOWN = 3
 NAMES_SHOWN = 10
 BEYOND = "beyond"
 DECLINED = "not run, declined by the person"
+REST = "the rest of "
+NO_COVERAGE = "the project does not record which code each scenario covers"
 
 
 class Unread(Exception):
@@ -132,6 +134,7 @@ class Pass:
     added: tuple[str, ...] = ()
     radius_text: str | None = None
     started_by_hand: tuple[str, ...] = ()
+    declined: tuple[str, ...] = ()
 
     def path(self) -> str:
         return ties.scenario_path(self.resolved, self.root, self.item)
@@ -157,6 +160,12 @@ def _branch(root: str) -> str:
     return _git(root, "rev-parse", "--abbrev-ref", "HEAD")
 
 
+def _on_another_branch(this: Pass) -> bool:
+    branch = _branch(this.root)
+    return bool(holder.item_of(branch)) and not claim.ref_is_for_item(
+        branch, this.asked.carried_by or this.item)
+
+
 def _file(scenario: str) -> str:
     return register.node_id(scenario)[0]
 
@@ -164,8 +173,7 @@ def _file(scenario: str) -> str:
 def _covered(this: Pass) -> tuple[list[str], list[str], str | None]:
     facet = register.from_config(this.resolved)
     if not isinstance(facet, dict) or facet.get("carrier") != "file" or not facet.get("covers"):
-        return [], [], ("the project does not record which code each scenario covers, so only the "
-                        "planned scenarios are owed")
+        return [], [], f"{NO_COVERAGE}, so only the planned scenarios are owed"
     try:
         start = None if this.base is None else register.merge_base(this.root, this.base)
         reach = register.reaches(register.read_subject(
@@ -174,7 +182,7 @@ def _covered(this: Pass) -> tuple[list[str], list[str], str | None]:
     except register.Unreadable as error:
         raise Unread(f"which scenarios this change reaches could not be read: {error}") from error
     if reach is None:
-        return [], [], "the project does not record which code each scenario covers"
+        return [], [], NO_COVERAGE
     return sorted(reach.reached), sorted(reach.unreached), None
 
 
@@ -254,8 +262,10 @@ def _radius_at(this: Pass, head: str) -> tuple[list[radius.Reading], radius.Read
 def _keep_the_radius(this: Pass) -> None:
     if not _reads_radius(this) or this.resolved.end_to_end()["carried"] is not True:
         return
-    _readings, taken, fresh = _radius_at(this, ledger.head(this.root))
-    if not fresh:
+    if _on_another_branch(this):
+        return
+    readings, taken, fresh = _radius_at(this, ledger.head(this.root))
+    if not fresh or taken in readings[:-1]:
         return
     try:
         holder.guard_write(this.root, this.item, "`scenarios.py run`")
@@ -299,8 +309,17 @@ def _declined(this: Pass, head: str, added: list[str]) -> list[str]:
                for scenario in reader.as_texts(one.get(BEYOND))}
     found = [one for one in added if one in refused and one not in this.started_by_hand]
     ran = _standing(this, found) if found else {}
-    return [one for one in found if one not in ran and not _go_names(this, refused[one])
-            and not (this.asked.spends == refused[one] and one in this.asked.scenarios)]
+    return [one for one in found if one not in ran and not (
+        one in this.asked.scenarios
+        and (this.asked.spends == refused[one] or _go_names(this, refused[one])))]
+
+
+def _is_there(this: Pass, head: str, scenario: str, held: set[str]) -> bool:
+    path, name = register.node_id(scenario)
+    if path not in held:
+        return False
+    stated = None if name is None else _stated_in(this.root, head, path)
+    return stated is None or name in stated
 
 
 def _left_out(this: Pass, head: str, every: list[str], named: list[str]) -> list[str]:
@@ -308,24 +327,34 @@ def _left_out(this: Pass, head: str, every: list[str], named: list[str]) -> list
     for path in every:
         if path in named:
             continue
-        inside = {one.partition("::")[2] for one in named if _file(one) == path}
-        stated = _stated_in(this.root, head, path) if inside else None
-        if not inside:
-            out.append(path)
-        elif stated is None:
-            out.append(f"the rest of {path}")
-        else:
+        inside = {register.node_id(one)[1] or "" for one in named if _file(one) == path}
+        stated = _stated_in(this.root, head, path)
+        if stated is not None:
             out.extend(f"{path}::{one}" for one in sorted(stated - inside))
+        else:
+            out.append(f"{REST}{path}" if inside else path)
     return out
 
 
-def _count(number: int) -> str:
-    return f"{number} scenario{'' if number == 1 else 's'}"
+def _count(names: list[str]) -> str:
+    single = sum(1 for one in names if register.NODE_SEPARATOR in one)
+    whole = len(names) - single
+    said = [f"{single} scenario{'' if single == 1 else 's'}"] if single or not whole else []
+    if whole:
+        said.append(f"{whole} file{'' if whole == 1 else 's'} whose scenarios cannot be counted")
+    return " and ".join(said)
 
 
 def _shortened(names: list[str]) -> str:
     more = len(names) - NAMES_SHOWN
     return ", ".join(names[:NAMES_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def not_run(left: list[str], reason: str, declined: list[str]) -> list[str]:
+    said = [f"Not run: {_count(left)}, since {reason}: {_shortened(left)}."] if left else []
+    if declined:
+        said.append(f"Not run, declined by the person: {', '.join(declined)}.")
+    return said
 
 
 def _quoted(names: list[str]) -> str:
@@ -339,12 +368,14 @@ def _by_radius(this: Pass, head: str, small: list[str], unreached: list[str],
     suites = reader.as_blocks(this.resolved.end_to_end()["suites"])
     uncounted = [globs.glob(one)
                  for one in reader.as_texts(this.resolved.get(reader.RADIUS_UNCOUNTED))]
-    own = {_register_path(this), *(_file(one) for one in small)}
-    uncovered = [path for path in (here["files"] if unrecorded else unreached)
-                 if path not in own and not any(one.fullmatch(path) for one in uncounted)]
     smoke = [one for suite in suites for one in reader.as_texts(suite[reader.SMOKE_SCENARIOS])]
     row = radius.RADII.index(standing["radius"])
-    if uncovered:
+    own = {_register_path(this), *(_file(one) for one in small),
+           *(_file(one) for one in smoke if row >= MEDIUM)}
+    uncovered = [path for path in (here["files"] if unrecorded else unreached)
+                 if path not in own and not any(one.fullmatch(path) for one in uncounted)]
+    widened = [] if row == LARGE else uncovered
+    if widened:
         row = min(row + 1, LARGE)
         if row == MEDIUM and not _beyond(small, smoke):
             row = LARGE
@@ -376,34 +407,34 @@ def _by_radius(this: Pass, head: str, small: list[str], unreached: list[str],
     if unread:
         said.append(f"Not read, so the change is not taken for a small one: {'; '.join(unread)}.")
         text += f"; not read: {'; '.join(unread[:REASONS_SHOWN])}"
-    if uncovered:
-        said.append(f"No scenario is recorded as covering {_quoted(uncovered)}, so more run: the "
+    if widened:
+        said.append(f"No scenario is recorded as covering {_quoted(widened)}, so more run: the "
                     f"scenarios of a {name} radius.")
         text += (f"; run as {name}, since no scenario is recorded as covering "
-                 f"{', '.join(uncovered[:REASONS_SHOWN])}")
-        if len(uncovered) > REASONS_SHOWN:
-            text += f" and {len(uncovered) - REASONS_SHOWN} more"
+                 f"{', '.join(widened[:REASONS_SHOWN])}")
+        if len(widened) > REASONS_SHOWN:
+            text += f" and {len(widened) - REASONS_SHOWN} more"
+    elif uncovered:
+        said.append(f"No scenario is recorded as covering {_quoted(uncovered)}. A large radius "
+                    "asks for every scenario already.")
     out: reader.Block = {
         "radius": {"row": name, "read": standing["radius"], "at": standing["at"],
                    "because": [*standing["because"]], "unread": [*unread]},
-        "widened_by": [*uncovered], "added": [*added], "declined": [*declined],
+        "widened_by": [*widened], "added": [*added], "declined": [*declined],
         "smoke_missing": [*bare] if row == MEDIUM else [], "smoke": [*smoke]}
     if row == MEDIUM and bare:
         said.append(f"No smoke set is stated for {_quoted(bare)} "
                     f"(`test_tiers.tiers[].{reader.SMOKE_SCENARIOS}`), so no smoke scenario of it "
                     "ran, and that is not a pass.")
+    reason = f"a {name} radius does not ask for {'it' if len(left) == 1 else 'them'}"
     if left:
-        reason = f"a {name} radius does not ask for {'it' if len(left) == 1 else 'them'}"
         out["left_out"] = {"count": len(left), "scenarios": [*left], "reason": reason}
-        said.append(f"Not run: {_count(len(left))}, since {reason}: {_shortened(left)}.")
+    said += not_run(left, reason, declined)
     if unlisted and row != LARGE:
         said.append(f"How many scenarios of {_quoted(unlisted)} were not run is unknown: the suite "
                     "states no `named.cases` to list them by.")
-    if declined:
-        said.append(f"Not run, declined by the person: {_count(len(declined))}: "
-                    f"{', '.join(declined)}.")
     out["reply"] = [*said]
-    this.added = tuple(added)
+    this.added, this.declined = tuple(added), tuple(declined)
     this.radius_text = " ".join(text.replace("`", "").split())
     return owed_now, out, stop if row == LARGE else ""
 
@@ -425,6 +456,8 @@ def owed(this: Pass) -> reader.Block:
                                             uncounted is not None)
         smoke = [one for one in reader.as_texts(by_radius.pop("smoke")) if one in every]
         out.update(by_radius)
+        if uncounted is not None:
+            out["coverage"] = NO_COVERAGE
     if not every and not stop:
         why = ("no test plan is kept for the item" if plan is None
                else "the test plan names no end-to-end scenario") + (
@@ -438,7 +471,8 @@ def owed(this: Pass) -> reader.Block:
     head = ledger.head(this.root)
     held = register.tracked_at(this.root, head)
     missing = [one for one in planned if one not in held]
-    lacking = [one for one in smoke if _file(one) not in held and one not in missing]
+    lacking = [one for one in smoke if one not in missing
+               and not _is_there(this, head, one, held)]
     if plan is not None and planned:
         recorded = test_plan._load(os.path.join(_item_dir(this), "scenarios.json"))
         out["against_their_record"] = test_plan.scenario_state(this.root, plan, recorded)
@@ -493,9 +527,8 @@ def _keep(this: Pass, **more: reader.Block) -> None:
 
 
 def _hold_the_tree(this: Pass) -> None:
-    branch = _branch(this.root)
-    ours = this.asked.carried_by or this.item
-    if holder.item_of(branch) and not claim.ref_is_for_item(branch, ours):
+    if _on_another_branch(this):
+        branch, ours = _branch(this.root), this.asked.carried_by or this.item
         raise Halt(STOP, f"{this.root} is on `{branch}`, which is not item {ours}'s branch, so "
                    "a copy started from it is another item's. Where that branch carries item "
                    f"{this.item} too, name the item it is cut for with `--carried-by`")
@@ -557,31 +590,44 @@ def _why_these(this: Pass, scenarios: list[str]) -> str:
     return f" The change's radius: {this.radius_text}.{after}"
 
 
+def _flags(this: Pass, scenarios: list[str]) -> str:
+    flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
+    return flags if this.radius_text is None else (
+        f"{flags} --radius {shlex.quote(this.radius_text)}")
+
+
+def _is_for_these(this: Pass, scenarios: list[str]) -> bool:
+    return this.radius_text is None or (
+        sorted(this.asked.scenarios) == sorted(scenarios)
+        and this.asked.radius == this.radius_text)
+
+
+def _costs_nothing(suite: reader.Block) -> Halt:
+    return Halt(STOP, f"the suite `{suite['name']}` costs nothing and nobody starts it by hand, so "
+                "a no does not leave its scenarios out: they are owed for the change's radius. Run "
+                "again without `--refused`")
+
+
 def _ask_the_cost(this: Pass, suite: reader.Block, scenarios: list[str], *commands: str) -> None:
     why = _cost(this, suite, *commands)
     name = reader.as_text(suite["name"])
     if this.asked.refused == name and _wide(this, scenarios):
         if why is None:
-            raise Halt(STOP, f"the suite `{name}` costs nothing and nobody starts it by hand, so a "
-                       "no does not leave its scenarios out: they are owed for the change's "
-                       "radius. Run again without `--refused`")
+            raise _costs_nothing(suite)
         _decline(this, suite, scenarios)
     if why is None:
         return
     same = sorted(this.asked.scenarios) == sorted(scenarios)
     if this.asked.spends == name and same and this.asked.radius == this.radius_text:
         return
-    flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
-    if this.radius_text is not None:
-        flags += f" --radius {shlex.quote(this.radius_text)}"
     given = "" if this.asked.spends != name else (
         f"The go names {', '.join(this.asked.scenarios) or 'no scenario'}, which are not the ones "
         "owed, so nothing was started. " if not same else
         "The go names another radius than the one the change has now, so nothing was started. ")
     raise Halt(ASK, (
         f"{given}Running the end-to-end suite `{name}` costs money: {why}. It would run "
-        f"{', '.join(scenarios)}.{_why_these(this, scenarios)} Run again with `--spends {shlex.quote(name)} {flags}`: that call "
-        "is what asks the person, so put no other question. Where they refuse it, run again with "
+        f"{', '.join(scenarios)}.{_why_these(this, scenarios)} Run again with "
+        f"`--spends {shlex.quote(name)} {_flags(this, scenarios)}`: that call is what asks the person, so put no other question. Where they refuse it, run again with "
         f"`--refused {shlex.quote(name)}`."))
 
 
@@ -596,12 +642,10 @@ def _hold_the_refusal(this: Pass, suite: reader.Block, scenarios: list[str]) -> 
         return
     if any(one.get("suite") == name and one.get("head") == head and not one.get(BEYOND)
            for one in reader.as_blocks(this.record().get("refused"))):
-        flags = " ".join(f"--scenario {shlex.quote(one)}" for one in scenarios)
-        if this.radius_text is not None:
-            flags += f" --radius {shlex.quote(this.radius_text)}"
         raise Halt(STOP, f"the person refused to have the suite `{name}` started at this commit, so "
                    f"{', '.join(scenarios)} did not run and the change is not opened. Where they "
-                   f"agree after all, run again with `--spends {shlex.quote(name)} {flags}`, or, for "
+                   f"agree after all, run again with `--spends {shlex.quote(name)} "
+                   f"{_flags(this, scenarios)}`, or, for "
                    "a workflow started by hand, with `--go` and their answer")
 
 
@@ -871,6 +915,8 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
         if this.asked.refused == suite["name"]:
             if by_hand:
                 _decline(this, suite, scenarios)
+            if this.radius_text is not None and _cost(this, suite) is None:
+                raise _costs_nothing(suite)
             _refuse(this, suite, scenarios)
             _hold_the_refusal(this, suite, scenarios)
         if not pushed:
@@ -885,17 +931,27 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
             if cost is not None and this.resolved.get("spend_guard.approval") == "denied":
                 raise Halt(STOP, f"starting `{workflow}` costs money: {cost}. The project states "
                            "`spend_guard.approval: denied`, so no answer in a session starts it")
-            if this.asked.go is None or not _go_names(this, workflow):
+            named = _go_names(this, workflow)
+            if not named or not _is_for_these(this, scenarios):
                 priced = "" if cost is None else f" It costs money: {cost}."
                 other = "" if this.asked.go is None else (
+                    "The go given is not for these scenarios and this radius, so it was not "
+                    "started. " if named else
                     f"The go given does not name `{workflow}` and `{branch}`, so it was not "
                     "started. ")
+                bound = "" if this.radius_text is None else (
+                    f", and with `{_flags(this, scenarios)}`")
+                aside = "" if not this.declined else (
+                    " It starts whole, and the ones declined before still count as not run: "
+                    f"{', '.join(this.declined)}.")
                 raise Halt(ASK, f"{other}Start the workflow `{workflow}` by hand against `{branch}` at "
                            f"{head}? It would run {', '.join(scenarios)}.{priced}"
-                           f"{_why_these(this, scenarios)} On a yes, run "
+                           f"{_why_these(this, scenarios)}{aside} On a yes, run "
                            "again with `--go` and the answer, which names the workflow and the "
-                           f"branch; on a no, with `--refused {shlex.quote(workflow)}`.")
-            _host(this, "dispatch", workflow, branch, this.asked.go)
+                           f"branch{bound}; on a no, with `--refused {shlex.quote(workflow)}`.")
+            _host(this, "dispatch", workflow, branch, this.asked.go or "")
+            if this.radius_text is not None:
+                _keep(this, started={"workflow": workflow, "head": head})
     newest = max(listed, key=performance._made_at) if listed else _appearing(this, workflow, head)
     _concluded(this, suite, scenarios, before, newest)
 
@@ -1005,9 +1061,12 @@ def _ran_on_the_host(this: Pass, declined: list[str]) -> list[str]:
         parts = _by_suite(this, declined)
     except Halt:
         return []
+    ours = [one.get("workflow") for one in reader.as_blocks(this.record().get("started"))
+            if one.get("head") == head]
     return [one for suite, scenarios in parts if suite.get("workflow")
             and _pushed(this, branch, head)
-            and _runs_of(this, reader.as_text(suite["workflow"]), head) for one in scenarios]
+            and len(_runs_of(this, reader.as_text(suite["workflow"]), head))
+            > ours.count(suite["workflow"]) for one in scenarios]
 
 
 def run(this: Pass) -> reader.Block:
@@ -1117,8 +1176,8 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument("--refused", default=None, metavar="SUITE",
                                  help="the suite whose cost the person refused")
             command.add_argument("--radius", default=None, metavar="TEXT",
-                                 help="with `--spends`, what the change can break, as the question "
-                                 "printed it")
+                                 help="with `--spends` or `--go`, what the change can break, as the "
+                                 "question printed it")
             command.add_argument("--go", default=None,
                                  help="the person's go for a workflow started by hand")
     return parser

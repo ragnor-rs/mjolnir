@@ -5349,6 +5349,7 @@ levels:
     guarded:
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
       - "plugins/mjolnir/scripts/enforce.py"
+      - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"
       - "plugins/mjolnir/scripts/merge_policy.py"
       - "plugins/mjolnir/scripts/performance.py"

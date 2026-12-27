@@ -266,7 +266,33 @@ def _no_host(operation: str, _arguments: list[str], _root: str | None) -> reader
     raise scenarios.Unread(f"the kept results are read without the host, and {operation} was asked")
 
 
-def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str, list[str]]:
+@dataclass(frozen=True)
+class _Asked:
+    notes: list[str]
+    left: list[str]
+    reason: str
+
+
+def _asked_for(answer: reader.Block) -> _Asked:
+    left = reader.as_block(answer.get("left_out"))
+    names, reason = reader.as_texts(left.get("scenarios")), reader.as_text(left.get("reason"))
+    apart = scenarios.not_run(names, reason, reader.as_texts(answer.get("declined")))
+    return _Asked([one for one in reader.as_texts(answer.get("reply")) if one not in apart],
+                  names, reason)
+
+
+def _not_run(asked: list[_Asked], ran: dict[str, Row]) -> list[str]:
+    owed = {name for name, row in ran.items() if row.owed}
+    begun = {scenarios._file(one) for one in owed}  # noqa: SLF001
+    left = sorted({one for each in asked for one in each.left
+                   if one not in ran and one not in begun
+                   and scenarios._file(one.removeprefix(scenarios.REST)) not in owed})  # noqa: SLF001
+    reasons = sorted({each.reason for each in asked if each.reason})
+    return scenarios.not_run(left, "; ".join(reasons),
+                             [name for name, row in ran.items() if not row.owed])
+
+
+def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str, _Asked]:
     this = scenarios.Pass(subject.resolved, subject.tree, item, None, _no_host,
                           bound=subject.binding())
     answer = scenarios.read(this)
@@ -274,7 +300,7 @@ def _scenario_rows(subject: _Subject, item: str) -> tuple[list[Row], str, list[s
     carried = f" --carried-by {ours}" if ours and not claim.ref_is_for_item(
         subject.branch, item) else ""
     produce = _run_here(subject, "scenarios.py", f" --item {item}{carried}")
-    notes = reader.as_texts(answer.get("reply"))
+    notes = _asked_for(answer)
     rows = [Row(one, scenarios.DECLINED, owed=False)
             for one in reader.as_texts(answer.get("declined"))]
     if answer["exit"] == scenarios.NOTHING:
@@ -381,14 +407,17 @@ def read(resolved: reader.Config, root: str, branch: str, commit: str, items: li
         ran: dict[str, Row] = {}
         nothing: list[str] = []
         notes: list[str] = []
+        asked: list[_Asked] = []
         for item in items:
             rows, why, noted = _scenario_rows(subject, item)
-            notes += [one if len(items) == 1 else f"Issue {item}: {one}" for one in noted]
+            asked.append(noted)
+            notes += [one if len(items) == 1 else f"Issue {item}: {one}" for one in noted.notes]
             if why and why not in nothing:
                 nothing.append(why)
             for row in rows:
                 if row.test not in ran or _weight(row) > _weight(ran[row.test]):
                     ran[row.test] = row
+        notes += _not_run(asked, ran)
         plans = [_planned(subject, item, units, ran) for item in items] or [
             Planned("", why_no_plan=NO_ISSUE)]
         if not items:

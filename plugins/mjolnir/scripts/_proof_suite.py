@@ -549,12 +549,16 @@ def self_test() -> int:
               and "2 end-to-end" not in shown, shown)
         check("the one the radius left out is counted as not run, with the reason, in the summary "
               "and in the section", shown.count(
-                  f"Not run: 1 scenario, since a medium radius does not ask for it: {THIRD}.") == 2,
+                  f"Not run: 1 scenario, since a medium radius does not ask for it: {THIRD}::") == 2,
               shown)
         wide.plan(a_line(scenarios=[{**flow, "path": OTHER}]), item="2")
         check("⛔ one declined for an issue and owed by another's plan is owed",
               any(OTHER in one for one in wide.proven("1", "2").refusals),
               wide.proven("1", "2"))
+        wide.flows(item="2", ran=[OTHER, THIRD])
+        merged = wide.proven("1", "2")
+        check("⛔ and once it passed there no line says that it did not run",
+              not merged.refusals and not any("Not run" in one for one in merged.notes), merged)
         bare = follows("bare", AFFECTED, END_TO_END)
         bare.was_read("medium")
         bare.flows()

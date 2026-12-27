@@ -485,7 +485,8 @@ radius owes what the subsection above states, and its output says nothing of one
 - ⛔ **A changed file no scenario is recorded as covering moves the change one row up**, and to
   `large` where the smoke set adds nothing to what is owed. The answer names the file. With no
   `covers` column, every changed file is such a file. Three are not: one under
-  `levels.radius.uncounted`, the register itself, and the file of a scenario that is owed.
+  `levels.radius.uncounted`, the register itself, and the file of a scenario that is owed. On a
+  change already `large` the file is named and moves nothing.
 - **`smoke_scenarios` names files or `file::id` scenarios of its own suite.** ⛔ A suite with none
   stated on a medium change is named as having no smoke set, and is never read as passed. One the
   commit does not contain is missing, as a planned one is.
@@ -498,20 +499,23 @@ radius owes what the subsection above states, and its output says nothing of one
   scenario that failed.
 
 **What did not run is counted, with its reason**, in the answer, in the change's `Evidence` section
-and at the merge ask: a small change names how many scenarios its radius left out. No test is
-reported as passed that did not run.
+and at the merge ask: a small change names how many scenarios its radius left out. A file whose
+scenarios no reader here can list counts as a file. No test is reported as passed that did not run.
 
 **The question about a paid run names four things**: the suite, what it costs, what the change can
 break, and every scenario. A go names the scenarios and the radius it was given for, so one given
-for another set or another radius starts nothing. A question about a start by hand names them too.
+for another set or another radius starts nothing. A start by hand is asked about and answered the
+same way.
 
 **A no to the scenarios the radius added is recorded, and each is reported as not run, declined by
 the person.** The planned, tied and reached ones stay owed and are asked for on their own.
 
 - It counts for a suite that costs money or a workflow started by hand. ⛔ A suite that is neither
   takes no refusal, and its scenarios stay owed.
-- It holds at that commit only, and a later go, or a run the person starts on the host, is read over
-  it.
+- It holds at that commit only. A later go that names the declined scenarios, or a run the person
+  starts on the host, is read over it.
+- A go for the change's own scenarios on a workflow started by hand starts it whole. ⛔ The declined
+  ones still count as not run, and the question says so.
 - ⛔ A no to a paid workflow a push starts is a no to all of its scenarios, since that push would run
   them whole: nothing is opened.
 - The change can be opened, and [the merge is asked of the

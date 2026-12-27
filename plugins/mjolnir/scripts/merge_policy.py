@@ -1621,6 +1621,18 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a scenario run and kept at the head admits, with its place",
                    real.get("admits") is True and len(real_runs) == 1
                    and real_runs[0].get("where") == ties.HERE_RUN, str(real))
+        import proof  # noqa: PLC0415
+        import qa  # noqa: PLC0415
+        import scenarios  # noqa: PLC0415
+        import unittest.mock  # noqa: PLC0415
+
+        no_flow = proof.Proof(ledger.head(flow_repo), scenarios=(
+            proof.Row("e2e/b.py", scenarios.DECLINED, owed=False),), notes=("a note",))
+        with unittest.mock.patch.object(qa, "proof_at", return_value=(["7"], no_flow)):
+            read_back = _item_state(flowing, flow_repo, "7")
+        check_that("⛔ a scenario the kept results show as declined reaches the policy, with the "
+                   "notes", read_back.declined == ("e2e/b.py",) and read_back.notes == ("a note",),
+                   str(read_back))
         ties._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
         dirty = ran("e2e/test_flow.py::test_sign_in")
         check_that("and one it ran over uncommitted work at the same head does not",

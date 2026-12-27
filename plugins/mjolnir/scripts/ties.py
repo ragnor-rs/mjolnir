@@ -112,7 +112,7 @@ FORM: reader.Block = {
 }
 
 SCENARIOS_SUBDIR = "scenarios"
-SCENARIO_KEYS = {"format", "item", "runs", "refused"}
+SCENARIO_KEYS = {"format", "item", "runs", "refused", "started"}
 RAN_ON = "ran_on"
 RECORD_KEYS = {"format", "item", "criteria", "runs"}
 CRITERION_KEYS = {"id", "text", "tests", "reason"}
@@ -283,6 +283,8 @@ def validate_scenarios(value: reader.Value) -> reader.Block:
         if not isinstance(beyond, list) or not all(isinstance(one, str) for one in beyond):
             raise TieError(f"refused[{index}] names no list of scenarios beyond the small row "
                            f"({CITATION}).")
+    if not isinstance(value.get("started", []), list):
+        raise TieError(f"the record's started are not a list ({CITATION}).")
     return value
 
 

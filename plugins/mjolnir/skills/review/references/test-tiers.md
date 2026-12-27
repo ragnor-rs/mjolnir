@@ -23,9 +23,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --tier <each tier § 31 states
   On 0 and 3 nothing runs. On 1 the same command with `run` in place of `read` runs what has no
   result at this commit, its exits read as [the opening role's
   table](../../finish/references/open-the-change.md#the-items-end-to-end-scenarios-before-the-change-is-opened)
-  reads them; a failure is step 5's to fix, in the code. The lines under `reply` go in the report as
-  printed. The record's scenarios, counts and places
-  are the report. The rest of this list is about the other tiers.
+  reads them; a failure is step 5's to fix, in the code. On 6 every scenario is owed and the
+  scenarios of a suite cannot be listed: a stop, with the key it names. The lines under `reply` go
+  in the report as printed. The record's scenarios, counts and places are the report. The rest of
+  this list is about the other tiers.
 - **Which other suites this is owed for is read off the verdict source, never off a tier's name.** A
   suite whose verdict is a `workflow` was answered by that workflow's own triggers
   ([`§ 2`](../../../config/schema/05-s2-code-host.md#2-code-host)) and read at the head of this step, so nothing here
