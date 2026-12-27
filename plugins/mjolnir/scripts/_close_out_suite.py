@@ -1418,4 +1418,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one suite, read top to bottom
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415
+
+    sys.exit(run_log.run(__file__, self_test))

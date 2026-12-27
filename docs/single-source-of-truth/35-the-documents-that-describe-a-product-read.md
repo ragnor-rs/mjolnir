@@ -3,7 +3,7 @@
 `plugins/mjolnir/scripts/product_documents.py --self-test`, whose cases are in
 `_product_documents_suite.py`, runs as the `Product documents carrier` workflow and holds
 [schema § 62](../../plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them)'s
-rule. The setting is held by `config.py --self-test`, the refusal at the open by
+rule. The setting is held by `_config_suite.py --self-test`, the refusal at the open by
 `open_change.py --self-test`, and the ones at the merge ask, the merge offer and a merge a policy
 admits by `qa.py --self-test`, `merge_offer.py --self-test` and `merge_policy.py --self-test`.
 

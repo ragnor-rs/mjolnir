@@ -93,7 +93,8 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import Block, ConfigError, Value, _at, _must_block, _must_list, _must_text  # noqa: E402
+from _values import Block, ConfigError, Value
+from config import _at, _must_block, _must_list, _must_text
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_comments as conversation  # noqa: E402
@@ -2377,4 +2378,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

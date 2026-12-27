@@ -123,11 +123,11 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import Block, Value, as_block, as_blocks, as_list, as_value  # noqa: E402
+from _values import Block, Value, as_block, as_blocks, as_list, as_value
 from adapters._policy import forbidden  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters import _comments  # noqa: E402
-from config import ConfigError  # noqa: E402
+from _values import ConfigError
 from port import AbsentForShape, HostUnavailable  # noqa: E402
 
 KIND = "jira"
@@ -3079,4 +3079,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

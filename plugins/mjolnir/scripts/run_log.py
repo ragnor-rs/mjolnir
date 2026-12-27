@@ -4,7 +4,6 @@
 Usage:
     run_log.py show --item N [--root DIR]    the issue's timeline over every session that held it
     run_log.py note                          the hook arm; prints nothing
-    run_log.py --self-test
 
 Exit status: 0 answered, 1 the store could not be read, 2 the call was not one of the above.
 """
@@ -18,13 +17,20 @@ import re
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TextIO, TypeVar
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+
+from _log_store import (  # noqa: E402
+    KIND as KIND, MONTH as MONTH, Record as Record, STOPS as STOPS, UNNAMED as UNNAMED,
+    _block as _block, _list as _list, _moment as _moment, _now as _now, _number as _number,
+    _places as _places, _text as _text, git_directories as git_directories,
+)
+
 PLUGIN_ROOT = HERE.parent
 CARRIER = PLUGIN_ROOT / "hooks" / "hooks.json"
 SURFACE = PLUGIN_ROOT / "config" / "schema.md"
@@ -32,23 +38,19 @@ SURFACE = PLUGIN_ROOT / "config" / "schema.md"
 CARRIER_CLASS = "utility"
 
 SUITE = "MJOLNIR_SUITE"
-KIND = "runs"
 KEEP_MONTHS = 6
 LOCK_SECONDS = 0.1
 LOCK_STEP = 0.005
 HELD_CHARS = 200_000
 
-UNNAMED = "unnamed"
 PLUGIN = "mjolnir:"
 FIELDS = ("n", "at", "ms", "kind", "name", "session", "item", "result", "status", "reason",
           "agent", "call", "event", "version")
-STOPS = ("Stop", "SubagentStop")
 INVOKED = "--invoke"
 PORT_PARTS = ("06-s3-tracker-port.md", "32-s29-the-hosts-run-operations.md",
               "29-s26-the-day-logs-destination-port.md")
 COMMIT = re.compile(r"^[0-9a-f]{40,64}$")
 
-MONTH = re.compile(r"^\d{4}-\d{2}$")
 IDENTIFIER = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 ITEM = re.compile(r"^(?:[A-Z][A-Z0-9_]*-)?[1-9]\d*$")
 RELEASE = re.compile(r"^\d+\.\d+\.\d+(?:-[a-z0-9.]+)?$")
@@ -56,30 +58,7 @@ WORD = re.compile(r"^(?:--)?[a-z][a-z0-9_-]*$")
 SECTION = re.compile(r"§ (\d+)")
 REFUSED = re.compile(r"\brefused\b(?!\": false)", re.IGNORECASE)
 
-Record = dict[str, object]
 Answer = TypeVar("Answer")
-
-
-def _block(value: object) -> Record:
-    if isinstance(value, dict):
-        pairs: Record = value
-        return pairs
-    return {}
-
-
-def _list(value: object) -> list[object]:
-    if isinstance(value, list):
-        items: list[object] = value
-        return items
-    return []
-
-
-def _text(value: object) -> str:
-    return value if isinstance(value, str) else ""
-
-
-def _number(value: object) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 def _group(found: re.Match[str], number: int) -> str:
@@ -87,20 +66,8 @@ def _group(found: re.Match[str], number: int) -> str:
     return caught or ""
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def _stamp(at: datetime) -> str:
     return at.isoformat(timespec="milliseconds")
-
-
-def _moment(value: object) -> datetime | None:
-    try:
-        at = datetime.fromisoformat(_text(value))
-    except ValueError:
-        return None
-    return at if at.tzinfo is not None else None
 
 
 def registered(carrier: Path) -> list[tuple[str, str, tuple[str, ...]]]:
@@ -142,20 +109,6 @@ def _script_name(path: str, argv: Sequence[str]) -> str:
             break
         name += f" {word}"
     return name
-
-
-def git_directories(top: Path) -> tuple[Path, Path] | None:
-    gitdir = top / ".git"
-    if gitdir.is_file():
-        stated = gitdir.read_text(encoding="utf-8").splitlines()[0]
-        if not stated.startswith("gitdir:"):
-            return None
-        gitdir = (top / stated[len("gitdir:"):].strip()).resolve()
-    if not gitdir.is_dir():
-        return None
-    common = gitdir / "commondir"
-    return gitdir, ((gitdir / common.read_text(encoding="utf-8").strip()).resolve()
-                    if common.is_file() else gitdir)
 
 
 def own_repository(top: Path) -> bool:
@@ -239,19 +192,6 @@ def _configured(cwd: str, project: str | None, a_hook: bool) -> bool:
         if one == top if a_hook else (one / ".git").exists():
             return False
     return False
-
-
-def _places(cwd: str, session: str) -> tuple[Path, Path] | None:
-    here = Path(os.path.realpath(cwd))
-    top = next((one for one in (here, *here.parents) if (one / ".git").exists()), None)
-    if top is None:
-        return None
-    places = git_directories(top)
-    if places is None:
-        return None
-    leaf = re.sub(r"[^A-Za-z0-9_-]", "_", session)
-    kept = places[1] / "mjolnir"
-    return kept / "records" / KIND, kept / "sessions" / f"{leaf}.json"
 
 
 def _issue(cwd: str, claims: Path, month: Path, starting: bool = False) -> str:
@@ -595,11 +535,6 @@ def main(argv: list[str]) -> int:
     if argv == ["note"]:
         note(sys.stdin)
         return 0
-    if argv == ["--self-test"]:
-        os.environ[SUITE] = "1"
-        import _run_log_suite  # noqa: PLC0415 -- its plants load on no call's path
-
-        return _run_log_suite.self_test()
     import argparse  # noqa: PLC0415 -- no call's path
 
     class Asked(argparse.Namespace):
@@ -617,7 +552,7 @@ def main(argv: list[str]) -> int:
     asked = parser.parse_args(argv, namespace=Asked())
     if not ITEM.match(asked.item):
         parser.error("--item takes an issue's identifier")
-    import _run_timeline  # noqa: PLC0415 -- likewise
+    import _run_timeline  # noqa: PLC0415 -- on no call's path
 
     lines, code = _run_timeline.timeline(asked.root, asked.item)
     print("\n".join(lines))

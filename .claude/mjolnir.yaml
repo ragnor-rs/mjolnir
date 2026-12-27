@@ -240,7 +240,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/close_out.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Config reader"
-      mirrors: "python3 plugins/mjolnir/scripts/config.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_config_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     # ⚠️ Like the two guards below it, what this run holds is the carrier's own suite: no command
     # of this project is named as unbounded and no result limit is stated, so pointed at this tree
@@ -442,8 +442,11 @@ host:
     - workflow: "Artifacts table"
       mirrors: "python3 tools/check_artifacts.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Imports"
+      mirrors: "python3 tools/check_imports.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Run log"
-      mirrors: "python3 plugins/mjolnir/scripts/run_log.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_run_log_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Records review"
       mirrors: "python3 plugins/mjolnir/scripts/retro.py --self-test"
@@ -1168,6 +1171,7 @@ test_tiers:
       - workflow: "Scenarios carrier"
       - workflow: "Product documents carrier"
       - workflow: "Artifacts table"
+      - workflow: "Imports"
       - workflow: "Private leads"
       - workflow: "Published texts"
       - workflow: "Run log"
@@ -2317,6 +2321,7 @@ documents:
         - "docs/single-source-of-truth/62-what-another-project-showed-kept-off-every.md"
         - "docs/single-source-of-truth/63-what-a-projects-sessions-spent-read-as.md"
         - "docs/single-source-of-truth/64-strict-typing.md"
+        - "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
         - "plugins/mjolnir/config/schema.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/01-why-this-is-a-check-rather-than-a.md"
@@ -2700,6 +2705,10 @@ documents:
     - document: "docs/single-source-of-truth/64-strict-typing.md"
       may_name:
         - "README.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
+      may_name:
+        - "docs/single-source-of-truth/26-the-checks-a-push-starts-run-on-the.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
@@ -5348,6 +5357,7 @@ levels:
     mode: read
     guarded:
       - "plugins/mjolnir/config/schema/49-s46-the-settings-a-verified-loop-reads-and.md"
+      - "plugins/mjolnir/scripts/_command_words.py"
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"

@@ -19,6 +19,7 @@ from typing import Protocol, runtime_checkable
 from unittest import mock
 
 import announce
+import _planted_configs as planted_configs  # noqa: E402
 import config as reader
 import found_work
 import named_work
@@ -172,7 +173,7 @@ class _World:
 
     def state(self, stated: reader.Block | None, ci_owned: bool = False,
               kind: str = "github", slug: str = SLUG, live: str = "") -> None:
-        data = reader._a_valid_example()
+        data = planted_configs._a_valid_example()
         files: list[reader.Value] = [{"path": "VERSION", "kind": "regex", "replace": "{version}",
                                       "pattern": r"(?P<version>\d+\.\d+\.\d+)"}]
         if not ci_owned:

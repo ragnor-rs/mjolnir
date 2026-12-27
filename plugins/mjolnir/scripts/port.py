@@ -96,7 +96,7 @@ import config
 import found_work
 import holder
 import throttle
-from config import ConfigError
+from _values import ConfigError
 
 # --- what the surface states -----------------------------------------------
 #

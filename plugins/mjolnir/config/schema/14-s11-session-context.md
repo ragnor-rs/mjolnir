@@ -383,9 +383,9 @@ left there is still moved once the configuration no longer names that directory.
 cannot be resolved moves nothing and refuses nothing.
 
 The log of what the `Stop` hooks handed back is kept beside those records, under
-`mjolnir/records/stops`, by `stop_log.py`. It is not one of them: no merge and no later leg is held
-to it, it is found with no configuration resolved, and it is kept six months. It holds no word of a
-reply, and one that cannot be written changes no hook's answer.
+`mjolnir/records/stops`, by `_hand_back_store.py`, and read by `stop_log.py`. It is not one of them:
+no merge and no later leg is held to it, it is found with no configuration resolved, and it is kept
+six months. It holds no word of a reply, and one that cannot be written changes no hook's answer.
 
 The run log is kept there too, under `mjolnir/records/runs`, for every project that states a
 configuration. `run_log.run`, which each shipped script ends in, writes one record a call: when it

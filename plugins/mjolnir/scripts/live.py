@@ -47,7 +47,8 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Callable, Optional, TypedDict
 
 if TYPE_CHECKING:
-    from config import Block, Config, Value
+    from _values import Block, Value
+    from config import Config
 
 # ⛔ The parse, imported from the carrier that owns it. The path is derived from
 # this file's own location, so a run from a worktree reads that tree's parse

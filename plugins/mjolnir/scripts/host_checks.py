@@ -94,7 +94,7 @@ import sys
 from typing import Iterable
 
 import config
-from config import ConfigError
+from _values import ConfigError
 
 # --- what the surface states -----------------------------------------------
 #

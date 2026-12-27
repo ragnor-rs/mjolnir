@@ -1137,3 +1137,36 @@ Applies to: bulk writes through the GitHub API
 public_texts.py apply counts its writes of the last minute and hour before each one
 
 Looked up at: https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
+
+## In an import check, an exception that matches nothing any more is an error
+
+Applies to: a check over an import graph that states exceptions
+
+issue 965: The list of files still in the loop is red when a listed file has left it
+
+Looked up at: https://import-linter.readthedocs.io/en/stable/get_started/configure/
+
+## A test case is self-contained and can be run alone or in any combination with others
+
+Applies to: splitting a test suite or sharing its fixtures
+
+issue 965: Each part of a split self-test passes alone and in reverse order
+
+Looked up at: https://docs.python.org/3/library/unittest.html
+
+## Test data that is expensive to create is created once for the whole session
+
+Applies to: test data used by many cases, such as a git repository
+
+issue 965: One prepared repository is copied for the cases of claim.py and prune.py
+
+Looked up at: https://docs.pytest.org/en/stable/how-to/tmp_path.html
+
+## A circular import is removed by moving the shared code down, never by an import inside a function
+
+Applies to: two Python modules that import each other
+
+issue 965: shared code moves to lower modules; the import check counts an import inside a function
+as an edge
+
+Looked up at: https://docs.python.org/3/faq/programming.html

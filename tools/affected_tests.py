@@ -2,10 +2,12 @@
 """Run the self-tests a change reaches: those of the changed scripts and of the scripts importing
 them.
 
-Which self-tests there are is read from `host.checks` in `.claude/mjolnir.yaml`. An importer with a
-self-test of its own is where the search stops; one without is followed to its own importers. A
-document reaches no self-test. A path this cannot place runs every self-test and is named. A script
-importing by a name it computes counts as importing every module its own text names in a string.
+Which self-tests there are is read from `host.checks` in `.claude/mjolnir.yaml`. A script's
+self-test is its own command, or the test files beside it that `host.checks` names:
+`_<name>_suite.py` and `_<name>_suite_<part>.py`. An importer with a self-test is where the search
+stops; one without is followed to its own importers. A document reaches no self-test. A path this
+cannot place runs every self-test and is named. A script importing by a name it computes counts as
+importing every module its own text names in a string.
 
 Usage:
     affected_tests.py [PATH ...]   the self-tests these paths reach; with no path, those the file
@@ -23,6 +25,7 @@ import ast
 import contextlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,7 +41,7 @@ BASE_VARIABLE = "MJOLNIR_BASE"
 FILES_VARIABLE = "MJOLNIR_CHANGED_FILES"
 AFFECTS_NO_TEST = "affects no test"
 SUITE = " --self-test"
-IMPORTS_BY_NAME = ("import_module", "spec_from_file_location")
+IMPORTS_BY_NAME = ("import_module", "spec_from_file_location", "__import__")
 
 Commands = Dict[str, List[str]]
 
@@ -54,6 +57,13 @@ class Project(NamedTuple):
 class Selection(NamedTuple):
     scripts: List[str]
     unplaced: List[str]
+
+
+class Imports(NamedTuple):
+    named: Dict[str, int]
+    strings: Set[str]
+    computed: List[int]
+    parsed: bool = True
 
 
 def wrong_version(root: str) -> Optional[str]:
@@ -109,62 +119,94 @@ def name_of(script: str, packages: List[str]) -> str:
     return package if stem == "__init__" else f"{package}.{stem}"
 
 
-def names_imported(source: str, package: str) -> Set[str]:
+def package_of(script: str, packages: List[str]) -> str:
+    directory = script.rpartition("/")[0]
+    return directory.rpartition("/")[2] if directory in packages else ""
+
+
+def source_of(script: str, root: str) -> str:
+    with open(os.path.join(root, script), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def imports_in(source: str, package: str) -> Imports:
+    named: Dict[str, int] = {}
+    strings: Set[str] = set()
+    computed: List[int] = []
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
-        return set()
-    named: Set[str] = set()
-    strings: Set[str] = set()
-    computed = False
+        return Imports(named, strings, computed, False)
+    by_name = set(IMPORTS_BY_NAME)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("importlib"):
+            by_name.update(alias.asname for alias in node.names
+                           if alias.asname and alias.name in IMPORTS_BY_NAME)
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             strings.add(os.path.basename(node.value).removesuffix(".py"))
         elif isinstance(node, ast.Import):
-            named.update(alias.name for alias in node.names)
+            for alias in node.names:
+                named.setdefault(alias.name, node.lineno)
         elif isinstance(node, ast.ImportFrom):
             stated = node.module or ""
             base = ".".join(part for part in (package if node.level else "", stated) if part)
-            named.add(base)
-            named.update(f"{base}.{alias.name}" if base else alias.name for alias in node.names)
-        elif isinstance(node, ast.Call) and node.args:
+            named.setdefault(base, node.lineno)
+            for alias in node.names:
+                named.setdefault(f"{base}.{alias.name}" if base else alias.name, node.lineno)
+        elif isinstance(node, ast.Call):
             called = node.func
             called_as = (called.attr if isinstance(called, ast.Attribute)
                          else called.id if isinstance(called, ast.Name) else "")
-            first = node.args[0]
-            if called_as in IMPORTS_BY_NAME:
-                if isinstance(first, ast.Constant) and isinstance(first.value, str):
-                    named.add(first.value)
+            if called_as in by_name:
+                stated_as = [word.value for word in node.keywords if word.arg == "name"]
+                first = (node.args + stated_as + [None])[0]
+                if (isinstance(first, ast.Constant) and isinstance(first.value, str)
+                        and not first.value.startswith(".")):
+                    named.setdefault(first.value, node.lineno)
                 else:
-                    computed = True
-    return named | strings if computed else named
+                    computed.append(node.lineno)
+    return Imports(named, strings, computed)
+
+
+def names_imported(source: str, package: str) -> Set[str]:
+    read = imports_in(source, package)
+    return set(read.named) | read.strings if read.computed else set(read.named)
 
 
 def importers_of(project: Project) -> Dict[str, Set[str]]:
     importers: Dict[str, Set[str]] = {}
     for script in scripts_under(project.root):
-        directory = script.rpartition("/")[0]
-        package = directory.rpartition("/")[2] if directory in project.packages else ""
-        with open(os.path.join(project.root, script), encoding="utf-8") as handle:
-            source = handle.read()
-        for name in names_imported(source, package):
+        package = package_of(script, project.packages)
+        for name in names_imported(source_of(script, project.root), package):
             importers.setdefault(name, set()).add(script)
         if package:
             importers.setdefault(name_of(script, project.packages), set()).update(project.loaders)
     return importers
 
 
+def script_tested_by(path: str) -> str:
+    directory, slash, file_name = path.rpartition("/")
+    found = re.fullmatch(r"_(\w+?)_suite(?:_\w+)?\.py", file_name)
+    return f"{directory}{slash}{found[1]}.py" if found else ""
+
+
+def self_tests_of(script: str, project: Project) -> Set[str]:
+    return {command for command in project.commands
+            if script in (command, script_tested_by(command))}
+
+
 def reached_from(script: str, project: Project, importers: Dict[str, Set[str]]) -> Set[str]:
-    reached = {script} & set(project.commands)
+    reached = self_tests_of(script, project)
     seen = {script}
     waiting = [script]
     while waiting:
         name = name_of(waiting.pop(), project.packages)
         for importer in sorted(importers.get(name, set()) - seen):
             seen.add(importer)
-            if importer in project.commands:
-                reached.add(importer)
-            else:
+            its_own = self_tests_of(importer, project)
+            reached |= its_own
+            if not its_own:
                 waiting.append(importer)
     return reached
 
@@ -279,12 +321,21 @@ PLANTED: Dict[str, str] = {
     "plugins/mjolnir/scripts/unrelated.py": GREEN,
     "plugins/mjolnir/scripts/lonely.py": "",
     "plugins/mjolnir/scripts/torn.py": "import base\ndef (\n",
+    "plugins/mjolnir/scripts/tested.py": "import base\n",
+    "plugins/mjolnir/scripts/_tested_suite.py": "import tested\n" + GREEN,
+    "plugins/mjolnir/scripts/after_tested.py": "import tested\n" + GREEN,
+    "plugins/mjolnir/scripts/parted.py": "import base\n",
+    "plugins/mjolnir/scripts/_parted_suite_one.py": "import parted\n" + GREEN,
+    "plugins/mjolnir/scripts/_parted_suite_two.py": "import parted\n" + GREEN,
+    "plugins/mjolnir/scripts/after_parted.py": "import parted\n" + GREEN,
     "plugins/mjolnir/scripts/port.py": GREEN,
     "plugins/mjolnir/scripts/kinds/__init__.py": "",
     "plugins/mjolnir/scripts/kinds/one.py": "from . import _shared\n",
     "plugins/mjolnir/scripts/kinds/_shared.py": "",
 }
-WITH_SUITES = ("base", "direct", "inside", "beyond", "named", "further", "unrelated", "port")
+WITH_SUITES = ("base", "direct", "inside", "beyond", "named", "further", "unrelated", "port",
+               "_tested_suite", "after_tested", "_parted_suite_one", "_parted_suite_two",
+               "after_parted")
 
 
 def self_test() -> int:
@@ -336,6 +387,19 @@ def self_test() -> int:
               not {"unrelated", "further", "port"} & set(reached), reached)
         check("a module of a port package selects the self-test that loads its directory",
               stems(f"{SCRIPTS}/kinds/one.py") == ["port"], stems(f"{SCRIPTS}/kinds/one.py"))
+        check("a changed test file selects itself alone",
+              stems(f"{SCRIPTS}/_tested_suite.py") == ["_tested_suite"],
+              stems(f"{SCRIPTS}/_tested_suite.py"))
+        check("a changed script with a test file selects that file and its importers' self-tests",
+              stems(f"{SCRIPTS}/tested.py") == ["_tested_suite", "after_tested"],
+              stems(f"{SCRIPTS}/tested.py"))
+        check("a changed script whose test file is in parts selects each part",
+              stems(f"{SCRIPTS}/parted.py")
+              == ["_parted_suite_one", "_parted_suite_two", "after_parted"],
+              stems(f"{SCRIPTS}/parted.py"))
+        check("an importer with a test file, or parts of one, is where the search stops",
+              {"_tested_suite", "_parted_suite_one", "_parted_suite_two"} <= set(reached)
+              and not {"after_tested", "after_parted"} & set(reached), reached)
         check("a script no self-test reaches selects every one",
               stems(f"{SCRIPTS}/lonely.py") == everything, stems(f"{SCRIPTS}/lonely.py"))
         workflow = ".github/workflows/one.yml"
@@ -359,7 +423,7 @@ def self_test() -> int:
         check("a planted defect turns the run red and names the self-test",
               status == 1 and f"RED    python3 {SCRIPTS}/direct.py --self-test" in printed,
               printed)
-        check("a red self-test's own count leaves the run with one", counts == ["executed 5"],
+        check("a red self-test's own count leaves the run with one", counts == ["executed 8"],
               counts)
         write(f"{SCRIPTS}/direct.py", PLANTED[f"{SCRIPTS}/direct.py"])
         status, printed, _ = said(f"{SCRIPTS}/base.py")
@@ -426,6 +490,9 @@ def self_test() -> int:
     check("an implementation of this repository's own port selects the suites that load it",
           bool(installed) and set(own.loaders) <= set(adapter)
           and len(adapter) < len(own.commands), adapter)
+    config_suite = f"{SCRIPTS}/_config_suite.py"
+    check("a change to the test file of `config.py` alone runs that one self-test",
+          select([config_suite], own).scripts == [config_suite], select([config_suite], own))
     print(f"{failures} failed" if failures else "every case holds")
     return 1 if failures else 0
 

@@ -315,7 +315,8 @@ from typing import TYPE_CHECKING, TypedDict  # noqa: E402 -- below the sentinel 
 if TYPE_CHECKING:
     # ⛔ Names only, for the checker: the reader is imported where it is read, and
     # the vendored half above must not depend on it at all.
-    from config import Block, Config, Value
+    from _values import Block, Value
+    from config import Config
 
 RENDER_SENTINEL = "# ---- the vendored half ends here "
 

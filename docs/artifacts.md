@@ -49,7 +49,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Full test suite of a release, at the commit it releases | `records/releases` | `release_runs.py` | `release.py`; the deploy role | cutting a release | |
 | Announcement of a release: its captured entry and images, the texts asked about, and the approval | `records/announcements`, one directory for each version | `announce.py`, for the release role | `announce.py`; `named_work.py`, which lets the composed question through | after the tag, where the project announces a release; a new capture of a version clears the one before it | |
 | Contract and QA of a grouping | `records/milestone` | `milestone.py` | `milestone.py`; `qa_batch.py`; the filing and start roles | a grouping run as a set | |
-| Log of what the `Stop` hooks handed back | `records/stops` | `stop_log.py`, called by `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge`; `retro.py`, which also judges the ones it samples | each hand-back | |
+| Log of what the `Stop` hooks handed back | `records/stops` | `_hand_back_store.py`, called by `stop_log.py`, `check_reply_defers_nothing.py`, `save_owed.py` and `window.py` | `stop_log.py read` and `judge`; `retro.py`, which also judges the ones it samples | each hand-back | |
 | Run log | `records/runs` | `run_log.py`, which every shipped script ends in and the hooks call | `run_log.py show`, for a person or a session that asks how an item went; `retro.py`, through `_retro_readings.py`, for the start role | each skill, hook, script and agent call | |
 | Deploy figures as they were read | `records/figures` | `figures.py`, for the deploy role | `retro.py`, for the start role | each reading of a deploy's figures | |
 | What the review of Mjolnir's records keeps: when it last ran, the figures it compares with, the sample, each answer and the findings kept for Mjolnir | `records/retro` | `retro.py`, for the start role | `retro.py`; the critic, which reads the sample; the person, through `retro.py findings --mjolnir` | when a review is due at a start | Kept in the clone and sent nowhere |
@@ -91,6 +91,8 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Script | What it does there |
 |---|---|
 | `config.py` | resolves where the stores are |
+| `_config_suite.py` | asserts where each store resolves, over planted configurations |
+| `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |

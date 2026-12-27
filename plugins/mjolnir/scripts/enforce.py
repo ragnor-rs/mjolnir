@@ -82,10 +82,8 @@ import holder  # noqa: E402
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 try:
-    from config import (  # noqa: E402
-        Config, ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value,
-        parse_trigger, RELEASE_END_TO_END, STARTS_COPY,
-    )
+    from _values import ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value
+    from config import Config, parse_trigger, RELEASE_END_TO_END, STARTS_COPY
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
     # nothing about it: the silent direction `_states_a_configuration` states. Every other
@@ -110,7 +108,7 @@ import performance  # noqa: E402
 
 if TYPE_CHECKING:
     import leads
-    from config import Block, Value
+    from _values import Block, Value
 
     Held = list[tuple[Path, Block]]
     Table = dict[int, tuple[int, str, str]]
@@ -9325,6 +9323,8 @@ def _hold_the_local_pass(check: Check, fresh: Callable[[str], Path],
 
 
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     out: list[str] = []
     failures: list[str] = []
 
@@ -13721,7 +13721,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             import config as reader  # noqa: PLC0415
 
             copied: object = json.loads(json.dumps(with_affected.data))
-            data = reader._with_try_it(target_over={"command": "a-copy-starter"})(
+            data = planted_configs._with_try_it(target_over={"command": "a-copy-starter"})(
                 as_block(as_value(copied)))
             as_list(as_block(data["test_tiers"])["tiers"]).append({
                 "tier": "end_to_end", "needs": ["deploy"], "started": "automatic",
@@ -14157,7 +14157,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         out.append("A collection of one root is held as that root:")
         import yaml  # noqa: PLC0415 -- a fixture's dependency, not the arm's
 
-        one_collection = reader._a_one_root_collection_with_command_roots()
+        one_collection = planted_configs._a_one_root_collection_with_command_roots()
         for one_entry in as_block(as_block(one_collection["roots"])["code"]).values():
             as_block(one_entry)["path"] = "."
         one_root = _a_root(Path(directory) / "states-one-root", yaml.safe_dump(one_collection))
@@ -14174,7 +14174,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # root the call addresses has no answer, so the guard names the reader's
         # stop rather than raising on its first per-root read.
         several_roots = _a_root(Path(directory) / "states-several-roots",
-                                yaml.safe_dump(reader._a_collection_example()))
+                                yaml.safe_dump(planted_configs._a_collection_example()))
         nowhere = guard_answer(_call("ls", session="a-session-standing-nowhere",
                                      cwd=several_roots),
                                now=1000.0, store=fresh("several"))
@@ -14197,7 +14197,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         # off the project was refused and the place held until its `ttl`. ⚠️ The
         # configuration is handed in: loading it from inside a root is a separate
         # question from which root a loaded configuration addresses.
-        collection = as_block(reader._a_collection_example())
+        collection = as_block(planted_configs._a_collection_example())
         code_roots = as_block(as_block(collection["roots"])["code"])
         names = list(code_roots)
         for name in names:
@@ -14663,26 +14663,27 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # ⛔ An install whose reader cannot be loaded: every hook arm answers nothing and
     # exits clean, and an arm somebody asked for stops on the missing reader. Run from a
     # copy of the scripts with no reader beside them, since the import is what is held.
-    with tempfile.TemporaryDirectory() as bare:
-        for script in Path(__file__).resolve().parent.glob("*.py"):
-            if script.name != "config.py":
-                (Path(bare) / script.name).write_bytes(script.read_bytes())
-        copied = str(Path(bare) / Path(__file__).name)
-        unread_payload = _dumps({"tool_name": GUARDED_TOOL,
-                                 "tool_input": {"command": "gh pr merge 1"}})
-        for arm in ("guard", "release"):
-            unread_arm: subprocess.CompletedProcess[str] = subprocess.run(
-                [sys.executable, copied, arm], input=unread_payload, capture_output=True, text=True,
-                check=False, timeout=60)
-            check(f"with no reader beside it, the `{arm}` arm answers nothing and exits clean",
-                  unread_arm.returncode == 0 and not unread_arm.stdout.strip()
-                  and not unread_arm.stderr.strip(),
-                  f"exit {unread_arm.returncode}: {unread_arm.stderr.strip()[-160:]}")
-        unread_held = subprocess.run([sys.executable, copied, "held"], capture_output=True,
-                                     text=True, check=False, timeout=60)
-        check("and an arm somebody asked for stops on the missing reader",
-              unread_held.returncode != 0 and "config" in unread_held.stderr,
-              f"exit {unread_held.returncode}: {unread_held.stderr.strip()[-160:]}")
+    for unloaded, without in (("reader", "config.py"), ("reader's values", "_values.py")):
+        with tempfile.TemporaryDirectory() as bare:
+            for script in Path(__file__).resolve().parent.glob("*.py"):
+                if script.name != without:
+                    (Path(bare) / script.name).write_bytes(script.read_bytes())
+            copied = str(Path(bare) / Path(__file__).name)
+            unread_payload = _dumps({"tool_name": GUARDED_TOOL,
+                                     "tool_input": {"command": "gh pr merge 1"}})
+            for arm in ("guard", "release"):
+                unread_arm: subprocess.CompletedProcess[str] = subprocess.run(
+                    [sys.executable, copied, arm], input=unread_payload, capture_output=True, text=True,
+                    check=False, timeout=60)
+                check(f"with no {unloaded} beside it, the `{arm}` arm answers nothing and exits clean",
+                      unread_arm.returncode == 0 and not unread_arm.stdout.strip()
+                      and not unread_arm.stderr.strip(),
+                      f"exit {unread_arm.returncode}: {unread_arm.stderr.strip()[-160:]}")
+            unread_held = subprocess.run([sys.executable, copied, "held"], capture_output=True,
+                                         text=True, check=False, timeout=60)
+            check(f"and an arm somebody asked for stops on the missing {unloaded}",
+                  unread_held.returncode != 0 and Path(without).stem in unread_held.stderr,
+                  f"exit {unread_held.returncode}: {unread_held.stderr.strip()[-160:]}")
 
     # ⛔ The base-reading arm rides the release registration and registers
     # nothing of its own, so each point it answers at has to be one of those

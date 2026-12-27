@@ -42,7 +42,7 @@ from typing import IO, TYPE_CHECKING, NamedTuple, Protocol
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if TYPE_CHECKING:
-    from config import Block, Value
+    from _values import Block, Value
 
     class Stores(Protocol):
         """What `store_of` reads off a configuration: the store's key and its roots."""

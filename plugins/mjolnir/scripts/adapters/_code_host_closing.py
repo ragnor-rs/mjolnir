@@ -34,7 +34,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
-from config import Block, Value, as_block  # noqa: E402
+from _values import Block, Value, as_block
 
 # ⛔ The whole `message` and never the host's headline, which it truncates: a
 # reference past the cut would close an item this reading called untouched.

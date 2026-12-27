@@ -50,7 +50,7 @@ import sys
 import tempfile
 import unicodedata
 from collections.abc import Callable
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 from urllib.parse import quote, quote_plus, unquote, unquote_plus
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,6 +58,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+
+if TYPE_CHECKING:
+    import _planted_configs as planted_configs
 
 NONE = reader.TRY_IT_NONE
 READ = "read"
@@ -1266,7 +1269,7 @@ def main(argv: list[str]) -> int:
 # --- the suite --------------------------------------------------------------
 
 
-def _resolved(root: str, mutation: reader.Mutation | None) -> reader.Config:
+def _resolved(root: str, mutation: planted_configs.Mutation | None) -> reader.Config:
     """A single-root example that cuts trees, with a § 53 target planted where `mutation` is given."""
     import yaml  # noqa: PLC0415 -- the suite's own fixture writer
 
@@ -1279,6 +1282,8 @@ def _resolved(root: str, mutation: reader.Mutation | None) -> reader.Config:
 
 
 def self_test() -> int:
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     failures = 0
 
     def check_that(name: str, ok: bool, detail: str = "") -> None:
@@ -1312,9 +1317,9 @@ def self_test() -> int:
                        check=True)
         marker = os.path.join(os.path.realpath(scratch), "stack-up")
 
-        def planted(command: str | None = None) -> reader.Mutation:
+        def planted(command: str | None = None) -> planted_configs.Mutation:
             def mutate(data: reader.Block) -> reader.Block:
-                return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                return planted_configs._with_try_it(  # noqa: SLF001 -- the reader's own fixture
                     target_over={"command": command or f"pwd > {marker}"},
                 )(data)
             return mutate
@@ -1328,7 +1333,7 @@ def self_test() -> int:
         decided = decide(on)
         check_that("a stated target is configured, with its services and steps",
                    decided["configured"] is True
-                   and decided["target"] == reader.TRY_IT_PLANTED_TARGET
+                   and decided["target"] == planted_configs.TRY_IT_PLANTED_TARGET
                    and reader.as_blocks(decided["services"])[0]["name"] == "api"
                    and reader.as_blocks(decided["steps"])[0]["name"] == "health",
                    f"{decided}")
@@ -1337,7 +1342,7 @@ def self_test() -> int:
         change = "https://example.invalid/change/7"
         other = os.path.join(os.path.realpath(scratch), "other-tree")
 
-        def listing(command: str | None) -> reader.Mutation:
+        def listing(command: str | None) -> planted_configs.Mutation:
             def mutate(data: reader.Block) -> reader.Block:
                 model = dict(reader.as_block(data.get("branch_model")))
                 if command is None:
@@ -1497,7 +1502,7 @@ def self_test() -> int:
         check_that("⛔ and 8b's absent-ledger case names step 6's source", "step 6's source"
                    in ledgerless, ledgerless[:200])
 
-        resolved_target = on.deploy_target(reader.TRY_IT_PLANTED_TARGET)
+        resolved_target = on.deploy_target(planted_configs.TRY_IT_PLANTED_TARGET)
         ok, detail = refused(lambda: _refuse_unstartable({**resolved_target, "not_live": False}),
                              "is live")
         check_that("⛔ a live target is refused at the start as well as at the load", ok, detail)
@@ -1526,7 +1531,7 @@ def self_test() -> int:
             base: reader.Block = {
                 "change": "owner/repo#38",
                 "head": head,
-                "target": reader.TRY_IT_PLANTED_TARGET,
+                "target": planted_configs.TRY_IT_PLANTED_TARGET,
                 "started": {"command": "make up", "exit": 0},
                 "steps": [
                     {"name": "health", "kind": "read", "command": "curl localhost:8000/health",
@@ -1611,7 +1616,7 @@ def self_test() -> int:
         check_that("⛔ a marker below the first line is no run",
                    run_heads([f"a note\n{RUN_MARKER.format(head=head)}"]) == [])
         check_that("the configured target is read by name, and `none` reads as no target",
-                   target(on) == reader.TRY_IT_PLANTED_TARGET and target(unstated) is None,
+                   target(on) == planted_configs.TRY_IT_PLANTED_TARGET and target(unstated) is None,
                    f"{target(on)}, {target(unstated)}")
         not_run = check(record(steps=steps_with(
             2, ran=False, observed=None, not_run_because="no disabled clinic in the seed data"
@@ -2010,7 +2015,7 @@ def self_test() -> int:
         plain_page = "\n".join((
             f"<!-- mjolnir:try-it-run {head} -->",
             f"### Try-it run at {head[:12]}", "",
-            f"Target `{reader.TRY_IT_PLANTED_TARGET}`, started from the item's tree at `{head}`.",
+            f"Target `{planted_configs.TRY_IT_PLANTED_TARGET}`, started from the item's tree at `{head}`.",
             "", f"Addresses ({UNREAD_ADDRESSES}).", "",
             "| Step | Kind | Ran | Observed |", "|---|---|---|---|",
             "| health | read | yes | 200 |",
@@ -2048,7 +2053,7 @@ def self_test() -> int:
 
         def per_tree(addresses: str) -> reader.Config:
             def mutate(data: reader.Block) -> reader.Block:
-                return reader._with_try_it(  # noqa: SLF001 -- the reader's own fixture
+                return planted_configs._with_try_it(  # noqa: SLF001 -- the reader's own fixture
                     target_over={"command": f"pwd > {marker}"},
                     try_it_over={
                         "addresses": addresses, "services": [{"name": "api"}],

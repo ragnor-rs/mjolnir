@@ -22,7 +22,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import port  # noqa: E402
-from config import Block, Value  # noqa: E402
+from _values import Block, Value
 
 
 def listed(answered: Value, path: str) -> list[Block]:
