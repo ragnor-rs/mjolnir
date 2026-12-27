@@ -183,7 +183,8 @@ reads that name back to the command and answers the call as the command itself
 cannot read back is answered as a call that spends.
 
 A paid end-to-end suite is run the same way, by a call of `scenarios.py run` naming it under
-`--spends` and each scenario under `--scenario`
+`--spends` and each scenario under `--scenario`, with the change's radius under `--radius` where the
+project reads one
 ([§ 31](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened)).
 The guard answers that call from the names in it alone, under this facet's `approval`, and so
 answers it where the project lists no command here: a suite can state that it needs `money`.

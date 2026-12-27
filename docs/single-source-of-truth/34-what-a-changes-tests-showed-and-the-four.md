@@ -4,6 +4,8 @@
 `_proof_suite.py`, which `qa.py --self-test` runs. The opening command, the change's `Evidence`
 section, the merge ask and the merge policy each take this one reading. The records it reads are
 `local_tests.py`'s, `local_checks.py`'s and `scenarios.py`'s, and the plan is `test_plan.py`'s.
+A scenario the person declined for the change's radius is shown as not run and holds nothing back at
+the opening. It holds the merge policy back, which `merge_policy.py --self-test` holds.
 That the opening is refused before any host or tracker call is held by `open_change.py
 --self-test`, over stand-ins that fail the case when they are called. A suite of each reddens
 where the refusal is taken out, or where a shown result no longer comes from its record.
