@@ -25,12 +25,14 @@ import local_tests  # noqa: E402
 import port  # noqa: E402
 import proof  # noqa: E402
 import qa  # noqa: E402
+import radius  # noqa: E402
 import scenarios  # noqa: E402
 import test_plan  # noqa: E402
 import ties  # noqa: E402
 
 BRANCH = "feature/1-a-change"
 FLOW = "e2e/test_flow.py"
+OTHER, THIRD = "e2e/test_other.py", "e2e/test_third.py"
 UNIT, FLOWS = "sh affected.sh", "sh scenarios.sh"
 AFFECTED: reader.Block = {
     "tier": "unit", "needs": [], "started": "automatic", "selects": "every case",
@@ -41,6 +43,10 @@ PUSHED: reader.Block = {
 END_TO_END: reader.Block = {
     "tier": "end_to_end", "needs": ["deploy"], "started": "automatic", "selects": "every scenario",
     "named": {"cases": "e2e/*.py", "command": FLOWS}, "starts_copy": True}
+PAID: reader.Block = {**END_TO_END, "needs": ["deploy", "money"], "smoke_scenarios": [OTHER]}
+RADIUS: reader.Block = {
+    "mode": "read", "guarded": ["app/**"], "irreversible": [],
+    "uncounted": ["affected.sh", "later.txt"], "dependents": {"small": 5, "large": 50}}
 
 
 def a_line(**lines: reader.Value) -> reader.Block:
@@ -49,9 +55,13 @@ def a_line(**lines: reader.Value) -> reader.Block:
 
 class Change:
     def __init__(self, where: str, *tiers: reader.Block,
-                 checks: list[reader.Block] | None = None) -> None:
+                 checks: list[reader.Block] | None = None, follows: bool = False) -> None:
         more: reader.Block = {"test_tiers": {"carrier": "list", "tiers": [*tiers]}} if tiers else {}
-        self.root = local_checks.a_project(where, checks or [], more=more)
+        if follows:
+            more["levels"] = {"radius": RADIUS}
+        self.root = local_checks.a_project(where, checks or [], more=more, files={
+            name: f"def {Path(name).stem}():\n    pass\n" for name in (OTHER, THIRD)}
+            if follows else None)
         self.write("affected.sh", "echo executed 3\n")
         self.write(FLOW, "def test_flow():\n    pass\n")
         self.commit()
@@ -86,16 +96,30 @@ class Change:
                                  tracker=corrections.FakeTracker("the item"))
         frozen.record_texts(str(directory), self.root, reading, suite, "main")
 
+    def was_read(self, read_as: str, item: str = "1") -> None:
+        radius.keep_reading(os.path.join(
+            ledger.record_store(self.resolved(), self.root), test_plan.SUBDIR,
+            ledger.repository_key(self.root), item), {
+                "at": "item", "radius": read_as, "because": [f"it was estimated {read_as}"],
+                "files": [FLOW], "unread": [], "head": self.head()})
+
+    def declines(self, item: str = "1") -> reader.Block:
+        suite = reader.as_blocks(self.resolved().end_to_end()["suites"])[0]
+        return scenarios.run(scenarios.Pass(
+            self.resolved(), self.root, item, None, proof._no_host,
+            scenarios.Asked(refused=reader.as_text(suite["name"]), carried_by="1")))
+
     def tests(self) -> None:
         local_tests.run(self.resolved(), self.root)
 
     def pushed_checks(self) -> None:
         local_checks.run(self.resolved(), self.root, [])
 
-    def flows(self, status: int = 0, count: int | None = 5, item: str = "1") -> None:
+    def flows(self, status: int = 0, count: int | None = 5, item: str = "1",
+              ran: list[str] | None = None) -> None:
         this = scenarios.Pass(self.resolved(), self.root, item, None, proof._no_host)
         suite = reader.as_blocks(this.resolved.end_to_end()["suites"])[0]
-        scenarios._taken(this, suite, [FLOW], FLOWS, this.now(), status, (count, []), "",
+        scenarios._taken(this, suite, ran or [FLOW], FLOWS, this.now(), status, (count, []), "",
                          ties.HERE_RUN, {})
 
     def documents(self, base: str = "", item: str = "1") -> None:
@@ -496,6 +520,72 @@ def self_test() -> int:
         check("a path written with `./` shows the result its scenario has",
               rows_of(ten.section(), "c1")[0][3] == "passing"
               and "beside its plan" not in ten.section(), ten.section())
+
+        print("What the change's radius asks for, and what was not run for it:")
+
+        def follows(name: str, *tiers: reader.Block) -> Change:
+            made_here = Change(os.path.join(scratch, name), *tiers, follows=True)
+            made_here.plan(a_line(scenarios=[flow]))
+            made_here.tests()
+            return made_here
+
+        wide = follows("wide", AFFECTED, PAID)
+        wide.was_read("medium")
+        refusals = wide.proven().refusals
+        check("⛔ each scenario of a medium change's smoke set is owed beside its own",
+              len(refusals) == 2 and FLOW in "".join(refusals) and OTHER in "".join(refusals),
+              refusals)
+        wide.declines()
+        refusals = wide.proven().refusals
+        check("⛔ after a no to the wider run the small row still holds the opening",
+              len(refusals) == 1 and FLOW in refusals[0], refusals)
+        wide.flows()
+        proven, shown = wide.proven(), wide.section()
+        declined_row = rows_of(shown, f"`{OTHER}`")
+        check("⛔ and once it passed the declined one is shown as not run, never as passed",
+              not proven.refusals and proven.declined() == (OTHER,) and len(declined_row) == 1
+              and declined_row[0][1] == scenarios.DECLINED and declined_row[0][3] == "—", shown)
+        check("⛔ nor is it counted among what passed", "1 end-to-end scenario." in shown
+              and "2 end-to-end" not in shown, shown)
+        check("the one the radius left out is counted as not run, with the reason, in the summary "
+              "and in the section", shown.count(
+                  f"Not run: 1 scenario, since a medium radius does not ask for it: {THIRD}::") == 2,
+              shown)
+        wide.plan(a_line(scenarios=[{**flow, "path": OTHER}]), item="2")
+        check("⛔ one declined for an issue and owed by another's plan is owed",
+              any(OTHER in one for one in wide.proven("1", "2").refusals),
+              wide.proven("1", "2"))
+        wide.flows(item="2", ran=[OTHER, THIRD])
+        merged = wide.proven("1", "2")
+        check("⛔ and once it passed there no line says that it did not run",
+              not merged.refusals and not any("Not run" in one for one in merged.notes), merged)
+        bare = follows("bare", AFFECTED, END_TO_END)
+        bare.was_read("medium")
+        bare.flows()
+        shown = bare.section()
+        check("⛔ a missing smoke set is said in the summary and in the section, and not as passed",
+              not bare.proven().refusals and shown.count("No smoke set is stated for") == 2
+              and shown.count("that is not a pass") == 2, shown)
+        grown = follows("grown", AFFECTED, END_TO_END)
+        grown.flows()
+        small = grown.proven()
+        grown.write("app/rights.txt", "x\n")
+        grown.commit()
+        grown.tests()
+        grown.flows()
+        refusals = grown.proven().refusals
+        check("⛔ a fix that makes a small change large leaves the smaller run short of the merge",
+              not small.refusals and len(refusals) == 2 and OTHER in "".join(refusals)
+              and THIRD in "".join(refusals), (small, refusals))
+        grown.flows(ran=[OTHER, THIRD])
+        check("until every scenario passed at that commit", not grown.proven().refusals,
+              grown.proven())
+        blind = follows("blind", AFFECTED, {
+            key: value for key, value in END_TO_END.items() if key not in ("named", "starts_copy")})
+        blind.was_read("large")
+        refusals = blind.proven().refusals
+        check("⛔ a large change whose scenarios cannot be listed is refused, naming what to state",
+              "named.cases" in "".join(refusals), refusals)
 
         print("One command of several workflows, and a workflow of several commands:")
         shared = a_change(PUSHED, checks=[

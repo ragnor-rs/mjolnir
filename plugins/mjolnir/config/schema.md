@@ -252,6 +252,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - How a need is established before a suite is launched
   - The tests a session runs on its own machine
   - The end-to-end scenarios a change runs before it is opened
+  - How many scenarios run, by how much the change can break
   - Where a tier's verdict comes from, and the tier that has none
 - 32. A status that moves backwards
   [35-s32-a-status-that-moves-backwards.md](schema/35-s32-a-status-that-moves-backwards.md)

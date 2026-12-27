@@ -23,6 +23,7 @@ test_tiers:
         command: "<runs the tests the told files reach, printing § 16's report>"
         command_root: "<the § 1 package root it runs in>"   # absent where it is the code root
       starts_copy: true     # optional, end_to_end only; its own command starts the running system
+      smoke_scenarios: ["<a file, or file::id>"]  # optional, end_to_end only; a medium radius runs them
   full_suite_locally: false # default; true runs a covered suite whole on the session's machine
   remote_end_to_end: false  # default; true lets a change's end-to-end scenarios run remotely
   at_release:               # § 56's; a project that cuts releases states one of the first two
@@ -373,7 +374,9 @@ change reaches are owed too, and a touched file that reaches none is named. Wher
 answer says so. ⛔ A planned scenario the commit does not contain is named, and nothing runs: a file
 only in the working tree is not in the change. Each scenario runs in the one suite whose
 `named.cases` holds it. An item with no test plan still owes the tied scenarios and the reached
-ones. A project with no `end_to_end` suite, and a change owing none, are asked for nothing.
+ones. A project with no `end_to_end` suite, and a change owing none, are asked for nothing. Where the
+project reads how much a change can break, more can be owed, by [the next
+subsection](#how-many-scenarios-run-by-how-much-the-change-can-break).
 
 **Where they run.** `test_tiers.remote_end_to_end` is the one setting, and it is `false` where
 nothing is stated.
@@ -427,7 +430,8 @@ read first, so nobody is asked about a run that cannot start. The one question n
 every scenario. It is put by that
 section's guard on the call that runs them; for a workflow started by hand it is the question about
 the start, with the cost in it. `money` with no `establish` entry is met by the person's go. ⛔ A
-refusal is kept as *did not run*, never as a pass, and the change is not opened. It holds at that
+refusal is kept as *did not run*, never as a pass, and the change is not opened, except for [the
+scenarios its radius added](#how-many-scenarios-run-by-how-much-the-change-can-break). It holds at that
 commit until a later go names the same start, and a run of the commit the person starts on the host
 themselves is read over it.
 
@@ -452,7 +456,7 @@ suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
 | Exit | What it says |
 |---|---|
 | 0 | every owed scenario passed at this commit |
-| 1 | a planned scenario is missing from the commit, or one failed or executed nothing. For `read`: one has no pass at this commit |
+| 1 | a planned or a smoke scenario is missing from the commit, or one failed or executed nothing. For `read`: one has no pass at this commit |
 | 2 | the configuration, the tree, the record or the host could not be read, or a host run has no result |
 | 3 | nothing is owed, and why |
 | 4 | what runs here passed, and a host run waits for the push |
@@ -461,6 +465,68 @@ suites answer, the first of 2, 1, 6, 5, 4, 0 is the exit:
 
 A change that carries two items runs each one's scenarios on the one branch: `run --item <the
 second> --carried-by <the item the branch is cut for>`.
+
+### How many scenarios run, by how much the change can break
+
+Where a project states `levels.radius.mode: read`, the change's
+[radius](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)
+decides how many end-to-end scenarios are owed before its change is opened. A project that reads no
+radius owes what the subsection above states, and its output says nothing of one.
+
+| Radius | What is owed |
+|---|---|
+| `small` | the planned, the tied and the reached scenarios, as above |
+| `medium` | those, and the smoke set: every scenario the suites state under `smoke_scenarios` |
+| `large` | every scenario of every `end_to_end` suite |
+
+- **The radius is the largest reading kept for the item**, and `run` first takes one at `diff` over
+  the commit, where none is kept for it, and keeps it. ⛔ A radius that could not be read is never
+  small.
+- ⛔ **A changed file no scenario is recorded as covering moves the change one row up**, and to
+  `large` where the smoke set adds nothing to what is owed. The answer names the file. With no
+  `covers` column, every changed file is such a file. Three are not: one under
+  `levels.radius.uncounted`, the register itself, and the file of a scenario that is owed. On a
+  change already `large` the file is named and moves nothing.
+- **`smoke_scenarios` names files or `file::id` scenarios of its own suite.** ⛔ A suite with none
+  stated on a medium change is named as having no smoke set, and is never read as passed. One the
+  commit does not contain is missing, as a planned one is.
+- **A suite's scenarios are listed from the files its `named.cases` matches**, leaving out a Python
+  file that states no scenario. The one suite of a project is listed from the `suite` and `cases` of
+  [§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-coverage-recorded) where it states no
+  `named.cases`. ⛔ A large change with a suite that can be listed neither way is a stop naming the
+  key.
+- **A suite holding only scenarios the radius added runs last**, and is not started after a
+  scenario that failed.
+
+**What did not run is counted, with its reason**, in the answer, in the change's `Evidence` section
+and at the merge ask: a small change names how many scenarios its radius left out. A file whose
+scenarios no reader here can list counts as a file. No test is reported as passed that did not run.
+
+**The question about a paid run names four things**: the suite, what it costs, what the change can
+break, and every scenario. A go names the scenarios and the radius it was given for, so one given
+for another set or another radius starts nothing. A start by hand is asked about and answered the
+same way.
+
+**A no to the scenarios the radius added is recorded, and each is reported as not run, declined by
+the person.** The planned, tied and reached ones stay owed and are asked for on their own.
+
+- It counts for a suite that costs money or a workflow started by hand. ⛔ A suite that is neither
+  takes no refusal, and its scenarios stay owed.
+- It holds at that commit only. A later go that names the declined scenarios, or a run the person
+  starts on the host, is read over it.
+- A go for the change's own scenarios on a workflow started by hand starts it whole. ⛔ The declined
+  ones still count as not run, and the question says so.
+- ⛔ A no to a paid workflow a push starts is a no to all of its scenarios, since that push would run
+  them whole: nothing is opened.
+- The change can be opened, and [the merge is asked of the
+  person](52-s49-a-merge-a-projects-policy-admits-and-the.md#the-end-to-end-reading-and-when-a-reading-does-not-apply)
+  whatever the policy states, with each declined scenario named.
+
+The answer of `plan`, `run` and `read` carries `reply`: the radius with its reasons, each file that
+widened the run, a missing smoke set, and what was left out or declined. A role copies those lines.
+
+⚠️ **What it does not hold**: that a smoke set is a good one, or that a file recorded as covered is
+exercised by the scenario its row names.
 
 ### Where a tier's verdict comes from, and the tier that has none
 

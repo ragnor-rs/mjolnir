@@ -76,6 +76,11 @@ change touches:
   a scenario excuses nothing about the scenario: it still has to pass. A test of another tier is no
   scenario, and its verdict is the gate's.
 
+⛔ **A scenario [the change's radius added](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)
+and the person declined admits nothing**: it did not run, so the merge is asked and the ask names
+it. One that failed or has no result admits nothing either, by `bundle`. A suite with no smoke set
+stated does not hold the merge back, and the record names it.
+
 The run is taken as it was recorded, and its place is said and not judged.
 
 ⛔ **A reading that does not apply is an answer of its own**, neither an admission nor a fall-back:
@@ -126,7 +131,8 @@ Where every reading that applies admits, the carrier writes
 verdict `approved`, at the head the readings were taken at, `answered by` the policy's name —
 `policy merge.mode auto_when_proven`, never a person — and the answer naming the tier or that none
 was read, the bundle's digest, the critic's agent, and each end-to-end run it relied on with its
-commit and its place, or that the project has no such suite. A criterion standing on a written
+commit and its place, or that the project has no such suite. Where the project reads a radius,
+it names the radius and what that left out. A criterion standing on a written
 reason is named by its id. The finishing role then merges without asking, and the guard holds
 the record as § 7 states. Where any reading does not admit, nothing is written and the finishing
 role asks, quoting the reasons the carrier printed.

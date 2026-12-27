@@ -67,7 +67,9 @@
   `summary` line precondition 6 printed: the commit, whether every test result the change
   owes passed there, and, where a ledger is kept, whether the QA pass is confirmed and the bundle
   holds. Every criterion that is not passing is named in the ask with its
-  reading. The proof is the section, so the ask does not restate its rows. It does name each line
+  reading. The proof is the section, so the ask does not restate its rows. ⛔ It names what the
+  `summary` line says of the end-to-end scenarios that did not run: how many the change's radius left
+  out, a missing smoke set, and each one the person declined. It does name each line
   `qa.py ask` printed under `disclosed`: a finding the QA pass kept rather than refused on.
 - **The ask names every criterion held on the item**, by
   [`§ 41`](../../../config/schema/44-s41-what-a-deployed-item-is-judged-against.md#a-criterion-only-a-deploy-target-can-answer-and-what-holds-it-past-the-merge),

@@ -47,7 +47,9 @@ its own.
 `smoke` and `item_tests` keep one use each, and neither stands for the full suite. The suites of the
 smoke tier run first, so a broken build stops before a long or a paid suite starts. ⚠️ A smoke suite
 that costs money waits with the paid ones instead. The named tests say which carried item a failure
-belongs to.
+belongs to. ⛔ `smoke` names tiers a release runs first; the scenarios a medium change runs are
+another list, a suite's own `smoke_scenarios` ([§
+31](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break)).
 
 ### The runs, and the launch they go through
 

@@ -3862,6 +3862,7 @@ class Config:
                 "refused_on": list(as_list(entry.get("refused_on"))),
                 "started": entry.get("started"),
                 STARTS_COPY: entry.get(STARTS_COPY) is True,
+                SMOKE_SCENARIOS: list(as_list(entry.get(SMOKE_SCENARIOS))),
             }
             for index, entry in enumerate(as_blocks(self.get("test_tiers.tiers")))
             if entry.get("tier") == END_TO_END_TIER
@@ -6513,6 +6514,7 @@ TIER_ENTRY_KEYS = {
     "named",
     "affected",
     "starts_copy",
+    "smoke_scenarios",
 }
 
 AFFECTED_KEY = "affected"
@@ -6530,6 +6532,7 @@ RELEASE_WORKFLOW = "workflow"
 RELEASE_END_TO_END = "end_to_end"
 END_TO_END_TIER = "end_to_end"
 STARTS_COPY = "starts_copy"
+SMOKE_SCENARIOS = "smoke_scenarios"
 
 LOCAL_AFFECTED = "affected"
 LOCAL_WHOLE_UNSTATED = "whole: none stated"
@@ -6684,6 +6687,48 @@ def _validate_starts_copy(entry: Block, where: str, tier: str) -> None:
             "there is no command of its own that could start the system. State one, or "
             "drop the key.",
         )
+
+
+def _validate_smoke_scenarios(entry: Block, where: str, tier: str) -> None:
+    if SMOKE_SCENARIOS not in entry:
+        return
+    key = f"{where}.{SMOKE_SCENARIOS}"
+    stated = entry[SMOKE_SCENARIOS]
+    if tier != END_TO_END_TIER:
+        raise ConfigError(
+            key,
+            f"is written on a suite of the `{tier}` tier (§ 31). It names the end-to-end "
+            "scenarios a change of a medium radius runs, and no other tier has one.",
+        )
+    if not isinstance(stated, list) or not stated:
+        raise ConfigError(
+            key,
+            f"is {stated!r}; § 31 states it as a list of scenarios, each a file or "
+            "`<file>::<id>`. Leave the key out where the suite has no smoke set.",
+        )
+    cases = as_block(entry.get("named")).get("cases")
+    seen: set[str] = set()
+    for index, scenario in enumerate(stated):
+        at = f"{key}[{index}]"
+        if not isinstance(scenario, str) or not scenario.strip():
+            raise ConfigError(at, f"is {scenario!r}, which names no scenario (§ 31).")
+        path, marked, inside = scenario.partition("::")
+        if path != os.path.normpath(path) or os.path.isabs(path) \
+                or path.split("/")[0] == os.pardir or (marked and not inside.strip()):
+            raise ConfigError(
+                at,
+                f"is {scenario!r}; § 31 states it as a file by its path from the repository's "
+                "top, or `<file>::<id>`.",
+            )
+        if scenario in seen:
+            raise ConfigError(at, f"is {scenario!r}, which the list names already (§ 31).")
+        seen.add(scenario)
+        if isinstance(cases, str) and not fnmatch.fnmatch(path, cases):
+            raise ConfigError(
+                at,
+                f"is {scenario!r}, which `named.cases`, {cases!r}, does not match (§ 31), so "
+                "this suite would not be the one that runs it.",
+            )
 
 
 def _validate_named(entry: Block, where: str, tier: str) -> None:
@@ -7055,6 +7100,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
             _validate_named(entry, where, tier)
             _validate_affected(data, entry, where, tier)
             _validate_starts_copy(entry, where, tier)
+            _validate_smoke_scenarios(entry, where, tier)
             # ⛔ And the answerer it defers to is held to existing. Without this
             # the derivation's second column is a sentence rather than a rail: a
             # project classifying a suite as person-judged while its `done:` list
@@ -7164,6 +7210,7 @@ def _validate_test_tiers(data: Block, facts: Facts, workflows: set[str]) -> None
         _validate_named(entry, where, tier)
         _validate_affected(data, entry, where, tier)
         _validate_starts_copy(entry, where, tier)
+        _validate_smoke_scenarios(entry, where, tier)
 
         workflow = _tier_text(
             entry,
@@ -26802,6 +26849,14 @@ def self_test() -> int:
         check(f"remote end-to-end runs: {label}", read_tier["remote"] is remote, repr(read_tier))
     driven = end_to_end_of(a_driven_suite)
     driven_suite = as_blocks(driven["suites"])[0]
+    smoked = end_to_end_of(_a_test_tiers_block(
+        tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+        named={"cases": "e2e/*.py", "command": "a-runner"},
+        smoke_scenarios=["e2e/a.py", "e2e/b.py::one"]))
+    check("an end-to-end suite is read with its smoke set, and with an empty one where none is "
+          "stated",
+          as_blocks(smoked["suites"])[0]["smoke_scenarios"] == ["e2e/a.py", "e2e/b.py::one"]
+          and driven_suite["smoke_scenarios"] == [], repr(smoked))
     check("an end-to-end suite is read with its command for named tests and its copy",
           driven["carried"] is True and driven_suite["starts_copy"] is True
           and as_block(driven_suite["named"]).get("command") == "a-runner", repr(driven))
@@ -30918,6 +30973,25 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          "test_tiers.tiers[0].starts_copy",
          _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
                              starts_copy=True)),
+        *((f"a smoke set {label}", f"test_tiers.tiers[0].smoke_scenarios{at}",
+           _a_test_tiers_block(tier="end_to_end", needs=["deploy"], stood_up_by=_DROP,
+                               named={"cases": "e2e/*.py", "command": "a-runner"},
+                               smoke_scenarios=as_value(stated)))
+          for label, at, stated in (
+              ("written as a word", "", "e2e/a.py"),
+              ("naming no scenario", "", []),
+              ("holding a blank entry", "[1]", ["e2e/a.py", " "]),
+              ("naming one scenario twice", "[1]", ["e2e/a.py", "e2e/a.py"]),
+              ("naming a path outside the repository", "[0]", ["../a.py"]),
+              ("naming a file with an empty id", "[0]", ["e2e/a.py::"]),
+              ("naming a file the suite does not hold", "[0]", ["other/a.py"]))),
+        ("a suite of another tier with a smoke set",
+         "test_tiers.tiers[0].smoke_scenarios",
+         _a_test_tiers_block(smoke_scenarios=["e2e/a.py"])),
+        ("a person-judged suite with a smoke set",
+         "test_tiers.tiers[0].smoke_scenarios",
+         _a_test_tiers_block(tier="acceptance", needs=["deploy"], stood_up_by=_DROP,
+                             started=_DROP, smoke_scenarios=["e2e/a.py"])),
         # § 55's `named`, each arm a statement nothing could perform.
         ("a way of running named tests that is no mapping",
          "test_tiers.tiers[0].named",

@@ -82,7 +82,9 @@ handed, repository-relative. For a tier [§
 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) marks `started: asked`, that list
 is the subset worth asking to run. ⛔ **A touched file no row reaches is listed as reaching no
 scenario, and never read as nothing to run**: it is a file nobody recorded the coverage of. With
-`covers` absent, the listing reports what a change reaches as *unavailable* rather than empty.
+`covers` absent, the listing reports what a change reaches as *unavailable* rather than empty. Where
+the project reads how much a change can break, both make more scenarios run before the change is
+opened, by [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break).
 
 **Which criterion of an item a scenario exercises is not this section's.** A row names a scenario
 and the trees it covers, never an item. Tying a criterion to the scenario that exercises it, and

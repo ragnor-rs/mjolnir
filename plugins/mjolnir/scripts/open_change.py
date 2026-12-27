@@ -595,6 +595,19 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
         check("⛔ a branch naming no issue is refused where nothing says whether one is behind it",
               code == REFUSED and "--no-item" in said, said)
 
+        wide = planted.Change(str(where / "wide"), planted.AFFECTED, planted.PAID, follows=True)
+        wide.plan(planted.a_line(scenarios=[flow]))
+        wide.was_read("medium")
+        wide.tests()
+        wide.declines()
+        code, said, asked = attempt(wide, tracker=Unasked())
+        check("⛔ after a no to the scenarios the radius adds, the change still waits for its own",
+              code == REFUSED and asked == 0 and planted.FLOW in said
+              and f"`{planted.OTHER}`:" not in said, said)
+        wide.flows()
+        code, said, _asked = attempt(wide, tracker=fake)
+        check("and opens once they passed", code == OPENED, said)
+
         def lets_through(_args: _Arguments, _resolved: config.Config) -> str:
             return one.section()
 
