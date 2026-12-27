@@ -58,7 +58,7 @@ if HERE not in sys.path:
 
 import config  # noqa: E402 -- the one reader of the surface
 import spend  # noqa: E402 -- the one matcher of what § 19 says spends
-import verify  # noqa: E402 -- the one reader of `verify.identity`
+import _served  # noqa: E402 -- the one reader of `verify.identity`
 
 NOTHING_TO_ESTABLISH = 3
 
@@ -178,12 +178,12 @@ def establish_deploy(resolved: _Resolved, target: str, head: str, exact: bool = 
                           "against a live target (§ 31).")
         return out
     try:
-        held = _spends(resolved, verify.plan(resolved, target)["identity_command"])
+        held = _spends(resolved, _served.plan(resolved, target)["identity_command"])
         if held:
             out["reading"] = held
             return out
-        served = verify.served_commit(resolved, target)
-    except verify.CannotAnswer as refusal:
+        served = _served.served_commit(resolved, target)
+    except _served.CannotAnswer as refusal:
         out["reading"] = f"what the `{target}` target serves could not be read: {refusal}"
         return out
     commit = served.get("commit")

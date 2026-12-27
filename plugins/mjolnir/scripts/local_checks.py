@@ -51,8 +51,8 @@ import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import enforce  # noqa: E402
 import host_checks  # noqa: E402
-import ledger  # noqa: E402
-import qa  # noqa: E402
+import _record_store as record_store  # noqa: E402
+import _test_results as test_results  # noqa: E402
 import spend  # noqa: E402
 
 CITATION = "§ 18"
@@ -246,7 +246,8 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
 
 
 def _store(resolved: reader.Config, root: str) -> str:
-    return os.path.join(ledger.record_store(resolved, root), SUBDIR, ledger.repository_key(root))
+    return os.path.join(record_store.record_store(resolved, root), SUBDIR,
+                        record_store.repository_key(root))
 
 
 def record_path(resolved: reader.Config, root: str, binding: reader.Block) -> str:
@@ -283,7 +284,7 @@ def load_record(path: str, binding: reader.Block) -> reader.Block:
     except (OSError, ValueError) as error:
         raise Unreadable(f"the record at {path} could not be read: {error}") from error
     record = reader.as_block(reader.as_value(loaded))
-    if record.get("format") != FORMAT or ledger.stale_by(record, binding):
+    if record.get("format") != FORMAT or record_store.stale_by(record, binding):
         return fresh
     return record
 
@@ -361,7 +362,7 @@ def _in_its_own_group(command: str, at: str,
 
 def prepare(resolved: reader.Config, root: str, clone: str) -> tuple[dict[str, str], str | None]:
     held = {**environment(),
-            STORE_VARIABLE: os.path.join(ledger.common_dir(clone), "mjolnir", "local")}
+            STORE_VARIABLE: os.path.join(record_store.common_dir(clone), "mjolnir", "local")}
     command = resolved.local_environment()
     if command is None:
         return held, None
@@ -401,7 +402,7 @@ def missing_tool(command: str, told: dict[str, str], at: str) -> str | None:
 
 def _within(resolved: reader.Config, root: str, directory: str) -> str:
     return os.path.normpath(os.path.join(root, os.path.relpath(
-        os.path.realpath(directory), os.path.realpath(ledger.top(resolved.code_root)))))
+        os.path.realpath(directory), os.path.realpath(record_store.top(resolved.code_root)))))
 
 
 def _runs_at(resolved: reader.Config, root: str, check: reader.Block) -> str:
@@ -486,7 +487,7 @@ class Launched:
 
 
 def tail(output: str) -> str:
-    return "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:])
+    return "\n".join(output.rstrip("\n").splitlines()[-record_store.OUTPUT_LINES:])
 
 
 def _ended(signum: int, _frame: FrameType | None) -> None:
@@ -555,7 +556,7 @@ class Sweep:
                 "state": STARTED if over else PASSED if status == 0 else FAILED,
                 "status": UNFINISHED if over else status, "seconds": round(spent, 1)}
             if not over:
-                count, skipped = qa.counts(output)
+                count, skipped = test_results.counts(output)
                 result.update({"executed": count, "skipped": [*skipped]})
             if over:
                 result["why"] = f"it did not finish in {self.timeout:g} seconds"
@@ -614,7 +615,7 @@ class Sweep:
 
 @contextlib.contextmanager
 def clean_tree(resolved: reader.Config, root: str, commit: str, branch: str) -> Iterator[str]:
-    top = ledger.top(root)
+    top = record_store.top(root)
     default = git_refs.git(top, "symbolic-ref", "-q", f"refs/remotes/{REMOTE}/HEAD", check=False)
     address = git_refs.git(top, "config", "--get", f"remote.{REMOTE}.url", check=False)
     with tempfile.TemporaryDirectory() as beside:
@@ -672,8 +673,8 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
         timeout: float | None = None, at_once: int | None = None,
         onto: str | None = None) -> reader.Block:
     branch = onto or branch_of(root)
-    digest = ledger.config_digest(resolved)
-    binding = ledger.binding(root, digest)
+    digest = record_store.config_digest(resolved)
+    binding = record_store.binding(root, digest)
     if in_a_clean_tree:
         binding = {**binding, "worktree": CLEAN}
     elif not names and binding["worktree"] != CLEAN:
@@ -708,7 +709,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     def unmoved() -> None:
         if in_a_clean_tree:
             return
-        moved = ledger.stale_by(binding, ledger.binding(root, digest))
+        moved = record_store.stale_by(binding, record_store.binding(root, digest))
         if moved:
             raise LocalCheckError(
                 f"the tree's {', '.join(moved)} moved while the checks ran, so what they show is "
@@ -832,19 +833,20 @@ def read_at(resolved: reader.Config, root: str, commit: str, branch: str,
             remote: str = REMOTE, timeout: float | None = None) -> reader.Block:
     base, paths = change_at(resolved, root, commit, branch, remote, timeout)
     binding: reader.Block = {"head": commit, "worktree": CLEAN,
-                             "config": ledger.config_digest(resolved)}
+                             "config": record_store.config_digest(resolved)}
     return evaluated(resolved, root, binding, branch, base, paths)
 
 
 def _now(resolved: reader.Config, root: str, onto: str | None = None) -> reader.Block:
-    return read_at(resolved, root, ledger.head(root), onto or branch_of(root))
+    return read_at(resolved, root, record_store.head(root), onto or branch_of(root))
 
 
 def excuse(resolved: reader.Config, root: str, workflow: str,
            host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
            onto: str | None = None) -> tuple[reader.Block, int]:
     branch = onto or branch_of(root)
-    binding = {**ledger.binding(root, ledger.config_digest(resolved)), "worktree": CLEAN}
+    binding = {**record_store.binding(root, record_store.config_digest(resolved)),
+               "worktree": CLEAN}
     answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
               if workflow in reader.as_texts(check.get("workflows"))]
@@ -932,7 +934,7 @@ def main(argv: list[str]) -> int:
     try:
         given = _arg(args, "root")
         resolved = reader.load(_arg(args, "skills_root") or ".").standing_in(given)
-        root = ledger.top(os.path.abspath(given or resolved.code_root))
+        root = record_store.top(os.path.abspath(given or resolved.code_root))
         if chosen == "plan":
             branch, base, paths, unread = git_refs.change_in(root, REMOTE)
             if unread is not None:
@@ -978,7 +980,8 @@ def main(argv: list[str]) -> int:
     except LocalCheckError as error:
         _print({"reply": [str(error)]})
         return 1
-    except (reader.ConfigError, git_refs.ClaimError, Unreadable, ledger.Unreadable, OSError) as error:
+    except (reader.ConfigError, git_refs.ClaimError, Unreadable, record_store.Unreadable,
+            OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
 
@@ -1211,7 +1214,7 @@ def self_test() -> int:
         commit_in(kept_red, "app/core.txt", "broken\n")
         reads_red = reader.load(kept_red)
         first_red = in_state(run(reads_red, kept_red, []), FAILED)[0]
-        bound = ledger.binding(kept_red, ledger.config_digest(reads_red))
+        bound = record_store.binding(kept_red, record_store.config_digest(reads_red))
         for state in (STARTED, WAITING):
             _keep(record_path(reads_red, kept_red, bound), bound, reader.as_text(first_red["key"]),
                   {"state": state, "workflows": first_red["workflows"],
@@ -1243,8 +1246,8 @@ def self_test() -> int:
         commit_in(counted, "app/more.txt", "more\n")
         counts_kept = reader.load(counted)
         run(counts_kept, counted, [])
-        path = record_path(counts_kept, counted, ledger.binding(
-            counted, ledger.config_digest(counts_kept)))
+        path = record_path(counts_kept, counted, record_store.binding(
+            counted, record_store.config_digest(counts_kept)))
 
         def recorded() -> dict[str, reader.Block]:
             with open(path, encoding="utf-8") as handle:
@@ -1336,7 +1339,8 @@ def self_test() -> int:
         caller = subprocess.Popen(
             [sys.executable, os.path.abspath(__file__), "--skills-root", slow, "run"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=slow)
-        held = record_path(reader.load(slow), slow, {"head": ledger.head(slow), "worktree": CLEAN})
+        held = record_path(reader.load(slow), slow,
+                           {"head": record_store.head(slow), "worktree": CLEAN})
 
         def slow_is_held() -> bool:
             with contextlib.suppress(OSError, ValueError):

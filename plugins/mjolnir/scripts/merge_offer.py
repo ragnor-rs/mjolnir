@@ -685,6 +685,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
     import _product_documents_suite  # noqa: PLC0415
     import config as reader  # noqa: PLC0415
     import enforce  # noqa: PLC0415
+    import _planted_ledgers as plants  # noqa: PLC0415
     import ledger  # noqa: PLC0415
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
@@ -693,8 +694,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
     with tempfile.TemporaryDirectory() as made:
         where = os.path.realpath(made)
-        repo = ledger._scratch_repository(where)  # noqa: SLF001
-        project = ledger._scratch_project(where, repo, os.path.join(where, "store"))  # noqa: SLF001
+        repo = plants._scratch_repository(where)  # noqa: SLF001
+        project = plants._scratch_project(where, repo, os.path.join(where, "store"))  # noqa: SLF001
         stated = Path(project) / ".claude" / "mjolnir.yaml"
         text = stated.read_text(encoding="utf-8")
 

@@ -148,7 +148,7 @@ def _safe(text: str) -> str:
 
 def path_for(resolved: reader.Config, root: str, grouping: str, value: str) -> str:
     """The grouping value's record: the store § 11 resolves, outside every tree, keyed by repository."""
-    import ledger
+    import _record_store as record_store
 
     # ⛔ Every contract and QA record is reached through this path, so the refusal for a project
     # keeping no contract here holds for every caller and not only for the command line.
@@ -156,12 +156,12 @@ def path_for(resolved: reader.Config, root: str, grouping: str, value: str) -> s
     if not value.strip():
         raise MilestoneError(f"a grouping value is a non-empty string ({CITATION}).")
     try:
-        repository = ledger.repository_key(root)
-    except ledger.Unreadable as error:
+        repository = record_store.repository_key(root)
+    except record_store.Unreadable as error:
         raise Unreadable(str(error)) from error
     leaf = f"{_safe(value)}-{hashlib.sha256(value.encode('utf-8')).hexdigest()[:8]}.json"
-    return os.path.join(ledger.record_store(resolved, root), SUBDIR, repository, _safe(grouping),
-                        leaf)
+    return os.path.join(record_store.record_store(resolved, root), SUBDIR, repository,
+                        _safe(grouping), leaf)
 
 
 def empty(grouping: str, value: str) -> reader.Block:
@@ -202,9 +202,9 @@ def save(path: str, record: reader.Block) -> None:
 
 @contextlib.contextmanager
 def _locked(path: str) -> Iterator[None]:
-    import ledger
+    import _record_store as record_store
 
-    with ledger._locked(path):  # noqa: SLF001 -- one lock discipline for every store record
+    with record_store._locked(path):  # noqa: SLF001 -- one lock discipline for every store record
         yield
 
 
@@ -247,7 +247,7 @@ def contract_agree(path: str, grouping: str, value: str, answer: str, given: str
                    at: str | None = None) -> reader.Block:
     """Record the person's answer about the criteria as they now stand."""
     import approach
-    import ledger
+    import _record_store as record_store
 
     if answer not in ANSWERS:
         raise MilestoneError(f"the answer {answer!r} is not one of {' | '.join(ANSWERS)} "
@@ -268,7 +268,7 @@ def contract_agree(path: str, grouping: str, value: str, answer: str, given: str
                                  f"to agree to; write them first ({CITATION}).")
         agreement: reader.Block = {"answer": answer, "given": given, "by": by,
                                    "digest": criteria_digest(criteria),
-                                   "at": at or ledger._now()}  # noqa: SLF001 -- one clock
+                                   "at": at or record_store._now()}  # noqa: SLF001 -- one clock
         record["agreement"] = agreement
         save(path, record)
     return {"grouping": grouping, "value": value, "agreement": agreement}
@@ -601,8 +601,8 @@ def qa_take(path: str, resolved: reader.Config, grouping: str, value: str, ident
             environ: dict[str, str] | None = None) -> reader.Block:
     """Run one reading of a grouping criterion at `root`, and keep what it showed."""
     import executed
-    import ledger
-    import qa
+    import _record_store as record_store
+    import _test_results as test_results
 
     if not command.strip():
         raise MilestoneError(f"a reading runs a command ({CITATION}).")
@@ -610,12 +610,12 @@ def qa_take(path: str, resolved: reader.Config, grouping: str, value: str, ident
     _agreed(record)
     text = _criterion(record, ident)
     try:
-        qa.refuse_live(resolved, command)
-    except qa.QAError as error:
+        test_results.refuse_live(resolved, command)
+    except test_results.QAError as error:
         raise MilestoneError(str(error)) from error
-    shell = qa.handed(resolved, dict(os.environ) if environ is None else environ)
-    config = ledger.config_digest(resolved)
-    before = ledger.binding(root, config)
+    shell = test_results.handed(resolved, dict(os.environ) if environ is None else environ)
+    config = record_store.config_digest(resolved)
+    before = record_store.binding(root, config)
     try:
         done = subprocess.run(command, shell=True, cwd=root, capture_output=True, env=shell,
                               timeout=timeout, check=False)
@@ -623,7 +623,7 @@ def qa_take(path: str, resolved: reader.Config, grouping: str, value: str, ident
     except subprocess.TimeoutExpired as expired:
         status = 124
         raw = (expired.stdout or b"") + (expired.stderr or b"") + b"\n(timed out)"
-    moved = ledger.stale_by(before, ledger.binding(root, config))
+    moved = record_store.stale_by(before, record_store.binding(root, config))
     if moved:
         raise MilestoneError(f"the tree's {', '.join(moved)} changed while the reading ran, so "
                              f"it is evidence about no one state of it; nothing was kept "
@@ -632,14 +632,14 @@ def qa_take(path: str, resolved: reader.Config, grouping: str, value: str, ident
     report = [line.strip() for line in output.splitlines()
               if executed.EXECUTED_LINE.match(line.strip())
               or executed.SKIPPED_LINE.match(line.strip())]
-    count, skipped = qa.counts("\n".join(report))
+    count, skipped = test_results.counts("\n".join(report))
     reading: reader.Block = {
-        "text": ledger.text_digest(text), **before,
-        "environment": {"tree": ledger.top(root), "platform": platform.platform()},
+        "text": record_store.text_digest(text), **before,
+        "environment": {"tree": record_store.top(root), "platform": platform.platform()},
         "command": command, "status": status, "executed": count, "skipped": skipped,
-        "output": "\n".join(output.rstrip("\n").splitlines()[-ledger.OUTPUT_LINES:]),
-        "state": PASSING if qa.passes(status, count, skipped) else FAILING,
-        "taken": ledger._now(),  # noqa: SLF001 -- one clock
+        "output": "\n".join(output.rstrip("\n").splitlines()[-record_store.OUTPUT_LINES:]),
+        "state": PASSING if test_results.passes(status, count, skipped) else FAILING,
+        "taken": record_store._now(),  # noqa: SLF001 -- one clock
     }
     with _locked(path):
         record = load(path, grouping, value)
@@ -672,7 +672,7 @@ def qa_uncover(path: str, grouping: str, value: str, ident: str, reason: str) ->
 
 def qa_read(record: reader.Block, now: reader.Block) -> reader.Block:
     """Every grouping criterion with its evidence at `now`, or uncovered with its reason."""
-    import ledger
+    import _record_store as record_store
 
     _agreed(record)
     held = reader.as_block(record.get("qa"))
@@ -697,8 +697,8 @@ def qa_read(record: reader.Block, now: reader.Block) -> reader.Block:
         row["evidence"] = {part: latest.get(part) for part in
                            ("command", "status", "executed", "skipped", "environment", "head",
                             "taken")}
-        moved = ledger.stale_by(latest, now)
-        if latest.get("text") != ledger.text_digest(text):
+        moved = record_store.stale_by(latest, now)
+        if latest.get("text") != record_store.text_digest(text):
             row["reading"], row["why"] = STALE, "the criterion was reworded since the reading"
         elif moved:
             row["reading"] = STALE
@@ -833,7 +833,7 @@ def main(argv: list[str]) -> int:
     if chosen is None:
         parser.print_usage(sys.stderr)
         return 2
-    import ledger
+    import _record_store as record_store
 
     root = os.path.abspath(_arg(args, "root") or ".")
     try:
@@ -898,10 +898,10 @@ def main(argv: list[str]) -> int:
                               _arg(args, "reason") or ""))
             return 0
         read = qa_read(load(path, grouping, value),
-                       ledger.binding(root, ledger.config_digest(resolved)))
+                       record_store.binding(root, record_store.config_digest(resolved)))
         _print(read)
         return 0 if read["holds"] is True else 1
-    except (reader.ConfigError, Unreadable, ledger.Unreadable, OSError) as error:
+    except (reader.ConfigError, Unreadable, record_store.Unreadable, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
     except MilestoneError as error:
@@ -1039,7 +1039,7 @@ def self_test() -> int:
 
 
 def _suite() -> int:  # noqa: C901 -- one plant after another, read top to bottom
-    import ledger
+    import _record_store as record_store
     import orchestrate
 
     failures = 0
@@ -1094,7 +1094,7 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
               why is not None and "no contract" in why, str(why))
         check("the record is kept outside the work tree, in the clone's record store",
               os.path.abspath(path).startswith(
-                  os.path.join(ledger.common_dir(root), ledger.RECORDS) + os.sep)
+                  os.path.join(record_store.common_dir(root), record_store.RECORDS) + os.sep)
               and os.path.join(SUBDIR, "") in path, path)
         check("an unwritten contract does not stand agreed",
               contract_read(load(path, "grouping", "Sprint 4"))["agreed"] is False)
@@ -1141,7 +1141,7 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
               is not None)
 
         print(f"\n{CITATION}, the grouping's QA:")
-        now = ledger.binding(root, ledger.config_digest(running))
+        now = record_store.binding(root, record_store.config_digest(running))
         unread = qa_read(load(path, "grouping", "Sprint 4"), now)
         check("⛔ every grouping criterion is reported, a criterion with neither evidence nor "
               "reason as open", [reader.as_block(r).get("reading") for r in
@@ -1170,7 +1170,7 @@ def _suite() -> int:  # noqa: C901 -- one plant after another, read top to botto
         with open(os.path.join(root, "a.txt"), "a", encoding="utf-8") as handle:
             handle.write("moved\n")
         moved = qa_read(load(path, "grouping", "Sprint 4"),
-                        ledger.binding(root, ledger.config_digest(running)))
+                        record_store.binding(root, record_store.config_digest(running)))
         check("⛔ evidence taken at another state of the tree reads stale, and the QA is open",
               moved["holds"] is False and reader.as_block(
                   reader.as_list(moved["criteria"])[0]).get("reading") == STALE, repr(moved))

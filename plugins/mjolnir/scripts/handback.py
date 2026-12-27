@@ -101,10 +101,10 @@ def document_in(text: object) -> Block | None:
 
 def digest_of(document: Block) -> str:
     """A critic's claims digest for a findings document with a use; the canonical JSON otherwise."""
-    import critic  # noqa: PLC0415
+    import _findings_form  # noqa: PLC0415
 
     if "use" in document:
-        return critic.claims_digest(document)
+        return _findings_form.claims_digest(document)
     return hashlib.sha256(json.dumps(document, sort_keys=True, ensure_ascii=False)
                           .encode("utf-8")).hexdigest()
 
@@ -131,9 +131,9 @@ def keep(store: str, repository: str, agent: str, agent_type: str,
     whose tree it came from: worker ids repeat across items, trees do not.
     """
     import config as reader  # noqa: PLC0415
-    import critic  # noqa: PLC0415 -- the one pattern a dispatch's id is read against
+    import _findings_form  # noqa: PLC0415 -- the one pattern a dispatch's id is read against
 
-    if not critic.AGENT_ID.fullmatch(agent):
+    if not _findings_form.AGENT_ID.fullmatch(agent):
         raise HandbackError(f"the agent id {agent!r} is no id a dispatch carries ({CITATION}).")
     path = kept_path(store, repository, agent)
     record_path = path[:-len(".json")] + RECORD
@@ -257,10 +257,10 @@ Store = Callable[[str | None], tuple[str, str]]
 
 def tree_of(cwd: str | None) -> str | None:
     """The work tree `cwd` is in, or None where it is in none."""
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     try:
-        return ledger.top(cwd or os.getcwd())
+        return record_store.top(cwd or os.getcwd())
     except Exception:  # noqa: BLE001 -- no tree is an answer, not a failure
         return None
 
@@ -268,10 +268,10 @@ def tree_of(cwd: str | None) -> str | None:
 def store_of(cwd: str | None) -> tuple[str, str]:
     """The run record store and the repository key the tree at `cwd` keeps reports under."""
     import config as reader  # noqa: PLC0415
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
-    tree = ledger.top(cwd or os.getcwd())
-    return ledger.record_store(reader.load(tree), tree), ledger.repository_key(tree)
+    tree = record_store.top(cwd or os.getcwd())
+    return record_store.record_store(reader.load(tree), tree), record_store.repository_key(tree)
 
 
 def _ours(payload: Block) -> tuple[str, str] | None:

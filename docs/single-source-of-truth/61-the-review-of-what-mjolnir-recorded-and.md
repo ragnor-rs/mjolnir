@@ -1,11 +1,11 @@
 ## The review of what Mjolnir recorded, and what it may not say
 
-`plugins/mjolnir/scripts/retro.py --self-test`, mirrored by the `Records review` run that
+`plugins/mjolnir/scripts/_retro_suite.py --self-test`, mirrored by the `Records review` run that
 [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states and
 [`.github/workflows/records-review.yml`](../../.github/workflows/records-review.yml) defines. The rule
 it serves is
 [`schema.md § 61`](../../plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#61-the-review-of-what-mjolnir-recorded).
-The suite is `_retro_suite.py`. It plants repositories, logs, transcripts and landings of its own,
+It plants repositories, logs, transcripts and landings of its own,
 sets the clock, and runs whole reviews through the commands. It holds:
 
 - [when one is due](../../plugins/mjolnir/config/schema/68-s61-the-review-of-what-mjolnir-recorded.md#when-a-review-is-due-and-when-it-is-skipped)

@@ -24,4 +24,4 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
       - name: Run whole reviews over planted records, then break each rule and require it to redden
-        run: python3 plugins/mjolnir/scripts/retro.py --self-test
+        run: python3 plugins/mjolnir/scripts/_retro_suite.py --self-test

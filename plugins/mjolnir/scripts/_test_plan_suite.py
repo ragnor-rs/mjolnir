@@ -8,10 +8,10 @@ from typing import Callable, Protocol
 
 import config as reader
 import critic
-import ledger
+import _record_store as record_store
 import research
 import test_plan
-import ties
+import _planted_ledgers as plants
 
 ITEM = "7"
 FIRST, SECOND = "signing in works", "the amount is rounded down"
@@ -71,12 +71,12 @@ def _implementation_plan() -> str:
 def cases(check_that: Check) -> None:
     print("\nThe item's test plan (§ 47):")
     with tempfile.TemporaryDirectory() as scratch:
-        root = ties._a_repository(scratch)
+        root = plants._a_repository(scratch)
         store = os.path.join(scratch, "store")
-        with_suite = reader.load(ties._a_project(scratch, root, store, register_carried=True,
-                                                 e2e_needs=""))
-        without = reader.load(ties._a_project(scratch, root, store, register_carried=False,
-                                              e2e_needs="dependency", name="without"))
+        with_suite = reader.load(plants._a_project(scratch, root, store, register_carried=True,
+                                                   e2e_needs=""))
+        without = reader.load(plants._a_project(scratch, root, store, register_carried=False,
+                                                e2e_needs="dependency", name="without"))
         suite, none = test_plan.suite_of(with_suite), test_plan.suite_of(without)
         check_that("a project carrying a register and an end-to-end tier has a suite, and where",
                    suite.get("stated") is True and suite.get("roots") == ["e2e"]
@@ -185,7 +185,7 @@ def _the_condition(check_that: Check, scratch: str, root: str) -> None:
     ok, detail = _refused(keep([FIRST], scope="item"), "--contract")
     check_that("⛔ where a ledger is due, criteria the contract critic never read are refused", ok,
                detail)
-    head, digest = ledger.head(root), ledger.worktree_digest(root)
+    head, digest = record_store.head(root), record_store.worktree_digest(root)
     ran: reader.Block = {"exit": 1, "head": head, "worktree": digest}
     counted: reader.Block = {"use": "contract", "counted": [{"claim": "c1 cannot be read"}],
                              "stale": []}
@@ -320,7 +320,7 @@ def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Blo
     check_that("⛔ a planned scenario nobody wrote is refused, naming the file", ok, detail)
     _put(root, "e2e/test_new.py", "def test_new():\n    pass\n")
     _put(root, "e2e/pages/home.py", "HOME = '/'\n")
-    _put(root, "docs/e2e.md", ties.E2E_REGISTER + "\n| `e2e/test_new.py` | `app` |\n")
+    _put(root, "docs/e2e.md", plants.E2E_REGISTER + "\n| `e2e/test_new.py` | `app` |\n")
     _put(root, "testlib/browser/open.py", "OPEN = True\n")
     _put(root, "app/new.py", "NEW = 1\n")
     ok, detail = _refused(record, "app/new.py")
@@ -343,7 +343,7 @@ def _the_scenarios(check_that: Check, scratch: str, root: str, suite: reader.Blo
     _git(root, "reset", "-q", "--hard", "HEAD~1")
     check_that("the branch is as it was cut, its base its own head",
                _git(root, "rev-parse", "main") == _git(root, "rev-parse", "HEAD"))
-    _put(root, "docs/e2e.md", ties.E2E_REGISTER + "\n| `e2e/test_new.py` | `app` |\n")
+    _put(root, "docs/e2e.md", plants.E2E_REGISTER + "\n| `e2e/test_new.py` | `app` |\n")
     record()
     check_that("on a branch just cut, with only the suite's files changed, the scenarios are "
                "recorded", state().get("state") == "recorded", repr(state()))

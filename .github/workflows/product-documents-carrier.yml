@@ -24,4 +24,4 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check "pyyaml==6.0.3"
 
       - name: Plant each result and review that must be refused, and assert each reading
-        run: python3 plugins/mjolnir/scripts/product_documents.py --self-test
+        run: python3 plugins/mjolnir/scripts/_product_documents_suite.py --self-test

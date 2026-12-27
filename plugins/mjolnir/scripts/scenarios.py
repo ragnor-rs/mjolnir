@@ -16,7 +16,6 @@ Usage:
                                               With `--scenario`, of those alone, and the last line
                                               is `executed N`, the number of them that passed
     scenarios.py [--skills-root S] path --item N [--root R]
-    scenarios.py --self-test
 
 Exit status: 0 every owed scenario passed at this commit, 1 a planned or a smoke
 scenario is missing from the commit, or one failed or executed nothing (for
@@ -54,11 +53,11 @@ import executed  # noqa: E402
 import globs  # noqa: E402
 import holder  # noqa: E402
 import host_checks  # noqa: E402
-import ledger  # noqa: E402
+import _record_store as record_store  # noqa: E402
 import local_checks  # noqa: E402
 import needs  # noqa: E402
 import performance  # noqa: E402
-import qa  # noqa: E402
+import _test_results as test_results  # noqa: E402
 import radius  # noqa: E402
 import test_plan  # noqa: E402
 import throttle  # noqa: E402
@@ -146,7 +145,7 @@ class Pass:
     def now(self) -> reader.Block:
         if self.bound is not None:
             return self.bound
-        return ledger.binding(self.root, ledger.config_digest(self.resolved))
+        return record_store.binding(self.root, record_store.config_digest(self.resolved))
 
 
 def _git(root: str, *args: str) -> str:
@@ -224,8 +223,8 @@ def _reads_radius(this: Pass) -> bool:
 
 
 def _item_dir(this: Pass) -> str:
-    return os.path.join(ledger.record_store(this.resolved, this.root), test_plan.SUBDIR,
-                        ledger.repository_key(this.root), this.item)
+    return os.path.join(record_store.record_store(this.resolved, this.root), test_plan.SUBDIR,
+                        record_store.repository_key(this.root), this.item)
 
 
 def _against(this: Pass, run: radius.Runner) -> tuple[str, str]:
@@ -265,7 +264,7 @@ def _keep_the_radius(this: Pass) -> None:
         return
     if _on_another_branch(this):
         return
-    readings, taken, fresh = _radius_at(this, ledger.head(this.root))
+    readings, taken, fresh = _radius_at(this, record_store.head(this.root))
     if not fresh or taken in readings[:-1]:
         return
     try:
@@ -453,7 +452,7 @@ def owed(this: Pass) -> reader.Block:
     every = _once([*planned, *_tied(this), *reached])
     stop, smoke = "", list[str]()
     if _reads_radius(this):
-        every, by_radius, stop = _by_radius(this, ledger.head(this.root), every, unreached,
+        every, by_radius, stop = _by_radius(this, record_store.head(this.root), every, unreached,
                                             uncounted is not None)
         smoke = [one for one in reader.as_texts(by_radius.pop("smoke")) if one in every]
         out.update(by_radius)
@@ -469,7 +468,7 @@ def owed(this: Pass) -> reader.Block:
             why += (", and the suites hold no scenario to run for "
                     f"{_quoted(reader.as_texts(out['widened_by']))}, which none covers")
         return {**nothing, **out, "why": why}
-    head = ledger.head(this.root)
+    head = record_store.head(this.root)
     held = register.tracked_at(this.root, head)
     missing = [one for one in planned if one not in held]
     lacking = [one for one in smoke if one not in missing
@@ -515,7 +514,7 @@ def _standing(this: Pass, scenarios: list[str]) -> dict[str, reader.Block]:
 
 def _keep(this: Pass, **more: reader.Block) -> None:
     path = this.path()
-    with ledger._locked(path):
+    with record_store._locked(path):
         record = this.record()
         for key, value in more.items():
             record[key] = [*reader.as_list(record.get(key)), value]
@@ -553,7 +552,7 @@ def _command(this: Pass, suite: reader.Block, scenarios: list[str]) -> tuple[str
         raise Halt(STOP, f"`{whole}` runs in a command root reached through a form, which is not "
                    "run here. State `named.command` on the suite")
     within = os.path.relpath(os.path.realpath(reader.as_text(where.get("runs_at"))),
-                             os.path.realpath(ledger.top(this.resolved.code_root)))
+                             os.path.realpath(record_store.top(this.resolved.code_root)))
     return whole, os.path.normpath(os.path.join(this.root, within))
 
 
@@ -573,13 +572,13 @@ def _wide(this: Pass, scenarios: list[str]) -> list[str]:
 def _decline(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     wide = _wide(this, scenarios)
     _keep(this, refused={"suite": suite["name"], "scenarios": [*wide], BEYOND: [*wide],
-                         "head": ledger.head(this.root), "taken": ledger._now()})
+                         "head": record_store.head(this.root), "taken": record_store._now()})
     raise Declined
 
 
 def _refuse(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     _keep(this, refused={"suite": suite["name"], "scenarios": [*scenarios],
-                         "head": ledger.head(this.root), "taken": ledger._now()})
+                         "head": record_store.head(this.root), "taken": record_store._now()})
 
 
 def _why_these(this: Pass, scenarios: list[str]) -> str:
@@ -638,7 +637,7 @@ def _go_names(this: Pass, workflow: str) -> bool:
 
 
 def _hold_the_refusal(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
-    name, head = reader.as_text(suite["name"]), ledger.head(this.root)
+    name, head = reader.as_text(suite["name"]), record_store.head(this.root)
     if this.asked.spends == name or _go_names(this, reader.as_text(suite.get("workflow"))):
         return
     if any(one.get("suite") == name and one.get("head") == head and not one.get(BEYOND)
@@ -701,12 +700,12 @@ def _starts_the_copy(this: Pass, suite: reader.Block) -> list[str]:
 
 def _placed(this: Pass, suite: reader.Block, command: str) -> tuple[str, reader.Block]:
     copy: reader.Block = {"copy": {"tree": os.path.realpath(this.root),
-                                   "head": ledger.head(this.root)}}
+                                   "head": record_store.head(this.root)}}
     services: list[reader.Block] = []
     if suite.get(reader.STARTS_COPY) is not True:
         copies = performance.Copies(this.resolved, {}, [])
         try:
-            services = copies.services(this.root, ledger.head(this.root))
+            services = copies.services(this.root, record_store.head(this.root))
         except performance.Unread as error:
             raise Halt(STOP, f"{error.why}, so no scenario ran: {error.detail}") from error
     return _addressed(command, services), copy
@@ -721,8 +720,8 @@ def _addressed(command: str, services: list[reader.Block]) -> str:
 
 def _hold_the_command(this: Pass, command: str) -> None:
     try:
-        qa.refuse_live(this.resolved, command)
-    except qa.QAError as error:
+        test_results.refuse_live(this.resolved, command)
+    except test_results.QAError as error:
         raise Halt(STOP, f"the command would reach a live environment, so it was not run: "
                    f"{error}") from error
 
@@ -764,7 +763,7 @@ def _taken(this: Pass, suite: reader.Block, scenarios: list[str], command: str,
         "output": output,
         "state": ties.PASSING if ties.scenarios_pass(status, count, skipped, len(scenarios))
         else ties.FAILING,
-        "taken": ledger._now(), "where": where, ties.RAN_ON: ran_on}
+        "taken": record_store._now(), "where": where, ties.RAN_ON: ran_on}
     _keep(this, runs=kept)
     return kept
 
@@ -802,11 +801,11 @@ def _from_here(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     status, output = _launch(command, at, this.asked.timeout)
     if target is not None:
         _serves(this, target, head)
-    moved = ledger.stale_by(before, this.now())
+    moved = record_store.stale_by(before, this.now())
     if moved:
         raise Halt(STOP, f"the tree's {', '.join(moved)} moved while the scenarios ran, so the run "
                    "is of no commit and was not kept. A run may write only what git ignores")
-    _taken(this, suite, scenarios, command, before, status, qa.counts(output),
+    _taken(this, suite, scenarios, command, before, status, test_results.counts(output),
            local_checks.tail(output), where, ran_on)
 
 
@@ -983,7 +982,7 @@ def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> End
     whole = log.get("lines") == log.get("of")
     printed = "\n".join(performance.LOG_PREFIX.sub("", line)
                         for line in reader.as_text(log.get("text")).splitlines())
-    counted = qa.counts(printed) if whole else (None, [])
+    counted = test_results.counts(printed) if whole else (None, [])
     why = ""
     if counted[0] is None:
         stated = sum(1 for line in printed.splitlines()
@@ -1028,7 +1027,7 @@ def _one_suite(this: Pass, suite: reader.Block, scenarios: list[str]) -> reader.
             (_on_the_host if remote and suite.get("workflow") else _from_here)(this, suite, todo)
         except Halt as halted:
             return {**out, "exit": halted.exit_status, "why": halted.why}
-        except (Unread, ledger.Unreadable) as error:
+        except (Unread, record_store.Unreadable) as error:
             return {**out, "exit": UNREAD, "why": str(error)}
     standing = _standing(this, scenarios)
     bad = [f"`{one}` {_result(standing.get(one))}" for one in scenarios
@@ -1057,7 +1056,7 @@ def _result(taken: reader.Block | None) -> str:
 def _ran_on_the_host(this: Pass, declined: list[str]) -> list[str]:
     if this.resolved.end_to_end()["remote"] is not True:
         return []
-    head, branch = ledger.head(this.root), _branch(this.root)
+    head, branch = record_store.head(this.root), _branch(this.root)
     try:
         parts = _by_suite(this, declined)
     except Halt:
@@ -1154,7 +1153,6 @@ def _parser() -> argparse.ArgumentParser:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False)
     parser.add_argument("--skills-root", default=".")
-    parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     for name in ("plan", "run", "read", "path"):
         command = sub.add_parser(name, allow_abbrev=False)
@@ -1198,11 +1196,6 @@ def main(argv: list[str], host: performance.HostRead | None = None,
          clock: Clock | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    self_testing: object = args.self_test
-    if self_testing:
-        import _scenarios_suite  # noqa: PLC0415
-
-        return _scenarios_suite.self_test()
     chosen = _arg(args, "operation")
     if chosen is None:
         parser.print_usage(sys.stderr)
@@ -1211,7 +1204,7 @@ def main(argv: list[str], host: performance.HostRead | None = None,
     try:
         given = _arg(args, "root")
         resolved = reader.load(skills_root).standing_in(given)
-        root = ledger.top(os.path.abspath(given or resolved.code_root))
+        root = record_store.top(os.path.abspath(given or resolved.code_root))
         this = Pass(resolved, root, _arg(args, "item") or "", _arg(args, "base"),
                     host or performance._through_the_port(skills_root), _asked(args),
                     clock or Clock())
@@ -1219,8 +1212,8 @@ def main(argv: list[str], host: performance.HostRead | None = None,
             answer: reader.Block = {"item": this.item, "path": this.path(), "exit": PASSED}
         else:
             answer = {"plan": owed, "run": run, "read": read}[chosen](this)
-    except (reader.ConfigError, Unread, ledger.Unreadable, ties.Unreadable, register.Unreadable,
-            test_plan.Unreadable, test_plan.PlanError, ledger.LedgerError, OSError) as error:
+    except (reader.ConfigError, Unread, record_store.Unreadable, ties.Unreadable,
+            register.Unreadable, test_plan.Unreadable, test_plan.PlanError, record_store.LedgerError, OSError) as error:
         print(str(error), file=sys.stderr)
         return UNREAD
     print(json.dumps(answer, indent=2, ensure_ascii=False))

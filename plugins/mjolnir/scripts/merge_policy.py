@@ -1098,6 +1098,7 @@ def _store_with(where: str, agent: str, agent_type: str = CRITIC_TYPE, head: str
 def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to bottom
     import enforce  # noqa: PLC0415 -- the guard the record is read by
     import ledger  # noqa: PLC0415
+    import _planted_ledgers as plants  # noqa: PLC0415
     import qa  # noqa: PLC0415
 
     failures: list[str] = []
@@ -1548,9 +1549,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                    str(several.get("fell_back")))
 
         # Acceptance 3: a project stating nothing gets today's ask, from the command line.
-        repo = ledger._scratch_repository(scratch)  # noqa: SLF001 -- the suite's own scaffold
+        repo = plants._scratch_repository(scratch)  # noqa: SLF001 -- the suite's own scaffold
         hook_store = os.path.join(scratch, "store")
-        project = ledger._scratch_project(scratch, repo, hook_store)  # noqa: SLF001
+        project = plants._scratch_project(scratch, repo, hook_store)  # noqa: SLF001
 
         stated_path = os.path.join(project, ".claude", "mjolnir.yaml")
         with open(stated_path, encoding="utf-8") as handle:
@@ -1575,14 +1576,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         flow = os.path.join(scratch, "flow")
         os.makedirs(flow)
-        flow_repo = ties._a_repository(flow)  # noqa: SLF001
-        flow_project = ties._a_project(flow, flow_repo, os.path.join(flow, "store"),  # noqa: SLF001
-                                       register_carried=False, e2e_needs="")
+        flow_repo = plants._a_repository(flow)  # noqa: SLF001
+        flow_project = plants._a_project(flow, flow_repo, os.path.join(flow, "store"),  # noqa: SLF001
+                                         register_carried=False, e2e_needs="")
         flow_config = os.path.join(flow_project, ".claude", "mjolnir.yaml")
         with open(flow_config, encoding="utf-8") as handle:
             flow_text = handle.read()
         for key in ("deploy", "verify", "merge"):
-            flow_text = ties._drop_block(flow_text, key)  # noqa: SLF001
+            flow_text = plants._drop_block(flow_text, key)  # noqa: SLF001
         flow_text = flow_text.replace(
             "      selects: the register's rows\n",
             "      selects: the register's rows\n      establish:\n        deploy: here\n")
@@ -1610,9 +1611,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         def ran(test: str, **over: reader.Value) -> Reading:
             ties.tie(tie_path, flowing, flow_repo, "7", flow_ledger, "c1", [test], None)
-            ties._keep_scenario_runs(  # noqa: SLF001
+            plants._keep_scenario_runs(  # noqa: SLF001
                 flowing, flow_repo, "7",
-                ties._a_scenario_run(flowing, flow_repo, [test], **over))  # noqa: SLF001
+                plants._a_scenario_run(flowing, flow_repo, [test], **over))  # noqa: SLF001
             now_held = _item_state(flowing, flow_repo, "7")
             return end_to_end_reading(now_held.tied, now_held.tree_head)
 
@@ -1633,12 +1634,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("⛔ a scenario the kept results show as declined reaches the policy, with the "
                    "notes", read_back.declined == ("e2e/b.py",) and read_back.notes == ("a note",),
                    str(read_back))
-        ties._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
+        plants._write(flow_repo, "app/core.py", "VALUE = 9\n")  # noqa: SLF001
         dirty = ran("e2e/test_flow.py::test_sign_in")
         check_that("and one it ran over uncommitted work at the same head does not",
                    dirty.get("admits") is False and "uncommitted work" in str(dirty.get("why")),
                    str(dirty))
-        ties._git(flow_repo, "commit", "-qam", "move the head")  # noqa: SLF001
+        plants._git(flow_repo, "commit", "-qam", "move the head")  # noqa: SLF001
         import _product_documents_suite  # noqa: PLC0415
 
         base = _product_documents_suite.HOST_BASE
@@ -1653,9 +1654,9 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("and the same run does not admit once the head moved",
                    at_old.get("admits") is False and "was run at" in str(at_old.get("why")),
                    str(at_old))
-        ties._write(flow_repo, "e2e/test_broken.py", "def test_x():\n    pass\n")  # noqa: SLF001
-        ties._git(flow_repo, "add", "-A")  # noqa: SLF001
-        ties._git(flow_repo, "commit", "-qm", "a broken case")  # noqa: SLF001
+        plants._write(flow_repo, "e2e/test_broken.py", "def test_x():\n    pass\n")  # noqa: SLF001
+        plants._git(flow_repo, "add", "-A")  # noqa: SLF001
+        plants._git(flow_repo, "commit", "-qm", "a broken case")  # noqa: SLF001
         broken = ran("e2e/test_broken.py::test_x", status=1, state=ties.FAILING)
         check_that("and a scenario it ran and kept as failed does not admit",
                    broken.get("admits") is False and "reads failing" in str(broken.get("why")),

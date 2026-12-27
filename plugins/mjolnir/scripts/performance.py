@@ -14,7 +14,6 @@ Usage:
                             the verdict from the record at this head
     performance.py comment --root DIR --base REF
                             the comment the merge is held to
-    performance.py --self-test
 
 `--skills-root` names where the configuration is read, the working directory by default.
 
@@ -109,11 +108,11 @@ class Change:
 
 
 def one_tree(skills_root: str, change: Change) -> None:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     try:
-        same = ledger.repository_key(skills_root) == ledger.repository_key(change.root)
-    except (ledger.LedgerError, ledger.Unreadable):
+        same = record_store.repository_key(skills_root) == record_store.repository_key(change.root)
+    except (record_store.LedgerError, record_store.Unreadable):
         return
     if not same:
         return
@@ -148,12 +147,12 @@ def holds_the_merge(done: reader.Value) -> bool:
 
 
 def _base_data(resolved: reader.Config, change: Change) -> reader.Block:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     where = os.path.abspath(resolved.skills_root)
     try:
-        same = ledger.repository_key(where) == ledger.repository_key(change.root)
-    except (ledger.LedgerError, ledger.Unreadable):
+        same = record_store.repository_key(where) == record_store.repository_key(change.root)
+    except (record_store.LedgerError, record_store.Unreadable):
         same = False
     if not same:
         return resolved.data
@@ -223,13 +222,13 @@ def _blocks(target: reader.Block) -> bool:
 
 
 def unconcerned(resolved: reader.Config, target: reader.Block, change: Change) -> str:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
     import merge_policy  # noqa: PLC0415
 
     named = target.get("code_root")
     if isinstance(named, str):
         own = resolved.root(named).code_root
-        if ledger.repository_key(own) != ledger.repository_key(change.root):
+        if record_store.repository_key(own) != record_store.repository_key(change.root):
             return f"it is measured in the `{named}` repository"
     globs = reader.as_texts(target.get("paths"))
     if globs and not any(merge_policy.glob(one).fullmatch(path)
@@ -309,7 +308,7 @@ def _seconds(target: reader.Block) -> float:
 
 
 def _refuse_live(resolved: reader.Config, target: reader.Block, command: str) -> None:
-    import qa  # noqa: PLC0415
+    import _test_results as test_results  # noqa: PLC0415
 
     against = target.get("against")
     if against is not None:
@@ -318,8 +317,8 @@ def _refuse_live(resolved: reader.Config, target: reader.Block, command: str) ->
         if entry.get("not_live") is not True:
             raise Unread(f"`{against}` is not stated `not_live: true`, so it is never measured")
     try:
-        qa.refuse_live(resolved, command)
-    except qa.QAError as error:
+        test_results.refuse_live(resolved, command)
+    except test_results.QAError as error:
         raise Unread("the command would reach a live environment, so it was not run",
                      str(error)) from None
 
@@ -359,11 +358,11 @@ def _placed(command: str, services: list[reader.Block]) -> str:
 
 
 def _served(resolved: reader.Config, name: str, head: str) -> None:
-    import verify  # noqa: PLC0415
+    import _served  # noqa: PLC0415
 
     try:
-        served = verify.served_commit(resolved, name)
-    except verify.CannotAnswer as error:
+        served = _served.served_commit(resolved, name)
+    except _served.CannotAnswer as error:
         raise Unread(f"which commit `{name}` serves could not be read", str(error)) from None
     if "unestablished" in served:
         raise Unread(f"which commit `{name}` serves could not be read", served["unestablished"])
@@ -518,10 +517,10 @@ def statement(target: reader.Block) -> str:
 
 
 def record_path(resolved: reader.Config, change: Change) -> str:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
-    return os.path.join(ledger.record_store(resolved, change.root), SUBDIR,
-                        ledger.repository_key(change.root), f"{change.head}.json")
+    return os.path.join(record_store.record_store(resolved, change.root), SUBDIR,
+                        record_store.repository_key(change.root), f"{change.head}.json")
 
 
 def recorded(path: str) -> list[reader.Block]:
@@ -537,9 +536,9 @@ def recorded(path: str) -> list[reader.Block]:
 
 
 def keep(path: str, run: reader.Block) -> None:
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
-    with ledger._locked(path):
+    with record_store._locked(path):
         runs: list[reader.Value] = [*recorded(path), run]
         document: reader.Block = {"runs": runs}
         with open(path + ".new", "w", encoding="utf-8") as handle:
@@ -798,7 +797,6 @@ class _Arguments:
     spends: str | None
     refused: str | None
     side: str
-    self_test: bool
 
 
 def _print(answer: reader.Value) -> None:
@@ -819,17 +817,14 @@ def main(argv: list[str]) -> int:
                         help="run nothing, and keep the person's no to this target's cost")
     parser.add_argument("--side", choices=(HEAD_SIDE, BASE_SIDE), default=HEAD_SIDE,
                         help="with --spends: the change's head, or the commit it started from")
-    parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv, namespace=_Arguments())
-    if args.self_test:
-        return self_test()
     if args.operation is None or args.base is None:
         parser.error("name `decide`, `measure`, `read` or `comment`, with --base")
     if args.side == BASE_SIDE and args.spends is None:
         parser.error("--side base goes with --spends; every other base run is made on a miss")
     if len([one for one in (args.spends, args.refused, args.target) if one is not None]) > 1:
         parser.error("--spends, --refused and --target each name their own target: give one")
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     try:
         resolved = reader.load(args.skills_root)
@@ -848,8 +843,8 @@ def main(argv: list[str]) -> int:
                              side=args.side)
         else:
             answer = verdict(resolved, change)
-    except (reader.ConfigError, PerformanceError, ledger.LedgerError,
-            ledger.Unreadable) as error:
+    except (reader.ConfigError, PerformanceError, record_store.LedgerError,
+            record_store.Unreadable) as error:
         _print({"refused": str(error)})
         return 2
     if args.operation == "comment":
@@ -857,12 +852,6 @@ def main(argv: list[str]) -> int:
         return 0
     _print(answer)
     return 1 if answer["state"] == HELD else 0
-
-
-def self_test() -> int:
-    from _performance_suite import self_test as suite  # noqa: PLC0415
-
-    return suite()
 
 
 if __name__ == "__main__":

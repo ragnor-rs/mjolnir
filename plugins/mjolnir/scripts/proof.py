@@ -17,7 +17,7 @@ import holder  # noqa: E402
 import ledger  # noqa: E402
 import local_checks  # noqa: E402
 import local_tests  # noqa: E402
-import qa  # noqa: E402
+import _test_results as test_results  # noqa: E402
 import scenarios  # noqa: E402
 import test_plan  # noqa: E402
 import ties  # noqa: E402
@@ -466,12 +466,12 @@ def _cells(rows: tuple[Row, ...]) -> list[str]:
     def told(values: list[str]) -> str:
         return values[0] if len(set(values)) == 1 else "; ".join(values)
 
-    return [told([row.test if row.test == NONE else qa._code(row.test)  # noqa: SLF001
+    return [told([row.test if row.test == NONE else test_results._code(row.test)  # noqa: SLF001
                   for row in rows]),
-            told([qa._cell(row.result) for row in rows]),  # noqa: SLF001
+            told([test_results._cell(row.result) for row in rows]),  # noqa: SLF001
             told([NONE if row.executed is None else str(row.executed) for row in rows]),
             told([f"`{row.commit[:12]}`" if row.commit else NONE for row in rows]),
-            told([qa._cell(row.where) or NONE for row in rows])]  # noqa: SLF001
+            told([test_results._cell(row.where) or NONE for row in rows])]  # noqa: SLF001
 
 
 def _table(first: list[str], rows: list[list[str]]) -> list[str]:
@@ -494,9 +494,10 @@ def rendered(proof: Proof) -> list[str]:
             continue
         out += [f"The test plan of issue {plan.item}, and what each line showed:", ""]
         out += _table(["Criterion", "Planned"], [
-            [qa._cell(line.criterion if at == 0 or plan.lines[at - 1].criterion  # noqa: SLF001
-                      != line.criterion else line.criterion.split(":", 1)[0]),
-             qa._cell(line.planned), *_cells(line.shown)]  # noqa: SLF001
+            [test_results._cell(  # noqa: SLF001
+                line.criterion if at == 0 or plan.lines[at - 1].criterion != line.criterion
+                else line.criterion.split(":", 1)[0]),
+             test_results._cell(line.planned), *_cells(line.shown)]  # noqa: SLF001
             for at, line in enumerate(plan.lines)])
         if plan.no_suite:
             out += [f"No end-to-end scenario is planned: {' '.join(plan.no_suite.split())}", ""]

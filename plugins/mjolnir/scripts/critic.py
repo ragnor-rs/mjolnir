@@ -37,7 +37,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
-import hashlib
 import io
 import json
 import os
@@ -53,8 +52,11 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
-import ledger  # noqa: E402 -- § 44's binding, never a second one
+import _record_store as record_store  # noqa: E402 -- § 44's binding, never a second one
 from _frontmatter import CITATION, Unreadable as Unreadable, frontmatter, tools_of  # noqa: E402
+from _findings_form import (  # noqa: E402
+    AGENT_ID as AGENT_ID, _findings, claims_digest as claims_digest,
+)
 
 FORMAT = 1
 AGENT = os.path.join(HERE, "..", "agents", "critic.md")
@@ -71,9 +73,6 @@ READ_ONLY = ("Read", "Grep", "Glob")
 
 OUTPUT_LINES = 20
 FINDING_ID = re.compile(r"^f[1-9][0-9]*$")
-# An agent id as the harness spells one: letters, digits, `-` and `_`. ⛔ Nothing
-# wider, since the id names a file in the store the hook writes (§ 49).
-AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 CRITERION = re.compile(r"^c[1-9][0-9]*$")
 SETTLED = re.compile(r"^s[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -270,22 +269,6 @@ def validate(value: reader.Value) -> reader.Block:
     return document
 
 
-def claims_digest(document: reader.Block) -> str:
-    """A digest of what the critic itself wrote: its use, head, criterion and findings.
-
-    ⛔ Without what the dispatching role adds afterwards -- each finding's
-    `reproduction` and the document's `agent` -- so the critic's own answer, as
-    the harness saw it end, and the file the role kept of it answer the same
-    digest (§ 49).
-    """
-    written: reader.Block = {key: document.get(key) for key in ("use", "head", "criterion")
-                             if key in document}
-    written["findings"] = [{key: value for key, value in finding.items() if key != "reproduction"}
-                           for finding in _findings(document)]
-    return hashlib.sha256(json.dumps(written, sort_keys=True, ensure_ascii=False)
-                          .encode("utf-8")).hexdigest()
-
-
 def load(path: str) -> reader.Block:
     try:
         with open(path, encoding="utf-8") as handle:
@@ -311,10 +294,6 @@ def save(path: str, document: reader.Block) -> None:
         json.dump(document, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
     os.replace(temporary, path)
-
-
-def _findings(document: reader.Block) -> list[reader.Block]:
-    return reader.as_blocks(document.get("findings"))
 
 
 # --- the reproduction and the count -----------------------------------------
@@ -371,7 +350,7 @@ def reproduce(document: reader.Block, root: str, timeout: float | None = None) -
             continue
         probed = reader.as_block(probe)
         command = reader.as_text(probed.get("command"))
-        before = {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
+        before = {"head": record_store.head(root), "worktree": record_store.worktree_digest(root)}
         status: int | None
         try:
             done = subprocess.run(command, shell=True, cwd=root, capture_output=True,
@@ -380,7 +359,7 @@ def reproduce(document: reader.Block, root: str, timeout: float | None = None) -
         except subprocess.TimeoutExpired as expired:
             status = None
             output = (expired.stdout or b"") + (expired.stderr or b"") + b"\n(timed out)"
-        after = {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
+        after = {"head": record_store.head(root), "worktree": record_store.worktree_digest(root)}
         if after != before:
             raise CriticError(
                 f"finding {finding.get('id')}'s probe changed the tree it ran in, so its status is "
@@ -394,7 +373,7 @@ def reproduce(document: reader.Block, root: str, timeout: float | None = None) -
 
 def tally(document: reader.Block, root: str) -> reader.Block:
     """Which findings count toward a verdict at `root`'s state now, and which do not."""
-    now = {"head": ledger.head(root), "worktree": ledger.worktree_digest(root)}
+    now = {"head": record_store.head(root), "worktree": record_store.worktree_digest(root)}
     counted: list[reader.Value] = []
     unreproduced: list[reader.Value] = []
     stale: list[reader.Value] = []
@@ -583,7 +562,7 @@ def main(argv: list[str]) -> int:
         answer = tally(document, root)
         _print(answer)
         return 1 if answer["counted"] else 0
-    except (Unreadable, ledger.Unreadable) as error:
+    except (Unreadable, record_store.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
     except CriticError as error:
@@ -940,7 +919,7 @@ def self_test() -> int:
         planting = planted(lambda d: d.update({"findings": [
             {"id": "f1", "claim": "a probe that plants", "where": "b.txt", "firing": True,
              "probe": {"command": "echo x > b.txt", "expect_exit": 0}}]}))
-        planting["head"] = ledger.head(root)
+        planting["head"] = record_store.head(root)
         _write(path, planting)
         check_that("a probe that writes into the tree is refused and nothing is recorded",
                    _quiet_main(["reproduce", "--file", path, "--root", root]) == 1

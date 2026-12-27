@@ -376,14 +376,14 @@ def other_changes(root: str, branch: str, plan: reader.Block, suite: reader.Bloc
 
 
 def _digests(root: str, paths: Iterable[str]) -> dict[str, str]:
-    import ledger
+    import _record_store as record_store
 
     try:
         return {path: reader.as_text(entry.get("digest")) for path in paths
-                for entry in reader.as_blocks(ledger.file_digests(root, [path]))}
-    except ledger.LedgerError as error:
+                for entry in reader.as_blocks(record_store.file_digests(root, [path]))}
+    except record_store.LedgerError as error:
         raise PlanError(str(error)) from error
-    except ledger.Unreadable as error:
+    except record_store.Unreadable as error:
         raise Unreadable(str(error)) from error
 
 
@@ -452,12 +452,12 @@ def _load(path: str) -> reader.Block | None:
 
 
 def kept(resolved: reader.Config, root: str, item: str) -> reader.Block | None:
-    import ledger
+    import _record_store as record_store
 
     try:
-        directory = os.path.join(ledger.record_store(resolved, root), SUBDIR,
-                                 ledger.repository_key(root), item)
-    except ledger.Unreadable as error:
+        directory = os.path.join(record_store.record_store(resolved, root), SUBDIR,
+                                 record_store.repository_key(root), item)
+    except record_store.Unreadable as error:
         raise Unreadable(str(error)) from error
     return _load(os.path.join(directory, TESTS))
 
@@ -521,44 +521,3 @@ def hold_entry(plan: reader.Block | None, ident: str, proposed: reader.Block) ->
     for entry in reader.as_blocks(plan.get("criteria")):
         if entry.get("id") == ident:
             _refuse(_entry_reasons(entry, proposed))
-
-
-def tie_disagreements(plan: reader.Block, resolved: reader.Config, root: str,
-                      tied: dict[str, list[str]], only: str | None = None) -> list[str]:
-    import ties
-
-    suites = ties.suites(resolved)
-    end_to_end = any(suite.get("tier") == END_TO_END for suite in suites)
-    others = any(suite.get("tier") != END_TO_END for suite in suites)
-    try:
-        tracked = ties._tracked(root)
-    except ties.Unreadable as error:
-        raise Unreadable(str(error)) from error
-    apart: list[str] = []
-    for entry in reader.as_blocks(plan.get("criteria")):
-        ident = reader.as_text(entry.get("id"))
-        if only is not None and ident != only:
-            continue
-        scenario_files: set[str] = set()
-        unit_tests = 0
-        for test in tied.get(ident, []):
-            try:
-                suite = ties.holder(resolved, root, test, tracked)
-            except ties.TieError:
-                continue
-            if suite.get("tier") == END_TO_END:
-                scenario_files.add(test.split("::")[0])
-            else:
-                unit_tests += 1
-        paths = {os.path.normpath(_said(line.get("path")))
-                 for line in reader.as_blocks(entry.get("scenarios"))}
-        untied, unplanned = sorted(paths - scenario_files), sorted(scenario_files - paths)
-        if end_to_end and untied:
-            apart.append(f"{_named(entry)} is planned with a scenario in {', '.join(untied)} and "
-                         f"is tied to none there")
-        if unplanned:
-            apart.append(f"{_named(entry)} is tied to an end-to-end scenario in "
-                         f"{', '.join(unplanned)}, and the test plan names none there")
-        if "units" in entry and others and not unit_tests:
-            apart.append(f"{_named(entry)} is planned with a unit test and is tied to none")
-    return apart

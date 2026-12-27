@@ -21,7 +21,6 @@ Usage:
     release_runs.py [--skills-root S] read --version V [--item N]... [--root R] [--at COMMIT]
                                                  whether the kept runs hold at R's head, or at COMMIT
     release_runs.py [--skills-root S] path --version V [--root R]
-    release_runs.py --self-test
 
 Exit status: 0 the runs hold, or the project states it has no tests, 1 refused:
 a suite did not pass, no record holds, or the project states neither its full
@@ -48,7 +47,7 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402 -- the one reader
 import ledger  # noqa: E402 -- § 44's binding and store, never a second
 import performance  # noqa: E402
-import qa  # noqa: E402 -- § 16's counts and what a passing run is
+import _test_results as test_results  # noqa: E402 -- § 16's counts and what a passing run is
 import release_suites  # noqa: E402
 import scenarios  # noqa: E402
 import ties  # noqa: E402 -- § 55's ties and their run, never a second
@@ -62,7 +61,7 @@ UNSTATED = (f"`{reader.AT_RELEASE}` states neither this project's full test suit
             f"no tests, and no release is cut without one of the two ({CITATION}). State "
             f"`{reader.FULL_SUITE}`, the list of every suite, or `{reader.NO_TESTS}`, the reason "
             "there are none")
-PASSING, FAILING = qa.PASSING, qa.FAILING
+PASSING, FAILING = test_results.PASSING, test_results.FAILING
 CLEAN = ledger.CLEAN_WORKTREE
 
 
@@ -383,7 +382,6 @@ def main(argv: list[str], host: performance.HostRead | None = None,
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0],
                                      allow_abbrev=False)
     parser.add_argument("--skills-root", default=".")
-    parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
     for name in ("run", "read", "path"):
         command = sub.add_parser(name, allow_abbrev=False)
@@ -405,11 +403,6 @@ def main(argv: list[str], host: performance.HostRead | None = None,
             command.add_argument("--refused", action="store_true",
                                  help="the person declined what the last run asked")
     args = parser.parse_args(argv)
-    self_testing: object = args.self_test
-    if self_testing:
-        import _release_runs_suite  # noqa: PLC0415
-
-        return _release_runs_suite.self_test()
     chosen = _arg(args, "operation")
     if chosen is None:
         parser.print_usage(sys.stderr)

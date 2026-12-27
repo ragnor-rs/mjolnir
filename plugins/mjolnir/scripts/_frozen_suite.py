@@ -13,11 +13,11 @@ import _git_refs as git_refs
 import config as reader
 import corrections
 import frozen
-import ledger
+import _record_store as record_store
 import named_work
 import research
 import test_plan
-import ties
+import _planted_ledgers as plants
 import try_it
 from _test_plan_suite import (FIRST, ITEM, SECOND, Check, _first, _git, _implementation_plan,
                               _plan, _put, _scenario, _second)
@@ -46,7 +46,7 @@ class World:
                  plan: reader.Block | None = None) -> None:
         where = os.path.join(scratch, name)
         os.makedirs(where)
-        self.root = ties._a_repository(where)
+        self.root = plants._a_repository(where)
         self.directory = os.path.join(where, "kept")
         self.suite = suite
         self.tracker = corrections.FakeTracker("the item")
@@ -122,8 +122,8 @@ def _question(asked: reader.Block) -> reader.Block:
 def cases(check_that: Check) -> None:
     print("\nWhat stands of the test plan and the scenarios (§ 47):")
     with tempfile.TemporaryDirectory() as scratch:
-        project = ties._a_project(scratch, scratch, os.path.join(scratch, "store"),
-                                  register_carried=True, e2e_needs="")
+        project = plants._a_project(scratch, scratch, os.path.join(scratch, "store"),
+                                    register_carried=True, e2e_needs="")
         suite = test_plan.suite_of(reader.load(project))
         _the_plan(check_that, scratch, suite)
         _the_files(check_that, scratch, suite)
@@ -500,8 +500,8 @@ def _another_file(check_that: Check, scratch: str, suite: reader.Block) -> None:
 def _the_command(check_that: Check, scratch: str, project: str) -> None:
     where = os.path.join(scratch, "command")
     os.makedirs(where)
-    root = ties._a_repository(where)
-    directory = research.item_dir(ledger.record_store(reader.load(project), root), root, ITEM)
+    root = plants._a_repository(where)
+    directory = research.item_dir(record_store.record_store(reader.load(project), root), root, ITEM)
 
     def run(operation: str, *given: str) -> tuple[int, str]:
         out, err = io.StringIO(), io.StringIO()

@@ -36,12 +36,12 @@ def _now() -> datetime:
 def store(cwd: str | None) -> Path | None:
     """Where this clone's hand-backs are kept, or None where `cwd` is in no repository."""
     import config  # noqa: PLC0415 -- the path is set at import time
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
 
     if not cwd:
         return None
     common = config.common_directory(cwd, GIT_SECONDS)
-    return Path(common) / ledger.RECORDS / KIND if common else None
+    return Path(common) / record_store.RECORDS / KIND if common else None
 
 
 def _append(where: Path, lines: Callable[[list[Event]], Sequence[Event]]) -> bool:

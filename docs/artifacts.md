@@ -92,11 +92,20 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | Script | What it does there |
 |---|---|
 | `config.py` | resolves where the stores are |
+| `_record_store.py` | resolves where every record of an item is kept, and moves the records an older version left elsewhere |
+| `_research_store.py` | resolves an item's directory of research documents for `research.py`, `approach.py`, `practices.py` and `levels.py`, and drops a planner's draft |
+| `release_suites.py` | takes a release's suites for `release_runs.py`, which keeps the record |
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
+| `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |
+| `_ties_suite.py` | keeps ties and their runs, in a planted repository |
+| `_qa_suite.py` | keeps evidence bundles, and asks over them, in planted repositories |
+| `_research_suite.py` | keeps research documents and drafts, in a planted repository |
+| `_test_plan_suite.py` | keeps a test plan and reads it back, in a planted repository |
+| `_performance_suite.py` | measures and keeps planted figures, in a planted repository |
 | `_frozen_suite.py` | runs the command that reads a kept test plan, in a planted repository |
 | `_release_runs_suite.py` | keeps and reads release records in planted repositories, never the project's own |
 | `_run_log_suite.py` | asserts where the run log is kept, in a planted repository |

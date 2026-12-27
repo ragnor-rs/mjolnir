@@ -16,7 +16,6 @@ Usage:
                                        the issue it went to, or that none was filed
     retro.py findings --mjolnir [--root DIR]
                                        the findings kept for Mjolnir, as one JSON list
-    retro.py --self-test
 
 Exit status: 0 there is something to do or to say, 3 there is nothing, 4 a record is unread and is
 named, 1 the call was refused, 2 it was not one of the above.
@@ -923,7 +922,6 @@ def filed(kept: Kept, name: str, item: str) -> tuple[Record, int]:
 
 
 class _Asked(argparse.Namespace):
-    self_test: bool = False
     command: str | None = None
     root: str = "."
     file: str = ""
@@ -938,7 +936,6 @@ class _Asked(argparse.Namespace):
 def _parsed(argv: Sequence[str]) -> tuple[argparse.ArgumentParser, _Asked]:
     parser = argparse.ArgumentParser(prog="retro.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--self-test", action="store_true")
     commands = parser.add_subparsers(dest="command")
     for name in ("decide", "collect", "form", "judged", "answer", "filed", "findings"):
         one = commands.add_parser(name)
@@ -976,10 +973,6 @@ def _lead(kept: Kept, asked: _Asked) -> tuple[Record, int]:
 
 def main(argv: Sequence[str]) -> int:
     parser, asked = _parsed(argv)
-    if asked.self_test:
-        import _retro_suite  # noqa: PLC0415 -- its plants load on no review's path
-
-        return _retro_suite.self_test()
     try:
         kept = Kept(asked.root)
         if asked.command == "form":

@@ -4932,18 +4932,18 @@ def _the_local_passes(config: Configuration, records: list[Block], command: str,
                       launchers: list[Block]) -> Block | None:
     if not _runs_checks_locally(config) or not isinstance(config, Config):
         return None
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
     import local_checks  # noqa: PLC0415
 
     here = [record for record in records if local_checks.left_out(config, record) is None]
     if not here:
         return None
     try:
-        root = ledger.top(config.code_root)
-        binding = ledger.binding(root, ledger.config_digest(config))
+        root = record_store.top(config.code_root)
+        binding = record_store.binding(root, record_store.config_digest(config))
         kept = as_block(local_checks.load_record(
             local_checks.record_path(config, root, binding), binding).get("checks"))
-    except (ledger.Unreadable, local_checks.Unreadable, OSError) as error:
+    except (record_store.Unreadable, local_checks.Unreadable, OSError) as error:
         return _held_nothing(f"what this machine has already checked could not be read: {error}")
     for record in here:
         result = as_block(kept.get(local_checks.key_of(record)))
@@ -5007,7 +5007,7 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
                      git: GitRun | None = None) -> Block:
     if not isinstance(config, Config):
         return {}
-    import ledger  # noqa: PLC0415
+    import _record_store as record_store  # noqa: PLC0415
     import local_checks  # noqa: PLC0415
 
     runner = git if git is not None else _run_git
@@ -5046,10 +5046,10 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
             if code == 0:
                 continue
             try:
-                root = ledger.top(directory)
+                root = record_store.top(directory)
                 answer = local_checks.read_at(owner, root, commit, branch,
                                               timeout=ALREADY_RUN_TIMEOUT)
-            except (ledger.Unreadable, local_checks.Unreadable, OSError) as error:
+            except (record_store.Unreadable, local_checks.Unreadable, OSError) as error:
                 return _deny(
                     f"This command pushes `{branch}`, and what its checks showed on this machine "
                     f"could not be read: {error} ⛔ A push publishes, so it is refused unread "
