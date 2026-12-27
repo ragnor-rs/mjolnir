@@ -136,13 +136,13 @@ deferred](03-the-loop.md#what-holds-found-work-to-its-item)), and all of these h
   project whose names cannot be read is a finding. ⛔ A yes never overrides the check, which runs
   again at the create.
 - **The person picked `File it` on the question that shows that text**, in this session, with
-  nothing typed since. Where the question tool cannot hold the text, the whole was written out
-  before it.
+  nothing typed since, in a prompt or as their own answer. Where the question tool cannot hold the
+  text, the question points to it and the whole was written out before it.
 
 The port then creates that title and that body and nothing else. One changed character, a comment,
-an edit, a second create, a shell command, a change and a push stay refused. Without the yes the
-draft stays on the machine, and the reply says at once that the issue is not filed, why, and the
-command that files it from Mjolnir's repository.
+an edit, a label, a type, a second create, a shell command, a change and a push stay refused.
+Without the yes the draft stays on the machine, and the reply says at once that the issue is not
+filed, why, and the command that files it from Mjolnir's repository.
 
 What this does not hold: free wording that says another project met the fault, or describes it,
 which on an issue filed from there only the person's reading finds, as the question says; a figure

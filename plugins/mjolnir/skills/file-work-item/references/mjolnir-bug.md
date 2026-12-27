@@ -27,6 +27,12 @@ question put to them says so.
    - **Exit 0 with none** ⇒ no checkout of Mjolnir's is known: step 5.
    - **Exit 1 with `why`** ⇒ the text is kept and holds something that may not leave. Write it
      again in general terms and run the command again. Where that cannot be done, step 5.
+   - **Exit 1 whose `why` says that no wording changes it** ⇒ a project this session worked in could
+     not be read for its names. Do not write the text again: step 5.
+   - **Exit 4 with `unread`** ⇒ the private place on this machine could not be read or written. The
+     reply says at once that the issue is not filed, that the text may not be kept, and the printed
+     cause, and carries the title and the text whole. Once the person has cleared the cause, run the
+     command again.
    - **A refusal with no `why`** ⇒ nothing was kept. It says which part is missing, or that the
      words were not typed by the person: `leads.py note --text '<their words>'` keeps words alone.
 
@@ -35,8 +41,9 @@ question put to them says so.
 3. **Search Mjolnir's tracker for a duplicate**, by section 2 of the role's file, with words of the
    kept text alone and `port.py --skills-root <Mjolnir's checkout>`. One that is the same fault ⇒
    nothing is filed, and the reply names it. ⛔ Nothing is written on it from here. Then read what
-   the create needs before the question is put: the milestone and the labels by that checkout's
-   configuration, and section 4b over the body.
+   the create needs before the question is put: the milestone by that checkout's configuration, and
+   section 4b over the body. ⛔ No label and no type: the person said yes to a title and a text, and
+   the port refuses the create with either. A session on Mjolnir's repository sets them.
 
 4. **Put the question.** Where `before` was printed, write it out whole in a message first. Then put
    `question` exactly as printed, alone in its call. On `File it`, and before the person types
@@ -51,6 +58,8 @@ question put to them says so.
    ⛔ One changed character is another text: step 2 again, and a new question. A yes never overrides
    the check, which is run once more at the create. The create is the one thing this session writes
    there: a comment, an edit and a relation are refused, and the reply names a relation it owes.
+   ⛔ A create that failed is not run again. It may have reached GitHub, so look for the title on the
+   tracker first. Where it is not there, step 2 again. Where it is, the reply names the issue.
 
 5. **Every other end is said at once**, in the reply of the same turn: that the issue is **not
    filed**, why, in the printed `why` or the answer given, that the text is kept privately on this

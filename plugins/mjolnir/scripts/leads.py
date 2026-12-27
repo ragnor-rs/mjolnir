@@ -751,7 +751,7 @@ def _sides(records: Transcript) -> list[tuple[boundary.Side, bool]]:
         if os.fspath(top) in found or run_log.own_repository(top):
             continue
         side = boundary.side_of_root(os.fspath(top))
-        owed = at == 0 or (top / config.CONFIG_PATH).is_file()
+        owed = at == 0 or (top / ".git").exists() or (top / config.CONFIG_PATH).is_file()
         found[os.fspath(top)] = (side, owed and bool(side["unread"]))
     return list(found.values())
 
@@ -786,6 +786,13 @@ def faults(title: str, body: str, name: str,
     return [one for one in REFUSALS if one in found], sorted(spans)
 
 
+SENT = "a create that did not read back"
+UNSURE = ("an earlier create of this text did not read back, so the issue may be filed already. Look "
+          "for its title on Mjolnir's tracker. Where it is not there, `leads.py draft` in the session "
+          "that drafted it, or `leads.py offer` on Mjolnir's repository, opens the create again")
+ISSUE_BEFORE = "The whole issue, its title and its text, is in the message before this question."
+
+
 def _digest(title: str, body: str) -> str:
     return hashlib.sha256(f"{title}\n\n{body}".encode("utf-8")).hexdigest()
 
@@ -796,19 +803,21 @@ def _question(title: str, body: str) -> tuple[Record, str]:
 
     told = (f"This issue would become public in Mjolnir's tracker, {boundary.toolkit_repository()}."
             "\n\nThe check of this text compared names, credentials and kept figures. It cannot "
-            "tell that free wording describes another project: only your reading can.\n\n"
-            f"Title: {title}\n\n{body}")
+            "tell that free wording describes another project: only your reading can.\n\n")
+    issue = f"Title: {title}\n\n{body}"
     closing = (f"\n\nApproval: {_digest(title, body)[:16]}\n\n"
                "File this issue, with exactly this text?")
-    cut = try_it.fitted(told, try_it.DIALOG_CHARS - try_it.dialog_length(closing))
+    room = try_it.DIALOG_CHARS - try_it.dialog_length(told + closing)
+    shown = try_it.whole_or(issue, ISSUE_BEFORE, room)
     options: list[object] = [
         {"label": FILE, "description": "This text is filed as one public issue. It covers no other "
          "text."},
-        {"label": KEEP, "description": "Nothing is filed. The text stays in a private file here."}]
-    one: Record = {"question": cut + closing, "header": HEADER, "options": options,
+        {"label": KEEP, "description": "Nothing is filed. The text stays in a private file here. "
+         "Picked in a session on Mjolnir's own repository, it is not asked about again."}]
+    one: Record = {"question": told + shown + closing, "header": HEADER, "options": options,
                    "multiSelect": False}
     asked: list[object] = [one]
-    return {"questions": asked}, "" if cut == told else told
+    return {"questions": asked}, "" if shown == issue else issue
 
 
 def _is_that_question(put: Mapping[str, object], question: Record) -> bool:
@@ -858,24 +867,29 @@ def not_agreed(title: str, body: str, records: Transcript | None) -> str:
     _about, kind, at, _put = answers[-1]
     if kind != found_work.YES:
         return f"the person did not pick `{FILE}` on the question that shows this text"
-    if any(one.at > at for one in found_work.typed_prompts(records)):
+    if any(one.at > at for one in (*found_work.typed_prompts(records),
+                                   *found_work.answered_words(records))):
         return "the person typed again after their yes, so it is asked again"
     if whole and not _was_written_out(title, body, records, at):
-        return ("the question showed this text cut, and the whole of it was not written out before "
-                "the question")
+        return ("the question pointed to this text above it, and the whole of it was not written out "
+                "before the question")
     return ""
 
 
 def approved(title: str, body: str) -> tuple[str, str]:
     title, body = title.strip(), body.strip()
     kept = drafts()
-    draft = next((one for one in kept.found.values()
-                  if (one.title, one.body) == (title, body)), None)
-    if draft is None:
+    same = [one for one in kept.found.values() if (one.title, one.body) == (title, body)]
+    if not same:
         return "", ("What is kept privately could not be read: " + "; ".join(kept.unread)
                     if kept.unread else "No kept draft has exactly this title and this text")
-    if draft.filed:
-        return "", f"This draft is filed already, as {draft.filed}"
+    sent = next((one.filed for one in same if one.filed), "")
+    if sent:
+        return "", UNSURE if sent == SENT else f"This draft is filed already, as {sent}"
+    draft = next((one for one in same if not one.refused), None)
+    if draft is None:
+        return "", ("The check refused this draft when it was kept, so it is kept again with "
+                    "`leads.py draft` first")
     records = _records()
     lead = joined(read().leads).get(draft.lead)
     found, _spans_ = faults(title, body, lead.name if lead else "", records)
@@ -902,10 +916,13 @@ def not_offered(title: str, body: str, root: str) -> str:
             named[name] = named.get(name) or _text(record.get("item"))
     if not named:
         return ""
-    name, item = next(iter(named.items()))
+    name, item = next(((one, sent) for one, sent in named.items() if sent), ("", ""))
+    if item == SENT:
+        return UNSURE
     if item:
         return f"the issue of {name} is filed already, as {item}"
-    if _block(recorded.get(name)).get("outcome") != REPRODUCED:
+    if not any(_block(recorded.get(one)).get("outcome") == REPRODUCED for one in named):
+        name = next(iter(named))
         return (f"this is the text of {name}, whose fault has no recorded reproduction here "
                 f"({CITATION})")
     return not_agreed(title, body, _records())
@@ -934,7 +951,7 @@ def draft(text: str, title: str, path: str, name: str, root: str) -> tuple[Recor
     noted = entry(_noted(text, name))
     lead = lead_id(noted)
     before = drafts().found.get(lead)
-    if before is not None and before.filed:
+    if before is not None and before.filed not in ("", SENT):
         raise Refused(f"the issue these words asked for is filed already, as {before.filed}")
     if lead not in joined(read().leads):
         keep(noted)
@@ -946,8 +963,10 @@ def draft(text: str, title: str, path: str, name: str, root: str) -> tuple[Recor
     said: Record = {"lead": lead, "filed": False,
                     "kept": "privately on this machine, for six months"}
     if kept.refused:
-        said["why"] = (f"The check of the text found {'; '.join(kept.refused)}. No value is printed "
-                       "here. Write the issue about Mjolnir alone and run this again")
+        said["why"] = f"The check of the text found {'; '.join(kept.refused)}. " + (
+            "No wording changes that, so this session cannot file it. The command below does, from "
+            "Mjolnir's repository" if kept.refused == [UNKNOWN] else
+            "No value is printed here. Write the issue about Mjolnir alone and run this again")
     elif top is None:
         said["why"] = ("No checkout of Mjolnir's repository is known here, so this session cannot "
                        "file it. Name one with `--root` where there is one")
@@ -1029,7 +1048,7 @@ def open_leads(where: Path) -> tuple[list[Lead], Record, list[str]]:
     if kept.foreign:
         unread.append(f"{kept.foreign} of the drafts were kept by another version, so they are not "
                       "read")
-    filed_there = {one.lead for one in kept.found.values() if one.filed}
+    filed_there = {one.lead for one in kept.found.values() if one.filed not in ("", SENT)}
     leads = [one for one in joined(found.leads).values()
              if one.id not in filed_there and not _answered(one, _block(recorded.get(one.id)))]
     return leads, recorded, unread
@@ -1202,6 +1221,10 @@ def offer(name: str, path: str, root: str) -> tuple[Record, int]:
     if TELLS.search(whole):
         raise Refused("the text says where the fault was met. An issue states what the case showed "
                       f"in Mjolnir's own repository, and nothing about another project ({CITATION})")
+    for one in drafts().found.values():
+        if (one.title, one.body) == (title, body) and one.filed == SENT:
+            one.filed = ""
+            _keep_draft(one)
     _write(where, name, offered=_digest(title, body), title=title, text=body)
     question, before = _question(title, body)
     said: Record = {"lead": name, "question": question}

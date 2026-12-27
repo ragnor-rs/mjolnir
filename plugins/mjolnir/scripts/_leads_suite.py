@@ -14,6 +14,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -34,7 +35,6 @@ import land  # noqa: E402
 import leads  # noqa: E402
 import named_work  # noqa: E402
 import port  # noqa: E402
-import retro  # noqa: E402
 import run_log  # noqa: E402
 import try_it  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
@@ -723,6 +723,9 @@ class Suite:
         self.check("a longer one is printed whole beside a question that fits", code == 0
                    and try_it.dialog_length(text) <= try_it.DIALOG_CHARS
                    and LONG in _text(said.get("before")) and "Approval: " in text, said)
+        self.check("⛔ and the question repeats no part of what was printed whole",
+                   leads.ISSUE_BEFORE in text and TITLE not in text
+                   and "It waits with no bound." not in text, text)
         self.check("the same words draft one lead, however often", len(world.read().leads) == 1
                    and len(list(path.parent.glob("*.json"))) == 1)
         with world.on(), mock.patch.object(leads, "_checkout", _no_checkout):
@@ -799,8 +802,14 @@ class Suite:
             world.opened(there, ASKED, DESCRIBED)
         unread = there / ".claude" / "mjolnir.yaml"
         unread.write_text("a: [", encoding="utf-8")
-        self.check("⛔ a project whose identity does not read is a finding, never a pass",
-                   world.asked_for()[0] == 1)
+        code, said = world.asked_for()
+        self.check("⛔ a project whose identity does not read is a finding, never a pass, and no new "
+                   "wording is asked for", code == 1 and "No wording changes that" in str(said), said)
+        plain = self.world("visited")
+        visited = plain.repository("visited-place", False)
+        (visited / ".claude" / "mjolnir.yaml").unlink()
+        plain.told(plain.other, found_work.prompt(ASKED, cwd=os.fspath(visited)))
+        self.check("⛔ and so is one the session only visited", plain.asked_for()[0] == 1)
 
     def _kept(self, world: World, body: str) -> bool:
         return any(body == parsed(one.read_text(encoding="utf-8")).get("body")
@@ -820,6 +829,7 @@ class Suite:
                           found_work.answered(question, pick, source=source)]
             world.told(world.other, found_work.prompt(ASKED), *asked, *after)
 
+        later = found_work.question("Go on", "Stop here")
         world.opened(world.other, ASKED)
         world.asked_for()
         arranged: tuple[tuple[str, Callable[[], None], str, str], ...] = (
@@ -829,6 +839,9 @@ class Suite:
                 ("on an answer a hook gave", lambda: told(ISSUE, source="hook"), TITLE, ISSUE),
                 ("once they typed again", lambda: told(ISSUE, found_work.prompt("wait")), TITLE,
                  ISSUE),
+                ("once they typed an answer to a later question", lambda: told(
+                    ISSUE, found_work.put_question(later, "later"),
+                    found_work.answered(later, "do not file that issue", "later")), TITLE, ISSUE),
                 ("with a character of the text changed", lambda: told(ISSUE), TITLE, ISSUE + "!"),
                 ("with a character of the title changed", lambda: told(ISSUE), TITLE + "s", ISSUE))
         for label, arrange, title, body in arranged:
@@ -840,7 +853,7 @@ class Suite:
         world.asked_for(LONG)
         told(LONG)
         code, said = world.create(LONG)
-        self.check("⛔ nor a text the question showed cut, never written out whole", code == 2
+        self.check("⛔ nor a text the question only pointed to, never written out whole", code == 2
                    and "written out" in said and not world.requests(), said)
         with world.on():
             whole = leads._question(TITLE, LONG)[1]
@@ -863,6 +876,11 @@ class Suite:
                    all(code == 2 and "opened outside" in said for code, said in others)
                    and all("opened outside" in one for one in shell) and not world.requests(),
                    (others, shell))
+        for more in (("--argument", '["a-label"]'), ("--type", "Bug")):
+            code, said = world.run("port", *root, "create_item", "--argument", TITLE, "--argument",
+                                   ISSUE, "--grouping-value", "1.0", *more)
+            self.check(f"⛔ a yes covers no {'type' if '--type' in more else 'label'}", code == 2
+                       and "those alone" in said and not world.requests(), (code, said))
         code, said = world.create()
         sent = [one for one in world.requests().splitlines() if " issue create " in one]
         self.check("on their yes that text is filed, once, as it was shown", code == 0
@@ -872,6 +890,41 @@ class Suite:
         code, said = world.create()
         self.check("⛔ and never a second time", code == 2 and "filed already, as issue 7" in said
                    and world.requests().count(" issue create ") == 1, said)
+        self._unsure()
+
+    def _unsure(self) -> None:
+        world = self.world("unsure")
+        world.opened(world.other, ASKED)
+        question = _block(world.asked_for()[1].get("question"))
+        yes = (found_work.prompt(ASKED), found_work.put_question(question),
+               found_work.answered(question, leads.FILE))
+        world.told(world.other, *yes)
+        with world.on():
+            port.load(os.fspath(world.mjolnir))
+        adapter = sys.modules["adapters.github_issues"]
+        with mock.patch.object(adapter, "read_item", _no_answer):
+            code, said = world.create()
+        self.check("a create that did not read back is reported as failed", code == 1, said)
+        code, said = world.create()
+        self.check("⛔ and is not sent again before somebody looked", code == 2
+                   and "may be filed already" in said
+                   and world.requests().count(" issue create ") == 1, (code, said))
+        world.asked_for()
+        self.check("kept again after the look, it is agreed as before", world.create()[0] == 0)
+        world.opened(world.other, ASKED)
+        with world.on():
+            kept = next(iter(leads.drafts().found.values()))
+            leads._keep_draft(replace(kept, filed="", refused=[leads.IDENTITY]))
+        world.told(world.other, *yes)
+        code, said = world.create()
+        self.check("⛔ a draft the check refused is not filed on a yes", code == 2
+                   and "refused this draft" in said, said)
+        with world.on():
+            leads._keep_draft(replace(kept, filed=""))
+            performed = port.Outcome("create_item", performed=True, detail="", result={"number": 5})
+            port._mark_filed([TITLE, ISSUE], performed, os.fspath(world.other))
+            self.check("⛔ a create on another project's tracker marks no draft",
+                       not any(one.filed for one in leads.drafts().found.values()))
 
     def _closes(self, world: World) -> tuple[int, str]:
         with world.on():
@@ -947,6 +1000,27 @@ class Suite:
         self.check("a third draft is listed", listed("fifth") == [third])
         world.lead("reproduce", "--lead", third, "--case", world.file("case", case("quick")), *root)
         self.check("⛔ and not once its fault did not show here", not listed("fifth"))
+        self._twins()
+
+    def _twins(self) -> None:
+        world = self.world("twins")
+        root = ("--root", os.fspath(world.mjolnir))
+        names = []
+        for asked in (f"{ASKED} on one disk", f"{ASKED} on two disks"):
+            world.opened(world.other, asked)
+            names.append(_text(world.lead("draft", "--text", asked, "--title", TITLE, "--file",
+                                          world.file("body", ISSUE), *root)[1].get("lead")))
+        kept = sorted(names)
+        world.told(world.mjolnir)
+        world.lead("reproduce", "--lead", kept[1], "--case", world.file("case", case("slow")),
+                   *root)
+        question = _block(world.lead("offer", "--lead", kept[1], *root)[1].get("question"))
+        world.told(world.mjolnir, found_work.put_question(question),
+                   found_work.answered(question, leads.FILE))
+        code, said = world.create()
+        self.check("⛔ of two leads with one text, the reproduced one is filed", code == 0, said)
+        code, said = world.create()
+        self.check("⛔ and the text only once", code == 2 and "filed already" in said, said)
 
     def filing(self) -> None:
         self.said.append("from a lead to an issue:")
@@ -1162,6 +1236,10 @@ def _through(*_given: object) -> leads.Held:
     return leads.Held()
 
 
+def _no_answer(*_given: object) -> object:
+    raise port.HostUnavailable("no answer")
+
+
 def _an_item(*_given: object) -> list[object]:
     return [{"item": "7"}]
 
@@ -1218,9 +1296,9 @@ BROKEN: tuple[tuple[str, Group, object, str, object], ...] = (
     ("the whole text written out", Suite.agreed, leads, "_was_written_out", _always),
     ("the offer of a kept draft", Suite.found_here, leads, "not_offered", _nothing),
     ("the hour one session has a draft", Suite.found_here, leads, "READING_HOURS", 0),
-    ("a draft kept from a session nobody types in", Suite.found_here, retro, "_somebody_answers",
+    ("a draft kept from a session nobody types in", Suite.found_here, "retro", "_somebody_answers",
      _always),
-    ("a draft kept from a session holding an item", Suite.found_here, retro, "_holds_an_item",
+    ("a draft kept from a session holding an item", Suite.found_here, "retro", "_holds_an_item",
      _never),
     ("a draft whose fault did not show", Suite.found_here, leads, "NOT_SHOWN", float("nan")),
     ("what tells of another project", Suite.filing, leads, "TELLS", re.compile(r"(?!)")),
@@ -1245,7 +1323,8 @@ def _whole(scratch: str, number: int) -> tuple[str, int]:
 
 def _broken(scratch: str, number: int) -> tuple[str, int]:
     label, group, module, name, planted = BROKEN[number]
-    with mock.patch.object(module, name, planted):
+    broken = importlib.import_module(module) if isinstance(module, str) else module
+    with mock.patch.object(broken, name, planted):
         suite = _ran(scratch, f"broken-{number}", group)
     held = any("FAIL ⛔" in line for line in suite.said)
     return f"  {'ok  ' if held else 'FAIL'} {label}", not held

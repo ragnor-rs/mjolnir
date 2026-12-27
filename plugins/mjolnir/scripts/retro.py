@@ -4,7 +4,9 @@
 The rule is `schema.md § 61`, cited and not restated.
 
 Usage:
-    retro.py decide   [--root DIR]     whether a review is due; exit 0 has this session hold it
+    retro.py decide   [--root DIR]     whether a review is due, and under `drafts` the drafted
+                                       issues that wait; exit 0 has this session hold what is
+                                       listed, and `due` says whether that is the review
     retro.py collect  [--root DIR]     read the records and earlier fixes, and draw the sample
     retro.py form     [--root DIR]     the brief the critic is handed with the sample
     retro.py judged   --file REPORT [--root DIR]
