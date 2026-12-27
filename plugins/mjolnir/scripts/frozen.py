@@ -713,9 +713,11 @@ def ask(read: Reading, ident: str, why: str) -> reader.Block:
             f"Why: {why.strip()}", "", shown, "", ASK])
 
     question = try_it.whole_or(said(texts), said(TEXTS_BEFORE), try_it.DIALOG_CHARS)
-    if try_it.dialog_length(question) > try_it.DIALOG_CHARS:
-        raise FrozenError("the reason alone is too long for the question: state it "
-                          f"more shortly ({CITATION}).")
+    over = try_it.dialog_length(question) - try_it.DIALOG_CHARS
+    if over > 0:
+        raise FrozenError(f"the reason and what the change is about are too long for the question "
+                          f"together, by {over} characters: state whichever is long more shortly "
+                          f"({CITATION}).")
     options: list[reader.Value] = [{"label": label, "description": about}
                                    for label, about in OPTIONS]
     questions: list[reader.Value] = [{"question": question, "header": HEADER, "options": options,

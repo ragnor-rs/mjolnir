@@ -787,6 +787,13 @@ def _parts(module: _Carrier, check: Check) -> None:
               "them", len(text) <= 1900 and "picture-" not in text
               and "private names, paths and data" in text and "picture-199.svg" in before
               and "change 299 of many" in before, text)
+        section = reader.as_block(bundle["section"])
+        few: reader.Block = {**many, "section": {**section, "text": "- one short line"}}
+        put, before = announce._question(release, few)
+        text = _asked({"question": put})[0]
+        check("short texts stay in the question where the images alone are too many for it",
+              "- one short line" in text and "- one short line" not in before
+              and "### Fixed" in text and "picture-199.svg" in before and "picture-" not in text, text)
         try:
             world.of("../../x")
             said = ""

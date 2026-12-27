@@ -638,11 +638,12 @@ def _question(release: Release, bundle: reader.Block) -> tuple[dict[str, object]
     closing = f"\n\nApproval: {_digest(bundle)[:16]}\n\n{THE_ASK}"
     room = try_it.DIALOG_CHARS - try_it.dialog_length(closing)
     told, before = "\n\n".join(text for _, text in parts), ""
-    for moved in ((WRITTEN,), (WRITTEN, PICTURED)):
+    for moved in ((WRITTEN,), (PICTURED,), (WRITTEN, PICTURED)):
         if try_it.dialog_length(told) <= room:
             break
-        told = "\n\n".join([*(look if kind in moved else text for kind, text in parts
-                              if kind != WRITTEN), REST_BEFORE])
+        told = "\n\n".join([*(look if kind == PICTURED and kind in moved else text
+                              for kind, text in parts if kind != WRITTEN or kind not in moved),
+                            REST_BEFORE])
         before = "\n\n".join(f"The images:\n{pictures}" if kind == PICTURED else text
                              for kind, text in parts if kind in moved)
     lands = "A pull request carries the section and images" if section or listed else ""

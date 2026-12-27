@@ -321,6 +321,7 @@ def _the_question(check_that: Check, scratch: str, suite: reader.Block) -> None:
                "step(" not in text and "assert title()" not in text
                and text.split("\n").count(frozen.TEXTS_BEFORE) == 1
                and "every step moved" in text and SCENARIO in text
+               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS
                and admitted(asked.get("question")), text)
     check_that("⛔ and the message holds both whole, repeating no line of the question",
                all(f"    step({at})  # see" in message for at in range(400))
@@ -336,7 +337,11 @@ def _the_question(check_that: Check, scratch: str, suite: reader.Block) -> None:
     check_that("one long line is folded in the message, once for each text, and is not in the question",
                message.count("a half is rounded down") == 2
                and max(map(len, message.split("\n"))) <= 100
-               and "a half is rounded down" not in text, message)
+               and "a half is rounded down" not in text
+               and try_it.dialog_length(text) <= try_it.DIALOG_CHARS, message)
+    ok, detail = _refused(lambda: world.ask("why " * 600), "what the change is about")
+    check_that("⛔ a reason too long for the question is refused, naming both texts that fill it and by "
+               "how much", ok and "characters" in detail, detail)
 
 
 def _the_answer(check_that: Check, scratch: str, suite: reader.Block) -> None:

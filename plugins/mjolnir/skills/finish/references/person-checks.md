@@ -80,7 +80,7 @@
     withheld value, so each is put in the session alone and only the comment is posted. The
     comment's first line is the marker the merge guard and step 8's precondition 6 read the run
     by, so a comment retyped without it is no run. Where it reports steps not run, both already
-    name them, and are put that way. A check put with no carrier composing it is laid out by
+    say so, and are put that way: by name, or by number where the names are in the message before. A check put with no carrier composing it is laid out by
     [`§ 8`](../../../config/schema/11-s8-language-register-audience--per-artifact.md#what-a-reply-says-below-the-opening-and-where-the-rest-goes)'s
     grouping all the same: the change, what runs and how to reach it, what was observed, the ask.
 

@@ -165,7 +165,7 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
         if _block(run).get("head") != head:
             raise OfferError(f"the run record is of {_block(run).get('head')} and the offer is for "
                              f"{head}.")
-        running, line = reader.as_text(checked["facts"]), try_it.STEPS_BEFORE
+        running, line = reader.as_text(checked["facts"]), reader.as_text(checked["pointed"])
     else:
         running, line = reader.as_text(decided["facts"]), try_it.RUNNING_BEFORE
     lead = "\n\n".join([told, f"Evidence at this commit:\n- {verdict['summary']}",
@@ -633,10 +633,24 @@ def _hold_the_run(check: Callable[[str, bool, str], None],
     long = held["facts"] = _a_run(200)
     put, said, before = offered()
     lines = said.split("\n")
-    check("⛔ a run longer than the tool shows leaves no step and no address of it in the offer, and "
-          "is handed over whole for the message before it",
-          bool(said) and "localhost" not in said and "Running at:" not in said
-          and "a step" not in said and before == long, said or before)
+    check("⛔ a run longer than the tool shows leaves no line of it in the offer, neither a step nor an "
+          "address, and is handed over whole for the message before it",
+          bool(said) and not {one for one in _a_run(200).split("\n") if one} & set(lines)
+          and "localhost" not in said and before == long, said or before)
+    check("⛔ and the offer is no longer than the tool shows",
+          0 < try_it.dialog_length(said) <= try_it.DIALOG_CHARS, str(try_it.dialog_length(said)))
+    held["pointed"] = f"{try_it.STEPS_BEFORE}\nNot every step was run."
+    check("⛔ an offer over a run with a step left out says so",
+          "Not every step was run." in offered()[1].split("\n"), said)
+    held["pointed"] = try_it.STEPS_BEFORE
+    held["facts"] = "x" * (try_it.DIALOG_CHARS - try_it.dialog_length(said)
+                            + try_it.dialog_length(try_it.STEPS_BEFORE))
+    _, full, owed = offered()
+    held["facts"] = f"{held['facts']}x"
+    _, over_full, over_owed = offered()
+    check("⛔ a run that fills the question to its limit is in it, and one character more is not",
+          try_it.dialog_length(full) == try_it.DIALOG_CHARS and owed == ""
+          and "xx" not in over_full and over_owed == held["facts"], full)
     check("⛔ the offer says once, alone on its line, that the steps are in the message before it",
           lines.count(try_it.STEPS_BEFORE) == 1 and said.count(try_it.STEPS_BEFORE) == 1, said)
     check("⛔ and that offer is the one the hook and the recorder recognise",
@@ -775,7 +789,8 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
         ran: dict[str, object] = {"head": head}
         named: dict[str, object] = {"configured": True}
-        held: dict[str, object] = {"facts": "1. health: a command -- expected 200; observed: 200"}
+        held: dict[str, object] = {"facts": "1. health: a command -- expected 200; observed: 200",
+                                   "pointed": try_it.STEPS_BEFORE}
         with (mock.patch.object(try_it, "decide", return_value=named),
               mock.patch.object(try_it, "check", return_value=held)):
             resolved = with_done(CHECK)

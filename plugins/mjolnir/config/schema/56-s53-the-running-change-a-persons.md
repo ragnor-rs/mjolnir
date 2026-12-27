@@ -180,6 +180,8 @@ In this order, before the check is put, at the change's head:
 
 ⛔ **A step that could not be run is named as not run, with why.** The check is then put as one
 whose steps were not all exercised, and says which. It is never put as though every step had been.
+Where the run is too long for the question, the question says how many were not, and the message
+before it says which.
 
 **The ask carries:**
 
@@ -208,8 +210,10 @@ rules here.
   `resources_running` where the project states it and said to be unread otherwise, never assumed.
   It says no target is configured, that the procedure stands nothing up, and that `try_it.target`
   is what would make the change runnable here. `try_it.py decide --for finish --tree --change`
-  prints it, whole as `question` for a check put alone and without its ask as `facts` for the merge
-  offer. Neither is reworded, and only a visual change's design pairs are added, as a group.
+  prints it, as `question` for a check put alone and without its ask as `facts` for the merge offer.
+  Where that is too long for the question, the question says that no target is configured and that
+  what is running is in the message before it, and that message holds the rest. Neither is reworded,
+  and only a visual change's design pairs are added, as a group.
 - ⛔ **A person asking, at that check, for the change to be stood up is answered with the same
   statement and the key**, never with a launch.
 

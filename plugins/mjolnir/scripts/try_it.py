@@ -83,7 +83,8 @@ RUN_ASK = "Does the change work on the running stack as these steps say?"
 UNSTARTED_ASK = "Have you verified the change yourself, by whatever means you stand it up?"
 DIALOG_CHARS = 1900
 STEPS_BEFORE = "The steps and the addresses are in the message before this question."
-RUNNING_BEFORE = "What is running is in the message before this question."
+RUNNING_BEFORE = ("No target is configured, so the procedure stood nothing up. What is running is in the "
+                  "message before this question.")
 
 # The run record's form. ⛔ Each field's meaning is § 53's; what is written here
 # is only the spelling a role writes and this module reads.
@@ -190,7 +191,8 @@ def decide(
         answer: reader.Block = {"configured": False, "reason": (
             "`try_it.target` is `none`, so no target is configured: the finishing role composes "
             "no launch and stops or starts nothing to stand the change up. The merge offer "
-            "carries the `facts` of this answer; its `question` is for `human_verification` put "
+            "carries the `facts` of this answer, or points at them in the message before it where "
+            "they are too long; its `question` is for `human_verification` put "
             "alone, passed on as printed (§ 53)."
         )}
         if not tree or not change:
@@ -1135,12 +1137,16 @@ def _render(change: str, head: str, record: reader.Block, decided: reader.Block)
             f"{len(not_run)} of {len(steps)} step(s) were not exercised by the procedure: "
             + ", ".join(reader.as_text(step["name"]) for step in given if not step["ran"]) + ".",
         ]
+    pointed = STEPS_BEFORE + ("" if not not_run else (
+        f"\nNot every step was run: {len(not_run)} of {len(steps)} were left out by the procedure, and "
+        "that message says which and why."))
     answer: reader.Block = {
         "all_run": not not_run,
         "not_run": [step["name"] for step in not_run],
         "comment": "\n".join(lines),
         "facts": "\n".join(facts),
-        "question": _asked(change, facts, STEPS_BEFORE, RUN_ASK),
+        "pointed": pointed,
+        "question": _asked(change, facts, pointed, RUN_ASK),
     }
     if withheld:
         answer["withheld"] = [
@@ -1848,6 +1854,14 @@ def self_test() -> int:
                    and f"- step 4, `{mark}`: a person's name out of private data" in page, page)
         check_that("and outside a command it stands in backticks, or the host drops it as a tag",
                    f"three lines about `{mark}`" in page, page)
+        some = check(record(steps=[*steps_with(2, ran=False, observed=None, not_run_because="no data"),
+                                   asking(expected="three lines, " * 200)]), decided, root)
+        some_asked = reader.as_text(some["question"])
+        check_that("⛔ a question too long over a run with a step left out says how many were, and the "
+                   "facts say which and why",
+                   f"{STEPS_BEFORE}\nNot every step was run: 1 of 4 were left out" in some_asked
+                   and "no data" not in some_asked and "Running at:" not in some_asked
+                   and "NOT RUN by the procedure: no data" in reader.as_text(some["facts"]), some_asked)
         rest: reader.Block = {k: v for k, v in kept.items() if k not in ("question", "facts")}
         check_that("the facts are the question without its ask, for the merge offer to carry",
                    put == f"{kept['facts']}\n\n{RUN_ASK}" and RUN_ASK not in
@@ -2023,7 +2037,7 @@ def self_test() -> int:
         check_that("⛔ a record using neither field is answered as it was before either existed",
                    plain == {"all_run": True, "not_run": [], "comment": plain_page,
                              "facts": plain_ask.removesuffix(f"\n\n{RUN_ASK}"),
-                             "question": plain_ask}, f"{plain}")
+                             "question": plain_ask, "pointed": STEPS_BEFORE}, f"{plain}")
         for wanted_text in ("`withheld`", "`ran_by`", "in the session alone",
                             "never in a tree"):
             check_that(f"⛔ the shipped finish reference tells the role about {wanted_text}",

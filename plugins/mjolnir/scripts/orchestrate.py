@@ -166,8 +166,9 @@ LEG_RULES = (
     "no agent tool and no question tool. Where the role dispatches a subagent, return status "
     "`dispatch` with one entry per subagent: its agentType (one of {readers}) and the whole "
     "brief it starts with. You are entered again with what each returned. Where the role asks "
-    "the person, return status `ask` with the question and its options, and nothing is "
-    "decided for them. Where the role stops, return status `stopped` with what stopped it.\n\n"
+    "the person, return status `ask` with the question, its options and any text owed whole "
+    "before it, and nothing is decided for them. Where the role stops, return status `stopped` "
+    "with what stopped it.\n\n"
     "The plugin's scripts are at {scripts} and the skills root is {skills_root}: a shell here "
     "does not set CLAUDE_PLUGIN_ROOT, so name them by these paths.")
 
