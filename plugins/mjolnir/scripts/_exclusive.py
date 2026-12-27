@@ -1047,7 +1047,7 @@ def capacity_guard(config: Reading, command: str, session: str, cwd: str, backgr
                                             differing, unknown, now))
             if entry.get("wait_up_to"):
                 waits.append(
-                    f"`python3 \"{Path(__file__).resolve()}\" wait --resource {number} "
+                    f"`python3 \"{HERE / 'enforce.py'}\" wait --resource {number} "
                     f"--skills-root \"{Path(config.skills_root).resolve()}\""
                     + (f" --session \"{session}\"" if queued else "")
                     + f"` waits up to {entry['wait_up_to']}s for one on {entry.get('name')}"

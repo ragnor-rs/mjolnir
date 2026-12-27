@@ -202,12 +202,12 @@ def _check_remedy(config: Reading, slug: str, number: str, head: str, check: str
         return (
             f"Put `{check}` to a person about {head}, on its own and before the merge ask, then "
             f"record their answer:\n"
-            f"  python3 {Path(__file__).resolve()} record \\\n"
+            f"  python3 {HERE / 'enforce.py'} record \\\n"
             f"    --change {slug}#{number} --question {check} --head {head} \\\n"
             f"    --verdict '<the verdict>' --given '<the answer as it came back>' "
             "--by '<who answered>'"
         )
-    script = Path(__file__).resolve().parent / "merge_offer.py"
+    script = HERE / "merge_offer.py"
     ran = " --run <the run record>" if try_it.target(config) is not None else ""
     return (
         f"Put the merge offer to a person about {head}, exactly as the first command prints it, "
@@ -547,7 +547,7 @@ def gate_unread(config: Reading, slug: str, number: str, head: str, *,
     def bound() -> int:
         return max(0, min(HOST_TIMEOUT, int(GATE_BUDGET - (time.monotonic() - began))))
 
-    portal = Path(__file__).resolve().parent / "port.py"
+    portal = HERE / "port.py"
     settle = (f"  python3 {portal} --port host.runs.kind --invoke settle \\\n"
               f"    --argument {head} --argument {number} --argument wait --argument edited")
     held: list[str] = []

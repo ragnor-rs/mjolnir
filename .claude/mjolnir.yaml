@@ -5378,6 +5378,7 @@ levels:
       - "plugins/mjolnir/scripts/_merge_policy_suite.py"
       - "plugins/mjolnir/scripts/_merge_record.py"
       - "plugins/mjolnir/scripts/_planted_hosts.py"
+      - "plugins/mjolnir/scripts/_offer.py"
       - "plugins/mjolnir/scripts/enforce.py"
       - "plugins/mjolnir/scripts/globs.py"
       - "plugins/mjolnir/scripts/land.py"

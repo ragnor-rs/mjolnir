@@ -598,10 +598,12 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
+def without_the_fixtures_chatter() -> int:
+    with contextlib.redirect_stderr(io.StringIO()):
+        return self_test()
+
+
 if __name__ == "__main__":
     import run_log  # noqa: PLC0415
 
-    # ⚠️ The fixtures' git chatter is the suite's, not the reader's.
-    with contextlib.redirect_stderr(io.StringIO()):
-        code = run_log.run(__file__, self_test)
-    sys.exit(code)
+    sys.exit(run_log.run(__file__, without_the_fixtures_chatter))

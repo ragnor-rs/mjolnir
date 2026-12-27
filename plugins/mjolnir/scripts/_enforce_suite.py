@@ -2973,7 +2973,8 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check(f"{label}: a full resource is refused without waiting",
                   denied(answered) and time.monotonic() - before < 5)
             check(f"{label}: the wait is " + ("named" if named else "not named"),
-                  ("wait --resource 1" in reason(answered)) is named, reason(answered)[-160:])
+                  (f"`python3 \"{Path(enforce.__file__).resolve()}\" wait --resource 1" in reason(answered))
+                  is named, reason(answered)[-160:])
 
         out.append("")
         out.append("A resource that keeps a line serves its waits in arrival order, each one "
@@ -4374,6 +4375,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
               denied(answered) and f"`{a_check}`" in reason(answered)
               and "merge_offer.py compose" in reason(answered)
               and "merge_offer.py record" in reason(answered), reason(answered)[:200])
+        answered = done_merge(done_listing(("an_eye_on_it", "human")), recorded)
+        check("a person's check no offer carries is refused with the command that records its answer",
+              denied(answered) and f"python3 {Path(enforce.__file__).resolve()} record " in
+              reason(answered), reason(answered)[:300])
         answered = done_merge(done_listing((a_check, "human"), prompt=True), recorded)
         check("under `prompt` the same merge is refused, never put to the person",
               denied(answered) and f"`{a_check}`" in reason(answered), repr(answered)[:200])

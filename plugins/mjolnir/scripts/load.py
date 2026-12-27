@@ -125,14 +125,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _git_refs as git_refs  # noqa: E402
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
-from _item_names import tracker_key as tracker_key  # noqa: E402
-from _readiness import (  # noqa: E402
-    Answer, Asks, CANDIDATES_READ as CANDIDATES_READ, Change, Flight, INITIAL, Offered, Orderer,
-    Project, REMOTE, Stood, TERMINAL as TERMINAL, Titles, _forms, blocker_bar as blocker_bar,
-    blockers_of as blockers_of, gate_from as gate_from, label_checks as label_checks, named_item,
-    next_offered as next_offered, own_repo as own_repo, startable_roles as startable_roles,
-    titles_from as titles_from, yielding_labels as yielding_labels,
-)
 
 # The command line's exit statuses, stated above the reader's import because the
 # arm that stops on a reader it could not load is the first to need one.
@@ -169,6 +161,14 @@ def _asks_for_resume(argv: list[str]) -> bool:
 try:
     import config  # noqa: E402 -- the one reader, not a second parser
     from _harness_store import CONFIG_DIR, HOME, SESSIONS_UNDER, harness_dir
+    from _item_names import tracker_key as tracker_key
+    from _readiness import (
+        Answer, Asks, CANDIDATES_READ as CANDIDATES_READ, Change, Flight, INITIAL, Offered, Orderer,
+        Project, REMOTE, Stood, TERMINAL as TERMINAL, Titles, _forms, blocker_bar as blocker_bar,
+        blockers_of as blockers_of, gate_from as gate_from, label_checks as label_checks, named_item,
+        next_offered as next_offered, own_repo as own_repo, startable_roles as startable_roles,
+        titles_from as titles_from, yielding_labels as yielding_labels,
+    )
     from _values import Block, Value, as_block, as_blocks, as_list, as_text, as_value
     # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
     # what a fact stating no provenance reads as is that module's value, and a copy
