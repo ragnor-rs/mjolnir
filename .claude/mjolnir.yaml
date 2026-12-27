@@ -2707,8 +2707,7 @@ documents:
         - "README.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/single-source-of-truth/65-the-scripts-import-one-another-in-one.md"
-      may_name:
-        - "README.md"
+      may_name: []
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "docs/test-first-for-a-model-writer.md"
       may_name:
