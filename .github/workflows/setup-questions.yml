@@ -46,4 +46,4 @@ jobs:
 
       # One step, one command, and the same string `host.checks` states this run mirrors.
       - name: Hold the question set to the surface
-        run: python3 plugins/mjolnir/scripts/configure.py --self-test
+        run: python3 plugins/mjolnir/scripts/_configure_suite.py --self-test

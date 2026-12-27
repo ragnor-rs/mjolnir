@@ -494,7 +494,7 @@ host:
       mirrors: "python3 plugins/mjolnir/scripts/load.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Setup questions"
-      mirrors: "python3 plugins/mjolnir/scripts/configure.py --self-test"
+      mirrors: "python3 plugins/mjolnir/scripts/_configure_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Single source of truth"
       mirrors: "python3 tools/check_single_source.py --self-test"

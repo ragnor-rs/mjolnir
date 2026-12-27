@@ -41,7 +41,7 @@ from claim import (  # noqa: E402
     RESOURCE_UP_SECONDS, RETAKE_ATTEMPTS, SETTLE_SECONDS, SLUG_LINE, SLUG_MAX, STATUS_LINE,
     StackLeft, Status, TAKEN, TEARDOWN_FLOOR_SECONDS, UNDER_WAY, UNESTABLISHED, WordsReader,
     _identity_to_assign, _load_tracker_port, _open_values, _own_standing_claim, _refuse_occupied,
-    _sleep, advance_claimed, assign_claimed, attempt_tree, attempt_trees, attempts_dir,
+    advance_claimed, assign_claimed, attempt_tree, attempt_trees, attempts_dir,
     branch_for, brief, brief_misses, claim_free, claim_roots, claim_winner, claiming_identity,
     cut_attempts, foreign_occupants, host_record, host_unread, in_flight_answer, keep_resource,
     kept_by_person, kept_path, landed_before_release, main, merge_lands_this_ref, moment,
@@ -67,6 +67,25 @@ class Suite:
             self.failures += 1
             if detail:
                 print(f"          {detail}")
+
+
+def _hold_copied_worlds(suite: Suite) -> None:
+    print("\nthe repositories each case starts from:")
+    with tempfile.TemporaryDirectory() as tmp:
+        worlds = [_bare_world(tempfile.TemporaryDirectory(dir=tmp, delete=False))
+                  for _ in range(2)]
+        (first, one, _two), (second, other, _other) = worlds
+        for key, value in (("user.email", "one"), ("user.name", "One")):
+            git(one, "config", key, value)
+        git(one, "commit", "--quiet", "--allow-empty", "-m", "in one copy")
+        git(one, "push", "--quiet", "origin", "HEAD:refs/heads/main")
+        third, _one, _two = _bare_world(tempfile.TemporaryDirectory(dir=tmp, delete=False))
+        tips = {name: git(name, "rev-parse", "refs/heads/main").stdout.strip()
+                for name in (first, one, second, other, third)}
+        suite.ok("a commit made and pushed in one copy reaches its own origin",
+                 tips[first] == tips[one] != tips[second], repr(tips))
+        suite.ok("⛔ and is in neither another copy nor the repository they are copied from",
+                 tips[second] == tips[other] == tips[third], repr(tips))
 
 
 def _hold_throttled_reads(suite: Suite) -> None:
@@ -990,13 +1009,9 @@ def _hold_in_flight(suite: Suite) -> None:
     def assigns(number: str, who: str = AUTHENTICATED) -> dict[str, object]:
         return {"number": number, "assignees": [who]}
 
-    def at_once(_seconds: float) -> None:
-        return None
-
-    kept_port, kept_sleep = _load_tracker_port, _sleep
+    kept_port = _load_tracker_port
     setattr(this_module, "_load_tracker_port",
             _fake_tracker({"assign": assigns, "read_item": _free_item}))
-    setattr(this_module, "_sleep", at_once)
     try:
         for hold in (_hold_second_item, _hold_relative_tree, _hold_unrecorded_holder,
                      _hold_failed_cut, _hold_handed_over, _hold_ended_items, _hold_grouping_run,
@@ -1005,7 +1020,6 @@ def _hold_in_flight(suite: Suite) -> None:
                 hold(suite, tmp)
     finally:
         setattr(this_module, "_load_tracker_port", kept_port)
-        setattr(this_module, "_sleep", kept_sleep)
     _hold_in_flight_text(suite)
 
 
@@ -1868,7 +1882,7 @@ def _hold_concurrent_takes(suite: Suite) -> None:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, _two = _bare_world(stack)
         waited: list[float] = []
-        slept = _sleep
+        slept = this_module._sleep
         setattr(this_module, "_sleep", waited.append)
         try:
             took = cli(["take", "--repo-root", one, "--branch-prefix", "feature", "--item", "70",
@@ -2482,9 +2496,16 @@ def self_test() -> int:
     import holder  # noqa: PLC0415 -- the suite's
 
     inherited = os.environ.pop(holder.SESSION_ENV, None)
+
+    def at_once(_seconds: float) -> None:
+        return None
+
+    slept = claim._sleep
+    setattr(claim, "_sleep", at_once)
     try:
         return _self_test()
     finally:
+        setattr(claim, "_sleep", slept)
         if inherited is not None:
             os.environ[holder.SESSION_ENV] = inherited
 
@@ -4901,6 +4922,7 @@ def _self_test() -> int:
     _hold_person_route(suite)
     _hold_tracker_reading(suite)
     _hold_attempts(suite)
+    _hold_copied_worlds(suite)
     _hold_throttled_reads(suite)
 
     print()

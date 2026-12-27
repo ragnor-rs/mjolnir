@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Protocol
 
@@ -19,14 +21,31 @@ class _Named(Protocol):
     def name(self) -> str: ...
 
 
+_PREPARED: list[tempfile.TemporaryDirectory[str]] = []
+
+
 def _bare_world(stack: _Named) -> tuple[str, str, str]:
+    if not _PREPARED:
+        made = tempfile.TemporaryDirectory(prefix="mjolnir-world-")
+        _build_world(Path(made.name))
+        _PREPARED.append(made)
+    prepared, root = Path(_PREPARED[0].name), Path(stack.name)
+    origin = root / "origin.git"
+    shutil.copytree(prepared / origin.name, origin, symlinks=True)
+    for name in ("seed", "session-one", "session-two"):
+        shutil.copytree(prepared / name, root / name, symlinks=True)
+        stated = root / name / ".git" / "config"
+        stated.write_text(stated.read_text().replace(str(prepared / origin.name), str(origin)))
+    return str(origin), str(root / "session-one"), str(root / "session-two")
+
+
+def _build_world(root: Path) -> None:
     """A bare repository standing in for the host, and two clones standing in for two sessions.
 
     Two *clones* rather than two sessions in one clone, deliberately: the race the claim exists to
     lose safely is between machines, and two sessions in one clone would be arbitrated by the
     local branch namespace -- the half that was never in doubt.
     """
-    root = Path(stack.name)
     origin = root / "origin.git"
     # ⚠️ The integration branch is named explicitly rather than inherited. A bare repository's
     # HEAD follows whatever this machine's default branch name is, and where that differs from
@@ -41,8 +60,7 @@ def _bare_world(stack: _Named) -> tuple[str, str, str]:
     seed = root / "seed"
     # ⚠️ This clone is of a repository with no commits yet, which git warns about on stderr --
     # and `--quiet` does not cover a warning. The fixture is built this way on purpose, so the
-    # warning carries no information, and this world is built once per section of the suite: the
-    # copies pile up above the report and only make a reader hunt for a failure that is not
+    # warning carries no information and only makes a reader hunt for a failure that is not
     # there. Captured rather than discarded: a clone that genuinely fails must still say why.
     seeded = subprocess.run(
         ["git", "clone", "--quiet", str(origin), str(seed)], capture_output=True, text=True
@@ -57,11 +75,8 @@ def _bare_world(stack: _Named) -> tuple[str, str, str]:
     git(seed, "branch", "-M", "main")
     git(seed, "push", "--quiet", "origin", "main")
 
-    one = root / "session-one"
-    two = root / "session-two"
-    for path in (one, two):
-        subprocess.run(["git", "clone", "--quiet", str(origin), str(path)], check=True)
-    return str(origin), str(one), str(two)
+    for name in ("session-one", "session-two"):
+        subprocess.run(["git", "clone", "--quiet", str(origin), str(root / name)], check=True)
 
 
 def plant_repository(scratch: Path) -> tuple[Path, Path]:

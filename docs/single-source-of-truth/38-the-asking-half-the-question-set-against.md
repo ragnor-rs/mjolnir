@@ -1,7 +1,7 @@
 ## The asking half: the question set against the surface it is derived from
 
-`plugins/mjolnir/scripts/configure.py --self-test` runs in the `Setup questions` workflow, with no
-credential and no network. The rule is
+`plugins/mjolnir/scripts/_configure_suite.py --self-test` runs in the `Setup questions` workflow,
+with no credential and no network. The rule is
 [schema § What a project is asked](../../plugins/mjolnir/config/schema/63-what-a-project-is-asked-and-the-one-file.md#what-a-project-is-asked-and-the-one-file-the-answers-are-written-into)
 and the question set is derived from it: the surface's own key inventory, read at run time. What
 is written by hand is, per key, which of three things answers it — a reading, a question, or a

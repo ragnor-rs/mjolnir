@@ -12,6 +12,7 @@ if str(HERE) not in sys.path:
 
 import config  # noqa: E402
 import throttle  # noqa: E402
+from _key_inventory import _remember  # noqa: E402
 from _values import ConfigError  # noqa: E402
 
 OPERATION_COLUMN = "Operation"
@@ -166,6 +167,9 @@ def _row(line: str) -> list[str]:
 SECTION_HEADING = re.compile(r"^##\s+(?P<title>.+?)\s*$")
 
 
+_TABLES: dict[str, list[tuple[str, list[list[str]]]]] = {}
+
+
 def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
     """Every markdown table in document order, with the heading it sits under.
 
@@ -183,6 +187,8 @@ def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
     section the document does not have, which is the mistake `config.py`'s own
     fence walk records paying for.
     """
+    if text in _TABLES:
+        return _TABLES[text]
     tables: list[tuple[str, list[list[str]]]] = []
     current: list[list[str]] = []
     heading = ""
@@ -211,7 +217,7 @@ def _tables(text: str) -> list[tuple[str, list[list[str]]]]:
         if titled:
             heading = titled.group("title").strip()
     flush()
-    return tables
+    return _remember(_TABLES, text, tables)
 
 
 def _is_operation_table(header: list[str]) -> bool:

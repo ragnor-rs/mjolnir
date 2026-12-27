@@ -27,6 +27,16 @@ def _examples() -> list[str]:
     )
 
 
+_PARSED: dict[str, Value] = {}
+
+
+def _example_at(path: str) -> Value:
+    if path not in _PARSED:
+        with open(path, encoding="utf-8") as handle:
+            _PARSED[path] = _load_yaml(handle.read(), CONFIG_PATH)
+    return copy.deepcopy(_PARSED[path])
+
+
 Mutation = Callable[[Block], Block]
 
 
@@ -173,8 +183,7 @@ def _a_valid_example() -> Block:
     is the toolkit's code naming a tracker, which is the thing the procedure
     does not do.
     """
-    with open(_examples()[0], encoding="utf-8") as handle:
-        example = _must_block(_load_yaml(handle.read(), CONFIG_PATH))
+    example = _must_block(_example_at(_examples()[0]))
     as_block(example.get("test_tiers")).pop("at_release", None)
     return example
 
@@ -282,8 +291,7 @@ def _stated(block: dict[str, Value | _Absent]) -> Block:
 
 def _a_collection_example() -> Block | None:
     for path in _examples():
-        with open(path, encoding="utf-8") as handle:
-            data = _load_yaml(handle.read(), CONFIG_PATH)
+        data = _example_at(path)
         if isinstance(data, dict) and isinstance(_get(data, "roots.code"), dict):
             return data
     return None

@@ -16,7 +16,25 @@ from _values import Block, ConfigError, Facts, Value, _yaml, as_value  # noqa: E
 HEADING = re.compile(r"^#{2,}\s+(?P<title>.+?)\s*$")
 
 
-def _fences(surface_text: str) -> list[tuple[str, str]]:
+# What this module and `config.py` read off a surface, kept per surface text: each
+# is read once per question and the surface does not change within a run. ⚠️
+# Bounded, so a suite planting surfaces does not keep them all.
+_REMEMBERED = 4
+_T = TypeVar("_T")
+_FENCES: dict[str, tuple[tuple[str, str], ...]] = {}
+_WALKS: dict[str, tuple[tuple[str, str], ...]] = {}
+_SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+
+
+def _remember(cache: dict[str, _T], key: str, value: _T) -> _T:
+    """`value`, kept in `cache` under `key`, the oldest entry dropped past the bound."""
+    while len(cache) >= _REMEMBERED:
+        del cache[next(iter(cache))]
+    cache[key] = value
+    return value
+
+
+def _fences(surface_text: str) -> tuple[tuple[str, str], ...]:
     """Each fenced block, paired with the heading it sits under.
 
     The heading travels with the block so a refusal can cite the section that
@@ -25,6 +43,8 @@ def _fences(surface_text: str) -> list[tuple[str, str]]:
     module would be a paraphrase of the surface, which is the shape nothing can
     hold to it.
     """
+    if surface_text in _FENCES:
+        return _FENCES[surface_text]
     out: list[tuple[str, str]] = []
     heading = ""
     block: list[str] = []
@@ -48,7 +68,7 @@ def _fences(surface_text: str) -> list[tuple[str, str]]:
         titled = HEADING.match(line)
         if titled:
             heading = titled.group("title").strip()
-    return out
+    return _remember(_FENCES, surface_text, tuple(out))
 
 
 def _get(data: Value, path: str, default: Value = None) -> Value:
@@ -215,6 +235,9 @@ COLLECTIONS = {
 RECORD_LEAVES = ("absent_reason", "revisit_when")
 
 
+_NORMALIZED: dict[str, str] = {}
+
+
 def normalized(path: str) -> str:
     """One declared path with each project-chosen segment replaced by `*`.
 
@@ -223,6 +246,8 @@ def normalized(path: str) -> str:
     at different depths, and a pattern matched against the full path could only
     reach the outermost.
     """
+    if path in _NORMALIZED:
+        return _NORMALIZED[path]
     out: list[str] = []
     for segment in path.split("."):
         prefix = ".".join(out)
@@ -230,7 +255,8 @@ def normalized(path: str) -> str:
             "*" if any(fnmatch.fnmatch(prefix, known) for known in COLLECTIONS)
             else segment
         )
-    return ".".join(out)
+    _NORMALIZED[path] = ".".join(out)
+    return _NORMALIZED[path]
 
 
 # A list entry's own opening key, which the reader beside this module
@@ -248,8 +274,8 @@ ENTRY_LINE = re.compile(r"^(?P<indent>\s*)-\s+(?P<key>[A-Za-z_][\w-]*):")
 KEY_LINE = re.compile(r"^(?P<indent>\s*)(?P<key>[A-Za-z_][\w-]*):")
 
 
-def walk(surface_text: str) -> Iterator[tuple[str, str]]:
-    """Yield `(the normalized path, the section it is stated under)` in file order.
+def walk(surface_text: str) -> tuple[tuple[str, str], ...]:
+    """Every `(the normalized path, the section it is stated under)` in file order.
 
     The walk is the reader's own -- indentation is the nesting -- and the one
     difference is which lines yield a path: a `- key:` line names the first key
@@ -263,6 +289,9 @@ def walk(surface_text: str) -> Iterator[tuple[str, str]]:
     project would be asked which command a check mirrors before being asked
     whether it has any checks at all.
     """
+    if surface_text in _WALKS:
+        return _WALKS[surface_text]
+    found: list[tuple[str, str]] = []
     for heading, block in _fences(surface_text):
         stack: list[tuple[int, str]] = []
         for line in block.splitlines():
@@ -272,7 +301,7 @@ def walk(surface_text: str) -> Iterator[tuple[str, str]]:
                 while stack and stack[-1][0] >= indent:
                     stack.pop()
                 path = ".".join([key for _, key in stack] + [entry.group("key")])
-                yield normalized(path), heading
+                found.append((normalized(path), heading))
                 continue
             key = KEY_LINE.match(line)
             if key:
@@ -280,7 +309,8 @@ def walk(surface_text: str) -> Iterator[tuple[str, str]]:
                 while stack and stack[-1][0] >= indent:
                     stack.pop()
                 stack.append((indent, key.group("key")))
-                yield normalized(".".join(name for _, name in stack)), heading
+                found.append((normalized(".".join(name for _, name in stack)), heading))
+    return _remember(_WALKS, surface_text, tuple(found))
 
 
 # A top-level key of a configuration: a `key:` line at the very start of a
@@ -339,22 +369,6 @@ def _mapping_paths(node: Value, keys: tuple[str, ...] = ()) -> Iterator[tuple[st
     elif isinstance(node, list):
         for item in node:
             yield from _mapping_paths(item, keys)
-
-
-# What `declared_shapes` and `scopes` read, kept per surface text: each is read
-# once per question and the surface does not change within a run. ⚠️ Bounded, as
-# the cache it replaces was, so a suite planting surfaces does not keep them all.
-_REMEMBERED = 4
-_T = TypeVar("_T")
-_SHAPES: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
-
-
-def _remember(cache: dict[str, _T], key: str, value: _T) -> _T:
-    """`value`, kept in `cache` under `key`, the oldest entry dropped past the bound."""
-    while len(cache) >= _REMEMBERED:
-        del cache[next(iter(cache))]
-    cache[key] = value
-    return value
 
 
 def declared_shapes(surface_text: str) -> tuple[frozenset[str], frozenset[str]]:
