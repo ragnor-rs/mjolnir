@@ -156,7 +156,7 @@ anchors, that pass reddens on two of those files. Its scope is in the next subse
   name reads as harness-set. Only a name credential-shaped *by name* moves: the list answers who
   set a name, never what was put in it, so a credential-shaped value under a listed name is still
   reported as not stated. The list narrows the report and nothing else: the name grammar still
-  matches a listed credential, so a reader withholding by name, `qa.py`'s `handed` among them,
+  matches a listed credential, so a reader withholding by name, `_test_results.py`'s `handed` among them,
   withholds it.
 - **A project name short, common or written another way.** The identity arm matches each fact read
   from the source's configuration as a whole word of three or more characters. A fact that is a
