@@ -2082,7 +2082,7 @@ def _hold_answered_words(check: Callable[[str, bool, object], None]) -> None:
             put, f"<pasted_content id=\"1\">{typed}</pasted_content id=\"1\">"), []),
     )
     for label, asked_with, came_back, wanted in cases:
-        records = [prompt("go on"), put_question(asked_with), came_back]
+        records = [prompt("go on"), put_question(asked_with), dict(came_back)]
         found = [one.text for one in answered_words(records)]
         check(label, found == wanted, found)
         check(f"{label}, and it is no typed prompt", len(typed_prompts(records)) == 1,

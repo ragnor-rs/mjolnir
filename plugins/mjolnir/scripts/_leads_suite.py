@@ -822,7 +822,7 @@ class Suite:
 
         world.opened(world.other, ASKED)
         world.asked_for()
-        for label, arrange, title, body in (
+        arranged: tuple[tuple[str, Callable[[], None], str, str], ...] = (
                 ("with no question put", lambda: told(ISSUE, put=False), TITLE, ISSUE),
                 ("on the other option", lambda: told(ISSUE, pick=leads.KEEP), TITLE, ISSUE),
                 ("on an answer they typed", lambda: told(ISSUE, pick="file it later"), TITLE, ISSUE),
@@ -830,7 +830,8 @@ class Suite:
                 ("once they typed again", lambda: told(ISSUE, found_work.prompt("wait")), TITLE,
                  ISSUE),
                 ("with a character of the text changed", lambda: told(ISSUE), TITLE, ISSUE + "!"),
-                ("with a character of the title changed", lambda: told(ISSUE), TITLE + "s", ISSUE)):
+                ("with a character of the title changed", lambda: told(ISSUE), TITLE + "s", ISSUE))
+        for label, arrange, title, body in arranged:
             arrange()
             code, said = world.create(body, title)
             self.check(f"⛔ {label} nothing is filed", code == 2 and "leads.py" in said
@@ -903,7 +904,7 @@ class Suite:
                                     [found_work.replied("hello")])
         self.check("⛔ not where nobody typed", "drafts" not in parsed(world.run(
             "retro", "decide", *root)[1]))
-        with mock.patch.object(holder, "standing", lambda *_given: [{"item": "7"}]):
+        with mock.patch.object(holder, "standing", _an_item):
             self.check("⛔ nor to a session holding an item", not listed("second"))
         self.check("the same session has it otherwise", listed("second") == [name])
         world.told(world.mjolnir)
@@ -1159,6 +1160,10 @@ GROUPS: tuple[Group, ...] = (
 
 def _through(*_given: object) -> leads.Held:
     return leads.Held()
+
+
+def _an_item(*_given: object) -> list[object]:
+    return [{"item": "7"}]
 
 
 def _never(*_given: object) -> bool:

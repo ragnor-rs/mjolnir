@@ -6524,8 +6524,9 @@ def _agreed_elsewhere(skills_root: str) -> bool:
 
 def _mark_filed(arguments: Sequence[str], outcome: Outcome) -> dict[str, object]:
     import leads  # noqa: PLC0415
+    import run_log  # noqa: PLC0415
 
-    number: object = config.as_block(outcome.result).get("number")
+    number = run_log._block(outcome.result).get("number")
     try:
         leads.mark_filed(arguments[0], arguments[1], f"issue {number}")
     except (leads.Unread, OSError) as why:

@@ -258,8 +258,9 @@ def decide(kept: Kept) -> tuple[Record, int]:
 
 
 def _drafts(kept: Kept, session: str) -> tuple[list[Record], list[str]]:
-    if (not session or not run_log.own_repository(kept.top) or not leads.any_draft()
-            or not _somebody_answers(session) or _holds_an_item(session, kept)):
+    asked = (session and run_log.own_repository(kept.top) and leads.any_draft()
+             and _somebody_answers(session))
+    if not asked or _holds_an_item(session, kept):
         return [], []
     try:
         return leads.waiting(kept.where, session)
