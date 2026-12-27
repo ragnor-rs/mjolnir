@@ -34,10 +34,8 @@ subagent for a record nothing has asked for yet.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime
 import functools
-import io
 import json
 import os
 import re
@@ -664,8 +662,6 @@ def record_answer(decision: reader.Block) -> str:
 def write(decision: reader.Block, run: Callable[[list[str], int], tuple[int, str]] | None = None
           ) -> tuple[str, int]:
     """Write § 7's record for an admitted decision, through the one writer § 7 has."""
-    import enforce  # noqa: PLC0415 -- the guard's own writer, never a second one
-
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return merge_record.write_record(reader.as_text(decision.get("change")), merge_record.MERGE_QUESTION,
                                      record_answer(decision), merge_record.POLICY_BY, stamp,

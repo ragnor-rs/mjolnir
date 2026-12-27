@@ -1281,8 +1281,6 @@ def self_test() -> int:
 
 
 def _suite() -> int:
-    import enforce
-
     failures = 0
 
     def check(name: str, ok: bool, detail: str = "") -> None:

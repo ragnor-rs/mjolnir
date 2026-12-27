@@ -75,7 +75,7 @@ import holder  # noqa: E402
 import live  # noqa: E402 -- § 21's one reading of who would answer a prompt
 try:
     from _values import ConfigError, as_block, as_blocks, as_list, as_text, as_texts, as_value
-    from config import Config, parse_trigger, RELEASE_END_TO_END, STARTS_COPY
+    from config import Config, RELEASE_END_TO_END, STARTS_COPY
 except Exception:  # noqa: BLE001 -- what the reader failing to load leaves is decided below
     # ⛔ An install whose own reader cannot be loaded holds nothing, and a hook arm says
     # nothing about it: the silent direction `_states_a_configuration` states. Every other

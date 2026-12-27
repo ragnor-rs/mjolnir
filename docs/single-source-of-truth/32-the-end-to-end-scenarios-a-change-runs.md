@@ -6,7 +6,7 @@ and holds `scenarios.py` to
 rule. The settings are `Config.end_to_end`, held by `_config_suite.py --self-test`. The record's
 shape, its path and what puts a result out of date are `ties.py`'s, so the evidence and the merge
 policy read it with no reading of their own. The question over a paid suite is `spend.py`'s, and the
-resources a run claims are `enforce.py`'s.
+resources a run claims are `_exclusive.py`'s.
 
 **How many scenarios a change's radius asks for** is
 [the same section's](../../plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break). The radius
