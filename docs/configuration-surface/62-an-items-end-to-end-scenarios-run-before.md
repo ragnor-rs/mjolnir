@@ -14,6 +14,16 @@ feature reached a pull request before anyone exercised it. The rule is
   of what this one broke, so its pass says nothing about this commit alone.
 - **What starts a workflow is read before the push.** One that only a pull request starts cannot
   answer before the change is opened, so it is a stop with two ways on, not a wait.
+- **How many run follows the change's radius, where a project reads one**, so a change that can
+  break everything runs every scenario and a small one keeps the planned, tied and reached ones.
+- **`smoke_scenarios` is a key on the suite, and optional.** A release's `smoke` names tiers, which
+  cannot name some of one suite's scenarios. A medium change with none stated says so instead of
+  running everything, so a project can state the key later without being stopped.
+- **An uncovered file widens the run one row.** The register is the only record of what a scenario
+  covers, so a file outside it can break any of them. Where the smoke set adds nothing, one row up
+  would run nothing more, so every scenario runs.
+- **A no to the wider run opens the change and never merges it by itself.** The person can decline a
+  cost, and what they declined was not tested, so the merge stays theirs.
 
 **Measured** on the carrier's own suite only, in repositories it builds and against a planted host.
 This repository has no end-to-end suite, so no live run was taken.

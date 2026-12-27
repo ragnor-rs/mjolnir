@@ -28,6 +28,10 @@ than the one the critics ran at, dispatch what is missing before step 9:
 | as many as `critics`, none of them at the level this radius gives | one more at that level |
 | as many as `critics`, one or more at that level | nothing |
 
+⛔ **A larger reading can owe more end-to-end scenarios too**, by
+[`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break). They run at the last push, by
+[`fix-and-push.md`](fix-and-push.md), before the merge is asked.
+
 Their findings are reproduced, counted and fixed as the first ones were. A critic that ran at an
 earlier head counts here: this rule is about depth, and a finding is held to its head by `tally`.
 

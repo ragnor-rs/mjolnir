@@ -12,6 +12,9 @@
   [`§ The loop`](../../../config/schema/03-the-loop.md#a-design-question-is-asked-before-the-first-edit-and-never-after-it).
 - ⛔ **Except too where `port.py --after-merge` answers `person`**: that move is the person's
   to answer, so the merge is asked as step 8 states, with that move asked beside it.
+- **What the record says of scenarios that did not run is quoted too**: the radius, how many it left
+  out and a missing smoke set. A scenario the person declined is never admitted: the policy exits 1
+  and the merge is asked.
 - **It exits 1 or 2** ⇒ the policy did not admit the change, or could not read it, and wrote
   nothing. The merge is asked as step 8 states, and the ask names every reason the carrier printed
   under `fell_back` or `unread`, so the person knows why the setting did not stand in for them. The
