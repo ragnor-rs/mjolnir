@@ -99,7 +99,6 @@ and the answers that are the reference's alone, are recorded in
 
 from __future__ import annotations
 
-import argparse
 import base64
 import datetime
 import http.client
@@ -122,13 +121,13 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 from _values import Block, Value, as_block, as_blocks, as_list, as_value
 from adapters._policy import forbidden  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters import _comments  # noqa: E402
 from _values import ConfigError
-from port import AbsentForShape, HostUnavailable  # noqa: E402
+from _port_contract import AbsentForShape, HostUnavailable  # noqa: E402
 
 KIND = "jira"
 
@@ -3042,42 +3041,3 @@ DELIBERATELY_ABSENT = (
     "checklist_write",
     "checklist_item_delete",
 )
-
-
-def self_test() -> int:
-    """This implementation's own suite, which lives in the module beside it.
-
-    ⛔ **A module of its own**, for the reason the two implementations beside
-    this one record: a file this size reaches the code host with no patch at all,
-    and the gate that holds every added line to the deferral rule then refuses
-    the change.
-
-    ⚠️ The suite's module name opens with `_`, which is what keeps discovery from
-    reading it as an implementation that names no kind.
-    """
-    from adapters import _jira_suite as suite
-
-    return suite.self_test()
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        description="Issues on a hosted tracker behind the port: its own suite.",
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        help="hold this implementation to the shapes it was written against",
-    )
-    args = parser.parse_args(argv)
-    asked: object = getattr(args, "self_test", False)
-    if not asked:
-        parser.print_help()
-        return 0
-    print(f"Holding the `{KIND}` implementation to the shapes it was written against:")
-    return self_test()
-
-
-if __name__ == "__main__":
-    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
-    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

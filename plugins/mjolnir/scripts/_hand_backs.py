@@ -29,6 +29,9 @@ REASONS: dict[str, tuple[str, ...]] = {
         "would_run_again", "would_fix", "source_marker", "open_items_section",
         "still_open_section", "leftover_handed", "leftover_asked"),
 }
+ARMS: tuple[str, ...] = tuple(REASONS)
+# The model a harness writes on a record that is no request, carrying zero usage.
+SYNTHETIC = "<synthetic>"
 Event = dict[str, object]
 
 

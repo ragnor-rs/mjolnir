@@ -702,6 +702,7 @@ def mid_item_blocks(answer: Callable[[Block, Callable[[str | None], Settings]], 
     Each is planted in a clone of its own under a session of its own, so no answer rests on what
     another one left behind.
     """
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import holder  # noqa: PLC0415
 
     blocked: list[str] = []
@@ -717,7 +718,7 @@ def mid_item_blocks(answer: Callable[[Block, Callable[[str | None], Settings]], 
         scratch = where / name.replace(" ", "-")
         store = scratch / "store"
         store.mkdir(parents=True)
-        main_checkout, tree = holder.plant_repository(scratch)
+        main_checkout, tree = fixtures.plant_repository(scratch)
         holder.record(tree, holding or name)
         if detached:
             subprocess.run(["git", "checkout", "-q", "--detach"], cwd=tree, check=True,
@@ -738,10 +739,11 @@ def mid_item_blocks(answer: Callable[[Block, Callable[[str | None], Settings]], 
 
 def _land(where: Path, session: str) -> Path:
     """A clone whose item 7 `session` took and whose tree is gone. The main checkout."""
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import holder  # noqa: PLC0415
 
     where.mkdir(parents=True)
-    main_checkout, tree = holder.plant_repository(where)
+    main_checkout, tree = fixtures.plant_repository(where)
     holder.record(tree, session)
     subprocess.run(["git", "worktree", "remove", "--force", str(tree)], cwd=main_checkout,
                    check=True, capture_output=True)

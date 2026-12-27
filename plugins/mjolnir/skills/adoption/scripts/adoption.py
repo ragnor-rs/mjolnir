@@ -73,7 +73,7 @@ try:
     import config  # noqa: E402
     import documents  # noqa: E402
     import local_checks  # noqa: E402
-    import port  # noqa: E402
+    import _ports as port  # noqa: E402
     import session_start  # noqa: E402
     import yaml  # noqa: E402
 except ModuleNotFoundError as error:  # pragma: no cover - environment, not logic

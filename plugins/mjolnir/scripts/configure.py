@@ -124,7 +124,7 @@ from _values import Block, ConfigError, Facts, Value
 # reached through, and the words a vocabulary read answers with. Those words are
 # the port's because every adapter answers in them, and a second spelling here
 # would have this module reading an unestablished vocabulary as one it had read.
-import port as tracker_port  # noqa: E402
+import _ports as tracker_port  # noqa: E402
 from _key_inventory import (  # noqa: E402
     ANCHORS, ENTRY_LINE, KEY_LINE, RECORD_LEAVES, _loaded, _remember, absolute, blocks,
     normalized, undeclared as undeclared, walk,

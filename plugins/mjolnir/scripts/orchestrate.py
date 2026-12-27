@@ -62,12 +62,12 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the path is set above
 import surface
+from _run_modes import CITATION, OrchestrateError, ROLES, _legs_enterable  # noqa: E402
 
 if TYPE_CHECKING:
     HostRun = Callable[[list[str], int], tuple[int, str]]
     GoalRead = Callable[[str], dict[str, object]]
 
-CITATION = "§ 50"
 # The workflow ships in a plugin of its own beside this one, and is started by name. ⛔ Never by a
 # path into that plugin: an installed copy sits in the harness's plugin cache under a version this
 # plugin cannot know, and a session may start a workflow from a path only where it may already
@@ -111,8 +111,6 @@ LEG_CHOICES: tuple[str, ...] = (*LEG_ORDER, *ATTEMPT_LEGS, "goal")
 CODE_LEGS: tuple[str, ...] = ("implement", "tests", "attempt", "gate", "critics")
 PHASES: dict[str, str] = {"implement": "Implementation", "tests": "Tests", "attempt": "Attempts",
                           "gate": "Gate", "critics": "Critics", "goal": "Goal"}
-ROLES: dict[str, str] = {"implement": "implement", "gate": "finish", "critics": "review"}
-SKILL_CARRIER = "skill"
 SKILLS: dict[str, str] = {"implement": "mjolnir:implement", "tests": "mjolnir:implement",
                           "attempt": "mjolnir:implement", "gate": "mjolnir:finish",
                           "critics": "mjolnir:review"}
@@ -204,10 +202,6 @@ STAGES: tuple[tuple[str, str], ...] = (
 )
 
 
-class OrchestrateError(Exception):
-    """A request this carrier refuses."""
-
-
 def _mode(data: reader.Block, undeclared: list[str]) -> tuple[str, str]:
     stated = reader.as_block(data.get("orchestration")).get("item")
     held_back = [path for path in undeclared if path in ("orchestration", "orchestration.item")]
@@ -220,23 +214,6 @@ def _mode(data: reader.Block, undeclared: list[str]) -> tuple[str, str]:
         raise OrchestrateError(f"`orchestration.item` is {stated!r}, which is none of "
                                f"{', '.join(MODES)} ({CITATION}).")
     return str(stated), f"the project states `orchestration.item: {stated}`"
-
-
-def _legs_enterable(data: reader.Block, why: str) -> None:
-    """Refuse a running pipeline over a role no leg can enter.
-
-    ⛔ A leg invokes its role's skill, so a role the project carries any other way -- a command
-    or a hook of its own -- is one no leg can enter. Refused rather than replaced by the
-    toolkit's skill: which carrier a leg runs through is `carriers`'s answer (§ 7).
-    """
-    carriers = reader.as_block(data.get("carriers"))
-    for role in ROLES.values():
-        stated = carriers.get(role)
-        if stated is not None and stated != SKILL_CARRIER:
-            raise OrchestrateError(
-                f"{why}, and `carriers.{role}` is `{stated}`: a leg enters its role through the "
-                f"role's skill, so a role carried as a `{stated}` is one no leg can enter. State "
-                f"`orchestration.item: none`, or carry the role as a skill ({CITATION}).")
 
 
 def decide(data: reader.Block, undeclared: list[str]) -> reader.Block:
@@ -730,7 +707,8 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
             host: HostRun | None = None,
             run: Callable[[list[str], str], tuple[int, str]] = _run) -> reader.Block:
     """Every record the hooks and the later legs read, each present, absent or not due."""
-    import claim
+    import _branch_names as branch_names
+    import _git_refs as git_refs
     import enforce
 
     matched = CHANGE.match(change)
@@ -744,12 +722,12 @@ def records(resolved: reader.Config, item: str, change: str, root: str,
         rows.append({"record": name, "state": state, "detail": detail, "read_by": read_by})
 
     branch = _branch(root)
-    on_item = bool(branch) and claim.ref_is_for_item(branch, item)
+    on_item = bool(branch) and branch_names.ref_is_for_item(branch, item)
     published: str | None = None
     if on_item:
         try:
-            published = claim.remote_ref_sha(root, "origin", branch, timeout=30)
-        except claim.ClaimError as error:
+            published = git_refs.remote_ref_sha(root, "origin", branch, timeout=30)
+        except git_refs.ClaimError as error:
             row("claim", "unread", str(error), "claim.py status, every later start")
     if on_item and published:
         row("claim", "present", f"`{branch}` is published at {published[:12]}",

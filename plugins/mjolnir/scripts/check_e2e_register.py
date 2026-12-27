@@ -949,12 +949,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim as carrier  # noqa: E402 -- the one derivation of the integration branch
+import _git_refs as git_refs  # noqa: E402 -- the one derivation of the integration branch
 import config as reader  # noqa: E402 -- the one reader of the surface
 
 
 def _from_the_claim_carrier(root: str) -> str:
-    return carrier.integration_branch(root, "origin")
+    return git_refs.integration_branch(root, "origin")
 
 
 DERIVE_BASE = _from_the_claim_carrier

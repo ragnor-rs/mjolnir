@@ -10,10 +10,10 @@ check that cannot fail is not a check.
 A script carrying the mode is run through it by its workflow, before the tree — or, for the gate
 on the change, the pull request — is held to anything. Not every check here carries it:
 `adapter_suites.py` ships none by its own design statement, its job *being* running suites, and
-what holds it is the count it prints instead. The plant is per *branch that does real work* rather
-than per check: a plant that reddens a check by the wrong route proves
-nothing about the branch it was written for. The counts are not written down here; the run prints
-its own.
+what holds it is what it refuses: a port with no implementation, and an implementation with no test
+file. The plant is per *branch that does real work* rather than per check: a plant that reddens a
+check by the wrong route proves nothing about the branch it was written for. The counts are not
+written down here; the run prints its own.
 
 Where the plants run differs, and only the ordering does. The two document checks and the
 reply-register check run every plant as a first phase, before the tree is held to anything; the

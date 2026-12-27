@@ -106,7 +106,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import host_checks  # noqa: E402
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 import throttle  # noqa: E402
 
 KIND = "github"
@@ -979,7 +979,6 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
     return dict(read, steps=steps, **reading)
 
 
-
 def _clock() -> float:
     """Now, on a clock that only moves forward, through the suite's seam."""
     clock: object = CLOCK if CLOCK is not None else time.monotonic
@@ -1669,7 +1668,6 @@ def dispatch(workflow: str, ref: str, go: str, *inputs: str) -> config.Block:
     }
 
 
-
 def rerun(run: str, go: str) -> config.Block:
     """Start one run again whole, refused without a go that names its id.
 
@@ -2001,21 +1999,3 @@ ADAPTER = port.Adapter(binder=bind, operations={
         "rerun": rerun,
     }.items()
 })
-
-
-def self_test() -> int:
-    """This implementation's own decisions, held beside it.
-
-    What the contract's suite holds is the contract -- the operation list, the
-    absent case, the writer refusal. These are this host's own: the read-only
-    property, the two withheld readings, the go bound to its dispatch, and the
-    two ref forms that are each other's refusal.
-    """
-    from runs import _github_suite as suite
-
-    return suite.self_test()
-
-
-if __name__ == "__main__":
-    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
-    sys.exit(run_log.run(__file__, self_test))

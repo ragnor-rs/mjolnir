@@ -14,7 +14,6 @@ Usage:
                                       hold a reading to the items as they stand, and print its table
                                       or the questions to put
     covers.py relies --file F         hold what an item is done through against the code
-    covers.py --self-test
 
 Exit status: 0 owed, or the reading holds; 1 the reading is refused; 2 a file, the configuration or
 an argument could not be read; 3 nothing is owed; 5 something is open, and a person is asked first.
@@ -41,7 +40,7 @@ import config  # noqa: E402
 import found_work  # noqa: E402
 import holder  # noqa: E402
 import item_sections  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 
 HOLDS, REFUSED, UNREADABLE, NOTHING, OPEN = 0, 1, 2, 3, 5
 CITATION = ("schema § 3 → What a blocked item needs, read before its blocker is related and before "
@@ -992,7 +991,6 @@ def _print(said: Mapping[str, object]) -> None:
 
 class _Arguments(argparse.Namespace):
     skills_root: str
-    self_test: bool
     what: str | None
     request: str
     title: str
@@ -1007,7 +1005,6 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--skills-root", default=".")
-    parser.add_argument("--self-test", action="store_true")
     commands = parser.add_subparsers(dest="what")
     commands.add_parser("form")
     owing = commands.add_parser("owed")
@@ -1022,10 +1019,6 @@ def main(argv: list[str]) -> int:
         one.add_argument("--blocked-by", action="append", default=_none_yet(), metavar="N")
     commands.add_parser("relies").add_argument("--file", required=True)
     args = parser.parse_args(argv, namespace=_Arguments())
-    if args.self_test:
-        import _covers_suite  # noqa: PLC0415
-
-        return _covers_suite.self_test()
     if args.what is None:
         parser.print_usage(sys.stderr)
         return UNREADABLE

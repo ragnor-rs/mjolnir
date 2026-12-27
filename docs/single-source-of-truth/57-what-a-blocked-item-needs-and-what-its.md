@@ -1,7 +1,7 @@
 ## What a blocked item needs, and what its blocker is shown to cover
 
-`plugins/mjolnir/scripts/covers.py --self-test` runs in the `Coverage carrier` workflow, with no
-credential and no network. The rule is
+`plugins/mjolnir/scripts/_covers_suite.py --self-test` runs in the `Coverage carrier` workflow, with
+no credential and no network. The rule is
 [§ 3](../../plugins/mjolnir/config/schema/06-s3-tracker-port.md#what-a-blocked-item-needs-read-before-its-blocker-is-related-and-before-it-starts)'s.
 
 What the suite holds: every criterion of a blocked item named where no row answers it; each answer

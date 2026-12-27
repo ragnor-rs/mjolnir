@@ -1235,10 +1235,10 @@ def _branch_landed(cwd: str, branch: str, seconds: float) -> tuple[bool | None, 
     reading of it, `claim.merged_with_commit`: a read that fails is unread, never landed."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        import claim  # noqa: PLC0415 -- the path is set one line up
+        import _git_refs as git_refs  # noqa: PLC0415 -- the path is set one line up
     except Exception as error:  # noqa: BLE001 -- a hook that cannot read answers unread
         return None, f"the host's record of {branch} could not be read ({type(error).__name__})"
-    return claim.merged_with_commit(cwd, branch, seconds)
+    return git_refs.merged_with_commit(cwd, branch, seconds)
 
 
 def _stood(cwd: str | None, session: str, why: str) -> Holding:
@@ -2610,6 +2610,7 @@ def _reopens(said: str, item: str) -> bool:
 
 def _holding_suite(planted: Path) -> int:
     """Assert the route a hand-back names follows whether the session holds an open item."""
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import subprocess  # noqa: PLC0415 -- the suite alone builds a repository
 
     failures = 0
@@ -2695,7 +2696,7 @@ def _holding_suite(planted: Path) -> int:
     # The claims the session took, once the tree is gone and it stands on the integration branch.
     main = planted / "taken"
     main.mkdir()
-    checkout, tree = holder.plant_repository(main)
+    checkout, tree = fixtures.plant_repository(main)
     holder.record(tree, "session-a")
     elsewhere = held_item(str(checkout), never, session="session-a")
     check("⛔ an item held in a tree elsewhere is held, and the ask names its tree",

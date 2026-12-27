@@ -18,10 +18,10 @@ from pathlib import Path
 from typing import Protocol, runtime_checkable
 from unittest import mock
 
-import announce
 import _planted_configs as planted_configs  # noqa: E402
+import _test_transcripts as shapes  # noqa: E402
+import announce
 import config as reader
-import found_work
 import named_work
 
 HERE = Path(__file__).resolve().parent
@@ -221,8 +221,8 @@ class _World:
                decision: str = "accept", source: str = "user_temporary",
                **more: object) -> dict[str, object]:
         asked = _block(put["question"])
-        records = [found_work.put_question(asked, "o1"),
-                   found_work.answered(asked, value, "o1", decision=decision, source=source, **more)]
+        records = [shapes.put_question(asked, "o1"),
+                   shapes.answered(asked, value, "o1", decision=decision, source=source, **more)]
         return self.module.record(self.of(version), "a-person", records)
 
     def approve(self, version: str = VERSION, pick: str = announce.PUBLISH) -> dict[str, object]:
@@ -384,10 +384,10 @@ def _approvals(module: _Carrier, check: Check) -> None:
         other = world.compose(section="- Another text.")
         world.compose()
         asked, again = _block(put["question"]), _block(other["question"])
-        records = [found_work.put_question(asked, "o1"),
-                   found_work.answered(asked, announce.PUBLISH, "o1"),
-                   found_work.put_question(again, "o2"),
-                   found_work.answered(again, announce.PRIVATE, "o2")]
+        records = [shapes.put_question(asked, "o1"),
+                   shapes.answered(asked, announce.PUBLISH, "o1"),
+                   shapes.put_question(again, "o2"),
+                   shapes.answered(again, announce.PRIVATE, "o2")]
         said = world.stops(lambda: module.record(world.of(), "a-person", records))
         check("c4: and so does a later no to another text, once the first is composed again",
               said.startswith("NothingOwed"), said)

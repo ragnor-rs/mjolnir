@@ -1,11 +1,11 @@
 ## What another project showed, kept off every public text
 
-`plugins/mjolnir/scripts/leads.py --self-test`, mirrored by the `Private leads` run that
+`plugins/mjolnir/scripts/_leads_suite.py --self-test`, mirrored by the `Private leads` run that
 [`.claude/mjolnir.yaml`](../../.claude/mjolnir.yaml) states. The rule is
 [`schema.md § 14`](../../plugins/mjolnir/config/schema/17-s14-what-a-role-holds-and-what-may-cross-the.md#no-figure-and-no-description-of-another-project-leaves-its-machine),
 and the file is
-[`§ 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-private-file-of-leads)'s. The
-suite is `_leads_suite.py`. It plants another project and a Mjolnir checkout, a stand-in for the
+[`§ 11`](../../plugins/mjolnir/config/schema/14-s11-session-context.md#the-private-file-of-leads)'s. It
+plants another project and a Mjolnir checkout, a stand-in for the
 host's client and a remote on disk, and holds:
 
 - a field or value outside the fixed ones to being neither written nor shown;

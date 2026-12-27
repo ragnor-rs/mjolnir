@@ -42,9 +42,9 @@ if _SUITE_SCRIPTS not in sys.path:
     sys.path.append(_SUITE_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 from _values import Block, ConfigError, Value
-from port import HostUnavailable  # noqa: E402
+from _ports import HostUnavailable  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_dependency as relation  # noqa: E402

@@ -35,37 +35,21 @@ SHIPPED = "plugins/mjolnir/"
 S = affected_tests.SCRIPTS
 
 LOOPED = frozenset(f"{S}/{name}.py" for name in (
-    "_announce_suite", "_close_out_suite", "_covers_suite", "_day_log_suite", "_frozen_suite",
-    "_hand_back_store", "_leads_suite", "_performance_suite", "_product_documents_suite",
-    "_proof_suite", "_release_runs_suite", "_retro_readings", "_retro_suite", "_scenarios_suite",
-    "_test_plan_suite", "adapter_suites", "adapters/_comments", "adapters/_github_issues_suite",
-    "adapters/_github_projects_suite", "adapters/_jira_suite", "adapters/_policy",
-    "adapters/_trello_suite", "adapters/github_issues", "adapters/github_projects",
-    "adapters/jira", "adapters/trello", "announce", "approach", "boundary", "built",
-    "check_e2e_register", "check_reply_defers_nothing", "claim", "close_out", "corrections",
-    "covers", "critic", "day_log", "destinations/_file_suite", "destinations/_google_sheet_suite",
-    "destinations/file", "destinations/google_sheet", "documents", "enforce", "entering",
-    "figures", "found_work", "frozen", "handback", "held", "holder", "land", "leads", "ledger",
-    "levels", "load", "local_checks", "local_tests", "merge_offer", "merge_policy", "milestone",
-    "named_work", "needs", "open_change", "orchestrate", "performance", "plan_first", "port",
-    "practices", "product_documents", "proof", "prune", "qa", "qa_batch", "release",
-    "release_branch", "release_runs", "release_suites", "research", "rules_files",
-    "runs/_github_suite", "runs/github", "save", "scenarios", "session_figures", "stop_log",
-    "test_plan", "ties", "try_it", "verify", "window",
+    "_announce_suite", "_close_out_suite", "_day_log_suite", "_frozen_suite", "_hand_back_store",
+    "_performance_suite", "_product_documents_suite", "_proof_suite", "_release_runs_suite",
+    "_scenarios_suite", "_test_plan_suite", "announce", "approach", "built",
+    "check_reply_defers_nothing", "close_out", "corrections", "covers", "critic", "day_log",
+    "enforce", "figures", "frozen", "handback", "ledger", "load", "local_checks", "local_tests",
+    "merge_offer", "merge_policy", "milestone", "named_work", "needs", "open_change", "orchestrate",
+    "performance", "plan_first", "practices", "product_documents", "proof", "qa", "qa_batch",
+    "release", "release_branch", "release_runs", "release_suites", "research", "save", "scenarios",
+    "stop_log", "test_plan", "ties", "verify", "window",
 ))
 
 TESTS_IMPORTED = {
-    "adapters/github_issues": ("adapters/_github_issues_suite",),
-    "adapters/github_projects": ("adapters/_github_projects_suite",),
-    "adapters/jira": ("adapters/_jira_suite",),
-    "adapters/trello": ("adapters/_trello_suite",),
     "announce": ("_announce_suite",),
     "close_out": ("_close_out_suite",),
-    "covers": ("_covers_suite",),
     "day_log": ("_day_log_suite",),
-    "destinations/file": ("destinations/_file_suite",),
-    "destinations/google_sheet": ("destinations/_google_sheet_suite",),
-    "leads": ("_leads_suite",),
     "merge_offer": ("_product_documents_suite",),
     "merge_policy": ("_product_documents_suite",),
     "open_change": ("_product_documents_suite", "_proof_suite",),
@@ -76,7 +60,6 @@ TESTS_IMPORTED = {
     "release_runs": ("_release_runs_suite",),
     "research": ("_frozen_suite", "_test_plan_suite",),
     "retro": ("_retro_suite",),
-    "runs/github": ("runs/_github_suite",),
     "scenarios": ("_scenarios_suite",),
 }
 IMPORT_A_TEST_FILE = frozenset((f"{S}/{script}.py", f"{S}/{test}.py")
@@ -84,8 +67,9 @@ IMPORT_A_TEST_FILE = frozenset((f"{S}/{script}.py", f"{S}/{test}.py")
 
 COMPUTE_A_NAME = frozenset({
     f"{S}/_leads_suite.py",
+    f"{S}/_ports.py",
     f"{S}/_retro_suite.py",
-    f"{S}/port.py",
+    f"{S}/adapter_suites.py",
 })
 
 REACH_WHAT_IS_NOT_SHIPPED = frozenset({f"{S}/configure.py", f"{S}/surface.py"})

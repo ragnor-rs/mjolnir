@@ -47,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim  # noqa: E402
+import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import enforce  # noqa: E402
 import host_checks  # noqa: E402
@@ -98,7 +98,7 @@ class Unreadable(Exception):
 
 
 def _git(root: str, *args: str) -> str:
-    ran = claim.git(root, *args, check=False)
+    ran = git_refs.git(root, *args, check=False)
     if ran.returncode != 0:
         raise Unreadable(f"`git {' '.join(args[:3])}` did not answer in {root}: "
                          f"{ran.stderr.strip()} ({CITATION}).")
@@ -106,7 +106,7 @@ def _git(root: str, *args: str) -> str:
 
 
 def branch_of(root: str) -> str:
-    named = claim.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
+    named = git_refs.git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False)
     branch = named.stdout.strip() if named.returncode == 0 else ""
     if not branch or branch == "HEAD":
         raise Unreadable(f"{root} is on no branch, so what a push of it starts is not known "
@@ -116,19 +116,19 @@ def branch_of(root: str) -> str:
 
 def base_of(resolved: reader.Config, root: str, branch: str, remote: str,
             timeout: float | None = None) -> str:
-    published = claim.git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}",
+    published = git_refs.git(root, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}/{branch}",
                           check=False, timeout=timeout)
     if published.returncode == 0 and enforce.held_name(root, branch,
                                                        resolved.get(enforce.PROTECTED)):
         return branch
-    return claim.base_branch(root, remote, branch, timeout=timeout)[0]
+    return git_refs.base_branch(root, remote, branch, timeout=timeout)[0]
 
 
 def change_at(resolved: reader.Config, root: str, commit: str, branch: str, remote: str,
               timeout: float | None = None) -> tuple[str, list[str]]:
     try:
         base = base_of(resolved, root, branch, remote, timeout)
-        listed = claim.git(root, "diff", "--name-only", "--no-renames", "-z",
+        listed = git_refs.git(root, "diff", "--name-only", "--no-renames", "-z",
                            f"{remote}/{base}...{commit}", check=False, timeout=timeout)
     except Exception as error:  # noqa: BLE001
         raise Unreadable(f"{type(error).__name__} while reading what `{branch}` changes "
@@ -615,12 +615,12 @@ class Sweep:
 @contextlib.contextmanager
 def clean_tree(resolved: reader.Config, root: str, commit: str, branch: str) -> Iterator[str]:
     top = ledger.top(root)
-    default = claim.git(top, "symbolic-ref", "-q", f"refs/remotes/{REMOTE}/HEAD", check=False)
-    address = claim.git(top, "config", "--get", f"remote.{REMOTE}.url", check=False)
+    default = git_refs.git(top, "symbolic-ref", "-q", f"refs/remotes/{REMOTE}/HEAD", check=False)
+    address = git_refs.git(top, "config", "--get", f"remote.{REMOTE}.url", check=False)
     with tempfile.TemporaryDirectory() as beside:
         at = os.path.join(beside, os.path.basename(top) or "tree")
         _git(beside, "clone", "--quiet", "--shared", "--no-checkout", "--origin", REMOTE, top, at)
-        claim.git(at, "symbolic-ref", "--delete", f"refs/remotes/{REMOTE}/HEAD", check=False)
+        git_refs.git(at, "symbolic-ref", "--delete", f"refs/remotes/{REMOTE}/HEAD", check=False)
         if default.returncode == 0:
             _git(at, "symbolic-ref", f"refs/remotes/{REMOTE}/HEAD", default.stdout.strip())
         _git(at, "fetch", "--quiet", "--no-tags", REMOTE,
@@ -684,7 +684,7 @@ def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: b
     if binding["worktree"] == CLEAN:
         base, paths = change_at(resolved, root, reader.as_text(binding["head"]), branch, REMOTE)
     else:
-        _branch, base, paths, unread = claim.change_in(
+        _branch, base, paths, unread = git_refs.change_in(
             root, REMOTE, onto=onto, onto_base=onto and base_of(resolved, root, onto, REMOTE))
         if unread is not None:
             raise Unreadable(f"{unread} ({CITATION}).")
@@ -934,7 +934,7 @@ def main(argv: list[str]) -> int:
         resolved = reader.load(_arg(args, "skills_root") or ".").standing_in(given)
         root = ledger.top(os.path.abspath(given or resolved.code_root))
         if chosen == "plan":
-            branch, base, paths, unread = claim.change_in(root, REMOTE)
+            branch, base, paths, unread = git_refs.change_in(root, REMOTE)
             if unread is not None:
                 raise Unreadable(f"{unread} ({CITATION}).")
             _print({"runs_here": resolved.run_checks_locally(), "branch": branch, "base": base,
@@ -978,7 +978,7 @@ def main(argv: list[str]) -> int:
     except LocalCheckError as error:
         _print({"reply": [str(error)]})
         return 1
-    except (reader.ConfigError, claim.ClaimError, Unreadable, ledger.Unreadable, OSError) as error:
+    except (reader.ConfigError, git_refs.ClaimError, Unreadable, ledger.Unreadable, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
 

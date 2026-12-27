@@ -91,7 +91,6 @@ three answers that are the reference's alone, are recorded in
 
 from __future__ import annotations
 
-import argparse
 import http.client
 import json
 import os
@@ -115,12 +114,12 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 import config  # noqa: E402
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from _values import Block, ConfigError, Value
-from port import HostUnavailable  # noqa: E402
+from _port_contract import HostUnavailable  # noqa: E402
 
 KIND = "trello"
 
@@ -1830,52 +1829,3 @@ DELIBERATELY_ABSENT = (
     "read_current_grouping",
     "open_groupings",
 )
-
-
-def self_test() -> int:
-    """This implementation's own suite, which lives in the module beside it.
-
-    ⛔ **A module of its own**, for the reason the board implementation records:
-    a file this size reaches the code host with no patch at all, and the gate
-    that holds every added line to the deferral rule then refuses the change.
-
-    ⚠️ The suite's module name opens with `_`, which is what keeps discovery from
-    reading it as an implementation that names no kind.
-    """
-    from adapters import _trello_suite as suite
-
-    run: object = getattr(suite, "self_test")
-    result: object = None
-    if callable(run):
-        result = run()
-    if not isinstance(result, int):
-        raise TypeError(f"the suite's self_test answered {result!r}, not an exit status")
-    return result
-
-
-class _Arguments:
-    """What `main`'s parser hands back, an attribute per argument."""
-
-    self_test: bool
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(
-        description="Cards on a board behind the tracker port: its own suite.",
-    )
-    parser.add_argument(
-        "--self-test",
-        action="store_true",
-        help="hold this implementation to the shapes it was written against",
-    )
-    args = parser.parse_args(argv, namespace=_Arguments())
-    if not args.self_test:
-        parser.print_help()
-        return 0
-    print(f"Holding the `{KIND}` implementation to the shapes it was written against:")
-    return self_test()
-
-
-if __name__ == "__main__":
-    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
-    sys.exit(run_log.run(__file__, lambda: main(sys.argv[1:])))

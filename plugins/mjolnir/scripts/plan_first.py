@@ -53,7 +53,7 @@ import save  # noqa: E402 -- the plan's one reading, never a second one
 
 if TYPE_CHECKING:
     import config
-    import port
+    import _ports as port
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -367,7 +367,7 @@ def read_titles(root: str) -> Titler:
     number (§ 8).
     """
     import load  # noqa: PLC0415 -- the one reading of an item's title
-    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+    import _ports as port  # noqa: PLC0415 -- asked only where a plan is recorded
 
     try:
         tracker = port.load(root)
@@ -802,7 +802,7 @@ def read_grouping(root: str) -> Grouping:
     grouping. A project keeping no grouping record names none, and the arm takes nothing.
     """
     import config  # noqa: PLC0415
-    import port  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
 
     try:
         resolved = config.load(root)
@@ -843,7 +843,7 @@ def read_members(root: str, value: str,
     never takes it: an item kept for the person's own hands is one the project routes so.
     """
     import config  # noqa: PLC0415
-    import port  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
 
     try:
         resolved = config.load(root)
@@ -948,7 +948,7 @@ def read_current(root: str) -> tuple[list[str], str, Optional[str]]:
     names that grouping.
     """
     import config  # noqa: PLC0415
-    import port  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
 
     try:
         resolved = config.load(root)
@@ -1066,7 +1066,7 @@ def read_released(root: str) -> Released:
     resting on one stays current (§ 12).
     """
     import config  # noqa: PLC0415
-    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+    import _ports as port  # noqa: PLC0415 -- asked only where a plan is recorded
 
     try:
         resolved = config.load(root)
@@ -1114,7 +1114,7 @@ def read_finished(root: str) -> Finished:
     last status is `Done`, another's `Closed` or `Shipped`. An item that could not be read, or a
     port that could not be loaded, reads as not done, so a step resting on it stays current.
     """
-    import port  # noqa: PLC0415 -- asked only where a plan is recorded
+    import _ports as port  # noqa: PLC0415 -- asked only where a plan is recorded
 
     try:
         tracker = port.load(root)
@@ -1185,7 +1185,7 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
     """
     import config  # noqa: PLC0415 -- only a recorded plan reads the gate
     import load  # noqa: PLC0415 -- the one reading of what a start stops on
-    import port  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
 
     try:
         configuration = config.load(root)
@@ -1227,7 +1227,7 @@ def read_landing(root: str) -> Lander:
     branch is read, as a claim reads it. ⛔ Anything that could not be read is said why, and the
     start reads it as a landing it cannot rule out.
     """
-    import claim  # noqa: PLC0415 -- the one derivation of the branch a value lands on
+    import _git_refs as git_refs  # noqa: PLC0415 -- the one derivation of the branch a value lands on
     import config  # noqa: PLC0415
 
     def read(value: str, since: Optional[datetime.datetime]) -> Landing:
@@ -1237,11 +1237,11 @@ def read_landing(root: str) -> Lander:
             # even with no remote, where the claim falls back to the branch checked out (§ 24).
             code = plan_home(resolved.code_root, True)
             grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
-            branch, tip, composed = claim._claim_base(  # noqa: SLF001 -- the claim's own base
+            branch, tip, composed = git_refs._claim_base(  # noqa: SLF001 -- the claim's own base
                 code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root,
                 timeout=LANDING_TIMEOUT)
             if not composed:
-                tip, unread = claim._remote_tip(  # noqa: SLF001 -- the claim's own fetch
+                tip, unread = git_refs._remote_tip(  # noqa: SLF001 -- the claim's own fetch
                     code, REMOTE, branch, LANDING_TIMEOUT)
                 if unread:
                     return _unlanded(f"`{branch}` could not be fetched from `{REMOTE}` ({unread})",

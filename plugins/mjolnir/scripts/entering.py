@@ -375,12 +375,12 @@ def _definition_tools(path: Path) -> list[str] | None:
     try:
         # The one frontmatter reader, imported here so an entry with no definition to resolve
         # never needs the YAML parser it brings.
-        import critic
+        import _frontmatter as agent_files
     except ImportError:
         return unread
     try:
-        tools = critic.tools_of(critic.frontmatter(text))
-    except critic.Unreadable:
+        tools = agent_files.tools_of(agent_files.frontmatter(text))
+    except agent_files.Unreadable:
         return unread
     return tools if tools is not None else []
 
@@ -746,10 +746,11 @@ def self_test() -> int:
               and "QA staging pages" not in reason(result), reason(result))
 
     print("\nEntering a claimed tree, by the session holding the claim and by another:")
+    import _test_fixtures as fixtures  # noqa: PLC0415
     import holder  # noqa: PLC0415 -- the suite's
 
     with tempfile.TemporaryDirectory() as scratch:
-        main, tree = holder.plant_repository(Path(scratch))
+        main, tree = fixtures.plant_repository(Path(scratch))
         holder.record(tree, "session-a")
         quiet = Path(scratch) / "quiet.jsonl"
         quiet.write_text("", encoding="utf-8")

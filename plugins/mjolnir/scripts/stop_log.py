@@ -55,12 +55,11 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from _hand_backs import (  # noqa: E402
-    Event, HandBack as HandBack, REASONS as REASONS, _list, _moment, _months, _object, _text,
-    events as events, fold as fold,
+    ARMS as ARMS, Event, HandBack as HandBack, REASONS as REASONS, SYNTHETIC, _list, _moment,
+    _months, _object, _text, events as events, fold as fold,
 )
 from _hand_back_store import (  # noqa: E402
-    KEEP_MONTHS, LOCK, RECORD_SECONDS as RECORD_SECONDS, UNNAMED, _append as _append, _now,
-    record as record, store as store,
+    KEEP_MONTHS, LOCK, RECORD_SECONDS, UNNAMED, _append, _now, record, store as store,
 )
 
 # How old a hand-back is before a transcript that simply ends is read as a session that is over.
@@ -70,7 +69,6 @@ ARM_FLOOR = 20
 FORM_FLOOR = 10
 
 JUDGES = ("session", "person")
-ARMS: tuple[str, ...] = tuple(REASONS)
 
 
 # --- what the hooks call -------------------------------------------------------
@@ -85,7 +83,6 @@ def outcome_of(back: HandBack, until: datetime | None, stopped: bool, now: datet
     before anything followed is `pending` until it is a day old.
     """
     import entering  # noqa: PLC0415
-    import window  # noqa: PLC0415
 
     try:
         read = entering.records(Path(back.transcript).read_text(
@@ -104,7 +101,7 @@ def outcome_of(back: HandBack, until: datetime | None, stopped: bool, now: datet
             break
         message = _object(one.get("message")) or {}
         if (one.get("type") != "assistant" or one.get("isSidechain")
-                or message.get("model") == window.SYNTHETIC):
+                or message.get("model") == SYNTHETIC):
             continue
         for part in (_object(item) or {} for item in _list(message.get("content"))):
             if part.get("type") == "tool_use":
@@ -343,7 +340,6 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     import fcntl  # noqa: PLC0415
 
     import entering  # noqa: PLC0415
-    import window  # noqa: PLC0415
 
     failures = 0
 
@@ -423,7 +419,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     # The shape a live hand-back is written in, measured: a user record the harness marks `isMeta`.
     feedback = _stamped(entering._meta("Stop hook feedback:\nA save is owed"), later(1))
     synthetic: Event = {"type": "assistant", "message": {
-        "model": window.SYNTHETIC, "content": [{"type": "text", "text": "no request"}]}}
+        "model": SYNTHETIC, "content": [{"type": "text", "text": "no request"}]}}
     aside = _stamped(entering._use("u2", "Bash", {}), later(2), isSidechain=True)
 
     def outcome(name: str, *lines: str, stopped: bool = False, until: datetime | None = None,

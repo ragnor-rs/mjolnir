@@ -122,6 +122,7 @@ from typing import (
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import _git_refs as git_refs  # noqa: E402
 import claim as carrier  # noqa: E402 -- the one derivation of git's own answers
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 
@@ -159,6 +160,7 @@ def _asks_for_resume(argv: list[str]) -> bool:
 
 try:
     import config  # noqa: E402 -- the one reader, not a second parser
+    from _harness_store import CONFIG_DIR, HOME, SESSIONS_UNDER, harness_dir
     from _values import Block, Value, as_block, as_blocks, as_list, as_text, as_value
     # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
     # what a fact stating no provenance reads as is that module's value, and a copy
@@ -193,7 +195,7 @@ if TYPE_CHECKING:
     import subprocess
 
     import holder
-    import port
+    import _ports as port
 
 
 # --- the shapes this module hands back ---------------------------------------
@@ -945,29 +947,7 @@ def _position_report(found: Position) -> list[str]:
 # reported as not found rather than as a project with no history -- the
 # convention is free to change, and the direction that fails safe is saying so.
 
-# ⛔ **No path on anybody's machine is written here.** The store sits under the
-# harness's own configuration directory, which is read out of the environment
-# rather than spelled out: `CLAUDE_CONFIG_DIR` where the shell holds it -- the
-# harness's own relocation of that directory -- and the home directory the
-# project states it hands a role (§ 14) otherwise. ⚠️ What stays a literal is the
-# harness's own two directory names, which are a convention like the slug rule
-# below rather than a value belonging to a machine.
-CONFIG_DIR = config.HARNESS_CONFIG_DIR
-HOME = "HOME"
-HARNESS_DIR = config.HARNESS_DIR
-SESSIONS_UNDER = config.HARNESS_STORE
 BACKUPS_UNDER = "file-history"
-
-
-def harness_dir() -> Path | None:
-    """The harness's own configuration directory, or None where neither name resolves."""
-    stated = os.environ.get(CONFIG_DIR)
-    if isinstance(stated, str) and stated.strip():
-        return Path(stated.strip())
-    home = os.environ.get(HOME)
-    if isinstance(home, str) and home.strip():
-        return Path(home.strip()) / HARNESS_DIR
-    return None
 
 
 # The record a compaction leaves, and the one that carries the summary it was
@@ -5450,14 +5430,18 @@ def _listed_under(printed: str) -> tuple[Optional[dict[str, Change]], Optional[s
     held_which: object = shutil.which
     held_run: object = subprocess.run
     setattr(carrier, "remote_url", a_remote)
+    setattr(git_refs, "remote_url", a_remote)
     setattr(carrier, "host_slug", a_slug)
+    setattr(git_refs, "host_slug", a_slug)
     setattr(shutil, "which", a_client)
     setattr(subprocess, "run", refused)
     try:
         return open_changes(".", "origin")
     finally:
         setattr(carrier, "remote_url", held[0])
+        setattr(git_refs, "remote_url", held[0])
         setattr(carrier, "host_slug", held[1])
+        setattr(git_refs, "host_slug", held[1])
         setattr(shutil, "which", held_which)
         setattr(subprocess, "run", held_run)
 
@@ -7056,7 +7040,7 @@ def main(argv: list[str] | None = None) -> int:
 
     tracker: port.Port | None = None
     try:
-        import port  # noqa: PLC0415 -- asked only where an item reading is wanted
+        import _ports as port  # noqa: PLC0415 -- asked only where an item reading is wanted
 
         tracker = port.load(args.skills_root)
     except Exception:  # noqa: BLE001 -- the port's absence is reported, never raised

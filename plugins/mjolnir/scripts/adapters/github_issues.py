@@ -82,7 +82,7 @@ _SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
-import port  # noqa: E402
+import _port_contract as port  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
 from adapters import _code_host_comments as conversation  # noqa: E402
@@ -91,7 +91,7 @@ from adapters import _code_host_milestone as milestone  # noqa: E402
 from adapters import _code_host_type as native_type  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters._search import Settings  # noqa: E402
-from _values import Block, ConfigError, Value, as_block, as_list, as_value
+from _values import Block, ConfigError, Value, as_list, as_value
 from config import _at, _list_at, _must_block, _must_list, _must_text
 
 KIND = "github-issues"
@@ -1291,29 +1291,6 @@ def open_groupings(*, grouping: Block) -> Block:
         "at_limit": False,
         **milestone.open_in_order(_milestones()),
     }
-
-
-def self_test() -> int:
-    """This implementation's suite, which lives in the module beside it.
-
-    ⛔ **Scoped to the relation between two work items, and the scope is printed
-    by every run** rather than left in a docstring: this module had no suite at
-    all until those operations landed, and a suite that exists reads as a module
-    that is held. What the rest of it is held by is still the port's own contract
-    and a reader, and the run says so in both directions.
-
-    ⚠️ The suite's module name opens with `_`, which is what keeps discovery from
-    reading it as an implementation that names no kind.
-    """
-    from adapters import _github_issues_suite as suite
-
-    run: object = getattr(suite, "self_test")
-    failed: object = None
-    if callable(run):
-        failed = run()
-    if not isinstance(failed, int):
-        raise TypeError(f"the suite answered {failed!r} where an exit status belongs")
-    return failed
 
 
 def read_vocabulary() -> Block:

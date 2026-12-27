@@ -52,7 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import claim  # noqa: E402 -- § 10's derivation of the integration branch, not a second one
+import _git_refs as git_refs  # noqa: E402 -- § 10's derivation of the integration branch, not a second one
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import item_sections  # noqa: E402 -- which heading carries the acceptance condition (§ 4.4)
 import title_form  # noqa: E402 -- the references a title opens with (§ 2)
@@ -195,8 +195,8 @@ def landings(resolved: reader.Config, root: str, since: str,
     and the commit it stood at are reported, so a clone that was not fetched reads as what it is.
     """
     try:
-        branch = claim.integration_branch(root, REMOTE, timeout=30)
-    except claim.ClaimError as error:
+        branch = git_refs.integration_branch(root, REMOTE, timeout=30)
+    except git_refs.ClaimError as error:
         raise Unreadable(str(error)) from error
     remote_ref = f"refs/remotes/{REMOTE}/{branch}"
     known = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", remote_ref],
@@ -993,7 +993,7 @@ def main(argv: list[str]) -> int:
             # Answered before any port is loaded: a project that asks nobody needs no tracker.
             code, answer = run(resolved, _NoTracker(), "", command)
         else:
-            import port as ports  # noqa: PLC0415 -- only a project that asks needs the tracker
+            import _ports as ports  # noqa: PLC0415 -- only a project that asks needs the tracker
 
             bodies: dict[str, str] = {}
             handed: object = args.evidence

@@ -43,7 +43,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
-import port  # noqa: E402 -- the one door to a tracker
+import _ports as port  # noqa: E402 -- the one door to a tracker
 
 UNMOVED, MOVED, UNREADABLE, UNMEASURED = 0, 1, 2, 3
 

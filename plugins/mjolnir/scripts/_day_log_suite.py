@@ -44,7 +44,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import day_log  # noqa: E402
-import load  # noqa: E402
+import _harness_store as harness_store  # noqa: E402
 
 RITUAL, WORK = True, False
 
@@ -1072,7 +1072,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
     )
     suite.ok(
         "the session store is the sibling's own derivation, not a second reading here",
-        day_log.store_root() == str(_harness_dir() / load.SESSIONS_UNDER),
+        day_log.store_root() == str(_harness_dir() / harness_store.SESSIONS_UNDER),
         f"{day_log.store_root()}",
     )
     suite.ok(
@@ -1178,7 +1178,7 @@ def _in_comment(source: str, position: int) -> bool:
 def _store_refuses_with_no_home() -> bool:
     """Whether a shell holding neither name is a stop rather than a bad path."""
     held = {
-        name: os.environ.pop(name, None) for name in (load.CONFIG_DIR, load.HOME)
+        name: os.environ.pop(name, None) for name in (harness_store.CONFIG_DIR, harness_store.HOME)
     }
     try:
         return _refuses(lambda: day_log.store_of("/a/checkout"))
@@ -1198,7 +1198,7 @@ def _attribute_to(settings: day_log.Settings) -> object:
 
 def _harness_dir() -> Path:
     """`load.harness_dir()`, refused as `/` refuses a missing one where it is `None`."""
-    found = load.harness_dir()
+    found = harness_store.harness_dir()
     if found is None:
         raise TypeError("unsupported operand type(s) for /: 'NoneType' and 'str'")
     return found
@@ -1233,7 +1233,7 @@ def _refuses(
 
 
 def port_names() -> set[str]:
-    import port as ports
+    import _ports as ports
 
     return set(ports.surface_ports())
 

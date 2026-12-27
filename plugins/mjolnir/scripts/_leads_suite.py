@@ -24,8 +24,12 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import _boundary_suite as boundary_suite  # noqa: E402
+import _lead_records as lead_records  # noqa: E402
+import _ports as port  # noqa: E402
 import _retro_readings as readings  # noqa: E402
 import _retro_suite as review  # noqa: E402
+import _test_transcripts as shapes  # noqa: E402
 import boundary  # noqa: E402
 import config  # noqa: E402
 import enforce  # noqa: E402
@@ -34,7 +38,6 @@ import holder  # noqa: E402
 import land  # noqa: E402
 import leads  # noqa: E402
 import named_work  # noqa: E402
-import port  # noqa: E402
 import run_log  # noqa: E402
 import try_it  # noqa: E402
 from run_log import Record, _block, _list, _text  # noqa: E402
@@ -124,15 +127,15 @@ class World:
 
     def opened(self, where: Path, *typed: str, session: str = SESSION) -> None:
         self.session = session
-        records = [found_work.prompt(one, cwd=os.fspath(where)) for one in (*typed, "go on")]
-        records.append(found_work.prompt("and there", cwd=os.fspath(self.mjolnir)))
-        found_work.write_transcript(self.home / "projects" / "-p" / f"{session}.jsonl", records)
+        records = [shapes.prompt(one, cwd=os.fspath(where)) for one in (*typed, "go on")]
+        records.append(shapes.prompt("and there", cwd=os.fspath(self.mjolnir)))
+        shapes.write_transcript(self.home / "projects" / "-p" / f"{session}.jsonl", records)
 
     def told(self, where: Path, *records: Mapping[str, object], session: str = SESSION) -> None:
         self.session = session
-        found_work.write_transcript(
+        shapes.write_transcript(
             self.home / "projects" / "-p" / f"{session}.jsonl",
-            [found_work.prompt("start", cwd=os.fspath(where)), *records])
+            [shapes.prompt("start", cwd=os.fspath(where)), *records])
 
     def asked_for(self, body: str = "", title: str = TITLE) -> tuple[int, Record]:
         return self.lead("draft", "--text", ASKED, "--title", title, "--file",
@@ -382,7 +385,7 @@ class Suite:
                    merged.get("exit") == land.REFUSED and "opened outside" in str(merged)
                    and not world.requests(), merged)
         self.check("another project's own change is not this check's",
-                   not boundary.sent_refusal([bad], boundary.side_of_repo("an-owner/a-repo"), ""))
+                   not leads.sent_refusal([bad], boundary.side_of_repo("an-owner/a-repo"), ""))
 
     def unread(self) -> None:
         self.said.append("a private file that does not read:")
@@ -431,7 +434,7 @@ class Suite:
         path.write_text(whole + "{torn\n", encoding="utf-8")
         reported("a damaged file", "damaged")
         path.write_text(whole, encoding="utf-8")
-        with mock.patch.object(leads, "_owner", lambda: os.getuid() + 1):
+        with mock.patch.object(lead_records, "_owner", lambda: os.getuid() + 1):
             reported("another user's file", "another user")
         real = path.with_name("elsewhere")
         path.rename(real)
@@ -673,12 +676,12 @@ class Suite:
     def answered(self) -> None:
         self.said.append("words typed as an own answer in the question tool:")
         world = self.world("answered")
-        put = found_work.question("Leave it", "Fix it here")
+        put = shapes.question("Leave it", "Fix it here")
         words = "claim.py hangs"
 
         def kept(value: str, **more: str) -> int:
-            world.told(world.other, found_work.put_question(put),
-                       found_work.answered(put, value, **more))
+            world.told(world.other, shapes.put_question(put),
+                       shapes.answered(put, value, **more))
             return world.lead("note", "--text", value)[0]
 
         self.check("they are kept as a note", kept(words) == 0
@@ -776,8 +779,8 @@ class Suite:
                        and bool(said.get("command")) and self._kept(world, body), said)
             with world.on():
                 question, _before = leads._question(TITLE, body)
-            world.told(there, found_work.prompt(ASKED), found_work.put_question(question),
-                       found_work.answered(question, leads.FILE))
+            world.told(there, shapes.prompt(ASKED), shapes.put_question(question),
+                       shapes.answered(question, leads.FILE))
             code, answer = world.create(body)
             self.check(f"⛔ {label}: a yes to that text files nothing", code == 2
                        and not world.requests(), answer)
@@ -808,7 +811,7 @@ class Suite:
         plain = self.world("visited")
         visited = plain.repository("visited-place", False)
         (visited / ".claude" / "mjolnir.yaml").unlink()
-        plain.told(plain.other, found_work.prompt(ASKED, cwd=os.fspath(visited)))
+        plain.told(plain.other, shapes.prompt(ASKED, cwd=os.fspath(visited)))
         self.check("⛔ and so is one the session only visited", plain.asked_for()[0] == 1)
 
     def _kept(self, world: World, body: str) -> bool:
@@ -823,13 +826,13 @@ class Suite:
                  shown: str = "", source: str = "user_temporary", put: bool = True) -> None:
             with world.on():
                 question, _before = leads._question(TITLE, body)
-            asked = [found_work.replied(shown)] if shown else []
+            asked = [shapes.replied(shown)] if shown else []
             if put:
-                asked += [found_work.put_question(question),
-                          found_work.answered(question, pick, source=source)]
-            world.told(world.other, found_work.prompt(ASKED), *asked, *after)
+                asked += [shapes.put_question(question),
+                          shapes.answered(question, pick, source=source)]
+            world.told(world.other, shapes.prompt(ASKED), *asked, *after)
 
-        later = found_work.question("Go on", "Stop here")
+        later = shapes.question("Go on", "Stop here")
         world.opened(world.other, ASKED)
         world.asked_for()
         arranged: tuple[tuple[str, Callable[[], None], str, str], ...] = (
@@ -837,11 +840,11 @@ class Suite:
                 ("on the other option", lambda: told(ISSUE, pick=leads.KEEP), TITLE, ISSUE),
                 ("on an answer they typed", lambda: told(ISSUE, pick="file it later"), TITLE, ISSUE),
                 ("on an answer a hook gave", lambda: told(ISSUE, source="hook"), TITLE, ISSUE),
-                ("once they typed again", lambda: told(ISSUE, found_work.prompt("wait")), TITLE,
+                ("once they typed again", lambda: told(ISSUE, shapes.prompt("wait")), TITLE,
                  ISSUE),
                 ("once they typed an answer to a later question", lambda: told(
-                    ISSUE, found_work.put_question(later, "later"),
-                    found_work.answered(later, "do not file that issue", "later")), TITLE, ISSUE),
+                    ISSUE, shapes.put_question(later, "later"),
+                    shapes.answered(later, "do not file that issue", "later")), TITLE, ISSUE),
                 ("with a character of the text changed", lambda: told(ISSUE), TITLE, ISSUE + "!"),
                 ("with a character of the title changed", lambda: told(ISSUE), TITLE + "s", ISSUE))
         for label, arrange, title, body in arranged:
@@ -896,8 +899,8 @@ class Suite:
         world = self.world("unsure")
         world.opened(world.other, ASKED)
         question = _block(world.asked_for()[1].get("question"))
-        yes = (found_work.prompt(ASKED), found_work.put_question(question),
-               found_work.answered(question, leads.FILE))
+        yes = (shapes.prompt(ASKED), shapes.put_question(question),
+               shapes.answered(question, leads.FILE))
         world.told(world.other, *yes)
         with world.on():
             port.load(os.fspath(world.mjolnir))
@@ -953,8 +956,8 @@ class Suite:
         hour = datetime.now(timezone.utc) + timedelta(minutes=61)
         with mock.patch.object(run_log, "_now", lambda: hour):
             self.check("an hour later another session has it", listed("second") == [name])
-        found_work.write_transcript(world.home / "projects" / "-p" / "second.jsonl",
-                                    [found_work.replied("hello")])
+        shapes.write_transcript(world.home / "projects" / "-p" / "second.jsonl",
+                                    [shapes.replied("hello")])
         self.check("⛔ not where nobody typed", "drafts" not in parsed(world.run(
             "retro", "decide", *root)[1]))
         with mock.patch.object(holder, "standing", _an_item):
@@ -981,8 +984,8 @@ class Suite:
                    and not world.requests(), answer)
         self.check("⛔ nor taken as accepted", world.run(
             "retro", "answer", "--finding", name, "--accepted", *root)[0] == 1)
-        world.told(world.mjolnir, found_work.put_question(question),
-                   found_work.answered(question, leads.FILE))
+        world.told(world.mjolnir, shapes.put_question(question),
+                   shapes.answered(question, leads.FILE))
         code, answer = world.create()
         self.check("on their yes it is filed", code == 0
                    and world.requests().count(" issue create ") == 1, answer)
@@ -1015,8 +1018,8 @@ class Suite:
         world.lead("reproduce", "--lead", kept[1], "--case", world.file("case", case("slow")),
                    *root)
         question = _block(world.lead("offer", "--lead", kept[1], *root)[1].get("question"))
-        world.told(world.mjolnir, found_work.put_question(question),
-                   found_work.answered(question, leads.FILE))
+        world.told(world.mjolnir, shapes.put_question(question),
+                   shapes.answered(question, leads.FILE))
         code, said = world.create()
         self.check("⛔ of two leads with one text, the reproduced one is filed", code == 0, said)
         code, said = world.create()
@@ -1081,8 +1084,8 @@ class Suite:
         question = _text(_block(_list(put.get("questions"))[0]).get("question"))
         self.check("⛔ and an acceptance the person did not give is refused", world.run(
             "retro", "answer", "--finding", name, "--accepted", *root)[0] == 1)
-        world.told(world.mjolnir, found_work.put_question(put),
-                   found_work.answered(put, leads.FILE))
+        world.told(world.mjolnir, shapes.put_question(put),
+                   shapes.answered(put, leads.FILE))
         self.check("the whole text is in the question the person is asked", code == 0
                    and "hangs where a value is slow" in question and "It exits 1." in question)
         whole: object = json.loads(record.read_text(encoding="utf-8"))
@@ -1158,7 +1161,7 @@ class Suite:
         own = planted.world("own", True)
         own.home = world.home
         own.store = own.home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", os.fspath(own.root))
-        own.transcript(SESSION, [found_work.prompt("start")])
+        own.transcript(SESSION, [shapes.prompt("start")])
         own.log("one", review.NOW - timedelta(days=8), [review.call(review.SCRIPT)])
         own.due()
         code = own.run("decide")[0]
@@ -1180,8 +1183,8 @@ class Suite:
             "case", '{"script": "context.py", "fault": {"says": ["refused"]}}'), *root)
         text = world.file("text", "`context.py guard` refuses a plain read\n\nIt prints refused.\n")
         put = _block(world.lead("offer", "--lead", name, "--file", text, *root)[1].get("question"))
-        world.told(world.mjolnir, found_work.put_question(put),
-                   found_work.answered(put, leads.FILE))
+        world.told(world.mjolnir, shapes.put_question(put),
+                   shapes.answered(put, leads.FILE))
         filing = parsed(world.run("retro", "answer", "--finding", name, "--accepted", *root)[1])
         world.run("port", "--skills-root", root[1], "--invoke", "comment", "--argument", "7",
                   "--argument", f"{filing.get('title')}\n\n{filing.get('text')}")
@@ -1205,10 +1208,10 @@ class Suite:
         text = config.read_surface(os.fspath(boundary.SURFACE))
         slug = boundary.ARM_ANCHORS["figures"]
         found = [line for line in text.splitlines() if line.startswith("#")
-                 and boundary._anchor(line.lstrip("#").strip()) == slug]
+                 and boundary_suite._anchor(line.lstrip("#").strip()) == slug]
         self.check("⛔ its heading stands exactly once", len(found) == 1, found)
         self.check("⛔ and the outward check reddens where it is gone", bool(found) and bool(
-            boundary.check_the_surface_still_states_this(text.replace(found[0], "### Gone"))))
+            boundary_suite.check_the_surface_still_states_this(text.replace(found[0], "### Gone"))))
 
 
 def _no_checkout(_root: str) -> Path | None:
@@ -1286,7 +1289,7 @@ BROKEN: tuple[tuple[str, Group, object, str, object], ...] = (
     ("the session the figures are kept from", Suite.person, leads, "SESSION_MARKS", ()),
     ("the words the person typed", Suite.elsewhere, found_work, "stands_in", _always),
     ("the age of the file", Suite.aged, leads, "KEEP_MONTHS", 1200),
-    ("the carriers of a comment", Suite.carriers, boundary, "sent_refusal", _nothing),
+    ("the carriers of a comment", Suite.carriers, leads, "sent_refusal", _nothing),
     ("the words typed as an answer", Suite.answered, found_work, "answered_words", _any_words),
     ("a draft's four parts", Suite.drafted, leads, "PARTS", ()),
     ("the check of a draft", Suite.leaks, leads, "faults", _no_faults),
@@ -1324,9 +1327,13 @@ def _whole(scratch: str, number: int) -> tuple[str, int]:
 def _broken(scratch: str, number: int) -> tuple[str, int]:
     label, group, module, name, planted = BROKEN[number]
     broken = importlib.import_module(module) if isinstance(module, str) else module
-    with mock.patch.object(broken, name, planted):
+    homes = [one for one in ((leads, lead_records) if broken is leads else (broken,))
+             if hasattr(one, name)]
+    with contextlib.ExitStack() as planting:
+        for one in homes:
+            planting.enter_context(mock.patch.object(one, name, planted))
         suite = _ran(scratch, f"broken-{number}", group)
-    held = any("FAIL ⛔" in line for line in suite.said)
+    held = bool(homes) and any("FAIL ⛔" in line for line in suite.said)
     return f"  {'ok  ' if held else 'FAIL'} {label}", not held
 
 

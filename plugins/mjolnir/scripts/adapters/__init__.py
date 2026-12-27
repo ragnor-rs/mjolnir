@@ -8,19 +8,14 @@ directory it sits in** — § 26 makes the directory one of the three facts a po
 own marker carries, so a module here answers for § 3's port and a module in the
 sibling package answers for § 26's.
 
-Two things true of this directory and stated nowhere else:
+What is true of this directory and stated nowhere else:
 
   * ⛔ **A tracker's name belongs here and nowhere else in the toolkit.** The
     contract holds itself to naming none, in either spelling, and its self-test
     fails on a branch that does. This package is the exemption that makes the
     rule keepable.
-  * ⚠️ **Importing the contract from here is a cycle, broken by when rather
-    than by whether.** A module in this package imports the port for `Adapter`,
-    and the port imports this package during discovery -- so discovery is
-    deferred to the first capability query. Under `port.py --self-test` the
-    contract runs as `__main__` and `import port` loads it a second time, which
-    means `port.ADAPTERS` and `__main__.ADAPTERS` are different objects. Nothing
-    reads the registry by module name today; anything that starts to must call
-    `port.load_adapters(spec)` rather than read `port.ADAPTERS`, which is the one
-    place this has already gone wrong.
+  * **A module here imports the contract, and never the library that loads it.**
+    `_port_contract.py` states what an implementation is built from, and
+    `_ports.py` imports this package at the first capability query, so the import
+    runs one way.
 """

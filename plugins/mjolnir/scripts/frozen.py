@@ -460,12 +460,12 @@ def held_to_the_item(record: reader.Block, tracker: corrections.Tracker | None, 
 
 
 def base_branch(root: str) -> str:
-    import claim
+    import _git_refs as git_refs
 
     try:
         named = test_plan._git(root, "rev-parse", "--abbrev-ref", "HEAD").strip()
-        base = claim.base_branch(root, "origin", named)[0]
-    except claim.ClaimError as error:
+        base = git_refs.base_branch(root, "origin", named)[0]
+    except git_refs.ClaimError as error:
         raise Unreadable(f"the branch this one was cut from is unread: {error}") from error
     if base == named:
         raise Unreadable(f"`{named}` is its own base here, so what it was cut from is not known "

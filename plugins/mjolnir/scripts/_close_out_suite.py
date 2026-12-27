@@ -32,7 +32,7 @@ if _SCRIPTS not in sys.path:
 
 import close_out  # noqa: E402
 import config  # noqa: E402
-import port  # noqa: E402
+import _ports as port  # noqa: E402
 
 # The example every fixture starts from: the one that states § 40's `document` carrier, since that
 # is the carrier whose grammar there is anything to parse. ⛔ Resolved by the carrier it states

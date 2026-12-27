@@ -1,14 +1,14 @@
 ## Beside the contract: each implementation's own suite
 
 `plugins/mjolnir/scripts/adapter_suites.py` runs in the `Adapter suites` workflow, with no
-credential and no network. It asks the port what is installed and runs whatever suite each
-implementation exposes. It is one entry rather than one per tracker: a gate entry per
+credential and no network. It asks the port what is installed and runs the test file beside each
+implementation, `_<module>_suite.py`. It is one entry rather than one per tracker: a gate entry per
 implementation would spell a tracker's name in this repository's configuration and again in a file
 name, and a port's own package is the one place in the toolkit where the thing behind it may be
 named. It is one entry across the ports as well: the runner asks the surface which ports there are
 and sweeps each one's package, so a new port's implementations are covered the moment they land.
-Beyond running the suites it asserts that every declared port has an implementation installed;
-an implementation with no suite is reported, not failed.
+Beyond running the suites it asserts that every declared port has an implementation installed, and
+that each implementation has a test file.
 
 What it holds is per implementation, and the implementation states it: the contract's suite reaches
 none of it. For the board behind `kind: github-projects` that is every list read whole or refused
@@ -83,9 +83,9 @@ or option id, in any of the spellings the host hands out. That sweep is the mech
 `resolve: by_name`, and the shape it forbids is a table of option ids pasted
 verbatim into one skill after another, with the same ids inlined again in the mutations beside it.
 
-An implementation with no suite is reported and not failed: one proved against a live tracker is
-a decision somebody made. Finding no implementation at all **is** a failure, since a runner
-holding nothing reports green.
+An implementation with no test file beside it is a failure named in the run: its script imports no
+test file, so nothing else would show that one is missing. Finding no implementation at all is a
+failure too, since a runner holding nothing reports green.
 
 A suite lives in a module beside its implementation. A file carrying both can exceed the host's
 per-file patch limit (about a hundred kilobytes), and the gate on the change refuses a

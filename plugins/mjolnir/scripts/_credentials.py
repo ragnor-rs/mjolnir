@@ -10,7 +10,7 @@ import re
 # ⚠️ No pattern below matches its own text. A file carrying a literal of the
 # shape it forbids is a secret committed to a repository by the check that exists
 # to stop that, and the host's own push protection would refuse the push -- which
-# is why `--self-test` assembles every plant from pieces at run time.
+# is why `_boundary_suite.py` assembles every plant from pieces at run time.
 CREDENTIALS = [
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}"), "a code-host personal access token"),
     (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{22,}"), "a code-host fine-grained token"),
@@ -29,7 +29,7 @@ CREDENTIALS = [
 # A credential named by the key it is assigned to. ⚠️ This is the one arm with a
 # real false-positive surface, so what it excludes is as load-bearing as what it
 # matches: a reference to a variable is not a value, and a placeholder is not a
-# value either. Both exclusions are planted in `--self-test` on the green side.
+# value either. Both exclusions are planted in `_boundary_suite.py` on the green side.
 ASSIGNED = re.compile(
     r"\b(?P<name>[A-Za-z0-9_.-]*(?:secret|token|password|passwd|api[_-]?key|private[_-]?key"
     r"|access[_-]?key|credential|auth)[A-Za-z0-9_.-]*)\s*[:=]\s*"

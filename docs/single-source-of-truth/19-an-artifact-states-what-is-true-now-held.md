@@ -9,9 +9,9 @@ where the checkout records none, so a run whose base branch the host did not sta
 
 What it holds: the lines this change **adds** to tracked markdown, read off a diff against the merge
 base with the branch the change is **against** — the base the run states where it states one, and
-otherwise `claim.integration_branch`, the one derivation this repository has for which branch that
-is. A base that resolves to this change's own head is refused rather than read as nothing added,
-which is the state a checkout with no remote lands in. Table rows are in scope: the habit
+otherwise `_git_refs.integration_branch`, the one derivation this repository has for which branch
+that is. A base that resolves to this change's own head is refused rather than read as nothing
+added, which is the state a checkout with no remote lands in. Table rows are in scope: the habit
 lives in an ordering document's argument column. A document's fenced blocks and frontmatter are
 out, and so is
 any marker **shown** rather than used — an inline-code span or a quoted run — because the section of

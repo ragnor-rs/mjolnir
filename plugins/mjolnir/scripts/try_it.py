@@ -58,6 +58,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+from _dialog import (  # noqa: E402
+    DIALOG_CHARS as DIALOG_CHARS, dialog_length as dialog_length, whole_or as whole_or,
+)
 
 if TYPE_CHECKING:
     import _planted_configs as planted_configs
@@ -84,7 +87,6 @@ RUN_MARKER_LINE = re.compile(r"^<!-- mjolnir:try-it-run (?P<head>[0-9a-f]{40}) -
 
 RUN_ASK = "Does the change work on the running stack as these steps say?"
 UNSTARTED_ASK = "Have you verified the change yourself, by whatever means you stand it up?"
-DIALOG_CHARS = 1900
 STEPS_BEFORE = "The steps and the addresses are in the message before this question."
 RUNNING_BEFORE = ("No target is configured, so the procedure stood nothing up. What is running is in the "
                   "message before this question.")
@@ -229,14 +231,6 @@ def decide(
             "`human_verification` is put (§ 53)."
         ),
     }
-
-
-def dialog_length(text: str) -> int:
-    return len(text.encode("utf-16-le")) // 2
-
-
-def whole_or(text: str, line: str, room: int) -> str:
-    return text if dialog_length(text) <= room else line
 
 
 def _asked(change: str, facts: list[str], line: str, ask: str) -> str:

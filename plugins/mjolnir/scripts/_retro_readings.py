@@ -18,12 +18,14 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import stop_log  # noqa: E402
-from _run_timeline import _read_store, _Session  # noqa: E402
+from _lead_records import (  # noqa: E402
+    FAILURES as FAILURES, GUARDS as GUARDS, HANDBACKS as HANDBACKS, LENGTH as LENGTH,
+    REFUSALS as REFUSALS,
+)
+from _run_timeline import _Session, _read_store  # noqa: E402
 from run_log import Record, _block, _list, _moment, _number, _text  # noqa: E402
 
-FAILURES, REFUSALS, HANDBACKS = "failures", "refusals", "handbacks"
-LENGTH, TOKENS, PERFORMANCE, DEPLOY = "length", "tokens", "performance", "deploy"
-GUARDS = (REFUSALS, HANDBACKS)
+TOKENS, PERFORMANCE, DEPLOY = "tokens", "performance", "deploy"
 COUNTED = (LENGTH, TOKENS)
 WAITS = ("port.py --invoke settle", "port.py --invoke conclusion", "port.py --invoke await_merge",
          "deploy_run.py wait")

@@ -80,7 +80,7 @@ def normal(body: str) -> str:
 
 
 def digest_of(body: str) -> str:
-    import port
+    import _ports as port
 
     return hashlib.sha256(port.folded_body(body).encode("utf-8")).hexdigest()
 
@@ -434,7 +434,7 @@ def write(path: str, tracker: Tracker, configuration: reader.Config, item: str,
           stated: dict[str, str | None] | None = None) -> dict[str, object]:
     import boundary
     import item_sections
-    import port
+    import _ports as port
 
     record = load(path) or {}
     entries = entries_of(record)
@@ -536,7 +536,7 @@ class FakeTracker:
         self.calls: list[str] = []
 
     def invoke(self, operation: str, *args: object) -> _Said:
-        import port
+        import _ports as port
 
         self.calls.append(operation)
         if operation == "read_item":

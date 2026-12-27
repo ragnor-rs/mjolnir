@@ -55,11 +55,13 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import _git_refs as git_refs  # noqa: E402
 import boundary  # noqa: E402 -- the outward check on what the change carries
 import claim  # noqa: E402 -- the one derivation of a change's base
 import config  # noqa: E402 -- the one typing of a parsed document
 import frozen  # noqa: E402
 import holder  # noqa: E402
+import leads  # noqa: E402
 import test_plan  # noqa: E402
 import title_form  # noqa: E402 -- what a title opens with
 
@@ -192,7 +194,7 @@ def hold_what_was_shown(args: _Arguments, resolved: config.Config) -> str:
 def hold_what_stands(args: _Arguments, resolved: config.Config, base: str,
                      tracker: Optional[corrections.Tracker] = None) -> list[str]:
     import ledger  # noqa: PLC0415
-    import port  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
 
     root, branch = str(args.repo_root), str(args.branch)
     notes: list[str] = []
@@ -290,8 +292,8 @@ def prepared(args: _Arguments,
                                        args.skills_root, args.source_root)
     if code != 0:
         raise Refused(f"the outward check refused the title or the body:\n{said}")
-    private = boundary.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
-                                    holder.identity())
+    private = leads.sent_refusal([f"{args.title}\n\n{body}"], boundary.side_of_repo(str(args.repo)),
+                                 holder.identity())
     if private:
         raise Refused(private)
     return base, body, notes
@@ -441,8 +443,9 @@ def _world(tmp: str) -> tuple[str, tempfile.TemporaryDirectory[str]]:
     base is derived the way a role's call derives it and not handed in. The directory is handed
     back with the clone, since the world is removed once nothing holds it.
     """
+    import _test_fixtures as fixtures  # noqa: PLC0415
     stack = tempfile.TemporaryDirectory(dir=tmp)
-    origin, one, _two = claim._bare_world(stack)
+    origin, one, _two = fixtures._bare_world(stack)
     del origin
     claim.git(one, "config", "user.email", "one")
     claim.git(one, "config", "user.name", "One")
@@ -529,7 +532,8 @@ def _hold_what_was_shown(check: Callable[[str, bool, str], None]) -> None:
             seen.append(args[0])
             return git(root, *args, check=check, timeout=timeout)
 
-        with unittest.mock.patch.object(claim, "git", noting):
+        with (unittest.mock.patch.object(claim, "git", noting),
+              unittest.mock.patch.object(git_refs, "git", noting)):
             code, said, asked = attempt(one, "--grouping-value", "x", tracker=Unasked())
         check("⛔ and with a grouping value the remote is not asked for the base first",
               code == REFUSED and asked == 0 and planted.UNIT in said
@@ -909,7 +913,7 @@ def self_test() -> int:
         def elsewhere(*_given: object) -> str:
             return "this session was opened elsewhere"
 
-        with unittest.mock.patch.object(boundary, "sent_refusal", elsewhere):
+        with unittest.mock.patch.object(leads, "sent_refusal", elsewhere):
             try:
                 prepared(leaking)
                 said = ""
@@ -918,7 +922,6 @@ def self_test() -> int:
         check("⛔ a session that may not write to Mjolnir's tracker opens no change",
               "opened elsewhere" in said, said)
 
-        import leads  # noqa: PLC0415
 
         (Path(one) / "plugins/mjolnir/.claude-plugin").mkdir(parents=True)
         (Path(one) / "plugins/mjolnir/.claude-plugin/plugin.json").write_text('{"name": "mjolnir"}')

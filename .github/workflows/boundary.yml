@@ -52,4 +52,4 @@ jobs:
       # mapping from a run to the command it mirrors is configured and never inferred. The
       # workflow *name* above is held mechanically, by the `Host checks drift` run.
       - name: Assert each arm can fail, stays green off its scope, and is still called
-        run: python3 plugins/mjolnir/scripts/boundary.py --self-test
+        run: python3 plugins/mjolnir/scripts/_boundary_suite.py --self-test

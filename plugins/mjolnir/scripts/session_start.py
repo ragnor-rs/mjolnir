@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import config  # noqa: E402 -- the path is set above
 import day_log  # noqa: E402
 import documents  # noqa: E402
-import load  # noqa: E402
+import _harness_store as harness_store  # noqa: E402
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -215,13 +215,13 @@ def _json_file(path: str) -> config.Block | None:
 
 
 def harness_home() -> str | None:
-    found = load.harness_dir()
+    found = harness_store.harness_dir()
     return str(found) if found is not None else None
 
 
 def state_file(home: str) -> str:
     """The harness's own state file: inside a relocated directory, else beside the default one."""
-    if (os.environ.get(load.CONFIG_DIR) or "").strip():
+    if (os.environ.get(harness_store.CONFIG_DIR) or "").strip():
         return os.path.join(home, STATE_FILE)
     return os.path.join(os.path.dirname(home.rstrip(os.sep)), STATE_FILE)
 
@@ -1048,7 +1048,7 @@ def two_of_each(base: str) -> Planted:
 @contextlib.contextmanager
 def harness_at(home: str) -> Iterator[None]:
     """The harness's directory relocated for the block, and no git configuration of a person's."""
-    placed = {load.CONFIG_DIR: home, "GIT_CONFIG_GLOBAL": os.devnull, "XDG_CONFIG_HOME": home}
+    placed = {harness_store.CONFIG_DIR: home, "GIT_CONFIG_GLOBAL": os.devnull, "XDG_CONFIG_HOME": home}
     was = {name: os.environ.get(name) for name in placed}
     os.environ.update(placed)
     try:
