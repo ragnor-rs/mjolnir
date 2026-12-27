@@ -1274,4 +1274,4 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    sys.exit(run_log.run(__file__, self_test))

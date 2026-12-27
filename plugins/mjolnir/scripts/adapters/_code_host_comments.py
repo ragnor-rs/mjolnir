@@ -18,7 +18,7 @@ if _SCRIPTS not in sys.path:
     sys.path.append(_SCRIPTS)
 
 from adapters import _comments  # noqa: E402
-from config import Block, Value  # noqa: E402
+from _values import Block, Value
 
 
 def comments_path(repo: str, number: int | str) -> str:

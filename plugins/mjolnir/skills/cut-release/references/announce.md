@@ -40,8 +40,8 @@ a host with no release pages. Exit **3** ⇒ nothing is left to announce, and th
 ## 3. Ask
 
 ⛔ Put `question` through the question tool **exactly as printed**, alone. Where `before` is there,
-write it out first: it is what did not fit. Give the person the directory of the images, since they
-look in them for private names, paths and data, which no check reads.
+write it out whole first: it is what the question does not hold. Give the person the directory of
+the images, since they look in them for private names, paths and data, which no check reads.
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/announce.py" --skills-root <the skills root> \

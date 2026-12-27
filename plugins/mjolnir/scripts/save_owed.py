@@ -57,7 +57,8 @@ from typing import IO, TYPE_CHECKING, TypedDict
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 if TYPE_CHECKING:
-    from config import Block, Config
+    from _values import Block
+    from config import Config
     from holder import Stood
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
@@ -378,9 +379,9 @@ def _inert(session: str, stop: str) -> Block:
 def _log(payload: Block, reasons: list[str], answer: str) -> None:
     """Record what this stop is about to be answered with. ⛔ Never changes the answer."""
     try:
-        import stop_log  # noqa: PLC0415 -- the path is set at import time
+        import _hand_back_store as hand_backs  # noqa: PLC0415 -- the path is set at import time
 
-        stop_log.record(payload, Path(__file__).name, {"save": reasons}, answer)
+        hand_backs.record(payload, Path(__file__).name, {"save": reasons}, answer)
     except Exception:  # noqa: BLE001 -- the answer stands whether or not it could be written down
         return
 
@@ -590,7 +591,7 @@ def outside_the_suite(source: str) -> str:
 def check_the_carrier_still_calls_this(text: str) -> list[str]:
     """The hook file registers `save_owed.py hook` on `Stop`, with room for its git calls."""
     import config as reader  # noqa: PLC0415
-    import stop_log  # noqa: PLC0415
+    import _hand_back_store as hand_backs  # noqa: PLC0415
 
     loaded: object = json.loads(text)
     registered = reader.as_block(reader.as_block(reader.as_value(loaded)).get("hooks"))
@@ -602,10 +603,10 @@ def check_the_carrier_still_calls_this(text: str) -> list[str]:
         return [f"no `{EVENT}` handler calls `save_owed.py hook`"]
     timeout = arms[0].get("timeout")
     if not isinstance(timeout, int) or timeout <= (
-            GIT_CALLS * TREE_SECONDS + WALK_SECONDS + stop_log.RECORD_SECONDS):
+            GIT_CALLS * TREE_SECONDS + WALK_SECONDS + hand_backs.RECORD_SECONDS):
         return [f"the `{EVENT}` handler's timeout {timeout!r} leaves no room for "
                 f"{GIT_CALLS} git calls of {TREE_SECONDS} s each, a walk of {WALK_SECONDS} s and "
-                f"the {stop_log.RECORD_SECONDS} s its record may take"]
+                f"the {hand_backs.RECORD_SECONDS} s its record may take"]
     return []
 
 
@@ -837,7 +838,7 @@ def _landing_suite(tell: Callable[[str, bool, str], None], where: Path, age: int
 
 def _log_suite(check: Callable[[str, bool, str], None], where: Path, age: int) -> None:
     """Hold what each answer leaves in the hand-back log, and that the log changes no answer."""
-    import stop_log  # noqa: PLC0415
+    import _hand_back_store as hand_backs  # noqa: PLC0415
 
     marker = "MARKER-7f3a"
     empty = where / "store"
@@ -845,8 +846,8 @@ def _log_suite(check: Callable[[str, bool, str], None], where: Path, age: int) -
     stated = _stated(age, empty)
 
     def kept(root: Path) -> list[dict[str, list[str]]]:
-        log = stop_log.store(str(root))
-        return [one.arms for one in stop_log.fold(stop_log.events(log)[0])] if log else []
+        log = hand_backs.store(str(root))
+        return [one.arms for one in hand_backs.fold(hand_backs.events(log)[0])] if log else []
 
     def planted(name: str, branch: str, dirty: bool) -> Path:
         root = _repository(where / name, branch)
@@ -867,7 +868,7 @@ def _log_suite(check: Callable[[str, bool, str], None], where: Path, age: int) -
     held = planted("claim", "feature/7-a", True)
     save_answer(_stop(held, "claim"), settings=stated)
     check("⛔ a stop with an item in work leaves none", kept(held) == [], repr(kept(held)))
-    log = stop_log.store(str(where / "dirty"))
+    log = hand_backs.store(str(where / "dirty"))
     check("⛔ no word of the reply is in the log", log is not None and not any(
         marker in path.read_text(encoding="utf-8") for path in log.glob("*.jsonl")), "")
     quiet = planted("quiet", "main", False)

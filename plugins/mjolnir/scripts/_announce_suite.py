@@ -19,6 +19,7 @@ from typing import Protocol, runtime_checkable
 from unittest import mock
 
 import announce
+import _planted_configs as planted_configs  # noqa: E402
 import config as reader
 import found_work
 import named_work
@@ -172,7 +173,7 @@ class _World:
 
     def state(self, stated: reader.Block | None, ci_owned: bool = False,
               kind: str = "github", slug: str = SLUG, live: str = "") -> None:
-        data = reader._a_valid_example()
+        data = planted_configs._a_valid_example()
         files: list[reader.Value] = [{"path": "VERSION", "kind": "regex", "replace": "{version}",
                                       "pattern": r"(?P<version>\d+\.\d+\.\d+)"}]
         if not ci_owned:
@@ -767,9 +768,33 @@ def _parts(module: _Carrier, check: Check) -> None:
         check("a file a section shows from anywhere else is never removed",
               shown["removed"] == [] and Path(world.root, "images.py").exists(), str(shown))
         long = world.compose(section="\n".join(f"- change {one} of many" for one in range(300)))
-        text, _, _ = _asked(long)
-        check("a text too long for the question is cut there and owed whole before it",
-              len(text) <= 1900 and "change 299 of many" in str(long.get("before")), str(len(text)))
+        text, before = _asked(long)[0], str(long.get("before"))
+        check("a text too long for the question leaves no line of it there, and the images stay",
+              len(text) <= 1900 and " of many" not in text and "### Fixed" not in text
+              and "list.svg" in text and text.split("\n").count(announce.REST_BEFORE) == 1, text)
+        check("it is owed whole before the question, with the page, and repeats nothing the question "
+              "holds", all(f"- change {one} of many" in before for one in range(300))
+              and "### Fixed" in before and " bytes)" not in before
+              and not {one for one in text.split("\n") if one} & set(before.split("\n")), before[:400])
+        said = world.stops(lambda: world.answer(long, announce.REPLACE))
+        check("and the pick on a question shortened so is recorded", said == "", said)
+        release = world.of()
+        bundle = reader.as_block(announce._kept(release, "bundle.json").get("bundle"))
+        pictures: list[reader.Value] = [{"name": f"picture-{one}.svg", "bytes": 9} for one in range(200)]
+        many: reader.Block = {**bundle, "images": pictures}
+        put, before = announce._question(release, many)
+        text = _asked({"question": put})[0]
+        check("images too many for the question are owed before it too, and it still asks to look in "
+              "them", len(text) <= 1900 and "picture-" not in text
+              and "private names, paths and data" in text and "picture-199.svg" in before
+              and "change 299 of many" in before, text)
+        section = reader.as_block(bundle["section"])
+        few: reader.Block = {**many, "section": {**section, "text": "- one short line"}}
+        put, before = announce._question(release, few)
+        text = _asked({"question": put})[0]
+        check("short texts stay in the question where the images alone are too many for it",
+              "- one short line" in text and "- one short line" not in before
+              and "### Fixed" in text and "picture-199.svg" in before and "picture-" not in text, text)
         try:
             world.of("../../x")
             said = ""

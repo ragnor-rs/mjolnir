@@ -121,7 +121,7 @@ from typing import Callable, Optional, Protocol, TypedDict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402 -- the one reader, not a second parser
-from config import Block, Value  # noqa: E402 -- the reader's own vocabulary
+from _values import Block, Value
 
 
 class Third(TypedDict):

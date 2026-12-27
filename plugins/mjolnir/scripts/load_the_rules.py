@@ -110,7 +110,7 @@ from pathlib import Path
 from typing import IO, TYPE_CHECKING, Callable, Optional, Protocol
 
 if TYPE_CHECKING:
-    from config import Block, Value
+    from _values import Block, Value
 
 
 class Reader(Protocol):
@@ -740,7 +740,7 @@ def cut_short(text: str, calls: list[tuple[str, ...]], tree: str | None) -> list
 def _parsed(text: str) -> Value:
     """A JSON text as the reader's own `Value`. A text that is not JSON raises."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from config import as_value  # noqa: PLC0415 -- the path is set one line up
+    from _values import as_value
 
     loaded: object = json.loads(text)
     return as_value(loaded)
@@ -1094,7 +1094,7 @@ def self_test() -> int:
         print("  FAIL                   the reader beside this script could not be imported, "
               "so neither answer below can be asserted")
         return 1
-    from config import as_block  # noqa: PLC0415 -- importable, as just asserted
+    from _values import as_block
     with tempfile.TemporaryDirectory() as directory:
         bare = Path(directory) / "states-nothing"
         bare.mkdir()

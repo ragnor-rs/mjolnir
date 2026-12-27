@@ -90,8 +90,8 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config  # noqa: E402 -- the one reader of the surface
-from config import ConfigError  # noqa: E402
-from config import Block, Value, as_block, as_blocks, as_list, as_text, as_texts, as_value  # noqa: E402
+from _values import ConfigError
+from _values import Block, Value, as_block, as_blocks, as_list, as_text, as_texts, as_value
 
 # ⛔ Imported for one fact and not for its checks: where a host kind keeps its
 # workflow definitions. That module declares it as the only host fact it
@@ -1179,7 +1179,7 @@ def refuses_entry(configuration: config.Config, entry: Block,
 
     ⛔ **Which refusals those are is not listed here, and the list that was here
     is deleted rather than extended.** It named six, where the facet's own
-    refusals counted off `config._planted_violations` at the moment it was
+    refusals counted off `_config_suite._planted_violations` at the moment it was
     deleted were thirty -- a lossy copy of a set living one module over, with
     nothing comparing the two. ⚠️ **The wrong remedy is the tempting one**: a
     rule added to the reader reads as something to *synchronise* into this

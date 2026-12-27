@@ -30,7 +30,7 @@ if _SCRIPTS not in sys.path:
 
 import port  # noqa: E402
 from adapters._search import Settings  # noqa: E402
-from config import Block, ConfigError, Value, as_block  # noqa: E402
+from _values import Block, ConfigError, Value, as_block
 
 # How a caller reaches this host: arguments to its client in, the parsed answer out.
 Call = Callable[[list[str]], Value]

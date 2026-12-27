@@ -52,7 +52,7 @@ import boundary as ingestion  # noqa: E402 -- § 11's step, run where the store 
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
 import port as ports  # noqa: E402 -- the one way into another project's store (§ 37)
 import hours_breakdown as breakdowns  # noqa: E402 -- `Duration` and `distribute`, not a copy
-from config import Block, Value  # noqa: E402 -- the reader's own vocabulary for a parsed value
+from _values import Block, Value
 
 DESTINATION = "day_log.destination.kind"
 TRIPLE = "language.artifacts.billing_report"

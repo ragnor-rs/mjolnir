@@ -43,7 +43,7 @@ if _SUITE_SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import port  # noqa: E402
-from config import Block, ConfigError, Value  # noqa: E402
+from _values import Block, ConfigError, Value
 from port import HostUnavailable  # noqa: E402
 
 from adapters import _code_host_closing as closing_reading  # noqa: E402
@@ -1859,4 +1859,5 @@ def self_test() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(self_test())
+    import run_log  # noqa: PLC0415 -- the call is recorded, its answer unchanged
+    sys.exit(run_log.run(__file__, self_test))

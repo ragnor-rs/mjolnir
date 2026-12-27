@@ -159,9 +159,7 @@ def _asks_for_resume(argv: list[str]) -> bool:
 
 try:
     import config  # noqa: E402 -- the one reader, not a second parser
-    from config import (  # noqa: E402
-        Block, Value, as_block, as_blocks, as_list, as_text, as_value,
-    )
+    from _values import Block, Value, as_block, as_blocks, as_list, as_text, as_value
     # ⛔ § 25's own carrier, for the one word this role would otherwise spell again:
     # what a fact stating no provenance reads as is that module's value, and a copy
     # here is a copy allowed to tell this role one thing while `recall` tells it

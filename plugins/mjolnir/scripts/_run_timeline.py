@@ -15,7 +15,8 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from run_log import (  # noqa: E402
+from _hand_backs import REASONS, events, fold  # noqa: E402
+from _log_store import (  # noqa: E402
     MONTH,
     Record,
     STOPS,
@@ -243,18 +244,16 @@ def _call(one: Record, at: datetime, kind: str, name: str, before: str) -> _Step
 
 def _handed_back(stops: Path, leaf: str, steps: Sequence[_Step], since: datetime,
                  until: datetime) -> tuple[list[_Step], int]:
-    import stop_log  # noqa: PLC0415 -- read here alone, never on a call's path
-
     found: list[_Step] = []
-    events, torn = stop_log.events(stops)
-    for back in stop_log.fold(events):
+    read, torn = events(stops)
+    for back in fold(read):
         if re.sub(r"[^A-Za-z0-9_-]", "_", back.session) != leaf:
             continue
         if not since <= back.at <= until + timedelta(seconds=10):
             continue
         why = "; ".join(
-            f"{arm if arm in stop_log.REASONS else UNNAMED}: " + ", ".join(
-                one if one in stop_log.REASONS.get(arm, ()) else UNNAMED for one in reasons)
+            f"{arm if arm in REASONS else UNNAMED}: " + ", ".join(
+                one if one in REASONS.get(arm, ()) else UNNAMED for one in reasons)
             for arm, reasons in back.arms.items())
         own = [one for one in steps if one.stop and one.at <= back.at <= one.until]
         for one in own:

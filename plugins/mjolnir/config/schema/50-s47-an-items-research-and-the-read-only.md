@@ -312,9 +312,10 @@ the asks that may come after the first edit.
   corrected text. The other criteria stand.
 - **The question** is a [design
   question](03-the-loop.md#a-design-question-carries-an-option-rejecting-every-proposal-and-a-closed-question-none).
-  It shows what stands, what is proposed and why, and offers approving the change, keeping what
-  stands, and last rejecting both. The rejection starts no deeper round and no search: what stands
-  is still held, and the session comes back with another proposal.
+  It shows what stands, what is proposed and why. Where the two texts are too long for it, both are
+  written whole in the message before it, and the question says so. It offers approving the change,
+  keeping what stands, and last rejecting both. The rejection starts no deeper round and no search:
+  what stands is still held, and the session comes back with another proposal.
 - **The record** carries the person's words, who gave them and both texts. It is kept with the
   item's documents and as a comment on the item, read back before anything moves. Where the tracker
   holds no comments the first is the only one, and the reading says so. ⛔ An answer whose

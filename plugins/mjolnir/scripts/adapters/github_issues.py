@@ -91,10 +91,8 @@ from adapters import _code_host_milestone as milestone  # noqa: E402
 from adapters import _code_host_type as native_type  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
 from adapters._search import Settings  # noqa: E402
-from config import (  # noqa: E402
-    Block, ConfigError, Value, _at, _list_at, _must_block, _must_list, _must_text, as_block,
-    as_list, as_value,
-)
+from _values import Block, ConfigError, Value, as_block, as_list, as_value
+from config import _at, _list_at, _must_block, _must_list, _must_text
 
 KIND = "github-issues"
 

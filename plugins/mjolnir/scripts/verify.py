@@ -1086,6 +1086,8 @@ class _Stated:
 
 
 def self_test() -> int:
+    import _planted_configs as planted_configs  # noqa: PLC0415
+
     failures: list[str] = []
 
     def check(label: str, held: object, detail: str = "") -> None:
@@ -1696,7 +1698,7 @@ def self_test() -> int:
         try:
             with config.open_surface(config.SURFACE) as handle:
                 facts = config.surface_facts(handle.read())
-            for path in config._examples():
+            for path in planted_configs._examples():
                 with open(path, encoding="utf-8") as handle:
                     data = config._load_yaml(handle.read(), config.CONFIG_PATH)
                 if config._get(data, "verify.carrier") == "list":

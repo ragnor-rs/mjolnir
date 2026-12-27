@@ -32,9 +32,11 @@ gives another one.
 `tools/affected_tests.py --self-test` runs in the `Affected tests` workflow. It is this
 repository's own `affected.command`. The self-tests it chooses from are the ones `host.checks`
 mirrors, so it carries no list of them, and which script imports which is read from the source,
-imports inside a function included. It asserts, over planted trees, which self-tests a change
-reaches, that a planted defect turns the run red, and that another Python version, or a Python
-lacking a package the scripts need, stops the run with nothing reported as failed.
+imports inside a function included. A script's test files, `_<name>_suite.py` and its parts, count as
+its self-test, so an edit to one of them alone selects that one. It asserts, over planted trees,
+which self-tests a change reaches, that a planted defect turns the run red, and that another Python
+version, or a Python lacking a package the scripts need, stops the run with nothing reported as
+failed.
 
 ### What these checks deliberately do not hold
 
