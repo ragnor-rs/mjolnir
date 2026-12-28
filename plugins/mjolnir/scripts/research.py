@@ -1636,7 +1636,8 @@ def _changes(chosen: str, args: argparse.Namespace, resolved: reader.Config, ite
         else:
             _print(frozen.answer(directory, root, item, held, suite, tracker,
                                  _arg(args, "change") or "", _arg(args, "chosen") or "",
-                                 _arg(args, "given") or "", _arg(args, "by") or ""))
+                                 _arg(args, "given") or "", _arg(args, "by") or "",
+                                 configuration=resolved))
     except (frozen.FrozenError, test_plan.PlanError) as error:
         raise ResearchError(str(error)) from error
     except test_plan.Unreadable as error:
