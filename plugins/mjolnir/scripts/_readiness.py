@@ -153,6 +153,8 @@ class Project(Protocol):
 
     def get(self, path: str, /) -> Value: ...
 
+    def route_for(self, values: list[str]) -> Block: ...
+
 
 Titles = Callable[[str], "tuple[Optional[str], Optional[str]]"]
 Orderer = Callable[[str], "tuple[Optional[list[str]], str]"]
@@ -584,6 +586,75 @@ def gate_from(
         return [], waiting, unread
 
     return gate
+
+
+ROUTE_UNREAD = "a carrier, or not: its route could not be read"
+
+
+def router(configuration: Project, tracker: Asks,
+           ) -> Callable[[Mapping[str, Value], Optional[str]], Optional[str]]:
+    # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
+    # where a route reads a type that is not a label, the type is read off the item itself.
+    by_type = configuration.get("work_item.type.carrier") != "label" and any(
+        entry.get("type") is not None
+        for entry in as_blocks(configuration.get("carrier_routes")))
+
+    def route_of(one: Mapping[str, Value], type_from: Optional[str]) -> Optional[str]:
+        labels = [as_text(as_block(label).get("name")) or str(label)
+                  for label in as_list(one.get("labels"))]
+        kind = as_text(one.get("type"))
+        if by_type and not kind and type_from is not None:
+            read = tracker.invoke("read_item", type_from)
+            if not read.performed:
+                return "a type route, and the item's type could not be read"
+            kind = as_text(as_block(as_value(read.result)).get("type"))
+        try:
+            route = configuration.route_for([*labels, kind])
+        except config.ConfigError:
+            # ⛔ A route the reader refuses is still a route: the item is not the loop's.
+            return "a route the reader refused"
+        if not route.get("routed"):
+            return None
+        return as_text(route.get("carrier")) or (
+            "the person" if route.get("kind") == "person" else "a carrier")
+
+    return route_of
+
+
+def route_reader(configuration: Project,
+                 tracker: Asks | None) -> Optional[Callable[[str], Optional[str]]]:
+    if not as_blocks(configuration.get("carrier_routes")):
+        return None
+    if tracker is None:
+        return lambda _item: ROUTE_UNREAD
+    asked = tracker
+    route_of = router(configuration, asked)
+
+    def one_route(item: str) -> Optional[str]:
+        try:
+            read = asked.invoke("read_item", carrier.tracker_identifier(
+                item.lstrip("#"), skills_root=configuration.skills_root))
+            if not read.performed:
+                return ROUTE_UNREAD
+            return route_of(as_block(as_value(read.result)), None)
+        except Exception:  # noqa: BLE001
+            return ROUTE_UNREAD
+
+    return one_route
+
+
+def past_routes(gate: Gate, route_of: Optional[Callable[[str], Optional[str]]]) -> Gate:
+    if route_of is None:
+        return gate
+    routes = route_of
+
+    def routed(item: str) -> tuple[list[str], list[str], Optional[str]]:
+        route = routes(item)
+        if route:
+            return [f"routed to `{route}` by the project"], [], None
+        return gate(item)
+
+    return routed
 
 
 def own_repo(configuration: Project) -> str | None:

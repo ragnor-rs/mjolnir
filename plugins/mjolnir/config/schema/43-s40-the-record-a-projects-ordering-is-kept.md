@@ -228,7 +228,8 @@ with zeros.
 | No place it can tell: a name that is no such number, an order holding one or not ascending, an equal number | Exits 5, printing the question that asks where it goes. ⛔ It writes nothing and opens nothing |
 | A linked work tree, the main checkout not placing the value yet | Writes the place in the tree and exits 6 without opening it, since the queue of every other session is read in the main checkout. The same command is run again once the edit has landed, or with the main checkout as `--root` |
 | A value the order already places | Writes nothing, and opens the grouping or answers that the tracker holds it. A creation cut short is finished this way |
-| `sequence` supplied by another file than the project's configuration | Refuses, naming the file |
+| `sequence` supplied by another file than the project's configuration | Refuses, naming where it comes from |
+| A comment on or between the values of `sequence` | Refuses, quoting it, since the write would lose it. The person writes the place, and the same command then opens the grouping |
 
 Under any other `order` it opens the grouping and writes no place.
 

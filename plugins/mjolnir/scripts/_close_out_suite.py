@@ -548,6 +548,31 @@ def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
               code == 2 and "taken out of" in said and text() == standing
               and not unasked.at_opening, f"{code}: {said}")
 
+        linked = os.path.join(tmp, "linked")
+        link = _project_at(linked, store, order)
+        shared = os.path.join(tmp, "shared.yaml")
+        os.rename(link, shared)
+        os.symlink(shared, link)
+        close_out.record_place(linked, ["0.2.0", "0.2.1", "0.3.0"])
+        with open(shared, encoding="utf-8") as handle:
+            check("a configuration that is a link is written where it points, the link kept",
+                  os.path.islink(link) and "0.2.1" in handle.read())
+
+        noted = os.path.join(tmp, "noted")
+        with_note = _project_at(noted, store, order)
+        with open(with_note, encoding="utf-8") as handle:
+            commented = handle.read().replace("- 0.2.0", "- 0.2.0  # planted: why it is first", 1)
+        with open(with_note, "w", encoding="utf-8") as handle:
+            handle.write(commented)
+        refusal = ""
+        try:
+            close_out.record_place(noted, ["0.2.0", "0.2.1", "0.3.0"])
+        except close_out.Stop as stop:
+            refusal = str(stop)
+        with open(with_note, encoding="utf-8") as handle:
+            check("⛔ a comment on a value of the order is never lost: the write is refused, quoting it",
+                  "planted: why it is first" in refusal and handle.read() == commented, refusal)
+
         elsewhere = os.path.join(tmp, "elsewhere")
         bare = _project_at(elsewhere, store, order)
         with open(bare, encoding="utf-8") as handle:
@@ -562,7 +587,7 @@ def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
             refusal = str(stop)
         with open(bare, encoding="utf-8") as handle:
             check("⛔ an order the file does not state itself is refused, the file left as it was",
-                  "is not stated in" in refusal and handle.read() == unstated, refusal)
+                  "is not stated in" in refusal and "It comes from" in refusal and handle.read() == unstated, refusal)
 
         code, said = _ran_at(root, unasked, ["--create", "--in", "spring", "--after", "0.2.1"])
         check("and with the place given it goes there, the output saying where",

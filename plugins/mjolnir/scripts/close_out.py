@@ -1448,8 +1448,16 @@ def _stated_at(root: str) -> list[str]:
         raise Stop(f"the configuration at {root!r} could not be read -- {error}") from error
 
 
+def _supplier(root: str) -> str:
+    try:
+        source = reader.load(root, check_paths=False).get("private.source")
+    except reader.ConfigError:
+        source = None
+    return f"the project's private file, `{source}`" if source else "no file this reader names"
+
+
 def record_place(root: str, sequence: list[str]) -> str:
-    path = os.path.join(root, reader.CONFIG_PATH)
+    path = os.path.realpath(os.path.join(root, reader.CONFIG_PATH))
     try:
         with open(path, encoding="utf-8", newline="") as handle:
             standing = handle.read()
@@ -1457,12 +1465,20 @@ def record_place(root: str, sequence: list[str]) -> str:
         raise Stop(f"{path} could not be read, so the order was not changed -- {error}") from error
     if configure.stated_line(standing, SEQUENCE) is None:
         raise Stop(f"`{SEQUENCE}` is not stated in {path}, so its place cannot be written there. "
-                   "Add the grouping where the project states the order, then run this again.")
+                   f"It comes from {_supplier(root)}. Add the grouping there, then run this again.")
     answers: reader.Block = {"ordering": {"record": {"sequence": list(sequence)}}}
     text, _changed, unplaced = configure.edited(standing, answers)
     if unplaced:
         raise Stop(f"`{SEQUENCE}` in {path} is written in a shape this cannot edit. Add the "
                    "grouping there by hand, then run this again.")
+
+    kept = {line.strip() for line in text.splitlines()}
+    lost = [line.strip() for line in standing.splitlines()
+            if "#" in line and line.strip() not in kept]
+    if lost:
+        raise Stop(f"`{SEQUENCE}` in {path} carries a comment that writing the place would lose: "
+                   f"{lost[0]}. Write the order there by hand as {', '.join(sequence)}, then run "
+                   "this again.")
 
     def put(content: str) -> None:
         handle, beside = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".mjolnir-")

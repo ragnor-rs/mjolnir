@@ -152,6 +152,7 @@ class Member(TypedDict):
     item: str
     open: bool
     routed: Optional[str]
+    unplaced: bool
 
 
 class Grouping(TypedDict):
@@ -187,7 +188,6 @@ class Stopped(TypedDict):
 
 
 class Decision(TypedDict):
-    """What a start does: the item it takes, or why it ends."""
 
     case: str
     exit: int
@@ -503,64 +503,17 @@ def _placed(item: Mapping[str, object]) -> str:
     return ""
 
 
-def _router(resolved: "config.Config", tracker: "port.Port",
-            ) -> Callable[[Mapping[str, object], bool], Optional[str]]:
-    import config  # noqa: PLC0415
-
-    # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
-    # where a route reads a type that is not a label, the type is read off the item itself.
-    by_type = resolved.get("work_item.type.carrier") != "label" and any(
-        entry.get("type") is not None
-        for entry in config.as_blocks(resolved.get("carrier_routes")))
-
-    def route_of(one: Mapping[str, object], type_asked: bool) -> Optional[str]:
-        labels = [config.as_text(config.as_block(label).get("name")) or str(label)
-                  for label in config.as_list(config.as_value(one.get("labels")))]
-        kind = config.as_text(config.as_value(one.get("type")))
-        if by_type and not kind and type_asked:
-            read = tracker.invoke("read_item", _placed(one))
-            if read.failed or not read.performed:
-                return "a type route, and the item's type could not be read"
-            kind = config.as_text(config.as_block(config.as_value(read.result)).get("type"))
-        try:
-            route = resolved.route_for([*labels, kind])
-        except config.ConfigError:
-            # ⛔ A route the reader refuses is still a route: the item is not the loop's.
-            return "a route the reader refused"
-        if not route.get("routed"):
-            return None
-        return config.as_text(route.get("carrier")) or (
-            "the person" if route.get("kind") == "person" else "a carrier")
-
-    return route_of
-
-
 def read_routes(root: str, items: Sequence[str]) -> dict[str, Optional[str]]:
-    import claim  # noqa: PLC0415
     import config  # noqa: PLC0415
     import _ports as port  # noqa: PLC0415
 
-    unread = "a carrier, or not: its route could not be read"
     try:
-        resolved = config.load(root)
-        if not config.as_blocks(resolved.get("carrier_routes")):
-            return {}
-        tracker = port.load(root)
-        route_of = _router(resolved, tracker)
+        route_of = starts.route_reader(config.load(root), port.load(root))
     except Exception:  # noqa: BLE001
-        return {_bare(one): unread for one in items}
-
-    def one_route(item: str) -> Optional[str]:
-        try:
-            read = tracker.invoke("read_item", claim.tracker_identifier(_bare(item),
-                                                                        skills_root=root))
-            if read.failed or not read.performed:
-                return unread
-            return route_of(config.as_block(config.as_value(read.result)), False)
-        except Exception:  # noqa: BLE001
-            return unread
-
-    return dict(zip([_bare(one) for one in items], at_once(one_route, items)))
+        return {_bare(one): starts.ROUTE_UNREAD for one in items}
+    if route_of is None:
+        return {}
+    return dict(zip([_bare(one) for one in items], at_once(route_of, items)))
 
 
 def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
@@ -580,14 +533,20 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
         if outcome.failed or not outcome.performed:
             return None, f"the items in {value!r} could not be read: {outcome.detail}"
         listing = config.as_block(config.as_value(outcome.result))
+        if listing.get("at_limit"):
+            return None, f"the tracker cut its listing of the items in {value!r}"
         items = config.as_blocks(listing.get("items"))
         # ⛔ Open is the port's placing against `statuses` (§ 4.2), never a state word compared
-        # here: one tracker's word is not every project's. An item it could not place is not open.
+        # here: one tracker's word is not every project's. An item it could not place is kept as unplaced.
         placed = tracker.short_of("terminal", [*items])
         short = {_placed(config.as_block(one)) for one in config.as_list(placed.get("short"))}
-        route_of = _router(resolved, tracker)
+        unplaced = {_placed(config.as_block(one))
+                    for one in config.as_list(placed.get("unanswered"))}
+        route_of = starts.router(resolved, tracker)
         members: list[Member] = [
-            {"item": number, "open": number in short, "routed": route_of(one, number in short)}
+            {"item": number, "open": number in short or number in unplaced,
+             "unplaced": number in unplaced,
+             "routed": route_of(one, number if number in short else None)}
             for one, number in ((one, _placed(one)) for one in items)]
     except Exception as error:  # noqa: BLE001 -- members unread take nothing
         return None, f"the items in {value!r} could not be read ({type(error).__name__})"
@@ -802,7 +761,6 @@ def plan_home(root: str, from_checkout: bool) -> str:
 
 
 def read_current(root: str) -> starts.Current:
-    """The current milestone of the project at `root`, or why there is none to read (§ 12)."""
     import config  # noqa: PLC0415
     import _ports as port  # noqa: PLC0415
 
@@ -927,6 +885,8 @@ class _Work:
         if members is None:
             return {"free": [], "held": [], "unread": why, "cut": False}
         routed = {_bare(one["item"]): one["routed"] for one in members}
+        unplaced = [one["item"] for one in members if one["unplaced"]]
+        members = [one for one in members if not one["unplaced"]]
         offered = _within(self.candidates or [], members)
         got = self.sift(offered, routed)
         seen = {_bare(one) for one in offered}
@@ -935,6 +895,9 @@ class _Work:
         got["held"].extend(left["held"])
         got["held"].extend({"item": _bare(one), "named": self.name(one),
                             "why": "the ordering does not offer it"} for one in left["free"])
+        got["held"].extend({"item": _bare(one), "named": self.name(one),
+                            "why": "its status could not be placed, so whether it is done is unread"}
+                           for one in unplaced)
         return got
 
     def anywhere(self) -> _Free:
@@ -1060,7 +1023,13 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
             got["row"], got["take_step"] = ROW_ISSUE, place
             taken = _takes(got, found, f"which step {place} of the plan names", name)
             if current["value"] is not None:
-                rest = work.in_milestone(current["value"])["free"]
+                others = work.in_milestone(current["value"])
+                if others["unread"] is not None:
+                    taken["report"].append(
+                        f"No other issue is left to go on to if this one is refused: the issues of "
+                        f"{_called(current, current['value'])}, the current milestone, could not be "
+                        f"read: {others['unread']}.")
+                rest = others["free"]
                 seen = {_bare(one) for one in found["free"]}
                 taken["fall_through"].extend(one for one in rest if _bare(one) not in seen)
             return taken
@@ -1070,6 +1039,10 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
     if len(valued) != 1:
         got["report"].append(f"The start did not act on step {place} of the plan, which names "
                              f"{', '.join(valued)} and does not say which is the work.")
+        return None
+    if current["state"] == starts.NO_ORDERING:
+        got["report"].append(f"The start did not act on step {place} of the plan, which names "
+                             f"{valued[0]}: the project keeps no ordering to take its issues in.")
         return None
     value = next((one for one in current["open"]
                   if _same(one, valued[0]) or _same(_called(current, one), valued[0])), None)
@@ -1288,7 +1261,8 @@ def _members(by_value: dict[str, list[Member]], asked: Optional[list[str]] = Non
 
 
 def _in(*items: str, routed: tuple[str, ...] = ()) -> list[Member]:
-    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None}
+    return [{"item": one, "open": True, "unplaced": False,
+             "routed": "planted-carrier" if one in routed else None}
             for one in items]
 
 
@@ -1566,7 +1540,6 @@ def _holds_empty(decider: Decider) -> bool:
 
 
 def _holds_named(decider: Callable[[Readings], Decision]) -> bool:
-    """An item named goes on whatever its milestone, with neither the plan nor the order read."""
     asked: list[str] = []
 
     def reader(root: str) -> save.PlanReading:
@@ -1655,7 +1628,6 @@ def _holds_missing(decider: Decider) -> bool:
 
 
 def _holds_unread(decider: Decider) -> bool:
-    """An order, an ordering, a plan or a milestone's issues unread end the start with the reason."""
     def broken(root: str) -> save.PlanReading:
         return {**_no_plan(root), "unestablished": "planted: not JSON"}
 
@@ -1670,13 +1642,18 @@ def _holds_unread(decider: Decider) -> bool:
     far.members = lambda root, value: ((None, "planted: no 0.3.0") if value == "0.3.0"
                                        else near(root, value))
     astray = decider(far)
+    alone = _world(_recorded("then #30"))
+    alone.members = lambda root, value: ((None, "planted: no 0.2.0") if value == "0.2.0"
+                                         else near(root, value))
+    lone = decider(alone)
     got = [decider(order), decider(queue), decider(_world(broken)), decider(issues)]
     words = ["planted: no listing", "planted: unread", "planted: not JSON", "planted: no members"]
     return (all(_ended(one) and word in _said(one) and "identifier" not in _said(one)
                 for one, word in zip(got, words))
             and got[2]["case"] == UNREAD_PLAN
             and "planted: no list read" in _said(ungated) and "was not checked here" in _said(ungated)
-            and _takes_it(astray, "5", ["12"]) and "planted: no 0.3.0" in _said(astray))
+            and _takes_it(astray, "5", ["12"]) and "planted: no 0.3.0" in _said(astray)
+            and _takes_it(lone, "30") and "planted: no 0.2.0" in _said(lone))
 
 
 def _holds_no_order(decider: Decider) -> bool:
@@ -1685,7 +1662,9 @@ def _holds_no_order(decider: Decider) -> bool:
     asks = decider(_world(current=_order(state=starts.NO_ORDERING)))
     routed = decider(_world(current=_order(state=starts.NO_ORDER), queue=["30", "5"],
                             routes={"30": "planted-carrier"}))
+    over = decider(_world(_recorded(_STEP), current=_order(state=starts.NO_ORDERING)))
     return (_takes_it(first, "30", ["5"]) and _ended(none) and _takes_it(routed, "5")
+            and over["exit"] == ASKS_ITEM and "keeps no ordering to take" in _said(over)
             and "planted-carrier" in _said(routed) and asks["exit"] == ASKS_ITEM
             and asks["take"] is None and "by its identifier" in _said(asks))
 
@@ -1753,10 +1732,56 @@ class _Project:
     def get(self, path: str, /) -> "config.Value":
         return self.record.get(path.rsplit(".", 1)[-1])
 
+    def route_for(self, values: list[str]) -> "config.Block":
+        return {"routed": False}
+
 
 def _milestones(placed: Sequence[str], loose: Sequence[str] = ()) -> _Listing:
     return _Listing({"open": [{"value": one, "name": one} for one in placed],
                      "unplaced": [{"value": one, "name": one} for one in loose]})
+
+
+def _check_members(suite: _Suite) -> None:
+    import config  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
+
+    class Routes(_Project):
+        def route_for(self, values: list[str]) -> "config.Block":
+            return {"routed": "theirs" in values, "carrier": "planted-carrier"}
+
+    class Places(_Listing):
+        def __init__(self, listing: "config.Block") -> None:
+            super().__init__(listing)
+            self.by_value["0.2.0"] = listing
+
+        def short_of(self, role: str, items: list["config.Value"]) -> "config.Block":
+            return {"short": [{"item": 8}, {"item": 9}], "unanswered": [{"item": 7}]}
+
+    project = Routes("/nowhere", grouping="grouping", carrier_routes=[{"label": "theirs"}])
+    listing: "config.Block" = {"items": [{"number": 7}, {"number": 8}, {
+        "number": 9, "labels": [{"name": "theirs"}]}]}
+    real = config.load, port.load
+
+    def decided(held: "config.Block", state: str = starts.ORDER_READ) -> Decision:
+        setattr(config, "load", lambda *_a, **_k: project)
+        setattr(port, "load", lambda *_a, **_k: Places(held))
+        try:
+            ask = _world(queue=["9", "7"], current=_order("0.2.0", state=state))
+            ask.members, ask.routes = read_members, read_routes
+            return _real(ask)
+        finally:
+            setattr(config, "load", real[0])
+            setattr(port, "load", real[1])
+
+    got = decided(listing)
+    suite.ok("⛔ an issue whose status could not be placed is held and named, never read as closed",
+             _ended(got) and "could not be placed" in _said(got) and "#7" in _said(got)
+             and "no open issue left" not in _said(got), _said(got))
+    suite.ok("an issue a route matches is named with the carrier it goes to",
+             "planted-carrier" in _said(got), _said(got))
+    cut = decided({**listing, "at_limit": True})
+    suite.ok("⛔ a listing the tracker cut is unread", _ended(cut) and "cut its listing" in _said(cut),
+             _said(cut))
 
 
 def _check_current(suite: _Suite, tmp: str) -> None:
@@ -2035,6 +2060,7 @@ def self_test() -> int:
     _check_steps(suite)
     with tempfile.TemporaryDirectory() as tmp:
         _check_current(suite, tmp)
+        _check_members(suite)
         _check_store(suite, tmp)
         _check_landings(suite, tmp)
     print()

@@ -167,6 +167,7 @@ try:
         ORDER_MISSING, ORDER_READ, Offered, Orderer, Project, REMOTE, Stood, TERMINAL as TERMINAL,
         Titles, _forms, blocker_bar as blocker_bar, blockers_of as blockers_of, current_value,
         gate_from as gate_from, label_checks as label_checks, named_item,
+        past_routes, route_reader,
         next_offered as next_offered, own_repo as own_repo, read_ordering,
         startable_roles as startable_roles, titles_from as titles_from,
         yielding_labels as yielding_labels,
@@ -3137,6 +3138,7 @@ def offered_now(
 ) -> Offered:
     current = current_value(configuration, tracker)
     root = configuration.skills_root
+    gate = past_routes(gate, route_reader(configuration, tracker))
     if current["state"] == NO_ORDER:
         return next_offered(root, flights, titles=titles, orderer=orderer, gate=gate,
                             yielding=yielding)
@@ -3651,6 +3653,9 @@ class _AProject:
     def get(self, path: str, /) -> Value:
         return self.stated.get(path)
 
+    def route_for(self, values: list[str]) -> Block:
+        return {"routed": "theirs" in values, "carrier": "planted-carrier"}
+
 
 class _Checks(Protocol):
     """The suite's own `check`: a label, what must hold, and what to print where it does not."""
@@ -4161,6 +4166,16 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
         check("⛔ the next item is the current milestone's, whatever the ordering lists first",
               both_free["next"] is not None and both_free["next"]["item"] == "83"
               and "#81" not in " | ".join(both_free["lines"]), repr(both_free["lines"]))
+        in_milestones.labels = {"83": [{"name": "theirs"}]}
+        milestone_project.stated["carrier_routes"] = [{"label": "theirs"}]
+        routed_away = brief(milestone_project, tracker=in_milestones, here=clone,
+                            changes=one_change, titles=titled, occupants=in_the_second,
+                            orderer=lambda _root: (["83"], "read"))
+        check("⛔ an item the project routes to another carrier is not offered",
+              routed_away["next"] is not None and routed_away["next"]["item"] is None
+              and "planted-carrier" in " | ".join(routed_away["next"]["passed_over"]),
+              repr(routed_away["next"]))
+        del milestone_project.stated["carrier_routes"]
         in_milestones.labels = {"83": [{"name": "hands-on"}]}
         in_milestones.held["3"] = [{"number": 83, "state": "open", "status": "Todo",
                                     "labels": [{"name": "hands-on"}]}]
