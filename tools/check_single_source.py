@@ -41,7 +41,7 @@ import re
 import sys
 import textwrap
 from dataclasses import dataclass, field
-from typing import Callable, Iterator, Optional, Sequence, TypeVar, Union
+from typing import Callable, Iterator, Optional, Protocol, Sequence, TypeVar, Union
 
 # --- what plays which role -------------------------------------------------
 #
@@ -1663,29 +1663,43 @@ class ReleaseList:
     pushed: list[str] = field(default_factory=list)
     suite: list[str] = field(default_factory=list)
     left_out: list[tuple[str, str]] = field(default_factory=list)
+    left_out_lines: set[int] = field(default_factory=set)
+
+
+CONFIG_KEY = re.compile(r"( *)([A-Za-z_][A-Za-z0-9_]*):(?:\s|$)")
+CONFIG_ENTRY = re.compile(r"""( *)- workflow:\s*["']?([^"'#]+)""")
+CHECKS_PATH = ("host", "checks")
+SUITE_PATH = ("test_tiers", "at_release", "full_suite")
 
 
 def the_release_list(text: str) -> ReleaseList:
     read = ReleaseList()
-    inside = name = ""
-    for line in text.splitlines():
+    path: list[tuple[int, str]] = []
+    name = ""
+    for number, line in enumerate(text.splitlines(), 1):
+        keys = tuple(key for _indent, key in path)
+        indent = len(line) - len(line.lstrip(" "))
         named_out = LEFT_OUT.match(line)
-        if named_out and inside == "full_suite":
+        if named_out and keys[:3] == SUITE_PATH and indent > path[2][0]:
             read.left_out.append((_named(named_out, 1), _named(named_out, 2).strip()))
+            read.left_out_lines.add(number)
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        block = re.match(r" {0,4}([a-z_]+):", line)
-        if block:
-            inside, name = _named(block, 1), ""
-            continue
-        entry = re.match(r"""\s+- workflow:\s*["']?([^"'#]+)""", line)
-        if entry:
-            name = _named(entry, 1).strip()
-            if inside == "full_suite":
-                read.suite.append(name)
-            elif inside == "checks":
-                read.checks.append(name)
-        elif (inside == "checks" and name and name not in read.pushed
+        key = CONFIG_KEY.match(line)
+        while path and (path[-1][0] >= indent if key else path[-1][0] > indent):
+            path.pop()
+        if key:
+            path.append((indent, _named(key, 2)))
+        keys = tuple(found for _indent, found in path)
+        if keys in (CHECKS_PATH, SUITE_PATH) and key:
+            name = ""
+        entry = CONFIG_ENTRY.match(line)
+        if entry and keys == SUITE_PATH:
+            read.suite.append(_named(entry, 2).strip())
+        elif entry and keys == CHECKS_PATH:
+            name = _named(entry, 2).strip()
+            read.checks.append(name)
+        elif (keys[:2] == CHECKS_PATH and name and name not in read.pushed
               and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line)):
             read.pushed.append(name)
     return read
@@ -1718,6 +1732,66 @@ def check_the_release_suite_lists_every_check_a_push_starts(tree: Tree) -> list[
             ("with no reason", not reason),
             ("and no `host.checks` entry has that name", name not in read.checks),
             ("and a push starts it, so it belongs in the list", name in pushed)) if holds
+    ]
+
+
+class _Mark(Protocol):
+    index: int
+    line: int
+
+
+class _Token(Protocol):
+    start_mark: _Mark
+    end_mark: _Mark
+
+
+COMMENT = re.compile(r"#[^\n]*")
+BLOCK_SCALAR_HEADER = re.compile(r"[|>][^\n#]*\s(#[^\n]*)")
+
+
+@dataclass
+class Comments:
+    lines: list[int] = field(default_factory=list)
+    unread: str = ""
+
+
+@_cache
+def comments_of(text: str) -> Comments:
+    if "#" not in text:
+        return Comments()
+    try:
+        import yaml  # noqa: PLC0415
+    except ModuleNotFoundError:
+        return Comments(unread="PyYAML is not installed, so its comments could not be read")
+    starts: list[int] = []
+    reached = 0
+    try:
+        tokens: Iterator[_Token] = yaml.scan(text)
+        for token in tokens:
+            opens, closes = token.start_mark.index, token.end_mark.index
+            starts.extend(found.start() for found in COMMENT.finditer(text, reached, opens))
+            header = BLOCK_SCALAR_HEADER.match(text, opens, closes)
+            if header:
+                starts.append(header.start(1))
+            reached = max(reached, closes)
+    except yaml.YAMLError as error:
+        return Comments(unread=f"it could not be scanned: {' '.join(str(error).split())}")
+    starts.extend(found.start() for found in COMMENT.finditer(text, reached))
+    return Comments(lines=[text.count("\n", 0, at) + 1 for at in starts])
+
+
+def check_the_configuration_carries_no_comment(tree: Tree) -> list[str]:
+    text = tree.text.get(OWN_CONFIG, "")
+    found = comments_of(text)
+    if found.unread:
+        return [f"{OWN_CONFIG}: {found.unread}. A file nobody read is not free of comments."]
+    accepted = the_release_list(text).left_out_lines
+    return [
+        f"{OWN_CONFIG}:{line}: the line carries a comment. Take it out: a reason that is still "
+        "true goes in the document that covers its subject, or in the change's description. The "
+        'one comment accepted is `# left out: "<workflow>": <the reason>`, on a line of its own '
+        "inside `test_tiers.at_release.full_suite`."
+        for line in found.lines if line not in accepted
     ]
 
 
@@ -1760,6 +1834,7 @@ CHECKS = [
      check_the_release_suite_lists_every_check_a_push_starts),
     ("every split document's index lists its parts",
      check_every_split_documents_index_lists_its_parts),
+    ("the configuration carries no comment", check_the_configuration_carries_no_comment),
 ]
 
 
@@ -2930,7 +3005,65 @@ def _plant_no_check_a_push_starts(tree: Tree) -> Tree:
     return tree
 
 
+NO_COMMENT = "the configuration carries no comment"
+
+
+def _plant_in_the_configuration(old: str, new: str) -> Callable[[Tree], Tree]:
+    def apply(tree: Tree) -> Tree:
+        assert old in tree.text[OWN_CONFIG], f"{OWN_CONFIG} holds no {old!r} to plant at"
+        tree.text[OWN_CONFIG] = tree.text[OWN_CONFIG].replace(old, new, 1)
+        return tree
+
+    return apply
+
+
+def _plant_a_configuration(*lines: str) -> Callable[[Tree], Tree]:
+    def apply(tree: Tree) -> Tree:
+        tree.text[OWN_CONFIG] = "\n".join(lines) + "\n"
+        return tree
+
+    return apply
+
+
+PLANTED_LEFT_OUT = '# left out: "A planted suite": a planted reason'
+A_SUITE = ("test_tiers:", "  at_release:", "    full_suite:", '      - workflow: "A suite"')
+
+
+def _plant_a_comment_in_an_example(tree: Tree) -> Tree:
+    path = next(path for path in tree.configs if path != OWN_CONFIG)
+    tree.text[path] += "# a planted comment\n"
+    return tree
+
+
 VIOLATIONS = [
+    (NO_COMMENT, "a comment on a line of its own",
+     _plant_in_the_configuration("  checks:\n", "  checks:\n    # a planted comment\n")),
+    (NO_COMMENT, "a comment at the end of a setting",
+     _plant_in_the_configuration("carrier_routes: []\n",
+                                 "carrier_routes: []  # a planted comment\n")),
+    (NO_COMMENT, "the left-out form under the checks",
+     _plant_a_configuration("host:", "  checks:", "    " + PLANTED_LEFT_OUT,
+                            '    - workflow: "A suite"')),
+    (NO_COMMENT, "the left-out form under a list of the same name elsewhere",
+     _plant_a_configuration("other:", "  at_release:", "    full_suite:",
+                            "      " + PLANTED_LEFT_OUT, '      - workflow: "A suite"')),
+    (NO_COMMENT, "the left-out form after the list has ended",
+     _plant_a_configuration(*A_SUITE, "    " + PLANTED_LEFT_OUT, "  other: true")),
+    (NO_COMMENT, "the left-out form below a key after the list",
+     _plant_a_configuration(*A_SUITE, "    other:", "      " + PLANTED_LEFT_OUT,
+                            "      - one")),
+    (NO_COMMENT, "the left-out form at the end of an entry",
+     _plant_a_configuration(*A_SUITE[:3], A_SUITE[3] + "  " + PLANTED_LEFT_OUT)),
+    (NO_COMMENT, "a comment on a block scalar's header",
+     _plant_a_configuration("one: >-  # a planted comment", "  text")),
+    (NO_COMMENT, "a comment after a block scalar",
+     _plant_a_configuration("one: |", "  text", "# a planted comment", "two: 2")),
+    (NO_COMMENT, "a comment inside a list continued over lines",
+     _plant_a_configuration("one: [a,  # a planted comment", "      b]")),
+    (NO_COMMENT, "a comment after the last setting",
+     _plant_a_configuration("one: 1", "# a planted comment")),
+    (NO_COMMENT, "a file that cannot be scanned",
+     _plant_a_configuration("one: 1", "\ttwo: 2  # a planted comment")),
     ("the release suite lists every check a push starts", "a suite commented out of the list",
      _plant_a_suite_the_release_leaves_out),
     ("the release suite lists every check a push starts", "a new check the list does not carry",
@@ -3068,6 +3201,15 @@ VIOLATIONS = [
 # elsewhere in the tree does not read as the exemption failing.
 
 EXEMPTIONS = [
+    (NO_COMMENT, "a check left out in its place", _plant_a_check_left_out_with_its_reason),
+    (NO_COMMENT, "a hash inside a single-quoted value",
+     _plant_a_configuration("one: 'a # b'")),
+    (NO_COMMENT, "a hash inside a double-quoted value",
+     _plant_a_configuration('one: "a # b"')),
+    (NO_COMMENT, "a hash inside a block scalar's text",
+     _plant_a_configuration("one: |", "  # a heading", "  text")),
+    (NO_COMMENT, "a hash joined to a word", _plant_a_configuration("one: a#b")),
+    (NO_COMMENT, "a comment in an example configuration", _plant_a_comment_in_an_example),
     ("the release suite lists every check a push starts", "a check left out with its reason",
      _plant_a_check_left_out_with_its_reason),
     ("no orphan section", "a container cited through its subsection", _plant_uncited_container),
@@ -3130,6 +3272,25 @@ def run(tree: Tree) -> dict[str, list[str]]:
 # message: a plant reddening the check through a message that stopped naming the file it is about
 # asserts the count and not the finding (issue 780).
 RED_NAMES_THE_FILE = frozenset({"every design question cites the rejection rule"})
+PLANTED_LINE = re.compile(r"#.*\bplanted\b")
+
+
+def _unnamed_lines(name: str, changed: dict[str, str | None], fresh: list[str]) -> list[str]:
+    if name != NO_COMMENT:
+        return []
+    wanted = [
+        (path, number)
+        for path, text in changed.items() if text is not None
+        for number, line in enumerate(text.splitlines(), 1) if PLANTED_LINE.search(line)
+    ]
+    if not wanted:
+        return ["no planted line was found to look for"]
+    return [
+        f"{path}:{number}" for path, number in wanted
+        if not any(problem.startswith(f"{path}:{number}:")
+                   or (problem.startswith(f"{path}: ") and f", line {number}," in problem)
+                   for problem in fresh)
+    ]
 
 
 def self_test(tree: Tree) -> int:
@@ -3186,7 +3347,12 @@ def self_test(tree: Tree) -> int:
         elif by_name[name](planted) != unplanted[name]:
             fresh = [p for p in by_name[name](planted) if p not in unplanted[name]]
             named = sorted(path for path in changed if any(path in line for line in fresh))
-            if name in RED_NAMES_THE_FILE and not named:
+            unnamed = _unnamed_lines(name, changed, fresh)
+            if unnamed:
+                print(f"  RED WITHOUT THE LINE   {name}: {label} reddened the check, but no new "
+                      f"problem names {', '.join(unnamed)}: {fresh}")
+                failures += 1
+            elif name in RED_NAMES_THE_FILE and not named:
                 print(f"  RED WITHOUT THE FILE   {name}: {label} reddened the check, but no "
                       f"new problem names the file it planted in: {fresh}")
                 failures += 1
