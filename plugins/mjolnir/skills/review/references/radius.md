@@ -28,8 +28,9 @@ than the one the critics ran at, dispatch what is missing before step 9:
 | as many as `critics`, none of them at the level this radius gives | one more at that level |
 | as many as `critics`, one or more at that level | nothing |
 
-Where the project gives critics areas, one dispatched here takes the areas no report covers first,
-by [`areas.md`](areas.md).
+Where the project gives critics areas, one dispatched here takes the areas no report covers, by
+[`areas.md`](areas.md). Where each is covered, it takes every needed area, in the `brief_line`
+`critic.py areas` prints for `--critics 1`.
 
 ⛔ **A larger reading can owe more end-to-end scenarios too**, by
 [`§ 31`](../../../config/schema/34-s31-test-tiers--what-each-one-needs-before.md#how-many-scenarios-run-by-how-much-the-change-can-break). They run at the last push, by

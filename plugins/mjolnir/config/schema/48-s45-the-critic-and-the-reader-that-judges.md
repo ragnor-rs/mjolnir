@@ -118,8 +118,8 @@ by the dispatching role. It decides nothing here, and
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads it against the harness's
 own record of that agent ending, which is how a merge policy tells a critic's pass from one the
 implementing session wrote itself. `critic.py` holds the id's shape, and the digest of what the
-critic itself wrote — its use, head, criterion and findings, without the reproductions or the `agent`
-the dispatching role adds — that both sides compare.
+critic itself wrote — its use, head, criterion, areas and findings, without the reproductions or the
+`agent` the dispatching role adds — that both sides compare.
 
 ⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
 findings file is plain JSON, so a reproduction written by hand with the current binding and a
@@ -177,27 +177,30 @@ and questions, and never a persona.
 
 | area | what it answers for | when a change needs it |
 |---|---|---|
-| `behaviour` | correct code, the tests, the test plan, the implementation plan, comments nobody asked for | every change |
-| `texts` | documents and a specification the change contradicts, facts stated twice, a split of a rules file | a touched path is a document, or a document describes what changed |
-| `harm` | money, who may do what, what becomes public, what is deleted or cannot be undone | a touched path matches `guarded` or `irreversible` ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)), the project states neither list, or the code pays, publishes or deletes |
-| `structure` | layers and boundaries, stated practices, an option the person rejected | code moves between files, or a file that others use is added |
+| `behaviour` | whether the code does what was asked and planned, and whether its tests show it | every change |
+| `texts` | whether what is written about the product and its rules is still true and stated once | a touched path is a document, or a document describes what changed |
+| `harm` | money, who may do what, what becomes public, what is deleted or cannot be undone | a touched path matches `guarded` or `irreversible` ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)), the project states neither list, or the code pays, publishes, deletes or changes who may do what |
+| `structure` | whether code stands where it belongs and is built as the project and the person settled | code moves between files, or a file that others use is added |
 
 - **Who reads.** The areas never add a critic: `critics` and the radius give the number, and
   the needed areas are shared out over it. One critic alone holds all of them.
-- **What decides.** `critic.py areas` reads the paths the change touches. What a path cannot show,
-  a document that describes the change or code that pays, publishes, deletes or moved, the role adds
-  with its reason. An area is never taken away by hand, and a change whose paths cannot be read
-  needs all four. The reply names each area left out, with the reason.
-- **The brief** is the same for every critic, except for the one line that names its areas.
-- **The report** states the areas its critic was given, under `areas`. One that states none, as every
-  report did before areas existed, is still read, and answers for no area.
-- ⛔ **A review does not end while an area the change needs has no report.** `critic.py covered` names
-  the area. A report read at an earlier commit of the change counts, since a finding is held to its
-  head by its probe. An area first needed after a fix is read by one critic at the new head: another
-  reading of the change, and not one more critic side by side.
+- **What decides.** `critic.py areas` reads the paths the change touches. What a path cannot show
+  of the table's last column, the role adds with its reason. An area is never taken away by hand,
+  and a change whose paths cannot be read needs all four. The reply names each area left out, with
+  the reason.
+- **The brief** is the same for every critic, except for the one line that names its areas. It
+  carries this table, so that a name in that line has its meaning beside it.
+- **The report** states the areas its critic was given, under `areas`. One that states none, as
+  every report did before areas existed, is still read, and answers for no area.
+- ⛔ **A review does not end while an area the change needs has no report.** `critic.py covered`
+  names the area. A report read at an earlier commit of the change counts, since a finding is held
+  to its head by its probe. An area first needed after a fix is read by one critic at the new head:
+  another reading of the change, and not one more critic side by side. Where no critic can be
+  dispatched, the review stops there and names the areas.
 
-Every class of defect the review reads a diff for belongs to exactly one area. With
-`critic_areas: none`, the default, no critic is given an area and every brief is the same.
+Every class of defect the review reads a diff for belongs to exactly one area, and the marker on the
+class in the reviewing role's list is the one statement of which. With `critic_areas: none`, the
+default, no critic is given an area and every brief is the same.
 
 ### What the critic's carrier holds, and what it never decides
 

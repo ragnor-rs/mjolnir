@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+TEXTS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".asciidoc", ".txt")
+
 
 def glob(pattern: str) -> re.Pattern[str]:
     """A path glob as a pattern over a whole path: `*` and `?` within a directory, `**` across."""

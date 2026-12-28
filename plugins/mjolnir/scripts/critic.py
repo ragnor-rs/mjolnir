@@ -762,7 +762,7 @@ def main(argv: list[str]) -> int:
     except (Unreadable, record_store.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
-    except (reader.ConfigError, OSError) as error:
+    except (reader.ConfigError, critic_areas.UnreadError, OSError) as error:
         print(str(error), file=sys.stderr)
         return 2
     except (CriticError, critic_areas.AreaError) as error:
@@ -965,6 +965,12 @@ def _area_cases(where: str) -> int:
     check_that("every class of the review's list belongs to exactly one area",
                critic_areas.class_refusals(listed) == [], critic_areas.class_refusals(listed))
     marker = "**A restated fact.** Area: `texts`."
+    for name, entry in (("whose name takes two lines", "- **A planted\n  class.** Its text.\n"),
+                        ("whose name is not in bold", "- A planted class.\n")):
+        refusals = critic_areas.class_refusals(
+            listed.replace(critic_areas.CLOSES, f"{entry}\n{critic_areas.CLOSES}", 1))
+        check_that(f"⛔ a class of no area {name} is refused",
+                   len(refusals) == 1 and "'A planted class.'" in refusals[0], refusals)
     for name, now, said in (("no area", "**A restated fact.**", "states no area"),
                             ("two areas", f"{marker} Area: `harm`.", "states 2 areas"),
                             ("an unknown area", marker.replace("texts", "speed"), "'speed'")):
@@ -1017,6 +1023,7 @@ def _area_cases(where: str) -> int:
         return skills
 
     on, off = project("on", "critic_areas: by_change", True), project("off", "", True)
+    none = project("none", "critic_areas: none", True)
     unlisted = project("unlisted", "critic_areas: by_change", False)
 
     def areas(head: str, *more: str, skills: str = on, count: int = 1,
@@ -1059,12 +1066,13 @@ def _area_cases(where: str) -> int:
     for name, given in (("an unknown area", "speed=x"), ("no reason", "harm= ")):
         code, read = areas("neither", "--add", given)
         check_that(f"⛔ an addition with {name} is refused", code == 1 and "refused" in read, read)
-    code, read = areas("both", skills=off)
-    check_that("⛔ with the setting unstated no area is read and no line is printed",
-               code == NO_AREAS and set(read) == {"runs", "reason"}, read)
-    code, _read = _answered(["covered", "--base", "base", "--head", "both", "--root", root,
-                             "--skills-root", off])
-    check_that("and no review is held to one", code == NO_AREAS, code)
+    for name, skills in (("unstated", off), ("at `none`", none)):
+        code, read = areas("both", skills=skills)
+        check_that(f"⛔ with the setting {name} no area is read and no line is printed",
+                   code == NO_AREAS and set(read) == {"runs", "reason"}, read)
+        code, _read = _answered(["covered", "--base", "base", "--head", "both", "--root", root,
+                                 "--skills-root", skills])
+        check_that("and no review is held to one", code == NO_AREAS, code)
 
     shares = [(count, wanted, critic_areas.shared_out(critic_areas.AREAS[:wanted], count))
               for count in range(1, 6) for wanted in range(1, 5)]
@@ -1113,6 +1121,10 @@ def _area_cases(where: str) -> int:
                    code == 1 and read["missing"] == ["harm"]
                    and bool(reader.as_blocks(read["reports"])[-1].get("why")), read)
 
+    check_that("⛔ a change whose commits cannot be read exits 2, never as an area with no report",
+               _quiet_main(["covered", "--base", "no-such-ref", "--head", "both", "--root", root,
+                            "--skills-root", on, "--file", code_report]) == 2)
+
     print("the briefs")
 
     def briefs(skills: str, *texts: str) -> tuple[int, reader.Block]:
@@ -1128,6 +1140,13 @@ def _area_cases(where: str) -> int:
     line = critic_areas.areas_line
     check_that("two equal briefs hold with the setting off, ordinary uses of `only` included",
                briefs(off, whole, whole)[0] == 0, briefs(off, whole, whole))
+    check_that("two equal briefs hold with the setting at `none`, and two that differ do not",
+               briefs(none, whole, whole)[0] == 0
+               and briefs(none, whole, whole + "And look at the port.\n")[0] == 1)
+    forbids = whole + ("Do not limit yourself to the documents, never read only part of the change, "
+                       "and don't skip the rest.\n")
+    check_that("a brief that forbids a partial reading is not reported",
+               briefs(off, forbids, forbids)[0] == 0, briefs(off, forbids, forbids))
     check_that("⛔ with it off, two briefs that differ do not hold",
                briefs(off, whole, whole + "And look at the port.\n")[0] == 1)
     check_that("⛔ nor do briefs that state areas",
@@ -1146,6 +1165,12 @@ def _area_cases(where: str) -> int:
             found = [reader.as_text(one.get("words")) for one in reader.as_blocks(read["departures"])]
             check_that(f"⛔ with it {name}, {told!r} is reported with the words",
                        code == 1 and len(found) == 1 and bool(found[0]), read)
+
+        halves = [f"{whole}Your half is the {part}.\n{tail}" for part in ("code", "texts")]
+        code, read = briefs(skills, *halves)
+        check_that(f"⛔ with it {name}, each of two briefs that hand over a half is reported",
+                   code == 1 and [one.get("brief") for one in reader.as_blocks(read["departures"])
+                                  if one.get("words") == "Your half"] == [1, 2], read)
 
     print("the field a report states its areas in")
     digested: reader.Block = {"use": "diff", "head": both, "findings": []}

@@ -13,7 +13,6 @@ if HERE not in sys.path:
 import config as reader  # noqa: E402
 import globs  # noqa: E402
 import radius  # noqa: E402
-from product_documents import TEXTS  # noqa: E402
 
 CITATION = "schema.md § 45 → The areas several critics answer for"
 AREAS = ("behaviour", "texts", "harm", "structure")
@@ -22,7 +21,7 @@ SURFACE_PART = os.path.join(HERE, "..", "config", "schema",
                             "48-s45-the-critic-and-the-reader-that-judges.md")
 OPENS = "**The classes the diff is read for"
 CLOSES = "Where the diff adds or changes a test"
-CLASS = re.compile(r"^- \*\*(.+?)\*\*", re.M)
+CLASS = re.compile(r"^- (?:\*\*(?s:.+?)\*\*|.+$)", re.M)
 MARKER = re.compile(r"\bArea: `([^`]*)`")
 AREA_ROW = re.compile(r"^\| `(\w+)` \| .+ \| .+ \|$", re.M)
 AREAS_HEADING = "### The areas several critics answer for"
@@ -46,8 +45,14 @@ CONFINING = tuple(re.compile(one, re.I) for one in (
     r"\b(?:one|a|first|second) half of (?:the|this) (?:change|diff)\b",
 ))
 
+NEGATED = re.compile(r"\b(?:not|never|don't)(?: to)? $", re.I)
+
 
 class AreaError(Exception):
+    pass
+
+
+class UnreadError(Exception):
     pass
 
 
@@ -73,8 +78,8 @@ def classes_of(text: str) -> dict[str, list[str]]:
     listed = text.partition(OPENS)[2].partition(CLOSES)[0]
     opened = list(CLASS.finditer(listed))
     ends = [one.start() for one in opened[1:]] + [len(listed)]
-    return {one.group(1): [found.group(1) for found in
-                           MARKER.finditer(listed, one.end(), end)]
+    return {" ".join(listed[one.start() + 2:one.end()].replace("**", "").split()):
+            [found.group(1) for found in MARKER.finditer(listed, one.end(), end)]
             for one, end in zip(opened, ends)}
 
 
@@ -151,7 +156,7 @@ def needs(run: radius.Runner, config: reader.Config, base: str, head: str,
         listed = [globs.glob(one) for one in reader.as_texts(config.get("product_documents.files"))]
 
         def document(path: str) -> bool:
-            return path.lower().endswith(TEXTS) or any(one.fullmatch(path) for one in listed)
+            return path.lower().endswith(globs.TEXTS) or any(one.fullmatch(path) for one in listed)
 
         texts = [one for one in touched if document(one)]
         if texts:
@@ -216,7 +221,7 @@ def answer(read: Needs) -> reader.Block:
 def change_commits(run: radius.Runner, base: str, head: str) -> set[str]:
     ran = run(["rev-list", f"{base}..{head}"])
     if ran is None or ran[0] != 0:
-        raise AreaError(f"the commits between `{base}` and `{head}` could not be read, so no "
+        raise UnreadError(f"the commits between `{base}` and `{head}` could not be read, so no "
                         f"report is known to be about this change ({CITATION}).")
     return set(ran[1].split())
 
@@ -240,7 +245,8 @@ def covered(needed: Sequence[str], reports: Mapping[str, reader.Block],
 
 def confined(text: str) -> list[str]:
     plain = " ".join(re.sub(r"[*_`]", "", text).split())
-    return [found.group(0) for one in CONFINING for found in one.finditer(plain)]
+    return [found.group(0) for one in CONFINING for found in one.finditer(plain)
+            if NEGATED.search(plain[:found.start()]) is None]
 
 
 def brief_departures(briefs: Sequence[str], by_change: bool) -> list[reader.Value]:

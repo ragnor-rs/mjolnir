@@ -42,6 +42,7 @@ import _git_refs as git_refs  # noqa: E402
 import config as reader  # noqa: E402
 import documents  # noqa: E402
 import _record_store as record_store  # noqa: E402
+from globs import TEXTS  # noqa: E402
 
 CITATION = "§ 62"
 SUBDIR = "product-documents"
@@ -49,7 +50,6 @@ RESULT, REVIEW = "result.json", "review.json"
 REMOTE = "origin"
 OPEN, SETTLED = "open", ("fixed", "dismissed")
 FOLDERS = ("doc", "docs", "documentation", "guide", "guides", "manual")
-TEXTS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".asciidoc", ".txt")
 AT_ONCE = 200
 LINKS = 40
 LINK_MODE = "120000"

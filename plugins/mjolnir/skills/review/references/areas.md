@@ -22,7 +22,9 @@ and add with `--add`:
 | code moved from one file to another | `structure` |
 
 - **Each entry under `critics` is one critic.** Its `brief_line` goes into that critic's brief as
-  printed, on a line of its own, and nothing else in the briefs differs.
+  printed, on a line of its own, and nothing else in the briefs differs. Every brief also carries
+  the table of `§ 45` as `surface.py` prints it, and the classes of [`diff.md`](diff.md) with
+  their `Area:` markers.
 - The format handed over is the one `critic.py form --with-areas` prints, so the report states its
   areas. A report that states none covers none, and one stating areas its brief did not give is not
   handed to `covered` below. ⛔ The role never writes the areas in.
@@ -40,6 +42,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" covered --base <the base's ref
 - **Exit 1** ⇒ ⛔ the review does not end. `missing` names the areas. A critic
   [`radius.md`](radius.md) still owes takes them; where it owes none, one critic is dispatched at the
   new head with the `brief_line` printed. Its findings are reproduced, counted and fixed as the first
-  ones were, and the command is run again.
+  ones were, and the command is run again. Where no critic can be dispatched, this pass stops there
+  and the reply names the areas. An answer of `refused` alone is a wrong `--add`: correct it and run
+  the command again.
 - **Exit 2** ⇒ the reading was not taken: a stop that names what could not be read, never an area
   taken as read.
