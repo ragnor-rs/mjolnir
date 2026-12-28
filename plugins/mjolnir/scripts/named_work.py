@@ -92,8 +92,8 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 from _item_names import (  # noqa: E402
-    CITATION, NO_ISSUE, UNREAD, bare, named, occurrences, project_key, refusal, title_part,
-    titled_text, unnamed, without_issue,
+    CITATION, NO_ISSUE, UNREAD, bare, misplaced, named, occurrences, project_key, refusal,
+    title_part, titled_text, unnamed, without_issue,
 )
 
 if TYPE_CHECKING:
@@ -324,7 +324,7 @@ def _held_against_the_change(text: str, key: Optional[str], host: Optional[HostR
         for page in pages:
             left = int(until - clock())
             try:
-                found, why = (change_issue.read(page, left, host) if left > 0
+                found, why = (change_issue.read(page, left, key, host) if left > 0
                               else ([], "no time was left to read it"))
             except Exception as error:  # noqa: BLE001 -- a hook that raises would stop every question
                 found, why = [], f"{type(error).__name__} while reading it"
@@ -368,6 +368,9 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     reasons: list[str] = []
     if found:
         reasons.append(refusal(found, "This question"))
+    stray = misplaced(text, "This question", key)
+    if stray:
+        reasons.append(stray)
     contradicted, unread = _held_against_the_change(text, key, host, clock)
     reasons.extend(contradicted)
     if unrejected:
@@ -587,13 +590,23 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
     from _leases import HOST_TIMEOUT  # noqa: PLC0415
     from unittest import mock  # noqa: PLC0415
 
-    page = "https://github.com/o/r/pull/108"
+    pages = f"https://{change_issue.GITHUB}/o/r/pull"
+    page = f"{pages}/108"
     titled = f'PR #108 "Version 1" ({page})'
     words = f"{titled}, {NO_ISSUE}"
     module = sys.modules[__name__]
 
     def changed(body: object = "Notes.", branch: object = "release/1.0") -> str:
-        return json.dumps({"body": body, "head": {"ref": branch, "sha": "a" * 40}})
+        head: dict[str, object] = {"ref": branch, "sha": "a" * 40}
+        held: dict[str, object] = {"body": body, "head": head}
+        return json.dumps(held)
+
+    def says_nothing(_text: str, _key: Optional[str] = None) -> list[str]:
+        return []
+
+    def reads_nothing(_text: str, _key: Optional[str], _host: Optional[HostRun],
+                      _clock: Callable[[], float]) -> tuple[list[str], list[str]]:
+        return [], []
 
     def put(text: str, out: str = changed(), code: int = 0,
             host: Optional[HostRun] = None) -> dict[str, object]:
@@ -607,15 +620,15 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
 
     print("\nA change with no issue behind it, said in the words § 8 states:")
     grouped = f"Change:\n- {titled}\n- No issue is\n  behind this change\n\nMerge it?"
-    two = (f'{words}. PR #109 "Fix the reader" (https://github.com/o/r/pull/109), for #100 "The '
-           'reader fails"')
+    other = f'PR #109 "Fix the reader" ({pages}/109)'
+    two = f'{words}. {other}, for #100 "The reader fails"'
     for label, text in (("on one line", f"{words}: merge it?"), ("laid out in groups", grouped),
                         ("beside a change with its item titled", two),
                         ("with another change quoted in its title",
                          f'PR #108 "Revert PR 99" ({page}), {NO_ISSUE}')):
         said = put(text)
         check(f"{label}: admitted", said == {}, json.dumps(said))
-    with mock.patch.object(sys.modules["_item_names"], "without_issue", return_value=[]):
+    with mock.patch.object(sys.modules["_item_names"], "without_issue", says_nothing):
         said = put(f"{words}: merge it?")
     check("with the reading of the words planted away the same question is refused",
           _names_missing_item(_reason(said), "108"), json.dumps(said))
@@ -623,13 +636,25 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
         ("without the words", f"{titled}: merge it?"),
         ("the words before the change is named", f"Since {NO_ISSUE}: {titled}, merge it?"),
         ("the words inside a quoted title", f'PR #108 "Say {NO_ISSUE}" ({page}): merge it?'),
+        ("the words in a title that wraps", f'PR #108 "Say\n{NO_ISSUE}" ({page}): merge it?'),
+        ("the words quoted within a title",
+         f'PR #108 "The form "{NO_ISSUE}" is refused" ({page}): merge it?'),
         ("the words in code", f"{titled}, `{NO_ISSUE}`: merge it?"),
-        ("the words after another change",
-         f"{titled}, then PR #109 https://github.com/o/r/pull/109, {NO_ISSUE}: merge it?"),
+        ("a change named only in quotes, with none beside it", 'Merge "PR #108"?'),
+        ("the words after another titled change", f"{titled}, then {other}, {NO_ISSUE}: merge both?"),
     ):
         said = put(text)
-        check(f"{label}: refused for its item", "#108" in _under_item(_reason(said)),
+        check(f"{label}: refused for its item", _under_item(_reason(said)) == ["#108"],
               json.dumps(said))
+    said = put(f"{words}. {other}: merge both?")
+    check("a change that says it has none is no item for the one beside it",
+          _under_item(_reason(said)) == ["#109"], json.dumps(said))
+    said = put(f'No issue is behind this change:\n- {titled}\n- follows #100 "The reader fails"')
+    check("the words before any change, beside a titled item: refused, saying where they go",
+          _refused(said) and "before it names any change" in _reason(said), json.dumps(said))
+    said = put(f'Take #100 "The reader fails", where {NO_ISSUE}?')
+    check("and in a question that names no change they are read as prose", said == {},
+          json.dumps(said))
 
     print("\nThe words over a change that names an issue:")
     for label, out, fragments in (
@@ -637,16 +662,23 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
          ("`Closes #12`", 'for #12 "')),
         ("a branch cut for an item", changed(branch="feature/12-x"), ("`feature/12-x`", "for #12")),
         ("a branch cut for a keyed item", changed(None, "feature/KEY-7-x"), ("for KEY-7",)),
-        ("both", changed("Fixes o/other#3", "feature/12-x"), ("`Fixes o/other#3`", "`feature/12-x`")),
+        ("a closing reference to a keyed item", changed("Closes KEY-7"), ("`Closes KEY-7`",)),
+        ("both", changed("Fixes o/other#3", "feature/12-x"),
+         ("`Fixes o/other#3`", "`feature/12-x`", "correct its body, and rename its branch")),
     ):
         said = put(words, out)
         check(f"{label}: refused, naming it", _refused(said)
               and "no issue is behind #108, and the change names one" in _reason(said)
               and all(one in _reason(said) for one in fragments), json.dumps(said))
-        with mock.patch.object(module, "_held_against_the_change", return_value=([], [])):
+        with mock.patch.object(module, "_held_against_the_change", reads_nothing):
             check("and admitted with the reading of the change planted away", put(words, out) == {},
                   "refused")
-    for branch in ("docs/2026-12-28-notes", "release/0.2.1", "main"):
+    for body in ("It quotes `Closes #12`.", "<!-- Closes #12 -->", "```\nCloses #12\n```"):
+        said = put(words, changed(body))
+        check(f"a body that closes nothing, {json.dumps(body)}: admitted", said == {},
+              json.dumps(said))
+    for branch in ("docs/2026-12-28-notes", "release/2026-12", "docs/UTF-8-names", "release/0.2.1",
+                   "main"):
         said = put(words, changed(None, branch))
         check(f"a branch `{branch}` and no body: admitted", said == {}, json.dumps(said))
 
@@ -1124,11 +1156,13 @@ def main(argv: list[str]) -> int:
         except OSError as error:
             print(f"{args.file} could not be read ({error})", file=sys.stderr)
             return 2
-        found = unnamed(text, project_key(args.root))
-        if not found:
+        key = project_key(args.root)
+        said = " ".join(one for one in (refusal(unnamed(text, key), args.file),
+                                        misplaced(text, args.file, key)) if one)
+        if not said:
             print(f"Every work reference in {args.file} is named as {CITATION} asks.")
             return 0
-        print(refusal(found, args.file))
+        print(said)
         return 1
     parser.print_help()
     return 2

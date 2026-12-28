@@ -88,10 +88,14 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
     bare = item_names.unnamed(told, key)
     if bare:
         raise OfferError(item_names.refusal(bare, "The facts file"))
+    misplaced = item_names.misplaced(told, "The facts file", key)
+    if misplaced:
+        raise OfferError(misplaced)
     slug, _, number = change.rpartition("#")
     if number in item_names.without_issue(told, key):
-        behind = [change_issue.Naming(item, f"`--item {item}` was given") for item in items]
-        behind += change_issue.named_in(slug, body, local_checks.branch_of(root))
+        behind = [change_issue.Naming(item, f"`--item {item}` was given",
+                                      "pass `--no-item` in its place") for item in items]
+        behind += change_issue.named_in(slug, body, local_checks.branch_of(root), key)
         if behind:
             raise OfferError(change_issue.contradiction(number, behind, "The facts file"))
     decided = try_it.decide(resolved, try_it.FINISH, root, change)

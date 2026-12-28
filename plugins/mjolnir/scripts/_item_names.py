@@ -13,8 +13,12 @@ UNREAD = "title unread"
 
 NO_ISSUE = "no issue is behind this change"
 _SAYS_NO_ISSUE = re.compile(r"(?i)\b" + r"\s+".join(NO_ISSUE.split()) + r"\b")
-_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»|„[^“”\n]*[“”]|‘[^’\n]*’"
-                     r"|(?<![\w'])'[^'\n]+'(?!\w)")
+_WITHIN = r"(?:[^{}\n]|\n(?!\s*\n))*"
+_QUOTED = re.compile("|".join(
+    opening + _WITHIN.replace("{}", closing) + f"[{closing}]"
+    for opening, closing in (('"', '"'), ("“", "”"), ("«", "»"), ("„", "“”"), ("‘", "’"),
+                             (r"(?<![\w'])'(?=[^'])", "'"))))
+_QUOTE_MARKS = frozenset("\"“”«»„‘’'")
 
 # The words prose puts before a work number. ⚠️ Closed lists, safe in the direction that matters: a
 # word they do not carry leaves a bare reference missed, never one invented.
@@ -153,7 +157,8 @@ class Unnamed(NamedTuple):
     """One reference a text does not name as § 8 asks, and the part of the naming it misses.
 
     `part` is `title` where no occurrence of it carries a title, and `item` where it is a change
-    whose title is present and no other piece of work in the text is titled beside it.
+    whose title is present and which has neither a titled item beside it nor § 8's words that it has
+    none.
     """
 
     identifier: str
@@ -163,18 +168,45 @@ class Unnamed(NamedTuple):
     without_issue: bool = False
 
 
-def without_issue(text: str, key: Optional[str] = None) -> list[str]:
-    prose = _QUOTED.sub(lambda quoted: " " * len(quoted.group(0)), _CODE.sub(_blanked, text))
+def _spaces(match: re.Match[str]) -> str:
+    return " " * len(match.group(0))
+
+
+def _changes_outside_quotes(text: str, prose: str, key: Optional[str]) -> list[Occurrence]:
     seen = occurrences(text, key)
     changes = {one.identifier for one in seen if one.change}
-    named_outside = [one for one in seen
-                     if one.identifier in changes and prose[one.end - 1] != " "]
-    found: list[str] = []
+    return [one for one in seen if one.identifier in changes and prose[one.end - 1] != " "]
+
+
+def _prose(text: str) -> str:
+    return _QUOTED.sub(_spaces, _CODE.sub(_blanked, text))
+
+
+def _statements(text: str, key: Optional[str]) -> list[Optional[str]]:
+    prose = _prose(text)
+    changes = any(one.change for one in occurrences(text, key))
+    named_outside = _changes_outside_quotes(text, prose, key)
+    found: list[Optional[str]] = []
     for said in _SAYS_NO_ISSUE.finditer(prose):
+        if _QUOTE_MARKS & {text[said.start() - 1:said.start()], text[said.end():said.end() + 1]}:
+            continue
         before = [one.identifier for one in named_outside if one.end <= said.start()]
-        if before and before[-1] not in found:
-            found.append(before[-1])
+        stands_for = before[-1] if before else None
+        if changes and stands_for not in found:
+            found.append(stands_for)
     return found
+
+
+def without_issue(text: str, key: Optional[str] = None) -> list[str]:
+    return [one for one in _statements(text, key) if one is not None]
+
+
+def misplaced(text: str, subject: str, key: Optional[str] = None) -> str:
+    if None not in _statements(text, key):
+        return ""
+    return (f"{subject} says `{NO_ISSUE}` before it names any change, so the words stand for none "
+            f"({CITATION}). Put them after the title of the change they are about -- "
+            f'`PR #<n> "Its title", {NO_ISSUE}`.')
 
 
 def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
@@ -184,13 +216,15 @@ def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
     sequence they are one number, and on one where they do not, a title tells them apart. A
     reference counts as titled where any occurrence carries a title. A change -- told from an item
     by the three forms § 8 states -- counts as named only where the text also names, titled,
-    another piece of work: the item it is for, or says in § 8's words that it has none.
+    work that is no change: the item it is for, or says in § 8's words that it has none. A change
+    that only the quoted title of another one names owes neither.
     """
     seen = occurrences(text, key)
     titled = {one.identifier for one in seen if one.titled}
     changes = {one.identifier for one in seen if one.change}
     listed = {one.identifier for one in seen if one.listed}
     itemless = without_issue(text, key)
+    outside = {one.identifier for one in _changes_outside_quotes(text, _prose(text), key)}
     found: list[Unnamed] = []
     order: list[str] = []
     for one in seen:
@@ -200,7 +234,8 @@ def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
         change = identifier in changes
         if identifier not in titled:
             part = "title"
-        elif change and identifier not in itemless and not titled - {identifier}:
+        elif (change and identifier not in itemless and not titled - changes
+              and (identifier in outside or not outside)):
             part = "item"
         else:
             continue
@@ -277,9 +312,9 @@ def titled_text(text: str, title_of: Callable[[str], str], key: Optional[str] = 
     """`text` with `title_of(identifier)` written after every place it names work untitled.
 
     The grammar is the one `bare` reads, so `bare` finds no reference in what this returns that is
-    missing its title. ⚠️ A change it titles still needs the item it is for, which no title of the
-    change's own supplies: `Merge 5 now` comes back as `Merge 5 "T" now`, and `bare` still names
-    `5` until the text titles another piece of work beside it.
+    missing its title. ⚠️ A change it titles still needs the item it is for, or § 8's words that it
+    has none, which no title of the change's own supplies: `Merge 5 now` comes back as
+    `Merge 5 "T" now`, and `bare` still names `5` until the text carries one of the two.
     """
     said = text
     for one in reversed(occurrences(text, key)):

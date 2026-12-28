@@ -281,11 +281,17 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], resolved: reader.Con
     import proof  # noqa: PLC0415
     from _item_names import NO_ISSUE  # noqa: PLC0415
 
+    on_main: dict[str, object] = {"ref": "main"}
+    held: dict[str, object] = {"body": body, "head": on_main}
+
+    def names_nothing(_repo: str, _body: str, _branch: str,
+                      _key: str | None) -> list[change_issue.Naming]:
+        return []
+
     def hooked(tool_input: dict[str, object]) -> dict[str, object]:
         return named_work.answer(
             {"tool_name": "AskUserQuestion", "cwd": "/nowhere", "tool_input": tool_input}, key="KEY",
-            configured=True, host=lambda _args, _seconds: (
-                0, json.dumps({"body": body, "head": {"ref": "main"}})))
+            configured=True, host=lambda _args, _seconds: (0, json.dumps(held)))
 
     def without_item(facts: str, said: str = body) -> str:
         try:
@@ -305,11 +311,14 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], resolved: reader.Con
     why = without_item(f"Merge PR {_ADDRESS}, {NO_ISSUE}.")
     check("an untitled change with the words is refused for its title",
           "number alone: #7" in why and "for #<m>" not in why, why)
+    why = without_item(f'No issue is behind this change: {_TITLED}, after #5 "An item".')
+    check("the words before the change is named are refused, saying where they go",
+          "before it names any change" in why, why)
     closing = body.replace("# A change\n", "# A change\n\nCloses #12\n", 1)
     why = without_item(_NO_ISSUE_FACTS, closing)
     check("the words over a body with a closing reference are refused, naming it",
           "`Closes #12`" in why and "The facts file says that no issue is behind #7" in why, why)
-    with mock.patch.object(change_issue, "named_in", return_value=[]):
+    with mock.patch.object(change_issue, "named_in", names_nothing):
         check("and composed with the reading of the change planted away",
               without_item(_NO_ISSUE_FACTS, closing) == "", "refused")
     was = subprocess.run(["git", "-C", repo, "symbolic-ref", "--short", "HEAD"], check=True,
