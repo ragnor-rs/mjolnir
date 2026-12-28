@@ -4176,6 +4176,7 @@ documents:
         - "plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md"
         - "plugins/mjolnir/config/schema/23-s20-the-sections-a-pull-request-body-must.md"
         - "plugins/mjolnir/config/schema/32-s29-the-hosts-run-operations.md"
+        - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/37-s34-the-files-that-carry-a-version-and-what.md"
       derived_from: []
     - document: "plugins/mjolnir/config/schema/06-s3-tracker-port.md"

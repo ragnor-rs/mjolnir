@@ -496,6 +496,7 @@ def mirrors(configuration: config.Config, command: str,
         "mirrored_by": [r["mirrored_by"] for r in records],
         "workflows": _sorted_texts(r["workflow"] for r in records),
         "jobs": _sorted_texts(r["job"] for r in records if r["job"]),
+        "checks": _sorted_texts(r["check"] for r in records),
         # ⚠️ The root is named rather than referred to, and the code root is
         # named by name where there is none: *in this command root* read as a
         # sentence about a project that declares none, which is every project
@@ -584,6 +585,7 @@ def covers(
             "mirrored_by": record["mirrored_by"],
             "workflow": record["workflow"],
             "job": record["job"],
+            "check": record["check"],
             **answer,
         })
     # The same ranking `_answer_for` applies inside one entry, for § 2's stated
@@ -802,6 +804,66 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
         "about_the_change": True,
         "read_instead": None,
     }
+
+
+def check_reading(found: int | None, ran: bool | None, passed: bool,
+                  why: str = "") -> config.Block:
+    """§ 2's reading of one check that is a step of a shared job.
+
+    `found` is how many steps of the run carry the check's name, `None` where the
+    steps could not be read; `ran` is whether that step ran, `None` where the host
+    does not say; `why` is the reason it did not run, or could not be read.
+    """
+    if found is None or found > 1 or (found == 1 and ran is None):
+        return {
+            "reading": None,
+            "because": (why if found is None or found == 1 else
+                        f"{found} steps of the run carry this name, so which one is the check "
+                        "is not established (§ 2)")
+            or "the host does not say how this step ended, so its result is not established (§ 2)",
+        }
+    if found == 0:
+        return {"reading": NEVER_STARTED,
+                "because": "not run: the run has no step of this name (§ 2)"}
+    if not ran:
+        return {"reading": NEVER_STARTED,
+                "because": f"not run: {why or 'its step did not run'} (§ 2)"}
+    if passed:
+        return {"reading": GREEN, "because": "its step ran and passed (§ 2)"}
+    return {"reading": FAILED, "because": "its step ran and failed (§ 2)"}
+
+
+def group_reading(checks: list[config.Block], whole: config.Block) -> config.Block:
+    """The reading of a run whose job several checks share, `whole` being the run's own.
+
+    ⛔ Green only where every check is: a job is green over a check that was skipped.
+    """
+    if whole["reading"] in (SUPERSEDED, NEVER_STARTED):
+        return whole
+
+    def named(reading: str | None) -> list[str]:
+        return [f"`{check['check']}`" for check in checks if check["reading"] == reading]
+
+    failed, not_run, unread = named(FAILED), named(NEVER_STARTED), named(None)
+    if failed:
+        return {**whole, "reading": FAILED, "coverage": False, "about_the_change": True,
+                "because": f"{', '.join(failed)} failed, a step each of this run's job (§ 2)"}
+    if not_run:
+        return {**whole, "reading": NEVER_STARTED, "coverage": False, "about_the_change": False,
+                "because": f"{', '.join(not_run)} did not run, whatever the host calls the job "
+                           "(§ 2)"}
+    if unread:
+        return {**whole, "reading": None, "coverage": False, "about_the_change": False,
+                "because": f"the result of {', '.join(unread)} is not established (§ 2)",
+                "unanswered": f"the result of {', '.join(unread)} could not be read. ⛔ Neither "
+                              "green nor failed (§ 2)."}
+    return whole
+
+
+def checks_in(configuration: config.Config, workflow: object) -> list[str]:
+    """The checks that are steps of this workflow, in the order the facet states them."""
+    return [config.as_text(record[config.STEP]) for record in configuration.mirrors()
+            if record["workflow"] == workflow and record[config.STEP] is not None]
 
 
 def runner(configuration: config.Config) -> config.Block:

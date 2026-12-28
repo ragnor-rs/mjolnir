@@ -68,7 +68,7 @@ from config import (  # noqa: E402
     RULES_FILES_CEILING, RULES_FILES_KEY, RULES_FILES_ON_DEMAND, RUN_CHECKS_LOCALLY,
     SAVE_STORE_DEFAULT, SESSION_ROLE, SHEET_DESTINATION, SHEET_KEYS, SHEET_PATH, SHIPPED_SKILLS,
     SKILLS_DIRECTORY, SKILL_FILE, SKILL_REFERENCES, SPEC_CORPUS_CARRIER, SPEC_CORPUS_GROUPING,
-    SPEC_CORPUS_KEY, SPEC_CORPUS_REPOSITORY, STATUSES_BY_TYPE, STEP_DONE, STEP_NOT_RUN,
+    SPEC_CORPUS_KEY, SPEC_CORPUS_REPOSITORY, STATUSES_BY_TYPE, STEP, STEP_DONE, STEP_NOT_RUN,
     STEP_OUTCOMES, STEP_UNREPORTED, STOPPED, STOP_LIMIT, STREAMS_PATH, SURFACE, THROUGH_THE_LOOP,
     TIER_OBLIGATIONS, TOOLKIT_DIRECTORY, TRY_IT_ADDRESSES, TRY_IT_KEY, TRY_IT_SERVICES,
     TRY_IT_STEPS, TRY_IT_TARGET, TYPE_CHECK_BASELINE, TYPE_CHECK_CARRIER, TYPE_CHECK_CHECKERS,
@@ -1684,6 +1684,22 @@ def self_test() -> int:
           [record[NOT_LOCALLY] for record in left_out]
           == ["it reads the open change", "it needs a service", None],
           f"read {[record[NOT_LOCALLY] for record in left_out]!r}")
+    grouped = mirrored_runs({"host": {"checks": [
+        {"workflow": "A run", "mirrors": "one"},
+        {"workflow": "A group", "jobs": [
+            {"job": "a", STEP: "First check", "mirrors": "two"},
+            {"job": "a", STEP: "Second check", "mirrors": "three"},
+            {"job": "a", STEP: "Third check", "mirrors": "four"},
+            {"job": "b", "mirrors": "five"}]}]}})
+    check("each record names its check: its step where it states one, else its workflow",
+          [(record[STEP], record["check"]) for record in grouped]
+          == [(None, "A run"), ("First check", "First check"), ("Second check", "Second check"),
+              ("Third check", "Third check"), (None, "A group")],
+          f"read {[(record[STEP], record['check']) for record in grouped]!r}")
+    check("and what answers for a grouped command is named by the check and its workflow",
+          "`Second check`" in as_text(grouped[2]["mirrored_by"])
+          and "`A group`" in as_text(grouped[2]["mirrored_by"]),
+          repr(grouped[2]["mirrored_by"]))
     runnerless = [c for c in loaded.values() if c.runner() is None]
     check(
         "an example states none, so the absent case is exercised too",
@@ -7202,6 +7218,14 @@ def self_test() -> int:
         {"full_suite": [{"workflow": planted_name}]})))
     check("a workflow no suite states is a suite of the release",
           kinds(of_the_host) == [(planted_name, RELEASE_WORKFLOW, False)], repr(of_the_host))
+    of_a_group = released_by(_with_a_shared_job(_at_release_beside_the_absence(
+        {"full_suite": [{"check": "Planted two"}, {"check": "Planted one"}]})))
+    check("each check of a shared job is a suite of the release, with the workflow that runs it",
+          [(one["name"], one["check"], one["workflow"], one["kind"])
+           for one in as_blocks(of_a_group["suites"])]
+          == [("Planted two", "Planted two", "A planted group", RELEASE_WORKFLOW),
+              ("Planted one", "Planted one", "A planted group", RELEASE_WORKFLOW)],
+          repr(of_a_group))
     by_tier = released_by(_with_a_mirrored_suite(_an_at_release(
         {"full_suite": [{"tier": "integration"}], "smoke": "integration"},
         workflow=planted_name)))
@@ -10777,6 +10801,26 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a job's mirrored command this reader cannot read",
          "host.checks[0].jobs[0].mirrors",
          _a_job_list_of([{"job": "a-job", "mirrors": {"command": "a-command"}}])),
+        ("a step written blank", f"host.checks[0].jobs[0].{STEP}",
+         _a_job_list_of([{"job": "a-job", STEP: "  ", "mirrors": "a-mirrored-command"}])),
+        ("a step written with nothing after it", f"host.checks[0].jobs[0].{STEP}",
+         _a_job_list_of([{"job": "a-job", STEP: None, "mirrors": "a-mirrored-command"}])),
+        ("a check name two steps state", f"host.checks[0].jobs[1].{STEP}",
+         _a_job_list_of([
+             {"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command"},
+             {"job": "b-job", STEP: "One check", "mirrors": "a-second-command"}])),
+        ("a check named as a workflow is", f"host.checks[0].jobs[0].{STEP}",
+         at("host.checks", [
+             {"workflow": "A group", "jobs": [
+                 {"job": "a-job", STEP: "A run", "mirrors": "a-mirrored-command"}]},
+             {"workflow": "A run", "mirrors": "a-second-command"}])),
+        ("a shared job with a member that states no step", f"host.checks[0].jobs[1].{STEP}",
+         _a_job_list_of([
+             {"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command"},
+             {"job": "a-job", "mirrors": "a-second-command"}])),
+        ("a path filter beside a step", "host.checks[0].jobs[0].paths",
+         _a_job_list_of([{"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command",
+                          "paths": ["a-tree/**"]}])),
         ("a path filter written as one glob rather than a list",
          "host.checks[0].paths", _a_path_filter_of("a-tree/**")),
         ("a glob of a path filter written blank", "host.checks[0].paths[1]",
@@ -11279,6 +11323,25 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
         ("a full suite entry naming a workflow no host check states",
          "test_tiers.at_release.full_suite[0].workflow",
          _at_release_beside_the_absence({"full_suite": [{"workflow": "nobody runs this"}]})),
+        ("a full suite entry naming a check no step states",
+         "test_tiers.at_release.full_suite[0].check",
+         _with_a_shared_job(_at_release_beside_the_absence(
+             {"full_suite": [{"check": "nobody runs this"}]}))),
+        ("a full suite entry naming a workflow as a check",
+         "test_tiers.at_release.full_suite[0].check",
+         _with_a_mirrored_suite(_at_release_beside_the_absence(
+             {"full_suite": [{"check": "A planted suite"}]}))),
+        ("a full suite entry naming a workflow whose job several checks share",
+         "test_tiers.at_release.full_suite[0].workflow",
+         _with_a_shared_job(_at_release_beside_the_absence(
+             {"full_suite": [{"workflow": "A planted group"}]}))),
+        ("a full suite listing one check twice",
+         "test_tiers.at_release.full_suite[1].check",
+         _with_a_shared_job(_at_release_beside_the_absence(
+             {"full_suite": [{"check": "Planted one"}, {"check": "Planted one"}]}))),
+        ("a suite whose verdict is a workflow several checks share",
+         "test_tiers.tiers[0].workflow",
+         _with_a_shared_job(_a_unit_suite(workflow="A planted group"))),
         ("a full suite entry naming a command no local check states",
          "test_tiers.at_release.full_suite[0].command",
          _at_release_beside_the_absence({"full_suite": [{"command": "nobody-runs-this"}]})),
@@ -11803,6 +11866,19 @@ def _with_a_mirrored_suite(mutate: Mutation, parts: list[Value] | None = None) -
         if parts is not None:
             entry["parts"] = parts
         checks.append(entry)
+        return mutate(data)
+
+    return composed
+
+
+def _with_a_shared_job(mutate: Mutation) -> Mutation:
+    def composed(data: Block) -> Block:
+        checks = _get(data, "host.checks")
+        if not isinstance(checks, list):
+            raise TypeError("host.checks holds no list to plant an entry in")
+        checks.append({"workflow": "A planted group", "triggers": "pull_request -> *", "jobs": [
+            {"job": "checks", STEP: "Planted one", "mirrors": "a-planted-runner one"},
+            {"job": "checks", STEP: "Planted two", "mirrors": "a-planted-runner two"}]})
         return mutate(data)
 
     return composed

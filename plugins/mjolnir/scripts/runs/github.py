@@ -253,7 +253,7 @@ SUITES_QUERY = (
     " workflowRun { databaseId createdAt event workflow { databaseId name } }"
     " checkRuns(first: 20, filterBy: {checkType: LATEST}) {"
     " pageInfo { hasNextPage }"
-    " nodes { steps(first: 50) { pageInfo { hasNextPage } nodes { status conclusion } } }"
+    " nodes { steps(first: 50) { pageInfo { hasNextPage } nodes { name status conclusion } } }"
     " } } } } } } }"
 )
 
@@ -958,7 +958,8 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
                 "concludes."
             ),
         )
-    steps = _steps(repo, identifier)
+    jobs = _run_jobs(repo, identifier)
+    steps = _executed(jobs)
     if steps is None:
         return dict(
             read,
@@ -976,7 +977,7 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
         record.get("conclusion") == PASSED,
         _superseded_by(repo, record),
     )
-    return dict(read, steps=steps, **reading)
+    return dict(read, steps=steps, **_with_checks(workflow, jobs, reading))
 
 
 def _clock() -> float:
@@ -1073,13 +1074,78 @@ def _member_of(node: config.Value, key: str, what: str) -> config.Value:
 OVERFLOW = "overflow"
 
 
-def _suite_steps(node: config.Value, what: str) -> int | str | None:
-    """How many steps one suite's jobs executed, `None` where unstated, `OVERFLOW` where cut.
+def _step_of(node: config.Value, what: str) -> config.Block:
+    return {
+        "name": str(_member_of(node, "name", what) or ""),
+        "status": str(_member_of(node, "status", what) or "").lower(),
+        "conclusion": str(_member_of(node, "conclusion", what) or "").lower(),
+    }
 
-    `_steps`'s rules, read off the query's answer: an empty job list and a job
-    with no steps are *unavailable* and never zero, a step that started counts,
-    and a skipped one ran nothing.
+
+def _executed(jobs: list[list[config.Block]] | None) -> int | None:
+    """How many steps the jobs executed, or `None` where that is unstated.
+
+    ⛔ `None` is *unavailable* and never zero. The host answers with no job list
+    for a run it has not expanded, and with a job carrying no step list at all;
+    zero executed steps is § 2's never-started reading, so collapsing the two
+    would report the queue about a run that executed everything it has.
+
+    ⛔ **A step that started counts, whether or not it concluded.** Reading the
+    conclusion alone counted a run cut off mid-step as having executed nothing --
+    the never-started reading, which is *the queue ate this run* about a run that
+    reached a runner and ran. ⚠️ A **skipped** step concluded and ran nothing, so
+    it is the one conclusion excluded by name.
     """
+    if not jobs or not all(jobs):
+        return None
+    return sum(
+        1 for steps in jobs for step in steps
+        if (step["conclusion"] != SKIPPED if step["conclusion"] else step["status"] in STARTED)
+    )
+
+
+# The step conclusions that say a step ran, each with whether it passed.
+RAN = {PASSED: True, "failure": False, "timed_out": False}
+CANCELLED = "cancelled"
+
+
+def _check_facts(name: str, names: list[str], jobs: list[list[config.Block]] | None) -> config.Block:
+    """One check's reading, off the steps of its run (§ 2)."""
+    if not jobs or not all(jobs):
+        return host_checks.check_reading(
+            None, None, False, "the host states no step list for this run, so its result is not "
+            "established (§ 2)")
+    held = [(steps, position) for steps in jobs for position, step in enumerate(steps)
+            if step["name"] == name]
+    if len(held) != 1:
+        return host_checks.check_reading(len(held), None, False)
+    steps, position = held[0]
+    concluded = steps[position]["conclusion"]
+    if concluded in RAN:
+        return host_checks.check_reading(1, True, RAN[str(concluded)])
+    if concluded == CANCELLED:
+        return host_checks.check_reading(1, False, False, "its step was cancelled")
+    if concluded == SKIPPED:
+        broke = [step for step in steps[:position] if step["name"] not in names
+                 and step["conclusion"] not in (PASSED, SKIPPED)]
+        return host_checks.check_reading(
+            1, False, False,
+            f"the setup step `{broke[0]['name']}` ended as {broke[0]['conclusion'] or 'unknown'} "
+            "before it" if broke else "its step was skipped")
+    return host_checks.check_reading(1, None, False)
+
+
+def _with_checks(workflow: object, jobs: list[list[config.Block]] | None,
+                 reading: config.Block) -> config.Block:
+    names = host_checks.checks_in(_configuration(), workflow)
+    if not names:
+        return reading
+    checks = [{"check": name, **_check_facts(name, names, jobs)} for name in names]
+    return {**host_checks.group_reading(checks, reading), "checks": [*checks]}
+
+
+def _suite_jobs(node: config.Value, what: str) -> list[list[config.Block]] | str:
+    """The steps of each of one suite's jobs, `OVERFLOW` where the page cut them."""
     jobs = _member_of(node, "checkRuns", what)
     if _member_of(_member_of(jobs, "pageInfo", what), "hasNextPage", what):
         return OVERFLOW
@@ -1089,9 +1155,7 @@ def _suite_steps(node: config.Value, what: str) -> int | str | None:
             f"{what} states a suite's jobs as something other than a list, so how "
             "many steps its run executed is unestablished"
         )
-    if not nodes:
-        return None
-    executed = 0
+    found: list[list[config.Block]] = []
     for job in nodes:
         steps = _member_of(job, "steps", what)
         if _member_of(_member_of(steps, "pageInfo", what), "hasNextPage", what):
@@ -1102,16 +1166,8 @@ def _suite_steps(node: config.Value, what: str) -> int | str | None:
                 f"{what} states a job's steps as something other than a list, so "
                 "how many steps its run executed is unestablished"
             )
-        if not listed:
-            return None
-        for step in listed:
-            concluded = str(_member_of(step, "conclusion", what) or "").lower()
-            status = str(_member_of(step, "status", what) or "").lower()
-            if concluded:
-                executed += 1 if concluded != SKIPPED else 0
-            elif status in STARTED:
-                executed += 1
-    return executed
+        found.append([_step_of(step, what) for step in listed])
+    return found
 
 
 def _suites(repo: str, commit: str, query: str = SUITES_QUERY) -> list[config.Block]:
@@ -1123,7 +1179,7 @@ def _suites(repo: str, commit: str, query: str = SUITES_QUERY) -> list[config.Bl
     about two hundred and forty. ⚠️ A suite no workflow run made is another
     application's and is not a run of this port's.
 
-    Given `STATES_QUERY`, the steps are not asked for and each run's `steps` is
+    Given `STATES_QUERY`, the steps are not asked for and each run's `jobs` is
     `None`: that listing answers whether runs exist and have concluded, and
     never a reading.
     """
@@ -1171,7 +1227,8 @@ def _suites(repo: str, commit: str, query: str = SUITES_QUERY) -> list[config.Bl
                 "event": _member_of(made_by, "event", what),
                 "status": str(_member_of(node, "status", what) or "").lower(),
                 "passed": str(_member_of(node, "conclusion", what) or "").lower() == PASSED,
-                "steps": _suite_steps(node, what) if query == SUITES_QUERY else None,
+                "jobs": config.as_value(_suite_jobs(node, what))
+                if query == SUITES_QUERY else None,
             })
         page = _member_of(suites, "pageInfo", what)
         if not _member_of(page, "hasNextPage", what):
@@ -1237,10 +1294,11 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
                 "concludes."
             ),
         )
-    steps = run["steps"]
-    if steps == OVERFLOW:
-        steps = _steps(repo, str(run["run"]))
-    if not isinstance(steps, int):
+    listed_jobs = run["jobs"]
+    jobs = (_run_jobs(repo, str(run["run"])) if listed_jobs == OVERFLOW else
+            [config.as_blocks(steps) for steps in config.as_list(listed_jobs)])
+    steps = _executed(jobs)
+    if steps is None:
         return dict(
             read,
             reading=None,
@@ -1251,7 +1309,32 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
             ),
         )
     reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run))
-    return dict(read, steps=steps, **reading)
+    return dict(read, steps=steps, **_with_checks(run["workflow"], jobs, reading))
+
+
+def _named_checks(runs: list[config.Block], listed: list[config.Block]
+                  ) -> tuple[list[config.Value], list[config.Value]]:
+    """The checks that failed and the ones with no result, over every concluded run.
+
+    A run whose job is one check's own is named by its workflow, which is that
+    check's name; a retired run's checks are its successor's to answer.
+    """
+    concluded = {run["run"] for run in listed if run["status"] == COMPLETED}
+    failed: list[config.Value] = []
+    not_run: list[config.Value] = []
+    for run in runs:
+        if run["run"] not in concluded or run["reading"] == host_checks.SUPERSEDED:
+            continue
+        checks = config.as_blocks(run.get("checks"))
+        if not any(check["reading"] != host_checks.GREEN for check in checks):
+            checks = [{"check": run["workflow"], "reading": run["reading"],
+                       "because": run.get("because") or run.get("unanswered")}]
+        for check in checks:
+            if check["reading"] == host_checks.GREEN:
+                continue
+            (failed if check["reading"] == host_checks.FAILED else not_run).append(
+                {**check, "workflow": run["workflow"], "run": run["run"]})
+    return failed, not_run
 
 
 # What a caller is told where the change's head is a later commit than the one asked
@@ -1427,6 +1510,8 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
     # stopped short of its bound is not one that ran out, and saying so would
     # report a timeout nobody reached.
     timed_out = waited and not settled and _clock() >= deadline
+    runs = [_reading_of(repo, run, listed) for run in listed]
+    failed, not_run = _named_checks(runs, listed)
     answer: config.Block = {
         "repo": repo,
         "commit": sha,
@@ -1435,7 +1520,9 @@ def settle(commit: str, change: str, wait: str = "no", kind: str = "") -> config
         "reached": reach["reached"],
         "not_reached": reach["not_reached"],
         "missing": [*missing],
-        "runs": [_reading_of(repo, run, listed) for run in listed],
+        "runs": [*runs],
+        "failed": failed,
+        "not_run": not_run,
         "settled": settled,
         "ended": "settled" if settled else ("timed_out" if timed_out else "not_waited"),
     }
@@ -1791,20 +1878,8 @@ def _hold_the_go(go: object, workflow: str, ref: str, values: list[tuple[str, st
         )
 
 
-def _steps(repo: str, run: str) -> int | None:
-    """How many steps the run's jobs executed, or `None` where that is unstated.
-
-    ⛔ `None` is *unavailable* and never zero. The host answers with no job list
-    for a run it has not expanded, and with a job carrying no step list at all;
-    zero executed steps is § 2's never-started reading, so collapsing the two
-    would report the queue about a run that executed everything it has.
-
-    ⛔ **A step that started counts, whether or not it concluded.** Reading the
-    conclusion alone counted a run cut off mid-step as having executed nothing --
-    the never-started reading, which is *the queue ate this run* about a run that
-    reached a runner and ran. ⚠️ A **skipped** step concluded and ran nothing, so
-    it is the one conclusion excluded by name.
-    """
+def _run_jobs(repo: str, run: str) -> list[list[config.Block]]:
+    """The steps of each job of one run, read off the run's own job listing."""
     what = f"the jobs of run `{run}` in `{repo}`"
     jobs = _paged(
         f"repos/{repo}/actions/runs/{run}/jobs",
@@ -1817,22 +1892,18 @@ def _steps(repo: str, run: str) -> int | None:
             f"{what} came back with something other than a job list in it, so "
             "how many steps the run's jobs executed is unestablished"
         )
-    if not jobs:
-        return None
-    executed = 0
+    found: list[list[config.Block]] = []
     for job in jobs:
         # ⛔ A shape this reader cannot walk is a **failed call**, while a list
-        # the host stated empty is the count being unavailable. Returning `None`
-        # for both would report precondition 3 unanswered about a body that was
-        # garbage, which is a decision nobody made rather than one the host made.
+        # the host stated empty is the count being unavailable: precondition 3
+        # reported unanswered about a body that was garbage would be a decision
+        # nobody made rather than one the host made.
         if not isinstance(job, dict):
             raise port.HostUnavailable(
                 f"{what} lists a job this reader cannot walk, so how many steps "
                 "the run's jobs executed is unestablished"
             )
         steps = job.get("steps")
-        if isinstance(steps, list) and not steps:
-            return None
         if not isinstance(steps, list):
             raise port.HostUnavailable(
                 f"{what} states a job's steps as something other than a list, so "
@@ -1844,12 +1915,8 @@ def _steps(repo: str, run: str) -> int | None:
                     f"{what} states a step this reader cannot walk, so how many "
                     "steps the run's jobs executed is unestablished"
                 )
-            concluded = step.get("conclusion")
-            if concluded:
-                executed += 1 if concluded != SKIPPED else 0
-            elif step.get("status") in STARTED:
-                executed += 1
-    return executed
+        found.append([_step_of(step, what) for step in steps])
+    return found
 
 
 def _superseded_by(repo: str, record: config.Block) -> str | None:

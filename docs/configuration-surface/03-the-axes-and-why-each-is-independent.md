@@ -70,11 +70,11 @@ independent:
      the capacity is on the surface beside the budget rather than left as a fact about a runner: at
      one job, `budget_minutes` is a queue budget, and a consumer that read the conclusion and
      stopped would send somebody to fix a diff over a queue.
-   - **The number of jobs a workflow splits into is what decides how long the queue is.** Which
-     prices, rather than overturns, this section's own ruling that each mirrored command takes a
-     workflow of its own: the cost there was stated as a checkout per command, and on a
-     single-runner account it is also a place in the line. The ruling stands — the alternative is
-     still a configuration `checks` cannot state.
+   - **The number of jobs a workflow splits into is what decides how long the queue is.** A
+     mirrored command with a workflow of its own costs a machine, a checkout and an installation,
+     and on a single-runner account also a place in the line. Short checks may therefore share a
+     job, each as a step named after it, because a result can still be read for each one
+     ([`schema.md § 2 → Several checks in one job`](../../plugins/mjolnir/config/schema/05-s2-code-host.md#several-checks-in-one-job-each-a-named-step)).
 
    Three keys beside `checks` say how the same commands run on a session's own machine before a
    push ([`schema.md § 18 → The checks a push starts, run here before it`](../../plugins/mjolnir/config/schema/21-s18-the-guard-on-a-command-the-host-has.md#the-checks-a-push-starts-run-here-before-it)):

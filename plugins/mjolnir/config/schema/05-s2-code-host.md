@@ -251,8 +251,8 @@ holds each stated step to it:
   setup step. An earlier check's failure then stops no later one, and after a failed setup no check
   runs;
 - it states no `continue-on-error`, under which the host reports a failure as a success;
-- its name is on one step of the job, and each step that runs a command after the first stated one
-  is itself stated.
+- its name is on one step of the whole workflow, and each step that runs a command after the first
+  stated one of its job is itself stated.
 
 **Each check has one of the four readings
 [a run has](#reading-a-runs-answer-and-what-a-failure-is), whatever the job's own
@@ -264,7 +264,7 @@ conclusion is**:
 | ran and failed | failed |
 | was skipped, as after a failed setup | never started, with the setup step that failed as the reason |
 | was cancelled | never started, with the cancellation as the reason |
-| is not in the job, or the job is not in the run | never started, with that as the reason |
+| is not in the run | never started, with that as the reason |
 | has a name two steps carry, or could not be read | not established, and reported as unread |
 
 A job that is green while one of its checks never started is therefore not a pass, and a reader

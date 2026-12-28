@@ -33,6 +33,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   [05-s2-code-host.md](schema/05-s2-code-host.md)
   - What a trigger states: the event, the types of it, and the ref
   - A workflow whose jobs mirror more than one command
+  - Several checks in one job, each a named step
   - A command that runs other commands, and the parts its run answers for
   - The two senses a path filter states, and why they are one key
   - Where the host's jobs run
