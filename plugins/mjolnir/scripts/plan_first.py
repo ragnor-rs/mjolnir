@@ -537,7 +537,7 @@ def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
             return None, f"the tracker cut its listing of the items in {value!r}"
         items = config.as_blocks(listing.get("items"))
         # ⛔ Open is the port's placing against `statuses` (§ 4.2), never a state word compared
-        # here: one tracker's word is not every project's. An item it could not place is kept as unplaced.
+        # here: one tracker's word is not every project's.
         placed = tracker.short_of("terminal", [*items])
         short = {_placed(config.as_block(one)) for one in config.as_list(placed.get("short"))}
         unplaced = {_placed(config.as_block(one))
@@ -1074,12 +1074,6 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
 
 
 def decide(root: str, named: Optional[str] = None, readings: Optional[Readings] = None) -> Decision:
-    """What a start does (§ 12): the item it takes, or that it ends and why.
-
-    ⛔ An item named is read against neither the plan nor the order. ⛔ A start with nothing named
-    never asks which work to start where the project keeps an ordering, and it never writes the
-    plan's file.
-    """
     ask = readings or Readings()
     got: Decision = {
         "case": NAMED, "exit": GOES_ON, "row": None, "plan": None, "plan_path": None,
