@@ -1167,8 +1167,8 @@ def decide(root: str, named: Optional[str] = None, readings: Optional[Readings] 
             return _ends(got, f"The ordering could not be read: {why_unread}.")
     work = _Work(root, ask, candidates, name)
     if work.gate is None and work.ungated:
-        got["report"].append(f"{work.ungated[0].upper()}{work.ungated[1:]}. So what it stops on was "
-                             "not checked here, and the start's own gate still asks it.")
+        got["report"].append("What the project's readiness list stops on was not checked here: "
+                             f"{work.ungated}. The start's own gate still asks it.")
     got["milestone"] = current["value"]
     if plan is not None:
         answered = _by_plan(got, plan, work, current, values, read, done, released)
@@ -1470,15 +1470,16 @@ def _world(plan: Reader = _no_plan, *, queue: Optional[list[str]] = None,
            done: Optional[dict[str, str]] = None, branching: Optional[str] = None,
            gating: Optional[Gating] = None, yielding: Sequence[str] = (),
            routes: Optional[dict[str, Optional[str]]] = None) -> Readings:
+    held = ({"0.2.0": _in("5", "12"), "0.3.0": _in("30")} if members is None else members)
+    known = {one["item"]: one["routed"] for some in held.values() for one in some}
     return Readings(
         plan=plan, current=current or _order("0.2.0", "0.3.0"),
         orderer=_ordering_of(["5", "12", "30"] if queue is None else queue),
         titles=lambda _root: _titles, gating=gating or (lambda _root: (_gate, "")),
         yielding=lambda _root: list(yielding), claims=_claims(claimed or {}),
         grouper=_grouping("0.2.0", "0.3.0"),
-        members=_members({"0.2.0": _in("5", "12"), "0.3.0": _in("30")}
-                         if members is None else members),
-        routes=lambda _root, _items: dict(routes or {}),
+        members=_members(held),
+        routes=lambda _root, _items: {**known, **(routes or {})},
         finished=lambda _root: _finished(done or {}), released=lambda _root: lambda _value: None,
         landing=lambda _root: landing or _landed(_BEFORE),
         branching=lambda _root, _value: branching)
@@ -1674,7 +1675,7 @@ def _holds_unread(decider: Decider) -> bool:
     return (all(_ended(one) and word in _said(one) and "identifier" not in _said(one)
                 for one, word in zip(got, words))
             and got[2]["case"] == UNREAD_PLAN
-            and "lanted: no list read" in _said(ungated) and "was not checked here" in _said(ungated)
+            and "planted: no list read" in _said(ungated) and "was not checked here" in _said(ungated)
             and _takes_it(astray, "5", ["12"]) and "planted: no 0.3.0" in _said(astray))
 
 

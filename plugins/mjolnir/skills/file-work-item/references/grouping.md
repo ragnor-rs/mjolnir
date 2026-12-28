@@ -28,7 +28,7 @@ where the value goes in `create_item`.
   ```
 
   Exit 0 goes on. Exit 5 prints the question of where it goes, put to the person and answered with
-  `--before` or `--after`. Any other exit opened nothing, 6 having written the place in this tree:
+  `--before` or `--after`. Exits 2 and 6 opened nothing, 6 having written the place in this tree:
   nothing is filed into it, and the reply carries what was printed. Where the refusal says that the
   project's record is no grouping, or that the tracker cannot open one, the person opens it on the
   tracker and says so, and the filing goes on then. The reply names an edit that still has to land.
