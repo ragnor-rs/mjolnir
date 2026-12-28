@@ -769,7 +769,7 @@ def _the_barred_command(check_that: Check, scratch: str, project: str) -> None:
 
     before, said = run("changed")
     found = re.search(r'"id": "([0-9a-f]{16})"', said)
-    answered, told = run("answer-change", "--change", found.group(1) if found else "", "--as",
+    answered, told = run("answer-change", "--change", str(found.group(1)) if found else "", "--as",
                          frozen.APPROVED, "--given", "yes", "--by", PERSON)
     after, last = run("changed")
     check_that("⛔ `research.py answer-change` records it where the project bars both, and `changed` "
@@ -821,7 +821,7 @@ def _each_kind(check_that: Check, project: str) -> None:
     where = os.path.join(research.HERE, "..", "config", "schema", "06-s3-tracker-port.md")
     with open(where, encoding="utf-8") as handle:
         stated = KINDS.search(handle.read())
-    kinds = [one.strip() for one in stated.group("kinds").split(",")] if stated else []
+    kinds = [one.strip() for one in str(stated.group("kinds")).split(",")] if stated else []
     check_that("⛔ each kind the setting is documented to take has a text planted for it here",
                bool(kinds) and set(kinds) == set(PLANTS), repr(kinds))
     for barred in (*([one] for one in kinds), kinds):
