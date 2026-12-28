@@ -1068,7 +1068,7 @@ shared resource, over every project's leases rather than one repository's.
   project's limit. A statement no session of its project has renewed for seven days lapses, and the
   report of what is held drops its own project's where the project states the name no longer and
   holds nothing under it.
-- **Every refusal, expired wait and report names the project holding each place.**
+- **Every refusal, expired wait and report names the session and the project holding each place.**
 - **The exits above reach it from anywhere.** The sweep is keyed on the session and runs before
   any configuration is read, since a session may take a place in one project and end in another. The
   project a call's end is matched by, where an identifier is missing, is the one the exit stands in.

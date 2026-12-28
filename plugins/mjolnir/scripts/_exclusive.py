@@ -205,15 +205,19 @@ def _reported(entry: Block, counted: int, leases: Held) -> str:
 
 
 def _who_holds(entry: Block, store: Path, session: str, now: float) -> str:
-    """The projects holding a shared resource and the ones in line ahead of this session."""
+    """The sessions holding a shared resource and the ones in line ahead, each with its project."""
     if not _sharing(entry):
         return ""
-    held = [_named_apart(entry, lease) for _path, lease in live_leases(store, now)
+
+    def named(record: Block) -> str:
+        return f"session {record.get('session')} of {_named_apart(entry, record)}"
+
+    held = [named(lease) for _path, lease in live_leases(store, now)
             if lease.get("resource") == _resource(entry)]
     line = _tickets(entry, store, now)
-    ahead = [_named_apart(entry, ticket)
+    ahead = [named(ticket)
              for _path, ticket in line[:_ahead(line, session, _whose(entry))]]
-    said = [f"{verb} {', '.join(f'{names.count(one)} from {one}' for one in sorted(set(names)))}"
+    said = [f"{verb} {', '.join(f'{names.count(one)} from {one}' for one in dict.fromkeys(names))}"
             for verb, names in (("its leases are", held), ("in line ahead are", ahead)) if names]
     return f" ({'; '.join(said)})" if said else ""
 

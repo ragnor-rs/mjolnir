@@ -192,8 +192,8 @@ Ordering the arm after the lease reddens only the ordering assertion while the r
 stayed green. An in-flight run is answered one level up before a job is ever read, so the
 in-flight break is caught only by the job-level plant beside it.
 
-On this repository, where nothing is exclusive, the arm answers an ordinary `Bash` call in about
-170ms against about 95ms for the boundary hook beside it and about 45ms of interpreter startup, the
-difference being the configuration read, which parses the surface. No cache stands between the arm
-and the reader: a stamp that said *nothing is exclusive here* would be a guard that a stale file
-can silently disable.
+On this repository, where one thing is exclusive, the full pass of the local checks, the guard
+answers an ordinary `Bash` call in about 660ms, against about 610ms with that entry removed, 73ms for
+the boundary hook beside it and 21ms of interpreter startup: medians of 30 rounds at a load of about
+30 on 18 processors. The entry adds one question to git. No cache stands between the guard and the
+reader: a stamp saying that nothing is held would be a guard that a stale file can silently disable.

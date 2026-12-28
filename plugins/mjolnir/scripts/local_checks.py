@@ -35,6 +35,7 @@ import fcntl
 import hashlib
 import json
 import os
+import pathlib
 import signal
 import subprocess
 import sys
@@ -1044,6 +1045,38 @@ def a_project(where: str, checks: list[reader.Block], host: reader.Block | None 
     return root
 
 
+def queued_here(repository: str, check_that: Callable[..., None]) -> None:
+    config = reader.load(repository)
+    entry = next((one for one in exclusive.resources_here(config)
+                  if one.get("shared_as") == "local-checks"), None)
+    check_that("this repository keeps one line for the full pass", entry is not None)
+    if entry is None:
+        return
+    launchers = spend.launchers_of(config)
+    plugin = os.path.dirname(HERE)
+    written = [
+        line.strip()
+        for beneath in ("skills", os.path.join("config", "schema"))
+        for at, _directories, names in os.walk(os.path.join(plugin, beneath))
+        for name in names if name.endswith(".md")
+        for line in pathlib.Path(at, name).read_text(encoding="utf-8").splitlines()
+        if line.strip().startswith("python3 ") and f'{COMMAND}" run ' in line]
+    check_that("the command lines the roles write for the pass are found", len(written) >= 4, written)
+    script = f"python3 /a/plugin/scripts/{COMMAND}"
+    for command in [*written, f"{script} --skills-root /a/tree run", f"{script} run",
+                    f"cd /a/tree && {script} run --root .", f"{script} run --root . > /a/log 2>&1"]:
+        check_that(f"a full pass takes a place in the line: {command}",
+                   exclusive.claims(entry, command, launchers))
+    for command in [f"{script} run --check Sound", f"{script} run --root . --check=Sound",
+                    f"{script} --skills-root /a/tree run --check Sound",
+                    *(f"{script} {word}" for word in ("plan", "read", "report", "--self-test")),
+                    f'{script} excuse --check "Deploy background run"',
+                    f"grep -rn '{COMMAND} run' docs",
+                    f"python3 /a/plugin/scripts/save.py keep --note '{COMMAND} run was green'"]:
+        check_that(f"and this takes none: {command}",
+                   not exclusive.claims(entry, command, launchers))
+
+
 def self_test() -> int:
     failures = 0
 
@@ -1069,6 +1102,9 @@ def self_test() -> int:
         return False, f"not refused: {answered!r}"
 
     print(f"Holding the checks a push starts, run here before it ({CITATION}):")
+    repository = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+    if os.path.exists(os.path.join(repository, reader.CONFIG_PATH)):
+        queued_here(repository, check_that)
     with tempfile.TemporaryDirectory() as made:
         scratch = os.path.realpath(made)
         marker = os.path.join(scratch, "started")

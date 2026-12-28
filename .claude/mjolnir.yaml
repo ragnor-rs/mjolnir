@@ -280,14 +280,14 @@ host:
     - workflow: "End-to-end register"
       mirrors: "python3 plugins/mjolnir/scripts/check_e2e_register.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading again, on the capacity half: `exclusive_resources` below is `[]`, so the
-    # lease arm installs nothing here and this run holds the carrier's suite rather than a verdict
-    # about this tree. The merge half *is* live here, and it is live in every session once this
-    # lands — which is why the run asserts both fail directions and not only the refusal.
+    # ⚠️ Both halves are live in this repository: the capacity half over the one entry of
+    # `exclusive_resources` below, and the merge half in every session. This run still holds the
+    # carrier's suite, on planted projects, rather than a verdict about this tree, and it asserts
+    # both fail directions and not only the refusal.
     - workflow: "Enforcement"
       mirrors: "python3 plugins/mjolnir/scripts/_enforce_suite.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
-    # ⚠️ The same reading as the entry above: `executed` below is `none`, so this run holds the
+    # ⚠️ Not live in this repository: `executed` below is `none`, so this run holds the
     # carrier's own suite rather than a verdict about this tree. No tier here stands a dependency
     # up for a run, which is the only tier § 16 is about.
     - workflow: "Executed count"
@@ -877,9 +877,28 @@ branch_model:
   regenerable:
     - "__pycache__"
     - ".DS_Store"
-  # Nothing contends. The only check this project runs is a python script with no daemon, no
-  # service and no machine-wide lock, so no lease is taken and none is synthesised.
-  exclusive_resources: []
+  # One full pass of the checks a push starts runs at a time on the machine, and the others wait in
+  # line: a pass takes half the processors and does not count the passes of other sessions. A
+  # single check run with `--check` takes no place, and neither does a self-test started directly.
+  # Another project on the machine joins the line by stating the same `shared_as`. The command is
+  # written with a directory because the bare word stands as a value in the hooks this repository
+  # ships, which `Names no other project` reads as a project's own value; both match the same calls.
+  exclusive_resources:
+    - name: "the full pass of the local checks"
+      cap: 1
+      subject: call
+      claimed_by:
+        - command: "bin/python3"
+          args_match: '^(-\S+ )*(\S*/)?local_checks\.py( --skills-root[= ]\S+)? run( |$)'
+      never_claims:
+        - command: "bin/python3"
+          args_match: '^(-\S+ )*(\S*/)?local_checks\.py( .*)? run( .*)? --check( |=)'
+      probe: null
+      background_end: process
+      wait_up_to: 1800
+      wait_holds_for: 120
+      shared_as: "local-checks"
+      ttl: 2400
 context:
   artifacts:
     # ⚠️ Measured rather than chosen: the one artifact concurrent sessions here coordinate

@@ -1274,8 +1274,13 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     refused = call(in_b, "two")
     check("⛔ a call in the second is refused, and the refusal names the first",
           denied(refused) and names[in_a] in _said(refused), _said(refused)[:240])
+    holder = f"session one of {names[in_a]}"
+    refused = call(in_b, "two", wait_up_to=1, wait_holds_for=30)
+    check("⛔ and the session holding the place, with the command that waits",
+          f"its leases are 1 from {holder}" in _said(refused)
+          and "wait --resource 1" in _said(refused), _said(refused))
     said, status = wait(in_b, "two", _Clock())
-    check("⛔ so does a wait that ran out", status == 1 and names[in_a] in said, said)
+    check("⛔ so does a wait that ran out, naming both", status == 1 and holder in said, said)
     check("⛔ and the report of what is held", names[in_a] in report(in_b), report(in_b))
     clear()
     call(in_a, "one")
@@ -1291,8 +1296,11 @@ def _shared_cases(check: Check, fresh: Callable[[str], Path], outside: str) -> N
     release_shared("holder", "session", "", "", str, clock.at)
     _said_second, behind = wait(in_a, "second", clock)
     check("⛔ a later wait of another project does not overtake the earlier one", behind == 1)
-    check("⛔ nor does a call of a project that states no wait at all",
-          denied(call(in_a, "third", now=clock.at)))
+    third = call(in_a, "third", now=clock.at)
+    check("⛔ nor does a call of a project that states no wait at all", denied(third))
+    check("and its refusal names the session of each one waiting ahead",
+          f"in line ahead are 1 from session first of {names[in_b]}, "
+          f"1 from session second of {names[in_a]}" in _said(third), _said(third))
     said, status = wait(in_b, "first", clock)
     check("the earlier one is served", status == 0 and "held for this session" in said, said)
     check("and its next call takes that place rather than a second",
