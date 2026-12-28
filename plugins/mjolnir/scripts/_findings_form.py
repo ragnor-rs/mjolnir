@@ -18,14 +18,14 @@ AGENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
 
 
 def claims_digest(document: reader.Block) -> str:
-    """A digest of what the critic itself wrote: its use, head, criterion and findings.
+    """A digest of what the critic itself wrote: its use, head, criterion, areas and findings.
 
     ⛔ Without what the dispatching role adds afterwards -- each finding's
     `reproduction` and the document's `agent` -- so the critic's own answer, as
     the harness saw it end, and the file the role kept of it answer the same
     digest (§ 49).
     """
-    written: reader.Block = {key: document.get(key) for key in ("use", "head", "criterion")
+    written: reader.Block = {key: document.get(key) for key in ("use", "head", "criterion", "areas")
                              if key in document}
     written["findings"] = [{key: value for key, value in finding.items() if key != "reproduction"}
                            for finding in _findings(document)]

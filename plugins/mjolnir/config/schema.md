@@ -382,6 +382,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - A critic critiques and never fixes
   - A finding counts only where it was reproduced
   - How many critics run
+  - The areas several critics answer for
   - What the critic's carrier holds, and what it never decides
 - 46. The settings a verified loop reads, and the default each one keeps
   [49-s46-the-settings-a-verified-loop-reads-and.md](schema/49-s46-the-settings-a-verified-loop-reads-and.md)

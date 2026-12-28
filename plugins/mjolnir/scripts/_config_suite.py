@@ -13364,7 +13364,7 @@ def _unread_suite(check: _Check) -> None:
     values no marker reaches, the critics and the budget.
     """
     print("\n§ 46, the settings a verified loop reads, and the default each one keeps:")
-    section_keys = ("contract", "critics", "qa_passes", "goal", "orchestration", "merge")
+    section_keys = ("contract", "critics", "critic_areas", "qa_passes", "goal", "orchestration", "merge")
     with open(os.path.join(EXAMPLES, "none.yaml"), encoding="utf-8") as handle:
         stated = _must_block(_load_yaml(handle.read(), "none.yaml"))
     check("the example the plants start from states every § 46 key",
@@ -13394,6 +13394,14 @@ def _unread_suite(check: _Check) -> None:
           held.get("goal.on_spent") == "stop", f"read {held.get('goal.on_spent')!r}")
     check("and a stated number of critics is read, the key carrying no mark",
           held.get("critics") == 2, f"read {held.get('critics')!r}")
+    check("the critics of a project that states nothing about areas are given none",
+          unstated.get("critic_areas") == "none", f"read {unstated.get('critic_areas')!r}")
+    by_change = copy.deepcopy(stated)
+    by_change["critic_areas"] = "by_change"
+    given_areas = loaded(by_change)
+    check("and areas a project asks for are read, the key carrying no mark",
+          given_areas.get("critic_areas") == "by_change" and given_areas.unread == {},
+          f"read {given_areas.get('critic_areas')!r}, unread {given_areas.unread!r}")
     check("and the value it stated is kept for the report",
           held.unread == {"goal.on_spent": "ask"},
           f"kept {held.unread!r}")
@@ -13512,6 +13520,8 @@ def _unread_suite(check: _Check) -> None:
          lambda d: d.__setitem__("critics", ["qa"]), "critics"),
         ("a count of critics written as a boolean",
          lambda d: d.__setitem__("critics", True), "critics"),
+        ("a misspelt value for the areas, which would otherwise read as none",
+         lambda d: d.__setitem__("critic_areas", "by_changes"), "critic_areas"),
         ("a QA pass cap of zero, which asks before any critic read the work",
          lambda d: d.__setitem__("qa_passes", 0), "qa_passes"),
         ("a QA pass cap written as a boolean",

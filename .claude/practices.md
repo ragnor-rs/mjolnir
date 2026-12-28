@@ -30,6 +30,23 @@ issue 913: the radius of a change is read from its paths and dependents
 
 Looked up at: https://docs.gitlab.com/development/code_review/
 
+## A reviewer asked to review only certain aspects of a change states which ones were reviewed
+
+Applies to: several reviewers or critics on one change
+
+issue 979: each critic's report states the areas it was given, and a needed area none states is
+named
+
+Looked up at: https://google.github.io/eng-practices/review/reviewer/looking-for.html
+
+## Results about one defect are grouped, and each result in the group keeps its own identifier
+
+Applies to: showing the findings of several reviewers or analysers together
+
+issue 979: findings of several critics about one defect are one group that keeps every id and probe
+
+Looked up at: https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html
+
 ## Where what a change affects cannot be determined, the wider check runs
 
 Applies to: any selection of checks or readers by what a change affects

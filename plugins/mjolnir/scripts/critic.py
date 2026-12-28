@@ -14,22 +14,33 @@ never reads it off the file. Whether a probe tests what its finding claims is
 the dispatching role's reading.
 
 Usage:
-    critic.py form                                 the findings format
+    critic.py form [--with-areas]                  the findings format, with the field a critic
+                                                   given areas states them in
     critic.py agent [--file F]                     hold the agent definition's tool list
     critic.py probes --file F                      list every probe, to be read before any is run
     critic.py reproduce --file F --root R [--timeout S]
                                                    run each probe in R and bind what came back
     critic.py tally --file F --root R              which findings count, at R's state now
+    critic.py areas --base B --head H --critics N [--add AREA=WHY]... --root R --skills-root S
+                                                   the areas a change needs, shared out over N critics
+    critic.py covered --base B --head H --file F... [--add AREA=WHY]... --root R --skills-root S
+                                                   which needed area no report states
+    critic.py briefs --file F... --skills-root S   hold the briefs of one round, before the dispatch
+    critic.py together --file F... --root R [--same 1:f1,2:f3]... [--against 1:f2,2:f4]...
+                                                   every finding of several reports, grouped by defect
     critic.py figures --root R --since T [--until T]
                                                    count what the kept diff readings of R's
                                                    repository found, by the tree each was read in
     critic.py --self-test                          plant each refused shape and assert the refusal
 
 Exit status: 0 the answer was produced (for `agent`: the tool list holds; for
-`tally`: no finding counts), 1 a request was refused, the tool list was
-refused, or `tally` found a finding that counts, 2 a file or the tree could
-not be read, or a findings file does not hold to the format. `figures` prints
-its counts and exits 2 where they leave out a report it lists as unread.
+`tally` and `together`: no finding counts; for `covered`: no needed area is
+missing; for `briefs`: no brief departs from the rule), 1 a request was refused,
+the tool list was refused, `tally` or `together` found a finding that counts, or
+`covered` or `briefs` found what it names, 2 a file or the tree could not be
+read, or a findings file does not hold to the format, 3 the project gives critics
+no areas, so `areas` and `covered` do not run. `figures` prints its counts and
+exits 2 where they leave out a report it lists as unread.
 """
 
 from __future__ import annotations
@@ -37,6 +48,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -45,6 +57,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from collections.abc import Collection, Sequence
 from typing import Callable
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -52,7 +65,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
+import _critic_areas as critic_areas  # noqa: E402
 import _record_store as record_store  # noqa: E402 -- § 44's binding, never a second one
+import radius  # noqa: E402
 from _frontmatter import CITATION, Unreadable as Unreadable, frontmatter, tools_of  # noqa: E402
 from _findings_form import (  # noqa: E402
     AGENT_ID as AGENT_ID, _findings, claims_digest as claims_digest,
@@ -77,6 +92,8 @@ CRITERION = re.compile(r"^c[1-9][0-9]*$")
 SETTLED = re.compile(r"^s[1-9][0-9]*$")
 SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 NONZERO = "nonzero"
+NONE_STATED = "none stated"
+NO_AREAS = 3
 
 FORM: reader.Block = {
     "format": f"JSON, one document per critic's pass, `format: {FORMAT}`",
@@ -124,7 +141,9 @@ FORM: reader.Block = {
     },
 }
 
-DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings", "agent"}
+AREAS_FIELD = (f"the areas your brief gave you, as a list out of {', '.join(critic_areas.AREAS)}: "
+               "the use `diff` only")
+DOCUMENT_KEYS = {"format", "use", "head", "criterion", "findings", "agent", "areas"}
 FINDING_KEYS = {"id", "claim", "where", "firing", "dormancy", "answered", "probe", "reproduction"}
 PROBE_KEYS = {"command", "expect_exit"}
 REPRODUCTION_KEYS = {"command", "expect_exit", "head", "worktree", "status", "output", "taken"}
@@ -210,6 +229,12 @@ def validate(value: reader.Value) -> reader.Block:
                             f"criterion's test, which it names (§ 44, {CITATION}).")
     elif "criterion" in document:
         raise Malformed(f"only a `test` pass names a criterion ({CITATION}).")
+    if "areas" in document:
+        if document.get("use") != "diff":
+            raise Malformed(f"only a `diff` pass states areas ({CITATION}).")
+        wrong = critic_areas.refused_areas(document.get("areas"))
+        if wrong is not None:
+            raise Malformed(f"the document's areas {wrong} ({CITATION}).")
     findings = document.get("findings")
     if not isinstance(findings, list):
         raise Malformed(f"the document's findings are not a list ({CITATION}).")
@@ -408,6 +433,66 @@ def tally(document: reader.Block, root: str) -> reader.Block:
             "unreproduced": unreproduced, "stale": stale}
 
 
+def _references(given: Sequence[str], known: Collection[str], option: str) -> list[list[str]]:
+    out: list[list[str]] = []
+    for one in given:
+        named = [part.strip() for part in one.split(",")]
+        unknown = [part for part in named if part not in known]
+        if unknown:
+            raise CriticError(f"`{option} {one}` names {', '.join(unknown)}, which no report holds; "
+                              f"a finding is named as `1:f2`, its report's place and its id "
+                              f"({CITATION}).")
+        if len(named) < 2 or len(set(named)) != len(named):
+            raise CriticError(f"`{option} {one}` does not name two different findings or more "
+                              f"({CITATION}).")
+        out.append(named)
+    return out
+
+
+def together(documents: list[reader.Block], root: str, same: Sequence[str],
+             against: Sequence[str]) -> reader.Block:
+    held: dict[str, reader.Block] = {}
+    for place, document in enumerate(documents, start=1):
+        read = tally(document, root)
+        states: dict[str, reader.Block] = {}
+        for state in ("counted", "unreproduced", "stale"):
+            for entry in reader.as_blocks(read[state]):
+                said = f"moved: {reader.as_text(entry['moved'])}" if state == "stale" else \
+                    reader.as_text(entry.get("why"))
+                states[reader.as_text(entry.get("id"))] = {"state": state, "why": said or None}
+        for finding in _findings(document):
+            ident = reader.as_text(finding.get("id"))
+            shown: reader.Block = {"finding": f"{place}:{ident}", "report": place, "id": ident}
+            if "areas" in document:
+                shown["areas"] = document["areas"]
+            for part in ("claim", "where", "firing", "dormancy", "probe"):
+                if part in finding:
+                    shown[part] = finding[part]
+            held[f"{place}:{ident}"] = {**shown, **states[ident], "against": []}
+    groups = _references(same, held, "--same")
+    placed = [one for group in groups for one in group]
+    twice = sorted({one for one in placed if placed.count(one) > 1})
+    if twice:
+        raise CriticError(f"{', '.join(twice)} is given to two groups; a finding is about one "
+                          f"defect, so join the groups or leave it in one ({CITATION}).")
+    for contrary in _references(against, held, "--against"):
+        for one in contrary:
+            marked = reader.as_texts(held[one]["against"])
+            held[one]["against"] = [*marked, *(other for other in contrary
+                                               if other != one and other not in marked)]
+    grouped = {group[0]: group for group in groups}
+    shown_groups: list[reader.Value] = []
+    for name in held:
+        opening = next((first for first, group in grouped.items() if name in group), None)
+        if opening is None:
+            shown_groups.append({"findings": [held[name]]})
+        elif opening in grouped and name == min(grouped[opening], key=list(held).index):
+            shown_groups.append({"findings": [held[one] for one in grouped[opening]]})
+    return {"head": record_store.head(root), "reports": len(documents), "findings": len(held),
+            "counted": sum(one["state"] == "counted" for one in held.values()),
+            "groups": shown_groups}
+
+
 def moment(text: str) -> datetime.datetime:
     try:
         at = datetime.datetime.fromisoformat(text)
@@ -418,22 +503,53 @@ def moment(text: str) -> datetime.datetime:
     return at
 
 
+def _first_reading(at_one_head: list[reader.Block]) -> list[reader.Block]:
+    out = at_one_head[:1]
+    seen = set(reader.as_texts(out[0].get("areas"))) if out else set[str]()
+    for document in at_one_head[1:]:
+        areas = set(reader.as_texts(document.get("areas")))
+        if seen and areas - seen:
+            out.append(document)
+            seen |= areas
+    return out
+
+
+def _ran_elsewhere(documents: list[reader.Block]) -> int:
+    return sum(not reproduced(one) and isinstance(run := one.get("reproduction"), dict)
+               and reader.as_block(run).get("head") != document.get("head")
+               for document in documents for one in _findings(document))
+
+
 def _counts(documents: list[reader.Block]) -> reader.Block:
-    first: dict[str, reader.Block] = {}
+    heads: dict[str, list[reader.Block]] = {}
     for document in documents:
-        first.setdefault(reader.as_text(document.get("head")), document)
+        heads.setdefault(reader.as_text(document.get("head")), []).append(document)
+    first = [document for held in heads.values() for document in _first_reading(held)]
     findings = [one for document in documents for one in _findings(document)]
     return {
-        "readings": len(documents), "heads": len(first), "findings": len(findings),
+        "readings": len(documents), "heads": len(heads),
+        "heads_several": sum(len(held) > 1 for held in heads.values()),
+        "no_area": sum("areas" not in document for document in documents),
+        "findings": len(findings),
         "reproduced": sum(reproduced(one) for one in findings),
         "not_run": sum("reproduction" not in one for one in findings),
-        "ran_elsewhere": sum(
-            not reproduced(one) and isinstance(run := one.get("reproduction"), dict)
-            and reader.as_block(run).get("head") != document.get("head")
-            for document in documents for one in _findings(document)),
-        "reproduced_first": sum(reproduced(one) for document in first.values()
+        "ran_elsewhere": _ran_elsewhere(documents),
+        "reproduced_first": sum(reproduced(one) for document in first
                                 for one in _findings(document)),
+        "ran_elsewhere_first": _ran_elsewhere(first),
     }
+
+
+def _by_area(documents: list[reader.Block]) -> reader.Block:
+    rows: dict[str, list[reader.Block]] = {}
+    for document in documents:
+        for area in reader.as_texts(document.get("areas")) or [NONE_STATED]:
+            rows.setdefault(area, []).append(document)
+    return {area: {"readings": len(rows[area]),
+                   "findings": sum(len(_findings(one)) for one in rows[area]),
+                   "reproduced": sum(reproduced(found) for one in rows[area]
+                                     for found in _findings(one))}
+            for area in (*critic_areas.AREAS, NONE_STATED) if area in rows}
 
 
 def _when_read(reading: tuple[str, str, reader.Block]) -> tuple[str, str]:
@@ -475,6 +591,8 @@ def figures(directory: str, since: datetime.datetime, until: datetime.datetime) 
         key: sum(value for row in rows if isinstance(value := row[key], int))
         for key in _counts([])}
     return {"since": since.isoformat(), "until": until.isoformat(), "trees": len(rows), **total,
+            "by_area": _by_area([document for readings in held.values()
+                                 for _at, _agent, document in readings]),
             "by_tree": by_tree, "unread": unread}
 
 
@@ -486,6 +604,48 @@ def _arg(args: argparse.Namespace, name: str) -> str | None:
     return given if isinstance(given, str) else None
 
 
+def _args(args: argparse.Namespace, name: str) -> list[str]:
+    given: object = getattr(args, name, None)
+    return reader.as_texts(reader.as_value(given))
+
+
+def _areas_command(chosen: str, args: argparse.Namespace) -> int:
+    config = reader.load(_arg(args, "skills_root") or ".")
+    if config.get(reader.CRITIC_AREAS_KEY) != reader.CRITIC_AREAS_BY_CHANGE:
+        _print({"runs": False, "reason": (
+            f"`{reader.CRITIC_AREAS_KEY}` is not `{reader.CRITIC_AREAS_BY_CHANGE}`, so every critic "
+            f"is given the same brief and no area ({CITATION}).")})
+        return NO_AREAS
+    run = radius.git_runner(os.path.abspath(_arg(args, "root") or "."))
+    base, head = _arg(args, "base") or "", _arg(args, "head") or ""
+    read = critic_areas.needs(run, config, base, head,
+                              critic_areas.additions(_args(args, "add")))
+    answer = critic_areas.answer(read)
+    if chosen == "areas":
+        count: object = getattr(args, "critics", None)
+        held = critic_areas.shared_out(list(read.needed), count if isinstance(count, int) else 0)
+        _print({"runs": True, "critics": [
+            {"areas": list[reader.Value](one), "brief_line": critic_areas.areas_line(one)}
+            for one in held], **answer})
+        return 0
+    missing, reports = critic_areas.covered(
+        list(read.needed), {one: load(one) for one in _args(args, "file")},
+        critic_areas.change_commits(run, base, head))
+    _print({"runs": True, "holds": not missing, "missing": list[reader.Value](missing),
+            "brief_line": critic_areas.areas_line(missing) if missing else None,
+            "reports": reports, **answer})
+    return 1 if missing else 0
+
+
+def _briefs_command(args: argparse.Namespace) -> int:
+    config = reader.load(_arg(args, "skills_root") or ".")
+    texts = [Path(one).read_text(encoding="utf-8") for one in _args(args, "file")]
+    departures = critic_areas.brief_departures(
+        texts, config.get(reader.CRITIC_AREAS_KEY) == reader.CRITIC_AREAS_BY_CHANGE)
+    _print({"briefs": len(texts), "holds": not departures, "departures": departures})
+    return 1 if departures else 0
+
+
 def _print(answer: reader.Value) -> None:
     print(json.dumps(answer, indent=2, ensure_ascii=False))
 
@@ -494,7 +654,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--self-test", action="store_true")
     sub = parser.add_subparsers(dest="operation")
-    sub.add_parser("form")
+    form = sub.add_parser("form")
+    form.add_argument("--with-areas", action="store_true",
+                      help="print the field a critic given areas states them in")
     agent = sub.add_parser("agent")
     agent.add_argument("--file", default=AGENT, help="the agent definition to hold")
     for name in ("probes", "reproduce", "tally"):
@@ -504,6 +666,29 @@ def build_parser() -> argparse.ArgumentParser:
             command.add_argument("--root", required=True, help="the tree the probes run in")
         if name == "reproduce":
             command.add_argument("--timeout", type=float, default=300.0)
+    for name in ("areas", "covered"):
+        command = sub.add_parser(name)
+        command.add_argument("--base", required=True, help="the ref the change merges into")
+        command.add_argument("--head", required=True, help="the change's head")
+        command.add_argument("--add", action="append", default=list[str](), metavar="AREA=WHY",
+                             help="an area the role sees the change needs, and why")
+        command.add_argument("--root", required=True, help="the tree the change is in")
+        command.add_argument("--skills-root", required=True, help="the skills root (§ 1)")
+        if name == "areas":
+            command.add_argument("--critics", type=int, required=True,
+                                 help="how many critics read the diff")
+        else:
+            command.add_argument("--file", action="append", default=list[str](), help="a findings file")
+    briefs = sub.add_parser("briefs")
+    briefs.add_argument("--file", action="append", required=True, help="one critic's brief")
+    briefs.add_argument("--skills-root", required=True, help="the skills root (§ 1)")
+    joined = sub.add_parser("together")
+    joined.add_argument("--file", action="append", required=True, help="a findings file")
+    joined.add_argument("--root", required=True, help="the tree the probes ran in")
+    joined.add_argument("--same", action="append", default=list[str](), metavar="1:f1,2:f3",
+                        help="findings about one defect, each as its report's place and its id")
+    joined.add_argument("--against", action="append", default=list[str](), metavar="1:f2,2:f4",
+                        help="findings that contradict each other")
     counted = sub.add_parser("figures")
     counted.add_argument("--root", required=True, help="a tree of the repository")
     counted.add_argument("--since", required=True, help="a time with its zone")
@@ -519,7 +704,9 @@ def main(argv: list[str]) -> int:
         return self_test()
     chosen = _arg(args, "operation")
     if chosen == "form":
-        _print(FORM)
+        with_areas: object = getattr(args, "with_areas", False)
+        _print({**FORM, "fields": {**reader.as_block(FORM["fields"]), "areas": AREAS_FIELD}}
+               if with_areas else FORM)
         return 0
     if chosen is None:
         parser.print_usage(sys.stderr)
@@ -535,6 +722,16 @@ def main(argv: list[str]) -> int:
             reasons = check_agent(text)
             _print({"agent": path, "holds": not reasons, "refused": list[reader.Value](reasons)})
             return 1 if reasons else 0
+        if chosen in ("areas", "covered"):
+            return _areas_command(chosen, args)
+        if chosen == "briefs":
+            return _briefs_command(args)
+        if chosen == "together":
+            shown = together([load(one) for one in _args(args, "file")],
+                             os.path.abspath(_arg(args, "root") or "."), _args(args, "same"),
+                             _args(args, "against"))
+            _print(shown)
+            return 1 if shown["counted"] else 0
         if chosen == "figures":
             import handback  # noqa: PLC0415 -- where a kept report is
 
@@ -565,7 +762,10 @@ def main(argv: list[str]) -> int:
     except (Unreadable, record_store.Unreadable) as error:
         print(str(error), file=sys.stderr)
         return 2
-    except CriticError as error:
+    except (reader.ConfigError, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    except (CriticError, critic_areas.AreaError) as error:
         _print({"refused": str(error)})
         return 1
 
@@ -612,7 +812,8 @@ def _figure_cases(where: str) -> int:
         failures += not ok
 
     def keep(agent: str, tree: str, minute: int, head: str, *statuses: int | None,
-             use: str = "diff", day: str = "10", ran_at: str = "") -> str:
+             use: str = "diff", day: str = "10", ran_at: str = "",
+             areas: Sequence[str] = ()) -> str:
         found: list[reader.Value] = []
         for index, status in enumerate(statuses, start=1):
             finding: reader.Block = {"id": f"f{index}", "claim": "zq-claim", "where": "a.txt",
@@ -625,6 +826,8 @@ def _figure_cases(where: str) -> int:
             found.append(finding)
         document: reader.Block = {"format": FORMAT, "use": use, "head": head * 40,
                                   "findings": found}
+        if areas:
+            document["areas"] = list[reader.Value](areas)
         path, _digest = handback.keep(os.path.join(where, "kept"), "repo", agent, AGENT_TYPE,
                                       document, f"/t/{tree}")
         record_path = path[: -len(".json")] + handback.RECORD
@@ -646,12 +849,15 @@ def _figure_cases(where: str) -> int:
     got = figures(directory, since, until)
     check_that("⛔ readings, heads, and findings reproduced or never run, by tree",
                got["by_tree"] == {
-                   "1-one": {"readings": 3, "heads": 2, "findings": 4, "reproduced": 3,
-                             "not_run": 1, "ran_elsewhere": 0, "reproduced_first": 2},
-                   "2-two": {"readings": 1, "heads": 1, "findings": 1, "reproduced": 0,
-                             "not_run": 0, "ran_elsewhere": 0, "reproduced_first": 0},
-                   "3-three": {"readings": 1, "heads": 1, "findings": 2, "reproduced": 1,
-                               "not_run": 0, "ran_elsewhere": 1, "reproduced_first": 1}},
+                   "1-one": {"readings": 3, "heads": 2, "heads_several": 1, "no_area": 3,
+                             "findings": 4, "reproduced": 3, "not_run": 1, "ran_elsewhere": 0,
+                             "reproduced_first": 2, "ran_elsewhere_first": 0},
+                   "2-two": {"readings": 1, "heads": 1, "heads_several": 0, "no_area": 1,
+                             "findings": 1, "reproduced": 0, "not_run": 0, "ran_elsewhere": 0,
+                             "reproduced_first": 0, "ran_elsewhere_first": 0},
+                   "3-three": {"readings": 1, "heads": 1, "heads_several": 0, "no_area": 1,
+                               "findings": 2, "reproduced": 1, "not_run": 0, "ran_elsewhere": 1,
+                               "reproduced_first": 1, "ran_elsewhere_first": 1}},
                str(got))
     check_that("and their totals, over the range alone",
                (got["trees"], got["readings"], got["heads"], got["reproduced"],
@@ -665,6 +871,29 @@ def _figure_cases(where: str) -> int:
     after = figures(directory, since, until)
     check_that("⛔ a report edited after its hand-back is listed unread, and in no count",
                after["unread"] == ["edited"] and after["readings"] == 5, str(after))
+    day = moment("2026-01-05T00:00:00Z"), moment("2026-01-06T00:00:00Z")
+    keep("code", "4-four", 1, "f", 1, 1, day="05", areas=("behaviour", "harm"))
+    keep("docs", "4-four", 2, "f", 1, 0, day="05", areas=("texts",), ran_at="e")
+    keep("docs-again", "4-four", 3, "f", 1, 1, 1, day="05", areas=("texts",))
+    keep("unstated", "4-four", 4, "f", 1, day="05")
+    split = reader.as_block(reader.as_block(figures(directory, *day)["by_tree"])["4-four"])
+    check_that("⛔ two reports of one round with different areas are one first reading, and a second "
+               "reading of an area, or one stating none, is not in it",
+               (split["reproduced_first"], split["ran_elsewhere_first"], split["reproduced"],
+                split["heads"], split["heads_several"], split["no_area"]) == (3, 1, 7, 1, 1, 1),
+               str(split))
+    check_that("and what each area's reports found is counted by area, those stating none apart",
+               figures(directory, *day)["by_area"] == {
+                   "behaviour": {"readings": 1, "findings": 2, "reproduced": 2},
+                   "texts": {"readings": 2, "findings": 5, "reproduced": 4},
+                   "harm": {"readings": 1, "findings": 2, "reproduced": 2},
+                   NONE_STATED: {"readings": 1, "findings": 1, "reproduced": 1}},
+               str(figures(directory, *day)["by_area"]))
+    keep("before-areas", "5-five", 1, "f", 1, day="06")
+    keep("with-areas", "5-five", 2, "f", 1, day="06", areas=("texts",))
+    closed = figures(directory, moment("2026-01-06T00:00:00Z"), moment("2026-01-07T00:00:00Z"))
+    check_that("a first report that states no area is the first reading by itself",
+               closed["reproduced_first"] == 1 and closed["no_area"] == 1, str(closed))
     check_that("a store that keeps no report counts none",
                figures(os.path.join(where, "nowhere"), since, until)["readings"] == 0)
     refused = False
@@ -703,6 +932,281 @@ def _figure_cases(where: str) -> int:
     check_that("⛔ a range that ends before it opens is refused, never read as no finding",
                backwards == 1 and "refused" in answer and "readings" not in answer,
                f"{backwards} {answer}")
+    return failures
+
+
+def _answered(argv: list[str]) -> tuple[int, reader.Block]:
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        code = main(argv)
+    loaded: object = json.loads(out.getvalue() or "{}")
+    return code, reader.as_block(reader.as_value(loaded))
+
+
+def _area_cases(where: str) -> int:
+    failures = 0
+
+    def check_that(name: str, ok: bool, detail: object = "") -> None:
+        nonlocal failures
+        print(f"  {'ok  ' if ok else 'FAIL'}  {name}" + ("" if ok else f": {detail}"))
+        failures += not ok
+
+    print("the areas, and the classes that belong to them")
+    surface = Path(critic_areas.SURFACE_PART).read_text(encoding="utf-8")
+    check_that("⛔ the areas are the ones the surface's table states",
+               critic_areas.surface_areas(surface) == critic_areas.AREAS,
+               critic_areas.surface_areas(surface))
+    row = next(line for line in surface.splitlines() if line.startswith("| `harm` |"))
+    for name, planted in (("lacks an area", surface.replace(row + "\n", "")),
+                          ("adds one", surface.replace(row, f"{row}\n{row.replace('harm', 'speed')}"))):
+        check_that(f"⛔ a table that {name} no longer agrees",
+                   critic_areas.surface_areas(planted) != critic_areas.AREAS)
+    listed = Path(critic_areas.CLASS_LIST).read_text(encoding="utf-8")
+    check_that("every class of the review's list belongs to exactly one area",
+               critic_areas.class_refusals(listed) == [], critic_areas.class_refusals(listed))
+    marker = "**A restated fact.** Area: `texts`."
+    for name, now, said in (("no area", "**A restated fact.**", "states no area"),
+                            ("two areas", f"{marker} Area: `harm`.", "states 2 areas"),
+                            ("an unknown area", marker.replace("texts", "speed"), "'speed'")):
+        refusals = critic_areas.class_refusals(listed.replace(marker, now))
+        check_that(f"⛔ a class of {name} is refused by its name",
+                   len(refusals) == 1 and "'A restated fact.'" in refusals[0]
+                   and said in refusals[0], refusals)
+    check_that("⛔ a list that is not found is refused, never read as one that holds",
+               bool(critic_areas.class_refusals("nothing here")))
+
+    print("the areas a change needs")
+    root = os.path.join(where, "changed")
+    os.makedirs(root)
+    for words in (("init", "-q"), ("config", "user.email", "the-suite"),
+                  ("config", "user.name", "suite"), ("config", "commit.gpgsign", "false")):
+        _git(root, *words)
+
+    def change(branch: str, files: dict[str, str]) -> str:
+        _git(root, "checkout", "-q", *(("-b", branch, "base") if branch != "base" else
+                                       ("-b", branch)))
+        for name, text in files.items():
+            path = Path(root, name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        _git(root, "add", ".")
+        _git(root, "commit", "-q", "-m", branch)
+        return record_store.head(root)
+
+    change("base", {"auth/login.py": "x = 1\n", "app.py": "import helper\n", "a.py": "y = 1\n",
+                    "notes.md": "one\n", "drop/old.sql": "1\n"})
+    both = change("both", {"auth/login.py": "x = 2\n", "notes.md": "two\n"})
+    neither = change("neither", {"a.py": "y = 2\n"})
+    change("outward", {"helper.py": "z = 1\n", "alone.py": "w = 1\n"})
+    change("one-way", {"drop/old.sql": "2\n"})
+    with open(os.path.join(HERE, "..", "config", "examples", "none.yaml"),
+              encoding="utf-8") as handle:
+        example = handle.read()
+
+    def project(name: str, setting: str, lists: bool) -> str:
+        skills = os.path.join(where, name)
+        os.makedirs(os.path.join(skills, ".claude"))
+        stated = example.replace("\ncritic_areas: none\n", f"\n{setting}\n")
+        loaded: object = reader._load_yaml(stated, name)
+        document = reader.as_block(reader.as_value(loaded))
+        levels = reader.as_block(document.get("levels"))
+        levels["radius"] = {"mode": "read", "guarded": ["auth/**"], "irreversible": ["drop/*.sql"]} \
+            if lists else {"mode": "none"}
+        document["levels"] = levels
+        _write(os.path.join(skills, ".claude", "mjolnir.yaml"), document)
+        return skills
+
+    on, off = project("on", "critic_areas: by_change", True), project("off", "", True)
+    unlisted = project("unlisted", "critic_areas: by_change", False)
+
+    def areas(head: str, *more: str, skills: str = on, count: int = 1,
+              base: str = "base") -> tuple[int, reader.Block]:
+        return _answered(["areas", "--base", base, "--head", head, "--critics", str(count),
+                          "--root", root, "--skills-root", skills, *more])
+
+    def names(answer: reader.Block, key: str) -> list[str]:
+        return [reader.as_text(one.get("area")) for one in reader.as_blocks(answer.get(key))]
+
+    code, read = areas("both")
+    check_that("⛔ a guarded path and a document need harm and texts, each with why",
+               code == 0 and names(read, "needed") == ["behaviour", "texts", "harm"]
+               and all(one.get("why") for one in reader.as_blocks(read["needed"])), read)
+    code, read = areas("neither")
+    said = reader.as_text(read.get("reply_line"))
+    check_that("⛔ a change touching neither needs neither, and the reply's line names each area left "
+               "out with the reason",
+               code == 0 and names(read, "needed") == ["behaviour"]
+               and names(read, "left_out") == ["texts", "harm", "structure"]
+               and all(f"{one['area']} ({one['why']})" in said
+                       for one in reader.as_blocks(read["left_out"])), read)
+    check_that("a path that cannot be undone needs harm",
+               names(areas("one-way")[1], "needed") == ["behaviour", "harm"])
+    code, read = areas("outward")
+    why = str(reader.as_blocks(read["needed"])[-1].get("why"))
+    check_that("an added file another names needs structure, and one nothing names does not",
+               names(read, "needed") == ["behaviour", "structure"] and "helper.py" in why
+               and "alone.py" not in why, read)
+    code, read = areas("both", base="no-such-ref")
+    check_that("⛔ a change that cannot be read needs every area, and says so",
+               names(read, "needed") == list(critic_areas.AREAS)
+               and "could not be read" in str(read["needed"]), read)
+    check_that("a project that lists no guarded path has harm read on every change",
+               "harm" in names(areas("neither", skills=unlisted)[1], "needed"))
+    code, read = areas("neither", "--add", "harm=it sends money")
+    check_that("an area the role adds is needed, with its reason, and no longer left out",
+               names(read, "needed") == ["behaviour", "harm"] and "it sends money" in str(read)
+               and "harm" not in names(read, "left_out"), read)
+    for name, given in (("an unknown area", "speed=x"), ("no reason", "harm= ")):
+        code, read = areas("neither", "--add", given)
+        check_that(f"⛔ an addition with {name} is refused", code == 1 and "refused" in read, read)
+    code, read = areas("both", skills=off)
+    check_that("⛔ with the setting unstated no area is read and no line is printed",
+               code == NO_AREAS and set(read) == {"runs", "reason"}, read)
+    code, _read = _answered(["covered", "--base", "base", "--head", "both", "--root", root,
+                             "--skills-root", off])
+    check_that("and no review is held to one", code == NO_AREAS, code)
+
+    shares = [(count, wanted, critic_areas.shared_out(critic_areas.AREAS[:wanted], count))
+              for count in range(1, 6) for wanted in range(1, 5)]
+    check_that("⛔ the areas never add a critic, and each needed area is held by one",
+               all(len(held) == count and all(held)
+                   and {area for one in held for area in one} == set(critic_areas.AREAS[:wanted])
+                   for count, wanted, held in shares), shares)
+    code, read = areas("both", count=2)
+    check_that("the command prints as many critics as it was given, each with its brief's line",
+               [one.get("brief_line") for one in reader.as_blocks(read["critics"])]
+               == [critic_areas.areas_line(["behaviour", "harm"]),
+                   critic_areas.areas_line(["texts"])], read)
+
+    print("the areas the reports cover")
+
+    def report(name: str, head: str, areas_read: Sequence[str]) -> str:
+        path = os.path.join(where, f"{name}.json")
+        document: reader.Block = {"format": FORMAT, "use": "diff", "head": head, "findings": []}
+        if areas_read:
+            document["areas"] = list[reader.Value](areas_read)
+        _write(path, document)
+        return path
+
+    _git(root, "checkout", "-q", "both")
+    Path(root, "a.py").write_text("y = 3\n", encoding="utf-8")
+    _git(root, "commit", "-q", "-am", "fixed")
+
+    def covering(*files: str) -> tuple[int, reader.Block]:
+        return _answered(["covered", "--base", "base", "--head", "both", "--root", root,
+                          "--skills-root", on, *(word for one in files for word in ("--file", one))])
+
+    code_report = report("code", both, ("behaviour",))
+    texts_report = report("texts", both, ("texts",))
+    harm_report = report("harm", record_store.head(root), ("harm",))
+    code, read = covering(code_report, texts_report)
+    check_that("⛔ a needed area no report states is named, and the review does not end",
+               code == 1 and read["missing"] == ["harm"]
+               and read["brief_line"] == critic_areas.areas_line(["harm"]), read)
+    code, read = covering(code_report, texts_report, harm_report)
+    check_that("reports of the change's earlier commit count, and the full set exits 0",
+               code == 0 and read["missing"] == [], read)
+    for name, path in (("read on another branch", report("other", neither, ("harm",))),
+                       ("that states no area", report("silent", both, ()))):
+        code, read = covering(code_report, texts_report, path)
+        check_that(f"⛔ a report {name} covers nothing, and says why",
+                   code == 1 and read["missing"] == ["harm"]
+                   and bool(reader.as_blocks(read["reports"])[-1].get("why")), read)
+
+    print("the briefs")
+
+    def briefs(skills: str, *texts: str) -> tuple[int, reader.Block]:
+        words = ["briefs", "--skills-root", skills]
+        for index, text in enumerate(texts):
+            path = os.path.join(where, f"brief-{index}.md")
+            Path(path).write_text(text, encoding="utf-8")
+            words += ["--file", path]
+        return _answered(words)
+
+    whole = ("You read only, and never fix. Only the probe settles whether a defect is real. Only "
+             "lines the change adds are read for a comment. Another critic reads the same diff.\n")
+    line = critic_areas.areas_line
+    check_that("two equal briefs hold with the setting off, ordinary uses of `only` included",
+               briefs(off, whole, whole)[0] == 0, briefs(off, whole, whole))
+    check_that("⛔ with it off, two briefs that differ do not hold",
+               briefs(off, whole, whole + "And look at the port.\n")[0] == 1)
+    check_that("⛔ nor do briefs that state areas",
+               briefs(off, whole + line(["texts"]), whole + line(["texts"]))[0] == 1)
+    two = whole + line(["behaviour"]), whole + line(["texts", "harm"])
+    check_that("with it on, two briefs that differ in their areas line alone hold",
+               briefs(on, *two)[0] == 0, briefs(on, *two))
+    check_that("⛔ with it on, a brief with no areas line, or another difference, does not hold",
+               briefs(on, whole, whole)[0] == 1
+               and briefs(on, two[0], two[1] + "\nLook at the port.\n")[0] == 1)
+    for name, skills, tail in (("off", off, ""), ("on", on, line(["texts"]))):
+        for told in ("Your half is the code.", "**Your part is** the texts.",
+                      "Read only the\ndocuments.", "A second critic reads the code itself.",
+                      "Do not read the rest.", "Limit yourself to the scripts."):
+            code, read = briefs(skills, f"{whole}{told}\n{tail}")
+            found = [reader.as_text(one.get("words")) for one in reader.as_blocks(read["departures"])]
+            check_that(f"⛔ with it {name}, {told!r} is reported with the words",
+                       code == 1 and len(found) == 1 and bool(found[0]), read)
+
+    print("the field a report states its areas in")
+    digested: reader.Block = {"use": "diff", "head": both, "findings": []}
+    plain: reader.Block = {"format": FORMAT, **digested}
+    check_that("⛔ a report without the field keeps the digest it had before the field existed",
+               claims_digest(plain) == hashlib.sha256(json.dumps(
+                   digested, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest())
+    check_that("and one with it is bound to what it stated",
+               claims_digest({**plain, "areas": ["texts"]})
+               != claims_digest({**plain, "areas": ["harm"]}))
+    fields: dict[str, reader.Block] = {
+        "an unknown area": {"areas": ["speed"]}, "an area twice": {"areas": ["texts", "texts"]},
+        "an empty list": {"areas": list[reader.Value]()},
+        "areas on another use": {"use": "qa", "areas": ["texts"]}}
+    for name, field in fields.items():
+        refused = False
+        try:
+            validate({**plain, **field})
+        except Malformed:
+            refused = True
+        check_that(f"refused: {name}", refused)
+    check_that("the format prints the field only where it is asked for",
+               "areas" not in reader.as_block(_answered(["form"])[1]["fields"])
+               and "areas" in reader.as_block(_answered(["form", "--with-areas"])[1]["fields"]))
+
+    print("the findings of several critics")
+
+    def raised(name: str, *probes: str) -> str:
+        path = os.path.join(where, f"{name}.json")
+        _write(path, {"format": FORMAT, "use": "diff", "head": both, "findings": [
+            {"id": f"f{index}", "claim": f"{name} {index}", "where": "a.py", "firing": True,
+             "probe": {"command": probe, "expect_exit": 0}}
+            for index, probe in enumerate(probes, start=1)]})
+        _quiet_main(["reproduce", "--file", path, "--root", root])
+        return path
+
+    one, other = raised("one", "true", "test 1 = 1", "false"), raised("other", "false", "test 2 = 2")
+
+    def shown(*more: str) -> tuple[int, reader.Block]:
+        return _answered(["together", "--file", one, "--file", other, "--root", root, *more])
+
+    code, read = shown("--same", "1:f1,2:f2", "--against", "1:f2,2:f1")
+    groups = [[reader.as_text(found.get("finding")) for found in
+               reader.as_blocks(group.get("findings"))] for group in reader.as_blocks(read["groups"])]
+    every = {reader.as_text(found.get("finding")): found for group in reader.as_blocks(read["groups"])
+             for found in reader.as_blocks(group.get("findings"))}
+    check_that("⛔ one defect is one group with both ids and both probes",
+               ["1:f1", "2:f2"] in groups
+               and [reader.as_block(every[ref]["probe"])["command"] for ref in ("1:f1", "2:f2")]
+               == ["true", "test 2 = 2"], read)
+    check_that("⛔ a finding one critic raised is shown, and as many are shown as were read",
+               ["1:f3"] in groups and len(every) == read["findings"] == 5, read)
+    check_that("⛔ two that contradict each other are both shown, each marked with the other",
+               every["1:f2"]["against"] == ["2:f1"] and every["2:f1"]["against"] == ["1:f2"], read)
+    check_that("each carries its own state, and a finding that counts exits 1",
+               code == 1 and read["counted"] == 3 and every["2:f1"]["state"] == "unreproduced", read)
+    for name, more in (("a finding no report holds", ("--same", "1:f1,2:f9")),
+                       ("a finding in two groups", ("--same", "1:f1,2:f1", "--same", "1:f1,2:f2")),
+                       ("a group of one", ("--same", "1:f1"))):
+        code, read = shown(*more)
+        check_that(f"⛔ refused: {name}", code == 1 and "refused" in read, read)
     return failures
 
 
@@ -955,6 +1459,7 @@ def self_test() -> int:
         check_that("⛔ and once it is edited after the hand-back it is refused, naming the digest",
                    _quiet_main(["probes", "--file", kept]) == 2)
         failures += _figure_cases(where)
+        failures += _area_cases(where)
 
     print(f"\n{'all held' if not failures else f'{failures} failed'}")
     return 1 if failures else 0

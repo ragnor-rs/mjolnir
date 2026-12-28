@@ -5,6 +5,7 @@ contract:
   scope: none | item | grouping           # default: none
   grouping: <a grouping § 4.8 carries>    # required_when: contract.scope = grouping
 critics: 1                                # default
+critic_areas: none | by_change            # default: none
 qa_passes: 3                              # default
 goal:
   source: condition | metric              # default: condition
@@ -44,6 +45,7 @@ project stating a marked value is not configured for anything by stating it.
 |---|---|---|
 | `contract.scope` | **read**: `none`, the item's own acceptance condition ([§ 4.4](07-s4-work-item-facets.md#44-template)) is the only statement of what done means, and no criteria are written before the work for anything wider | `item`: the implementing leg opens the item's criteria ledger from its acceptance condition before its first edit, after the contract critic's pass over them ([§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from), [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#45-the-critic-and-the-reader-that-judges-work-it-did-not-write)). `grouping` does the same for every item, and the grouping `contract.grouping` names keeps a contract of its own per value: criteria agreed by the person before any item is filed into it, every item filed naming the criteria it covers, and a QA over the whole grouping, by [§ 51](54-s51-a-groupings-contract-and-the-run-that.md#51-a-groupings-contract-and-the-run-that-takes-its-items-as-a-set) |
 | `critics` | **read**: `1`, one critic reads the diff, the reviewing role's one delegated read, by [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run) | a larger whole number, the critics that read the diff side by side. Every other use runs one |
+| `critic_areas` | **read**: `none`, every critic of a diff is given the same brief and no area | `by_change`: the areas a change needs are shared out over the critics that read it, by [§ 45](48-s45-the-critic-and-the-reader-that-judges.md#the-areas-several-critics-answer-for) |
 | `qa_passes` | **read**: `3` QA critic passes may refuse on one head before the person is asked, by § 48 | a whole number of one or more |
 | `goal.source` | **read**: `condition`, the goal a return is counted against is the item's stated acceptance condition, as [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) states | `metric` adds a figure to it: the command in `goal.metric`, run at the tree's top, prints the figure and exits zero once it meets its target and non-zero while it is short of it. The target is the command's own, and no key states it |
 | `goal.budget` | **read**: the returns a goal may spend, the bound [§ The loop](03-the-loop.md#what-carries-the-item-forward-and-where-it-stops-to-ask) counts in [§ 44](47-s44-the-criteria-ledger-and-the-evidence.md#44-the-criteria-ledger-and-the-evidence-each-criterion-is-read-from)'s iteration count, the fence's default where the project states none | a whole number of one or more |
@@ -56,7 +58,7 @@ project stating a marked value is not configured for anything by stating it.
 | `merge.mode` | **read**: `ask`, every merge is put to the person, by [§ The loop → The merge ask is the default](03-the-loop.md#the-merge-ask-is-the-default) | `auto_when_proven` admits a proven change without the ask, inside one of `merge.tiers` where the project states them, and where everything [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads admits it, under the record that section writes. `person_on_host` leaves the merge to the person on the code host's own interface: the finishing role waits for it, the guard refuses every merge a session attempts, and the host's report of the merge releases the tree, by [§ The loop → A merge a person makes on the host](03-the-loop.md#a-merge-a-person-makes-on-the-host). Under every value the shared checkout is fast-forwarded after a merge, by [§ The loop → The shared checkout after a merge](03-the-loop.md#the-shared-checkout-after-a-merge) |
 
 **The keys here a role reads carry no mark: `contract.scope`, `contract.grouping`, `critics`,
-`qa_passes`, `goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
+`critic_areas`, `qa_passes`, `goal.source`, `goal.metric`, `goal.budget`, `orchestration.research`, `orchestration.item`,
 `orchestration.attempts`, `orchestration.milestone`, `orchestration.width`, `merge.mode` and
 `merge.tiers`.** What reads the two `merge` keys is the finishing role, through
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes)'s carrier, and the guard on

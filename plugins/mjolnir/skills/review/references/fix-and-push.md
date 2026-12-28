@@ -125,7 +125,8 @@ level down.
 
 ⛔ Where the project reads a change's radius, it is read again after the push, by
 [`radius.md`](radius.md): a fix that reaches further than the change did can owe another critic
-before the review ends.
+before the review ends. Where the project gives critics areas, the areas are read again too, by
+[`areas.md`](areas.md).
 
 ⛔ **Then the `Evidence` section is rendered again and written back to the change**, by step 8b, before
 this review ends: the one on the change names the commit before the fix.
