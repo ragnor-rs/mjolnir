@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import tempfile
 from functools import partial
 from typing import Callable
@@ -21,6 +22,7 @@ import _planted_ledgers as plants
 import try_it
 from _test_plan_suite import (FIRST, ITEM, SECOND, Check, _first, _git, _implementation_plan,
                               _plan, _put, _scenario, _second)
+from adapters import _policy, jira
 
 PERSON = "A. Person"
 SCENARIO = "e2e/test_new.py"
@@ -32,6 +34,57 @@ UNIT: reader.Block = {"checks": "a half is rounded down", "critical": "it moves 
 SOFTER: reader.Block = {"checks": "a half is rounded somehow", "critical": "it moves money"}
 MORE: reader.Block = {"checks": "a negative half is rounded down", "critical": "it moves money"}
 WHY = "no page shows the amount"
+NAMING: reader.Block = {"checks": "`src/app/core.py` rounds a half down", "critical": "it moves money"}
+BARRED = ["source_code", "file_paths"]
+KINDS = re.compile(r"^ {4}forbid_on_item: \[(?P<kinds>[^\]]*)\]$", re.MULTILINE)
+PLANTS = {"source_code": "```\nx = 1\n```", "credentials": "ghp_" + "a" * 36,
+          "hosting_details": "https://host.example.com", "file_paths": "src/app/core.py",
+          "branch_names": "feature/7-a-name"}
+LINE_COMMENT = """<!-- mjolnir:test-change -->
+**A change to what was going to be tested was put to a person** (schema § 47 → A kept test plan \
+and a written scenario change only on the person's go).
+
+- change: 3e22f6a451ac886f
+- answer: approved
+- given: "yes, \\"go\\" on"
+- by: A. Person
+- at: 2026-01-02T03:04:05Z
+- about: plan `the amount is right`
+
+What stood:
+
+```
+unit test: checks: a half is down
+```
+
+What was proposed:
+
+```
+unit test: checks: a half is up
+```"""
+FILE_COMMENT = f"""<!-- mjolnir:test-change -->
+**A change to what was going to be tested was put to a person** (schema § 47 → A kept test plan \
+and a written scenario change only on the person's go).
+
+- change: abc3929a75b7473a
+- answer: approved
+- given: "yes, \\"go\\" on"
+- by: A. Person
+- at: 2026-01-02T03:04:05Z
+- about: scenario `e2e/test_new.py`
+- digests: {"a" * 64} to {"b" * 64}
+
+What stood:
+
+```
+assert 'Home'
+```
+
+What was proposed:
+
+```
+assert title()
+```"""
 
 
 def _agreed(*units: reader.Block, path: str = SCENARIO, second: str = SECOND) -> reader.Block:
@@ -41,7 +94,31 @@ def _agreed(*units: reader.Block, path: str = SCENARIO, second: str = SECOND) ->
                   "text": second})
 
 
+def _barring(project: str, kinds: list[str]) -> reader.Config:
+    configuration = reader.load(project)
+    listed: list[reader.Value] = [*kinds]
+    configuration.data["tracker"] = {**reader.as_block(configuration.data.get("tracker")),
+                                     "policy": {"forbid_on_item": listed}}
+    return configuration
+
+
+class PolicyTracker(corrections.FakeTracker):
+    def __init__(self, configuration: reader.Config) -> None:
+        super().__init__("the item")
+        self.configuration = configuration
+
+    def invoke(self, operation: str, *args: object) -> corrections._Said:
+        if operation == "comment":
+            found = _policy.forbidden(str(args[1]), _policy.classes_of(self.configuration),
+                                      _policy.prefixes_of(self.configuration))
+            if found:
+                raise reader.ConfigError("tracker.policy.forbid_on_item", "; ".join(found))
+        return super().invoke(operation, *args)
+
+
 class World:
+    configuration: reader.Config | None = None
+
     def __init__(self, scratch: str, name: str, suite: reader.Block,
                  plan: reader.Block | None = None) -> None:
         where = os.path.join(scratch, name)
@@ -100,7 +177,8 @@ class World:
     def answer(self, chosen: str, by: str = PERSON, given: str = "yes, go on",
                ident: str | None = None) -> reader.Block:
         return frozen.answer(self.directory, self.root, ITEM, self.reading(), self.suite,
-                             self.tracker, ident or self.ident(), chosen, given, by, "main")
+                             self.tracker, ident or self.ident(), chosen, given, by, "main",
+                             configuration=self.configuration)
 
     def repair(self, path: str = SCENARIO, why: str = "the page loads later") -> reader.Block:
         return frozen.repair(self.directory, self.root, ITEM, self.reading(), path, why)
@@ -131,6 +209,9 @@ def cases(check_that: Check) -> None:
         _the_answer(check_that, scratch, suite)
         _another_file(check_that, scratch, suite)
         _the_command(check_that, scratch, project)
+        _the_policy(check_that, scratch, project, suite)
+        _the_same_form(check_that, project)
+        _each_kind(check_that, project)
         _a_correction(check_that, scratch, suite)
         _planted(check_that, scratch, suite)
     for operation in ("changed", "ask-change", "answer-change", "repair"):
@@ -535,6 +616,233 @@ def _the_command(check_that: Check, scratch: str, project: str) -> None:
     check_that("⛔ and with a reworded line it exits 1, showing the old line and the new one",
                code == 1 and "- unit test: checks: a half is rounded down" in said
                and "+ unit test: checks: a half is rounded somehow" in said, said)
+
+
+def _held(scratch: str, name: str, suite: reader.Block, project: str) -> World:
+    world = World(scratch, name, suite)
+    world.configuration = _barring(project, BARRED)
+    world.tracker = PolicyTracker(world.configuration)
+    world.record()
+    return world
+
+
+def _written(world: World) -> str:
+    return reader.as_text(reader.as_block(reader.as_value(world.tracker.comments[-1])).get("body"))
+
+
+def _answers(world: World) -> list[reader.Block]:
+    return reader.as_blocks((frozen.load(world.directory, ITEM) or {}).get("answers"))
+
+
+def _shown_right(world: World) -> bool:
+    body, kept = _written(world), _answers(world)[-1]
+    texts = ["\n".join(reader.as_text(one) for one in reader.as_list(kept.get(name)))
+             for name in ("old", "new")]
+    return (not _policy.forbidden(body, BARRED, []) and "```" not in body
+            and body.endswith(frozen.ELSEWHERE) and frozen.RECORD in frozen.ELSEWHERE
+            and all(frozen.digest_of(text.encode()) in body and text not in body
+                    for text in texts))
+
+
+def _the_policy(check_that: Check, scratch: str, project: str, suite: reader.Block) -> None:
+    def edit(world: World, kind: str) -> None:
+        if kind == frozen.PLAN:
+            world.tests(_agreed(NAMING))
+        else:
+            world.put(SCENARIO, WEAKER)
+
+    def put_back(world: World, kind: str) -> None:
+        if kind == frozen.PLAN:
+            world.tests(_agreed())
+        else:
+            world.put(SCENARIO, WRITTEN)
+
+    for kind, name in ((frozen.PLAN, "a line naming a file"), (frozen.SCENARIO, "a scenario file")):
+        approved = _held(scratch, f"barred-{kind}-approved", suite, project)
+        edit(approved, kind)
+        approved.answer(frozen.APPROVED, given="fine, src/app/core.py it is", by="A. Person, a/b/c")
+        kept = _answers(approved)[-1]
+        check_that(f"where source code and paths are barred, an approval of {name} is on the item "
+                   "and nothing waits", not approved.waiting() and len(approved.tracker.comments) == 1,
+                   repr(approved.waiting()))
+        check_that("⛔ the comment carries no fence and no path, the words and the giver included, and "
+                   "says where the texts are, by the digests of what the record holds",
+                   _shown_right(approved) and "core.py" not in _written(approved)
+                   and frozen.digest_of(b"fine, src/app/core.py it is") in _written(approved)
+                   and frozen.digest_of(b"A. Person, a/b/c") in _written(approved),
+                   _written(approved))
+        check_that("and the record holds the texts, the words and who gave them whole",
+                   kept.get("given") == "fine, src/app/core.py it is"
+                   and kept.get("by") == "A. Person, a/b/c"
+                   and ("src/app/core.py" if kind == frozen.PLAN else "assert title()")
+                   in repr(kept.get("new")), repr(kept))
+        comments = list(approved.tracker.comments)
+        body = _written(approved)
+        approved.tracker.comments = [{"body": body, "edited": "later"}]
+        check_that(f"⛔ edited afterwards, that approval of {name} settles nothing",
+                   len(approved.waiting()) == 1)
+        approved.tracker.comments = []
+        check_that("⛔ nor does it once removed", len(approved.waiting()) == 1)
+        approved.tracker.comments = [{"body": jira.as_text(jira.as_document(body))}]
+        check_that("and read back through a tracker that keeps documents, it still settles it",
+                   not approved.waiting(), repr(approved.tracker.comments))
+        approved.tracker.comments = comments
+
+        stays = _held(scratch, f"barred-{kind}-kept", suite, project)
+        edit(stays, kind)
+        change = stays.ident()
+        stays.answer(frozen.KEPT)
+        on_item = (change, frozen.KEPT) in (frozen._on_the_item(stays.tracker, ITEM) or set())
+        still = len(stays.waiting())
+        if kind == frozen.SCENARIO:
+            put_back(stays, kind)
+        check_that(f"`kept` for {name} is on the item, and nothing waits once what stood is back",
+                   on_item and _shown_right(stays) and still == (kind == frozen.SCENARIO)
+                   and not stays.waiting(), _written(stays))
+
+        for ending in ("put back", "another text approved"):
+            turned = _held(scratch, f"barred-{kind}-{ending[:3]}", suite, project)
+            edit(turned, kind)
+            change = turned.ident()
+            turned.answer(frozen.REJECTED)
+            on_item = (change, frozen.REJECTED) in (frozen._on_the_item(turned.tracker, ITEM)
+                                                    or set())
+            still, shown, body = len(turned.waiting()), _shown_right(turned), _written(turned)
+            if ending == "put back":
+                put_back(turned, kind)
+            elif kind == frozen.PLAN:
+                turned.tests(_agreed(SOFTER))
+                turned.answer(frozen.APPROVED)
+            else:
+                turned.put(SCENARIO, REPAIRED)
+                turned.answer(frozen.APPROVED)
+            check_that(f"`rejected` for {name} is on the item, and it waits until {ending}",
+                       on_item and still == 1 and not turned.waiting(), repr(turned.waiting()))
+            check_that(f"⛔ and that comment for {name}, until {ending}, carries no fence and no path, "
+                       "and says where the texts are, by the digests of what the record holds",
+                       shown, body)
+
+    secret = _held(scratch, "barred-secret", suite, project)
+    secret.tests(_agreed(NAMING))
+    ok, detail = _refused(lambda: secret.answer(
+        frozen.APPROVED, given=f"src/app/core.py {PLANTS['credentials']}"), "a credential")
+    check_that("⛔ a credential in the person's words still refuses the answer, beside a path too, and "
+               "nothing is written", ok and not secret.tracker.comments and not _answers(secret),
+               detail)
+
+    earlier = World(scratch, "barred-earlier", suite)
+    earlier.record()
+    earlier.tests(_agreed(NAMING))
+    earlier.answer(frozen.APPROVED)
+    body = _written(earlier)
+    earlier.configuration = _barring(project, BARRED)
+    later = PolicyTracker(earlier.configuration)
+    later.comments = earlier.tracker.comments
+    earlier.tracker = later
+    check_that("a comment written before the project barred anything is still relied on",
+               "```" in body and not earlier.waiting(), body)
+    _the_barred_command(check_that, scratch, project)
+
+
+def _the_barred_command(check_that: Check, scratch: str, project: str) -> None:
+    import _ports
+
+    where = os.path.join(scratch, "barred-command")
+    os.makedirs(where)
+    root = plants._a_repository(where)
+    _git(root, "config", f"branch.feature.{git_refs.BASE_KEY}", "main")
+    configuration = _barring(project, BARRED)
+    directory = research.item_dir(record_store.record_store(configuration, root), root, ITEM)
+    os.makedirs(directory)
+    condition = test_plan.condition_of(ITEM, "acceptance", [FIRST, SECOND])
+    for name, held in (("condition.json", condition), (test_plan.TESTS, _agreed(NAMING))):
+        with open(os.path.join(directory, name), "w", encoding="utf-8") as out:
+            json.dump(held, out)
+    frozen.freeze(directory, ITEM, None, _agreed())
+    tracker = PolicyTracker(configuration)
+
+    def run(operation: str, *given: str) -> tuple[int, str]:
+        out, err = io.StringIO(), io.StringIO()
+        with (contextlib.redirect_stdout(out), contextlib.redirect_stderr(err),
+              mock.patch.object(reader, "load", return_value=configuration),
+              mock.patch.object(_ports, "Port", return_value=tracker)):
+            code = research.main(["--skills-root", project, operation, "--item", ITEM, "--root",
+                                  root, *given])
+        return code, out.getvalue() + err.getvalue()
+
+    before, said = run("changed")
+    found = re.search(r'"id": "([0-9a-f]{16})"', said)
+    answered, told = run("answer-change", "--change", str(found.group(1)) if found else "", "--as",
+                         frozen.APPROVED, "--given", "yes", "--by", PERSON)
+    after, last = run("changed")
+    check_that("⛔ `research.py answer-change` records it where the project bars both, and `changed` "
+               "goes from exit 1 to exit 0", (before, answered, after) == (1, 0, 0)
+               and len(tracker.comments) == 1, said + told + last)
+
+
+def _samples() -> tuple[frozen.Change, frozen.Change]:
+    return (frozen.Change(frozen.PLAN, "the amount is right", ["unit test: checks: a half is down"],
+                          ["unit test: checks: a half is up"], []),
+            frozen.Change(frozen.SCENARIO, SCENARIO, ["assert 'Home'"], ["assert title()"], [],
+                          old_digest="a" * 64, new_digest="b" * 64))
+
+
+def _the_same_form(check_that: Check, project: str) -> None:
+    others = ["credentials", "hosting_details", "branch_names"]
+    for name, configuration in (("no policy", None), ("an empty policy", _barring(project, [])),
+                                ("a policy on the other three kinds", _barring(project, others))):
+        came = [frozen.comment(one, frozen.APPROVED, 'yes, "go" on', PERSON, "2026-01-02T03:04:05Z",
+                               configuration) for one in _samples()]
+        check_that(f"with {name}, the comment is the one written before, character for character",
+                   came == [LINE_COMMENT, FILE_COMMENT], "\n".join(came))
+
+
+def _reaching(project: str, kinds: list[str]) -> list[str]:
+    configuration = _barring(project, kinds)
+    prefixes = _policy.prefixes_of(configuration)
+    reached: list[str] = []
+    for kind in kinds:
+        planted = PLANTS[kind]
+        parts = ("old", "new") if kind == "credentials" else ("old", "new", "subject", "given", "by")
+        for sample in _samples():
+            for part in parts:
+                texts = {"old": sample.old, "new": sample.new}
+                if part in texts:
+                    texts[part] = [*texts[part], *planted.split("\n")]
+                change = frozen.Change(
+                    sample.kind, planted if part == "subject" else sample.subject, texts["old"],
+                    texts["new"], [], old_digest=sample.old_digest, new_digest=sample.new_digest)
+                body = frozen.comment(
+                    change, frozen.APPROVED, planted if part == "given" else "yes",
+                    planted if part == "by" else PERSON, "2026-01-02T03:04:05Z", configuration)
+                if _policy.forbidden(body, kinds, prefixes):
+                    reached.append(f"{kind} in {part} of a {sample.kind}")
+    return reached
+
+
+def _each_kind(check_that: Check, project: str) -> None:
+    where = os.path.join(research.HERE, "..", "config", "schema", "06-s3-tracker-port.md")
+    with open(where, encoding="utf-8") as handle:
+        stated = KINDS.search(handle.read())
+    kinds = [one.strip() for one in str(stated.group("kinds")).split(",")] if stated else []
+    check_that("⛔ each kind the setting is documented to take has a text planted for it here",
+               bool(kinds) and set(kinds) == set(PLANTS), repr(kinds))
+    for barred in (*([one] for one in kinds), kinds):
+        reached = _reaching(project, barred)
+        check_that(f"with {', '.join(barred)} barred, the comment passes the policy whichever part "
+                   "carries it", not reached, repr(reached))
+    words = "yes\n/etc/hosts"
+    body = frozen.comment(_samples()[0], frozen.APPROVED, words, PERSON, "2026-01-02T03:04:05Z",
+                          _barring(project, ["file_paths"]))
+    check_that("⛔ a path opening a later line of the person's words is replaced too",
+               "etc" not in body and frozen.digest_of(words.encode()) in body, body)
+
+    def unheld(_text: str, _configuration: reader.Config) -> list[str]:
+        return []
+
+    with mock.patch.object(_policy, "barred", unheld):
+        check_that("⛔ planted: a comment that leaves the barred texts in it is caught",
+                   bool(_reaching(project, ["source_code"])))
 
 
 def _a_correction(check_that: Check, scratch: str, suite: reader.Block) -> None:
