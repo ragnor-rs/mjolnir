@@ -1,5 +1,137 @@
 # Changelog
 
+## 0.2.1
+
+A change now reaches GitHub proven. An item's tests are planned before its code, and its pull
+request opens only on results that passed at its own commit. What an upgrade needs comes first. The
+rest names the changes a reader would notice, by the part of the loop they are in;
+`git log v0.2.0..v0.2.1` lists every one.
+
+### What an upgrade needs
+
+- An existing configuration loads unchanged. The points below are what its sessions then do
+  differently.
+- Before a push, the session runs the checks that push starts on its own machine, where 0.2.0
+  refused to. A check that failed or was not run holds the push. One that cannot run there is named
+  and left to GitHub. `host.run_checks_locally: false` turns this off for a push. The next point
+  still holds then.
+- A pull request opens only once the unit tests its change affects have passed at its commit. The
+  suite has to print a line reading `executed <n>` with the number of tests it ran.
+  `host.local_environment` can prepare the tools it needs. A project that states no unit suite owes
+  none.
+- An item's end-to-end scenarios have to pass before its pull request opens too. They run on the
+  machine, which needs three things: a `command` or `named.command` on the suite, `try_it.target` or
+  `starts_copy: true`, and an `establish` entry for anything else the suite needs. Until these are
+  stated, an item that owes a scenario cannot open its pull request.
+  `test_tiers.remote_end_to_end: true` also counts a run on GitHub. A project with no end-to-end
+  suite owes none.
+- An item's pull request also needs a kept reading of the project's documents against the change.
+  `product_documents.files` lists them; with no list, the session searches for them.
+- A pull request opened under 0.2.0 needs the same results and reading before its merge is asked
+  for.
+- A project that cuts releases lists every suite it has under `test_tiers.at_release.full_suite`,
+  or says under `no_tests` why it has none. With neither, its next release is refused.
+- Filing an item asks you first about anything its body leaves out on the session's own account. A
+  dependency is refused until the blocked item's criteria were compared with what its blocker
+  delivers.
+- A start stops to ask where something the item is done through is missing from the code. A run
+  with nobody to ask claims nothing there.
+- A review of Mjolnir's own records runs at a start once seven days and ten landings have passed.
+  `context.review` sets both numbers, or says why the project runs none.
+- After a merge the shared checkout is fast-forwarded to it. A checkout with local changes, or on
+  another branch, is left alone.
+- A session opened on another project writes nothing to Mjolnir's own tracker or repository, except
+  a bug whose exact text you have read and approved.
+- Setup, run again, writes nothing until the project says whether a change's reach is read
+  (`levels.radius`) and, where it cuts releases, which suites a release runs.
+
+### Planning and testing an item
+
+- Each item gets a test plan before its first edit: what will show each criterion, and at which
+  level. End-to-end scenarios are written before the code.
+- Removing or weakening a line of the plan, or changing a step of a scenario, waits for your go,
+  asked with both texts as soon as the need shows.
+- Research that finds an item's own text wrong has it corrected before the plan is written. You are
+  asked where the outcome or a criterion changes.
+- A unit or integration suite can state a command that runs only the tests a change affects.
+- The pull request shows each planned test with its result, its count and the commit it ran at.
+- A change that makes a README or a guide wrong corrects it on the same branch, and the review
+  reads the documents again.
+- A role adds a code comment only where somebody asked for it or a tool reads it.
+
+### How much a change can break
+
+- `levels.radius.mode: read`, off by default, makes the planner's effort, the effort of the critic
+  that reads the diff and the number of those critics follow how much a change can break. It needs
+  the project's `guarded` and `irreversible` paths.
+- The end-to-end run then follows it too: a small change runs its own scenarios, a medium one the
+  smoke set as well, and a large one all of them. A changed file that no scenario is recorded as
+  covering makes more of them run. What did not run is counted.
+- Every critic of a change reads the whole of it. `critic_areas: by_change`, off by default, also
+  makes each one answer for named areas: behaviour, texts, harm and structure.
+
+### Review and merge
+
+- With `merge.mode: auto_when_proven`, a proven change can merge with no path or size limit. Limits
+  are optional. Where the project has an end-to-end suite, the item's scenarios have to have passed
+  at the head.
+- A project can state targets under `performance.targets`, each with its command and its limit, and
+  a `performance` check in `done` that reads them. A miss is shown in the merge ask, or holds the
+  merge where the target says so.
+- A person's verification of a change and its merge are one question. You can merge after checking
+  or without checking, and the answer is recorded as which.
+
+### Questions and preferences
+
+- A question that can end the work is put alone, before any question about how to do it.
+- The merge question no longer repeats part of a text you were just given whole.
+- Where `practices.record` names a file, a preference you state about how things are built is kept
+  there, and later items read the entries that bear on them.
+
+### Records and figures
+
+- Each skill, script and agent call, and each hook that refused something, is recorded on the
+  machine for six months. `run_log.py show --item N` prints one item's timeline.
+- A review of those records puts at most three findings to you, and a later one says whether a fix
+  worked.
+- The figures commands count what subagents and skills spent, and what critics found.
+- A Mjolnir fault met in another project is kept in a private file on the machine, and that
+  project's figures never leave it.
+
+### Releasing
+
+- A release is cut only after the full test suite passed on the commit it releases, or where the
+  project states it has no tests.
+- A release can be announced: a "What's new" section in the README, images and a release page, each
+  shown to you before it is public.
+
+### Fixes
+
+- Under `subject: call`, identical commands of one session each hold a place of their own on a
+  limited resource.
+- A claim taken with a relative tree path records its holder from any directory.
+
+The full test suite passed at 37d5bc7cefbe: `Adapter suites`, `Adoption check`, `Attribution rail`,
+`Batch carrier`, `Billing carrier`, `Body sections`, `Boundary`, `Built check carrier`, `Held
+criteria carrier`, `Fit check carrier`, `Practices carrier`, `Batch QA carrier`, `Window reading`,
+`Session start`, `Session figures`, `Compaction snapshot`, `Save owed`, `Local checks`, `Local
+Python`, `Affected tests`, `Rules files`, `Hand-back carrier`, `Try-it carrier`, `Approach ask
+carrier`, `Type check carrier`, `Inventory carrier`, `Criteria ledger`, `Critic carrier`, `Research
+carrier`, `QA carrier`, `Ties carrier`, `Release runs carrier`, `Merge policy`, `Pipeline carrier`,
+`Milestone carrier`, `Needs carrier`, `Claim carrier`, `Close-out carrier`, `Config reader`,
+`Context guard`, `Day log`, `Documents`, `Documents carrier`, `End-to-end register`, `Enforcement`,
+`Executed count`, `Figures carrier`, `Performance carrier`, `Coverage carrier`, `Filing window`,
+`Host checks consumer`, `Host checks drift`, `Hours breakdown carrier`, `Item sections`, `Deploy
+background run`, `Installer`, `Landed trees`, `Live data carrier`, `Deploy tree carrier`, `Deploy
+targets carrier`, `Live data record`, `Live guard`, `Names no other project`, `No audit trail`,
+`Nothing deferred`, `Port contract`, `Prose width`, `Release carrier`, `Release branch carrier`,
+`Announce carrier`, `Release images`, `Reply defers nothing`, `Stop log`, `Local tests carrier`,
+`Scenarios carrier`, `Product documents carrier`, `Artifacts table`, `Imports`, `Private leads`,
+`Published texts`, `Run log`, `Records review`, `Rules loaded`, `Tree entry`, `Claim holder`, `Plan
+first`, `Yielding label`, `Named work`, `Found work`, `Role levels`, `Save artifact`, `Session
+restore`, `Setup questions`, `Single source of truth`, `Spec corpus`, `Spend guard`, `Surface
+reader`, `Strict typing`, `Title form`, `Verify carrier`.
+
 ## 0.2.0
 
 The loop can now prove an item against its own criteria before it asks for the merge, a project can
