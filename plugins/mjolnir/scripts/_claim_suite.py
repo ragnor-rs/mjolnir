@@ -874,7 +874,7 @@ def _noted(noted: Path) -> str:
 
 @contextlib.contextmanager
 def _bounds_of(command: str, noted: Path | None = None) -> Iterator[list[float | None]]:
-    held, asked = subprocess.Popen.wait, list[float | None]()
+    held, asked = subprocess.Popen[bytes].wait, list[float | None]()
 
     def wait(self: subprocess.Popen[bytes], timeout: float | None = None) -> int:
         if self.args == command:
@@ -884,7 +884,7 @@ def _bounds_of(command: str, noted: Path | None = None) -> Iterator[list[float |
                 time.sleep(0.05)
         return held(self, timeout)
 
-    with mock.patch.object(subprocess.Popen, "wait", wait):
+    with mock.patch("subprocess.Popen.wait", wait):
         yield asked
 
 
@@ -3616,14 +3616,14 @@ def _self_test() -> int:
         # The child outlives its shell unless the whole group is stopped, so whether it is still
         # there is what says whether it was.
         late, began = Path(tmp) / "late", time.monotonic()
-        with _bounds_of(_leaves(late), late) as asked:
+        with _bounds_of(_leaves(late), late) as bounds:
             stopped = _message(lambda: release(
                 one, "feature/t", tree, teardown=_leaves(late),
                 seconds_left=lambda: float(TEARDOWN_FLOOR_SECONDS))) or ""
         took = time.monotonic() - began
         suite.ok("⛔ a teardown past its bound is stopped, reported, and the tree kept",
-                 "did not finish in 5s" in stopped and asked[:1] == [TEARDOWN_FLOOR_SECONDS]
-                 and took < STANDS_FOR and Path(tree).exists(), f"{took:.1f}s {asked} {stopped}")
+                 "did not finish in 5s" in stopped and bounds[:1] == [TEARDOWN_FLOOR_SECONDS]
+                 and took < STANDS_FOR and Path(tree).exists(), f"{took:.1f}s {bounds} {stopped}")
         suite.ok("⛔ along with what it started", _gone(late))
         released_said = release(one, "feature/t", tree, teardown=record)
         saw = ran.read_text().split("\n")
@@ -3737,20 +3737,20 @@ def _self_test() -> int:
         # The child outlives its shell unless the whole group is stopped, so whether it is still
         # there is what says whether it was.
         noted, began = Path(tmp) / "noted", time.monotonic()
-        with _bounds_of(_leaves(noted), noted) as asked:
+        with _bounds_of(_leaves(noted), noted) as bounds:
             said = refused_with(_leaves(noted), seconds_left=lambda: 1.0)
         suite.ok("⛔ one that does not answer in time is stopped, and the tree is kept",
-                 whole() and "did not finish in 1s" in said and asked[:1] == [1]
-                 and time.monotonic() - began < STANDS_FOR, f"{asked} {said}")
+                 whole() and "did not finish in 1s" in said and bounds[:1] == [1]
+                 and time.monotonic() - began < STANDS_FOR, f"{bounds} {said}")
         suite.ok("⛔ along with what it started", _gone(noted))
         held_limit, began = RESOURCE_UP_SECONDS, time.monotonic()
         setattr(claim, "RESOURCE_UP_SECONDS", 1)
-        with _bounds_of(f"sleep {STANDS_FOR}") as asked:
+        with _bounds_of(f"sleep {STANDS_FOR}") as bounds:
             said = refused_with(f"sleep {STANDS_FOR}")
         setattr(claim, "RESOURCE_UP_SECONDS", held_limit)
         suite.ok("⛔ the limit is the check's own where the caller states no bound",
-                 whole() and "did not finish in 1s" in said and asked[:1] == [1]
-                 and time.monotonic() - began < STANDS_FOR, f"{asked} {said}")
+                 whole() and "did not finish in 1s" in said and bounds[:1] == [1]
+                 and time.monotonic() - began < STANDS_FOR, f"{bounds} {said}")
         # What the command can see is written down by the command.
         record = (
             f"(echo \"$MJOLNIR_TREE\"; test -d \"$MJOLNIR_TREE\" && echo standing; "
