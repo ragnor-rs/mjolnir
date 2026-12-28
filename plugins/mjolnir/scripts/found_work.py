@@ -321,27 +321,44 @@ _A_THING = re.compile(r"\b(?:the|an?|each|every|which)\s+$", re.IGNORECASE)
 _WHOSE_FILE = re.compile(r"\b(?:this|that|these|those|my|your|our|its|any|some|all|other)\s+$",
                          re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?]+(?=[\s\"')\]*_]|$)")
-_BREAKS = re.compile(r"[,;:—–\n]|\s-\s|\b(?:but|then|so|please)\b|\band\b(?=\s+(?:just|now)\b)",
-                     re.IGNORECASE)
+_BREAKS = re.compile(r"[,;:—–\n]|\s-\s|\b(?:but|then|so|please|before|until|unless|after)\b"
+                     r"|\band\b(?=\s+(?:just|now)\b)", re.IGNORECASE)
 _LEFT_HANGING = re.compile(
-    r"\b(?:do\s*n[o'’]?t|\w+n['’]t|never|not|cannot)(?:\W+(?:please|just|ever|even))*\W*$",
-    re.IGNORECASE)
+    r"\b(?:do\s*n[o'’]?t|\w+n['’]t|never|not|cannot)"
+    r"(?:(?:\W+(?:please|just|ever|even))*\W*|\s*,[^,]*)$", re.IGNORECASE)
+_LISTED = re.compile(r"\bn?or\s+$", re.IGNORECASE)
 _NOT_AGAINST = re.compile(
-    r"\b(?:(?:do\s*n[o'’]?t|never)\s+(?:forget|fail|hesitate|wait)\s+to\b|did(?:\s+not|n['’]?t)\s+$"
+    r"\b(?:(?:do\s*n[o'’]?t|never|not|(?:should|must)n['’]?t)\s+(?:(?:fail|hesitate|wait)\s+to\b"
+    r"|forget(?:\s+(?:to|about))?\b)|(?<!rather you )did(?:\s+not|n['’]?t)\s+$"
     r"|(?:did|have|had|is|are|was|were|should|could|would)n['’]?t\s+(?:i|we|you)\b)", re.IGNORECASE)
-_WHY = re.compile(r"\bwhy\b", re.IGNORECASE)
+_WHY = re.compile(rf"^\W*{_LEAD}why\b", re.IGNORECASE)
 _ORDERS_NOT = re.compile(
     r"\b(?:do\s*n[o'’]?t|never|(?:should|must)(?:\s+not|n['’]?t)|not\s+to|no\s+(?:need|reason|point))\b",
     re.IGNORECASE)
 _RIGHT_BEFORE = re.compile(
-    r"\b(?:not|cannot|wo?n['’]?t|can['’]?t|stop|avoid|skip|without|against|instead\s+of|rather\s+than|"
-    r"refrain\s+from)\s+(?:(?:just|even|ever)\s+)?$", re.IGNORECASE)
-_NO_BEFORE = re.compile(r"\bno\s+$", re.IGNORECASE)
+    r"\b(?:not|cannot|wo?n['’]?t|can['’]?t|stop|quit|cancel|avoid|skip|without|against|instead\s+of|"
+    r"than(?:\s+to)?|refrain\s+from|forget(?:\s+about)?|hold(?:ing)?\s+off(?:\s+(?:on|from|with))?)"
+    r"\s+(?:(?:just|even|ever)\s+)?$", re.IGNORECASE)
+_NO_BEFORE = re.compile(r"\bno\s+(?:(?:more|further)\s+)?$", re.IGNORECASE)
 _NOT_YET = re.compile(r"(?:\b(?:not|never)|n['’]t)\s+$", re.IGNORECASE)
-_NEGATED = re.compile(rf"\b{_NEGATION}\b", re.IGNORECASE)
+_NEGATED = re.compile(rf"\b(?:{_NEGATION}|nobody|no\s+one|nothing|none)\b", re.IGNORECASE)
+_ASKING_ABOUT_IT = re.compile(r"\bask(?:s|ed|ing)?\b.*\b(?:whether|if|about)\b", re.IGNORECASE)
+_ANSWERED_NO = re.compile(
+    r"\s*\?[\s\"')\]*_]*(?:no(?!\s+(?:rush|hurry|worries|problem))|nope|nah|never)\b", re.IGNORECASE)
+_ITS_OBJECT = re.compile(rf"\s+(?:{_THEM}|(?:{_COUNT}|the)\b|{_WORK}\b)", re.IGNORECASE)
+_KIND_OF_FILE = re.compile(
+    r"(?:\b(?:the|an?|each|every|which|this|that|these|those|my|your|our|its|any|some|all|other)"
+    r"(?:\s+(?!(?:and|or|to|you|please|then|just|now|i|we)\b)[\w.'’-]+){1,2}"
+    r"|\b(?:source|config|test|log|lock|text|generated|new|open|edit|read))\s+$", re.IGNORECASE)
 _LED_TO = re.compile(
     r"\b(?:to|be|worth|need|want\s+(?:it|this|that|these|those|them))\s+(?:just\s+)?$", re.IGNORECASE)
 _NOTHING = re.compile(r"\s+(?:nothing|none|no|neither)\b", re.IGNORECASE)
+
+
+def _names_a_file(word: str, before: str, after: str) -> bool:
+    if word not in ("file", "files") or _ITS_OBJECT.match(after):
+        return bool(word in ("file", "files") and _WHOSE_FILE.search(before))
+    return bool(word == "files" or _WHOSE_FILE.search(before) or _KIND_OF_FILE.search(before))
 
 
 def _refuses(word: str, before: str, after: str) -> bool:
@@ -364,15 +381,19 @@ def filing_words(text: str) -> list[bool]:
         start = ended[-1] if ended else 0
         before = _clause_before(text[start:], one.start() - start, _BREAKS, _LEFT_HANGING)
         word = _text(one.group("file")).lower()
-        named = text[:one.start()]
-        if _A_THING.search(named) or word in ("file", "files") and _WHOSE_FILE.search(named):
+        if _LISTED.search(before):
+            before = text[start:one.start()]
+        named, after = text[:one.start()], text[one.end():]
+        if (_A_THING.search(named) or _names_a_file(word, named, after)
+                or _ASKING_ABOUT_IT.search(before)):
             continue
-        after = text[one.end():]
         closes = [close.start() for close in (_BREAKS.search(after), _SENTENCE_END.search(after))
                   if close]
         if word == "filing" and _NEGATED.search(after[:min(closes, default=len(after))]):
             continue
-        found.append(_refuses(word, before, after if word else one.group(0)))
+        ends = _SENTENCE_END.search(after)
+        found.append(_refuses(word, before, after if word else one.group(0))
+                     or bool(ends and _ANSWERED_NO.match(after[ends.start():])))
     return found
 
 
@@ -390,20 +411,36 @@ def asked_to_file(reply: str) -> bool:
     return any(not all(filing_words(one)) for one in _questions(reply) if filing_words(one))
 
 
-_SAYS_YES = re.compile(
-    rf"^\W*{_LEAD}(?:yes|yep|yeah|yup|sure|ok(?:ay)?|go|do\s+(?:it|that|so|both|all|them)|please|agreed|"
-    r"of\s+course|all|both|everything|each|every|one|two|three|four|five|six|\d+|"
-    r"the\s+(?:first|second|third|last|other|rest|two|three|four|five))\b", re.IGNORECASE)
-_ANOTHER_WAY = re.compile(r"\b(?:fix(?:es|ed|ing)?|leave|skip|later|instead|wait)\b", re.IGNORECASE)
-_STOPS = re.compile(rf"^\W*{_LEAD}(?:no|nope|stop|wait|cancel|hold\s+on|never\s*mind|forget\s+it)\b",
-                    re.IGNORECASE)
-_LONGEST_STOP_IN_WORDS = 6
+def _asked_only_to_file(reply: str) -> bool:
+    put = [one for one in _questions(reply) if not _OPEN_QUESTION.search(one)]
+    return bool(put) and all(filing_words(one) and not all(filing_words(one))
+                             and not _A_CHOICE.search(one) for one in put)
+
+
+_OPEN_QUESTION = re.compile(rf"^\W*{_LEAD}(?:if\s+so\W+)?(?:in\s+|on\s+|under\s+)?"
+                            r"(?:which|what|where|who|when|how)\b", re.IGNORECASE)
+_A_CHOICE = re.compile(r"\bor\b(?!\s+not\b)", re.IGNORECASE)
+_SAYS_YES = re.compile(rf"^\W*{_LEAD}(?:yes|yep|yeah|yup|sure|agreed|of\s+course)\b", re.IGNORECASE)
+_ONLY_AGREES = re.compile(
+    r"\W*(?:(?:y|yes|ok(?:ay)?|sure|right|well|go(?:\s+(?:ahead|on|for\s+it))?|do|please|thanks|now|then|"
+    r"and|also|just|it|that|so|them|these|those|both|all|everything|each|every|of|one|ones|two|three|"
+    r"four|five|six|\d+|the|first|second|third|last|other|others|rest)\b\W*)+", re.IGNORECASE)
+_ANOTHER_WAY = re.compile(r"\b(?:fix(?:es|ed|ing)?|leave|skip|later|instead|wait|here)\b",
+                          re.IGNORECASE)
+_NO = r"(?:no|nope|nah|n|neither|none)"
+_SAYS_NO = re.compile(rf"^\W*{_LEAD}{_NO}\b", re.IGNORECASE)
+_STOPS = re.compile(
+    rf"\W*{_LEAD}(?:(?:{_NO}|stop|wait|cancel|hold\s+on|never\s*mind|forget|do\s*n[o'’]?t)\b\W*)+"
+    rf"(?:(?:{_THEM}|the\s+filing|(?:the|this|that|these|those)\s+{_WORK}|thanks|thank\s+you|please|now|of|"
+    r"about|actually)\b\W*)*", re.IGNORECASE)
+_LONGEST_NO_IN_WORDS = 6
 
 
 def _agrees(said: Typed) -> bool:
-    return bool(_SAYS_YES.search(said.text) and not _ends_asking(said.text.strip())
+    return bool((_SAYS_YES.search(said.text) or _ONLY_AGREES.fullmatch(said.text))
+                and not _ends_asking(said.text.strip())
                 and not _NEGATED.search(said.text) and not _ANOTHER_WAY.search(said.text)
-                and asked_to_file(said.reply))
+                and (said.asking is not None or _asked_only_to_file(said.reply)))
 
 
 def asks(said: Typed) -> bool:
@@ -417,11 +454,12 @@ def calls_off(said: Typed) -> bool:
     words = filing_words(said.text)
     if words or said.command:
         return bool(words) and all(words) and not asks(said)
-    if not _STOPS.search(said.text) or len(_words(said.text)) > _LONGEST_STOP_IN_WORDS:
+    if asked_to_file(said.reply):
+        return bool(_STOPS.fullmatch(said.text) or _SAYS_NO.search(said.text)
+                    and len(_words(said.text)) <= _LONGEST_NO_IN_WORDS)
+    if not _STOPS.fullmatch(said.text) or _questions(said.reply):
         return False
-    if not said.reply.strip():
-        return True
-    return asked_to_file(said.reply) if _questions(said.reply) else bool(filing_words(said.reply))
+    return not said.reply.strip() or bool(filing_words(said.reply))
 
 
 _FILING_WORD = re.compile(r"\bfil(?:e|ing)\b", re.IGNORECASE)
@@ -674,17 +712,18 @@ _FILES_THAT = re.compile(rf"^\W*(?:no\b\W+)?{_LEAD}file\s+(?:it|this|that)\b", r
 _FILES_THOSE = re.compile(rf"^\W*(?:no\b\W+)?{_LEAD}file\s+(?:them|these|both|all|everything)\b",
                           re.IGNORECASE)
 _NOT_ALL = re.compile(r"\b(?:but|except|only|not)\b", re.IGNORECASE)
-_SAYS_NO = re.compile(rf"^\W*{_LEAD}(?:no|nope)\b", re.IGNORECASE)
 _SOME_OF = re.compile(r"\b(?:one|first|second|third|last|other|rest|\d+)\b", re.IGNORECASE)
 
 
 def _typed_kind(said: Typed, titles: tuple[str, ...]) -> str:
-    opens = next((one.group(0) for one in _SENTENCE.finditer(said.text)
-                  if _words(one.group(0))), "")
-    if not _ends_asking(opens) and (_FILES_THAT.search(opens) or _FILES_THOSE.search(opens)
-                                    and not _NOT_ALL.search(opens)):
-        return YES
+    spoken = [one.group(0) for one in _SENTENCE.finditer(said.text) if _words(one.group(0))]
+    opens = spoken[0] if spoken else ""
     words = filing_words(said.text)
+    part = len(titles) > 1 and (_NOT_ALL.search(opens) or _SOME_OF.search(opens))
+    if (not _ends_asking(opens) and not any(words) and not any(map(_STOPS.fullmatch, spoken[1:]))
+            and (_FILES_THAT.search(opens) and not part
+                 or _FILES_THOSE.search(opens) and not _NOT_ALL.search(opens))):
+        return YES
     if not words and _agrees(said) and not (len(titles) > 1 and _SOME_OF.search(said.text)):
         return YES
     if calls_off(said) or not words and _SAYS_NO.search(said.text):
@@ -956,7 +995,8 @@ def _verdict_on(words: str, titles: tuple[str, ...], tracker: Callable[[], str],
         return refused(f"are over {LONGEST} characters of a longer prompt, too long to show the "
                        "person", f"Pass the part that asks: `{ASKED_FLAG} '<the words>'`.")
     answered = {name for one in every if one.asking.tracker == where
-                and one.kind in (YES, NO, DISMISSED) for name in one.asking.titles}
+                and one.kind in (YES, NO, DISMISSED)
+                and (one.at > held[0].at or _yes_stands(one, said)) for name in one.asking.titles}
     listed = [title]
     for one in titles[1:]:
         if one and one not in answered and one not in listed:

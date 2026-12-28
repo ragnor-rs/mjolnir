@@ -120,6 +120,24 @@ WORDINGS: tuple[Wording, ...] = (
     ("yes", f"```\n{_WHETHER}\n```\nDone.", False), ("yes", f"> {_WHETHER}", False),
     ("yes?", _WHETHER, False), ("fix it here", _WHETHER, False), ("later", _WHETHER, False),
     ("no", _WHETHER, False),
+    ("don't merge before you file it", "", True), ("no need to ask, file them", "", True),
+    ("you do not need to ask me before filing it", "", True),
+    ("you must not forget to file it", "", True), ("read the log file and file a bug", "", True),
+    ("stop asking me whether to file it, just file it", "", True),
+    ("take the second one and file it", "", True), ("y", _WHETHER, True), ("ok do it", _WHETHER, True),
+    ("yes", "Should I file these? If so, in which milestone?", True),
+    ("hold off on filing it", "", False), ("cancel filing it", "", False), ("no more filing", "", False),
+    ("nothing here should be filed", "", False), ("nobody asked you to file it", "", False),
+    ("I would rather you fix it than file it", "", False),
+    ("I'd rather you did not file it", "", False),
+    ("that is why I said not to file it", "", False), ("this is why you must not file it", "", False),
+    ("do not commit, push or file anything", "", False),
+    ("do not, under any circumstances, file it", "", False),
+    ("File it? No, fix it here.", "", False), ("stop asking me whether to file it", "", False),
+    ("do it here, in this change", _WHETHER, False), ("go on with the export", _WHETHER, False),
+    ("yes", "The config file is stale. Should I delete the config file?", False),
+    ("yes", "The export drops rows. Should I fix it here or file it?", False),
+    ("yes", f"{_WHETHER} {_MERGE}", False),
 )
 
 
@@ -145,7 +163,12 @@ def assert_wordings(check: Callable[[str, bool, object], None]) -> None:
         ("no", _MERGE, False), ("no", f"Filed the export bug. {_MERGE}", False),
         ("go on", "", False), ("no, file it", "", False), ("don't file two, file one", "", False),
         ("now the import", "", False), ("no, the import comes first and then the export", "", False),
-        ("do not touch these files", "", False),
+        ("do not touch these files", "", False), ("do not touch the config file", "", False),
+        ("do not commit generated files", "", False), ("stop the dev server", "", False),
+        ("wait for the checks", "", False), ("do not merge it until you file it", "", False),
+        ("hold off on filing it", "", True), ("cancel the filing", "", True),
+        ("File it? No, fix it here.", "", True), ("nah", _WHETHER, True),
+        ("none of them", _WHETHER, True), ("don't", _WHETHER, True),
     ):
         check(f"{'calls it off' if wanted else '⛔ does not'}: {said!r}"
               + (f" after {reply!r}" if reply else ""),
@@ -300,7 +323,10 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
             (TYPED_ANSWER, YES), ("file it", YES), ("ok, file this", YES), ("no, file it", YES),
             ("yes", YES), ("yes, go ahead", YES), ("no, fix it here", NO), ("no", NO),
             ("do not file it", NO), ("never mind", NO), ("later", OWN_WORDS), ("file it?", OWN_WORDS),
-            ("yes, but later", OWN_WORDS))),
+            ("yes, but later", OWN_WORDS), ("do it here, in this change", OWN_WORDS),
+            ("go on with the export", OWN_WORDS),
+            ("file it. Actually no, do not file it.", OWN_WORDS),
+            ("file it. Never mind.", OWN_WORDS))),
         ("⛔ text a hook supplied", answered(whole, "file it", source="hook"), [UNMARKED]),
         ("a pick with a note", answered(whole, FILE_IT, annotations=noted), [OWN_WORDS]),
         ("an answer in prose", answered(whole, FILE_IT, response="both"), [OWN_WORDS]),
@@ -327,7 +353,8 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
     for said, wanted_kind in ((FILE_ALL, YES), (LEAVE_ALL, NO), ("file both", YES), ("yes", YES),
                               ("file it", YES), ("file both but the second", OWN_WORDS),
                               ("file them, not the import", OWN_WORDS), ("the first one", OWN_WORDS),
-                              ("no", NO)):
+                              ("file this one, not the import", OWN_WORDS),
+                              ("file both. Do not file the second one.", OWN_WORDS), ("no", NO)):
         check(f"over two titles, {said!r}: {wanted_kind}",
               kinds(put_question(several), answered(several, said)) == [wanted_kind])
     other = put_question(whole)
@@ -627,6 +654,11 @@ def self_test() -> int:
             given = verdict(words, said(*agreed_to), title=third, also=(_TITLE,))
             check(f"{state}: a title already answered is not put again beside another",
                   given.question == its(words, third), given)
+            again = its(SILENT[1], _TITLE, other)
+            given = verdict(SILENT[1], said(*asked_both, answered(both, LEAVE_ALL), prompt(SILENT[1])),
+                            also=(other,))
+            check(f"{state}: two titles refused once are asked about together after a later message",
+                  given.question == again, given)
             again = its(SILENT[1])
             closed = [prompt(ENOUGH), *put, answered(its(words), LEAVE_IT), prompt(SILENT[1]),
                       put_question(again, "q2")]

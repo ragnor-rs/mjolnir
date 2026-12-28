@@ -648,10 +648,10 @@ from another agent.
 
 | the message | what it is |
 |---|---|
-| says `file`, `filed` or `filing` as a word of its own and not as a noun (*the file a.py*), or has a verb that makes an item with its noun (*raise a bug for this*) | a request |
-| says it, and refuses it in the same clause: *do not file it*, *no need to file this*, *I didn't ask you to file it*. *Do not forget to file it* and *you did not file it* refuse nothing | calls the filing off, where it says nothing else of filing; where it does, *don't file two, file one*, the person is asked |
-| says yes, or which ones, straight after a reply whose question asked whether to file: *yes*, *go ahead*, *all three* | a request. With another message or a tool call between, or naming another way, *fix it here*, it is none |
-| is a bare stop of a few words, *never mind*, *no* | calls the filing off, unless it answers a question about something else, such as the merge |
+| says `file`, `filed` or `filing` as a word of its own and not as a noun (*the file a.py*, *the config file*), or has a verb that makes an item with its noun (*raise a bug for this*) | a request |
+| says it, and refuses it in the same clause: *do not file it*, *do not commit, push or file anything*, *hold off on filing it*, *I didn't ask you to file it*; or asks it and answers no, *File it? No*. *Do not forget to file it* and *you did not file it* refuse nothing | calls the filing off, where it says nothing else of filing; where it does, *don't file two, file one*, the person is asked |
+| says yes, or which ones, straight after a reply whose one question asked whether to file: *yes*, *go ahead*, *all three* | a request. It is none with another message or a tool call between, where it names another way, *do it here*, or where the reply also asked something else or offered a choice, *fix it or file it?* |
+| is a bare stop, *never mind*, *no* | calls the filing off, unless it answers a question about something else, such as the merge, or names other work, *stop the dev server* |
 | says nothing of filing | none: quoted, the person is asked |
 
 **A request stands until the person calls the filing off.** The same words admit every create of one
