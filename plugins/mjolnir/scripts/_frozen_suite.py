@@ -707,7 +707,7 @@ def _the_policy(check_that: Check, scratch: str, project: str, suite: reader.Blo
             turned.answer(frozen.REJECTED)
             on_item = (change, frozen.REJECTED) in (frozen._on_the_item(turned.tracker, ITEM)
                                                     or set())
-            still = len(turned.waiting())
+            still, shown, body = len(turned.waiting()), _shown_right(turned), _written(turned)
             if ending == "put back":
                 put_back(turned, kind)
             elif kind == frozen.PLAN:
@@ -718,6 +718,9 @@ def _the_policy(check_that: Check, scratch: str, project: str, suite: reader.Blo
                 turned.answer(frozen.APPROVED)
             check_that(f"`rejected` for {name} is on the item, and it waits until {ending}",
                        on_item and still == 1 and not turned.waiting(), repr(turned.waiting()))
+            check_that(f"⛔ and that comment for {name}, until {ending}, carries no fence and no path, "
+                       "and says where the texts are, by the digests of what the record holds",
+                       shown, body)
 
     secret = _held(scratch, "barred-secret", suite, project)
     secret.tests(_agreed(NAMING))
