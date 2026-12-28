@@ -22,6 +22,10 @@ The suite's cases are real repositories with a bare remote on disk. A check is s
 started by a marker file it would have written, and checks sharing one place to be apart by the
 times they wrote.
 
+The register and documents checks an install writes are run through the pass too, with no base
+stated: green on a sound change, red on one nobody wrote down, and compared with the base the claim
+recorded in the tree and in a clean tree alike.
+
 `tools/local_python.py --self-test` runs in the `Local Python` workflow. It is this repository's
 own `host.local_environment`: it reads the interpreter's version out of `.python-version` and the
 packages out of the workflows' own install lines, so a version stays stated where the host reads

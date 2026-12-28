@@ -340,12 +340,12 @@ is a size:
 | could not be read | a file, a command, a base that could not be found, or a configuration at the base that could not be read — ⛔ never read as within budget |
 
 **The base is read as [§ 54's baseline](57-s54-the-static-type-check-the-code-mjolnir.md#the-baseline-and-the-ratchet-that-holds-it) reads its own**:
-the configuration at the ref the change merges into, the merge base with the branch the run's
-event names (`GITHUB_BASE_REF`), else with the integration branch the claim carrier derives, so
-the host's run fetches the whole history. What the change does to the budget against that base is
-recommended, so a reviewer reads a raised value in the run beside the diff. A base that is the
-change's own head compares the budget with itself, which is a run on the integration branch after
-a merge rather than a change.
+the configuration at the ref the change merges into, the merge base with the branch the run's event
+names (`GITHUB_BASE_REF`), else with the base the claim recorded for the branch, else with the
+integration branch the claim carrier derives, so the host's run fetches the whole history. What the
+change does to the budget against that base is recommended, so a reviewer reads a raised value in
+the run beside the diff. A base that is the change's own head compares the budget with itself, which
+is a run on the integration branch after a merge rather than a change.
 
 **A baseline entry's ceiling is recommended, never a limit.** An entry names a file or a unit over
 its target with a ceiling at the size it was recorded at; the run prints how far each still is from

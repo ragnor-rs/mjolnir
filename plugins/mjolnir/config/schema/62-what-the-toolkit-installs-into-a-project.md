@@ -55,12 +55,13 @@ documents and [§ 15](18-s15-end-to-end-coverage-recorded.md#15-end-to-end-cover
 things: a copy of its carrier with the project's facet rendered into it, the workflow that runs the
 copy, and the `host.checks` entry that registers the run. ⛔ **The copy runs with what a checkout
 holds and nothing else** — no toolkit, no configuration, no credential — which is why the facet is
-rendered in rather than read. What the run reads beyond the tree is the event's own statement: a
-change's base arrives with a pull-request event, so a gate whose check reads a base runs on that
-event and refuses where none is stated. § 38's documents are read from the skills root, so a root
-above the gate's code root is one no checkout holds, refused as the next paragraph refuses one. A
-facet stated absent gets no gate, § 38's stating a `budget` excepted, and a project that stops
-carrying one has the gate taken out, file and entry.
+rendered in rather than read. The base of the change is read from the event first, which a
+pull-request event states. Where none is stated, as on a session's machine, the copy finds it by the
+claim carrier's derivation, written into the copy when it is rendered: the base the claim recorded
+for the branch, else the remote's default. It refuses only where neither answers. § 38's documents
+are read from the skills root, so a root above the gate's code root is one no checkout holds,
+refused as the next paragraph refuses one. A facet stated absent gets no gate, § 38's stating a
+`budget` excepted, and a project that stops carrying one has the gate taken out, file and entry.
 
 ⛔ **A facet the repository does not commit is not committed by this step on the project's behalf.**
 The gate of § 38 or § 15 is refused, with the reason named and nothing written, where the facet it
@@ -85,7 +86,8 @@ written**. That covers a workflow name the facet already states, which [§ 2](05
 as a key stated twice; this step adds only that an artifact's own standing entry is not a collision
 with itself, since a later run writes different content under the same name. The pre-check asks
 whether the facet can be stated *as the write would leave it* — the standing entry replaced, not
-sitting beside the new one.
+sitting beside the new one. A `not_locally` the project wrote on the standing entry is carried onto
+the new one, and an entry differing in nothing else is not rewritten.
 
 ⛔ **The configuration file is edited and never re-rendered**: a project's own comments about its own
 facts are part of that file, as is the terminator its lines are written with, and a round trip

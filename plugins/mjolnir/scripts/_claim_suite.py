@@ -4452,15 +4452,14 @@ def _self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         stack = tempfile.TemporaryDirectory(dir=tmp)
         _, one, two = _bare_world(stack)
-        written: dict[str, object] = {}
-        exec(compile("from __future__ import annotations\nimport subprocess\n"  # noqa: S102
-                     "from typing import Callable, Optional\n" + standalone_base(),
-                     "a-standalone-copy", "exec"), written)
-        derived_there = written["DERIVE_BASE"]
+        copied = ("from __future__ import annotations\nimport subprocess\nimport sys\n"
+                  "from typing import Callable, Optional\n" + standalone_base()
+                  + "\nprint(DERIVE_BASE(sys.argv[1]))\n")
 
-        def read_both(root: str) -> list[object]:
-            there = derived_there(root) if callable(derived_there) else None
-            return [tree_base(root, "origin"), there]
+        def read_both(root: str) -> list[str]:
+            there = subprocess.run([sys.executable, "-I", "-c", copied, root],
+                                   capture_output=True, text=True, check=False)
+            return [tree_base(root, "origin"), (there.stdout + there.stderr).strip()]
 
         suite.ok("with nothing recorded it is the remote's default",
                  read_both(one) == ["main", "main"], str(read_both(one)))
