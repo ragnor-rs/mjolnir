@@ -698,6 +698,41 @@ def tracker_evidence(claude_dir: str) -> str:
 ALWAYS_LOADED_CEILING = config.ALWAYS_LOADED_CEILING
 
 
+def several_roots(loaded: config.Config | None) -> list[str]:
+    return loaded.root_keys if loaded is not None and len(loaded.root_keys) > 1 else []
+
+
+def per_root(loaded: config.Config, what: str, said: Callable[[config.Config], list[str]],
+             missed: list[str]) -> list[str]:
+    if not several_roots(loaded):
+        return said(loaded)
+    out: list[str] = []
+    for name in loaded.root_keys:
+        try:
+            out += [f"{name}: {one}" for one in said(loaded.root(name))]
+        except (config.ConfigError, OSError) as error:
+            why = config.refusal_text(error)
+            out.append(f"{name}: not established — {why}")
+            missed.append(f"{what} of the root `{name}`: {why}")
+    return out
+
+
+def total_lines(code_root: str, stated: config.Value, unread: str) -> list[str]:
+    measured = documents.measure_always_loaded(
+        code_root, config.as_block(stated) if stated is not None else None)
+    held = measured.get("held")
+    if held is None:
+        return [f"{unread} — {measured.get('unread')}"]
+    above = [f"{config.as_block(one).get('file')} {config.as_block(one).get('tokens')}"
+             for one in config.as_blocks(measured.get("parents"))]
+    beside = (f"; untracked or above the tree, reported and not held: {', '.join(above)}"
+              if above else "")
+    return [f"{held} tokens held in the tree{beside}"
+            + f" — {', '.join(config.as_texts(measured.get('parts'))) or 'nothing'}",
+            *(f"above the target: {said}"
+              for said in config.as_texts(measured.get("above_target")))]
+
+
 def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     """Print the target's always-loaded total, and say whether its configuration states no ceiling.
 
@@ -707,21 +742,16 @@ def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     says no configuration was written.
     """
     stated = loaded.get("documents.budget") if loaded is not None else None
-    code_root = loaded.code_root if loaded is not None else project_dir
-    measured = documents.measure_always_loaded(
-        code_root, config.as_block(stated) if stated is not None else None)
-    held = measured.get("held")
-    if held is None:
-        print(line("always-loaded", f"unread — {measured.get('unread')}"))
+    if loaded is not None and several_roots(loaded):
+        said = [f"{name}: {one}" for name in loaded.root_keys for one in total_lines(
+            loaded.root(name).code_root, stated, "not established")]
     else:
-        above = [f"{config.as_block(one).get('file')} {config.as_block(one).get('tokens')}"
-                 for one in config.as_blocks(measured.get("parents"))]
-        beside = (f"; untracked or above the tree, reported and not held: {', '.join(above)}"
-                  if above else "")
-        print(line("always-loaded", f"{held} tokens held in the tree{beside}"
-                   + f" — {', '.join(config.as_texts(measured.get('parts'))) or 'nothing'}"))
-        for said in config.as_texts(measured.get("above_target")):
-            print(line("", f"above the target: {said}"))
+        said = total_lines(loaded.code_root if loaded is not None else project_dir,
+                           stated, "unread")
+    first, *rest = said
+    print(line("always-loaded", first))
+    for one in rest:
+        print(line("", one))
     return loaded is not None and loaded.get(ALWAYS_LOADED_CEILING) is None
 
 
@@ -785,13 +815,14 @@ def opening_lines(loaded: config.Config, suite: config.Block) -> list[str]:
 def local_tests_lines(loaded: config.Config) -> list[str]:
     out: list[str] = []
     for key in loaded.root_keys:
-        local = loaded.root(key).local_tests()
+        view = loaded.root(key)
+        local = view.local_tests()
         said = local.get("says")
         if isinstance(said, str):
             out.append(said)
         for suite in config.as_blocks(local.get("suites")):
             if suite.get("tier") == "unit":
-                out += [config.as_text(suite.get("says")), *opening_lines(loaded, suite)]
+                out += [config.as_text(suite.get("says")), *opening_lines(view, suite)]
     return [said for place, said in enumerate(out) if said not in out[:place]] or [
         "nothing is stated"]
 
@@ -1192,13 +1223,15 @@ def main(argv: list[str]) -> int:
     if not args.no_host:
         try:
             here = config.load(SKILLS_ROOT, check_paths=True)
-            over, repo = tracker_over(here), here.get("host.repo")
+            over = tracker_over(here)
+            if not several_roots(here):
+                repo = here.get("host.repo")
+            if migration_items:
+                closure, closure_notes = blocked_by_closure(over, migration_items)
+                unestablished.extend(closure_notes)
         except config.ConfigError as error:
             unestablished.append(
                 f"the configuration of the project this check runs in: {error}")
-        if over and migration_items:
-            closure, closure_notes = blocked_by_closure(over, migration_items)
-            unestablished.extend(closure_notes)
 
     # ⛔ Three buckets and not two. ⚠️ Measured on this check's own first run after the promotion:
     # a target whose verdict was CANNOT ESTABLISH was appended to `not ready`, because the only
@@ -1209,7 +1242,7 @@ def main(argv: list[str]) -> int:
     not_ready: list[str] = []
     unanswered: list[str] = []
 
-    for target in targets:
+    def measure(target: Target) -> list[str]:
         name = target["name"]
         print(f"\n{name}")
 
@@ -1224,8 +1257,7 @@ def main(argv: list[str]) -> int:
             # without placing the target anywhere, so the summary named it under `targets` and
             # then said `none` on every one of the three lines below it -- a target measured and
             # placed nowhere, which reads as a target that was not measured.
-            unanswered.append(name)
-            continue
+            return unanswered
 
         resolves, why = resolution(claude_dir)
         print(line("resolution", ("yes — " if resolves else "NO — ") + why))
@@ -1254,16 +1286,22 @@ def main(argv: list[str]) -> int:
         else:
             print(line("tracker kind", "none passed, and the project wrote no file"))
         print(line("tracker in carriers", tracker_evidence(claude_dir)))
+        if own_config and loaded is not None and several_roots(loaded):
+            print(line("code roots", ", ".join(
+                f"{key} at {loaded.root(key).code_root}" for key in loaded.root_keys)))
         no_ceiling = always_loaded(project_dir, loaded if own_config else None)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
             print(line("performance", performance_targets(loaded)))
             print(line("product documents", product_documents(loaded)))
-            on_or_off, *kept_out = local_checks_lines(loaded)
+            missed: list[str] = []
+            on_or_off, *kept_out = per_root(
+                loaded, "checks before a push", local_checks_lines, missed)
             print(line("checks before a push", on_or_off))
             for one in kept_out:
                 print(line("", one))
-            first, *rest = local_tests_lines(loaded)
+            first, *rest = per_root(loaded, "local tests", local_tests_lines, missed)
+            unestablished.extend(f"{name}: {one}" for one in missed)
             print(line("local tests", first))
             for said in rest:
                 print(line("", said))
@@ -1379,11 +1417,20 @@ def main(argv: list[str]) -> int:
             verdict = "READY"
         print(line("VERDICT", verdict))
         if verdict == "READY":
-            ready.append(name)
-        elif verdict.startswith("CANNOT ESTABLISH"):
-            unanswered.append(name)
-        else:
-            not_ready.append(name)
+            return ready
+        return unanswered if verdict.startswith("CANNOT ESTABLISH") else not_ready
+
+    for target in targets:
+        try:
+            placed = measure(target)
+        except Exception as error:
+            why = config.refusal_text(error)
+            if not isinstance(error, config.ConfigError):
+                why = f"{type(error).__name__}: {why}"
+            print(line("VERDICT", f"CANNOT ESTABLISH — {why}"))
+            unestablished.append(f"{target['name']}: {why}")
+            placed = unanswered
+        placed.append(target["name"])
 
     print("\nthe migration's critical path — open items, blockers walked transitively")
     if not migration_items:
@@ -1850,6 +1897,104 @@ def self_test() -> int:
             read = config.load_text(json.dumps(several, default=str), ".", check_paths=False)
             check(f"several code roots are read root by root, a release {'cut' if cuts else 'not cut'}",
                   len(release_tests_lines(read)) == lines)
+
+        import install  # noqa: PLC0415
+
+        def of_several(name: str, plain: str | None = None) -> str:
+            at = os.path.join(stage, name)
+            shutil.copytree(served, at)
+            data = config.as_block(planted_configs._a_collection_example())
+            code_roots = config.as_block(config.as_block(data["roots"])["code"])
+            for root, entry in code_roots.items():
+                config.as_block(entry)["path"] = root
+                os.makedirs(os.path.join(at, root))
+                for one in config.as_block(config.as_block(entry).get("command_roots")).values():
+                    if "path" in config.as_block(one):
+                        config.as_block(one)["path"] = "a-package"
+                        os.makedirs(os.path.join(at, root, "a-package"))
+                if root != plain:
+                    install._a_repository(os.path.join(at, root))
+            data["checks_local"] = []
+            config.as_block(data["test_tiers"]).pop("at_release", None)
+            with open(os.path.join(at, ".claude", "mjolnir.yaml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+            return at
+
+        def run_or_raise(argv: list[str]) -> tuple[int, str]:
+            try:
+                return run(argv)
+            except Exception as error:
+                return -1, f"it raised {type(error).__name__}: {error}"
+
+        def after(text: str, label: str) -> list[str]:
+            lines = text.splitlines()
+            at = next((i for i, one in enumerate(lines) if one.startswith(f"  {label:<26}")), None)
+            if at is None:
+                return []
+            rest = lines[at + 1:]
+            more = next((i for i, one in enumerate(rest) if one[:28].strip()), len(rest))
+            return [one[28:] for one in lines[at:at + 1 + more]]
+
+        flags = ["--carriers", carriers_file, "--no-host"]
+        several_at = of_several("several-roots")
+        code, text = run_or_raise([several_at, *flags])
+        check("a project with several code roots gets a verdict of its own",
+              code in (0, 1) and "VERDICT" in text and "CANNOT ESTABLISH" not in text)
+        for label in ("always-loaded", "checks before a push", "local tests"):
+            said_of = after(text, label)
+            check(f"its `{label}` lines each open on the root they are about, and name both",
+                  bool(said_of) and all(one.startswith(("app: ", "site: ")) for one in said_of)
+                  and {one.split(":")[0] for one in said_of} == {"app", "site"})
+        code, text = run_or_raise([of_several("one-plain-root", plain="site"), *flags])
+        said_of = after(text, "always-loaded")
+        check("a root git cannot list has its total not established, and the other its total",
+              any(one.startswith("site: not established — ") for one in said_of)
+              and any(one.startswith("app: ") and "tokens held" in one for one in said_of))
+
+        this = sys.modules[__name__]
+        real_lines = local_checks_lines
+
+        def refused_at_site(loaded: config.Config) -> list[str]:
+            if loaded.root_key == "site":
+                raise config.ConfigError("host.checks", "a planted refusal")
+            return real_lines(loaded)
+
+        setattr(this, "local_checks_lines", refused_at_site)
+        try:
+            code, text = run_or_raise([several_at, *flags])
+        finally:
+            setattr(this, "local_checks_lines", real_lines)
+        said_of = after(text, "checks before a push")
+        check("a fact refused for one root is not established for it by name, and exits 2",
+              code == 2 and any(one.startswith("app: on") for one in said_of)
+              and any(one.startswith("site: not established — ") and "a planted refusal" in one
+                      for one in said_of) and "local tests of" not in text)
+
+        raising = os.path.join(stage, "raises-while-read")
+        shutil.copytree(served, raising)
+        last = os.path.join(stage, "read-after-it")
+        shutil.copytree(served, last)
+        real_total = always_loaded
+
+        def refused_total(project_dir: str, loaded: config.Config | None) -> bool:
+            if project_dir == raising:
+                raise config.ConfigError("roots.code", "a planted refusal")
+            return real_total(project_dir, loaded)
+
+        setattr(this, "always_loaded", refused_total)
+        try:
+            code, text = run_or_raise([served, raising, last, *flags])
+        finally:
+            setattr(this, "always_loaded", real_total)
+        check("one project that cannot be read leaves the others their verdicts, and exits 2",
+              code == 2 and text.count("VERDICT                   READY") == 2
+              and "CANNOT ESTABLISH — roots.code: a planted refusal" in text
+              and after(text, "ready") == ["fully-served, read-after-it"]
+              and after(text, "no answer") == ["raises-while-read"])
+        code, text = run_or_raise([served, *flags])
+        check("a project with one code root has no line naming a root",
+              code == 0 and "code roots" not in text and "code: " not in text)
 
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",

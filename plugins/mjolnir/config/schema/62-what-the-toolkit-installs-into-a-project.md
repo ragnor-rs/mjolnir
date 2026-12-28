@@ -42,6 +42,19 @@ step names the value.** It is not written with a default, and it is not written 
 value stated empty is not a missing one — an empty list and an explicit absence are a project's
 stated facts, so an artifact whose presence turns on such a facet is simply not wanted.
 
+**A project with several code roots is answered root by root, each under its name**, installing and
+removing alike, since each is a repository of its own. A root's files go into that root, and its
+gates are registered in its own `roots.code.<name>.host.checks`.
+⛔ **Nothing of one root is written into another, and no root's answer is lost to another's
+refusal:**
+
+| What is met | The answer |
+|---|---|
+| a root that is no git repository, or a directory inside another one | the root is not looked at, its `path` key is named, and the exit is not a success |
+| a root whose `core.hooksPath` is a directory of another root | the hook has no place, and both roots are named |
+| a root that states no `checks` list of its own | its gates are not written and that key is named: an entry in the shared list would be read as a run of every root |
+| an end-to-end register whose suite one root holds | the gate goes to that root alone |
+
 Where a generated gate goes, and whether it may join a file that already exists, is
 [§ 2](05-s2-code-host.md#a-workflow-whose-jobs-mirror-more-than-one-command)'s. Where its jobs run is
 [§ 2 → Where the host's jobs run](05-s2-code-host.md#where-the-hosts-jobs-run): the block is written where the project

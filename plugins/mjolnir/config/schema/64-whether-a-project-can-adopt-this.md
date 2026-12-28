@@ -97,6 +97,11 @@ either, or cutting none, gets no line.
 one machine, and nothing about the project. The check writes no setting; setup, run in that
 project, does.
 
+**Where a target has several code roots, a fact that is per root is said once for each, under the
+root's name** ([§ 1](04-s1-roots.md#1-roots)), and one that could not be read there is said to be not
+established for that root. ⛔ A target whose reading fails is placed under the third answer below
+with the reason, and every other target of the run keeps its own.
+
 A project's own facts and a probe of the port are kept apart. A target that has written
 no configuration can still have its port asked, through a configuration the invocation names or the
 shipped example for a kind — and ⛔ **nothing read that way is ever reported as that project's own**.

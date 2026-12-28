@@ -61,6 +61,11 @@ Each target's `always-loaded` line is its total, a `CLAUDE.md` above the tree re
 a project whose own file states no ceiling is not ready, naming the key —
 [`§ 38 → The rules files every session is handed whole`](../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-rules-files-every-session-is-handed-whole).
 
+A target with several code roots gets a `code roots` line, and its `always-loaded`, `checks before a
+push` and `local tests` lines each open on the root they are about. One reading *not established* is
+unread for that root alone, and the reply names the root. A target whose reading fails is *could not
+establish*, with the reason, and the others are still measured.
+
 The `window threshold` line of a target with its own configuration is the number it states, the
 reason it declined one, or that it states neither —
 [`§ 11`](../../config/schema/14-s11-session-context.md#the-window-a-session-spends-read-while-it-fills).
