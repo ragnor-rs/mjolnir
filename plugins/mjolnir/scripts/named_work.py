@@ -639,6 +639,8 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
         ("the words in a title that wraps", f'PR #108 "Say\n{NO_ISSUE}" ({page}): merge it?'),
         ("the words quoted within a title",
          f'PR #108 "The form "{NO_ISSUE}" is refused" ({page}): merge it?'),
+        ("the words in a title with an apostrophe",
+         f"PR #108 'Don't say {NO_ISSUE} twice' ({page}): merge it?"),
         ("the words in code", f"{titled}, `{NO_ISSUE}`: merge it?"),
         ("a change named only in quotes, with none beside it", 'Merge "PR #108"?'),
         ("the words after another titled change", f"{titled}, then {other}, {NO_ISSUE}: merge both?"),
@@ -663,6 +665,8 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
         ("a branch cut for an item", changed(branch="feature/12-x"), ("`feature/12-x`", "for #12")),
         ("a branch cut for a keyed item", changed(None, "feature/KEY-7-x"), ("for KEY-7",)),
         ("a closing reference to a keyed item", changed("Closes KEY-7"), ("`Closes KEY-7`",)),
+        ("a closing reference after code", changed("```\nx\n```\n`y`\nCloses #12"),
+         ("`Closes #12`",)),
         ("both", changed("Fixes o/other#3", "feature/12-x"),
          ("`Fixes o/other#3`", "`feature/12-x`", "correct its body, and rename its branch")),
     ):
@@ -673,7 +677,8 @@ def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
         with mock.patch.object(module, "_held_against_the_change", reads_nothing):
             check("and admitted with the reading of the change planted away", put(words, out) == {},
                   "refused")
-    for body in ("It quotes `Closes #12`.", "<!-- Closes #12 -->", "```\nCloses #12\n```"):
+    for body in ("It quotes `Closes #12`.", "<!-- Closes #12 -->", "```\nCloses #12\n```",
+                 "~~~\nCloses #12\n~~~", "``Closes #12``", "A `span\ncloses #12` here."):
         said = put(words, changed(body))
         check(f"a body that closes nothing, {json.dumps(body)}: admitted", said == {},
               json.dumps(said))

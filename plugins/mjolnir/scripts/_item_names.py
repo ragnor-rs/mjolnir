@@ -15,9 +15,9 @@ NO_ISSUE = "no issue is behind this change"
 _SAYS_NO_ISSUE = re.compile(r"(?i)\b" + r"\s+".join(NO_ISSUE.split()) + r"\b")
 _WITHIN = r"(?:[^{}\n]|\n(?!\s*\n))*"
 _QUOTED = re.compile("|".join(
-    opening + _WITHIN.replace("{}", closing) + f"[{closing}]"
-    for opening, closing in (('"', '"'), ("“", "”"), ("«", "»"), ("„", "“”"), ("‘", "’"),
-                             (r"(?<![\w'])'(?=[^'])", "'"))))
+    [opening + _WITHIN.replace("{}", closing) + f"[{closing}]"
+     for opening, closing in (('"', '"'), ("“", "”"), ("«", "»"), ("„", "“”"), ("‘", "’"))]
+    + [r"(?<![\w'])'(?:[^'\n]|\n(?!\s*\n)|'(?=\w))+'(?!\w)"]))
 _QUOTE_MARKS = frozenset("\"“”«»„‘’'")
 
 # The words prose puts before a work number. ⚠️ Closed lists, safe in the direction that matters: a

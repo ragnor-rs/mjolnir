@@ -23,7 +23,9 @@ if TYPE_CHECKING:
 GITHUB = "github.com"
 _PAGE = re.compile(r"\bhttps?://(?P<host>[^\s/]+)/(?P<slug>[\w.-]+/[\w.-]+)/pulls?/(?P<number>\d+)(?!\d)")
 _OPENS_ON_A_DATE = re.compile(r"(?:19|20)\d{2}-(?:0[1-9]|1[0-2])(?:-|$)")
-_CLOSES_NOTHING = re.compile(r"```.*?(?:```|\Z)|`[^`\n]*`|<!--.*?(?:-->|\Z)", re.DOTALL)
+_CLOSES_NOTHING = re.compile(
+    r"^[ ]{0,3}(?P<fence>`{3,}|~{3,}).*?(?:^[ ]{0,3}(?P=fence)|\Z)|<!--.*?(?:-->|\Z)"
+    r"|(?<!`)(?P<span>`+)(?!`)(?:(?!\n\s*\n).)*?(?<!`)(?P=span)(?!`)", re.DOTALL | re.MULTILINE)
 
 
 class Naming(NamedTuple):
