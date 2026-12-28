@@ -880,19 +880,26 @@ branch_model:
   # One full pass of the checks a push starts runs at a time on the machine, and the others wait in
   # line: a pass takes half the processors and does not count the passes of other sessions. A
   # single check run with `--check` takes no place, and neither does a self-test started directly.
-  # Another project on the machine joins the line by stating the same `shared_as`. The command is
-  # written with a directory because the bare word stands as a value in the hooks this repository
-  # ships, which `Names no other project` reads as a project's own value; both match the same calls.
+  # A pass the command itself puts in the background, with `&`, gives its place back at once: use the
+  # harness's own background option. Another project on the machine joins the line by stating the
+  # same `shared_as`. The interpreter is written as `./python3`, which matches it at any path,
+  # because `Names no other project` reads the bare word as a project's own value. The spaces the
+  # patterns admit in a path stand where a command substitution was. The version named beside it is
+  # the one `.python-version` states.
   exclusive_resources:
     - name: "the full pass of the local checks"
       cap: 1
       subject: call
       claimed_by:
-        - command: "bin/python3"
-          args_match: '^(-\S+ )*(\S*/)?local_checks\.py( --skills-root[= ]\S+)? run( |$)'
+        - command: "./python3"
+          args_match: &a_full_pass '^(-\S+ )*(\S*/)?( /(\S*/)?)*local_checks\.py( --skills-root([= ]\S*( (/\S*)?)?)?)? run( |$)'
+        - command: "./python3.14"
+          args_match: *a_full_pass
       never_claims:
-        - command: "bin/python3"
-          args_match: '^(-\S+ )*(\S*/)?local_checks\.py( .*)? run( .*)? --check( |=)'
+        - command: "./python3"
+          args_match: &one_check '^(-\S+ )*(\S*/)?( /(\S*/)?)*local_checks\.py( .*)? run( .*)? --check( |=)'
+        - command: "./python3.14"
+          args_match: *one_check
       probe: null
       background_end: process
       wait_up_to: 1800

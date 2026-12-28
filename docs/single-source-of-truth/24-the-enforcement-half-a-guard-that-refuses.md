@@ -63,10 +63,10 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
-Measured on this repository: an ordinary `Bash` call costs about 145ms, against 74ms for the
-boundary hook beside it and 36ms of interpreter startup, a figure the arm did not move, the facet
-already being walked by the configuration read. A call that matches a mirrored command costs 0.8 to
-1.0 seconds, nearly all of it the host round trip, and only the calls this guard exists for pay it.
+The arm did not move what an ordinary `Bash` call costs, the facet already being walked by the
+configuration read; that cost is given at the end of this part. A call that matches a mirrored
+command costs 0.8 to 1.0 seconds more, nearly all of it the host round trip, and only the calls this
+guard exists for pay it.
 
 **The base-reading arm also reaches the network, and refuses nothing.** Its rule is
 [schema § 7 → A branch that has fallen behind its base](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-branch-that-has-fallen-behind-its-base-and-the-two-points-it-is-reported-at),
@@ -195,5 +195,6 @@ in-flight break is caught only by the job-level plant beside it.
 On this repository, where one thing is exclusive, the full pass of the local checks, the guard
 answers an ordinary `Bash` call in about 660ms, against about 610ms with that entry removed, 73ms for
 the boundary hook beside it and 21ms of interpreter startup: medians of 30 rounds at a load of about
-30 on 18 processors. The entry adds one question to git. No cache stands between the guard and the
-reader: a stamp saying that nothing is held would be a guard that a stale file can silently disable.
+30 on 18 processors. The entry makes the guard start git three times on such a call. No cache stands
+between the guard and the reader: a stamp saying that nothing is held would be a guard that a stale
+file can silently disable.

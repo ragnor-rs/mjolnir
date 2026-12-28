@@ -38,6 +38,9 @@
   pattern that does not compile — a pattern matching nothing is a resource that reads as guarded and
   holds nothing — but a pattern that compiles and matches the wrong commands is a project's own
   statement about its own commands, and nothing here can tell a narrow one from a mistaken one.
+- **Work a command puts in the background itself**, with `&` or `nohup`. The call ends as soon as the
+  shell returns, so its place is given back while the work runs. Only the harness's own background
+  option keeps the place until the process ends.
 - **What a probe's count means.** The procedure runs the command and reads one number, or one
   holder per line under `probe_prints: holders`. A probe counting the wrong thing, twice, or stale
   answers this check as a correct one does. The boundary at

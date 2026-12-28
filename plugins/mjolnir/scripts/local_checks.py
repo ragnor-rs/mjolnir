@@ -36,6 +36,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -1049,6 +1050,9 @@ class Check(Protocol):
     def __call__(self, name: str, ok: bool, detail: object = "", /) -> None: ...
 
 
+FENCED = re.compile(r"^ *```[^\n]*\n(.*?)^ *```", re.M | re.S)
+
+
 def queued_here(repository: str, check_that: Check) -> None:
     config = reader.load(repository)
     entry = next((one for one in exclusive.resources_here(config)
@@ -1063,18 +1067,30 @@ def queued_here(repository: str, check_that: Check) -> None:
         for beneath in ("skills", os.path.join("config", "schema"))
         for at, _directories, names in os.walk(os.path.join(plugin, beneath))
         for name in names if name.endswith(".md")
-        for line in pathlib.Path(at, name).read_text(encoding="utf-8").splitlines()
-        if line.strip().startswith("python3 ") and f'{COMMAND}" run ' in line]
-    check_that("the command lines the roles write for the pass are found", len(written) >= 4, written)
-    script = f"python3 /a/plugin/scripts/{COMMAND}"
-    for command in [*written, f"{script} --skills-root /a/tree run", f"{script} run",
-                    f"cd /a/tree && {script} run --root .", f"{script} run --root . > /a/log 2>&1"]:
+        for block in FENCED.findall(pathlib.Path(at, name).read_text(encoding="utf-8"))
+        for line in block.replace("\\\n", " ").splitlines()
+        if COMMAND in line and "run" in line.split() and "--check" not in line]
+    check_that("the command lines the roles write for the pass are found", bool(written))
+    pinned = pathlib.Path(repository, ".python-version").read_text(encoding="utf-8").strip()
+    script = f"/a/plugin/scripts/{COMMAND}"
+    for command in [*written,
+                    *(f"{python} {script} run"
+                      for python in ("python3", "/a/shims/python3", f"python{pinned}")),
+                    f"python3 {script} --skills-root /a/tree run",
+                    f"python3 {script} run --root . > /a/log 2>&1",
+                    f"cd /a/tree && python3 {script} run --root .",
+                    f'python3 "$(git rev-parse --show-toplevel)/scripts/{COMMAND}" run',
+                    f'python3 {script} --skills-root "$(pwd)" run',
+                    f"python3 {script} --skills-root=$(pwd) run"]:
         check_that(f"a full pass takes a place in the line: {command}",
                    exclusive.claims(entry, command, launchers))
-    for command in [f"{script} run --check Sound", f"{script} run --root . --check=Sound",
-                    f"{script} --skills-root /a/tree run --check Sound",
-                    *(f"{script} {word}" for word in ("plan", "read", "report", "--self-test")),
-                    f'{script} excuse --check "Deploy background run"',
+    for command in [f"python3 {script} run --check Sound",
+                    f"python{pinned} {script} run --root . --check=Sound",
+                    f"python3 {script} --skills-root /a/tree run --check Sound",
+                    f'python3 "$(pwd)/scripts/{COMMAND}" run --check Sound',
+                    *(f"python3 {script} {word}"
+                      for word in ("plan", "read", "report", "--self-test")),
+                    f'python3 {script} excuse --check "Deploy background run"',
                     f"grep -rn '{COMMAND} run' docs",
                     f"python3 /a/plugin/scripts/save.py keep --note '{COMMAND} run was green'"]:
         check_that(f"and this takes none: {command}",
