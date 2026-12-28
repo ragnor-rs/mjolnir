@@ -65,7 +65,9 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
             facts: str, run: object = None, *,
             host: HostRun | None = None, no_item: bool = False) -> tuple[dict[str, object], str]:
     import config as reader  # noqa: PLC0415
+    import _change_issue as change_issue  # noqa: PLC0415
     import _item_names as item_names  # noqa: PLC0415
+    import local_checks  # noqa: PLC0415
     import qa  # noqa: PLC0415
     import try_it  # noqa: PLC0415
 
@@ -82,9 +84,20 @@ def compose(resolved: reader.Config, change: str, head: str, items: list[str], r
         raise OfferError(f"the facts carry no address of {change} on the host; the ask names the "
                          "change by its full address (schema § The loop → The ask names the change "
                          "by its address on the host).")
-    bare = item_names.unnamed(told, item_names.tracker_key(resolved.skills_root))
+    key = item_names.tracker_key(resolved.skills_root)
+    bare = item_names.unnamed(told, key)
     if bare:
         raise OfferError(item_names.refusal(bare, "The facts file"))
+    misplaced = item_names.misplaced(told, "The facts file", key)
+    if misplaced:
+        raise OfferError(misplaced)
+    slug, _, number = change.rpartition("#")
+    if number in item_names.without_issue(told, key):
+        behind = [change_issue.Naming(item, f"`--item {item}` was given",
+                                      "pass `--no-item` in its place") for item in items]
+        behind += change_issue.named_in(slug, body, local_checks.branch_of(root), key)
+        if behind:
+            raise OfferError(change_issue.contradiction(number, behind, "The facts file"))
     decided = try_it.decide(resolved, try_it.FINISH, root, change)
     if decided["configured"]:
         if run is None:

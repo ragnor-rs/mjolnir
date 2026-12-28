@@ -115,6 +115,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import _port_contract as port  # noqa: E402
+from adapters._policy import classes_of, prefixes_of  # noqa: E402
 from adapters._policy import forbidden as forbidden  # noqa: E402
 from adapters import _comments  # noqa: E402
 from adapters import _search as coverage  # noqa: E402
@@ -724,15 +725,11 @@ def _card_for(number: int, *, again: bool = False) -> Block:
 
 def policy_classes() -> list[str]:
     """What the bound configuration bars from reaching a card, in its own words."""
-    stated = config.as_list(_configuration().get("tracker.policy.forbid_on_item") or [])
-    return [str(name) for name in stated]
+    return classes_of(_configuration())
 
 
 def _branch_prefixes() -> list[str]:
-    prefixes = _configuration().get("work_item.type_branch_prefix") or {}
-    if isinstance(prefixes, dict):
-        return [str(value) for value in prefixes.values() if str(value).strip()]
-    return []
+    return prefixes_of(_configuration())
 
 
 def _hold_to_policy(where: str, **texts: str) -> None:

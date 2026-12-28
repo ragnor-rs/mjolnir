@@ -10,6 +10,7 @@ import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -26,9 +27,14 @@ from merge_offer import (  # noqa: E402
     CHECK, OfferError, compose, main, question_refusal, record, reworded,
 )
 
+if TYPE_CHECKING:
+    import config as reader
+
 _CHANGE = "an-owner/a-repository#7"
 _ADDRESS = "https://a-host/an-owner/a-repository/pull/7"
 _FACTS = (f'Merge PR {_ADDRESS} "A change", for #5 "An item".\n\nRuns:\n- all concluded green')
+_TITLED = f'Merge PR {_ADDRESS} "Version 1"'
+_NO_ISSUE_FACTS = f"{_TITLED}, no issue is behind this change.\n\nRuns:\n- all concluded green"
 _HEAD = "a" * 40
 _LATER_HEAD = "b" * 40
 
@@ -262,6 +268,71 @@ def _hold_the_run(check: Callable[[str, bool, str], None],
           and try_it.STEPS_BEFORE not in said and before == listing, said or before)
 
 
+def _hold_no_issue(check: Callable[[str, bool, str], None], resolved: reader.Config, repo: str,
+                   head: str, body: str, offer: dict[str, object],
+                   composed: Callable[[reader.Config, str],
+                                      tuple[dict[str, object] | None, str]]) -> None:
+    import subprocess  # noqa: PLC0415
+    from unittest import mock  # noqa: PLC0415
+
+    import _change_issue as change_issue  # noqa: PLC0415
+    import _test_transcripts as shapes  # noqa: PLC0415
+    import named_work  # noqa: PLC0415
+    import proof  # noqa: PLC0415
+    from _item_names import NO_ISSUE  # noqa: PLC0415
+
+    on_main: dict[str, object] = {"ref": "main"}
+    held: dict[str, object] = {"body": body, "head": on_main}
+
+    def names_nothing(_repo: str, _body: str, _branch: str,
+                      _key: str | None) -> list[change_issue.Naming]:
+        return []
+
+    def hooked(tool_input: dict[str, object]) -> dict[str, object]:
+        return named_work.answer(
+            {"tool_name": "AskUserQuestion", "cwd": "/nowhere", "tool_input": tool_input}, key="KEY",
+            configured=True, host=lambda _args, _seconds: (0, json.dumps(held)))
+
+    def without_item(facts: str, said: str = body) -> str:
+        try:
+            compose(resolved, _CHANGE, head, [], repo, said, facts,
+                    host=planted_hosts._a_host(head=head), no_item=True)  # noqa: SLF001
+        except OfferError as error:
+            return str(error)
+        return ""
+
+    check("the question hook answers nothing for that offer as printed", hooked(offer) == {},
+          str(hooked(offer)))
+    plain = hooked(shapes.question("Merge now", "Later", text=f"{_NO_ISSUE_FACTS}\n\nMerge it?"))
+    check("nor for a plain merge ask over the same facts", plain == {}, str(plain))
+    why = without_item(f"{_TITLED}.")
+    check("facts naming no item and without the words are refused, both repairs shown",
+          'for #<m> "The item\'s title"`' in why and f'"Its title", {NO_ISSUE}`' in why, why)
+    why = without_item(f"Merge PR {_ADDRESS}, {NO_ISSUE}.")
+    check("an untitled change with the words is refused for its title",
+          "number alone: #7" in why and "for #<m>" not in why, why)
+    why = without_item(f'No issue is behind this change: {_TITLED}, after #5 "An item".')
+    check("the words before the change is named are refused, saying where they go",
+          "before it names any change" in why, why)
+    closing = body.replace("# A change\n", "# A change\n\nCloses #12\n", 1)
+    why = without_item(_NO_ISSUE_FACTS, closing)
+    check("the words over a body with a closing reference are refused, naming it",
+          "`Closes #12`" in why and "The facts file says that no issue is behind #7" in why, why)
+    with mock.patch.object(change_issue, "named_in", names_nothing):
+        check("and composed with the reading of the change planted away",
+              without_item(_NO_ISSUE_FACTS, closing) == "", "refused")
+    was = subprocess.run(["git", "-C", repo, "symbolic-ref", "--short", "HEAD"], check=True,
+                         capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", repo, "checkout", "-q", "-b", "feature/12-x"], check=True)
+    why = without_item(_NO_ISSUE_FACTS)
+    subprocess.run(["git", "-C", repo, "checkout", "-q", was], check=True)
+    check("and so are the words on a branch cut for an item", "`feature/12-x`" in why, why)
+    _, why = composed(resolved, _NO_ISSUE_FACTS)
+    check("and the words beside a stated item", "`--item 7` was given" in why, why)
+    check("the `Evidence` section says it in the same words",
+          proof.NO_ISSUE.lower().startswith(NO_ISSUE), proof.NO_ISSUE)
+
+
 def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
     import _product_documents_suite  # noqa: PLC0415
     import config as reader  # noqa: PLC0415
@@ -345,13 +416,15 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
 
         none_behind = qa.into("# A change\n", qa.section(
             *qa.proven_at(reader.load(project), [], repo, True)))
-        put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind, _FACTS,
-                               host=planted_hosts._a_host(head=head), no_item=True)  # noqa: SLF001
+        put, _before = compose(with_done(CHECK), _CHANGE, head, [], repo, none_behind,
+                               _NO_ISSUE_FACTS, host=planted_hosts._a_host(head=head),  # noqa: SLF001
+                               no_item=True)
         check("a change with no item behind it is offered over the section that says so",
               read_offer(put) is not None, str(put))
+        _hold_no_issue(check, with_done(CHECK), repo, head, none_behind, put, composed)
         body_file, facts_file = Path(where) / "body.md", Path(where) / "facts.md"
         body_file.write_text(none_behind, encoding="utf-8")
-        facts_file.write_text(_FACTS, encoding="utf-8")
+        facts_file.write_text(_NO_ISSUE_FACTS, encoding="utf-8")
         handed: list[tuple[list[str], bool]] = []
 
         def noting(_resolved: reader.Config, _change: str, _head: str, items: list[str], _root: str,
@@ -383,6 +456,7 @@ def _hold_the_composing(check: Callable[[str, bool, str], None]) -> None:
             host = planted_hosts._a_host(head=head)  # noqa: SLF001
             over_a_host = functools.partial(compose, host=host)
             body_file.write_text(body, encoding="utf-8")
+            facts_file.write_text(_FACTS, encoding="utf-8")
             run_file = Path(where) / "run.json"
             run_file.write_text(json.dumps(ran), encoding="utf-8")
             for label, steps, owed in (("a run that fits prints no `before`", 2, False),

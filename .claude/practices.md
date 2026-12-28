@@ -528,6 +528,15 @@ issue 893: try_it.py check reads `<the contact>` in a step command as a value le
 
 Looked up at: https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap12.html
 
+## A record that may not hold a sensitive text carries it removed, masked or hashed, never as it is
+
+Applies to: a record or comment written where some content is barred
+
+issue 991: each part of the answer comment that carries a kind the project bars is replaced by its
+digest, and the comment says where the whole texts are
+
+Looked up at: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
+
 ## A text carrying a value it may not publish is refused for its author to fix, never rewritten
 
 issue 893: try_it.py check refuses a run comment that carries a withheld value, naming the step and
@@ -615,6 +624,24 @@ issue 987: render writes the base derivation of _git_refs.py into the installed 
 documents checks, so that module stays the one source
 
 Looked up at: https://esbuild.github.io/api/#bundle
+
+## Where a change is asked to name its issue, one with none says so in a fixed written form
+
+Applies to: a change with no issue behind it
+
+issue 989: the merge question says `no issue is behind this change` in the place of the issue
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes/kubernetes/master/.github/PULL_REQUEST_TEMPLATE.md
+
+## A statement that a requirement does not apply is held against the change's other facts
+
+Applies to: a check that accepts a stated exemption
+
+issue 989: the words are refused where the body or the branch of the change names an issue
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes-sigs/prow/main/pkg/plugins/releasenote/releasenote.go
 
 ## A very frequent event is kept as a count, a sum and a maximum, not one record each
 
