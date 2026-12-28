@@ -120,13 +120,6 @@ class Offered(_Within):
 
 
 class Current(TypedDict):
-    """The current milestone, or why there is none to read (§ 12).
-
-    `value` is None under `ORDER_READ` where no milestone is open. `names` is what a person calls
-    each open one, which some trackers hold apart from the value it is read by. `open` is every open one in the
-    stated order, and `missing` every open one the order leaves out.
-    """
-
     state: str
     value: Optional[str]
     names: dict[str, str]
@@ -340,7 +333,6 @@ def read_ordering(root: str) -> tuple[Optional[list[str]], str]:
 
 
 def key_line(text: str, path: str) -> Optional[int]:
-    """The line, from one, a dotted key of a configuration's text stands on; None where it is not."""
     wanted = path.split(".")
     matched: list[int] = []
     inside: list[Optional[int]] = [0]
@@ -365,7 +357,6 @@ def key_line(text: str, path: str) -> Optional[int]:
 
 
 def _repair_at(configuration: Project, key: str) -> str:
-    """Where an order is repaired: the configuration file, the key and the line it stands on."""
     path = os.path.join(str(configuration.skills_root), ".claude", "mjolnir.yaml")
     line: Optional[int] = None
     try:
@@ -376,12 +367,6 @@ def _repair_at(configuration: Project, key: str) -> str:
 
 
 def current_value(configuration: Project, tracker: Asks | None) -> Current:
-    """The first open milestone in the order the project states (§ 12, § 40).
-
-    The order is read as the closing-out pass reads it: the tracker's own wherever it places every
-    open milestone, else the stated `sequence`. ⛔ An open one the order leaves out makes the
-    reading refuse. It is never placed last, and its place is never guessed.
-    """
     got: Current = {"state": ORDER_UNREAD, "value": None, "names": {}, "open": [],
                     "missing": [], "why": ""}
     record = {key: configuration.get(f"ordering.record.{key}")
@@ -444,10 +429,6 @@ def current_value(configuration: Project, tracker: Asks | None) -> Current:
 
 def _by_sequence(got: Current, tracker: Asks, grouping: Optional[str],
                  sequence: Sequence[str]) -> Current:
-    """`current_value` where the tracker lists no open milestones: the first one with open work.
-
-    Such a tracker does not say an empty milestone is open, so one with no open issue is passed.
-    """
     left: list[str] = []
     for value in sequence:
         try:
@@ -458,9 +439,9 @@ def _by_sequence(got: Current, tracker: Asks, grouping: Optional[str],
             if held.get("state") == "closed":
                 continue
             standing = [tracker.standing(TERMINAL, one) for one in as_blocks(held.get("items"))]
-        except config.ConfigError:
-            continue
-        if any(not one.get("reached") and not one.get("closed") for one in standing):
+        except config.ConfigError as error:
+            return {**got, "why": f"the issues of {value} could not be read: {error}"}
+        if held.get("state") == "open" or any(not one.get("reached") and not one.get("closed") for one in standing):
             left.append(value)
     return {**got, "state": ORDER_READ, "open": left, "value": left[0] if left else None,
             "names": {one: one for one in left}, "why": "read"}

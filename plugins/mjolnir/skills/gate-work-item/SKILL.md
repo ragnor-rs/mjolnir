@@ -85,10 +85,9 @@ came from, and the move into the committed status with its own writer. The rule 
 **Named on the invocation** — the argument is the item. A bare number is the number; an item's
 address carries it in the last path segment.
 
-**Nothing named** — take the first item the project's ordering offers in the current milestone, by
+**Nothing named** — take the first item the project's ordering offers, held to the milestone
 [`§ 12 → A start with nothing named`](../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
-where the project states an order between milestones, and never one of a later milestone: with none
-left there, end and say so.
+names, whose endings are this step's too.
 [`§ 12`](../../config/schema/15-s12-ordering.md#12-ordering)
 states where that comes from and what its output is: a command the project configures, run from the
 skills root, printing the takeable items most takeable first, one identifier per line.
@@ -97,8 +96,8 @@ skills root, printing the takeable items most takeable first, one identifier per
   position in the backlog — a second derivation is a second answer to a question the project has
   already answered.
 - **Where the ordering is absent, say so and ask for an item by number**, which § 12 makes an
-  answer rather than a stop. The same holds for a command that failed: an ordering that could not
-  be read is reported as unread and never as empty.
+  answer rather than a stop. A command that failed is a stop: an ordering that could not be read is
+  reported as unread and never as empty.
 
 ⛔ Read [`references/work-ahead.md`](references/work-ahead.md) when the item was named on the
 invocation and the ordering puts any item ahead of it.

@@ -1209,7 +1209,7 @@ def _read_plan_record(
         "branch": branch if isinstance(branch, str) else "",
         "replaced": replaced,
     }
-    # A confirmation that is not two texts is read as none, so the start asks again rather
+    # A confirmation that is not two texts is read as none, so it counts for nothing rather
     # than taking a broken record for the person's word (§ 24).
     confirmed = config.as_block(held.get("confirmed"))
     said, stamped = confirmed.get("said"), confirmed.get("recorded")
@@ -1966,8 +1966,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     retiring.add_argument("--word", required=True, help="the person's own words, verbatim")
 
-    # The person's word that a plan still stands, given where a start asked over landings made
-    # since it was stated (§ 24): the plan is kept as it was, with when they said so beside it.
+    # The person's word that a plan still stands, given where a change has landed since
+    # it was stated (§ 24): the plan is kept as it was, with when they said so beside it.
     confirming = sub.add_parser(
         "confirm-plan", help="record that the branch's plan still stands, on the person's word"
     )

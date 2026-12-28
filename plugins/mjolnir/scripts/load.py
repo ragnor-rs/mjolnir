@@ -3135,12 +3135,6 @@ def offered_now(
     configuration: Project, tracker: Asks | None, flights: list[InFlight], *,
     titles: Titles, orderer: Orderer | None, gate: Gate, yielding: Sequence[str],
 ) -> Offered:
-    """The next item, held to the current milestone where the project states an order (§ 12).
-
-    ⛔ An item of a later milestone is never offered, whatever the ordering lists: nothing free in
-    the current one is said as that. A milestone the order leaves out, and one whose items went
-    unread, offer nothing and say so.
-    """
     current = current_value(configuration, tracker)
     root = configuration.skills_root
     if current["state"] == NO_ORDER:

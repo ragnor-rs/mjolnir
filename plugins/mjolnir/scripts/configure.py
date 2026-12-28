@@ -3810,7 +3810,6 @@ def edited(text: str, answers: Block) -> tuple[str, list[str], list[str]]:
 
 
 def stated_line(text: str, path: str) -> int | None:
-    """The line, from zero, `path` is stated on in a configuration's own text, or None."""
     return _line_of(text.splitlines(keepends=True), path)
 
 

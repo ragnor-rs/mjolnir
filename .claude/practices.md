@@ -757,8 +757,8 @@ Looked up at: https://specifications.freedesktop.org/basedir/latest/
 
 ## A question at the tool's option limit leaves its catch-all choice to the tool's free-text answer
 
-issue 879: the start's plan question folds *Take an item the person names* where two items are
-offered, and says so
+issue 879: a question with more answers than the tool takes left *Take an item the person names* to
+the free-text answer, and said so
 
 Looked up at: https://code.claude.com/docs/en/agent-sdk/user-input
 

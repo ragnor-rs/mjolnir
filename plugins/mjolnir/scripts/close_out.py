@@ -53,7 +53,7 @@ if _HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
 import _ports as ports  # noqa: E402 -- the one way to a tracker (§ 3)
-import configure  # noqa: E402 -- the one editor of a configuration that keeps its comments
+import configure  # noqa: E402
 
 # § 40's keys, spelled once each. ⛔ Read through the reader rather than out of the file, so a
 # project that resolves `dir` from § 28's private layer is answered and one that cannot is refused
@@ -1399,7 +1399,6 @@ VERSION = re.compile(r"\d+(?:\.\d+)+")
 
 
 def _numbers(name: str) -> tuple[int, ...] | None:
-    """A version's components with the zeros at its end dropped, so `1.0` and `1.0.0` are equal."""
     if not VERSION.fullmatch(name):
         return None
     parts = [int(one) for one in name.split(".")]
@@ -1409,11 +1408,6 @@ def _numbers(name: str) -> tuple[int, ...] | None:
 
 
 def place_of(value: str, sequence: list[str], before: str = "", after: str = "") -> int | None:
-    """Where a new grouping goes in the stated order, or None where only a person can say (§ 40).
-
-    A place given wins. Otherwise the name and every name in the order have to be version numbers
-    in ascending order, compared component by component as numbers.
-    """
     for given, step in ((before, 0), (after, 1)):
         if given:
             found = [at for at, one in enumerate(sequence) if one.casefold() == given.casefold()]
@@ -1432,7 +1426,6 @@ def place_of(value: str, sequence: list[str], before: str = "", after: str = "")
 
 
 def _main_root(root: str) -> str:
-    """The same skills root in the main checkout, or `root` itself where it is in no linked tree."""
     asked = subprocess.run(
         ["git", "-C", root, "rev-parse", "--path-format=absolute", "--show-toplevel",
          "--git-common-dir"], capture_output=True, text=True, check=False)
@@ -1448,7 +1441,6 @@ def _places(sequence: list[str], value: str) -> bool:
 
 
 def _stated_at(root: str) -> list[str]:
-    """`sequence` as the configuration at `root` states it now."""
     try:
         return [str(one).strip() for one in reader.as_list(
             reader.load(root, check_paths=False).get(SEQUENCE))]
@@ -1457,11 +1449,6 @@ def _stated_at(root: str) -> list[str]:
 
 
 def record_place(root: str, sequence: list[str]) -> str:
-    """Write `sequence` into the configuration's own file, everything else in it kept.
-
-    ⛔ The write replaces the file whole and is read back through the reader, and a file that does
-    not carry the new order is put back as it was.
-    """
     path = os.path.join(root, reader.CONFIG_PATH)
     try:
         with open(path, encoding="utf-8", newline="") as handle:
@@ -1504,12 +1491,6 @@ def record_place(root: str, sequence: list[str]) -> str:
 
 
 def _placed(root: str, record: Record, value: str, before: str, after: str) -> int | None:
-    """The new grouping's place recorded, or the exit where it is not to be opened yet (§ 40).
-
-    ⛔ Recorded before anything is opened: an open grouping the order leaves out stops the queue of
-    every session. The queue is read in the main checkout, so in a linked tree the place is
-    written there and the grouping is opened once the main checkout places it.
-    """
     sequence = list(record.get("sequence") or [])
     if not _places(sequence, value):
         at = place_of(value, sequence, before, after)
@@ -1554,6 +1535,10 @@ def create(configuration: reader.Config, tracker: ports.Port, record: Record,
     if not str(value or "").strip():
         raise Stop("`--create` needs the grouping's own value: name it with `--in <value>`.")
     if record.get("order") == BY_SEQUENCE:
+        if not tracker.implements("create_grouping"):
+            raise Stop(f"this tracker cannot open a grouping, so {str(value).strip()!r} was neither "
+                       "opened nor placed. Whoever opens it by hand adds it to "
+                       f"`{SEQUENCE}` at the same time (§ 3).")
         stopped = _placed(root, record, str(value).strip(), before.strip(), after.strip())
         if stopped is not None:
             return stopped

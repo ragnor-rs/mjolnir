@@ -152,7 +152,6 @@ class Member(TypedDict):
     item: str
     open: bool
     routed: Optional[str]
-    mine: bool
 
 
 class Grouping(TypedDict):
@@ -182,8 +181,6 @@ Lander = Callable[[str, "Optional[datetime.datetime]"], Landing]
 
 
 class Stopped(TypedDict):
-    """An open item this start does not take, and what holds it."""
-
     item: str
     named: str
     why: str
@@ -259,11 +256,6 @@ def namer_from(titles: Titler) -> Namer:
     return name
 
 
-def _unasked(identifier: str) -> str:
-    """An identifier named where no tracker was asked: its title said to be unread."""
-    return item_names.named(_bare(identifier), None, "no tracker was asked")
-
-
 def read_titles(root: str) -> Titler:
     """Each item's title through the tracker port's `read_item`, by the restoring role's reading.
 
@@ -284,7 +276,7 @@ def _steps_named(steps: list[str], titles: Titler, key: Optional[str]) -> list[s
     """The plan's steps with every piece of work they name followed by its title.
 
     ⛔ Found by the grammar the question guard reads (`named_work`), never by `IDENTIFIER`: that
-    pattern also matches what is no item (an encoding's name), which `recommend` alone filters,
+    pattern also matches what is no item (an encoding's name), which only the tracker's titles filter,
     and it misses work named in words (*PR 598*), so a step shown through it is either asked
     about a token or left bare.
     """
@@ -307,7 +299,6 @@ _Answer = TypeVar("_Answer")
 
 
 def at_once(read: Callable[[_Asked], _Answer], asked: Sequence[_Asked]) -> list[_Answer]:
-    """`read` over each of `asked`, several at a time, the answers in the order asked."""
     with concurrent.futures.ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
         return list(pool.map(read, asked))
 
@@ -320,7 +311,7 @@ def read_claims(root: str, candidates: list[str]) -> ClaimReading:
     listed once and the host is asked only about refs that name a candidate, so a start over a long
     ordering spends one listing rather than one per item.
     """
-    import claim  # noqa: PLC0415 -- only a recorded plan reads claims
+    import claim  # noqa: PLC0415
     import config  # noqa: PLC0415
 
     tree_dir: Optional[str] = None
@@ -377,7 +368,7 @@ def current_step(
 
     The current step is the first that names an item or a grouping value: a step naming neither --
     *wait*, *then the release* -- chooses no work for a start to take. ⚠️ An identifier is an
-    item here only where the ordering offered it, claimed or not, for `recommend`'s reason: the
+    item here only where the ordering offered it, claimed or not, or the tracker titles it: the
     pattern alone also matches a change's number or a token such as an encoding's name. Where the
     ordering was not read (`offered` None), every identifier counts. ⛔ A step naming items and no
     value, every one of them read done by `finished`, is finished and passed over (§ 12). ⛔ So is
@@ -512,14 +503,70 @@ def _placed(item: Mapping[str, object]) -> str:
     return ""
 
 
-def read_members(root: str, value: str,
-                 grouping: Optional[str] = None) -> tuple[Optional[list[Member]], str]:
+def _router(resolved: "config.Config", tracker: "port.Port",
+            ) -> Callable[[Mapping[str, object], bool], Optional[str]]:
+    import config  # noqa: PLC0415
+
+    # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
+    # where a route reads a type that is not a label, the type is read off the item itself.
+    by_type = resolved.get("work_item.type.carrier") != "label" and any(
+        entry.get("type") is not None
+        for entry in config.as_blocks(resolved.get("carrier_routes")))
+
+    def route_of(one: Mapping[str, object], type_asked: bool) -> Optional[str]:
+        labels = [config.as_text(config.as_block(label).get("name")) or str(label)
+                  for label in config.as_list(config.as_value(one.get("labels")))]
+        kind = config.as_text(config.as_value(one.get("type")))
+        if by_type and not kind and type_asked:
+            read = tracker.invoke("read_item", _placed(one))
+            if read.failed or not read.performed:
+                return "a type route, and the item's type could not be read"
+            kind = config.as_text(config.as_block(config.as_value(read.result)).get("type"))
+        try:
+            route = resolved.route_for([*labels, kind])
+        except config.ConfigError:
+            # ⛔ A route the reader refuses is still a route: the item is not the loop's.
+            return "a route the reader refused"
+        if not route.get("routed"):
+            return None
+        return config.as_text(route.get("carrier")) or (
+            "the person" if route.get("kind") == "person" else "a carrier")
+
+    return route_of
+
+
+def read_routes(root: str, items: Sequence[str]) -> dict[str, Optional[str]]:
+    import claim  # noqa: PLC0415
+    import config  # noqa: PLC0415
+    import _ports as port  # noqa: PLC0415
+
+    unread = "a carrier, or not: its route could not be read"
+    try:
+        resolved = config.load(root)
+        if not config.as_blocks(resolved.get("carrier_routes")):
+            return {}
+        tracker = port.load(root)
+        route_of = _router(resolved, tracker)
+    except Exception:  # noqa: BLE001
+        return {_bare(one): unread for one in items}
+
+    def one_route(item: str) -> Optional[str]:
+        try:
+            read = tracker.invoke("read_item", claim.tracker_identifier(_bare(item),
+                                                                        skills_root=root))
+            if read.failed or not read.performed:
+                return unread
+            return route_of(config.as_block(config.as_value(read.result)), False)
+        except Exception:  # noqa: BLE001
+            return unread
+
+    return dict(zip([_bare(one) for one in items], at_once(one_route, items)))
+
+
+def read_members(root: str, value: str) -> tuple[Optional[list[Member]], str]:
     """The items the tracker holds in `value` of the record's grouping, each with its route.
 
-    `grouping` names another of the project's groupings, where the value was read in one the
-    ordering record does not name (`read_current`).
-
-    ⛔ An item a `carrier_routes` entry matches (§ 7) is not the loop's work, so the grouping arm
+    ⛔ An item a `carrier_routes` entry matches (§ 7) is not the loop's work, so a start
     never takes it: an item kept for the person's own hands is one the project routes so.
     """
     import config  # noqa: PLC0415
@@ -528,7 +575,7 @@ def read_members(root: str, value: str,
     try:
         resolved = config.load(root)
         tracker = port.load(root)
-        grouping = grouping or config.as_text(resolved.get("ordering.record.grouping"))
+        grouping = config.as_text(resolved.get("ordering.record.grouping"))
         outcome = tracker.items_in(grouping or None, value)
         if outcome.failed or not outcome.performed:
             return None, f"the items in {value!r} could not be read: {outcome.detail}"
@@ -538,64 +585,13 @@ def read_members(root: str, value: str,
         # here: one tracker's word is not every project's. An item it could not place is not open.
         placed = tracker.short_of("terminal", [*items])
         short = {_placed(config.as_block(one)) for one in config.as_list(placed.get("short"))}
-        # ⚠️ A listing need not carry an item's type -- GitHub's milestone listing does not -- so
-        # where a route reads a type that is not a label, the type is read off the item itself.
-        by_type = resolved.get("work_item.type.carrier") != "label" and any(
-            entry.get("type") is not None
-            for entry in config.as_blocks(resolved.get("carrier_routes")))
-        me = _identity(resolved, tracker)
-        members: list[Member] = []
-        for one in items:
-            number = _placed(one)
-            labels = [config.as_text(config.as_block(label).get("name")) or str(label)
-                      for label in config.as_list(one.get("labels"))]
-            kind = config.as_text(one.get("type"))
-            routed: Optional[str] = None
-            if by_type and not kind and number in short:
-                read = tracker.invoke("read_item", number)
-                if read.failed or not read.performed:
-                    routed = "a type route, and the item's type could not be read"
-                else:
-                    kind = config.as_text(
-                        config.as_block(config.as_value(read.result)).get("type"))
-            try:
-                route = resolved.route_for([*labels, kind])
-                if route.get("routed") and routed is None:
-                    routed = config.as_text(route.get("carrier")) or (
-                        "the person" if route.get("kind") == "person" else "a carrier")
-            except config.ConfigError:
-                # ⛔ A route the reader refuses is still a route: the item is not the loop's.
-                routed = "a route the reader refused"
-            members.append({"item": number, "open": number in short, "routed": routed,
-                            "mine": _held_by(one, me)})
+        route_of = _router(resolved, tracker)
+        members: list[Member] = [
+            {"item": number, "open": number in short, "routed": route_of(one, number in short)}
+            for one, number in ((one, _placed(one)) for one in items)]
     except Exception as error:  # noqa: BLE001 -- members unread take nothing
         return None, f"the items in {value!r} could not be read ({type(error).__name__})"
     return members, "read"
-
-
-def _identity(resolved: "config.Config", tracker: "port.Port") -> Optional[Mapping[str, object]]:
-    """Who a claim taken now would write, in an assignee's shape, or None where that is unread.
-
-    ⛔ The claim carrier's own reading -- the role-to-person map's handle where one is mapped,
-    else the identity the tracker authenticates as -- so the person's own items are the ones a
-    claim would read as theirs, never a second reading of who the person is.
-    """
-    import claim  # noqa: PLC0415 -- the one reading of who takes an item
-
-    who, _unestablished = claim.claiming_identity(resolved, tracker, None)
-    return who or None
-
-
-def _held_by(item: Mapping[str, object], me: Optional[Mapping[str, object]]) -> bool:
-    """Whether a listed item is assigned to `me`, through the claim carrier's one person match."""
-    import claim  # noqa: PLC0415 -- the one match of an assignee to a person
-    import config  # noqa: PLC0415
-
-    if me is None:
-        return False
-    people = [*config.as_blocks(config.as_value(item.get("assignees"))),
-              *config.as_blocks([config.as_value(item.get("assignee"))])]
-    return any(claim.same_person(one, me) for one in people)
 
 
 def read_released(root: str) -> Released:
@@ -692,7 +688,7 @@ def finished_from(tracker: ItemReader, root: str) -> Finished:
 
 def read_yielding(root: str) -> list[str]:
     """The labels the configuration at `root` states yield once their grouping is exhausted (§ 5)."""
-    import config  # noqa: PLC0415 -- only a recorded plan reads the gate
+    import config  # noqa: PLC0415
     try:
         return starts.yielding_labels(config.load(root).get("readiness"))
     except (config.ConfigError, OSError, ValueError):
@@ -704,9 +700,9 @@ def read_gate(root: str) -> tuple[Optional[Gate], str]:
 
     ⛔ One reading of what a start stops on (`load.gate_from` over the project's own list), never
     a second one here. A configuration or a tracker that cannot be loaded leaves no gate, and the
-    question then says each item it offers was not gated, with why.
+    report then says the item taken was not gated here, with why.
     """
-    import config  # noqa: PLC0415 -- only a recorded plan reads the gate
+    import config  # noqa: PLC0415
     import _ports as port  # noqa: PLC0415
 
     try:
@@ -790,7 +786,7 @@ def read_landing(root: str) -> Lander:
 
 
 def landed_since(landing: Landing, since: Optional[datetime.datetime]) -> bool:
-    """Whether the start asks: a change landed after `since`, or either side went unread."""
+    """Whether a change landed after `since`, an unread side counting as one that did."""
     at = save.zoned_time(landing["at"] or "")
     return since is None or at is None or at > since
 
@@ -818,13 +814,12 @@ def read_current(root: str) -> starts.Current:
             return {**got, "state": starts.NO_ORDERING,
                     "why": "the project keeps no ordering of its issues"}
         return starts.current_value(resolved, port.load(root))
-    except Exception as error:  # noqa: BLE001 -- an order unread ends the start, never a guess
+    except Exception as error:  # noqa: BLE001
         return {**got, "why": f"the configuration or the tracker could not be read "
                               f"({type(error).__name__}: {error})"}
 
 
 def read_branching(root: str, value: str) -> Optional[str]:
-    """Why a claim in `value` would first ask which branch it lands on (§ 10), or None."""
     import _git_refs as git_refs  # noqa: PLC0415
     import claim  # noqa: PLC0415
     import config  # noqa: PLC0415
@@ -833,7 +828,7 @@ def read_branching(root: str, value: str) -> Optional[str]:
         resolved = config.load(root)
         grouping = config.as_text(resolved.get("ordering.record.grouping")) or None
         code = plan_home(resolved.code_root, True)
-        _branch, _tip, composed = git_refs._claim_base(  # noqa: SLF001 -- the claim's own base
+        _branch, _tip, composed = git_refs._claim_base(  # noqa: SLF001
             code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root,
             timeout=LANDING_TIMEOUT)
         if (composed or not git_refs.grouping_ref(root, value, grouping)
@@ -841,7 +836,7 @@ def read_branching(root: str, value: str) -> Optional[str]:
             return None
         earlier, _note = claim.earlier_unbranched(
             code, REMOTE, grouping_value=value, grouping=grouping, skills_root=root)
-    except Exception as error:  # noqa: BLE001 -- unread, the claim could still ask
+    except Exception as error:  # noqa: BLE001
         return f"whether a claim in {value} would ask about its branch went unread ({error})"
     if not earlier:
         return None
@@ -851,8 +846,6 @@ def read_branching(root: str, value: str) -> Optional[str]:
 
 @dataclasses.dataclass
 class Readings:
-    """Every reading a start makes, each the real one unless a caller hands another."""
-
     plan: Reader = save.read_plan
     current: Callable[[str], starts.Current] = read_current
     orderer: Orderer = read_ordering
@@ -862,6 +855,7 @@ class Readings:
     claims: Claims = read_claims
     grouper: Grouper = read_grouping
     members: Members = read_members
+    routes: Callable[[str, Sequence[str]], dict[str, Optional[str]]] = read_routes
     finished: Callable[[str], Finished] = read_finished
     released: Callable[[str], Released] = read_released
     landing: Callable[[str], Lander] = read_landing
@@ -869,14 +863,11 @@ class Readings:
 
 
 def _within(candidates: Sequence[str], members: Sequence[Member]) -> list[str]:
-    """The ordering's candidates that are open items of one milestone, in the ordering's order."""
     held = {_bare(one["item"]) for one in members if one["open"]}
     return [one for one in candidates if _bare(one) in held]
 
 
 class _Free(TypedDict):
-    """The items a start may take, in order, and every other one with what holds it."""
-
     free: list[str]
     held: list[Stopped]
     unread: Optional[str]
@@ -884,8 +875,6 @@ class _Free(TypedDict):
 
 
 class _Work:
-    """What can be taken, by the claim, the project's routes and the readiness list."""
-
     def __init__(self, root: str, ask: Readings, candidates: Optional[list[str]],
                  name: Namer) -> None:
         self.root, self.ask, self.candidates, self.name = root, ask, candidates, name
@@ -900,11 +889,6 @@ class _Work:
 
     def sift(self, items: Sequence[str], routed: Mapping[str, Optional[str]],
              most: Optional[int] = None) -> _Free:
-        """`items` split into what can be taken and what holds each other one.
-
-        An item held only by a label that yields (§ 5) comes after every other free one. `most`
-        bounds how many the readiness list is asked about.
-        """
         got: _Free = {"free": [], "held": [], "unread": None, "cut": False}
         claims = self.ask.claims(self.root, [one for one in items if not routed.get(_bare(one))])
         open_ones = [one for one in items if not routed.get(_bare(one))
@@ -939,7 +923,6 @@ class _Work:
         return got
 
     def in_milestone(self, value: str) -> _Free:
-        """What can be taken in one milestone, every other open item of it named with why."""
         members, why = self.members_of(value)
         if members is None:
             return {"free": [], "held": [], "unread": why, "cut": False}
@@ -955,24 +938,33 @@ class _Work:
         return got
 
     def anywhere(self) -> _Free:
-        """What can be taken where the project states no order between milestones."""
-        return self.sift(self.candidates or [], {}, starts.CANDIDATES_READ)
+        candidates = self.candidates or []
+        return self.sift(candidates, self.ask.routes(self.root, candidates),
+                         starts.CANDIDATES_READ)
 
     def named(self, items: Sequence[str], current: starts.Current) -> _Free:
-        """Which of the items a plan's step names can be taken, wherever each one is planned."""
         offered = None if self.candidates is None else {_bare(one) for one in self.candidates}
-        routed: dict[str, Optional[str]] = {}
+        routed = self.ask.routes(self.root, items)
         asks: dict[str, str] = {}
+        planned: set[str] = set()
+        unread: list[str] = []
         for value in current["open"]:
-            members, _why = self.members_of(value)
+            members, why = self.members_of(value)
+            if members is None:
+                unread.append(f"whether it is planned into {_called(current, value)} is unread: "
+                              f"{why}")
             here = [one for one in members or [] if any(_bare(one["item"]) == _bare(item)
                                                         for item in items)]
             for one in here:
                 routed[_bare(one["item"])] = one["routed"]
+                planned.add(_bare(one["item"]))
             if here and value != current["value"]:
                 blocked = self.ask.branching(self.root, value)
                 if blocked:
                     asks.update({_bare(one["item"]): blocked for one in here})
+        if unread:
+            asks.update({_bare(one): "; ".join(unread) for one in items
+                         if _bare(one) not in planned})
         got = self.sift([one for one in items if _bare(one) not in asks], routed)
         got["held"].extend({"item": _bare(one), "named": self.name(one), "why": asks[_bare(one)]}
                            for one in items if _bare(one) in asks)
@@ -985,17 +977,14 @@ class _Work:
 
 
 def _same(one: Optional[str], other: Optional[str]) -> bool:
-    """Whether two spellings name one milestone (§ 40)."""
     return (one or "").casefold() == (other or "").casefold()
 
 
 def _called(current: starts.Current, value: str) -> str:
-    """What a person calls the milestone read by `value`."""
     return current["names"].get(value, value)
 
 
 def _older(landing: Landing, since: tuple[Optional[datetime.datetime], str]) -> Optional[str]:
-    """Why a plan is older than the latest change, or None where it is not (§ 24)."""
     if not landed_since(landing, since[0]):
         return None
     if since[0] is None:
@@ -1009,7 +998,6 @@ def _older(landing: Landing, since: tuple[Optional[datetime.datetime], str]) -> 
 
 
 def _plan_shown(plan: save.Plan, steps: Sequence[str], where: str, home: str) -> list[str]:
-    """The plan as every report over one shows it: its date, its steps and how to drop it."""
     confirmed = plan.get("confirmed")
     stands = f", said to still stand {confirmed['said']}," if confirmed else ""
     return [
@@ -1026,7 +1014,6 @@ def _held_lines(held: Sequence[Stopped]) -> list[str]:
 
 
 def _takes(got: Decision, found: _Free, why: str, name: Namer) -> Decision:
-    """`got` taking the first free item, the rest left for a refused claim or gate."""
     got["take"], got["fall_through"] = found["free"][0], found["free"][1:]
     got["exit"], got["held"] = GOES_ON, found["held"]
     got["report"].append(f"The start takes {name(found['free'][0])}, {why}.")
@@ -1036,7 +1023,6 @@ def _takes(got: Decision, found: _Free, why: str, name: Namer) -> Decision:
 
 
 def _ends(got: Decision, *why: str) -> Decision:
-    """`got` ending the start: nothing taken, nothing left to try, and why."""
     got["take"], got["take_step"], got["fall_through"] = None, None, []
     got["exit"] = ENDS
     got["report"].extend([*why, "The start ends here. Nothing was claimed."])
@@ -1044,7 +1030,6 @@ def _ends(got: Decision, *why: str) -> Decision:
 
 
 def _milestone_ends(got: Decision, value: str, found: _Free, current: bool) -> Decision:
-    """The start ending because one milestone has nothing to take (§ 12)."""
     got["held"] = found["held"]
     is_it = f"{value} is the current milestone" if current else f"The plan names {value}"
     if found["unread"] is not None:
@@ -1059,7 +1044,6 @@ def _milestone_ends(got: Decision, value: str, found: _Free, current: bool) -> D
 def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Current,
              values: list[str], read: Titler, done: Finished,
              released: Released) -> Optional[Decision]:
-    """The start as § 12's plan table answers it, or None where the current milestone is worked."""
     ask, name = work.ask, work.name
     real = [*(work.candidates or []),
             *(one for step in plan["steps"] for one in identifiers_in(step)
@@ -1082,8 +1066,7 @@ def _by_plan(got: Decision, plan: save.Plan, work: _Work, current: starts.Curren
             return taken
         got["report"].extend([f"The start did not act on step {place} of the plan. Nothing it "
                               "names can be taken:", *_held_lines(found["held"])])
-        if len(valued) != 1:
-            return None
+        return None
     if len(valued) != 1:
         got["report"].append(f"The start did not act on step {place} of the plan, which names "
                              f"{', '.join(valued)} and does not say which is the work.")
@@ -1183,6 +1166,9 @@ def decide(root: str, named: Optional[str] = None, readings: Optional[Readings] 
         if candidates is None:
             return _ends(got, f"The ordering could not be read: {why_unread}.")
     work = _Work(root, ask, candidates, name)
+    if work.gate is None and work.ungated:
+        got["report"].append(f"{work.ungated[0].upper()}{work.ungated[1:]}. So what it stops on was "
+                             "not checked here, and the start's own gate still asks it.")
     got["milestone"] = current["value"]
     if plan is not None:
         answered = _by_plan(got, plan, work, current, values, read, done, released)
@@ -1301,9 +1287,9 @@ def _members(by_value: dict[str, list[Member]], asked: Optional[list[str]] = Non
     return members
 
 
-def _in(*items: str, routed: tuple[str, ...] = (), mine: tuple[str, ...] = ()) -> list[Member]:
-    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None,
-             "mine": one in mine} for one in items]
+def _in(*items: str, routed: tuple[str, ...] = ()) -> list[Member]:
+    return [{"item": one, "open": True, "routed": "planted-carrier" if one in routed else None}
+            for one in items]
 
 
 def _recorded_at(stated: str, *steps: str, confirmed: Optional[str] = None) -> Reader:
@@ -1482,8 +1468,8 @@ def _world(plan: Reader = _no_plan, *, queue: Optional[list[str]] = None,
            claimed: Optional[dict[str, str]] = None, landing: Optional[Lander] = None,
            current: Optional[Callable[[str], starts.Current]] = None,
            done: Optional[dict[str, str]] = None, branching: Optional[str] = None,
-           gating: Optional[Gating] = None, yielding: Sequence[str] = ()) -> Readings:
-    """0.2.0 holding #5 and #12, 0.3.0 holding #30, both open, unless a case says otherwise."""
+           gating: Optional[Gating] = None, yielding: Sequence[str] = (),
+           routes: Optional[dict[str, Optional[str]]] = None) -> Readings:
     return Readings(
         plan=plan, current=current or _order("0.2.0", "0.3.0"),
         orderer=_ordering_of(["5", "12", "30"] if queue is None else queue),
@@ -1492,6 +1478,7 @@ def _world(plan: Reader = _no_plan, *, queue: Optional[list[str]] = None,
         grouper=_grouping("0.2.0", "0.3.0"),
         members=_members({"0.2.0": _in("5", "12"), "0.3.0": _in("30")}
                          if members is None else members),
+        routes=lambda _root, _items: dict(routes or {}),
         finished=lambda _root: _finished(done or {}), released=lambda _root: lambda _value: None,
         landing=lambda _root: landing or _landed(_BEFORE),
         branching=lambda _root, _value: branching)
@@ -1509,7 +1496,6 @@ def _said(got: Decision) -> str:
 
 
 def _asks_nothing(got: Decision) -> bool:
-    """No question in the answer, and no line of it that asks one."""
     return "question" not in got and "?" not in _said(got) and got["exit"] in (GOES_ON, ENDS)
 
 
@@ -1524,7 +1510,6 @@ def _ended(got: Decision) -> bool:
 
 
 def _holds_first_free(decider: Decider) -> bool:
-    """With no plan, or a spent one, the first free issue of the first milestone is taken."""
     none = decider(_world(queue=["30", "5", "12"]))
     spent_one = decider(_world(_recorded("finish #13"), done={"13": "Done"}))
     return (_takes_it(none, "5", ["12"]) and none["case"] == NO_PLAN
@@ -1533,7 +1518,6 @@ def _holds_first_free(decider: Decider) -> bool:
 
 
 def _holds_passed_over(decider: Decider) -> bool:
-    """A routed, a claimed and a stopped issue are each passed over for the next free one."""
     got = decider(_world(queue=["5", "12", "13", "14", "77"], claimed={"12": "feature/12-x"},
                          members={"0.2.0": _in("5", "12", "13", "14", "77", routed=("5",)),
                                   "0.3.0": _in("30")}))
@@ -1541,13 +1525,11 @@ def _holds_passed_over(decider: Decider) -> bool:
 
 
 def _nothing_free() -> Readings:
-    """0.2.0 with one issue claimed, one blocked and one held by a label; #30 free in 0.3.0."""
     return _world(queue=["12", "14", "30"], claimed={"12": "feature/12-x"},
                   members={"0.2.0": _in("12", "13", "14"), "0.3.0": _in("30")})
 
 
 def _holds_bounded(decider: Decider) -> bool:
-    """Nothing free in the current milestone ends the start, the later free one never named."""
     got = decider(_nothing_free())
     held = {one["item"]: one["why"] for one in got["held"]}
     return (_ended(got) and set(held) == {"12", "13", "14"}
@@ -1558,7 +1540,6 @@ def _holds_bounded(decider: Decider) -> bool:
 
 
 def _unbounded(ask: Readings) -> Decision:
-    """The planted violation: a start whose bound to the current milestone is taken away."""
     module = sys.modules[__name__]
     held = _within
     setattr(module, "_within", lambda candidates, _members: list(candidates))  # noqa: B010
@@ -1569,7 +1550,6 @@ def _unbounded(ask: Readings) -> Decision:
 
 
 def _holds_refused_claim(decider: Decider) -> bool:
-    """What a refused claim goes to is the milestone's next free issue, and none past the last."""
     first = decider(_world(queue=["5", "30", "12"]))
     after = decider(_world(queue=["5", "30", "12"], claimed={"5": "feature/5-x"}))
     last = decider(_world(claimed={"5": "feature/5-x", "12": "feature/12-x"}))
@@ -1578,7 +1558,6 @@ def _holds_refused_claim(decider: Decider) -> bool:
 
 
 def _holds_empty(decider: Decider) -> bool:
-    """An open milestone with no open issue ends the start, which says it is not closed yet."""
     got = decider(_world(queue=["30"], members={"0.2.0": [], "0.3.0": _in("30")},
                          branching="planted: a claim there asks about the release branch"))
     return (_ended(got) and "It has no open issue left and is not closed yet" in _said(got)
@@ -1602,14 +1581,12 @@ def _holds_named(decider: Callable[[Readings], Decision]) -> bool:
 
 
 def _shows_plan(got: Decision, *steps: str) -> bool:
-    """The report carries the plan, its date and the command that drops it."""
     said = _said(got)
     return (PLANTED_STATED in said and "retire-plan" in said and got["case"] == RECORDED
             and all(f"{place}. {step}" in said for place, step in enumerate(steps, start=1)))
 
 
 def _holds_row_issue(decider: Decider) -> bool:
-    """A step naming a free issue takes it, the current milestone's free ones after it."""
     got = decider(_world(_recorded("then #12")))
     later = decider(_world(_recorded("then #30")))
     return (_takes_it(got, "12", ["5"]) and got["row"] == ROW_ISSUE and got["take_step"] == 1
@@ -1618,7 +1595,6 @@ def _holds_row_issue(decider: Decider) -> bool:
 
 
 def _holds_row_milestone(decider: Decider) -> bool:
-    """A step naming a milestone, nothing landed since: its first free issue, or the end."""
     got = decider(_world(_recorded(_STEP)))
     later = decider(_world(_recorded("work on 0.3.0")))
     none = decider(_world(_recorded(_STEP), claimed={"5": "feature/5-x", "12": "feature/12-x"}))
@@ -1628,7 +1604,6 @@ def _holds_row_milestone(decider: Decider) -> bool:
 
 
 def _holds_row_older(decider: Decider) -> bool:
-    """A landing since the plan works the current milestone and says so, an unread one the same."""
     step = "work on 0.3.0"
     got = decider(_world(_recorded(step), landing=_landed(_AFTER, count=57)))
     unread = decider(_world(_recorded(step), landing=_landed(None, "planted: the fetch failed")))
@@ -1644,8 +1619,6 @@ def _holds_row_older(decider: Decider) -> bool:
 
 
 def _holds_row_neither(decider: Decider) -> bool:
-    """A step naming neither, two milestones, or only issues that cannot be taken: the current
-    milestone, the step not acted on said."""
     cases: list[tuple[str, Readings, str]] = [
         ("upkeep", _world(_recorded("upkeep")), "names an issue or a milestone still to work"),
         ("leave 0.2.0 for 0.3.0", _world(_recorded("leave 0.2.0 for 0.3.0")),
@@ -1654,6 +1627,8 @@ def _holds_row_neither(decider: Decider) -> bool:
          _world(_recorded("finish #14"), queue=["5", "12", "14", "30"]), "hands-on"),
         ('finish #13 "Name work by title"', _world(_recorded("finish #13")),
          "blocked by #5"),
+        ('finish #14 "Name the held one" in 0.3.0',
+         _world(_recorded("finish #14 in 0.3.0"), queue=["5", "12", "14", "30"]), "hands-on"),
         ("work on 0.3.0", _world(_recorded("work on 0.3.0"), branching="planted: would ask"),
          "planted: would ask"),
         ('then #30 "Work of the next milestone"',
@@ -1669,7 +1644,6 @@ def _holds_row_neither(decider: Decider) -> bool:
 
 
 def _holds_missing(decider: Decider) -> bool:
-    """An open milestone the order leaves out ends the start, plan or none, naming the repair."""
     why = ("milestone 0.2.1 is open and the order does not place it. Add it to "
            "`ordering.record.sequence` in `/p/.claude/mjolnir.yaml`, line 9, in the place it has")
     order = _order(state=starts.ORDER_MISSING, why=why)
@@ -1689,24 +1663,33 @@ def _holds_unread(decider: Decider) -> bool:
     queue.orderer = _ordering_of(None)
     issues = _world()
     issues.members = lambda _root, _value: (None, "planted: no members")
+    ungated = decider(_world(gating=lambda _root: (None, "planted: no list read")))
+    far = _world(_recorded("then #30"))
+    near = far.members
+    far.members = lambda root, value: ((None, "planted: no 0.3.0") if value == "0.3.0"
+                                       else near(root, value))
+    astray = decider(far)
     got = [decider(order), decider(queue), decider(_world(broken)), decider(issues)]
     words = ["planted: no listing", "planted: unread", "planted: not JSON", "planted: no members"]
     return (all(_ended(one) and word in _said(one) and "identifier" not in _said(one)
                 for one, word in zip(got, words))
-            and got[2]["case"] == UNREAD_PLAN)
+            and got[2]["case"] == UNREAD_PLAN
+            and "lanted: no list read" in _said(ungated) and "was not checked here" in _said(ungated)
+            and _takes_it(astray, "5", ["12"]) and "planted: no 0.3.0" in _said(astray))
 
 
 def _holds_no_order(decider: Decider) -> bool:
-    """No order between milestones takes the ordering's first free issue; no ordering asks."""
     first = decider(_world(queue=["13", "30", "5"], current=_order(state=starts.NO_ORDER)))
     none = decider(_world(queue=["13"], current=_order(state=starts.NO_ORDER)))
     asks = decider(_world(current=_order(state=starts.NO_ORDERING)))
-    return (_takes_it(first, "30", ["5"]) and _ended(none) and asks["exit"] == ASKS_ITEM
+    routed = decider(_world(current=_order(state=starts.NO_ORDER), queue=["30", "5"],
+                            routes={"30": "planted-carrier"}))
+    return (_takes_it(first, "30", ["5"]) and _ended(none) and _takes_it(routed, "5")
+            and "planted-carrier" in _said(routed) and asks["exit"] == ASKS_ITEM
             and asks["take"] is None and "by its identifier" in _said(asks))
 
 
 def _holds_yielding_last(decider: Decider) -> bool:
-    """An issue held only by a label that yields comes after every other free one (§ 5)."""
     members = {"0.2.0": _in("14", "5")}
     both = decider(_world(queue=["14", "5"], members=members, yielding=["hands-on"]))
     alone = decider(_world(queue=["14", "5"], members=members, yielding=["hands-on"],
@@ -1715,12 +1698,11 @@ def _holds_yielding_last(decider: Decider) -> bool:
 
 
 class _Listing:
-    """A tracker answering the open milestones, and the issues of each where it lists none."""
-
     def __init__(self, held: object, *, performed: bool = True, failed: bool = False) -> None:
         self.performed, self.failed, self.result = performed, failed, held
         self.detail = "planted: said no"
         self.by_value: dict[str, object] = {}
+        self.unplaceable: set[int] = set()
 
     def implements(self, operation: str, /) -> bool:
         return True
@@ -1739,6 +1721,10 @@ class _Listing:
         return _Listing(self.by_value.get(str(args[0]), {"items": []}))
 
     def standing(self, role: str, item: "config.Value") -> "config.Block":
+        import config  # noqa: PLC0415
+
+        if isinstance(item, dict) and item.get("number") in self.unplaceable:
+            raise config.ConfigError("work_item.type", "planted: unread")
         return {"closed": isinstance(item, dict) and item.get("state") == "closed"}
 
     def roles_before(self, role: str, item: object = None, /) -> list[str]:
@@ -1756,8 +1742,6 @@ class _Listing:
 
 
 class _Project:
-    """A configuration whose ordering record is the one handed, its file at `root`."""
-
     groupings: Mapping[str, "config.Block"] = {}
     views: Mapping[str, starts.Rooted] = {}
 
@@ -1775,7 +1759,6 @@ def _milestones(placed: Sequence[str], loose: Sequence[str] = ()) -> _Listing:
 
 
 def _check_current(suite: _Suite, tmp: str) -> None:
-    """The reading of the current milestone, over the orders a project may state."""
     root = os.path.join(tmp, "order")
     os.makedirs(os.path.join(root, ".claude"))
     Path(root, ".claude", "mjolnir.yaml").write_text(
@@ -1816,17 +1799,24 @@ def _check_current(suite: _Suite, tmp: str) -> None:
     walked = starts.current_value(stated, unlisted)
     suite.ok("a tracker that lists no open milestones is walked in the stated order",
              walked["value"] == "0.3.0", repr(walked))
+    unlisted.by_value["0.2.0"] = {"state": "open", "items": []}
+    empty = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one that says an empty milestone is open keeps it current",
+             empty["value"] == "0.2.0", repr(empty))
+    unlisted.by_value["0.2.0"] = {"items": [{"number": 1}]}
+    unlisted.unplaceable = {1}
+    unread = starts.current_value(stated, unlisted)
+    suite.ok("⛔ one whose issues could not be placed is unread, never passed for a later one",
+             unread["state"] == starts.ORDER_UNREAD and "0.2.0" in unread["why"], repr(unread))
 
 
 def _landing_decision(root: str) -> Decision:
-    """A start over a plan naming 0.2.0, its landing read from the repository at `root`."""
     ask = _world(_recorded(_STEP))
     ask.landing = read_landing
     return decide(root, None, ask)
 
 
 def _check_landings(suite: _Suite, tmp: str) -> None:
-    """The landing a plan is compared with, read from real repositories."""
     release = os.path.join(tmp, "release")
     os.makedirs(release)
     _origin, one, two = _landing_world(release, absent_default=False)
@@ -1864,7 +1854,6 @@ def _check_landings(suite: _Suite, tmp: str) -> None:
 
 
 def _check_store(suite: _Suite, tmp: str) -> None:
-    """A real plan file: read from a sibling tree, never written, and dropped by the command shown."""
     main, side = _repository(os.path.join(tmp, "store"))
     save.record_plan(main, ["then #12"], PLANTED_STATED, "r")
     located = Path(str(save.plan_path(main)))
@@ -1913,7 +1902,6 @@ def _check_store(suite: _Suite, tmp: str) -> None:
 
 
 def _check_steps(suite: _Suite) -> None:
-    """How a step's text is read: its items, its milestones, and what is finished."""
     key = "KEY" + "-7"
     suite.ok("identifiers are found as a tracker writes them, and nothing else",
              identifiers_in(f"then #12, {key} and v0.2-3 on 2026-12-11 &#39;") == ["12", key])

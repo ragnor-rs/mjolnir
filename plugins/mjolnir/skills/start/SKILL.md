@@ -122,8 +122,7 @@ in the last path segment. Steps 3 and 4 still run unchanged.
 ⛔ Read [`references/grouping-run.md`](references/grouping-run.md) when the invocation names a
 grouping value rather than an item: the set it runs as is there.
 
-**Nothing named** — ⛔ **the start works the current milestone or ends, and asks nothing about which
-item.**
+**Nothing named** — ⛔ **what is taken, or that the start ends, is read from one command.**
 [`§ 12 → A start with nothing named`](../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
 states the cases, the person's recorded plan among them, cited and not restated.
 

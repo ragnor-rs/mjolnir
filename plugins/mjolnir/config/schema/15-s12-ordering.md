@@ -26,8 +26,9 @@ rather than its exit status beyond failure.
 **`carrier: none` is an answer and not a stop.** A project that keeps no ordering has a role that,
 invoked with nothing, **says exactly that and asks for an item by number** — never a silent fallback
 to whatever the tracker happened to list first, by § 2's rule that absence of signal is not an
-answer. The same answer covers a command that failed: an ordering that could not be read is reported
-as unread, per [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish).
+answer. ⛔ A command that failed is no such answer: an ordering that could not be read is reported
+as unread, per [§ 11](14-s11-session-context.md#a-report-names-what-it-could-not-establish), and the
+role ends there.
 
 **Why a command and not an operation on the port.** § 3's operations are a closed set of things
 every tracker is asked for, and this is a fact about a tracker on one project and about a document

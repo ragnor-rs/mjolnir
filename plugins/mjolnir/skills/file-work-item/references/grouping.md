@@ -28,8 +28,10 @@ where the value goes in `create_item`.
   ```
 
   Exit 0 goes on. Exit 5 prints the question of where it goes, put to the person and answered with
-  `--before` or `--after`. Exit 6 is a place written in this tree and nothing opened, which files
-  nothing into it and is reported as printed. The reply names an edit that still has to land.
+  `--before` or `--after`. Any other exit opened nothing, 6 having written the place in this tree:
+  nothing is filed into it, and the reply carries what was printed. Where the refusal says that the
+  project's record is no grouping, or that the tracker cannot open one, the person opens it on the
+  tracker and says so, and the filing goes on then. The reply names an edit that still has to land.
 - **`ask`** ⇒ the grouping is asked for, with the answer's reason, before anything is written.
 - **`discoverable`** ⇒ the tracker names the current grouping, and it is read there, through
   [`§ 3`](../../../config/schema/06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s

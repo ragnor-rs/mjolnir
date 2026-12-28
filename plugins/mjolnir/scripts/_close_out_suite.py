@@ -387,8 +387,6 @@ def _ran(configuration: config.Config, tracker: _Tracker, argv: list[str]) -> tu
 
 
 class _Opening(_Planned):
-    """A tracker whose creation opens the milestone, or refuses, noting the order's file then."""
-
     def __init__(self, items: Iterable[_Item], groupings: dict[str, list[int]], path: str, *,
                  refuses: bool = False) -> None:
         super().__init__(items, groupings, undated=list(groupings))
@@ -409,7 +407,6 @@ class _Opening(_Planned):
 
 
 def _project_at(root: str, store: str, sequence: list[str]) -> str:
-    """A real configuration under `root` stating `sequence`, with its path."""
     with open(os.path.join(config.EXAMPLES, _an_example_stating(close_out.A_GROUPING)),
               encoding="utf-8") as handle:
         text = handle.read()
@@ -425,7 +422,6 @@ def _project_at(root: str, store: str, sequence: list[str]) -> str:
 
 
 def _ran_at(root: str, tracker: _Tracker, argv: list[str]) -> tuple[int, str]:
-    """One run of the entry point over the real file at `root`, the tracker alone a stand-in."""
     real_port = port.Port
 
     def opens(configuration: config.Config, *_a: object, **_k: object) -> port.Port:
@@ -446,7 +442,6 @@ def _ran_at(root: str, tracker: _Tracker, argv: list[str]) -> tuple[int, str]:
 
 
 def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
-    """A milestone created through the role has its place before it is open (§ 40)."""
     order = ["0.2.0", "0.3.0"]
     check("a version goes between its neighbours, first or last, its parts compared as numbers",
           [close_out.place_of(one, order) for one in ("0.2.1", "0.1.0", "1.0.0")] == [1, 0, 2]
@@ -519,6 +514,56 @@ def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
               code == close_out.PLACE_ASKED and "Where does 'spring' go" in said
               and text() == standing and not unasked.at_opening and not unasked.wrote,
               f"{code}: {said}")
+        for at, held_order in enumerate((["0.2.0", "spring"], ["0.3.0", "0.2.0"])):
+            other = os.path.join(tmp, f"asked{at}")
+            where = _project_at(other, store, held_order)
+            with open(where, encoding="utf-8") as handle:
+                as_it_was = handle.read()
+            asked = _Opening(items, {one: [] for one in held_order}, where)
+            code, said = _ran_at(other, asked, ["--create", "--in", "0.2.1"])
+            with open(where, encoding="utf-8") as handle:
+                kept_as_is = handle.read() == as_it_was
+            check(f"⛔ the order {', '.join(held_order)} gives 0.2.1 no place, so it is asked for",
+                  code == close_out.PLACE_ASKED and "Where does '0.2.1' go" in said and kept_as_is
+                  and not asked.at_opening and not asked.wrote, f"{code}: {said}")
+
+        unable = _Opening(items, dict(planned), path)
+        unable.absent = {"create_grouping"}
+        code, said = _ran_at(root, unable, ["--create", "--in", "0.2.2"])
+        check("⛔ a tracker that cannot open a grouping has no place written for one",
+              code == 2 and "neither opened nor placed" in said and text() == standing,
+              f"{code}: {said}")
+
+        real_edit = configure.edited
+
+        def loses(standing_text: str, answers: config.Block) -> tuple[str, list[str], list[str]]:
+            return standing_text + "\n# planted\n", [], []
+
+        setattr(configure, "edited", loses)
+        try:
+            code, said = _ran_at(root, unasked, ["--create", "--in", "0.2.2"])
+        finally:
+            setattr(configure, "edited", real_edit)
+        check("⛔ a write that does not read back is undone, and nothing is opened",
+              code == 2 and "taken out of" in said and text() == standing
+              and not unasked.at_opening, f"{code}: {said}")
+
+        elsewhere = os.path.join(tmp, "elsewhere")
+        bare = _project_at(elsewhere, store, order)
+        with open(bare, encoding="utf-8") as handle:
+            unstated = "\n".join(line for line in handle.read().split("\n")
+                                 if line.strip() not in ("sequence:", "- 0.2.0", "- 0.3.0"))
+        with open(bare, "w", encoding="utf-8") as handle:
+            handle.write(unstated)
+        refusal = ""
+        try:
+            close_out.record_place(elsewhere, ["0.2.0", "0.2.1"])
+        except close_out.Stop as stop:
+            refusal = str(stop)
+        with open(bare, encoding="utf-8") as handle:
+            check("⛔ an order the file does not state itself is refused, the file left as it was",
+                  "is not stated in" in refusal and handle.read() == unstated, refusal)
+
         code, said = _ran_at(root, unasked, ["--create", "--in", "spring", "--after", "0.2.1"])
         check("and with the place given it goes there, the output saying where",
               code == 0 and sequence() == ["0.2.0", "0.2.1", "spring", "0.3.0"]

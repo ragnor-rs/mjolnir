@@ -1738,7 +1738,7 @@ def self_test() -> int:
         with open(located, "w", encoding="utf-8") as handle:
             json.dump(torn_plan, handle)
         broken_read = read_plan(main_dir)["plan"]
-        check("⛔ a confirmation without its two texts is read as none, so the start asks again",
+        check("⛔ a confirmation without its two texts is read as none",
               broken_read is not None and "confirmed" not in broken_read)
 
     print()
