@@ -5,8 +5,7 @@ import os
 import re
 import sys
 import tempfile
-from collections.abc import Callable, Mapping
-from dataclasses import replace
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -17,16 +16,16 @@ import holder  # noqa: E402
 from _hand_backs import SYNTHETIC  # noqa: E402
 from _test_fixtures import plant_repository  # noqa: E402
 from _test_transcripts import (  # noqa: E402
-    MEASURED, MISREAD, OBSERVED, answered, pick, prompt, put_question, question, replied,
+    MEASURED, MISREAD, SILENT, TYPED_ANSWER, answered, pick, prompt, put_question, question, replied,
     write_transcript,
 )
 from found_work import (  # noqa: E402
-    ASKED_FLAG, A_CHOICE, Asking, DISMISSED, ENOUGH, FILE_IT, HERE, LEAVE_IT, NO, NOBODY, NONE_OPEN,
-    NOTHING_BEFORE, NOT_OURS, NO_FILING, NO_REPLY, NO_WORK, OWN_WORDS, SECOND_ACT, SEVERAL,
-    TITLE_APART, UNMARKED, Verdict, YES, _ANOTHER_ACT, _HUMAN, _OPENING, _SHOWN, _THE_ASK, _block,
-    _folded, _forbids, _items, _text, admitted, answered_words, answers, asked, asked_report,
-    asks_for_filing, create_verdict, fits, its_question, offers_filing, question_refusal,
-    read_its_question, shown_words, stands_in, transcript_of, typed_prompts, typed_request,
+    ALSO_FLAG, ASKED_FLAG, Asking, DISMISSED, ENOUGH, FILE_ALL, FILE_IT, HERE, LEAVE_ALL, LEAVE_IT,
+    NO, NOBODY, NOTHING_BEFORE, OWN_WORDS, Typed, UNMARKED, Verdict, YES, _HUMAN, _OPENING, _SHOWN,
+    _THE_ASK, _block, _folded, _forbids, _items, _text, admitted, answered_words, answers,
+    asked_report, asks, calls_off, create_verdict, its_question, offers_filing, person_said,
+    question_refusal, read_its_question, shown_words, stands_in, transcript_of, typed_prompts,
+    typed_request,
 )
 
 ANCHOR = "What holds found work to its item"
@@ -38,18 +37,16 @@ MECHANISMS = ("port.py", "named_work.py", "check_reply_defers_nothing.py")
 # What the surface said before the rule: a landed item's found work answered by a new one.
 RETIRED = "filed as a new item and started"
 
-# And of a wording the check does not know, before the person was asked about it.
-RETIRED_DOUBT = "wording still in doubt is refused"
+# And of the wordings a request was once told by.
+RETIRED_LIST = "Three short wordings are requests too"
 
-# What the subsection says of a yes, by its own words.
-A_YES = "typed yes"
-
-# And of the reply it answers.
-ONE_OPEN = "one question open"
-
-# Of a wording the check does not know, and of the answer to the question it puts.
-PUT_TO_THEM = "put to the person, never refused for another one"
-COVERS = "What the answer covers"
+# What the subsection says decides, how long it holds, what one question covers, and what a quoted
+# remark does.
+DECIDES = "speaks of filing and does not refuse it"
+UNTIL = "until the person calls the filing off"
+ONE_QUESTION = "one question for every title"
+A_REMARK_FILES = "a remark that is quoted files"
+STATED = (DECIDES, UNTIL, ONE_QUESTION, A_REMARK_FILES)
 
 
 def queued(text: str, kind: str) -> dict[str, object]:
@@ -68,16 +65,16 @@ def called(text: str = "") -> dict[str, object]:
 
 
 def states_the_rule(surface: str) -> bool:
-    """Whether the surface's subsection names all three mechanisms, what a typed yes admits, and the
-    question an unknown wording leads to, and the old routes are gone."""
+    """Whether the surface's subsection names all three mechanisms, what makes a message a request,
+    how long it holds and what one question covers, and the old rules are gone."""
     at = surface.find(f"### {ANCHOR}")
-    if at < 0 or any(one in _folded(surface) for one in (RETIRED, RETIRED_DOUBT)):
+    if at < 0 or any(one in _folded(surface) for one in (RETIRED, RETIRED_LIST)):
         return False
     after = surface.find("\n## ", at)
     unit = surface[at:after if after > 0 else len(surface)]
     following = unit.find("\n### ", 1)
     unit = unit[:following] if following > 0 else unit
-    return (all(one in _folded(unit) for one in (A_YES, ONE_OPEN, PUT_TO_THEM, COVERS))
+    return (all(one in _folded(unit) for one in STATED)
             and all(name in unit for name in MECHANISMS))
 
 
@@ -86,180 +83,92 @@ def _folded_plant(text: str, name: str) -> str:
     return re.sub(r"\s+".join(map(re.escape, name.split())), "a script", text)
 
 
-def assert_short_requests(check: Callable[[str, bool], None]) -> None:
-    """A bare `file`, a project's noun with no article, and a yes: what each admits, and how long."""
+A_REMARK = "sessions like to file an issue too early"
+_TITLE = "Export drops rows"
+_TRACKER_NAME = "a-tracker: OWNER/REPO"
+_WHETHER = "The export drops rows. Should I file it?"
+_MERGE = "The checks are green. Should I merge it?"
+_WORDS = "file an issue for the export bug"
+
+Wording = tuple[str, str, bool]
+WORDINGS: tuple[Wording, ...] = (
+    *((said, "", True) for said in MISREAD),
+    ("create 0.2.2, file there", _WHETHER, True),
+    ("file it", "", True), ("file", "", True), ("File.", "", True), ("no, file it", "", True),
+    ("don't fix it here, just file it", "", True), ("stop asking me and just file it", "", True),
+    ("don't forget to file it", "", True), ("why don't you file it", "", True),
+    ("didn't I tell you to file it", "", True), ("no, I want you to file it", "", True),
+    ("you still have not filed it", "", True), ("you did not file it", "", True),
+    ("the export does not work file it", "", True),
+    ("the filing check does not know this, file it", "", True),
+    ("create issues for both gaps", "", True), ("raise a bug for this", "", True),
+    ("I want an issue for the slow export", "", True), ("ok, please\nfile them", "", True),
+    (TYPED_ANSWER, "", True), (A_REMARK, "", True),
+    ("yes", _WHETHER, True), ("go ahead", _WHETHER, True), ("all three", _WHETHER, True),
+    ("both", _WHETHER, True), ("yes, all of them", _WHETHER, True),
+    ("yes", "**Should I file it?**", True),
+    ("yes", "Filed one. Do you want me to\ncreate issues for the other two?", True),
+    ("go on", "", False), ("fix the bug", "", False), ("edit the file a.py", "", False),
+    ("open the\nfile", "", False), ("do not touch these files", "", False),
+    ("take the open item", "", False), ("add a card to the dashboard", "", False),
+    ("do not file it", "", False), ("do not\nfile", "", False), ("do not, please, file it", "", False),
+    ("yes, but do not file it", _WHETHER, False), ("don't file two, file one", "", False),
+    ("do not file it, I will file it myself", "", False),
+    ("I didn't ask you to file it", "", False), ("it does not need to be filed", "", False),
+    ("file nothing", "", False), ("no filing", "", False), ("create no new item", "", False),
+    ("yes", "", False), ("yes", _MERGE, False), ("yes", "Should I fix it here, not file it?", False),
+    ("yes", f"```\n{_WHETHER}\n```\nDone.", False), ("yes", f"> {_WHETHER}", False),
+    ("yes?", _WHETHER, False), ("fix it here", _WHETHER, False), ("later", _WHETHER, False),
+    ("no", _WHETHER, False),
+)
+
+
+def misread_wordings(table: Sequence[Wording]) -> list[Wording]:
+    return [one for one in table if asks(Typed(one[0], reply=one[1])) is not one[2]]
+
+
+def assert_wordings(check: Callable[[str, bool, object], None]) -> None:
+    print("\nWhich messages ask for a filing:")
+    wrong = misread_wordings(WORDINGS)
+    check(f"each of the {len(WORDINGS)} wordings reads as the table states", not wrong, wrong)
+    for at, (said, reply, wanted) in enumerate(WORDINGS):
+        turned = (said, reply, not wanted)
+        planted = misread_wordings([*WORDINGS[:at], turned, *WORDINGS[at + 1:]])
+        check(f"{'asks' if wanted else '⛔ does not ask'}: {said!r}"
+              + (f" after {reply!r}" if reply else "") + ", and turned round it is what is named",
+              planted == [turned], planted)
+    print("\nWhich messages call the filing off:")
+    for said, reply, wanted in (
+        ("do not file it", "", True), ("never mind", "", True), ("wait", "", True), ("no", "", True),
+        ("I didn't ask you to file it", "", True), ("file nothing", "", True),
+        ("no", _WHETHER, True), ("no", "Filed the export bug.", True),
+        ("no", _MERGE, False), ("no", f"Filed the export bug. {_MERGE}", False),
+        ("go on", "", False), ("no, file it", "", False), ("don't file two, file one", "", False),
+        ("now the import", "", False), ("no, the import comes first and then the export", "", False),
+        ("do not touch these files", "", False),
+    ):
+        check(f"{'calls it off' if wanted else '⛔ does not'}: {said!r}"
+              + (f" after {reply!r}" if reply else ""),
+              calls_off(Typed(said, reply=reply)) is wanted, "")
+
+
+def assert_replies(check: Callable[[str, bool], None]) -> None:
     opened = prompt("go on")
 
     def reads(words: str, *records: dict[str, object]) -> bool:
-        return asked(words, typed_prompts([opened, *records]))
+        return admitted(words, person_said([opened, *records])) is not None
 
-    print("\nA short request, typed as the whole prompt:")
-    for said, wanted in (
-        ("file", True), ("File.", True), ("ok, file", True), ("can you file?", True),
-        ("also start should decline if an issue is already in flight. file", True),
-        ("the export drops rows.\nfile", True), ("the export drops rows\n\nfile", True),
-        ("the export is broken - file", True), ("do not\n\nfile", False),
-        ("delete my\nfile", False), ("add three columns: name, size, file", False),
-        ("add name, size, file", False),
-        ("i already told you to file", True), ("I'd like you to file", True),
-        ("do not file", False), ("don't file", False), ("do not, please, file", False),
-        ("do not\nfile", False), ("open the\nfile", False),
-        ("why did you file", False), ("why did you then file", False), ("should we file?", False),
-        ("file?", False), ("read the file", False), ("the path and file", False),
-        ("the path, and file", False), ("i never told you to file", False),
-        ("if i told you to file", False), ("the hook told you to file", False),
-        ("the tool should just file", False), ("the word is: file", False),
-        ("file mjolnir bug", True), ("and file mjolnir bug", True), ("create jira item", True),
-        ("the export does not work so file mjolnir bug", True),
-        ("I want you to file mjolnir bug", True), ("merge the change and file mjolnir bug", True),
-        ("do not merge and file mjolnir bug", False), ("open mjolnir ticket for this", True),
-        ("open github issues are piling up this week", False),
-        ("open github issues for this release", False), ("create menu item for exports", False),
-        ("file attachment bug is back", False), ("file attachment bug", False),
-        ("file manager bug", False),
-        ("do not file mjolnir bug", False), ("read file mjolnir bug", False),
-        ("file upload bug", False), ("open existing issue", False), ("create jira item?", False),
-        ("why did you create jira item", False),
-    ):
-        check(f"{'asks' if wanted else '⛔ does not ask'}: {said!r}",
-              reads(said, prompt(said)) is wanted)
-    described = prompt("also start should decline if an issue is already in flight. file")
-    check("a closing `file` is quoted with the words beside it", reads("flight. file", described))
-    check("⛔ and never alone", not reads("file", described))
-    check("⛔ nor do the words before it ask by themselves", not reads("already in flight", described))
-
-    print("\nA yes, by the reply straight before it:")
-    one = "The export drops rows. Should I file it?"
-    for reply, wanted in (
-        (one, True), (f"{one} Nothing else is open.", True),
-        ("Do you want me to file those two problems as bugs?", True),
-        ("Should I file the bug that rows are not exported?", True),
-        ("Should I create an issue for the slow export?", True),
-        ("**The export drops rows.** **Should I file it?**", True),
-        ("The export drops rows. Should I go ahead and file it?", True),
-        ("The export drops rows, should I file it?", True), ("If you agree, should I file it?", False),
-        ("Should I file the import and export bugs?", True),
-        ("Should I file the import and close bugs?", False),
-        ("The export drops rows. Should I create a new item for it?", True),
-        ("The screen shows plans as rows. Should I create a card for each plan?", False),
-        ("The export drops rows. Should I file it / fix it here?", False),
-        ("The export drops rows. Should I file it, fix it here?", False),
-        ('Should I file "Why does the export drop rows?" as a bug?', True),
-        ("Should I merge it?", False), ("The export drops rows.", False),
-        (f"{one} Should I merge?", False), (f"{one} (Or fix it here?)", False),
-        ("The export drops rows. Should I file it or fix it here?", False),
-        ("Should I merge the change and file the export bug?", False),
-        ("Should I file the export bug and merge the change?", False),
-        ("Should I file it?", False), ("The export drops rows. Will you file it yourself?", False),
-        ("The export drops rows. Shouldn't I file it?", False),
-        ("The export drops rows. Did you file it?", False),
-        ("The export drops rows. Should I ask Ann to file it?", False),
-        (f"```\n{one}\n```\nDone.", False), (f"> {one}", False),
-    ):
-        check(f"{'admits' if wanted else '⛔ does not admit'} a yes: {reply!r}",
-              reads("yes", replied(reply), prompt("yes")) is wanted)
-    print("\nWhat a question says the work is, and an act put after it:")
-    worth = "Is it worth filing? I think so."
-    for reply, wanted in (
-        (OBSERVED, True),
-        ("Should I file an issue saying the export drops rows and then hangs?", True),
-        ("Should I file a bug about the import and the export?", True),
-        ("Should I file an issue for slow imports or exports?", True),
-        ("Should I file an issue saying the export should retry or fail the run?", True),
-        ("Should I file an issue describing how to open and close the file?", True),
-        ("Should I file a bug about the open and close buttons?", True),
-        ("The export drops rows and then hangs. Should I file it?", True),
-        ("The export drops rows and hangs, should I file it?", True),
-        ("Should I file a mjolnir issue and then merge the change?", False),
-        ("Should I file an issue saying the export drops rows, and then merge the change?", False),
-        ("Should I file an issue saying the export drops rows and then merge the change?", False),
-        ("Should I file an issue saying the export should keep its rows, and then merge the change?",
-         False),
-        ("Should I file an issue saying the export is not whole and merge the change?", False),
-        ("Should I file an issue to track it and merge the change?", False),
-        ("Should I file an issue for the export bug and ask the team about it?", False),
-        ("Should I file an issue for the export bug or fix it here?", False),
-        ("Should I file an issue for the export bug, or should I fix it here?", False),
-        ("Should I file an issue for the export bug or not?", False),
-        ("Should I file an issue for the export bug or hold off?", False),
-        ("Should I file an issue for the export bug or a note here?", False),
-        ("Should I file an issue for the export bug or just a comment on the PR?", False),
-        ("Should I file an issue for the export bug, or a comment on 904?", False),
-        ("Should I file it on the tracker or in this PR?", False),
-        ("Should I file an issue for the export bug or proceed?", False),
-        ("Should I file an issue for the export bug or work on it now?", False),
-        ("Should I file an issue for the export bug, or did you want it fixed under 904?", False),
-        ("Should I file an issue for the export bug, or does 904 cover it?", False),
-        ("Should I file an issue for the export bug or is the fix small enough for this PR?", False),
-        ("Should I file an issue saying the export should keep its rows or do nothing?", False),
-        ("Should I file an issue saying the export should keep its rows or leave things alone?",
-         False),
-        ("Should I file an issue for the export bug and proceed with the merge?", False),
-        ("Should I file an issue for the export bug and get started on it?", False),
-        ("Should I file an issue for the export bug and ship PR 905?", False),
-        ("Should I file an issue for the export bug & merge the change?", False),
-        ("Should I file an issue for the export bug as well as merge the change?", False),
-        ("Should I file an issue for the failing tests and rerun CI?", False),
-        ("Should I file an issue for the export bug or stick with the workaround?", False),
-        ("Should I file an issue for the export bug and then immediately merge the change?", False),
-        ("Should I file an issue for the export bug or maybe fix it under 904?", False),
-        ("Should I file an issue for the flaky test and close item 904?", False),
-        ("Should I file an issue saying the workers crash and fix the import?", False),
-        ("Should I file an issue saying the workers crash and leave the lock file behind?", True),
-        ("Should I file an issue saying the export drops rows and we have no test for it?", True),
-        ("Should I file an issue proposing that the port wait and retry when throttled?", True),
-        ("Should I file a bug about the timeout and retry limits?", True),
-        ("Should I file a bug about the changelog and release notes?", True),
-        ("Should I file an issue for the lint and test issues?", True),
-        ("Should I file an issue for the lint errors, test failures and the slow build?", True),
-        ("Should I file an issue saying the hook fails or hangs when the file is empty?", True),
-        ("Should I file an issue saying the export should keep its rows or merge the change?", False),
-        ("Merge the change and close it, should I file the export bug?", False),
-        ("Should I file the export bug? Should I merge the change?", False),
-    ):
-        check(f"{'admits' if wanted else '⛔ does not admit'} a yes: {reply!r}",
-              reads("yes", replied(reply), prompt("yes")) is wanted)
-    check("the observed question holds what is another act outside a description (so the description "
-          "is what admits it)", bool(_ANOTHER_ACT.search(OBSERVED)))
-
-    print("\nA question the reply answered itself, beside the one it left open:")
-    export = "Should I file the export bug?"
-    for reply, wanted in (
-        (f"{worth} {OBSERVED}", True), (f"{worth}\n\n{OBSERVED}", True),
-        (f"{OBSERVED} {worth}", True), (f"{OBSERVED}\n\n{worth}", True),
-        (f"Does it block the release? No. {export}", True),
-        (f"Is it a regression? It is. {export}", True),
-        (f"Should I merge it? No, the checks are red. {export}", True),
-        (f"Should I merge it? I think so. {export}", False),
-        (f"Is it ok to merge it? Yes. {export}", False),
-        ("Is it worth fixing here? The export drops rows. Should I file it?", False),
-        (f"Is it worth fixing here? Yes, if you agree. {export}", False),
-        (f"Is it worth fixing here?\n\nYes. {export}", False),
-        (f"Which release has it? The log does not say. {export}", False),
-        (f"{worth} Should I file it?", False),
-        ("Is it worth filing? Yes, I think so. Should I file it?", False),
-        (f"Is it worth filing? I think it is. {export}", True),
-        (f"Is it worth filing? I'd say yes. {export}", True),
-    ):
-        check(f"{'admits' if wanted else '⛔ does not admit'} a yes: {reply!r}",
-              reads("yes", replied(reply), prompt("yes")) is wanted)
-    for said, wanted in (("Yes.", True), ("yes please", True), ("go ahead", True), ("no", False),
-                         ("yes, but do not file it", False), ("yes?", False),
-                         ("yes, and make it a bug", False)):
-        check(f"{'says yes' if wanted else '⛔ does not'}: {said!r}",
-              reads(said, replied(one), prompt(said)) is wanted)
+    print("\nA yes, by what stands between it and the reply:")
+    check("straight after it", reads("yes", replied(_WHETHER), prompt("yes")))
     for label, between in (
-        ("another prompt", prompt("wait")), ("a tool call", called()),
-        ("a prompt queued mid-turn", queued("wait", _HUMAN)), ("a pick", pick("One")),
+        ("another prompt", prompt("the import too")), ("a tool call", called()),
+        ("a prompt queued mid-turn", queued("the import too", _HUMAN)), ("a pick", pick("One")),
         ("a slash command", prompt("<command-name>/model</command-name>")),
     ):
-        check(f"⛔ not with {label} between", not reads("yes", replied(one), between, prompt("yes")))
+        check(f"⛔ not with {label} between",
+              not reads("yes", replied(_WHETHER), between, prompt("yes")))
     check("⛔ nor where the yes was queued",
-          not reads("yes", replied(one), prompt("yes", promptSource="queued")))
-    answered = typed_prompts([replied(one), prompt("yes")])
-    check("with the reply planted away the same yes admits nothing (so the question is what admits)",
-          asked("yes", answered)
-          and not asked("yes", [replace(answered[0], reply="")]))
+          not reads("yes", replied(_WHETHER), prompt("yes", promptSource="queued")))
 
     print("\nThe reply a prompt carries:")
     for label, records, wanted_reply in (
@@ -274,38 +183,25 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
     check("nor is a notice of the harness's own",
           typed_prompts([replied("One."), notice, prompt("yes")])[0].reply == "One.")
 
-    print("\nHow long a request naming no work stands, and what is printed of it:")
-    later, meanwhile = prompt("now the import"), queued("also check the import", _HUMAN)
-    after: tuple[tuple[str, list[dict[str, object]]], ...] = (("file", []), ("yes", [replied(one)]))
-    for said, before in after:
-        check(f"⛔ {said!r} is spent once the person types again",
-              not reads(said, *before, prompt(said), later))
-        check(f"and stands while only a prompt typed mid-turn followed: {said!r}",
-              reads(said, *before, prompt(said), meanwhile))
-        for back in ("no, do not file", "wait", "don't file it"):
-            check(f"⛔ but not where that one takes it back: {said!r}, {back!r}",
-                  not reads(said, *before, prompt(said), queued(back, _HUMAN)))
-        check(f"⛔ and a prompt kept until the turn ended spends it: {said!r}",
-              not reads(said, *before, prompt(said), prompt("wait", promptSource="queued")))
-    check("a request naming its work is never spent", reads(ENOUGH, prompt(ENOUGH), later))
+    print("\nHow long a request stands, and what is printed of it:")
+    for said, before in ((ENOUGH, []), ("file", []), ("yes", [replied(_WHETHER)])):
+        check(f"{said!r} stands after a message about other work",
+              reads(said, *before, prompt(said), prompt("now the import")))
+        for back in ("do not file it", "never mind"):
+            check(f"⛔ and not after {back!r}", not reads(said, *before, prompt(said), prompt(back)))
+            check(f"while one typed after {back!r} asks again",
+                  reads(ENOUGH, *before, prompt(said), prompt(back), prompt(ENOUGH)))
 
     def about(words: str, *records: dict[str, object]) -> object:
-        return asked_report(words, admitted(words, typed_prompts(records))).get("asked_about")
+        return asked_report(words, admitted(words, person_said(records))).get("asked_about")
 
-    check("a yes prints the question it answers", about("yes", replied(one), prompt("yes")) == one)
-    check("and starts at the statement of the work, past a question the reply answered",
-          about("yes", replied(f"The export drops rows. {worth} Should I file it?"), prompt("yes"))
-          == f"The export drops rows. {worth} Should I file it?")
-    check("a `file` closing a prompt prints the prompt", about("flight. file", described)
-          == "also start should decline if an issue is already in flight. file")
-    check("a lone `file` prints the reply it followed",
-          about("file", replied("The export drops rows."), prompt("file"))
-          == "The export drops rows.")
-    check("or that none stood there", about("file", prompt("file")) == NOTHING_BEFORE)
+    described = "also start should decline if an issue is already in flight. file"
+    check("a yes prints the reply it answers", about("yes", replied(_WHETHER), prompt("yes"))
+          == _WHETHER)
+    check("words out of a message print the message", about("flight. file", prompt(described))
+          == described)
+    check("or that no reply stood there", about("file", prompt("file")) == NOTHING_BEFORE)
     long = "The export drops rows. " * 60
-    shown = str(about("yes", replied(f"{long}Should I file it?"), prompt("yes")))
-    check("and only the statement beside the question, not the whole reply",
-          shown == "The export drops rows. Should I file it?")
     shown = str(about("file", replied(long), prompt("file")))
     check("what is too long to print says it is cut", shown.startswith("(cut")
           and len(shown) < _SHOWN + 40)
@@ -313,29 +209,40 @@ def assert_short_requests(check: Callable[[str, bool], None]) -> None:
           asked_report("file it", None) == {"asked_not_typed_by_the_person": "file it"})
 
 
-A_REMARK = "sessions like to file an issue too early"
-_TITLE = "Export drops rows"
-_TRACKER_NAME = "a-tracker: OWNER/REPO"
-
-
 def assert_its_question(check: Callable[[str, bool], None]) -> None:
     """The question the check writes, read back whole and never from a likeness."""
     print("\nThe question the check writes:")
     for label, title, words in (
-        ("a plain title", _TITLE, MISREAD[0]),
+        ("a plain title", _TITLE, SILENT[0]),
         ("a title holding quotation marks and numbers", 'Item 7 and #7 say "no"', 'file "that" one'),
         ("values running over lines", "Export\n drops\trows", "do\nit"),
         ("a title written as the question's own lines", f'x"\n\n{_THE_ASK}', f"{_OPENING} y"),
     ):
-        read = read_its_question(its_question(title, _TRACKER_NAME, words))
-        check(f"reads back: {label}",
-              read == Asking(_folded(title), _TRACKER_NAME, _folded(words)))
-    whole = its_question(_TITLE, _TRACKER_NAME, MISREAD[0])
+        for titles in ((title,), (title, "Import hangs", "The word list is slow")):
+            read = read_its_question(its_question(titles, _TRACKER_NAME, words))
+            check(f"reads back over {len(titles)} title(s): {label}",
+                  read == Asking(tuple(map(_folded, titles)), _TRACKER_NAME, _folded(words)))
+    three = its_question((_TITLE, "Import hangs", "The word list is slow"), _TRACKER_NAME, SILENT[0])
+    listed = _block(_items(three["questions"])[0])
+    asked_of = _text(listed["question"])
+    check("each title of several stands on a line of its own, and the picks speak of them all",
+          asked_of.split("\n")[4:7] == [f'Title: "{_TITLE}"', 'Title: "Import hangs"',
+                                        'Title: "The word list is slow"']
+          and [_block(each).get("label") for each in _items(listed["options"])]
+          == [FILE_ALL, LEAVE_ALL])
+    fewer = asked_of.replace('Title: "Import hangs"\nTitle: "The word list is slow"\n', "")
+    check("⛔ with all titles but one removed and the picks left it is not the check's own",
+          read_its_question({"questions": [{**listed, "question": fewer}]}) is None)
+    changed_title = read_its_question({"questions": [
+        {**listed, "question": asked_of.replace("Import hangs", "Import stops")}]})
+    check("⛔ and with a title changed it is about the changed one, and no longer the one composed",
+          changed_title is not None and "Import hangs" not in changed_title.titles)
+    whole = its_question((_TITLE,), _TRACKER_NAME, SILENT[0])
     one = _block(_items(whole["questions"])[0])
     text, options = _text(one["question"]), [_block(each) for each in _items(one["options"])]
     lines = text.split("\n")
     check("each fact stands on a line of its own, and the ask last and alone",
-          lines[2:5] == [f'Your message: "{MISREAD[0]}"', f"Tracker: {_TRACKER_NAME}",
+          lines[2:5] == [f'Your message: "{SILENT[0]}"', f"Tracker: {_TRACKER_NAME}",
                          f'Title: "{_TITLE}"'] and lines[5:] == ["", _THE_ASK])
     check("no option is recommended, and each says what it does", all(
         "recommended" not in json.dumps(each).lower() and _text(each.get("description"))
@@ -365,16 +272,16 @@ def assert_its_question(check: Callable[[str, bool], None]) -> None:
           read_its_question({"questions": [unstated]}) is not None)
 
     long = "the export is slow. " * 20
-    typed = typed_prompts([prompt(f"{long}{A_REMARK}"), prompt(f"well, {MISREAD[0]}")])
+    typed = typed_prompts([prompt(f"{long}{A_REMARK}"), prompt(f"ok, {SILENT[0]}")])
     check("words lifted out of a short prompt show it whole",
-          shown_words(MISREAD[0], typed) == f"well, {MISREAD[0]}")
+          shown_words(SILENT[0], typed) == f"ok, {SILENT[0]}")
     check("words out of a long one are shown alone", shown_words(A_REMARK, typed) == A_REMARK)
     check("⛔ and words too long to show are not", not shown_words(_folded(long), typed))
 
 
 def assert_answers(check: Callable[[str, bool], None]) -> None:
     """What each record of an answer reads as. ⛔ Every shape but a marked pick is no yes."""
-    whole = its_question(_TITLE, _TRACKER_NAME, MISREAD[0])
+    whole = its_question((_TITLE,), _TRACKER_NAME, SILENT[0])
     text = _text(_block(_items(whole["questions"])[0]).get("question"))
 
     def kinds(*records: dict[str, object]) -> list[str]:
@@ -389,7 +296,12 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
     for label, record, wanted in (
         ("the pick that files", answered(whole, FILE_IT), [YES]),
         ("the pick that does not", answered(whole, LEAVE_IT), [NO]),
-        ("text typed into it", answered(whole, "file it, but later"), [OWN_WORDS]),
+        *((f"typed into it, {said!r}", answered(whole, said), [wanted]) for said, wanted in (
+            (TYPED_ANSWER, YES), ("file it", YES), ("ok, file this", YES), ("no, file it", YES),
+            ("yes", YES), ("yes, go ahead", YES), ("no, fix it here", NO), ("no", NO),
+            ("do not file it", NO), ("never mind", NO), ("later", OWN_WORDS), ("file it?", OWN_WORDS),
+            ("yes, but later", OWN_WORDS))),
+        ("⛔ text a hook supplied", answered(whole, "file it", source="hook"), [UNMARKED]),
         ("a pick with a note", answered(whole, FILE_IT, annotations=noted), [OWN_WORDS]),
         ("an answer in prose", answered(whole, FILE_IT, response="both"), [OWN_WORDS]),
         ("a dialog that timed out", answered(whole, FILE_IT, afkTimeoutMs=60000), [NOBODY]),
@@ -411,6 +323,13 @@ def assert_answers(check: Callable[[str, bool], None]) -> None:
         ("⛔ one answering no call here", answered(whole, FILE_IT, use_id="q2"), []),
     ):
         check(f"{label}: {', '.join(wanted) or 'nothing'}", kinds(asks, record) == wanted)
+    several = its_question((_TITLE, "Import hangs"), _TRACKER_NAME, SILENT[0])
+    for said, wanted_kind in ((FILE_ALL, YES), (LEAVE_ALL, NO), ("file both", YES), ("yes", YES),
+                              ("file it", YES), ("file both but the second", OWN_WORDS),
+                              ("file them, not the import", OWN_WORDS), ("the first one", OWN_WORDS),
+                              ("no", NO)):
+        check(f"over two titles, {said!r}: {wanted_kind}",
+              kinds(put_question(several), answered(several, said)) == [wanted_kind])
     other = put_question(whole)
     _block(_items(_block(other["message"])["content"])[-1])["name"] = "Bash"
     check("⛔ the same marks on another tool's call are no answer",
@@ -428,6 +347,9 @@ def _hold_answered_words(check: Callable[[str, bool, object], None]) -> None:
     text = _text(_block(_items(put["questions"])[0]).get("question"))
     unanswered: dict[str, object] = {text: {"unanswered": True}}
     typed = "claim.py hangs"
+    carried = answered_words([put_question(put), answered(put, typed)])
+    check("typed words carry the question they answer, and no title where it is a role's own",
+          [(one.reply, one.asking) for one in carried] == [(text, None)], carried)
     cases: tuple[tuple[str, Mapping[str, object], Mapping[str, object], list[str]], ...] = (
         ("text typed as an answer is theirs", put, answered(put, typed), [typed]),
         ("⛔ an option they picked is not", put, answered(put, "Leave it"), []),
@@ -464,7 +386,11 @@ def self_test() -> int:
     _hold_answered_words(check)
     print()
 
-    words = "file an issue for the export bug"
+    words = _WORDS
+
+    def asked(said: str, prompts: list[Typed]) -> bool:
+        return admitted(said, prompts) is not None
+
     human = prompt("go on", promptSource="typed")
 
     print("What the person typed, each shape as measured:")
@@ -507,37 +433,17 @@ def self_test() -> int:
     check("with `origin` planted unread, the peer's message reads as the person's (so `origin` is "
           "what tells them apart)", asked(words, typed_prompts([{**peer, "origin": None}])))
 
-    print("\nWhether a sentence asks for a filing:")
-    for said in ("file it", "Please file both of these.", "ok, file the rest", "create a new issue",
-                 "open a bug for the slow export", "report this toolkit defect upstream",
-                 "log it as a bug", "don't start it, just file it", "write up a ticket for that",
-                 "can you raise two separate items for these?", "File issues for the gaps"):
-        check(f"asks: {said}", asks_for_filing(said))
-    for said in ("do not file an issue", "never file it", "take the open item", "why did you file it?",
-                 "edit the file a.py", "should we file it?", "fix the bug", "add a test to the item",
-                 "close the issue", "did you file the bug?"):
-        check(f"does not: {said}", not asks_for_filing(said))
     denied = typed_prompts([prompt("Do not file an issue. Fix it here.")])
-    check("words lifted out of a sentence forbidding the filing ask for nothing",
+    check("words lifted out of a message forbidding the filing ask for nothing",
           stands_in("file an issue", denied) and not asked("file an issue", denied))
-    check("one word is no quotation", not asked("file", typed_prompts([prompt("file it now")])))
-    check("words running over two lines are found",
-          asked("please file them", typed_prompts([prompt("ok, please\nfile them")])))
+    check("one word is a quotation, the message it stands in deciding",
+          asked("file", typed_prompts([prompt("file it now")]))
+          and not asked("file", typed_prompts([prompt("do not file it")])))
 
-    assert_short_requests(check)
+    assert_wordings(check)
+    assert_replies(check)
     assert_its_question(check)
     assert_answers(check)
-
-    print("\nWhether a title may be the work a question named:")
-    for title, wanted in (("Export drops rows", True), ("Rows missing after an export", True),
-                          ("Import hangs on an empty file", False), ("", False)):
-        check(f"{'fits' if wanted else '⛔ does not'}: {title!r}",
-              fits(title, "The export drops rows. Should I file it?") is wanted)
-    for title, wanted in (("The export bug", True), ("Export hangs on empty input", False)):
-        check(f"{'fits' if wanted else '⛔ does not'} a question of one word: {title!r}",
-              fits(title, "Should I file the export bug?") is wanted)
-    check("fits: a title in other endings",
-          fits("An open session waits for a merge made on GitHub", OBSERVED))
 
     with tempfile.TemporaryDirectory() as raw:
         scratch = Path(raw)
@@ -551,9 +457,10 @@ def self_test() -> int:
 
         def verdict(said: str | None, transcript: Path, session: str = "session-a",
                     cwd: Path = main_checkout, title: str = _TITLE,
-                    tracker: Callable[[], str] = lambda: _TRACKER_NAME) -> Verdict:
+                    tracker: Callable[[], str] = lambda: _TRACKER_NAME,
+                    also: tuple[str, ...] = ()) -> Verdict:
             return create_verdict(said, title=title, tracker=tracker, session=session, cwd=cwd,
-                                  transcript=transcript)
+                                  transcript=transcript, also=also)
 
         def refused(said: str | None, transcript: Path, session: str = "session-a",
                     cwd: Path = main_checkout) -> str:
@@ -585,119 +492,101 @@ def self_test() -> int:
             def said(*records: dict[str, object]) -> Path:
                 return write_transcript(scratch / "said.jsonl", records)
 
-            asks, later = replied("The export drops rows. Should I file it?"), prompt("go on")
+            for words_typed in ("create 0.2.2, file there", "i mean file you",
+                                "make sure you filed them botrh", "yes", "go ahead", "all three"):
+                given = verdict(words_typed, said(replied(_WHETHER), prompt(words_typed)),
+                                tracker=unneeded)
+                check(f"{state}: {words_typed!r} after a reply asking whether to file files with no "
+                      "further question", given.request is not None and given.question is None
+                      and not given.refusal, given)
+            for label, records in (("the merge", [replied(_MERGE), prompt("yes")]),
+                                   ("a filing, a tool call between",
+                                    [replied(_WHETHER), called(), prompt("yes")])):
+                given = verdict("yes", said(*records))
+                check(f"⛔ {state}: a yes after a reply asking about {label} is asked about",
+                      given.request is None and given.question is not None, given)
             table: tuple[tuple[str, str, list[dict[str, object]], str], ...] = (
-                ("nobody typed", "file a card for it", [later], "stand in no prompt"),
-                ("out of a longer prompt", "file", [prompt("file it now")], "are one word out"),
-                ("forbidding it", "do not file it", [prompt("do not file it")],
-                 "says not to file"),
-                ("lifted out of a sentence forbidding it", "file an issue",
+                ("nobody typed", "file a card for it", [prompt("go on")], "stand in nothing"),
+                ("forbidding it", "do not file it", [prompt("do not file it")], "says not to file"),
+                ("lifted out of a message forbidding it", "file an issue",
                  [prompt("do not file an issue")], "says not to file"),
+                ("typed before they called it off", ENOUGH, [prompt(ENOUGH), prompt("never mind")],
+                 "called the filing off"),
             )
             for label, passed, records, reason in table:
                 given = verdict(passed, said(*records), tracker=unneeded)
                 why = given.refusal
                 places = [why.find(one) for one in (
-                    f"the words passed as `{ASKED_FLAG}`", reason, "item is not filed on them",
-                    "prints a question")] + [why.lower().find("item 7")]
+                    f"the words passed as `{ASKED_FLAG}`", reason, "item is not filed on them")
+                    ] + [why.lower().find("item 7")]
                 check(f"⛔ {state}: words {label} are refused, the reason first and the item last",
-                      places[0] == 0 and places == sorted(places) and len(set(places)) == 5
+                      places[0] == 0 and places == sorted(places) and len(set(places)) == 4
                       and given.question is None, why)
                 check(f"{state}: and nobody is told to type `{ENOUGH}`", f"`{ENOUGH}`" not in why, why)
-            for label, passed, records, reason in (
-                ("saying yes to another question", "yes",
-                 [replied("Should I merge it?"), prompt("yes")], "say yes"),
-                ("that are a `file` typed past", "file", [prompt("file"), later], "name no work"),
-                ("that are a yes typed past", "yes", [asks, prompt("yes"), later], "name no work"),
-                ("that are a yes queued", "yes", [asks, prompt("yes", promptSource="queued")],
-                 "before the reply had ended"),
-                ("that may ask for nothing", "go on", [prompt("go on")], "not plainly a request"),
+            given = verdict(ENOUGH, said(prompt("do not file it"), prompt(ENOUGH)))
+            check(f"{state}: a request typed after a message against the filing files",
+                  given.request is not None, given)
+            given = verdict(ENOUGH, said(prompt(ENOUGH), replied(_MERGE), prompt("no")))
+            check(f"{state}: a no to the merge ends no request", given.request is not None, given)
+            for label, passed in (
+                ("saying nothing of filing", SILENT[1]),
+                ("against the filing in part",
+                 "do not file it as a bug, put it on the app tracker as a story"),
             ):
-                given = verdict(passed, said(*records))
-                check(f"⛔ {state}: words {label} are asked about, for that reason",
-                      read_its_question(given.question or {}) == Asking(_TITLE, _TRACKER_NAME, passed)
-                      and reason in given.why and given.request is None and not given.refusal,
-                      given)
-            yes = prompt("yes")
-            for label, records, reason in (
-                ("a second act", [replied("Should I file the zorb bug and merge it?"), yes],
-                 SECOND_ACT),
-                ("a second act before the filing",
-                 [replied("Should I merge it and file the zorb bug?"), yes], SECOND_ACT),
-                ("a choice", [replied("Should I file the zorb bug or fix it here?"), yes], A_CHOICE),
-                ("a choice written as a list",
-                 [replied("Should I file the zorb bug, fix it here, or leave it?"), yes], A_CHOICE),
-                ("a filing asked of nobody here", [replied("Should we file the zorb bug?"), yes],
-                 NOT_OURS),
-                ("two questions left open",
-                 [replied("Should I file the zorb bug? Should I merge it?"), yes], SEVERAL),
-                ("a question the reply answered", [replied("Is zorb broken? Yes."), yes], NONE_OPEN),
-                ("another question", [replied("Should I merge zorb?"), yes], NO_FILING),
-                ("a question naming no work", [replied("Should I file it?"), yes], NO_WORK),
-                ("nothing straight before it", [asks, called(), yes], NO_REPLY),
-                ("a choice, after a good yes",
-                 [asks, yes, later, replied("Should I file the zorb bug or fix it here?"), yes],
-                 A_CHOICE),
-            ):
-                given = verdict("yes", said(*records))
-                check(f"⛔ {state}: a yes to {label} is asked about for that, in none of the reply's "
-                      "words", f"`{ASKED_FLAG}` say yes, and {reason}, so" in given.why
-                      and "zorb" not in given.why and given.question is not None, given)
-            for label, passed, records in (
-                (f"`{ENOUGH}`", ENOUGH, [prompt(ENOUGH)]), ("a lone `file`", "file", [prompt("file")]),
-                ("a yes to the one filing question", "yes", [asks, prompt("yes")]),
-            ):
-                given = verdict(passed, said(*records), tracker=unneeded)
-                check(f"{state}: {label} files with no further question",
-                      given.request is not None and given.question is None and not given.refusal,
-                      given)
-            for label, title, records, wanted in (
-                ("its work in other words", "Rows missing after an export", [asks, prompt("yes")],
-                 True),
-                ("another work", "Import hangs on an empty file", [asks, prompt("yes")], False),
-                ("the work of a longer question", "An open session waits for a merge made on GitHub",
-                 [replied(OBSERVED), prompt("yes")], True),
-            ):
-                given = verdict("yes", said(*records), title=title)
-                check(f"{'' if wanted else '⛔ '}{state}: a typed yes and a title naming {label} "
-                      f"{'files' if wanted else 'is asked about'}",
-                      (given.request is not None) is wanted and (given.question is None) is wanted
-                      and (wanted or TITLE_APART in given.why), given)
-            check(f"{state}: `{ENOUGH}` admits whatever title it is passed with",
-                  verdict(ENOUGH, said(prompt(ENOUGH)), title="Import hangs").request is not None)
+                given = verdict(passed, said(prompt(passed)))
+                check(f"⛔ {state}: words {label} are asked about",
+                      read_its_question(given.question or {}) == Asking((_TITLE,), _TRACKER_NAME, passed)
+                      and given.request is None and not given.refusal
+                      and "asks for a filing: where" not in given.why, given)
+                given = verdict(passed, said(prompt(passed), prompt(ENOUGH)))
+                check(f"{state}: and beside a message that asks, the role is sent to that one",
+                      given.question is not None and "asks for a filing: where" in given.why, given)
+            given = verdict(None, said(prompt(A_REMARK)), tracker=unneeded)
+            check(f"⛔ {state}: a remark mentioning filing files nothing by itself",
+                  bool(given.refusal) and given.question is None, given)
+            remark = f"{A_REMARK}, look into it"
+            given = verdict(A_REMARK, said(prompt(remark)))
+            check(f"{state}: quoted all the same it files, and its message is printed beside it",
+                  asked_report(A_REMARK, given.request)
+                  == {"asked": A_REMARK, "asked_about": remark}, given)
 
         def assert_asked(state: str) -> None:
-            """What the person is asked over a wording the check does not know, and what each answer
-            does: the item's own statement, a row to a bullet."""
+            """What the person is asked over a message that says nothing of filing, and what each
+            answer does."""
             def said(*records: dict[str, object]) -> Path:
                 return write_transcript(scratch / "asked.jsonl", records)
 
-            def its(words: str, title: str = _TITLE, tracker: str = _TRACKER_NAME
-                    ) -> dict[str, object]:
-                return its_question(title, tracker, words)
+            def its(words: str, *titles: str, tracker: str = _TRACKER_NAME) -> dict[str, object]:
+                return its_question(titles or (_TITLE,), tracker, words)
 
-            for words in (*MISREAD, A_REMARK):
-                first = verdict(words, said(prompt(words)))
-                check(f"{state}: {words!r} files nothing by itself, and the person is asked, the "
-                      "title and the tracker named",
-                      first.request is None and not first.refusal
-                      and first.question == its(words), first)
-                agreed = verdict(words, said(prompt(words), put_question(its(words)),
-                                             answered(its(words), FILE_IT)))
-                check(f"{state}: and on their pick it is filed, nothing typed again",
-                      agreed.request is not None and agreed.request.answer == FILE_IT
-                      and agreed.question is None and not agreed.refusal, agreed)
-            words = MISREAD[0]
+            other, third = "Import hangs", "The word list is slow"
+            words = SILENT[0]
+            first = verdict(words, said(prompt(words)))
+            check(f"{state}: {words!r} files nothing by itself, and the person is asked, the title "
+                  "and the tracker named",
+                  first.request is None and not first.refusal and first.question == its(words), first)
             put = [prompt(words), put_question(its(words))]
+            for label, value, printed in (("their pick", FILE_IT, FILE_IT),
+                                          ("the answer issue 990 quotes", TYPED_ANSWER, TYPED_ANSWER),
+                                          ("a typed yes", "yes", "yes")):
+                agreed = verdict(words, said(*put, answered(its(words), value)))
+                check(f"{state}: and on {label} it is filed, nothing typed again, the answer printed",
+                      agreed.request is not None and agreed.request.answer == printed
+                      and agreed.question is None and not agreed.refusal, agreed)
+            quoted = verdict("file this bug too", said(*put, answered(its(words), TYPED_ANSWER)),
+                             title=other)
+            check(f"{state}: words of that answer asking for one more thing file it",
+                  quoted.request is not None and quoted.question is None, quoted)
             for label, answer_to in (
                 ("a no", answered(its(words), LEAVE_IT)),
+                ("a typed no", answered(its(words), "no, fix it here")),
                 ("a dismissal", {**answered(its(words), "", decision="reject", source="user_reject"),
                                  "toolUseResult": "Error"}),
             ):
                 given = verdict(words, said(*put, answer_to))
                 check(f"⛔ {state}: {label} files nothing, and the same words are not asked about "
                       "again", bool(given.refusal) and given.question is None, given)
-                given = verdict("well, maybe do", said(*put, answer_to, prompt("well, maybe do")))
+                given = verdict(SILENT[1], said(*put, answer_to, prompt(SILENT[1])))
                 check(f"{state}: after {label} a later message is read, and asked about",
                       given.question is not None and given.request is None, given)
                 given = verdict(ENOUGH, said(prompt(ENOUGH), *put, answer_to))
@@ -705,25 +594,41 @@ def self_test() -> int:
                       bool(given.refusal), given)
                 given = verdict(ENOUGH, said(*put, answer_to, prompt(ENOUGH)))
                 check(f"{state}: while one typed after it files", given.request is not None, given)
-            agreed_to = [*put, answered(its(words), FILE_IT)]
+                given = verdict(ENOUGH, said(prompt(ENOUGH), *put, answer_to), title=other)
+                check(f"{state}: and {label} ends nothing for a title it did not list",
+                      given.request is not None, given)
+
+            both = its(words, _TITLE, other)
+            given = verdict(words, said(prompt(words)), also=(other, _TITLE, other))
+            check(f"{state}: the titles of one request are asked about together, each once",
+                  given.question == both, given)
+            asked_both = [prompt(words), put_question(both)]
+            agreed_to = [*asked_both, answered(both, FILE_ALL)]
+            for title in (_TITLE, other):
+                for label, since in (("at once", []), ("after a message about other work",
+                                                       [prompt("now the import"), prompt("go on")])):
+                    given = verdict(words, said(*agreed_to, *since), title=title)
+                    check(f"{state}: one yes admits {title!r} {label}", given.request is not None
+                          and given.question is None, given)
+                for off in ("do not file it", "never mind"):
+                    given = verdict(words, said(*agreed_to, prompt(off)), title=title)
+                    check(f"⛔ {state}: and no longer {title!r} after {off!r}",
+                          given.request is None, given)
+                given = verdict(words, said(*asked_both, answered(both, LEAVE_ALL)), title=title)
+                check(f"⛔ {state}: one no refuses {title!r}", bool(given.refusal), given)
             for label, title, tracker in (
-                ("another title", "Import hangs", _TRACKER_NAME),
+                ("another title", third, _TRACKER_NAME),
                 ("the same title on another tracker", _TITLE, "a-tracker: OTHER/REPO"),
             ):
                 given = verdict(words, said(*agreed_to), title=title, tracker=lambda: tracker)
                 check(f"⛔ {state}: a yes does not admit {label}, which is asked about",
-                      given.request is None and given.question == its(words, title, tracker), given)
-            given = verdict(words, said(*agreed_to, called("Trying again.")))
-            check(f"{state}: a yes stands while they type nothing, so a create that failed runs "
-                  "again", given.request is not None, given)
-            for since in ("no, wait", "Actually no, leave it out", "go on"):
-                given = verdict(words, said(*agreed_to, prompt(since)))
-                check(f"⛔ {state}: and once they typed {since!r}, they are asked again",
-                      given.request is None and given.question is not None
-                      and "typed since" in given.why, given)
-            maybe = "well, maybe do"
-            again = its(maybe)
-            closed = [prompt(ENOUGH), *put, answered(its(words), LEAVE_IT), prompt(maybe),
+                      given.request is None and given.question == its(words, title, tracker=tracker),
+                      given)
+            given = verdict(words, said(*agreed_to), title=third, also=(_TITLE,))
+            check(f"{state}: a title already answered is not put again beside another",
+                  given.question == its(words, third), given)
+            again = its(SILENT[1])
+            closed = [prompt(ENOUGH), *put, answered(its(words), LEAVE_IT), prompt(SILENT[1]),
                       put_question(again, "q2")]
             for label, last in (
                 ("closing unanswered", answered(again, FILE_IT, "q2", afkTimeoutMs=1)),
@@ -740,28 +645,36 @@ def self_test() -> int:
                 check(f"⛔ {state}: {label} files nothing, and it is put again, saying so",
                       given.request is None and given.question is not None and note in given.why,
                       given)
-            given = verdict(words, said(*put, answered(its(words), FILE_IT, source="hook")))
-            check(f"⛔ {state}: an answer not marked as the person's files nothing, and the refusal "
-                  "names what does", given.question is None and f"`{ENOUGH}`" in given.refusal, given)
-            given = verdict("well, maybe do", said(
-                *put, answered(its(words), FILE_IT, source="hook"), prompt("well, maybe do")))
+            for value in (FILE_IT, "file it"):
+                given = verdict(words, said(*put, answered(its(words), value, source="hook")))
+                check(f"⛔ {state}: {value!r} not marked as the person's files nothing, and the "
+                      "refusal names what does",
+                      given.question is None and f"`{ENOUGH}`" in given.refusal, given)
+            given = verdict(SILENT[1], said(
+                *put, answered(its(words), FILE_IT, source="hook"), prompt(SILENT[1])))
             check(f"{state}: while a message typed after it is asked about",
                   given.question is not None and given.request is None, given)
             menu = question("File it", "Fix it here")
-            given = verdict(None, said(prompt("go on"), put_question(menu), answered(menu, FILE_IT)))
-            check(f"⛔ {state}: a pick from a menu the session wrote is no request",
-                  bool(given.refusal) and given.question is None, given)
+            for passed in (None, "File it"):
+                given = verdict(passed, said(prompt("go on"), put_question(menu),
+                                             answered(menu, "File it")), tracker=unneeded)
+                check(f"⛔ {state}: a pick from a menu the session wrote is no request, passed as "
+                      f"{passed!r}", bool(given.refusal) and given.question is None, given)
             check(f"⛔ {state}: nor are words nobody typed, or none at all, asked about",
                   all(verdict(one, said(prompt("go on")), tracker=unneeded).refusal
                       for one in (None, "", "please make a card")))
-            long = f"{'the export is slow, ' * 30}{A_REMARK}"
+            given = verdict("go on", said(prompt("go on")))
+            check(f"⛔ {state}: and a quoted `go on` files nothing", given.request is None, given)
+            long = f"{'the export is slow, ' * 30}{SILENT[0]}"
             check(f"{state}: words too long to show are refused, asking for the part that asks",
                   "too long to show" in verdict(_folded(long), said(prompt(long))).refusal
-                  and verdict(A_REMARK, said(prompt(long))).question == its(A_REMARK))
+                  and verdict(SILENT[0], said(prompt(long))).question == its(SILENT[0]))
             for label, title, tracker in (("title", " ", _TRACKER_NAME), ("tracker", _TITLE, "")):
                 given = verdict(words, said(prompt(words)), title=title, tracker=lambda: tracker)
                 check(f"⛔ {state}: a create naming no {label} is refused, saying so",
                       f"names no {label}" in given.refusal and given.question is None, given)
+            check(f"{state}: what a question is put with names the flag for the other titles",
+                  f"`{ALSO_FLAG}`" in first.why, first.why)
 
         def assert_question(state: str, standing_on: bool) -> None:
             def put(tool_input: dict[str, object], transcript: Path = picked) -> str:
@@ -776,8 +689,8 @@ def self_test() -> int:
                       f"{'refused, naming item 7' if standing_on else 'admitted'}",
                       ("belongs to item 7" in why) if standing_on else not why, why)
             if standing_on:
-                unknown = MISREAD[0]
-                own, at = its_question(_TITLE, _TRACKER_NAME, unknown), scratch / "own.jsonl"
+                unknown = SILENT[0]
+                own, at = its_question((_TITLE,), _TRACKER_NAME, unknown), scratch / "own.jsonl"
                 write_transcript(at, [prompt(unknown)])
                 check(f"{state}: the check's own question is admitted", not put(own, at), put(own, at))
                 check(f"⛔ {state}: and not over words nobody typed", bool(put(own)))
@@ -803,9 +716,9 @@ def self_test() -> int:
                 lone = scratch / "lone.jsonl"
                 write_transcript(lone, [prompt("file"), pick("One")])
                 check(f"{state}: and one quoting a lone `file`", not put(put_file, lone))
-                write_transcript(lone, [prompt("file"), prompt("go on")])
+                write_transcript(lone, [prompt("file"), prompt("never mind")])
                 why = put(put_file, lone)
-                check(f"⛔ {state}: refused once the person typed again", bool(why), why)
+                check(f"⛔ {state}: refused once the person called it off", bool(why), why)
 
         print("\nA filing while the item is held:")
         assert_create("held")
@@ -877,52 +790,6 @@ def self_test() -> int:
     ):
         check(f"⛔ and offered: {label}", bool(offers_filing(tool_input)))
 
-    print("\nA sentence that asks for a filing, and one that does not:")
-    for sentence, wanted in (
-        ("create ticket for the export bug", True),
-        ("open issues for both gaps", True),
-        ("Raise a bug for this.", True),
-        ("Can you file an issue for this?", True),
-        ("When you are done file an issue for the export bug", True),
-        ("The export does not work so file an issue for it", True),
-        ("Don't fix it here, just file it", True),
-        ("I want an issue for the slow export", True),
-        ("Create a card for the slow export", True),
-        ("go file it", True), ("yes file it", True), ("ok, and file it", True),
-        ("fix the reader and file an issue for the writer", True),
-        ("Can you fix the reader and file an issue for the writer?", True),
-        *((said, False) for said in MISREAD), (A_REMARK, False),
-        ("sessions find work and file an issue for it", False),
-        ("sessions find work, and file an issue for it", False),
-        ("sessions find work then file an issue for it", False),
-        ("sessions find a bug, file an issue, and move on", False),
-        ("what sessions do: file an issue, move on", False),
-        ("sessions find bugs, fix them and file an issue", False),
-        ("sessions skip the fix but file an issue", False),
-        ("add a page where users sign in and file a bug", False),
-        ("let users sign in and file a bug", False),
-        ("The export drops rows, please file an issue", True),
-        ("The export drops rows, can you file an issue?", True),
-        ("The export drops rows, I want an issue for it", True),
-        ("When you are done, file an issue for the export bug", True),
-        ("fix the reader, and file an issue for the writer", True),
-        ("no, file it", False), ("file it?", False), ("you should file it", False),
-        ("Do not just file it, fix it here.", False),
-        ("Do not, please, file it", False),
-        ("You shouldn't file an issue for this", False),
-        ("I didn't ask you to file it", False),
-        ("Avoid filing; never file it", False),
-        ("When should we file it?", False),
-        ("Why did you file an issue for this?", False),
-        ("Add a card component to the dashboard", False),
-        ("Add a card to the dashboard", False),
-        ("make a bug fix release", False),
-        ("List the open issues for this milestone", False),
-        ("Read the file it names", False),
-    ):
-        check(f"{'asks' if wanted else 'does not ask'}: {sentence}",
-              asks_for_filing(sentence) is wanted)
-
     print("\nA sentence that plainly says not to:")
     for sentence, wanted in (
         ("do not file it", True), ("Don't file that", True), ("yes, but do not file it", True),
@@ -957,10 +824,10 @@ def self_test() -> int:
         surface = ""
     check(f"the subsection `{ANCHOR}` names all three mechanisms, and the old route is gone",
           states_the_rule(surface))
-    for gone in (RETIRED, RETIRED_DOUBT):
+    for gone in (RETIRED, RETIRED_LIST):
         check(f"a planted surface saying *{gone}* is not read as stating it",
               not states_the_rule(surface + f"\nIt is {gone}.\n"))
-    for name in (*MECHANISMS, A_YES, ONE_OPEN, PUT_TO_THEM, COVERS):
+    for name in (*MECHANISMS, *STATED):
         at = surface.find(f"### {ANCHOR}")
         planted = surface[:at] + _folded_plant(surface[at:], name)
         check(f"nor is one whose subsection does not name {name}", not states_the_rule(planted))

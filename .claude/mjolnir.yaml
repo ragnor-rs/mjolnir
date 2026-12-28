@@ -925,7 +925,7 @@ ordering:
     # prints no issue of any milestone, so the starting role is offered no next issue. The full pass
     # still runs: it reports the milestone as outside the order and holds its issues in it.
     order: stated
-    sequence: ["0.2.0", "0.2.1", "0.3.0", "1.0.0"]
+    sequence: ["0.2.0", "0.2.1", "0.2.2", "0.3.0", "1.0.0"]
     # ⛔ `dir` is not here: it is a path on whoever's machine keeps the baseline, which this
     # repository may not hold, so `private` below is what supplies it (§ 28, § 40).
 

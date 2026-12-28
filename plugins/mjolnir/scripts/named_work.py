@@ -60,7 +60,7 @@ when it was composed.
 
 ⛔ **One more question passes all five unread: the one the filing check writes itself**, over words the
 person typed (`found_work.is_its_question`). Its options offer to file by design, and it quotes a
-title and a message as they stand, a bare number in them included. It is told by equality with what
+request's titles and a message as they stand, a bare number in them included. It is told by equality with what
 the check composes, so a role's own menu shaped like it is read as any other.
 
 ⛔ **And so does the one a release's announcement is put by** (`announce.is_its_question`). It shows
@@ -535,7 +535,7 @@ def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
 
 
 def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> None:
-    """The filing check's own question, over a title and a message carrying bare numbers."""
+    """The filing check's own question, over titles and a message carrying bare numbers."""
     import _test_transcripts as shapes  # noqa: PLC0415
     import found_work  # noqa: PLC0415 -- the path is set at the top
     import _test_fixtures as fixtures  # noqa: PLC0415
@@ -544,7 +544,7 @@ def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> Non
     scratch = Path(tempfile.mkdtemp())
     checkout, tree = fixtures.plant_repository(scratch)
     holder.record(tree, "session-a")
-    typed = "make sure you filed them, item 9 too"
+    typed = "do the same for item 9"
     transcript = shapes.write_transcript(scratch / "t.jsonl", [shapes.prompt(typed)])
 
     def put(tool_input: dict[str, object]) -> dict[str, object]:
@@ -553,10 +553,10 @@ def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> Non
                       key=key, configured=True)
 
     print("\nThe filing check's own question:")
-    title = "Closing item 7 leaves #7 open"
-    own = found_work.its_question(title, "a-tracker: OWNER/REPO", typed)
+    titles = ("Closing item 7 leaves #7 open", "Item 8 loses its label")
+    own = found_work.its_question(titles, "a-tracker: OWNER/REPO", typed)
     said = put(own)
-    check("admitted, the numbers in its title and its message included", said == {},
+    check("admitted, the numbers in its titles and its message included", said == {},
           json.dumps(said))
     module = sys.modules[__name__]
     kept: object = getattr(module, "_is_the_checks_own")
@@ -571,11 +571,13 @@ def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> Non
     options = _items(one["options"])
     reworded: dict[str, object] = {**one, "options": [
         {**_block(options[0]), "label": "File it now"}, options[1]]}
+    dropped = str(one["question"]).replace(f'Title: "{titles[1]}"\n', "")
     changes: tuple[tuple[str, dict[str, object]], ...] = (
+        ("with one title of the two removed", {"questions": [{**one, "question": dropped}]}),
         ("with one option reworded", {"questions": [reworded]}),
         ("with a second question beside it", {"questions": [one, one]}),
         ("quoting words nobody typed",
-         found_work.its_question(title, "a-tracker: OWNER/REPO", "file them all")),
+         found_work.its_question(titles, "a-tracker: OWNER/REPO", "file them all")),
     )
     for label, changed in changes:
         check(f"refused {label}", _refused(put(changed)), json.dumps(put(changed)))
