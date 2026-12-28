@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 988 640" width="988" height="640" role="img" aria-labelledby="t">
+<title id="t">Can this project adopt the loop?</title>
+<rect x="0.5" y="0.5" width="987" height="639" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f56"/>
+<circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+<circle cx="58" cy="20" r="6" fill="#27c93f"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+<text class="title" x="494" y="25" text-anchor="middle" fill="#8b949e">Can this project adopt the loop?</text>
+<text x="22.0" y="62" fill="#e6edf3">tea-shop</text>
+<text x="38.9" y="83" fill="#8b949e">resolution</text>
+<text x="258.0" y="83" fill="#56d364">yes — user scope, directory source → the tree this check is running out of</text>
+<text x="38.9" y="104" fill="#8b949e">configuration</text>
+<text x="258.0" y="104" fill="#e6edf3">the project&#x27;s own file</text>
+<text x="38.9" y="125" fill="#8b949e">orchestration plugin</text>
+<text x="258.0" y="125" fill="#e6edf3">optional — no — `mjolnir-orchestration@mjolnir` is not enabled at user scope or for</text>
+<text x="258.0" y="146" fill="#e6edf3">this project; needed only at `orchestration.item: workflow` or</text>
+<text x="258.0" y="167" fill="#e6edf3">`orchestration.milestone: workflow`, and this project states `orchestration.item:</text>
+<text x="258.0" y="188" fill="#e6edf3">none`</text>
+<text x="38.9" y="209" fill="#8b949e">tracker kind</text>
+<text x="258.0" y="209" fill="#e6edf3">github-issues — the project&#x27;s own file</text>
+<text x="38.9" y="230" fill="#8b949e">tracker in carriers</text>
+<text x="258.0" y="230" fill="#e6edf3">no tracker named in any carrier</text>
+<text x="38.9" y="251" fill="#8b949e">always-loaded</text>
+<text x="258.0" y="251" fill="#e6edf3">0 tokens held in the tree — nothing</text>
+<text x="38.9" y="272" fill="#8b949e">window threshold</text>
+<text x="258.0" y="272" fill="#e6edf3">200000 tokens</text>
+<text x="38.9" y="293" fill="#8b949e">performance</text>
+<text x="258.0" y="293" fill="#e6edf3">none stated (`performance.targets`), so no change is held to a figure there; that is</text>
+<text x="258.0" y="314" fill="#e6edf3">a complete configuration</text>
+<text x="38.9" y="335" fill="#8b949e">product documents</text>
+<text x="258.0" y="335" fill="#e6edf3">none listed (`product_documents.files`), so each change searches the project for the</text>
+<text x="258.0" y="356" fill="#e6edf3">documents it makes wrong; that is a complete configuration</text>
+<text x="38.9" y="377" fill="#8b949e">checks before a push</text>
+<text x="258.0" y="377" fill="#e6edf3">on — a push waits until the checks it starts have passed on the session&#x27;s machine</text>
+<text x="38.9" y="398" fill="#8b949e">local tests</text>
+<text x="258.0" y="398" fill="#e6edf3">No test tier is carried (`test_tiers.carrier: none`), so no suite here has tests a</text>
+<text x="258.0" y="419" fill="#e6edf3">session could run.</text>
+<text x="38.9" y="440" fill="#8b949e">session start</text>
+<text x="258.0" y="440" fill="#e6edf3">unread — no stored transcript of this project was found; nothing is proposed</text>
+<text x="38.9" y="461" fill="#8b949e">tracker port</text>
+<text x="258.0" y="461" fill="#e6edf3">an adapter is registered for `github-issues` — 25 of 32 operations available</text>
+<text x="38.9" y="482" fill="#8b949e">adapter work item</text>
+<text x="258.0" y="482" fill="#e6edf3">none passed for `github-issues`</text>
+<text x="38.9" y="503" fill="#8b949e">roles carried</text>
+<text x="258.0" y="503" fill="#e6edf3">3 — deploy [ship-it (skill)], finish [open-the-change (skill)], start [pick-a-ticket</text>
+<text x="258.0" y="524" fill="#e6edf3">(skill)]</text>
+<text x="38.9" y="545" fill="#8b949e">replaceable now</text>
+<text x="258.0" y="545" fill="#e6edf3">3 of 3 — deploy, finish, start</text>
+<text x="38.9" y="566" fill="#8b949e">hooks registered</text>
+<text x="258.0" y="566" fill="#e6edf3">0 matcher(s) in settings</text>
+<text x="38.9" y="587" fill="#8b949e">VERDICT</text>
+<text x="258.0" y="587" fill="#56d364">READY</text>
+<text x="22.0" y="608" fill="#e6edf3">[...]</text>
+</g>
+</svg>

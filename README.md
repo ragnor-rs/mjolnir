@@ -22,7 +22,29 @@ Then run `/mjolnir:setup`: it reads your remote and tracker, asks what it cannot
 install takes the default branch; tagged versions are in [`CHANGELOG.md`](CHANGELOG.md). The optional
 `mjolnir-orchestration@mjolnir` plugin runs an item's steps as one pipeline ([§ 50](plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md#where-the-workflow-ships-and-what-runs-it)).
 
-<!-- mjolnir:whats-new -->
+<!-- mjolnir:whats-new 0.2.1 -->
+
+## What's new in 0.2.1
+
+Changes now reach GitHub proven, and that asks more of a project:
+
+- **Tests are planned before the code.** Each item gets a test plan before its first edit, and a
+  line of it is removed or weakened only on your go.
+- **A pull request opens only on passed results.** The unit tests a change affects and the item's
+  end-to-end scenarios run first, and the project's documents are read against the change. A suite
+  has to print `executed <n>`, and one that cannot run on the machine holds the pull request back.
+- **Checks run before the push.** The session runs what the push would start on GitHub, and a
+  failure holds the push.
+- **A release needs the full test suite.** A project that cuts releases lists its suites under
+  `test_tiers.at_release`, or says why it has none. Without that, its next release is refused.
+- **Each run leaves a record.** `run_log.py show --item N` prints what one item went through.
+
+[What an upgrade needs](CHANGELOG.md#what-an-upgrade-needs) lists every setting.
+
+![The adoption check over a demo project, ending in the verdict that it is ready](docs/releases/0.2.1/adoption.svg)
+
+![The timeline of one made-up issue: each skill, script and hook call with its time and result](docs/releases/0.2.1/timeline.svg)
+
 <!-- /mjolnir:whats-new -->
 
 ## A first session
