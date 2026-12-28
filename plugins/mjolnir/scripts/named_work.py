@@ -1092,20 +1092,20 @@ def self_test() -> int:
         surface = config.read_surface(str(SURFACE))
     except OSError:
         surface = ""
-    unit = _unit(surface, ANCHOR)
+    unit = " ".join(_unit(surface, ANCHOR).split())
     check(f"the surface carries the subsection this carrier cites (#{ANCHOR})", bool(unit))
     check("and that subsection states the rule this carrier holds, naming this carrier",
           "number alone" in unit and "named_work.py" in unit, str(SURFACE))
     check("and it states the three forms that tell a change from an item",
           _states_change_forms(unit), str(SURFACE))
-    formless = surface.replace("address on the host", "page")
+    formless = unit.replace("address on the host", "page")
     check("and a planted surface missing one of the forms is not read as stating them",
-          not _states_change_forms(_unit(formless, ANCHOR)))
+          not _states_change_forms(formless))
     check("and it states the words for a change with no issue, and what goes unread",
           _states_no_issue(unit), str(SURFACE))
-    wordless = surface.replace(f"`{NO_ISSUE}`", "it has none")
+    wordless = unit.replace(f"`{NO_ISSUE}`", "it has none")
     check("and a planted surface without the words is not read as stating them",
-          not _states_no_issue(_unit(wordless, ANCHOR)))
+          not _states_no_issue(wordless))
     check(f"the surface carries the design question's subsection (#{DESIGN_ANCHOR})",
           bool(_unit(surface, DESIGN_ANCHOR)))
     check("and it states the rejection's mark and names this carrier as what holds it",
