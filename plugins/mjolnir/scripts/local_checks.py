@@ -1245,9 +1245,11 @@ def self_test() -> int:
                                 jobs=of_the_group("success"))
         check_that("one green there is the machine's, though its group is red",
                    status == 0 and states(_now(grouped, together))["one"] == NOT_HERE, answer)
-        before = lambda _slug, _head, _root: (  # noqa: E731
-            [{"workflowName": "three", "conclusion": "success"}], None)
-        answer, status = excuse(grouped, together, "three", before)
+        def before_the_grouping(_slug: str, _head: str,
+                                _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "three", "conclusion": "success"}], None
+
+        answer, status = excuse(grouped, together, "three", before_the_grouping)
         check_that("a base from before the grouping is read by the check's own workflow",
                    status == 0, answer)
 

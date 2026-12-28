@@ -6379,7 +6379,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
 
         out.append("")
         out.append("A check that is a step of a shared job is read on that step:")
-        shared = _a_project([{
+        one_job = _a_project([{
             "workflow": "A workflow", "triggers": "pull_request -> *", "jobs": [
                 {"job": "a-job", "step": "One check", "mirrors": "a-mirrored-command"},
                 {"job": "a-job", "step": "Another check", "mirrors": "a-second-command"}]}])
@@ -6392,7 +6392,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 {"name": "Another check", "status": "completed",
                  "conclusion": "failure" if red else "success"}]
             answer = already(
-                "a-mirrored-command", project=shared,
+                "a-mirrored-command", project=one_job,
                 runs=[_a_run(status=status, conclusion=("failure" if red else "success")
                              if status == "completed" else None)],
                 jobs=[{"name": "A job shown otherwise", "status": status, "steps": steps}])
@@ -6406,10 +6406,10 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         its_own = in_a_group("failure", red=True)
         check("and a check that failed is refused with that result",
               its_own.startswith("refused") and "reports failure" in its_own, its_own[:300])
-        for ended in ("skipped", "cancelled"):
-            unrun = in_a_group(ended)
-            check(f"a check that was {ended} in a green group lets the local run go on",
-                  unrun.startswith("let go") and ended in unrun, unrun[:300])
+        for unended in ("skipped", "cancelled"):
+            unrun = in_a_group(unended)
+            check(f"a check that was {unended} in a green group lets the local run go on",
+                  unrun.startswith("let go") and unended in unrun, unrun[:300])
         absent = in_a_group("success", named="A renamed check")
         check("and so does one the run has no step for", absent.startswith("let go"), absent[:300])
         going = in_a_group(None, status="in_progress")
@@ -6434,12 +6434,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                   == "A job shown otherwise"
                   and check_host_checks.shown_job_name(shown_in, "github", "Another", "a-job")
                   == "a-job")
-        stands = enforce._how_the_run_stands(
+        how_it_stands = enforce._how_the_run_stands(
             _a_run(), {"job": "a-job", "mirrored_by": "a job"}, "o/r", "/",
             run=_a_host_making(jobs=[{"name": "A job shown otherwise", "status": "completed",
                                       "steps": [{"name": "a-step"}]}]),
             shown="A job shown otherwise")
-        check("and its run is found under that name", stands == (None, None), repr(stands))
+        check("and its run is found under that name", how_it_stands == (None, None),
+              repr(how_it_stands))
 
         launching = _a_project(A_MIRRORED_RUN)
         launching.data["command_position"] = {"launchers": [

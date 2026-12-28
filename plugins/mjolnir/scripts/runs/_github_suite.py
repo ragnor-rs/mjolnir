@@ -2032,19 +2032,19 @@ def self_test() -> int:
         two_red = in_a_group("SUCCESS", "FAILURE", "SUCCESS", "FAILURE", whole="FAILURE")
         check("two failures in one group give two names",
               named_in(two_red, "failed") == ["One", "Three"], f"answered {two_red!r}")
-        for word, ended in (("skipped", "SKIPPED"), ("cancelled", "CANCELLED"), ("no step", None)):
-            unrun = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", ended)
-            said = _as_list(unrun.get("not_run"))
+        for word, last in (("skipped", "SKIPPED"), ("cancelled", "CANCELLED"), ("no step", None)):
+            unrun = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", last)
+            unsaid = _as_list(unrun.get("not_run"))
             check(f"a check that is {word} in a group the host calls green is not run, with why",
                   the_group(unrun) == host_checks.NEVER_STARTED
                   and named_in(unrun, "not_run") == ["Three"]
-                  and word in str(_member(said[0], "because")), f"answered {unrun!r}")
-        broken = in_a_group("FAILURE", "SKIPPED", "SKIPPED", "SKIPPED", whole="FAILURE")
+                  and word in str(_member(unsaid[0], "because")), f"answered {unrun!r}")
+        unset = in_a_group("FAILURE", "SKIPPED", "SKIPPED", "SKIPPED", whole="FAILURE")
         check("a failed setup leaves every check not run, none failed, and names the setup step",
-              named_in(broken, "not_run") == ["One", "Two", "Three"]
-              and named_in(broken, "failed") == []
+              named_in(unset, "not_run") == ["One", "Two", "Three"]
+              and named_in(unset, "failed") == []
               and all("`Set up`" in str(_member(one, "because"))
-                      for one in _as_list(broken.get("not_run"))), f"answered {broken!r}")
+                      for one in _as_list(unset.get("not_run"))), f"answered {unset!r}")
         odd = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", "NEUTRAL")
         check("a check whose result the host does not say is not established, and never green",
               the_group(odd) is None and named_in(odd, "not_run") == ["Three"],

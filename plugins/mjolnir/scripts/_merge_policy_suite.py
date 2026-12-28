@@ -417,12 +417,12 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             {"job": "a-job", "step": name, "mirrors": [f"run-{name}"]}
             for name in ("First check", "Second check")]
         in_one_job = _a_config(host__checks=[{"workflow": "Suite", "jobs": members}])
-        asked: list[tuple[str, str]] = []
+        settled_at: list[tuple[str, str]] = []
 
         def with_checks(*readings: reader.Block, workflow: str = "Suite", settled: bool = True,
                         before: list[reader.Value] | None = None) -> reader.Block:
             def settle(head: str, number: str) -> reader.Block:
-                asked.append((head, number))
+                settled_at.append((head, number))
                 runs: list[reader.Value] = [
                     *(before or []), {"workflow": workflow, "reading": host_checks.GREEN,
                                       "checks": [*readings]}]
@@ -432,7 +432,7 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         first: reader.Block = {"check": "First check", "reading": host_checks.GREEN}
         both = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN})
         check_that("a shared job every check of which passed is admitted, read once at the head",
-                   both.get("admits") is True and asked == [(HEAD, "7")], str(both))
+                   both.get("admits") is True and settled_at == [(HEAD, "7")], str(both))
         for reason in ("not run: skipped", "not run: cancelled"):
             unrun = with_checks(first, {"check": "Second check", "because": reason,
                                         "reading": host_checks.NEVER_STARTED})
