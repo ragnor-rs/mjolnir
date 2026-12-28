@@ -646,7 +646,8 @@ open_questions:
 # defaults go together. A proven change merges without the ask where everything § 49 reads admits
 # it, and what it reads is evidence per criterion, so each item keeps a criteria ledger. The tier is
 # an optional limit this project adds: only a small change to documentation alone, and every other
-# change is asked about.
+# change is asked about. The type check above is run in the session and by no workflow, so § 49
+# cannot read it from the host, and here even those merges are still asked about.
 contract:
   scope: item
 critics: 1

@@ -1439,6 +1439,18 @@ def self_test() -> int:
           corpus_decision is not None
           and "ref_prefix" in str((corpus_decision.get("dropped") or {}).get("repository")),
           f"said {corpus_decision!r}")
+    sibling_merging = a_sibling_block()
+    sibling_merging["merge"] = {"mode": "auto_when_proven"}
+    a_project("a-sibling-merging-unasked", {"a-source.kt": "\n", "a-build.kts": "\n"},
+              sibling_merging)
+    beside_merging = propose(my_project, search_root=search_dir,
+                             sibling="a-sibling-merging-unasked")
+    merge_tagged = next((each for each in beside_merging["values"]
+                         if each["key"] == "merge.mode"), None)
+    check("⛔ a project beside one that merges without asking is proposed `ask`, from the default",
+          _at(beside_merging["proposal"], "merge") == {"mode": "ask"}
+          and merge_tagged is not None and merge_tagged["source"] == FROM_DEFAULT,
+          f"proposed {merge_tagged!r}")
     sibling_planning = a_sibling_block()
     config._must_block(sibling_planning["work_item"])["grouping"] = _at(
         _an_example("github-issues.yaml"), "work_item.grouping")
@@ -1677,6 +1689,9 @@ def self_test() -> int:
           proposed_bare["sibling"] is None
           and any("No configured project" in said_line for said_line in proposed_bare["report"]),
           f"said {proposed_bare['report']!r}")
+    check("and it is proposed that the person is asked before each merge",
+          _at(proposed_bare["proposal"], "merge.mode") == "ask",
+          f"proposed {_at(proposed_bare['proposal'], 'merge')!r}")
     bare_threshold = threshold_asked(proposed_bare)
     check("⛔ and an unconfigured project is asked for the window threshold, with the value the "
           "surface suggests, and not told of it as left unset",

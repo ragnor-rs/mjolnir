@@ -76,6 +76,7 @@ REGISTER_KEY = "e2e_register.carrier"
 SUITES_KEY = "test_tiers.tiers"
 END_TO_END = "end_to_end"
 SCOPE_KEY = "contract.scope"
+UNCOVERED = "uncovered"
 THREAD_PAGE = 100
 
 # The host's own spellings of a check that finished and did not fail. ⚠️ GitHub's,
@@ -83,11 +84,15 @@ THREAD_PAGE = 100
 # ask, named, rather than read in this vocabulary.
 FINISHED = "COMPLETED"
 NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
+PASSED = "SUCCESS"
+HOSTED = "host"
 PULL_REQUEST_EVENT = "pull_request"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
 
-READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "threads")
+READINGS = ("tier", "bundle", "critic", END_TO_END, "done", "settings", "threads")
+MERGE_SETTINGS = ("merge", SCOPE_KEY, "done", "host.checks", reader.TYPE_CHECK_KEY, REGISTER_KEY,
+                  SUITES_KEY)
 
 # ⛔ Names and a pointer, never a second statement of § 49's table: what each
 # reading admits on is the surface's, and `decide` prints each one's answer.
@@ -103,7 +108,10 @@ FORM: reader.Block = {
 
 
 class Reads(Protocol):
-    """What the policy needs of a configuration: one dotted key at a time."""
+    """What the policy needs of a configuration: its root, and one dotted key at a time."""
+
+    @property
+    def skills_root(self) -> str: ...
 
     def get(self, path: str, default: reader.Value = None) -> reader.Value: ...
 
@@ -306,8 +314,40 @@ def _expected(resolved: Reads) -> list[str]:
     return sorted(set(expected))
 
 
+def _workflow_of(entry: reader.Block) -> str:
+    return (reader.as_text(entry.get("workflowName")) or reader.as_text(entry.get("name"))
+            or reader.as_text(entry.get("context")))
+
+
+def _not_passed(workflow: str, rollup: list[reader.Block]) -> str:
+    entries = [entry for entry in rollup if _workflow_of(entry) == workflow]
+    if not entries:
+        return f"`{workflow}` is not reported at the head"
+    for entry in entries:
+        ended = reader.as_text(entry.get("state" if "context" in entry else "conclusion"))
+        if "context" not in entry and entry.get("status") != FINISHED:
+            return f"`{workflow}` has not finished"
+        if ended != PASSED:
+            return f"`{workflow}` ended {ended or 'with no conclusion'}"
+    return ""
+
+
+def _unhosted(answer: reader.Block) -> str:
+    entries = reader.as_blocks(answer.get("entries"))
+    if not entries:
+        return "no checker is stated"
+    local = [reader.as_text(entry.get("command")) for entry in entries
+             if entry.get("answered_by") != HOSTED or not entry.get("workflow")]
+    if not local:
+        return ""
+    held = " under a baseline" if reader.as_list(answer.get("baseline")) else ""
+    return f"no workflow answers {', '.join(f'`{command}`' for command in local)}{held}"
+
+
 def done_reading(resolved: Reads, change: reader.Block,
-                 performance_why: Callable[[], str] | None = None) -> Reading:
+                 performance_why: Callable[[], str] | None = None,
+                 type_check: reader.Block | None = None, body_readers: tuple[str, ...] = (),
+                 newest_why: Callable[[], str] | None = None) -> Reading:
     """Whether the host answers every `done:` check before `merged`, and the gate is green there.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
@@ -321,23 +361,28 @@ def done_reading(resolved: Reads, change: reader.Block,
         if name == MERGED:
             break
         before.append(name)
+    by_person = any(entry.get("check") == reader.TYPE_CHECK_DONE
+                    and entry.get("answered_by") == HUMAN for entry in checks)
+    checked = type_check if reader.TYPE_CHECK_DONE in before and not by_person else None
+    unhosted = _unhosted(checked) if checked is not None else ""
     others = [name for name in before if name != GATE_GREEN
-              and not (name == reader.PERFORMANCE_DONE and performance_why is not None)]
+              and not (name == reader.PERFORMANCE_DONE and performance_why is not None)
+              and not (name == reader.TYPE_CHECK_DONE and checked is not None and not unhosted)]
     persons = [name for name in others if any(
         entry.get("check") == name and entry.get("answered_by") == HUMAN for entry in checks)]
     if others:
         return {"admits": False,
                 "why": f"`done` states {', '.join(others)} before `{MERGED}`, which the host "
-                       "does not answer" + (f"; a person answers {', '.join(persons)}, so the "
-                                            "merge is asked" if persons else "")}
+                       "does not answer" + (f": {unhosted}" if unhosted else "")
+                       + (f"; a person answers {', '.join(persons)}, so the "
+                          "merge is asked" if persons else "")}
     if not reader.as_list(resolved.get("host.checks")):
         return {"admits": False, "why": "`host.checks` is empty, so the gate's verdict is "
                                        "local and the host answers none of it"}
     rollup = reader.as_blocks(change.get("statusCheckRollup"))
     if not rollup:
         return {"admits": False, "why": "the host reports no check at the head"}
-    reported = {reader.as_text(entry.get("workflowName")) or reader.as_text(entry.get("name"))
-                or reader.as_text(entry.get("context")) for entry in rollup}
+    reported = {_workflow_of(entry) for entry in rollup}
     missing = [name for name in _expected(resolved) if name not in reported]
     if missing:
         return {"admits": False,
@@ -346,6 +391,8 @@ def done_reading(resolved: Reads, change: reader.Block,
     pending: list[str] = []
     failing: list[str] = []
     for entry in rollup:
+        if _workflow_of(entry) in body_readers:
+            continue
         label = reader.as_text(entry.get("name")) or reader.as_text(entry.get("context"))
         if "context" in entry:
             state = reader.as_text(entry.get("state"))
@@ -355,16 +402,21 @@ def done_reading(resolved: Reads, change: reader.Block,
             pending.append(label)
         elif reader.as_text(entry.get("conclusion")) not in NOT_FAILING:
             failing.append(label)
-    if pending or failing:
-        return {"admits": False,
-                "why": "; ".join(part for part in (
-                    f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
-                    f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
-                ) if part)}
+    reasons = [f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
+               f"{len(failing)} check(s) failed, first {failing[0]}" if failing else ""]
+    if checked is not None:
+        workflows = {reader.as_text(entry.get("workflow"))
+                     for entry in reader.as_blocks(checked.get("entries"))}
+        reasons += [f"`{reader.TYPE_CHECK_DONE}` did not pass: {why}"
+                    for name in sorted(workflows - {*body_readers})
+                    if (why := _not_passed(name, rollup))]
+    if body_readers:
+        reasons.append(newest_why() if newest_why is not None else
+                       f"the newest run of {', '.join(body_readers)} is unread")
     if performance_why is not None:
-        why = performance_why()
-        if why:
-            return {"admits": False, "why": why}
+        reasons.append(performance_why())
+    if any(reasons):
+        return {"admits": False, "why": "; ".join(why for why in reasons if why)}
     return {"admits": True, "checks": len(rollup)}
 
 
@@ -404,16 +456,22 @@ def bundle_reading(answer: reader.Block, bundle: reader.Block, host_head: str,
         return {"admits": False,
                 "why": f"the tree stands at {tree_head[:12]} and the change's head on the host is "
                        f"{host_head[:12]}, so the bundle is read about another commit"}
-    if answer.get("holds") is not True:
+    unrun = [f"criterion {reader.as_text(entry.get('id'))} was shown by no run, only by a reason: "
+             f"{reader.as_text(entry.get('reason'))}"
+             for entry in reader.as_blocks(answer.get("criteria"))
+             if entry.get("reading") == UNCOVERED]
+    if answer.get("holds") is not True or unrun:
         open_ids = reader.as_list(answer.get("open"))
         qa_pass = reader.as_block(answer.get("critic"))
-        why = []
+        why = [*unrun]
         if open_ids:
             why.append(f"criteria {', '.join(str(i) for i in open_ids)} open or stale")
         if qa_pass.get("confirmed") is not True:
             moved = reader.as_list(qa_pass.get("moved"))
             why.append("no QA critic's pass at this state"
                        + (f" (moved: {', '.join(str(m) for m in moved)})" if moved else ""))
+        if answer.get("holds") is True:
+            return {"admits": False, "why": "; ".join(why)}
         return {"admits": False, "why": "the bundle does not hold: " + "; ".join(why or ["unread"])}
     confirmed = reader.as_block(bundle.get("confirmed"))
     carried = [reader.as_text(entry.get("id")) for entry in reader.as_blocks(confirmed.get("carried"))]
@@ -577,9 +635,33 @@ def _not_shown(held: ItemState, closes: list[str], body: str, base: str) -> str:
     return qa.differs(body, held.section) if held.section else ""
 
 
+def settings_reading(tree_head: str, host_head: str, moved: Callable[[], str] | None) -> Reading:
+    if tree_head != host_head:
+        return {"admits": False,
+                "why": f"the tree stands at {tree_head[:12]} and the change's head on the host is "
+                       f"{host_head[:12]}, so the settings are read about another commit"}
+    why = "the merge settings were compared with nothing" if moved is None else moved()
+    return {"admits": False, "why": why} if why else {"admits": True}
+
+
+def _newest(resolved: Reads, slug: str, number: str, head: str, host: HostRun) -> str:
+    import _done_checks  # noqa: PLC0415
+
+    def asked(args: list[str], _timeout: int) -> tuple[int, str]:
+        return host(args)
+
+    held, unread = _done_checks.gate_unread(resolved, slug, number, head, host=asked,
+                                            acting="The merge policy would merge")
+    return unread or "; ".join(held)
+
+
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
-           performance_why: Callable[[str], str] | None = None) -> reader.Block:
+           performance_why: Callable[[str], str] | None = None,
+           type_check: reader.Block | None = None,
+           settings_moved: Callable[[str], str] | None = None) -> reader.Block:
     """Every reading that applies, each one taken, and whether together they admit the change."""
+    import _done_checks  # noqa: PLC0415
+
     found = CHANGE.match(change.strip())
     if not found:
         raise Unreadable(f"{change!r} is not a change as a record is keyed, `<owner>/<repo>#<n>` "
@@ -620,7 +702,12 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
         base = reader.as_text(state.get("baseRefName"))
         taken["done"] = done_reading(
             resolved, state,
-            None if performance_why is None else functools.partial(performance_why, base))
+            None if performance_why is None else functools.partial(performance_why, base),
+            type_check, tuple(_done_checks._body_readers(resolved, slug)),
+            functools.partial(_newest, resolved, slug, number, head, host))
+        taken["settings"] = settings_reading(
+            held.tree_head, head,
+            None if settings_moved is None else functools.partial(settings_moved, base))
         taken["threads"] = threads_reading(slug, number, host)
     taken.update(without)
     fell_back = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
@@ -926,6 +1013,42 @@ def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -
         return f"the performance targets are unread: {error}"
 
 
+def _settings_of(data: reader.Block) -> dict[str, reader.Value]:
+    stated = {key: reader._get(data, key) for key in MERGE_SETTINGS}
+    for name, root in reader.as_block(reader._get(data, "roots.code")).items():
+        stated.update({f"roots.code.{name}.{key}": reader._get(root, key)
+                       for key in MERGE_SETTINGS})
+    return stated
+
+
+def _moved_settings(resolved: reader.Config, root: str, base: str) -> str:
+    import performance  # noqa: PLC0415
+
+    try:
+        change = performance.change_at(root, f"origin/{base}")
+        performance.one_tree(resolved.skills_root, change)
+        before = performance.configuration_at(resolved, change.root, change.base)
+        after = performance.configuration_at(resolved, change.root, change.head)
+        if after is resolved.data:
+            before = after = performance.configuration_at(resolved, resolved.skills_root, "HEAD")
+        if after is resolved.data:
+            return ("the configuration is in no repository, so what moved its merge settings is "
+                    "unread")
+        with open(os.path.join(resolved.skills_root, reader.CONFIG_PATH),
+                  encoding="utf-8") as handle:
+            loaded = reader.as_block(reader._load_yaml(handle.read(), reader.CONFIG_PATH))
+    except (performance.PerformanceError, reader.ConfigError, OSError, UnicodeError) as error:
+        return f"the merge settings are unread: {error}"
+    was, now, here = (_settings_of(one) for one in (before, after, loaded))
+    moved = [key for key in {**was, **now} if was.get(key) != now.get(key)]
+    uncommitted = [key for key in {**now, **here} if now.get(key) != here.get(key)]
+    return "; ".join(part for part in (
+        f"the change moves {', '.join(f'`{key}`' for key in moved)}, which decides how a merge is "
+        "made, so the merge is asked" if moved else "",
+        f"the working tree states another {', '.join(f'`{key}`' for key in uncommitted)} than the "
+        "commit" if uncommitted else "") if part)
+
+
 def main(argv: list[str], host: HostRun = run_host) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -959,13 +1082,17 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         _print({"mode": stated, "admits": False, "detail": detail})
         return 3
     root = os.path.abspath(_arg(args, "root") or ".")
+    import type_check  # noqa: PLC0415
+
     try:
         listed: object = getattr(args, "item", None)
         named: list[object] = listed if isinstance(listed, list) else []
         held = _item_state(resolved, root, *[one for one in named if isinstance(one, str)])
         decision = decide(resolved, _arg(args, "change") or "", held, host,
                           functools.partial(_measured, resolved, root,
-                                            _arg(args, "skills_root") or "."))
+                                            _arg(args, "skills_root") or "."),
+                          type_check.decide(resolved),
+                          functools.partial(_moved_settings, resolved, root))
     except Unreadable as error:
         _print({"mode": AUTO, "admits": False, "unread": str(error),
                 "detail": f"nothing was written, so the merge is asked ({CITATION})."})

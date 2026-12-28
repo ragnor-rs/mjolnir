@@ -424,6 +424,25 @@ it as no plan, never unread, and a later plan keeps it under replaced
 Looked up at:
 https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html
 
+## A change to the rules that decide its own merge is judged by the base's and goes to a person
+
+Applies to: merge automation; a change that edits its own merge or approval settings
+
+issue 993: the merge policy's settings reading compares the change's merge settings with those of
+its base, never judging it by its own version of them, and puts any difference to the person
+
+Looked up at:
+https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+## Where a check ran more than once at one commit, only the newest run of its workflow counts
+
+Applies to: status checks; a run replaced at the same commit
+
+issue 993: the merge policy judges a workflow that reads the description by its newest run
+
+Looked up at:
+https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks
+
 ## A question put to the person groups its facts, each group labelled once, the ask last and alone
 
 issue 773: the merge ask, the plan question and the try-it check ran their facts as one flat run; a
