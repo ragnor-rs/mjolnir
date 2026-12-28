@@ -874,7 +874,7 @@ def _noted(noted: Path) -> str:
 
 @contextlib.contextmanager
 def _bounds_of(command: str, noted: Path | None = None) -> Iterator[list[float | None]]:
-    held, asked = subprocess.Popen[bytes].wait, list[float | None]()
+    asked: list[float | None] = []
 
     def wait(self: subprocess.Popen[bytes], timeout: float | None = None) -> int:
         if self.args == command:
@@ -882,7 +882,12 @@ def _bounds_of(command: str, noted: Path | None = None) -> Iterator[list[float |
             until = time.monotonic() + STANDS_FOR / 2
             while noted and not _noted(noted) and time.monotonic() < until:
                 time.sleep(0.05)
-        return held(self, timeout)
+        began = time.monotonic()
+        while (code := self.poll()) is None:
+            if timeout is not None and time.monotonic() - began >= timeout:
+                raise subprocess.TimeoutExpired(command, timeout)
+            time.sleep(0.01)
+        return code
 
     with mock.patch("subprocess.Popen.wait", wait):
         yield asked
