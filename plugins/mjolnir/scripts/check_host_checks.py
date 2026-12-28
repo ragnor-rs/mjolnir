@@ -994,7 +994,6 @@ def check_every_job_an_entry_names_is_its_workflows_own(subject: Subject) -> lis
 
 
 def shown_job_name(code_root: str, kind: str, workflow: str, job: str) -> str:
-    """The name the host shows a job under, which its file may give apart from its id."""
     where = DEFINITIONS.get(kind)
     directory = os.path.join(code_root, where.directory) if where is not None else ""
     if where is None or not os.path.isdir(directory):
@@ -1013,7 +1012,6 @@ def shown_job_name(code_root: str, kind: str, workflow: str, job: str) -> str:
 
 
 def step_condition(ready: str) -> str:
-    """§ 2's one condition of a check's step, `ready` being the last setup step's id."""
     return f"${{{{ !cancelled() && steps.{ready}.outcome == 'success' }}}}"
 
 
@@ -1059,7 +1057,6 @@ def _shared_job_problems(where: str, found: Definition, job: str, names: list[st
 
 
 def check_every_shared_jobs_steps_are_the_stated_checks(subject: Subject) -> list[str]:
-    """The steps of a job several checks share, held to the entry both ways (§ 2)."""
     if subject.definitions is UNKNOWN:
         return []
     named = _named(subject)

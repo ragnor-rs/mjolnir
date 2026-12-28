@@ -63,6 +63,12 @@ None is made until the call has matched a mirrored command in command position, 
 the parsed words. The client's exit status is read as the answer nowhere: the client exits non-zero
 while runs are pending and also when one has failed.
 
+A command that is a step of a shared job is answered by its own step, by name, and the refusal
+gives that check's result where another check turned the job red. The suite plants a check that
+passed in a red run, one that failed, one still to run, and, on the side that lets the call go on,
+one skipped, one cancelled and one the run has no step for. A listing of a hundred runs without the
+workflow is planted as not established.
+
 Measured on this repository: an ordinary `Bash` call costs about 145ms, against 74ms for the
 boundary hook beside it and 36ms of interpreter startup, a figure the arm did not move, the facet
 already being walked by the configuration read. A call that matches a mirrored command costs 0.8 to

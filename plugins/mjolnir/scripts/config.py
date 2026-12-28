@@ -7169,7 +7169,6 @@ FULL_SUITE_ENTRY_KEYS = ("workflow", "check", "command", "tier")
 
 
 def _checks_by_group(data: Block) -> dict[str, list[str]]:
-    """The checks of each workflow whose jobs state steps, by the workflow's name."""
     groups: dict[str, list[str]] = {}
     for record in mirrored_runs(data):
         if record[STEP] is not None:
@@ -13526,8 +13525,6 @@ PARTS = "parts"
 RUN_CHECKS_LOCALLY = "host.run_checks_locally"
 LOCAL_ENVIRONMENT = "host.local_environment"
 NOT_LOCALLY = "not_locally"
-# § 2's key on a job member whose job several checks share: the check's own name,
-# which is the name of its step.
 STEP = "step"
 # § 33's own reference into § 1's roots: which repository a target's act is in.
 # ⚠️ Not `COMMAND_ROOT_REF`'s neighbour by accident -- the two sit together

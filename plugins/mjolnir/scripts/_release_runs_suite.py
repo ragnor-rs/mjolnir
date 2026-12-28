@@ -388,8 +388,6 @@ ONE, TWO = "One check", "Two check"
 
 
 class _SharedHost(planted_world._Host):
-    """A host whose one run holds two checks, each a step with its own reading and lines."""
-
     def __init__(self, one: str | None = host_checks.GREEN, two: str | None = host_checks.GREEN,
                  run: str = host_checks.GREEN, lines: list[tuple[str, str]] | None = None) -> None:
         super().__init__(reading=run)

@@ -309,7 +309,6 @@ def _expected(resolved: Reads) -> list[str]:
 
 
 def _shared(resolved: Reads) -> dict[str, list[str]]:
-    """The checks of each expected workflow whose job several share, by workflow."""
     expected = _expected(resolved)
     shared: dict[str, list[str]] = {}
     for entry in reader.as_blocks(resolved.get("host.checks")):
@@ -322,7 +321,6 @@ def _shared(resolved: Reads) -> dict[str, list[str]]:
 
 
 def _unpassed(rollup: list[reader.Block], stated: set[str]) -> list[str]:
-    """The stated workflows none of whose reported jobs passed, each skipped or neutral."""
     ended: dict[str, set[str]] = {}
     for entry in rollup:
         name = reader.as_text(entry.get("workflowName")) or reader.as_text(entry.get("name"))
@@ -332,7 +330,6 @@ def _unpassed(rollup: list[reader.Block], stated: set[str]) -> list[str]:
 
 
 def shared_checks_why(shared: dict[str, list[str]], settled: reader.Block) -> str:
-    """Why the checks sharing a job do not all read green in `settle`'s answer, or nothing."""
     if settled.get("settled") is not True:
         return ("the checks sharing a job are unread at the head: "
                 + (reader.as_text(settled.get("unanswered")) or "the runs have not settled"))
@@ -996,7 +993,6 @@ def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -
 
 
 def _settled(skills_root: str, head: str, number: str) -> reader.Block:
-    """`settle` at the change's head, asked once through the runs port without a wait."""
     import _ports as port  # noqa: PLC0415
 
     try:

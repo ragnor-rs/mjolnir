@@ -42,8 +42,6 @@ class Asked:
 
 @dataclass
 class _Shared:
-    """The run one shared job's checks are all read from, or what stopped it being had."""
-
     newest: reader.Block | None = None
     stopped: Exception | None = None
     read: scenarios.Read = field(default_factory=scenarios.Read)

@@ -162,7 +162,6 @@ def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
     return throttle.refusal(what, found, again) if found is not None else None
 
 
-# How many runs one listing of a commit asks for, the most one page of the host holds.
 RUNS_PAGE = 100
 
 
@@ -202,7 +201,6 @@ def runs_for_commit(slug: str, head: str, root: str,
 
 def jobs_of_run(slug: str, ident: str, root: str,
                 run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
-    """The jobs of one run with their steps, or why they could not be read."""
     runner = run if run is not None else _run_host_in
     what = "which jobs this commit's run executed"
     try:
@@ -222,7 +220,6 @@ def jobs_of_run(slug: str, ident: str, root: str,
 
 
 def step_ended(jobs: list[Block], step: str) -> tuple[str | None, str | None]:
-    """(how the one step of this name ended, or None — then why it answers nothing)."""
     held = [one for job in jobs for one in as_blocks(job.get("steps")) if one.get("name") == step]
     if len(held) != 1:
         return None, (f"{len(held)} steps of the run are named `{step}`" if held

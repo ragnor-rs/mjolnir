@@ -1716,7 +1716,6 @@ def the_release_list(text: str) -> ReleaseList:
 
 
 def _the_steps(text: str) -> tuple[str, dict[str, str]]:
-    """One workflow file's name, and what each of its named steps runs on one line."""
     title = name = ""
     steps: dict[str, str] = {}
     for line in text.splitlines():
@@ -2986,7 +2985,6 @@ def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
 
 def _plant_a_shared_job(tree: Tree, *listed: str, ran: str = "python3 a_second.py",
                         first: bool = False) -> Tree:
-    """Two checks as steps of one planted job, the release list naming `listed`."""
     triggers = '      triggers: ["pull_request -> *", "push -> main"]\n'
     members = "".join(f'        - job: a-job\n          step: "{name}"\n          mirrors: "{command}"\n'
                       for name, command in (("A first step", "python3 a_first.py"),

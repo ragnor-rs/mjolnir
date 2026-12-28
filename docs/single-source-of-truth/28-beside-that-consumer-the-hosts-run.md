@@ -32,6 +32,10 @@ What the implementation holds, and the suite beside it is where each can fail:
   § 2's never-started reading. Both shapes come back with the reading withheld and precondition 3
   named, and each is planted beside an assertion that the never-started reading is **not** what
   came back.
+- **A check that shares a job is read off its own step, and one that did not run is never green.**
+  The host calls a job green over a skipped step. The suite plants a green job holding a skipped, a
+  cancelled and a missing check, two failures in one job, and a setup step that failed: each check
+  comes back by name with its reason, in the run's `checks` and in `settle`'s `failed` or `not_run`.
 - **A run the host has not concluded is precondition 4 and not a reading either**, and asked to
   wait the operation reads the run again on a fixed schedule, within § 29's request budget, and
   never in the host's own watching client. The suite asserts that no watch is asked of the client,

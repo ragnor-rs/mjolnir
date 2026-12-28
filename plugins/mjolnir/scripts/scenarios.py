@@ -973,14 +973,11 @@ class Ended:
 
 @dataclass
 class Read:
-    """One run's conclusion and log, held so the checks sharing its job read it once."""
-
     ended: reader.Block | None = None
     log: reader.Block | None = None
 
 
 def _checks_own(check: str, named: str, ended: reader.Block) -> reader.Block:
-    """The one check's reading off the run its job shares with others (§ 2)."""
     for one in reader.as_blocks(ended.get("checks")):
         if one.get("check") != check:
             continue
@@ -991,7 +988,6 @@ def _checks_own(check: str, named: str, ended: reader.Block) -> reader.Block:
 
 
 def _steps_own(check: str, named: str, lines: list[str], green: bool) -> tuple[list[str], str]:
-    """The lines one check's step printed, and why they are not all of them where some have none."""
     own: list[str] = []
     adrift: list[str] = []
     for line in lines:

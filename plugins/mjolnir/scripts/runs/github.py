@@ -1083,19 +1083,6 @@ def _step_of(node: config.Value, what: str) -> config.Block:
 
 
 def _executed(jobs: list[list[config.Block]] | None) -> int | None:
-    """How many steps the jobs executed, or `None` where that is unstated.
-
-    ⛔ `None` is *unavailable* and never zero. The host answers with no job list
-    for a run it has not expanded, and with a job carrying no step list at all;
-    zero executed steps is § 2's never-started reading, so collapsing the two
-    would report the queue about a run that executed everything it has.
-
-    ⛔ **A step that started counts, whether or not it concluded.** Reading the
-    conclusion alone counted a run cut off mid-step as having executed nothing --
-    the never-started reading, which is *the queue ate this run* about a run that
-    reached a runner and ran. ⚠️ A **skipped** step concluded and ran nothing, so
-    it is the one conclusion excluded by name.
-    """
     if not jobs or not all(jobs):
         return None
     return sum(
@@ -1104,13 +1091,11 @@ def _executed(jobs: list[list[config.Block]] | None) -> int | None:
     )
 
 
-# The step conclusions that say a step ran, each with whether it passed.
 RAN = {PASSED: True, "failure": False, "timed_out": False}
 CANCELLED = "cancelled"
 
 
 def _check_facts(name: str, names: list[str], jobs: list[list[config.Block]] | None) -> config.Block:
-    """One check's reading, off the steps of its run (§ 2)."""
     if not jobs or not all(jobs):
         return host_checks.check_reading(
             None, None, False, "the host states no step list for this run, so its result is not "
@@ -1145,7 +1130,6 @@ def _with_checks(workflow: object, jobs: list[list[config.Block]] | None,
 
 
 def _suite_jobs(node: config.Value, what: str) -> list[list[config.Block]] | str:
-    """The steps of each of one suite's jobs, `OVERFLOW` where the page cut them."""
     jobs = _member_of(node, "checkRuns", what)
     if _member_of(_member_of(jobs, "pageInfo", what), "hasNextPage", what):
         return OVERFLOW
@@ -1314,11 +1298,6 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
 
 def _named_checks(runs: list[config.Block], listed: list[config.Block]
                   ) -> tuple[list[config.Value], list[config.Value]]:
-    """The checks that failed and the ones with no result, over every concluded run.
-
-    A run whose job is one check's own is named by its workflow, which is that
-    check's name; a retired run's checks are its successor's to answer.
-    """
     concluded = {run["run"] for run in listed if run["status"] == COMPLETED}
     failed: list[config.Value] = []
     not_run: list[config.Value] = []
@@ -1879,7 +1858,6 @@ def _hold_the_go(go: object, workflow: str, ref: str, values: list[tuple[str, st
 
 
 def _run_jobs(repo: str, run: str) -> list[list[config.Block]]:
-    """The steps of each job of one run, read off the run's own job listing."""
     what = f"the jobs of run `{run}` in `{repo}`"
     jobs = _paged(
         f"repos/{repo}/actions/runs/{run}/jobs",

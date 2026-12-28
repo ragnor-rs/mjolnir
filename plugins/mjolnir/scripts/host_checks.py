@@ -808,12 +808,6 @@ def conclusion(steps: object, passed: bool, superseded_by: str | None = None) ->
 
 def check_reading(found: int | None, ran: bool | None, passed: bool,
                   why: str = "") -> config.Block:
-    """§ 2's reading of one check that is a step of a shared job.
-
-    `found` is how many steps of the run carry the check's name, `None` where the
-    steps could not be read; `ran` is whether that step ran, `None` where the host
-    does not say; `why` is the reason it did not run, or could not be read.
-    """
     if found is None or found > 1 or (found == 1 and ran is None):
         return {
             "reading": None,
@@ -834,10 +828,6 @@ def check_reading(found: int | None, ran: bool | None, passed: bool,
 
 
 def group_reading(checks: list[config.Block], whole: config.Block) -> config.Block:
-    """The reading of a run whose job several checks share, `whole` being the run's own.
-
-    ⛔ Green only where every check is: a job is green over a check that was skipped.
-    """
     if whole["reading"] in (SUPERSEDED, NEVER_STARTED):
         return whole
 
@@ -861,7 +851,6 @@ def group_reading(checks: list[config.Block], whole: config.Block) -> config.Blo
 
 
 def checks_in(configuration: config.Config, workflow: object) -> list[str]:
-    """The checks that are steps of this workflow, in the order the facet states them."""
     return [config.as_text(record[config.STEP]) for record in configuration.mirrors()
             if record["workflow"] == workflow and record[config.STEP] is not None]
 

@@ -855,10 +855,6 @@ def _on_the_host(resolved: reader.Config, root: str, name: str, base: str,
                  host: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
                  jobs: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
                  ) -> tuple[str, str]:
-    """How this check ended on the host at a commit, or "" and why that is not known.
-
-    A base from before the check joined a shared job has a run of the check's own name.
-    """
     slug = str(resolved.get("host.repo") or "")
     listed, unread = host(slug, base, root)
     if unread is not None:

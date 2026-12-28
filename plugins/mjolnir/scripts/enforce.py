@@ -2176,9 +2176,6 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
     refused the local check on the strength of a run that executed nothing —
     ⚠️ **and a run cancelled in the queue is routine rather than exotic** on an
     account whose runners take one job at a time.
-
-    `shown` is the name the host lists the job under, where its file gives it one
-    apart from its id.
     """
     if str(found.get("conclusion") or "") in NOT_OPERATIONAL:
         return (
@@ -3060,7 +3057,6 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
 
 def _step_answer(found: Block, record: Block, slug: str, root: str, config: Reading,
                  host: HostRunIn | None, probe: ShellRun | None) -> tuple[str, str]:
-    """`_record_answer` for a check that is a step of a shared job, read on that step alone."""
     named = str(record["mirrored_by"])
     if str(found.get("conclusion") or "") in NOT_OPERATIONAL:
         return NOTHING_HAS_RUN, (
