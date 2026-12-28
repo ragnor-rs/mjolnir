@@ -71,6 +71,11 @@ Usage:
                                           marker, and nothing else
     install.py --self-test                assert every answer against a planted
                                           tree, then report this project's own
+
+**Several code roots are answered one at a time, each under its name.** Each is a
+repository of its own (§ 1), so its files go into it, its gates are registered in its
+own `roots.code.<name>.host.checks`, and a root this step could not look at is named
+with the reason and makes the exit status non-zero.
 """
 
 from __future__ import annotations
@@ -80,6 +85,7 @@ import copy
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -1211,9 +1217,23 @@ def refuses_entry(configuration: config.Config, entry: Block,
     for a layer in hand, so the pre-check reads the configuration exactly as the
     project's next load will.
     """
-    data = copy.deepcopy(configuration.data)
-    layer = {path: _taken_out(data, path) for path in configuration.private_blocks}
-    host = as_block(data.setdefault("host", {}))
+    whole = configuration
+    if configuration.root_key is not None:
+        try:
+            whole = config.load(configuration.skills_root)
+        except (ConfigError, OSError) as exc:
+            return str(exc)
+    data = copy.deepcopy(whole.data)
+    layer = {path: _taken_out(data, path) for path in whole.private_blocks}
+    if configuration.root_key is None:
+        host = as_block(data.setdefault("host", {}))
+    else:
+        named = as_block(as_block(as_block(data["roots"])["code"])[configuration.root_key])
+        host = as_block(named.get("host"))
+        if not isinstance(host.get("checks"), list):
+            return (f"`{_checks_key(configuration.root_key)}` is not stated, so the entry "
+                    "would be read as a run of every root: write `checks: []` there, or "
+                    "this root's own list, and run this step again.")
     # ⚠️ `stated` and not `standing`: one entry is what `one()` calls the
     # standing entry, and the same word for the whole list beside it is the
     # reading this module is written against.
@@ -1325,7 +1345,49 @@ def _blank(line: str) -> bool:
     return not line.strip() or line.lstrip().startswith("#")
 
 
-def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
+def _checks_key(root: str | None) -> str:
+    return "host.checks" if root is None else f"roots.code.{root}.host.checks"
+
+
+def _child(lines: list[str], parent: int, name: str) -> int | None:
+    floor = _depth(lines[parent]) if parent >= 0 else -1
+    column: int | None = None
+    for index in range(parent + 1, len(lines)):
+        line = lines[index]
+        if _blank(line):
+            continue
+        depth = _depth(line)
+        if depth <= floor:
+            return None
+        column = depth if column is None else column
+        if depth == column and _key_value(line, name) is not None:
+            return index
+    return None
+
+
+def _key_value(line: str, name: str) -> str | None:
+    stated = line.strip()
+    for spelled in (name, f'"{name}"', f"'{name}'"):
+        opened, colon, rest = stated.partition(f"{spelled}:")
+        if colon and not opened and (not rest or rest[0].isspace()):
+            return _value(rest)
+    return None
+
+
+def _root_host(lines: list[str], root: str) -> int | str:
+    at = -1
+    for name in ("roots", "code", root, "host"):
+        found = _child(lines, at, name)
+        if found is None or _key_value(lines[found], name) != "":
+            return (f"`{_checks_key(root)}` is not written as a block of its own lines, "
+                    "so there is nowhere to register an entry.")
+        at = found
+    return at
+
+
+def _members(
+    lines: list[str], root: str | None = None,
+) -> tuple[int, str, list[tuple[int, int]]] | str:
     """(the `checks:` line, the member indent, one span per member) or a refusal.
 
     One walk behind both the insertion and the removal, so the two cannot
@@ -1340,14 +1402,28 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
     an indent computed as *the key plus two* writes a member the file cannot
     parse against a list written the other way.
     """
-    host = next(
-        (i for i, line in enumerate(lines)
-         if (opened := HOST.match(line)) and _value(opened.group("rest")) == ""),
-        None,
-    )
-    if host is None:
-        return "no `host:` block opens a line, so there is nowhere to register an entry."
-    for index in range(host + 1, len(lines)):
+    stated_at = _checks_key(root)
+    if root is None:
+        host = next(
+            (i for i, line in enumerate(lines)
+             if (opened := HOST.match(line)) and _value(opened.group("rest")) == ""),
+            None,
+        )
+        if host is None:
+            return "no `host:` block opens a line, so there is nowhere to register an entry."
+        reading = range(host + 1, len(lines))
+    else:
+        inside = _root_host(lines, root)
+        if isinstance(inside, str):
+            return inside
+        own = _child(lines, inside, "checks")
+        if own is None:
+            return f"`{stated_at}` is not stated, so there is nowhere to register an entry."
+        if not CHECKS.match(lines[own]):
+            return (f"`{stated_at}` is written with a quoted key, which this step cannot "
+                    "insert into: write it as `checks:`.")
+        reading = range(own, own + 1)
+    for index in reading:
         line = lines[index]
         if _blank(line):
             continue
@@ -1362,7 +1438,7 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
             return index, indent + "  ", []
         if rest != "":
             return (
-                f"`host.checks` is written as {rest!r}, which this step cannot insert "
+                f"`{stated_at}` is written as {rest!r}, which this step cannot insert "
                 "into. A block list, or an empty list written `[]`, are the two shapes "
                 "it reads."
             )
@@ -1381,7 +1457,7 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
                     continue
                 if depth > len(indent):
                     return (
-                        "`host.checks` opens a block of keys rather than a list, which "
+                        f"`{stated_at}` opens a block of keys rather than a list, which "
                         "this step cannot insert into. A block list, or an empty list "
                         "written `[]`, are the two shapes it reads."
                     )
@@ -1406,9 +1482,9 @@ def _members(lines: list[str]) -> tuple[int, str, list[tuple[int, int]]] | str:
     return "`host:` states no `checks` key, so there is nowhere to register an entry."
 
 
-def _insertion(lines: list[str]) -> tuple[int, str, bool] | str:
+def _insertion(lines: list[str], root: str | None = None) -> tuple[int, str, bool] | str:
     """(the line to insert after, the member indent, whether `[]` is to be replaced)."""
-    found = _members(lines)
+    found = _members(lines, root)
     if isinstance(found, str):
         return found
     index, member, spans = found
@@ -1452,7 +1528,7 @@ def register(configuration: config.Config, entry: Block) -> str | None:
         before = handle.read()
     terminator = "\r\n" if "\r\n" in before else "\n"
     lines = before.splitlines()
-    found = _insertion(lines)
+    found = _insertion(lines, configuration.root_key)
     if isinstance(found, str):
         return found
     after, indent, replace = found
@@ -1487,9 +1563,12 @@ def unregister(configuration: config.Config, entry: Block) -> str | None:
         before = handle.read()
     terminator = "\r\n" if "\r\n" in before else "\n"
     lines = before.splitlines()
-    found = _members(lines)
+    found = _members(lines, configuration.root_key)
     if isinstance(found, str):
-        return found
+        if configuration.root_key is None:
+            return found
+        return (f"{found} Take the entry for `{entry.get('workflow')}` out of the list that "
+                "states it by hand, once no root makes that run.")
     index, _member, spans = found
     for start, end in spans:
         block = "\n".join(line[len(_member):] for line in lines[start:end + 1])
@@ -1508,9 +1587,15 @@ def unregister(configuration: config.Config, entry: Block) -> str | None:
             text += terminator
         return _written_back(configuration, path, before, text, entry, present=False)
     return (
-        f"`host.checks` states no entry matching the one this artifact registered, so "
+        f"`{_checks_key(configuration.root_key)}` states no entry matching the one this "
+        "artifact registered, so "
         f"there is nothing to take out: {entry}"
     )
+
+
+def _reloaded(configuration: config.Config) -> config.Config:
+    whole = config.load(configuration.skills_root)
+    return whole if configuration.root_key is None else whole.root(configuration.root_key)
 
 
 def _written_back(
@@ -1536,7 +1621,7 @@ def _written_back(
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
     try:
-        reloaded = config.load(configuration.skills_root)
+        reloaded = _reloaded(configuration)
     except (ConfigError, OSError) as exc:
         with open(path, "w", encoding="utf-8", newline="") as handle:
             handle.write(before)
@@ -1565,12 +1650,16 @@ def _written_back(
 # --- the step --------------------------------------------------------------
 
 
-class Report(TypedDict):
-    """What a run, a removal or a facet reading answers."""
-
+class _Answered(TypedDict):
     artifacts: list[Block]
     wrote: bool
     report: list[str]
+
+
+class Report(_Answered, total=False):
+    """What a run, a removal or a facet reading answers."""
+
+    code_roots: list[Block]
 
 
 def _state(artifact: Artifact, answer: str, path: str | None, **rest: Value) -> Block:
@@ -1619,8 +1708,23 @@ def one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Blo
     host kind whose definitions are not files, reported *no place to write it* —
     an incompleteness, and a non-zero exit — about a gate nobody asked for.
     """
-    return _with_clone_answer(
-        configuration, artifact, _one(configuration, artifact, write=write))
+    try:
+        state = _one(configuration, artifact, write=write)
+    except UNREADABLE as exc:
+        if configuration.root_key is None:
+            raise
+        state = _stopped(configuration, artifact, exc)
+    return _with_clone_answer(configuration, artifact, state)
+
+
+UNREADABLE = (ConfigError, OSError, UnicodeError)
+
+
+def _stopped(configuration: config.Config, artifact: Artifact, exc: Exception) -> Block:
+    path = place(configuration, artifact)
+    return _state(artifact, UNDETERMINED, path,
+                  because=f"this step stopped at {path}: {type(exc).__name__}: {exc}. Correct "
+                          "what it names and run this step again")
 
 
 def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Block:
@@ -1730,7 +1834,7 @@ def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Bl
                               because=f"the artifact was taken back out because the entry "
                                       f"it had already registered could not be replaced: "
                                       f"{refusal}")
-            configuration = config.load(configuration.skills_root)
+            configuration = _reloaded(configuration)
         refusal = register(configuration, entry)
         if refusal is not None:
             _put_back(path, here, made)
@@ -1867,7 +1971,7 @@ def run(
         by_position[index] = state
         if write and state.get("registered") is not None:
             try:
-                configuration = config.load(configuration.skills_root)
+                configuration = _reloaded(configuration)
             except (ConfigError, OSError):
                 # The write was already verified by a load inside `register`, so
                 # a failure here is the file having moved under the run. Leave
@@ -1920,7 +2024,8 @@ def removal(
         # fresh clone has is asking it most often while taking the toolkit out.
         by_position[index] = _with_clone_answer(configuration, members[index], state)
 
-    for index, artifact in reversed(list(enumerate(members))):
+    def take(index: int, artifact: Artifact) -> None:
+        nonlocal configuration
         path = place(configuration, artifact)
         if path is None:
             answered(index, _state(
@@ -1929,10 +2034,10 @@ def removal(
                         "can say neither that none is installed nor that one was taken "
                         "out",
             ))
-            continue
+            return
         if not os.path.exists(path):
             answered(index, _state(artifact, NOT_WANTED, path))
-            continue
+            return
         with open(path, encoding="utf-8") as handle:
             here = handle.read()
         if not _marked(here):
@@ -1941,12 +2046,12 @@ def removal(
                 because="a file is there carrying no marker, so it is the project's own "
                         "and this step does not remove it",
             ))
-            continue
+            return
         standing = artifact.standing_entry(configuration)
         if not write:
             answered(index, _state(artifact, REMOVED, path, dry_run=True,
                                    unregisters=standing))
-            continue
+            return
         os.remove(path)
         _swept(path, artifact)
         if standing is not None:
@@ -1956,11 +2061,19 @@ def removal(
                     artifact, REMOVED, path, entry=standing,
                     because=f"the artifact was removed and its entry was not: {refusal}",
                 ))
-                continue
-            configuration = config.load(configuration.skills_root)
+                return
+            configuration = _reloaded(configuration)
             answered(index, _state(artifact, REMOVED, path, unregistered=standing))
-            continue
+            return
         answered(index, _state(artifact, REMOVED, path))
+
+    for index, artifact in reversed(list(enumerate(members))):
+        try:
+            take(index, artifact)
+        except UNREADABLE as exc:
+            if configuration.root_key is None:
+                raise
+            answered(index, _stopped(configuration, artifact, exc))
     states = [by_position[index] for index in range(len(members))]
     report = [
         f"{state['artifact']}: {state['answer']} — {state.get('because', '')}".strip()
@@ -1975,6 +2088,116 @@ def facet(configuration: config.Config,
           artifacts: tuple[Artifact, ...] | None = None) -> Report:
     """What each artifact's state is, writing nothing."""
     return run(configuration, artifacts, write=False)
+
+
+def _root_problem(name: str, view: config.Config) -> str | None:
+    where, key = view.code_root, f"`roots.code.{name}.path`"
+    if shutil.which("git") is None:
+        return f"git could not be run, so nothing says what {where} is: install git."
+    done = subprocess.run(
+        ["git", "-C", where, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+        check=False, env={**os.environ, "LC_ALL": "C"},
+    )
+    top = done.stdout.strip()
+    if done.returncode != 0 and "not a git repository" in done.stderr:
+        return (f"{where} is not a git repository: make it one, or point {key} at the "
+                "repository this root is.")
+    if done.returncode != 0 or not top:
+        said = " ".join(done.stderr.split()) or f"it exited {done.returncode}"
+        return (f"git could not say which repository {where} is in: {said}. Correct what git "
+                "names and run this step again.")
+    if not os.path.samefile(top, where):
+        return (f"{where} is not a git repository of its own and lies inside {top}: make it "
+                f"one, or point {key} at the top of the repository this root is.")
+    return None
+
+
+def _shared_hooks(whole: config.Config, name: str) -> str | None:
+    where, route = hook_place(whole.root(name).code_root)
+    if where is None or route != STATED:
+        return None
+    try:
+        holder = whole.standing_in(where).root_key
+    except ConfigError:
+        return None
+    if holder == name:
+        return None
+    return (f"`core.hooksPath` of the root `{name}` names {where}, which is in the root "
+            f"`{holder}`: point it at a directory of `{name}`, or unset it.")
+
+
+def _roots_with_suite(whole: config.Config) -> list[str]:
+    suite = str(as_block(whole.get("e2e_register")).get("suite") or "").strip().strip("/")
+    return [name for name in whole.root_keys
+            if suite and os.path.isdir(os.path.join(whole.root(name).code_root, suite))]
+
+
+def _artifacts_for(whole: config.Config, name: str) -> tuple[tuple[Artifact, ...], str | None]:
+    if as_block(whole.get("e2e_register")).get("carrier") != "file":
+        return ARTIFACTS, None
+    holding = _roots_with_suite(whole)
+    if name in holding:
+        return ARTIFACTS, None
+    members: list[Artifact] = []
+    for artifact in ARTIFACTS:
+        if artifact.name.startswith("e2e_register-"):
+            artifact = copy.copy(artifact)
+            if holding:
+                artifact._wanted = lambda _c: False
+            else:
+                artifact._cannot_run = lambda _c: (
+                    "no code root holds the directory `e2e_register.suite` names, so no root "
+                    "is the one this gate belongs to")
+        members.append(artifact)
+    return tuple(members), (
+        f"the end-to-end register gate belongs to {', '.join(f'`{one}`' for one in holding)}, "
+        "which holds the suite" if holding else None)
+
+
+def _one_of_several(whole: config.Config, name: str, *, removing: bool, write: bool) -> Report:
+    view = whole.root(name)
+    members, said = (ARTIFACTS, None) if removing else _artifacts_for(whole, name)
+    shared = _shared_hooks(whole, name)
+    settled = [index for index, artifact in enumerate(members)
+               if shared is not None and artifact.kind == HOOK]
+    rest = tuple(artifact for index, artifact in enumerate(members) if index not in settled)
+    answer = (removal if removing else run)(view, rest, write=write)
+    for index in settled:
+        answer["artifacts"].insert(index, _with_clone_answer(
+            view, members[index], _state(members[index], NO_PLACE, None, because=shared)))
+        answer["report"].append(f"{members[index].name}: {NO_PLACE} — {shared}")
+    if said is not None:
+        answer["report"].append(said)
+    return answer
+
+
+def _half_removed(state: Block) -> bool:
+    return state["answer"] == REMOVED and "because" in state
+
+
+def each_root(whole: config.Config, *, removing: bool, write: bool) -> Report:
+    out: Report = {"artifacts": [], "wrote": write, "report": [], "code_roots": []}
+    for name in whole.root_keys:
+        where = whole.root(name).code_root
+        try:
+            if write:
+                whole = config.load(whole.skills_root)
+            because = _root_problem(name, whole.root(name))
+            if because is None:
+                answer = _one_of_several(whole, name, removing=removing, write=write)
+                out["artifacts"] += [{"root": name, **state} for state in answer["artifacts"]]
+                out["report"] += [f"{name}: {said}" for said in answer["report"]]
+                out["report"] += [f"{name}: {state['artifact']}: {state['because']}"
+                                  for state in answer["artifacts"] if _half_removed(state)]
+        except UNREADABLE as exc:
+            because = f"the pass over this root stopped before its end: {exc}"
+        if because is not None:
+            out["report"].append(f"{name}: not looked at — {because}")
+        state: Block = {"root": name, "path": where, "looked_at": because is None}
+        if because is not None:
+            state["because"] = because
+        out["code_roots"].append(state)
+    return out
 
 
 # --- the self-test ---------------------------------------------------------
@@ -2270,6 +2493,326 @@ def _dumped(value: Value) -> str:
     """`value` written as YAML, the way every fixture here writes a configuration."""
     written: str = yaml.safe_dump(value, allow_unicode=True)
     return written
+
+
+def _several_roots(tmp: str, paths: dict[str, str] | None = None,
+                   plain: Sequence[str] = (), change: Callable[[Block], None] | None = None,
+                   ) -> dict[str, str]:
+    import _planted_configs  # noqa: PLC0415
+
+    data = as_block(copy.deepcopy(as_value(_planted_configs._a_collection_example())))
+    code = as_block(as_block(data["roots"])["code"])
+    where: dict[str, str] = {}
+    for name, stated in (paths or {"app": "app", "site": "site"}).items():
+        entry = as_block(code[name])
+        entry["path"] = stated
+        where[name] = os.path.normpath(os.path.join(tmp, stated))
+        os.makedirs(where[name], exist_ok=True)
+        for command_root in as_block(entry.get("command_roots")).values():
+            if "path" in as_block(command_root):
+                as_block(command_root)["path"] = "a-package"
+                os.makedirs(os.path.join(where[name], "a-package"), exist_ok=True)
+    data["checks_local"] = []
+    data["body_sections"] = [{
+        "heading": "A stated section", "read_by": "whoever reads it",
+        "nothing_needed": "Nothing.", "when": "before", "answered_by": "human"}]
+    for gate in FACET_GATES:
+        data[gate.facet] = {"carrier": "none", "absent_reason": "Not this arm's subject."}
+    as_block(data["test_tiers"]).pop("at_release", None)
+    if change is not None:
+        change(data)
+    os.makedirs(os.path.join(tmp, ".claude"), exist_ok=True)
+    with open(os.path.join(tmp, config.CONFIG_PATH), "w", encoding="utf-8") as handle:
+        handle.write(_dumped(data))
+    for name, root in where.items():
+        if name not in plain:
+            _a_repository(root)
+    return where
+
+
+def _through_main(*arguments: str) -> tuple[int | str, Report]:
+    import contextlib  # noqa: PLC0415
+    import io  # noqa: PLC0415
+
+    empty: Report = {"artifacts": [], "wrote": False, "report": []}
+    said = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            code = main(list(arguments))
+        answered: Report = json.loads(said.getvalue())
+    except Exception as exc:                     # noqa: BLE001 - a traceback is a failed arm
+        return f"{type(exc).__name__}: {exc} {said.getvalue()[:400]}", empty
+    return code, answered
+
+
+def _held(tmp: str) -> dict[str, str]:
+    return {
+        os.path.relpath(os.path.join(at, leaf), tmp): _read(os.path.join(at, leaf))
+        for at, _dirs, leaves in os.walk(tmp) for leaf in leaves
+        if ".git" not in at.split(os.sep) or os.path.basename(at) == "hooks"
+    }
+
+
+def _under(report: Report, root: str) -> dict[str, Block]:
+    return {as_text(state["artifact"]): state for state in report["artifacts"]
+            if state.get("root") == root}
+
+
+def _looked_at(report: Report) -> dict[str, bool]:
+    return {as_text(one["root"]): one["looked_at"] is True
+            for one in report.get("code_roots", [])}
+
+
+def _listed(tmp: str, root: str) -> set[str]:
+    return {as_text(entry.get("workflow")) for entry in as_blocks(
+        config.load(tmp).root(root).get("host.checks"))}
+
+
+class _Check(Protocol):
+    def __call__(self, label: str, condition: bool, detail: str = "") -> None: ...
+
+
+def _several_root_arms(check: _Check) -> None:
+    print()
+    print("a project with several code roots is answered root by root")
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp)
+        its_own = os.path.join(where["app"], check_host_checks.DEFINITIONS["github"].directory,
+                               "its-own.yml")
+        os.makedirs(os.path.dirname(its_own))
+        with open(its_own, "w", encoding="utf-8") as handle:
+            handle.write("name: Its own\n")
+        before = _held(tmp)
+        code, answer = _through_main("install", "--skills-root", tmp, "--dry-run")
+        check("a dry run answers every artifact for each root by its name, and exits zero",
+              code == 0 and _looked_at(answer) == {"app": True, "site": True}
+              and all(len(_under(answer, name)) == len(ARTIFACTS) for name in where),
+              f"{code} {answer}")
+        check("and writes nothing in either root or the configuration", _held(tmp) == before)
+        code, answer = _through_main("--skills-root", tmp)
+        check("the reading with no subcommand answers both and writes nothing",
+              code == 0 and len(_looked_at(answer)) == 2 and _held(tmp) == before,
+              f"{code} {answer}")
+        gates = {BODY_GATE_WORKFLOW, TITLE_GATE_WORKFLOW}
+        code, answer = _through_main("install", "--skills-root", tmp)
+        placed = {name: [as_text(state["path"]) for state in _under(answer, name).values()
+                         if state["answer"] == WRITTEN] for name in where}
+        check("an install writes each root the files answered under its name",
+              code == 0 and all(
+                  len(paths) == 4 and all(
+                      os.path.isfile(one) and one.startswith(where[name] + os.sep)
+                      for one in paths)
+                  for name, paths in placed.items()), f"{code} {answer}")
+        check("and nothing else in either root",
+              {os.path.join(tmp, one) for one in set(_held(tmp)) - set(before)}
+              == {one for paths in placed.values() for one in paths})
+        check("each root's own list carries its gates",
+              all(gates <= _listed(tmp, name) for name in where)
+              and "Web checks" not in _listed(tmp, "site")
+              and "Build" not in _listed(tmp, "app"), str([_listed(tmp, n) for n in where]))
+        now = iter(_held(tmp)[config.CONFIG_PATH].splitlines())
+        check("and every line the configuration had is still there, in order",
+              all(line in now for line in before[config.CONFIG_PATH].splitlines()))
+        installed = _held(tmp)
+        code, answer = _through_main("install", "--skills-root", tmp)
+        check("a second install changes no byte", code == 0 and _held(tmp) == installed,
+              f"{code} {answer}")
+        code, answer = _through_main("remove", "--skills-root", tmp, "--dry-run")
+        check("a dry run of the remove answers both roots and changes nothing",
+              code == 0 and _held(tmp) == installed and all(
+                  _answer_of(_under(answer, name), "body-sections-gate") == REMOVED
+                  for name in where), f"{code} {answer}")
+        code, answer = _through_main("remove", "--skills-root", tmp)
+        check("a remove takes out both roots' files and entries, and leaves the project's own",
+              code == 0 and _held(tmp) == before and os.path.isfile(its_own),
+              f"{code} {answer}")
+
+    ways: list[list[str]] = [["install", "--dry-run"], ["install"], ["remove"]]
+    for asked in ways:
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = os.path.realpath(raw)
+            where = _several_roots(tmp, plain=("site",))
+            code, answer = _through_main(asked[0], "--skills-root", tmp, *asked[1:])
+            check(f"{' '.join(asked)}: a root that is no repository is named, and the other "
+                  "still answered",
+                  code == 1 and _looked_at(answer) == {"app": True, "site": False}
+                  and len(_under(answer, "app")) == len(ARTIFACTS)
+                  and any(said.startswith("site: ") and "not a git repository" in said
+                          and "`roots.code.site.path`" in said for said in answer["report"])
+                  and not os.listdir(where["site"]), f"{code} {answer}")
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        _several_roots(tmp, plain=("app", "site"))
+        code, answer = _through_main("install", "--skills-root", tmp, "--dry-run")
+        check("where no root could be looked at, the exit is not a success",
+              code == 1 and _looked_at(answer) == {"app": False, "site": False}
+              and not answer["artifacts"], f"{code} {answer}")
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp, paths={"site": "site", "app": "."}, plain=("site",))
+        code, answer = _through_main("install", "--skills-root", tmp)
+        check("a directory inside another root gets nothing and is said to be no repository "
+              "of its own",
+              code == 1 and not os.listdir(where["site"])
+              and _looked_at(answer) == {"app": True, "site": False}
+              and any("site: " in said and "of its own" in said for said in answer["report"]),
+              f"{code} {answer}")
+
+    for step in ("install", "remove"):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = os.path.realpath(raw)
+            where = _several_roots(tmp)
+            theirs = os.path.join(where["app"], "hooks")
+            os.makedirs(theirs)
+            standing = os.path.join(theirs, RAIL_LEAF)
+            if step == "remove":
+                with open(standing, "w", encoding="utf-8") as handle:
+                    handle.write(rendered(_registered("attribution-rail"), "#!/bin/sh\n"))
+            subprocess.run(["git", "-C", where["site"], "config", "core.hooksPath", theirs],
+                           check=True)
+            code, answer = _through_main(step, "--skills-root", tmp)
+            rail_said = _under(answer, "site").get("attribution-rail", {})
+            check(f"{step}: a hooks path into another root is refused by both names",
+                  code == 1 and rail_said.get("answer") == NO_PLACE
+                  and "`app`" in str(rail_said.get("because"))
+                  and "`site`" in str(rail_said.get("because"))
+                  and os.path.isfile(standing) is (step == "remove"), f"{code} {answer}")
+
+    def shares_a_list(data: Block) -> None:
+        site = as_block(as_block(as_block(data["roots"])["code"])["site"])
+        as_block(data["host"])["checks"] = as_block(site["host"]).pop("checks")
+
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp, change=shares_a_list)
+        code, answer = _through_main("install", "--skills-root", tmp)
+        refused = _under(answer, "site").get("body-sections-gate", {})
+        check("a root stating no list of its own gets no gate and is told which key to write",
+              code == 1 and refused.get("answer") == UNSTATABLE
+              and "`roots.code.site.host.checks`" in str(refused.get("because"))
+              and not os.path.exists(os.path.join(
+                  where["site"], check_host_checks.DEFINITIONS["github"].directory))
+              and _listed(tmp, "site") == {"Build"}
+              and gates <= _listed(tmp, "app"), f"{code} {answer}")
+
+    def with_a_register(data: Block) -> None:
+        data["e2e_register"] = dict(as_block(_A_FACET["e2e_register"]))
+
+    for holder in ("site", None):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = os.path.realpath(raw)
+            where = _several_roots(tmp, change=with_a_register)
+            if holder is not None:
+                os.makedirs(os.path.join(
+                    where[holder], str(as_block(_A_FACET["e2e_register"])["suite"])))
+            code, answer = _through_main("install", "--skills-root", tmp)
+            said_of = {name: _answer_of(_under(answer, name), "e2e_register-gate")
+                       for name in where}
+            if holder is not None:
+                check("the register gate goes only to the root that holds the suite",
+                      code == 0 and said_of == {"app": NOT_WANTED, "site": WRITTEN}
+                      and any(said.startswith("app: ") and "`site`" in said
+                              for said in answer["report"]), f"{code} {answer}")
+            else:
+                check("and is refused by its setting where no root holds it",
+                      code == 1 and set(said_of.values()) == {CANNOT_RUN}
+                      and any("`e2e_register.suite`" in said for said in answer["report"]),
+                      f"{code} {answer}")
+
+    def was_one_root(data: Block) -> None:
+        shares_a_list(data)
+        host = as_block(data["host"])
+        host["checks"] = [*as_list(host["checks"]), {
+            "workflow": BODY_GATE_WORKFLOW, "mirrors": BODY_GATE_COMMAND,
+            "triggers": BODY_GATE_TRIGGER}]
+
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp, change=was_one_root)
+        code, answer = _through_main("install", "--skills-root", tmp)
+        refused = _under(answer, "site").get("body-sections-gate", {})
+        check("a gate the shared list already states is still not written in a root with no "
+              "list of its own",
+              code == 1 and refused.get("answer") == UNSTATABLE
+              and "`roots.code.site.host.checks`" in str(refused.get("because")),
+              f"{code} {answer}")
+        standing = as_text(refused.get("path"))
+        os.makedirs(os.path.dirname(standing), exist_ok=True)
+        with open(standing, "w", encoding="utf-8") as handle:
+            handle.write(rendered(_registered("body-sections-gate"), "name: x\n"))
+        code, answer = _through_main("remove", "--skills-root", tmp)
+        check("and a remove that leaves the shared entry behind says so and exits non-zero",
+              code == 1 and not os.path.exists(standing)
+              and any(said.startswith("site: body-sections-gate: ") and "by hand" in said
+                      for said in answer["report"]), f"{code} {answer}")
+
+    for step in ("install", "remove"):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = os.path.realpath(raw)
+            where = _several_roots(tmp)
+            its_hook = os.path.join(where["site"], ".git", "hooks", RAIL_LEAF)
+            os.makedirs(os.path.dirname(its_hook), exist_ok=True)
+            with open(its_hook, "wb") as binary:
+                binary.write(b"#!/bin/sh\n# caf\xe9\n")
+            code, answer = _through_main(step, "--skills-root", tmp)
+            its_rail = _under(answer, "site").get("attribution-rail", {})
+            check(f"{step}: a file that is not text is named, and every other answer kept",
+                  code == 1 and its_rail.get("answer") == UNDETERMINED
+                  and its_hook in str(its_rail.get("because"))
+                  and all(len(_under(answer, name)) == len(ARTIFACTS) for name in where),
+                  f"{code} {answer}")
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp)
+        with open(os.path.join(where["site"], TOOLKIT_DIRECTORY), "w", encoding="utf-8"):
+            pass
+        code, answer = _through_main("install", "--skills-root", tmp)
+        its_states = _under(answer, "site")
+        check("a write that fails part way keeps what the root already got in the answer",
+              code == 1 and _answer_of(its_states, "attribution-rail") == WRITTEN
+              and _answer_of(its_states, "body-sections-checker") == UNDETERMINED,
+              f"{code} {answer}")
+    with tempfile.TemporaryDirectory() as raw:
+        tmp = os.path.realpath(raw)
+        where = _several_roots(tmp)
+        with open(os.path.join(where["site"], ".git", "config"), "a", encoding="utf-8") as handle:
+            handle.write("[broken\n")
+        code, answer = _through_main("install", "--skills-root", tmp, "--dry-run")
+        check("a repository git refuses to read is not called no repository",
+              code == 1 and _looked_at(answer) == {"app": True, "site": False}
+              and any(said.startswith("site: ") and "git could not say" in said
+                      for said in answer["report"]), f"{code} {answer}")
+
+    quoted = _members(["roots:", "  code:", "    a:", "      host:", '        "checks": []'], "a")
+    check("a quoted `checks` key is refused by the root's own key",
+          "`roots.code.a.host.checks`" in str(quoted) and "quoted" in str(quoted), str(quoted))
+
+    a_file = ["roots:", "  code:", "    \"a root\":  # quoted", "# flush left", "      path: x",
+              "      host:", "        runs:", "          checks: 1", "        checks: []",
+              "host:", "  checks:", "    - workflow: Shared"]
+    check("a root's list is found under its own name, quoted and commented",
+          _members(a_file, "a root") == (8, "          ", []), str(_members(a_file, "a root")))
+    check("and the shared list is still what a project with one root reads",
+          _members(a_file) == (10, "    ", [(11, 11)]), str(_members(a_file)))
+    check("a block in flow form is refused by the root's own key",
+          "`roots.code.a.host.checks`" in str(_members(
+              ["roots:", "  code:", "    a: {path: x}"], "a")))
+
+    with tempfile.TemporaryDirectory() as as_a_path, \
+            tempfile.TemporaryDirectory() as as_a_collection:
+        _a_project(as_a_path)
+        collected = _a_project(as_a_collection)
+        as_block(collected.data["roots"])["code"] = {"app": {"path": "."}}
+        with open(as_text(collected.config_path), "w", encoding="utf-8") as handle:
+            handle.write(_dumped(collected.data))
+        for form, one_root in (("a path", as_a_path), ("a collection", as_a_collection)):
+            code, answer = _through_main("install", "--skills-root", one_root, "--dry-run")
+            check(f"one root stated as {form} is answered with no root named",
+                  isinstance(code, int) and len(answer["artifacts"]) == len(ARTIFACTS)
+                  and "code_roots" not in answer
+                  and not any("root" in state for state in answer["artifacts"]),
+                  f"{code} {answer}")
 
 
 def _on(document: Block) -> Block:
@@ -4354,6 +4897,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
         check("and no supersession group either",
               "concurrency" not in plain, plain)
 
+    _several_root_arms(check)
+
     print()
     print("this project's own registry, read rather than assumed")
     live = _live()
@@ -4492,7 +5037,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     write = not args.dry_run
-    if args.what == "install":
+    if len(configuration.root_keys) > 1:
+        answer = each_root(configuration, removing=args.what == "remove",
+                           write=write and args.what is not None)
+    elif args.what == "install":
         answer = run(configuration, write=write)
     elif args.what == "remove":
         answer = removal(configuration, write=write)
@@ -4506,8 +5054,10 @@ def main(argv: list[str] | None = None) -> int:
     # registry is merely empty while the status said the run had failed.
     incomplete = [
         state for state in answer["artifacts"] if state["answer"] in INCOMPLETE
+        or ("root" in state and _half_removed(state))
     ]
-    return 1 if incomplete and args.what else 0
+    unread = [one for one in answer.get("code_roots", []) if not one["looked_at"]]
+    return 1 if unread or (incomplete and args.what) else 0
 
 
 if __name__ == "__main__":

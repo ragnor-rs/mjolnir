@@ -1300,7 +1300,9 @@ release:
   changelog_ci_owned: false
   development:
     suffix: "-dev"
-    next: minor
+    # Handed in at each cut: the next milestone may be a patch or a minor version, so no increment
+    # rule names it. With none handed in, the step stops and asks.
+    next: given
   # The images are this toolkit's own output over a demo project the script makes. The script is the
   # checkout's and the commands it runs are the tagged copy's, so a version tagged before the script
   # existed can be drawn too. Drawings and not recordings: a still image is read at a glance and can
