@@ -34,8 +34,9 @@ nothing is not a hook that does not run.
 
 **PyYAML's C parser reads the configuration wherever it is installed.** The Python parser reads
 whatever the C one refuses, and everything where the C one is missing, so its answer and its message
-are the ones a refusal carries. A tab after a value, and a question mark inside a word of a list as
-in `[x?y]`, therefore load only where the C parser is.
+are the ones a refusal carries. Which spellings therefore load only where the C parser is, and what
+the guards do where such a file is refused, is
+[schema § The file itself](../../plugins/mjolnir/config/schema/02-the-file-itself.md#the-file-itself)'s.
 
 **The guard makes every refusal before any place is taken.** A call refused before it runs reaches
 no completion event, so a place it took is a place nothing releases: one denied build leaves its

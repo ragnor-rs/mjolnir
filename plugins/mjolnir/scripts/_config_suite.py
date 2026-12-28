@@ -13683,9 +13683,14 @@ def _suggested_suite(check: _Check) -> None:
                   "read as a surface")
 
 
-_C_ONLY = "a:\n  - one\nb: value\t# a note\n"
+_C_ONLY = (
+    ("a tab after a value", "a:\n  - one\nb: value\t# a note\n"),
+    ("a tab between a key's colon and its value", "host:\tgithub\n"),
+    ("`[x?y]`", "a: [x?y]\n"),
+)
 _PYTHON_ONLY = "a: [a:]\n"
 _TAB_FIRST = "a: |\n  \tone\n  two\n"
+_LONE_SURROGATE = "a: \udc80\n"
 _SLIP = "host:\n  kind: github\n   repo: x\n"
 _YAML_1_1 = (
     "a: [yes, no, on, off, Yes, NO, true, False, ~, null, '', y, n]\n",
@@ -13743,8 +13748,8 @@ def _parser_suite(check: _Check) -> None:
     def answered(read: Callable[[str], Value], text: str) -> tuple[str, str]:
         try:
             return "read", repr(read(text))
-        except (ConfigError, yaml.YAMLError) as error:
-            return "refused", " ".join(str(error).split())
+        except (ConfigError, yaml.YAMLError, ValueError) as error:
+            return "refused", f"{type(error).__name__}: {' '.join(str(error).split())}"
 
     readings: tuple[tuple[str, Callable[[str], Value]], ...] = (
         ("the hooks' reading", by_the_hooks), ("setup's reading", _loaded),
@@ -13826,7 +13831,7 @@ def _parser_suite(check: _Check) -> None:
         return read
 
     for label, text, by_c_alone in (
-        ("a tab after a value", _C_ONLY, True),
+        *((label, text, True) for label, text in _C_ONLY),
         ("`[a:]`", _PYTHON_ONLY, False),
         ("a text block opening on a tab", _TAB_FIRST, False),
     ):
@@ -13836,8 +13841,21 @@ def _parser_suite(check: _Check) -> None:
             check(f"{label} still loads, as the Python parser reads it",
                   answered(by_the_hooks, text) == ("read", repr(yaml.safe_load(text))),
                   f"answered {answered(by_the_hooks, text)!r}")
-    for label, text in (("a tab after a value", _C_ONLY), ("`[a:]`", _PYTHON_ONLY),
-                        ("an indentation slip", _SLIP)):
+    for label, text in _C_ONLY:
+        for where, loader, wanted in (("loads with the C parser", yaml.CSafeLoader, "read"),
+                                      ("is refused without it", None, "refused")):
+            with c_loader(loader):
+                outcomes = [answered(read, text)[0] for _label, read in readings]
+            check(f"{label} {where}, for setup and the hooks", outcomes == [wanted] * 2,
+                  f"answered {outcomes!r}")
+    for label, read in readings:
+        with_c_parser = answered(read, _LONE_SURROGATE)
+        with c_loader(None):
+            without_it = answered(read, _LONE_SURROGATE)
+        check(f"{label} refuses a lone surrogate as it does without the C parser",
+              with_c_parser == without_it and with_c_parser[0] == "refused",
+              f"answered {with_c_parser!r}, against {without_it!r}")
+    for label, text in (*_C_ONLY, ("`[a:]`", _PYTHON_ONLY), ("an indentation slip", _SLIP)):
         for where, loader in (("with the C parser", yaml.CSafeLoader), ("without it", None)):
             with c_loader(loader):
                 hooks, setup = (answered(read, text) for _label, read in readings)
