@@ -833,7 +833,11 @@ def _each_kind(check_that: Check, project: str) -> None:
                           _barring(project, ["file_paths"]))
     check_that("⛔ a path opening a later line of the person's words is replaced too",
                "etc" not in body and frozen.digest_of(words.encode()) in body, body)
-    with mock.patch.object(_policy, "barred", return_value=[]):
+
+    def unheld(_text: str, _configuration: reader.Config) -> list[str]:
+        return []
+
+    with mock.patch.object(_policy, "barred", unheld):
         check_that("⛔ planted: a comment that leaves the barred texts in it is caught",
                    bool(_reaching(project, ["source_code"])))
 
