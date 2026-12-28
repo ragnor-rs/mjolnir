@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 904 556" width="904" height="556" role="img" aria-labelledby="t">
+<title id="t">What a session did for one issue</title>
+<rect x="0.5" y="0.5" width="903" height="555" rx="10" fill="#0d1117" stroke="#30363d"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f56"/>
+<circle cx="40" cy="20" r="6" fill="#ffbd2e"/>
+<circle cx="58" cy="20" r="6" fill="#27c93f"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="14">
+<text class="title" x="452" y="25" text-anchor="middle" fill="#8b949e">What a session did for one issue</text>
+<text x="22.0" y="62" fill="#e6edf3">Run log of issue 42, from this clone on this machine alone. Times are UTC.</text>
+<text x="22.0" y="104" fill="#e6edf3">Steps (! marks a refusal, a failure, a hand-back or a call with no end):</text>
+<text x="38.9" y="125" fill="#8b949e">2026-01-15 09:00:04</text>
+<text x="215.9" y="125" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="125" fill="#e6edf3">skill</text>
+<text x="367.6" y="125" fill="#e6edf3">start</text>
+<text x="671.1" y="125" fill="#e6edf3">27.00 s, end inferred</text>
+<text x="38.9" y="146" fill="#8b949e">2026-01-15 09:00:09</text>
+<text x="215.9" y="146" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="146" fill="#e6edf3">script</text>
+<text x="367.6" y="146" fill="#e6edf3">claim.py take</text>
+<text x="671.1" y="146" fill="#e6edf3">6.12 s, passed</text>
+<text x="38.9" y="167" fill="#8b949e">2026-01-15 09:00:31</text>
+<text x="215.9" y="167" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="167" fill="#e6edf3">skill</text>
+<text x="367.6" y="167" fill="#e6edf3">implement</text>
+<text x="671.1" y="167" fill="#e6edf3">24 min 31 s, end inferred</text>
+<text x="38.9" y="188" fill="#8b949e">2026-01-15 09:01:02</text>
+<text x="215.9" y="188" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="188" fill="#e6edf3">script</text>
+<text x="367.6" y="188" fill="#e6edf3">research.py read</text>
+<text x="671.1" y="188" fill="#e6edf3">0.24 s, passed</text>
+<text x="22.0" y="209" fill="#ff7b72">! 2026-01-15 09:19:47</text>
+<text x="215.9" y="209" fill="#ff7b72">5e55104a</text>
+<text x="300.2" y="209" fill="#ff7b72">script</text>
+<text x="367.6" y="209" fill="#ff7b72">local_tests.py run</text>
+<text x="671.1" y="209" fill="#ff7b72">48.30 s, failed (exit 2)</text>
+<text x="38.9" y="230" fill="#8b949e">2026-01-15 09:24:10</text>
+<text x="215.9" y="230" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="230" fill="#e6edf3">script</text>
+<text x="367.6" y="230" fill="#e6edf3">local_tests.py run</text>
+<text x="671.1" y="230" fill="#e6edf3">47.10 s, passed</text>
+<text x="38.9" y="251" fill="#8b949e">2026-01-15 09:25:02</text>
+<text x="215.9" y="251" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="251" fill="#e6edf3">skill</text>
+<text x="367.6" y="251" fill="#e6edf3">finish</text>
+<text x="671.1" y="251" fill="#e6edf3">2 min 18 s, end inferred</text>
+<text x="38.9" y="272" fill="#8b949e">2026-01-15 09:25:20</text>
+<text x="215.9" y="272" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="272" fill="#e6edf3">script</text>
+<text x="367.6" y="272" fill="#e6edf3">local_checks.py run</text>
+<text x="671.1" y="272" fill="#e6edf3">1 min 33 s, passed</text>
+<text x="38.9" y="293" fill="#8b949e">2026-01-15 09:27:06</text>
+<text x="215.9" y="293" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="293" fill="#e6edf3">script</text>
+<text x="367.6" y="293" fill="#e6edf3">open_change.py</text>
+<text x="671.1" y="293" fill="#e6edf3">3.90 s, passed</text>
+<text x="38.9" y="314" fill="#8b949e">2026-01-15 09:27:20</text>
+<text x="215.9" y="314" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="314" fill="#e6edf3">skill</text>
+<text x="367.6" y="314" fill="#e6edf3">review</text>
+<text x="671.1" y="314" fill="#e6edf3">8 min 00 s, end inferred</text>
+<text x="22.0" y="335" fill="#ff7b72">! 2026-01-15 09:31:44</text>
+<text x="215.9" y="335" fill="#ff7b72">5e55104a</text>
+<text x="300.2" y="335" fill="#ff7b72">hook</text>
+<text x="367.6" y="335" fill="#ff7b72">enforce.py guard</text>
+<text x="671.1" y="335" fill="#ff7b72">0.21 s, refused, by: § 18</text>
+<text x="38.9" y="356" fill="#8b949e">2026-01-15 09:35:15</text>
+<text x="215.9" y="356" fill="#e6edf3">5e55104a</text>
+<text x="300.2" y="356" fill="#e6edf3">script</text>
+<text x="367.6" y="356" fill="#e6edf3">land.py</text>
+<text x="671.1" y="356" fill="#e6edf3">5.20 s, passed</text>
+<text x="22.0" y="398" fill="#e6edf3">Longest steps:</text>
+<text x="38.9" y="419" fill="#8b949e">1 min 33 s</text>
+<text x="140.0" y="419" fill="#e6edf3">script local_checks.py run, 5e55104a, 2026-01-15 09:25:20</text>
+<text x="38.9" y="440" fill="#8b949e">48.30 s</text>
+<text x="114.7" y="440" fill="#e6edf3">script local_tests.py run, 5e55104a, 2026-01-15 09:19:47</text>
+<text x="38.9" y="461" fill="#8b949e">47.10 s</text>
+<text x="114.7" y="461" fill="#e6edf3">script local_tests.py run, 5e55104a, 2026-01-15 09:24:10</text>
+<text x="38.9" y="482" fill="#8b949e">6.12 s</text>
+<text x="106.3" y="482" fill="#e6edf3">script claim.py take, 5e55104a, 2026-01-15 09:00:09</text>
+<text x="38.9" y="503" fill="#8b949e">5.20 s</text>
+<text x="106.3" y="503" fill="#e6edf3">script land.py, 5e55104a, 2026-01-15 09:35:15</text>
+<text x="22.0" y="524" fill="#e6edf3">[...]</text>
+</g>
+</svg>
