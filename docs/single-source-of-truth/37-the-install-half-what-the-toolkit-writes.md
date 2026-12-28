@@ -54,6 +54,12 @@ by component rather than by path: the idiom this codebase uses is a `join` of th
 components, so a match on the joined path inside a quoted literal finds nothing, and a search for
 the sibling module's name is true however the module behaves.
 
+**Several code roots are held through the command itself**, on a project planted from the shipped
+example with two roots, where a traceback is a failed arm. Only the arms on how the
+configuration file is spelled read the walk by itself. The rest hold
+that each root gets its own files and entries and nothing of the other's, that a remove restores
+both, and that a root which cannot be looked at leaves the other its answer and the exit a failure.
+
 The configuration is edited textually and never re-rendered, a round trip through a parser taking
 out every comment a project wrote about its own facts with nothing reporting the loss. Two fixture
 shapes are needed and neither substitutes for the other, as breaking the walk one way at a time
