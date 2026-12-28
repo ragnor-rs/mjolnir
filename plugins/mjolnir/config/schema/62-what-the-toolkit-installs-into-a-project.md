@@ -73,10 +73,12 @@ holds and nothing else** — no toolkit, no configuration, no credential — whi
 rendered in rather than read. The base of the change is read from the event first, which a
 pull-request event states. Where none is stated, as on a session's machine, the copy finds it by the
 claim carrier's derivation, written into the copy when it is rendered: the base the claim recorded
-for the branch, else the remote's default. It refuses only where neither answers. § 38's documents
-are read from the skills root, so a root above the gate's code root is one no checkout holds,
-refused as the next paragraph refuses one. A facet stated absent gets no gate, § 38's stating a
-`budget` excepted, and a project that stops carrying one has the gate taken out, file and entry.
+for the branch, else the remote's default, else, with no remote, the checkout's own branch. The
+register's copy refuses where that leaves the change's own head as its base, as it does with no
+remote, because no change can be read against itself. § 38's documents are read from the skills
+root, so a root above the gate's code root is one no checkout holds, refused as the next paragraph
+refuses one. A facet stated absent gets no gate, § 38's stating a `budget` excepted, and a project
+that stops carrying one has the gate taken out, file and entry.
 
 ⛔ **A facet the repository does not commit is not committed by this step on the project's behalf.**
 The gate of § 38 or § 15 is refused, with the reason named and nothing written, where the facet it

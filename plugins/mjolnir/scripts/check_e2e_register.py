@@ -914,8 +914,8 @@ def vendored_main(argv: list[str]) -> int:
     """The rendered copy's entry point: the facet rendered in, the checkout read.
 
     ⛔ **It reads no configuration and imports nothing of the toolkit's**: the
-    checkout holds this file, the suite and the register, and the event states
-    the base -- nothing else is assumed to be there.
+    checkout holds this file, the suite and the register, and the base comes from
+    the event, or from the checkout's own git record where no event states one.
     """
     parser = argparse.ArgumentParser(
         description="Hold this repository's end-to-end register and this change to both.",
