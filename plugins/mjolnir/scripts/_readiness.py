@@ -349,7 +349,8 @@ def key_line(text: str, path: str) -> Optional[int]:
         if inside[-1] is None:
             inside[-1] = indent
         found = re.match(r"[\"']?([\w-]+)[\"']?\s*:", stripped)
-        if indent != inside[-1] or found is None or found.group(1) != wanted[len(matched)]:
+        name = str(found.group(1)) if found is not None else ""
+        if indent != inside[-1] or name != wanted[len(matched)]:
             continue
         if len(matched) + 1 == len(wanted):
             return number
@@ -387,7 +388,8 @@ def current_value(configuration: Project, tracker: Asks | None) -> Current:
         if not answered.performed:
             kept = answered.detail
         held = as_block(as_value(answered.result))
-        if getattr(answered, "failed", False):
+        failed: object = getattr(answered, "failed", False)
+        if failed is True:
             return {**got, "why": f"which milestones are open could not be read: {answered.detail}"}
     except config.ConfigError as error:
         kept = str(error)

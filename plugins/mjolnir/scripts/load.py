@@ -3133,7 +3133,7 @@ def moved_on_by(
 
 
 def offered_now(
-    configuration: Project, tracker: Asks | None, flights: list[InFlight], *,
+    configuration: Project, tracker: Asks | None, flights: list[Flight], *,
     titles: Titles, orderer: Orderer | None, gate: Gate, yielding: Sequence[str],
 ) -> Offered:
     current = current_value(configuration, tracker)
@@ -4190,10 +4190,10 @@ def _hold_the_opening(check: _Checks) -> None:  # noqa: PLR0915 -- one suite
               and "Nothing in 0.2.0 is free to start" in said_none and "#81" not in said_none
               and procedure_words_in(none_free["lines"]) == [], said_none)
         milestone_project.stated["ordering.record.sequence"] = ["0.3.0"]
-        left_out = brief(milestone_project, tracker=in_milestones, here=clone,
+        outside_order = brief(milestone_project, tracker=in_milestones, here=clone,
                          changes=one_change, titles=titled, occupants=in_the_second,
                          orderer=lambda _root: (["81"], "read"))
-        said_out = " | ".join(left_out["lines"][left_out["lines"].index("**Next work**"):])
+        said_out = " | ".join(outside_order["lines"][outside_order["lines"].index("**Next work**"):])
         check("⛔ an open milestone the order leaves out offers nothing and is named",
               "0.2.0 is open and the project's order leaves it out" in said_out
               and "#81" not in said_out, said_out)

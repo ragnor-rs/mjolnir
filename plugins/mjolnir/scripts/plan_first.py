@@ -1508,10 +1508,14 @@ def _holds_bounded(decider: Decider) -> bool:
             and "30" not in json.dumps(got))
 
 
+def _everything(candidates: Sequence[str], _members: Sequence[Member]) -> list[str]:
+    return list(candidates)
+
+
 def _unbounded(ask: Readings) -> Decision:
     module = sys.modules[__name__]
     held = _within
-    setattr(module, "_within", lambda candidates, _members: list(candidates))  # noqa: B010
+    setattr(module, "_within", _everything)  # noqa: B010
     try:
         return _real(ask)
     finally:
@@ -1757,8 +1761,14 @@ def _check_members(suite: _Suite) -> None:
     real = config.load, port.load
 
     def decided(held: "config.Block", state: str = starts.ORDER_READ) -> Decision:
-        setattr(config, "load", lambda *_a, **_k: project)
-        setattr(port, "load", lambda *_a, **_k: Places(held))
+        def loads(_root: str) -> Routes:
+            return project
+
+        def opens(_root: str) -> Places:
+            return Places(held)
+
+        setattr(config, "load", loads)
+        setattr(port, "load", opens)
         try:
             ask = _world(queue=["9", "7"], current=_order("0.2.0", state=state))
             ask.members, ask.routes = read_members, read_routes
@@ -1970,8 +1980,12 @@ def self_test() -> int:
         return got
 
     def bounds_nothing(ask: Readings) -> Decision:
-        ask.members = lambda root, _value, read=ask.members: (  # type: ignore[misc]
-            [*(read(root, "0.2.0")[0] or []), *(read(root, "0.3.0")[0] or [])], "read")
+        read = ask.members
+
+        def every(root: str, _value: str) -> tuple[Optional[list[Member]], str]:
+            return [*(read(root, "0.2.0")[0] or []), *(read(root, "0.3.0")[0] or [])], "read"
+
+        ask.members = every
         return _real(ask)
 
     def claims_unread(ask: Readings) -> Decision:

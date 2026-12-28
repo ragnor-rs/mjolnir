@@ -441,6 +441,11 @@ def _ran_at(root: str, tracker: _Tracker, argv: list[str]) -> tuple[int, str]:
     return code, held.getvalue() + errors.getvalue()
 
 
+def _places_nothing(root: str, record: close_out.Record, value: str, before: str,
+                    after: str) -> int | None:
+    return None
+
+
 def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
     order = ["0.2.0", "0.3.0"]
     check("a version goes between its neighbours, first or last, its parts compared as numbers",
@@ -472,7 +477,7 @@ def _hold_the_placing(check: _Checks, items: list[_Item]) -> None:
 
         planted = _Opening(items, dict(planned), path)
         held = close_out._placed
-        setattr(close_out, "_placed", lambda *_a: None)
+        setattr(close_out, "_placed", _places_nothing)
         try:
             _ran_at(root, planted, ["--create", "--in", "0.2.1"])
         finally:
