@@ -53,6 +53,8 @@ refusal:**
 | a root that is no git repository, or a directory inside another one | the root is not looked at, its `path` key is named, and the exit is not a success |
 | a root whose `core.hooksPath` is a directory of another root | the hook has no place, and both roots are named |
 | a root that states no `checks` list of its own | its gates are not written and that key is named: an entry in the shared list would be read as a run of every root |
+| a remove that finds a root's entry in the shared list | the file is taken out, the entry is left and named, and the exit is not a success |
+| a file or a place of one root that cannot be read or written | that artifact is named with the reason, and every other answer of the root is kept |
 | an end-to-end register whose suite one root holds | the gate goes to that root alone |
 
 Where a generated gate goes, and whether it may join a file that already exists, is

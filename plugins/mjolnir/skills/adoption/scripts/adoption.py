@@ -698,6 +698,9 @@ def tracker_evidence(claude_dir: str) -> str:
 ALWAYS_LOADED_CEILING = config.ALWAYS_LOADED_CEILING
 
 
+NOT_ESTABLISHED = "not established"
+
+
 def several_roots(loaded: config.Config | None) -> list[str]:
     return loaded.root_keys if loaded is not None and len(loaded.root_keys) > 1 else []
 
@@ -712,7 +715,7 @@ def per_root(loaded: config.Config, what: str, said: Callable[[config.Config], l
             out += [f"{name}: {one}" for one in said(loaded.root(name))]
         except (config.ConfigError, OSError) as error:
             why = config.refusal_text(error)
-            out.append(f"{name}: not established — {why}")
+            out.append(f"{name}: {NOT_ESTABLISHED} — {why}")
             missed.append(f"{what} of the root `{name}`: {why}")
     return out
 
@@ -733,7 +736,7 @@ def total_lines(code_root: str, stated: config.Value, unread: str) -> list[str]:
               for said in config.as_texts(measured.get("above_target")))]
 
 
-def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
+def always_loaded(project_dir: str, loaded: config.Config | None, missed: list[str]) -> bool:
     """Print the target's always-loaded total, and say whether its configuration states no ceiling.
 
     The total is the documents carrier's own count, with each `CLAUDE.md` above the target
@@ -744,7 +747,9 @@ def always_loaded(project_dir: str, loaded: config.Config | None) -> bool:
     stated = loaded.get("documents.budget") if loaded is not None else None
     if loaded is not None and several_roots(loaded):
         said = [f"{name}: {one}" for name in loaded.root_keys for one in total_lines(
-            loaded.root(name).code_root, stated, "not established")]
+            loaded.root(name).code_root, stated, NOT_ESTABLISHED)]
+        missed.extend(f"always-loaded total of the root {one}" for one in said
+                      if one.partition(": ")[2].startswith(NOT_ESTABLISHED))
     else:
         said = total_lines(loaded.code_root if loaded is not None else project_dir,
                            stated, "unread")
@@ -1220,6 +1225,7 @@ def main(argv: list[str]) -> int:
     repo: config.Value = None
     closure: dict[int, str] = {}
     closure_notes: list[str] = []
+    closure_refused = False
     if not args.no_host:
         try:
             here = config.load(SKILLS_ROOT, check_paths=True)
@@ -1227,7 +1233,9 @@ def main(argv: list[str]) -> int:
             if not several_roots(here):
                 repo = here.get("host.repo")
             if migration_items:
+                closure_refused = True
                 closure, closure_notes = blocked_by_closure(over, migration_items)
+                closure_refused = False
                 unestablished.extend(closure_notes)
         except config.ConfigError as error:
             unestablished.append(
@@ -1289,12 +1297,12 @@ def main(argv: list[str]) -> int:
         if own_config and loaded is not None and several_roots(loaded):
             print(line("code roots", ", ".join(
                 f"{key} at {loaded.root(key).code_root}" for key in loaded.root_keys)))
-        no_ceiling = always_loaded(project_dir, loaded if own_config else None)
+        missed: list[str] = []
+        no_ceiling = always_loaded(project_dir, loaded if own_config else None, missed)
         if own_config and loaded is not None:
             print(line("window threshold", window_threshold(loaded)))
             print(line("performance", performance_targets(loaded)))
             print(line("product documents", product_documents(loaded)))
-            missed: list[str] = []
             on_or_off, *kept_out = per_root(
                 loaded, "checks before a push", local_checks_lines, missed)
             print(line("checks before a push", on_or_off))
@@ -1425,8 +1433,6 @@ def main(argv: list[str]) -> int:
             placed = measure(target)
         except Exception as error:
             why = config.refusal_text(error)
-            if not isinstance(error, config.ConfigError):
-                why = f"{type(error).__name__}: {why}"
             print(line("VERDICT", f"CANNOT ESTABLISH — {why}"))
             unestablished.append(f"{target['name']}: {why}")
             placed = unanswered
@@ -1447,7 +1453,10 @@ def main(argv: list[str]) -> int:
         print(line("from", f"{', '.join(f'#{n}' for n in migration_items)}{where}"))
         for blocker_number, blocker_title in sorted(closure.items()):
             print(line("", f"#{blocker_number}  {blocker_title}"))
-        if not closure:
+        if closure_refused:
+            print(line("", f"what blocks them is {NOT_ESTABLISHED}: the walk was refused, for "
+                           "the reason in the summary"))
+        elif not closure:
             print(line("", "nothing open blocks them"))
         for note in closure_notes:
             print(line("", f"⚠️ {note}"))
@@ -1948,8 +1957,10 @@ def self_test() -> int:
                   and {one.split(":")[0] for one in said_of} == {"app", "site"})
         code, text = run_or_raise([of_several("one-plain-root", plain="site"), *flags])
         said_of = after(text, "always-loaded")
-        check("a root git cannot list has its total not established, and the other its total",
-              any(one.startswith("site: not established — ") for one in said_of)
+        check("a root git cannot list has its total not established, in the summary too, and the "
+              "other its total",
+              code == 2 and "one-plain-root: always-loaded total of the root site: " in text
+              and any(one.startswith("site: not established — ") for one in said_of)
               and any(one.startswith("app: ") and "tokens held" in one for one in said_of))
 
         this = sys.modules[__name__]
@@ -1977,10 +1988,11 @@ def self_test() -> int:
         shutil.copytree(served, last)
         real_total = always_loaded
 
-        def refused_total(project_dir: str, loaded: config.Config | None) -> bool:
+        def refused_total(project_dir: str, loaded: config.Config | None,
+                          missed: list[str]) -> bool:
             if project_dir == raising:
-                raise config.ConfigError("roots.code", "a planted refusal")
-            return real_total(project_dir, loaded)
+                raise ValueError("a planted fault")
+            return real_total(project_dir, loaded, missed)
 
         setattr(this, "always_loaded", refused_total)
         try:
@@ -1989,12 +2001,38 @@ def self_test() -> int:
             setattr(this, "always_loaded", real_total)
         check("one project that cannot be read leaves the others their verdicts, and exits 2",
               code == 2 and text.count("VERDICT                   READY") == 2
-              and "CANNOT ESTABLISH — roots.code: a planted refusal" in text
+              and "CANNOT ESTABLISH — ValueError: a planted fault" in text
               and after(text, "ready") == ["fully-served, read-after-it"]
               and after(text, "no answer") == ["raises-while-read"])
         code, text = run_or_raise([served, *flags])
         check("a project with one code root has no line naming a root",
               code == 0 and "code roots" not in text and "code: " not in text)
+        collected = os.path.join(stage, "a-collection-of-one")
+        shutil.copytree(served, collected)
+        in_one = config.as_block(yaml.safe_load(example_text))
+        config.as_block(in_one["roots"])["code"] = {"only": {"path": "."}}
+        with open(os.path.join(collected, ".claude", "mjolnir.yaml"), "w",
+                  encoding="utf-8") as handle:
+            handle.write(yaml.safe_dump(in_one, sort_keys=False, allow_unicode=True))
+        code, text = run_or_raise([collected, *flags])
+        check("nor has one stating its root as a collection of one",
+              code == 0 and "code roots" not in text and "only: " not in text)
+
+        def refused_walk(over: port.Port,
+                         roots: list[int]) -> tuple[dict[int, str], list[str]]:
+            raise config.ConfigError("host.repo", "a planted refusal")
+
+        real_walk, real_root = blocked_by_closure, SKILLS_ROOT
+        setattr(this, "blocked_by_closure", refused_walk)
+        setattr(this, "SKILLS_ROOT", served)
+        try:
+            code, text = run_or_raise([served, "--carriers", carriers_file,
+                                       "--migration-items", "1"])
+        finally:
+            setattr(this, "blocked_by_closure", real_walk)
+            setattr(this, "SKILLS_ROOT", real_root)
+        check("a refused walk of the blockers is not established, never nothing open",
+              code == 2 and "a planted refusal" in text and "nothing open blocks" not in text)
 
         # § 11: the window threshold's three answers, each reported and none a verdict.
         check("and its window threshold is reported as the number it states",
