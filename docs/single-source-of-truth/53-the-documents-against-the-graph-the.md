@@ -13,10 +13,10 @@ Each check declares which of the three kinds it is, and the run prints the kind 
 
 | Name | Check | Kind |
 |---|---|---|
-| every governed document has a row | the governed set against the graph in both directions, and every governed file readable | computed |
+| the governed set is read, and every row is in it | every governed file readable, and every row about a governed file | computed |
 | a document names only what its row allows | the enforced edge, in the direction a filename appearing is the defect | computed |
 | a row names only edges the text carries | the same edge, in the direction nothing else reports | computed |
-| every document is reachable from an entry point | a document nothing names and nothing addresses | computed |
+| every document is reachable from an entry point | a document nothing names and nothing addresses, the links of a document with no row read from its text | computed |
 | every link resolves | each relative link against the index and each fragment against its target's headings, an address outside the repository never fetched and a target the project exempts skipped | computed |
 | no forbidden name appears | each stated pattern over the governed set, a pattern that cannot be evaluated reported rather than read as no match | forbidding |
 | a table keeps its shape | every row of a table carrying the same number of cell delimiters, an escaped pipe counted as a cell's own character | computed |
@@ -67,7 +67,7 @@ text ([`schema.md
   a project in that position narrows it ([`schema.md § 38 → The
   three kinds`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-three-kinds-of-check-and-the-one-that-is-admitted-with-a-warning)).
 - **The `derived_from` edge against the text.** Content that flowed in obliges no citation, so
-  that edge is recorded and held acyclic and never compared with any document's words
+  that edge is held acyclic where a row states it and never compared with any document's words
   ([`schema.md § 38 → The two
   edges`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)).
 - **Anything about a document the globs do not govern, or the index does not carry.** The set comes
@@ -80,9 +80,10 @@ text ([`schema.md
   document it is about, so a project where one file's name counts only in a particular form inside
   two particular others cannot say that. What a key for it would have to carry is in
   [`configuration-surface.md`](../configuration-surface/42-the-document-checks-and-why-they-are-a.md#two-keys-the-edges-needed).
-- **The edge of a row that does not state one.** `may_name: null` is an edge this project does not
-  enforce, so the two edge checks and reachability say nothing about that document; the run names
-  every such row, and where every row carries one it says which three checks hold nothing
+- **A link nobody intended, in a document no row restricts.** A document with no row, or whose row
+  states `may_name: null`, may name anything, so the two edge checks say nothing about it. The run
+  counts the documents that have a row and names every `null` one; where every governed document
+  has a `null` row it says which three checks hold nothing
   ([`schema.md § 38 → The two
   edges`](../../plugins/mjolnir/config/schema/41-s38-the-documents-a-project-holds-to-a.md#the-two-edges-and-which-of-them-is-enforced)).
 - **A box diagram's straight runs, an ASCII diagram, or a diagram this project has not turned the

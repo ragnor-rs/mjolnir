@@ -859,7 +859,8 @@ FACET_GATES = (
         facet="documents", carried="list", module=documents,
         workflow="Governed documents", leaf="mjolnir-documents.yml",
         job="governed-documents",
-        step="Hold every governed document to its row, its edges and its own blocks",
+        step=("Hold every governed document to its links, its row where it has one, and its "
+              "own blocks"),
         says=("# Holds this repository's governed documents to the facet its configuration",
               "# states. The facet is rendered into the checker this runs; nothing about it",
               "# is written in this file."),
@@ -4838,8 +4839,30 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
             handle.write("# A document nothing declares\n")
         subprocess.run(["git", "-C", root, "add", "docs/a-stray.md"], check=True)
         red = _isolated(copy)
-        check("and red on a governed document with no row", red.returncode == 1,
+        check("and red on a governed document nothing reaches", red.returncode == 1,
               red.stdout + red.stderr)
+    with tempfile.TemporaryDirectory() as tmp:
+        stating = os.path.join(tmp, "a-stating-project")
+        os.makedirs(stating)
+        rowless = _a_project(
+            stating,
+            facets={"documents": {**as_block(_A_FACET["documents"]), "graph": []}})
+        stated = documents.from_config(rowless)
+        root = documents._a_repository(os.path.join(tmp, "a-checkout"))
+        copy = os.path.join(root, TOOLKIT_DIRECTORY, "documents.py")
+        os.makedirs(os.path.dirname(copy))
+        with open(copy, "w", encoding="utf-8") as handle:
+            handle.write(documents.render(as_block(as_value(stated))))
+        green = _isolated(copy)
+        check("a copy rendered from a configuration with no row is green on linked documents",
+              green.returncode == 0, green.stdout + green.stderr)
+        with open(os.path.join(root, "docs", "a-stray.md"), "w", encoding="utf-8") as handle:
+            handle.write("# A document nothing links\n")
+        subprocess.run(["git", "-C", root, "add", "docs/a-stray.md"], check=True)
+        red = _isolated(copy)
+        check("and red on a tracked document no entry point reaches, which it names",
+              red.returncode == 1 and "docs/a-stray.md: is governed and no entry point"
+              in red.stdout, red.stdout + red.stderr)
     with tempfile.TemporaryDirectory() as tmp:
         root, _base = check_e2e_register._a_repository(tmp)
         copy = os.path.join(root, TOOLKIT_DIRECTORY, "check_e2e_register.py")
