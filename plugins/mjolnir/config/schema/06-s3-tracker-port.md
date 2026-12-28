@@ -337,7 +337,9 @@ tracker:
 ```
 
 A tracker that is a third-party service holding someone else's material may bar these from ever
-reaching a card. Where a fact is barred, it goes in the run report instead.
+reaching a card. Where a fact is barred, it goes in the run report instead. ⚠️ One record goes on
+the item all the same, with a digest in place of what is barred: the person's answer to [a change
+of the test plan](50-s47-an-items-research-and-the-read-only.md#a-kept-test-plan-and-a-written-scenario-change-only-on-the-persons-go).
 
 This is the one half of the port a **project** states, and it is content rather than operations:
 it says what may reach an item, never which operations exist. A role meeting a policy refusal has a
