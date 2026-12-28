@@ -811,7 +811,26 @@ def self_test() -> int:
             return Stop(None, str(error))
         return None
 
-    with tempfile.TemporaryDirectory() as base:
+    with tempfile.TemporaryDirectory(prefix="mjolnir-137-250-0.8-conversion-") as base:
+        check("the temporary directory's path carries both rates, the conversion and its name",
+              all(word in base for word in ("137", "250", "0.8", "conversion")), f"at {base!r}")
+
+        def outside(text: str) -> str:
+            for spelled in (os.path.realpath(base), base):
+                for form in (json.dumps(spelled, ensure_ascii=False)[1:-1], spelled):
+                    text = text.replace(form, "<base>")
+            return text
+
+        def unleaked(label: str, printed: str, words: Sequence[str]) -> None:
+            found = [word for word in words if word in outside(printed)]
+            check(label, not found, f"found {found!r} in {printed!r}")
+            missed = [word for word in words
+                      if word not in outside(
+                          printed.replace("{", '{"planted": "' + word + '", ', 1))]
+            check("and each of those planted in that output is found, the path carrying both rates",
+                  outside(printed) != printed and not missed,
+                  f"missed {missed!r} in {printed!r}")
+
         one = _a_project(base, "project-one", [("2026-11-02", 6.5), ("2026-11-03", 3.0)])
         two = _a_project(base, "project-two", [("2026-11-02", 2.0)])
         empty = _a_project(base, "project-empty", [])
@@ -924,16 +943,16 @@ def self_test() -> int:
         printed = json.dumps(period, ensure_ascii=False)
         rate = rate_for(carried, "a-client")
         written = artifact("a-client", period, rate, period["artifact_triple"])
-        money = (round(period["total_hours"] * rate, 2)
-                 if isinstance(rate, (int, float)) else None)
+        priced = ("250", "2875", "1625", "750", "500")
         check("the priced artifact carries the rate and the money",
-              str(rate) in written
-              and str(money) in written,
+              all(word in outside(written) for word in priced),
               f"wrote {written!r}")
-        check("and nothing this process prints carries the rate or the money",
-              str(rate) not in printed
-              and str(money) not in printed,
-              f"printed {printed!r}")
+        unrated = "".join(line for line in written.splitlines(keepends=True)
+                          if not line.startswith("Rate:"))
+        check("and an invoice written without its rate is found out, the path carrying that rate",
+              "250" in unrated and "250" not in outside(unrated),
+              f"read {unrated!r}")
+        unleaked("and nothing this process prints carries the rate or the money", printed, priced)
 
         # ⛔ A project that bills nobody is a stop with the key named.
         nobody = _a_biller(base, [one], {"a-client": 100})
@@ -962,9 +981,10 @@ def self_test() -> int:
                                    "--answers-dir", answers)
         check("a run naming no destination stops rather than pricing into nowhere",
               code == 1 and "--to-file" in said, f"exited {code!r} saying {said!r}")
-        check("and it still reports the period it assembled, without the rate or the money",
-              '"line_items"' in printed and "250" not in printed,
-              f"printed {printed!r}")
+        check("and that run's output is the period it assembled",
+              '"line_items"' in printed, f"printed {printed!r}")
+        unleaked("and it still reports the period it assembled, without the rate or the money",
+                 printed, priced)
 
         # ⛔ One answer file per root, which is what § 11's ingestion step is run over per root.
         # ⚠️ Asserted as a file on disk and not as a field: the step takes a path.
@@ -1056,10 +1076,9 @@ def self_test() -> int:
         check("a root's billed hours are spread over its breakdown's weights",
               [line["hours"] for line in lines[:3]] == ["1.90", "1.90", "3.80"]
               and lines[3]["hours"] == "1.60", f"lines {lines!r}")
-        check("the unpriced half carries neither the rate, the conversion nor the money",
-              "137" not in printed and "conversion" not in printed and "0.8" not in printed
-              and "1260.4" not in printed and "another-firm" not in printed,
-              f"printed {printed!r}")
+        unleaked("the unpriced half carries neither the rate, the conversion nor the money",
+                 printed, ("137", "1260.4", "260.3", "520.6", "219.2", "conversion", "0.8",
+                           "another-firm"))
         written = open(invoice, encoding="utf-8").read()
         check("each priced line is written in the client's line format",
               "1\t\tThe first deliverable\t\t\t137\t1.90" in written
