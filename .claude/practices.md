@@ -624,6 +624,24 @@ end means killed is an inference from the source
 
 Looked up at: https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/
 
+## Where a change is asked to name its issue, one with none says so in a fixed written form
+
+Applies to: a change with no issue behind it
+
+issue 989: the merge question says `no issue is behind this change` in the place of the issue
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes/kubernetes/master/.github/PULL_REQUEST_TEMPLATE.md
+
+## A statement that a requirement does not apply is held against the change's other facts
+
+Applies to: a check that accepts a stated exemption
+
+issue 989: the words are refused where the body or the branch of the change names an issue
+
+Looked up at:
+https://raw.githubusercontent.com/kubernetes-sigs/prow/main/pkg/plugins/releasenote/releasenote.go
+
 ## A very frequent event is kept as a count, a sum and a maximum, not one record each
 
 issue 918: a hook that passes raises its count, total and longest time per session and issue
