@@ -83,13 +83,11 @@ def branch_name_form(prefixes: list[str]) -> re.Pattern[str]:
 
 
 def classes_of(configuration: config.Config) -> list[str]:
-    """What a configuration bars from reaching an item, in its own words."""
     stated = config.as_list(configuration.get("tracker.policy.forbid_on_item") or [])
     return [str(name) for name in stated]
 
 
 def prefixes_of(configuration: config.Config) -> list[str]:
-    """The prefixes a branch name can open with, as the configuration states them."""
     prefixes = configuration.get("work_item.type_branch_prefix") or {}
     if isinstance(prefixes, dict):
         return [str(value) for value in prefixes.values() if str(value).strip()]
@@ -97,7 +95,6 @@ def prefixes_of(configuration: config.Config) -> list[str]:
 
 
 def barred(text: str, configuration: config.Config) -> list[str]:
-    """Every class the text carries that this configuration bars, as `forbidden` names it."""
     return forbidden(text, classes_of(configuration), prefixes_of(configuration))
 
 
