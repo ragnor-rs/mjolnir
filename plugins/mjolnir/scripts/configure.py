@@ -3809,6 +3809,11 @@ def edited(text: str, answers: Block) -> tuple[str, list[str], list[str]]:
     return "".join(lines), changed, unplaced
 
 
+def stated_line(text: str, path: str) -> int | None:
+    """The line, from zero, `path` is stated on in a configuration's own text, or None."""
+    return _line_of(text.splitlines(keepends=True), path)
+
+
 def _value_paths(data: Value, prefix: str = "") -> Iterator[str]:
     """Every dotted path in an answers block that carries a value rather than a block.
 

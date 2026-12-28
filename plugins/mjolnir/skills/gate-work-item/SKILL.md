@@ -85,7 +85,10 @@ came from, and the move into the committed status with its own writer. The rule 
 **Named on the invocation** — the argument is the item. A bare number is the number; an item's
 address carries it in the last path segment.
 
-**Nothing named** — take the first item the project's ordering offers.
+**Nothing named** — take the first item the project's ordering offers in the current milestone, by
+[`§ 12 → A start with nothing named`](../../config/schema/15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
+where the project states an order between milestones, and never one of a later milestone: with none
+left there, end and say so.
 [`§ 12`](../../config/schema/15-s12-ordering.md#12-ordering)
 states where that comes from and what its output is: a command the project configures, run from the
 skills root, printing the takeable items most takeable first, one identifier per line.

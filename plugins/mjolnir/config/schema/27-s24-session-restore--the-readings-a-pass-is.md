@@ -85,7 +85,7 @@ standing on the default branch reads no item off its own tree while sibling tree
 |---|---|
 | In flight | Every item with a published claim, a work tree or an open change: its identifier and title, its branch, the state of its change, and who holds it, read through [§ 10](13-s10-branch-model.md#the-claim-on-a-work-item)'s claim reading and said in the carrier's own words, which are stated in the carrier and listed nowhere else. Then every item of the iteration below that the host holds closed while its status is short of the last one, with what it still owes. Where there are none of either, one line says so |
 | The iteration's progress | For the value the person is working in: closed over total with the share, the count in the last status where that differs, and the open items by identifier, grouped by who can take them and what blocks them |
-| Next work | An ordered list of what can be taken: what each landed item above still owes, each question the last save left open, then [the plan the person stated](#the-plan-a-person-stated-for-the-next-session) — or, where none was recorded, the first item [§ 12](15-s12-ordering.md#12-ordering)'s ordering offers that is free to start, by identifier and title |
+| Next work | An ordered list of what can be taken: what each landed item above still owes, each question the last save left open, then [the plan the person stated](#the-plan-a-person-stated-for-the-next-session) — or, where none was recorded, the first item free to start in [§ 12](15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)'s current milestone, by identifier and title. ⛔ With none free, one line says that nothing in the current milestone is free, and no later milestone's item is named. A project stating no order between milestones shows the first free item its ordering offers |
 
 **Which value is the iteration** is [§ 4.8](07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `current`, read per grouping:
 
@@ -265,18 +265,16 @@ never the main checkout's, which belongs to another branch.
 plan's only writer, so the start and the load each decide it from the plan and the tracker's done
 reading, through one function, and leave the file as it is. The file is the history already: the
 next plan a save records keeps the spent one beside it, as it keeps any plan it replaces. Measured
-on 2026-12-18 (#768): a plan carried out in full stayed the branch's plan, so every later start
-with nothing named put a question offering no claim for it.
+on 2026-12-18 (#768): a plan carried out in full stayed the branch's plan, and every later start
+with nothing named stopped over it.
 
 ⛔ **The plan is the person's statement, not an instruction this role carries out.** A load stays
 read-only and enters nothing, by this section's opening rule. A project mapping no restoring role
 still has its recorded plan shown, and is never told there is nothing to restore over one.
 
-⛔ **A start with nothing named reads the same plan before it reads the ordering**, and asks the
-person before it claims anything over a recorded one, unless the plan's current step names one
-grouping value and the plan was stated after the latest landing where that value's work lands.
+⛔ **A start with nothing named reads the same plan**, and never asks over one:
 [§ 12 → A start with nothing named](15-s12-ordering.md#a-start-with-nothing-named-and-the-plan-the-person-stated)
-states the four cases and the question.
+states when it follows the plan and when it works the current milestone instead.
 
 ⛔ **The latest landing is the committer time of the tip of the remote-tracking ref of the branch
 the value's work lands on**, after that ref is fetched. The branch is the one a claim with that
@@ -290,15 +288,15 @@ shows; neither the plan's own branch nor a local `main` that may stand behind th
 An item's close time is not read, since an item can close with no landing and a landing can close
 no item. **When the plan was stated** is the later of `stated` and its confirmation, each parsed as
 an ISO 8601 time with its zone, a zoned confirmation standing alone where `stated` has none. ⛔ A
-plan with neither, or a landing that could not be read, is reported with why and the question is
-put, never read as a plan still current.
+plan with neither, or a landing that could not be read, is reported with why, never read
+as a plan still current.
 
 ⛔ **A plan the person says still stands is confirmed, never restated**, by `save.py
 confirm-plan`, given when they said so with its zone. The branch's own plan file gains
 `confirmed: {said, recorded}` and keeps its steps, statement and history; refusals are a retire's.
-The start reads the confirmation against later landings, so the same landings are not asked about
-twice, and a load shows it beside the plan's date. A plan recorded later carries none, and a
-confirmation that is not two texts is read as none.
+The start reads the confirmation against later landings, so a confirmed plan is followed again, and
+a load shows it beside the plan's date. A plan recorded later carries none, and a confirmation that
+is not two texts is read as none.
 
 ### The window's own reading
 

@@ -338,6 +338,7 @@ and the subsections it holds; a citation names the part's file and a heading wit
   - The one directory, why it is marked, and what is not a key here
   - A directory that outlives a checkout, and the two ways one goes missing
   - An ordering that does not exist yet, and the one act that is the person's
+  - A new grouping, and the place recorded before it is open
   - What a pass may not do, whatever the carrier
 - 41. What a deployed item is judged against, and the readings a person is handed
   [44-s41-what-a-deployed-item-is-judged-against.md](schema/44-s41-what-a-deployed-item-is-judged-against.md)

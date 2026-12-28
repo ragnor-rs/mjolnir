@@ -48,112 +48,66 @@ a release. A start that read the ordering alone claimed its first free candidate
 other work, measured on 2026-12-11 (#595): the plan named a set of items and then a release, and
 the start claimed an item outside the set and had to give the claim back.
 
-⛔ **A start with nothing named reads the recorded plan before it reads the ordering**, through the
-same reading the restoring role uses. A tree whose branch has no plan reads the main checkout's, as
-§ 24 states. It is procedure with no key. ⛔ Before any of it, named item or none, a session that
-already holds an unfinished item is declined, by
-[§ 10](13-s10-branch-model.md#an-item-in-flight-in-the-session-and-the-start-it-stops). Four cases
-follow, and every one is settled before the readiness gate, so a start that stops at any of them
-leaves no ref, no assignee and no tree:
+⛔ **A start with nothing named works the current milestone, or it ends.** Where the project keeps
+an ordering, no step of it asks which work to start, goes on into a later milestone, or proposes
+one. It is procedure with no key. ⛔ Before any of it, named item or none, a session that already
+holds an unfinished item is declined, by
+[§ 10](13-s10-branch-model.md#an-item-in-flight-in-the-session-and-the-start-it-stops). Every case
+below is settled before the readiness gate, so a start that ends leaves no ref, no assignee and no
+tree.
+
+**The current milestone** is the first open value of the ordering record's grouping, in the order
+[§ 40](43-s40-the-record-a-projects-ordering-is-kept.md#the-order-between-groupings-and-what-a-pass-over-them-reports)
+states. A closed one is passed over: closing a milestone is what moves the work on.
 
 | Case | What the start does |
 |---|---|
-| An item is named on the invocation | Takes that item. Naming it already chose it, so the plan is not read against it |
-| No plan is recorded, a retired one counting as none, or the plan is spent | Proceeds on the ordering exactly as above, and its reply says in one line that no plan is recorded, or names the spent plan with its date and branch and each item with its status |
-| The plan could not be read | Reports it unread and asks for an item by its identifier. ⛔ It is never read as *no plan*: the start cannot tell whether the ordering's choice agrees with a plan it could not read. A skills root git places no repository at is this case, since whether a plan is recorded there could not be asked |
-| A plan is recorded | Reads the ordering after it and drops every candidate whose claim is not free, naming each with the ref that holds it. Where the plan's current step names a grouping value, takes the first free candidate in that value without a question, asking first whether the plan stands where a change landed since it, and with none asks inside that value. Otherwise shows the plan, when the person stated it, and the free candidates, then puts one question before any claim. An ordering that could not be read is named, and the question offers no candidate of it |
+| An item is named on the invocation | Takes that item. Naming it already chose it, so neither the plan nor the milestones are read against it |
+| No plan is recorded, a retired one counting as none, or the plan is spent | Takes the first free item of the current milestone, and its reply says in one line that no plan is recorded, or names the spent plan with its date and branch and each item with its status |
+| A plan is recorded | Follows it where the table below says so, and otherwise works the current milestone and says why the plan was not followed |
+| Nothing in the milestone being worked can be taken | Ends, naming each open item of it with what holds it: its claim's ref, its route, the stop the readiness list reads |
+| The milestone being worked has no open item and is still open | Ends, saying so and that closing it moves the work on |
+| The order leaves out an open milestone | Ends, naming the milestone, the configuration file, the key and its line. The place is never guessed, and the milestone is never put last |
+| The plan, the order, the ordering or the milestone's items could not be read | Ends, naming which and why. ⛔ An unread plan is never read as *no plan*: a skills root git places no repository at is this case |
+| The project states no order between milestones | Takes the first free item the ordering lists, and ends where none is |
+| The project keeps no ordering | Asks for an item by its identifier, as above. ⛔ The one case that asks |
 
-⛔ **A claimed candidate is never offered or taken.** Its claim is read as step 4 of the start
-reads it, held meaning taken and not landed. A claim that could not be read drops the candidate as
-unread, never as free. Measured on 2026-12-15 (#713): it offered an item claimed an hour earlier.
+**Free** is an item the ordering offers whose claim is free, that no `carrier_routes` entry matches
+(§ 7) and that the readiness list admits, read through the same walk the restoring role's opening
+takes. An item held only by a label that yields (§ 5) comes after every other free one. ⛔ A claimed
+item is never taken: its claim is read as step 4 of the start reads it, held meaning taken and not
+landed, and a claim that could not be read drops the item as unread, never as free.
 
-The plan's **current step** is the first step that names an item the ordering offers, claimed or
-not, or a value of the ordering record's grouping (§ 40): its `sequence` under `order: stated`, the
-tracker's open values otherwise, each matched as a whole word. ⛔ **A step whose named items are all
-done is finished and passed over**, where it names no grouping value. Done is the item standing at
-the terminal role (§ 4.2), read through the port and never by a status word, so a project whose last
-status is named otherwise reads the same. A step with any item not done, or not read, is not
-finished. ⛔ **A step naming one grouping value and no item is finished once § 3's
-`read_grouping_released` reads that value released**, whatever the record's order; a value read not
-released, or unread, leaves it current. The question names a finished step done: its items with
-their statuses, or its value with the reading. A step naming items and a value keeps the item
-reading. ⛔ **A plan whose every step naming work is finished is spent**, and a spent plan is
-read as no plan by the rule and through the one function [§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
-states, a step naming no work after the last finished one keeping it current. ⛔ **A current step
-naming one grouping value and no item has already answered which work where the plan was stated
-after the latest landing where that value's work lands**, as § 24 defines it, so the start asks
-nothing. Where a change landed since, or either time is unread, it first asks whether the plan
-still stands, offering that item, retiring the plan, or an item the person names (#770: a plan 57
-landings old chose the work). It takes
-the first free candidate the tracker places short of terminal in that value and the readiness list
-below admits, quotes the step in its reply, and tries the next such candidate where the gate stops
-one. An item a `carrier_routes` entry matches (§ 7), on a label or on the type read off the item, is
-not the loop's work, and neither is one the list stops: each is named and never taken this way. An
-item kept for the person's own hands is routed to the person (§ 7 → An item routed to the person)
-or held by a label the list stops on. A step naming two values has not chosen between them. ⛔ With
-no such candidate left, the question is put **confined to that value**: it names each open item of
-the value with what keeps it from being taken (its claim's ref, its route, the stop the list
-reads), and its only answers are an item the person names, other work the plan names, and retiring
-the plan. No item of another value is offered, so a later value in § 40's `sequence`, the next
-milestone, is reached only by the person's word: naming its work, or retiring the plan, after which
-the start reads the ordering and may be led to a later value. This was measured on 2026-12-18
-(#763): the question offered the next milestone's first item while the plan's step was still the
-current one.
+⛔ **An item the start took is its own pick, and a refusal on it falls through.** A refused take, a
+readiness stop or a claim taken in the same moment moves to the next free item of the current
+milestone with no question, the reply naming each one passed over with why. With none left the
+start ends, as the table says. An item named on the invocation stays named, and a refusal on it
+stops and asks.
 
-⛔ **Otherwise whether the ordering's first candidate serves the plan is the person's call, and the
-start does not make it.** The plan is the person's words, and deciding that a step such as *finish
-the upkeep* is or is not served by a given item is a judgement about those words. So the question
-offers these answers: take the item a step of the plan names, take the ordering's first candidate,
-take an item the person names, do other work the plan names, in which case nothing is claimed, or
-retire the plan. Where the plan's item is the ordering's first candidate the first two are one
-answer. ⛔ **The question carries at most four options**, the most the harness's question tool takes
-beside its own free-text answer. Where all five answers apply, *Take an item the person names* is
-the one left to the free-text answer, and the question says that an item is taken by typing its
-identifier there. Retiring is always a listed option.
-⛔ **The ordering's first candidate is the first one the readiness list admits**, read through the
-same walk the restoring role's opening takes, not the ordering's raw first line. Each candidate
-passed over on the way is named with what stopped it. The plan's item is read against the same
-list: one the list would stop is offered, not recommended, with what stops it. A candidate whose
-standing could not be read, or where no list could be read at all, is offered saying it was not
-gated and why, and a plan item recommended that way reads as unchecked.
-⛔ Every candidate the question offers, every item it names and every step of the plan it shows
-names its work by number and title, or says the title is unread, by § 8: the person chooses from
-this question.
+#### The plan, and what the start does over each step
 
-⛔ **Retiring the plan claims nothing and is the person's word.** The start runs the command the
-answer carries, which retires the plan where it was recorded
-([§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)),
-and reads the plan again, so it goes on as if that plan were not recorded. A plan naming neither an
-item nor a grouping value is finished by no reading, so where the grouping's values were read the
-question says in one line that the plan stays until the person retires or replaces it. Where they
-went unread the line is not shown: a step may name one.
+The plan's **current step** is the first step that names an item with work left, or an unreleased
+value of the ordering record's grouping, each matched as a whole word. ⛔ **A step whose named items
+are all done is finished and passed over**, where it names no grouping value. Done is the item
+standing at the terminal role (§ 4.2), read through the port and never by a status word. A step with
+any item not done, or not read, is not finished. ⛔ **A step naming one grouping value and no item
+is finished once § 3's `read_grouping_released` reads that value released**; a value read not
+released, or unread, leaves it current. ⛔ **A plan whose every step naming work is finished is
+spent**, by the rule and through the one function
+[§ 24](27-s24-session-restore--the-readings-a-pass-is.md#the-plan-a-person-stated-for-the-next-session)
+states, a step naming no work after the last finished one keeping it current. A tree whose branch
+has no plan reads the main checkout's, as § 24 states.
 
-The plan's item is the first identifier a step names that the ordering offers, and it is the
-recommended answer. A step's text can name what is no takeable item: a change, an item blocked or
-closed, a token that only looks like a key. The ordering is what lists the takeable items, so an
-identifier it does not offer is named in the report and never recommended. Where the ordering could
-not be read there is nothing to check against: the first identifier named is recommended and said to
-be unchecked. ⛔ **A done item is never offered to claim, whatever the ordering's state.** A stop
-the gate reads can be lifted or overridden by a person; a done item has no work left to claim. The
-plan's item is the first one named that is not done, and where every item the plan names is done,
-the question offers no claim for the plan and says which step is done, naming each item and its
-status. Without this, a question put with the ordering unread can offer an item already done as its
-first answer.
+| The current step names | What the start does |
+|---|---|
+| An item that is free | Takes it, whatever milestone it is planned into, and falls through to the current milestone |
+| A milestone, and nothing landed where its work lands since the plan was stated | Works that milestone, or ends over it as the first table says |
+| A milestone, and a change landed there since, or either time went unread | Works the current milestone, saying the plan is older than the latest change. § 24 defines both times |
+| Anything else: no item and no milestone, a milestone that is not open, several with no item, only items that cannot be taken | Works the current milestone, naming the step it did not act on and why |
 
-⛔ **An item the question offered and the person accepted is the start's own pick, and a refusal on
-it falls through.** Accepting an offered answer names no item: the person took the start's choice,
-so a refused take has nothing for them to settle. Such an item enters the gate and the claim
-auto-picked, and every later stop reads it as one off the ordering: a refused take, a readiness stop
-or a taken claim moves to the next candidate with no question, the reply naming each one skipped
-with why, and a finding that its work is already built stops it as it stops any auto-picked item
-(§ 42). The next candidate is the ordering's next free one, inside the plan's value where its step
-names one, and never the plan question again. With no ordering read, it is the next open item of the
-current grouping value — the one the plan's step names, else the first not read released, read in
-the ordering record's grouping, the project's only one, or the one grouping whose tracker marks a
-value current — that no route takes and whose claim is free, the person's own items first as a
-claim would read them (§ 27), read through the port. The start asks for an item by its identifier
-only once none of them is claimable. An item the person types in, under *Take an item the person
-names* or as the question's free-text answer, stays named, and a refusal on it stops and asks.
-Without this, a sibling session that claims the accepted item in the same moment leaves the start
-asking whether to retry, and then, on a project that keeps no ordering, asking for an item by
-number.
+⛔ **No row asks.** A step naming an item or a milestone later than the current one, whose claim
+[§ 10](13-s10-branch-model.md#an-earlier-version-with-no-branch-and-the-start-it-stops) would stop
+over an earlier version with no branch, is read as the last row.
+
+⛔ **The start never writes the plan.** Its report shows the plan with its date and the command that
+retires it, and retiring it is the person's word, given when they choose.

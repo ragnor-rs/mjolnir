@@ -14,7 +14,9 @@ wrote -- what was filed, what landed, and which relations were added or removed 
   close_out.py --bootstrap  the one run that proceeds with no record: report the live state and
                             the relations' layers so an ordering can be drafted, and write nothing
   close_out.py --create     the grouping carrier's half of that: the grouping brought into
-                            existence through the port, which is the one write about it
+                            existence through the port. Under `order: stated` its place is written
+                            into the configuration's sequence first, by its version number or by
+                            `--before` or `--after`
 
 `--queue` is what a project's `ordering.command` (§ 12) names: that facet fixes the output -- the
 takeable items, most takeable first, one identifier per line -- and leaves where the order came
@@ -25,7 +27,9 @@ path is composed, and the record's own directory is resolved through the reader 
 lets § 28's private layer answer it for a project that may not commit the value.
 
 Exit 0 when nothing needs an edit, 1 when something does -- and 1 from `--bootstrap`, where the
-ordering record itself is the edit the run is reporting.
+ordering record itself is the edit the run is reporting. `--create` exits 5 where the new
+grouping's place has to be asked for, and 6 where its place was written and it was not opened yet,
+the main checkout's order not placing it.
 """
 
 from __future__ import annotations
@@ -38,7 +42,9 @@ import json
 import os
 import re
 import stat
+import subprocess
 import sys
+import tempfile
 from typing import Iterable, Mapping, Optional, TypedDict, Union
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,6 +53,7 @@ if _HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader of the surface and of every project
 import _ports as ports  # noqa: E402 -- the one way to a tracker (§ 3)
+import configure  # noqa: E402 -- the one editor of a configuration that keeps its comments
 
 # § 40's keys, spelled once each. ⛔ Read through the reader rather than out of the file, so a
 # project that resolves `dir` from § 28's private layer is answered and one that cannot is refused
@@ -205,6 +212,8 @@ class Arguments:
     startable: bool
     bootstrap: bool
     create: bool
+    before: str
+    after: str
 
 
 def identifier(value: object) -> Item:
@@ -1384,8 +1393,148 @@ def bootstrap(configuration: reader.Config, tracker: ports.Port, record: Record)
     return 1
 
 
+PLACE_ASKED, NOT_OPENED = 5, 6
+
+VERSION = re.compile(r"\d+(?:\.\d+)+")
+
+
+def _numbers(name: str) -> tuple[int, ...] | None:
+    """A version's components with the zeros at its end dropped, so `1.0` and `1.0.0` are equal."""
+    if not VERSION.fullmatch(name):
+        return None
+    parts = [int(one) for one in name.split(".")]
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
+
+
+def place_of(value: str, sequence: list[str], before: str = "", after: str = "") -> int | None:
+    """Where a new grouping goes in the stated order, or None where only a person can say (§ 40).
+
+    A place given wins. Otherwise the name and every name in the order have to be version numbers
+    in ascending order, compared component by component as numbers.
+    """
+    for given, step in ((before, 0), (after, 1)):
+        if given:
+            found = [at for at, one in enumerate(sequence) if one.casefold() == given.casefold()]
+            if not found:
+                raise Stop(f"{given!r} is not in `{SEQUENCE}`, which holds "
+                           + (", ".join(map(repr, sequence)) or "nothing") + " (§ 40).")
+            return found[0] + step
+    if not sequence:
+        return 0
+    new, held = _numbers(value), [_numbers(one) for one in sequence]
+    known = [one for one in held if one is not None]
+    if new is None or len(known) != len(held) or new in known \
+            or any(one >= other for one, other in zip(known, known[1:])):
+        return None
+    return next((at for at, one in enumerate(known) if one > new), len(known))
+
+
+def _main_root(root: str) -> str:
+    """The same skills root in the main checkout, or `root` itself where it is in no linked tree."""
+    asked = subprocess.run(
+        ["git", "-C", root, "rev-parse", "--path-format=absolute", "--show-toplevel",
+         "--git-common-dir"], capture_output=True, text=True, check=False)
+    lines = asked.stdout.splitlines()
+    if asked.returncode != 0 or len(lines) != 2 or os.path.basename(lines[1]) != ".git":
+        return root
+    inside = os.path.relpath(os.path.realpath(root), os.path.realpath(lines[0]))
+    return os.path.normpath(os.path.join(os.path.dirname(lines[1]), inside))
+
+
+def _places(sequence: list[str], value: str) -> bool:
+    return any(one.casefold() == value.casefold() for one in sequence)
+
+
+def _stated_at(root: str) -> list[str]:
+    """`sequence` as the configuration at `root` states it now."""
+    try:
+        return [str(one).strip() for one in reader.as_list(
+            reader.load(root, check_paths=False).get(SEQUENCE))]
+    except (reader.ConfigError, OSError) as error:
+        raise Stop(f"the configuration at {root!r} could not be read -- {error}") from error
+
+
+def record_place(root: str, sequence: list[str]) -> str:
+    """Write `sequence` into the configuration's own file, everything else in it kept.
+
+    ⛔ The write replaces the file whole and is read back through the reader, and a file that does
+    not carry the new order is put back as it was.
+    """
+    path = os.path.join(root, reader.CONFIG_PATH)
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            standing = handle.read()
+    except (OSError, UnicodeDecodeError) as error:
+        raise Stop(f"{path} could not be read, so the order was not changed -- {error}") from error
+    if configure.stated_line(standing, SEQUENCE) is None:
+        raise Stop(f"`{SEQUENCE}` is not stated in {path}, so its place cannot be written there. "
+                   "Add the grouping where the project states the order, then run this again.")
+    answers: reader.Block = {"ordering": {"record": {"sequence": list(sequence)}}}
+    text, _changed, unplaced = configure.edited(standing, answers)
+    if unplaced:
+        raise Stop(f"`{SEQUENCE}` in {path} is written in a shape this cannot edit. Add the "
+                   "grouping there by hand, then run this again.")
+
+    def put(content: str) -> None:
+        handle, beside = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".mjolnir-")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8", newline="") as written:
+                written.write(content)
+            os.chmod(beside, stat.S_IMODE(os.stat(path).st_mode))
+            os.replace(beside, path)
+        except OSError:
+            os.unlink(beside)
+            raise
+
+    try:
+        put(text)
+    except OSError as error:
+        raise Stop(f"{path} could not be written, so nothing was opened -- {error}") from error
+    try:
+        holds = _stated_at(root) == sequence
+        why = "it does not read back"
+    except Stop as error:
+        holds, why = False, str(error)
+    if not holds:
+        put(standing)
+        raise Stop(f"the new order was taken out of {path} again: {why}. Nothing was opened.")
+    return path
+
+
+def _placed(root: str, record: Record, value: str, before: str, after: str) -> int | None:
+    """The new grouping's place recorded, or the exit where it is not to be opened yet (§ 40).
+
+    ⛔ Recorded before anything is opened: an open grouping the order leaves out stops the queue of
+    every session. The queue is read in the main checkout, so in a linked tree the place is
+    written there and the grouping is opened once the main checkout places it.
+    """
+    sequence = list(record.get("sequence") or [])
+    if not _places(sequence, value):
+        at = place_of(value, sequence, before, after)
+        if at is None:
+            print(f"Where does {value!r} go in the order? It cannot be told from its name.\n"
+                  f"  the order now      : {', '.join(sequence)}\n"
+                  "  nothing was written and nothing was opened. Ask the person, then run this "
+                  "again with `--before <one of them>` or `--after <one of them>`.")
+            return PLACE_ASKED
+        sequence.insert(at, value)
+        path = record_place(root, sequence)
+        print(f"place recorded       : {value!r} is place {at + 1} of {', '.join(sequence)}\n"
+              f"  written to         : {path}\n"
+              "  ⚠️ the edit is not committed: it still has to land like any other change")
+    main = _main_root(root)
+    if os.path.realpath(main) != os.path.realpath(root) and not _places(_stated_at(main), value):
+        print(f"not opened           : the main checkout at {main} does not place {value!r} yet, "
+              "and opening it now would stop the queue of every other session. Run this again "
+              f"once the edit has landed there, or with `--root {main}`.")
+        return NOT_OPENED
+    return None
+
+
 def create(configuration: reader.Config, tracker: ports.Port, record: Record,
-           value: str | None) -> int:
+           value: str | None, root: str = ".", before: str = "", after: str = "") -> int:
     """The grouping carrier's half of bringing an ordering into existence (§ 40).
 
     ⛔ **A write through the port and nowhere else.** A grouping the tracker does not hold is one
@@ -1404,6 +1553,13 @@ def create(configuration: reader.Config, tracker: ports.Port, record: Record,
         )
     if not str(value or "").strip():
         raise Stop("`--create` needs the grouping's own value: name it with `--in <value>`.")
+    if record.get("order") == BY_SEQUENCE:
+        stopped = _placed(root, record, str(value).strip(), before.strip(), after.strip())
+        if stopped is not None:
+            return stopped
+    elif before or after:
+        raise Stop(f"`--before` and `--after` place a grouping in `{SEQUENCE}`, which this project "
+                   f"does not order by (`{ORDER}`).")
     answer = reader.as_block(_answered(
         tracker.create_in(record["grouping"], str(value).strip()),
         f"the grouping {record['grouping']!r}",
@@ -1612,6 +1768,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--create", action="store_true",
                         help="bring the grouping the record names into existence, through the "
                              "port — the grouping carrier's half of the bootstrap")
+    placing = parser.add_mutually_exclusive_group()
+    placing.add_argument("--before", default="",
+                         help="with --create, the grouping the new one goes just before")
+    placing.add_argument("--after", default="",
+                         help="with --create, the grouping the new one goes just after")
     args = parser.parse_args(argv, namespace=Arguments())
     # ⚠️ A key or a number, each in the shape the tracker names it -- ABC-12 as itself, and `#12`
     # or `12` as the number -- so a project on a keyed tracker can say which items it tested.
@@ -1624,6 +1785,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     tracker = ports.Port(configuration, ports.port_spec())
     try:
+        if (args.before or args.after) and not args.create:
+            raise Stop("--before and --after place the grouping --create opens, and nothing else")
         if args.startable:
             # ⛔ Before the record is resolved, which is the whole of what this mode is for: the
             # *may* question is answered by the tracker and § 4.6, so a project whose record does
@@ -1644,9 +1807,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"⚠️ {stale}", file=sys.stderr)
         if args.create:
             if args.stamp or args.tested or args.queue or args.bootstrap:
-                raise Stop("--create makes one write about the grouping and reads no record, so "
+                raise Stop("--create writes about the grouping alone and reads no record, so "
                            "--stamp, --tested, --queue and --bootstrap have nothing to act on")
-            return create(configuration, tracker, record, args.value)
+            return create(configuration, tracker, record, args.value, args.root,
+                          args.before, args.after)
         if args.bootstrap:
             if args.stamp or args.tested or args.queue:
                 raise Stop("--bootstrap writes nothing, so --stamp, --tested and --queue have "
@@ -1710,7 +1874,7 @@ def main(argv: list[str] | None = None) -> int:
         exit_code, _ready = pass_over(
             configuration, tracker, record, stamp=args.stamp, tested=tested, value=args.value)
         return exit_code
-    except Stop as stop:
+    except (Stop, reader.ConfigError) as stop:
         print(f"stopped: {stop}", file=sys.stderr)
         return 2
 

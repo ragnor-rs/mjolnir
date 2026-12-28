@@ -1187,3 +1187,12 @@ issue 965: shared code moves to lower modules; the import check counts an import
 as an edge
 
 Looked up at: https://docs.python.org/3/faq/programming.html
+
+## Dotted version numbers are compared part by part as numbers, the shorter padded with zeros
+
+Applies to: ordering or placing version numbers, such as milestones named by a version
+
+issue 995: a new milestone's place in the stated order is worked out this way when it is created, so
+0.10.0 goes after 0.9.0
+
+Looked up at: https://packaging.python.org/en/latest/specifications/version-specifiers/

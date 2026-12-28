@@ -133,7 +133,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/config.py" --grouping-default [--grouping
   [--from-value <the item's value of the mapped facet>] [--given <the grouping on the request>]
 ```
 
-- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a refusal.
+- ⛔ Read [`references/grouping.md`](references/grouping.md) when the answer is anything but a refusal, or the
+  person asked for a grouping that does not exist yet.
 - **A project carrying no grouping is a refusal naming the facet**, and the item is filed with
   none.
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -99,7 +100,12 @@ class Stood(TypedDict):
     writer_unread: Optional[str]
 
 
-class Offered(TypedDict):
+class _Within(TypedDict, total=False):
+    within: str
+    outside: str
+
+
+class Offered(_Within):
     """The item the ordering offers next, which a start would take."""
 
     item: Optional[str]
@@ -111,6 +117,26 @@ class Offered(TypedDict):
     unread: Optional[str]
     # The yielding labels the offered item carries, where nothing else was free (§ 5).
     yielded: list[str]
+
+
+class Current(TypedDict):
+    """The current milestone, or why there is none to read (§ 12).
+
+    `value` is None under `ORDER_READ` where no milestone is open. `names` is what a person calls
+    each open one, which some trackers hold apart from the value it is read by. `open` is every open one in the
+    stated order, and `missing` every open one the order leaves out.
+    """
+
+    state: str
+    value: Optional[str]
+    names: dict[str, str]
+    open: list[str]
+    missing: list[str]
+    why: str
+
+
+ORDER_READ, ORDER_MISSING, ORDER_UNREAD = "read", "missing", "unread"
+NO_ORDER, NO_ORDERING = "no_order", "no_ordering"
 
 
 class Rooted(Protocol):
@@ -311,6 +337,133 @@ def read_ordering(root: str) -> tuple[Optional[list[str]], str]:
     except (config.ConfigError, OSError, ValueError) as error:
         return None, f"the configuration could not be read ({type(error).__name__}: {error})"
     return ordering(resolved)
+
+
+def key_line(text: str, path: str) -> Optional[int]:
+    """The line, from one, a dotted key of a configuration's text stands on; None where it is not."""
+    wanted = path.split(".")
+    matched: list[int] = []
+    inside: list[Optional[int]] = [0]
+    for number, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip(" ")
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(stripped)
+        while matched and indent <= matched[-1]:
+            matched.pop()
+            inside.pop()
+        if inside[-1] is None:
+            inside[-1] = indent
+        found = re.match(r"[\"']?([\w-]+)[\"']?\s*:", stripped)
+        if indent != inside[-1] or found is None or found.group(1) != wanted[len(matched)]:
+            continue
+        if len(matched) + 1 == len(wanted):
+            return number
+        matched.append(indent)
+        inside.append(None)
+    return None
+
+
+def _repair_at(configuration: Project, key: str) -> str:
+    """Where an order is repaired: the configuration file, the key and the line it stands on."""
+    path = os.path.join(str(configuration.skills_root), ".claude", "mjolnir.yaml")
+    line: Optional[int] = None
+    try:
+        line = key_line(Path(path).read_text(encoding="utf-8"), key)
+    except (OSError, UnicodeDecodeError):
+        line = None
+    return f"`{key}` in `{path}`" + (f", line {line}" if line else "")
+
+
+def current_value(configuration: Project, tracker: Asks | None) -> Current:
+    """The first open milestone in the order the project states (§ 12, § 40).
+
+    The order is read as the closing-out pass reads it: the tracker's own wherever it places every
+    open milestone, else the stated `sequence`. ⛔ An open one the order leaves out makes the
+    reading refuse. It is never placed last, and its place is never guessed.
+    """
+    got: Current = {"state": ORDER_UNREAD, "value": None, "names": {}, "open": [],
+                    "missing": [], "why": ""}
+    record = {key: configuration.get(f"ordering.record.{key}")
+              for key in ("carrier", "grouping", "order", "sequence")}
+    order = record["order"]
+    if record["carrier"] != "grouping" or order not in ("tracker", "stated"):
+        return {**got, "state": NO_ORDER, "why": "the project states no order between milestones"}
+    if tracker is None:
+        return {**got, "why": "the tracker could not be reached"}
+    grouping = as_text(record["grouping"]) or None
+    sequence = [str(one).strip() for one in as_list(record["sequence"])]
+    kept = ""
+    held: Block = {}
+    try:
+        answered = tracker.open_in(grouping)
+        if not answered.performed:
+            kept = answered.detail
+        held = as_block(as_value(answered.result))
+        if getattr(answered, "failed", False):
+            return {**got, "why": f"which milestones are open could not be read: {answered.detail}"}
+    except config.ConfigError as error:
+        kept = str(error)
+    if held.get("at_limit"):
+        kept = "the tracker cut its listing of open milestones"
+    if kept:
+        if order != "stated":
+            return {**got, "why": f"which milestones are open could not be read: {kept}"}
+        return _by_sequence(got, tracker, grouping, sequence)
+    placed, loose = as_blocks(held.get("open")), as_blocks(held.get("unplaced"))
+
+    def names(one: Block) -> set[str]:
+        return {str(one.get("value")).casefold(), as_text(one.get("name")).casefold()}
+
+    def shown(one: Block) -> str:
+        return as_text(one.get("name")) or str(one.get("value"))
+
+    everything = [*placed, *loose]
+    if not loose:
+        ranked, missing = placed, []
+    elif order == "tracker":
+        ranked, missing = placed, loose
+    else:
+        ranked = [one for value in sequence for one in everything if value.casefold() in names(one)]
+        missing = [one for one in everything if not any(
+            value.casefold() in names(one) for value in sequence)]
+    got["open"] = [str(one.get("value")) for one in ranked]
+    got["names"] = {str(one.get("value")): shown(one) for one in ranked}
+    if missing:
+        said = ", ".join(shown(one) for one in missing)
+        got["missing"] = [shown(one) for one in missing]
+        repair = (f"Add it to {_repair_at(configuration, 'ordering.record.sequence')}, in the "
+                  "place it has" if order == "stated" else
+                  "Give it a due date on the tracker, whose order is the one read by "
+                  f"{_repair_at(configuration, 'ordering.record.order')}")
+        return {**got, "state": ORDER_MISSING,
+                "why": f"milestone {said} is open and the order does not place it. {repair}"}
+    return {**got, "state": ORDER_READ, "value": got["open"][0] if got["open"] else None,
+            "why": "read"}
+
+
+def _by_sequence(got: Current, tracker: Asks, grouping: Optional[str],
+                 sequence: Sequence[str]) -> Current:
+    """`current_value` where the tracker lists no open milestones: the first one with open work.
+
+    Such a tracker does not say an empty milestone is open, so one with no open issue is passed.
+    """
+    left: list[str] = []
+    for value in sequence:
+        try:
+            answered = tracker.items_in(grouping, value)
+            if not answered.performed:
+                return {**got, "why": f"the issues of {value} could not be read: {answered.detail}"}
+            held = as_block(as_value(answered.result))
+            if held.get("state") == "closed":
+                continue
+            standing = [tracker.standing(TERMINAL, one) for one in as_blocks(held.get("items"))]
+        except config.ConfigError:
+            continue
+        if any(not one.get("reached") and not one.get("closed") for one in standing):
+            left.append(value)
+    return {**got, "state": ORDER_READ, "open": left, "value": left[0] if left else None,
+            "names": {one: one for one in left}, "why": "read"}
 
 
 def next_offered(

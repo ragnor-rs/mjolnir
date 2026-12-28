@@ -94,8 +94,9 @@ refuses the key, and `sequence`, under any other carrier.
 | `tracker` | the tracker's own order, as [§ 3](06-s3-tracker-port.md#the-operations-and-what-an-absent-capability-does)'s `open_groupings` returns it (a version list's position, a milestone's due date). ⚠️ An open grouping with no place in that order leaves the order **unavailable**: the pass reports it as an edit to make, names the grouping and states no order. ⛔ A listing that went unread (the capability absent, a failed read, a shape the tracker keeps no order for, a listing cut by its bound) stops the pass, since the open groupings are what it reads |
 | `stated` | `sequence`, the grouping values in the order they are taken, earliest first. ⛔ **The tracker's own order wins wherever it places every open grouping**, and any disagreement with `sequence` is reported as a conflict. A disagreement means the two order two open groupings differently, or `sequence` leaves out an open grouping the tracker places |
 
-⛔ **The order is never a sort of the names.** It comes from the tracker or from `sequence`, and
-nothing here derives one.
+⛔ **The order is never a sort of the names.** It comes from the tracker or from `sequence`, and no
+reading derives one. A new grouping's place is worked out once, by the subsection below, and is read
+from `sequence` from then on.
 
 Where an order is stated, a pass reads every grouping it knows of, takes no value on its invocation,
 and refuses one. The groupings it knows of are the open ones and the ones `sequence` names. A closed
@@ -211,6 +212,25 @@ taken from the wrong place can fail to find a record that exists.
 Under `carrier: grouping` the same act is `create_grouping` and carries no approval of its own,
 the grouping being a named set rather than an order of work: what goes *into* it is the role's
 ordinary pass, and what the tracker holds about which is current is § 4.8's.
+
+### A new grouping, and the place recorded before it is open
+
+An open grouping the order leaves out stops `--queue` for every session. ⛔ So under `order: stated`
+a grouping is opened through `close_out.py --create --in <value>`, which puts its place in
+`sequence` first and only then opens it. A place given with `--before` or `--after` wins. Otherwise,
+where the new value and every value of `sequence` are dotted numbers and `sequence` ascends, the
+place is before the first greater one. Components are compared as numbers, the shorter value padded
+with zeros.
+
+| What the create meets | What it does |
+|---|---|
+| A place it can tell | Writes the value there, every other key and comment kept, then opens the grouping. The output says where it went and that the edit still has to land |
+| No place it can tell: a name that is no such number, an order holding one or not ascending, an equal number | Exits 5, printing the question that asks where it goes. ⛔ It writes nothing and opens nothing |
+| A linked work tree, the main checkout not placing the value yet | Writes the place in the tree and exits 6 without opening it, since the queue of every other session is read in the main checkout. The same command is run again once the edit has landed, or with the main checkout as `--root` |
+| A value the order already places | Writes nothing, and opens the grouping or answers that the tracker holds it. A creation cut short is finished this way |
+| `sequence` supplied by another file than the project's configuration | Refuses, naming the file |
+
+Under any other `order` it opens the grouping and writes no place.
 
 ### What a pass may not do, whatever the carrier
 
