@@ -32,6 +32,7 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -956,6 +957,10 @@ def _on_the_host(this: Pass, suite: reader.Block, scenarios: list[str]) -> None:
     _concluded(this, suite, scenarios, before, newest)
 
 
+STEP_UNKNOWN = "UNKNOWN STEP"
+LOG_TIME = re.compile(r"^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+
+
 @dataclass
 class Ended:
     run: str
@@ -966,25 +971,79 @@ class Ended:
     counts: list[int]
 
 
-def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> Ended:
+@dataclass
+class Read:
+    """One run's conclusion and log, held so the checks sharing its job read it once."""
+
+    ended: reader.Block | None = None
+    log: reader.Block | None = None
+
+
+def _checks_own(check: str, named: str, ended: reader.Block) -> reader.Block:
+    """The one check's reading off the run its job shares with others (§ 2)."""
+    for one in reader.as_blocks(ended.get("checks")):
+        if one.get("check") != check:
+            continue
+        if one.get("reading") == host_checks.NEVER_STARTED:
+            raise Halt(STOP, f"`{check}` of {named}: {reader.as_text(one.get('because'))}")
+        return one
+    return {"because": "the host's answer carries no reading of it"}
+
+
+def _steps_own(check: str, named: str, lines: list[str], green: bool) -> tuple[list[str], str]:
+    """The lines one check's step printed, and why they are not all of them where some have none."""
+    own: list[str] = []
+    adrift: list[str] = []
+    for line in lines:
+        parts = line.split("\t", 2)
+        if len(parts) < 3 or parts[1] in ("", STEP_UNKNOWN) \
+                or not performance.LOG_PREFIX.match(line):
+            adrift.append(parts[-1])
+        elif parts[1] == check:
+            own.append(line)
+    if not adrift:
+        return own, ""
+    for line in adrift:
+        found = executed.EXECUTED_LINE.match(LOG_TIME.sub("", line).strip())
+        if green and found is not None and int(found.group("count")) == 0:
+            raise Unread(f"{named} printed `executed 0` on a line its log gives to no step, so "
+                         f"whether `{check}` executed anything is not established")
+    return own, f"its log gives {len(adrift)} line(s) to no step"
+
+
+def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block,
+              check: str | None = None, read: Read | None = None) -> Ended:
     run = reader.as_text(listed.get("run"))
     named = f"run {run} of `{workflow}`"
-    ended = _host(this, "conclusion", run, "yes")
+    read = read or Read()
+    if read.ended is None:
+        read.ended = _host(this, "conclusion", run, "yes")
+    ended = read.ended
     if ended.get("commit") != head:
         raise Unread(f"{named} ran at {ended.get('commit')}, and only a run at exactly {head} "
                      "counts")
     reading = ended.get("reading")
-    if reading is None:
+    if reading is None and (check is None or "checks" not in ended):
         raise Unread(f"{named} has not concluded: {ended.get('unanswered')}")
+    if check is not None and reading != host_checks.SUPERSEDED:
+        own = _checks_own(check, named, ended)
+        reading, named = own.get("reading"), f"`{check}` of {named}"
+        ended = own
     if reading not in (host_checks.GREEN, host_checks.FAILED):
         raise Unread(f"{named} has no result: {ended.get('because')}")
-    log = _host(this, "log", run, performance.WHOLE_LOG)
+    if read.log is None:
+        read.log = _host(this, "log", run, performance.WHOLE_LOG)
+    log = read.log
     whole = log.get("lines") == log.get("of")
-    printed = "\n".join(performance.LOG_PREFIX.sub("", line)
-                        for line in reader.as_text(log.get("text")).splitlines())
-    counted = test_results.counts(printed) if whole else (None, [])
+    lines, adrift = reader.as_text(log.get("text")).splitlines(), ""
+    if check is not None:
+        lines, adrift = _steps_own(check, named, lines, reading == host_checks.GREEN)
+    printed = "\n".join(performance.LOG_PREFIX.sub("", line) for line in lines)
+    counted = test_results.counts(printed) if whole and not adrift else (None, [])
     why = ""
-    if counted[0] is None:
+    if adrift and whole:
+        why = adrift
+    elif counted[0] is None:
         stated = sum(1 for line in printed.splitlines()
                      if executed.EXECUTED_LINE.match(line.strip()))
         why = ("its log came back in part" if not whole
@@ -994,7 +1053,7 @@ def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block) -> End
     stated_counts = [int(found.group("count")) for line in printed.splitlines()
                      for found in [executed.EXECUTED_LINE.match(line.strip())] if found is not None]
     return Ended(run, listed.get("event"), reading == host_checks.GREEN, counted, why,
-                 stated_counts if whole else [])
+                 stated_counts if whole and not adrift else [])
 
 
 def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,

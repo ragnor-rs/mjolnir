@@ -1891,6 +1891,13 @@ def self_test() -> int:
           proposed_full_suite(unmirrored) == (
               [{"workflow": "Unit tests"}, {"workflow": "Browser tests"}, {"workflow": "Build"}],
               ["`Lint`"]), f"proposed {proposed_full_suite(unmirrored)!r}")
+    sharing: Block = {"host": {"checks": [{"workflow": "Short checks", "jobs": [
+        {"job": "one", "step": "Reader tests", "mirrors": "a-runner"},
+        {"job": "one", "step": "Lint", "mirrors": "a-linter"}]}]},
+        "checks_local": [{"command": "a-runner"}]}
+    check("⛔ a check that shares a job is listed or named by its own name, and never its workflow",
+          proposed_full_suite(sharing) == ([{"check": "Reader tests"}], ["`Lint`"]),
+          f"proposed {proposed_full_suite(sharing)!r}")
     suite, asked_of_it, _said = suite_of({"release": a_release, "test_tiers": no_tier})
     both_ways = " ".join(config.as_text(one.get("owed_because")) for one in asked_of_it)
     check("⛔ with nothing that runs tests it is asked, with both ways to answer",

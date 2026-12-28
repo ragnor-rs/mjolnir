@@ -1,5 +1,9 @@
 # Finish: a run that concluded red, step 6
 
+⛔ The red is named by its check, from `settle`'s `failed`, with its run. A job several checks share
+gives one name for each that failed, and its log holds the lines of all of them: read the ones of
+that check's step.
+
 A log is fetched through the port and never by a client here, and it comes back as a tail with both
 counts beside it, so a log that was cut says so:
 
