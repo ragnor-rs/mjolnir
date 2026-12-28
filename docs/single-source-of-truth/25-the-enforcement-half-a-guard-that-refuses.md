@@ -9,7 +9,9 @@
   records what the person picked, off the harness's record of it, and the guard passes `waived` only
   against that pick. A session can still write `approved` through the plain recorder, which refuses
   it only where the last question on the change was the offer and the pick was another, by
-  [schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does).
+  [schema § 7](../../plugins/mjolnir/config/schema/10-s7-carrier.md#a-done-check-a-person-answers-holds-the-merge-before-the-ask-does),
+  and where a lost connection cut a question off that is still unanswered, by
+  [schema § 11](../../plugins/mjolnir/config/schema/14-s11-session-context.md#a-session-at-work-is-kept-awake-and-resumed-after-a-lost-connection).
 - **A question that can end the work, put without its mark.** The suite reddens on shipped text that
   joins such a question to one depending on it, and the question hook refuses a call that puts a
   marked one beside another

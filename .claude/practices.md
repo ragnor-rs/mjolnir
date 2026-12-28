@@ -635,6 +635,55 @@ issue 918: run_log.py note records a skill entered on both paths
 
 Looked up at: https://code.claude.com/docs/en/hooks
 
+## A hook that wakes a session states its own timeout, since the default is 600 seconds
+
+Applies to: asyncRewake hooks
+
+issue 996: resume.py wait states 18000 s, above its pauses
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A Stop hook reads what still runs from background_tasks in its input
+
+Applies to: background work at the end of a turn
+
+issue 996: awake.py keeps the hold while a command or an agent runs after a turn
+
+Looked up at: https://code.claude.com/docs/en/hooks
+
+## A hold against idle sleep is tied to the process it is for and ends with it
+
+Applies to: keeping a computer awake
+
+issue 996: caffeinate -i -w follows the helper, which follows Claude Code
+
+Looked up at: https://keith.github.io/xcode-man-pages/caffeinate.8.html
+
+## On Linux the idle lock alone is taken, by its own name
+
+Applies to: keeping a computer awake
+
+issue 996: systemd-inhibit --what=idle, with no administrator rights
+
+Looked up at: https://systemd.io/INHIBITOR_LOCKS/
+
+## After a lost connection the pauses grow, are capped and jittered, and the attempts are limited
+
+Applies to: retrying a lost connection
+
+issue 996: five pauses up to 60 minutes, with up to 10 percent added at random
+
+Looked up at:
+https://builder.aws.com/content/3EumjoZascWd1oZiEgL8ORlv3qE/timeouts-retries-and-backoff-with-jitter
+
+## A hook finds the Claude Code process in CLAUDE_PID
+
+Applies to: the process a helper follows
+
+issue 996: awake.py follows that process and its start time
+
+Looked up at: https://code.claude.com/docs/en/env-vars
+
 ## A leftover resource whose owner cannot be confirmed is kept and named, never deleted
 
 issue 894: a line another tree's listing prints, or whose owner went unread, stays with its reason

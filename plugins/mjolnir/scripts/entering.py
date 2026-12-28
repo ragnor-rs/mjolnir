@@ -225,6 +225,35 @@ def dispatches(lines: list[str]) -> list[Dispatch]:
     return order
 
 
+BACKGROUND_COMMAND = re.compile(r"background (?:with ID: |\(ID: )([A-Za-z0-9_-]+)")
+
+
+def background_commands(lines: list[str]) -> list[str]:
+    shells: set[str] = set()
+    running: list[str] = []
+    for record in records(lines):
+        for body in _notifications(record):
+            task = NOTIFIED_TASK.search(body)
+            if task and task.group(1) in running:
+                running.remove(task.group(1))
+        for part in _parts(record):
+            if part.get("type") == "tool_use":
+                if part.get("name") == "Bash":
+                    shells.add(_text(part.get("id")))
+                stopped = _text(_block(part.get("input")).get("task_id"))
+                if part.get("name") == STOPPING_TOOL and stopped in running:
+                    running.remove(stopped)
+            elif part.get("type") == "tool_result" and _text(part.get("tool_use_id")) in shells:
+                shells.discard(_text(part.get("tool_use_id")))
+                named = _text(_block(record.get("toolUseResult")).get("backgroundTaskId"))
+                found = BACKGROUND_COMMAND.search(" ".join(_strings(part.get("content"))))
+                started = named or (
+                    found.group(1) if found and "toolUseResult" not in record else "")
+                if started and started not in running:
+                    running.append(started)
+    return running
+
+
 # --- the turn, read off the same records -------------------------------------
 #
 # What the `Stop` hook's entry arm reads (`check_reply_defers_nothing.entry_reading`): which tools

@@ -132,6 +132,9 @@ host:
     - workflow: "Save owed"
       mirrors: "python3 plugins/mjolnir/scripts/save_owed.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
+    - workflow: "Keep running"
+      mirrors: "python3 plugins/mjolnir/scripts/_keep_running_suite.py --self-test"
+      triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
     - workflow: "Local checks"
       mirrors: "python3 plugins/mjolnir/scripts/local_checks.py --self-test"
       triggers: ["pull_request -> *", "push -> main", "push -> release/*"]
@@ -1111,6 +1114,7 @@ test_tiers:
       - workflow: "Session figures"
       - workflow: "Compaction snapshot"
       - workflow: "Save owed"
+      - workflow: "Keep running"
       - workflow: "Local checks"
       - workflow: "Local Python"
       - workflow: "Affected tests"

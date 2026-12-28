@@ -11569,6 +11569,26 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          lambda data: at("context.artifacts", {
              "carrier": "none", "absent_reason": "a planted reason",
              "max_age_minutes": 60})(data)),
+        ("a charge written as a flag, which reads as one percent",
+         "context.keep_awake.min_charge", at("context.keep_awake", {"min_charge": True})),
+        ("a charge above a full battery", "context.keep_awake.min_charge",
+         at("context.keep_awake", {"min_charge": 101})),
+        ("a charge that is no whole number", "context.keep_awake.min_charge",
+         at("context.keep_awake", {"min_charge": 20.5})),
+        ("a keep-awake block that states no charge", "context.keep_awake.min_charge",
+         at("context.keep_awake", {})),
+        ("a keep-awake block with a key the surface does not state", "context.keep_awake",
+         at("context.keep_awake", {"min_charge": 20, "a_planted_key": 1})),
+        ("a number of attempts written as a flag", "context.resume.attempts",
+         at("context.resume", {"attempts": True})),
+        ("no attempts at all, which the absent block states", "context.resume.attempts",
+         at("context.resume", {"attempts": 0})),
+        ("more attempts than the harness is known to wake", "context.resume.attempts",
+         at("context.resume", {"attempts": 8})),
+        ("a resume block that states no attempts", "context.resume.attempts",
+         at("context.resume", {})),
+        ("a resume block with a key the surface does not state", "context.resume",
+         at("context.resume", {"attempts": 5, "a_planted_key": 1})),
         # § 21's entries, and every one of these refusals is permissive too: each
         # leaves a reader reporting the guard as configured while the entry holds
         # no call, or leaves the names it would clear with nowhere to live.

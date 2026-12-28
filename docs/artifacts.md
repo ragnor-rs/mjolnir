@@ -98,6 +98,7 @@ directory. What `tools/check_artifacts.py` holds this document to, and what it c
 | `_config_suite.py` | asserts where each store resolves, over planted configurations |
 | `_log_store.py` | resolves where the run log is kept, for `run_log.py` and what prints it |
 | `holder.py` | keeps which session holds a claim: the state of a process, not a text |
+| `_session_work.py` | keeps what a session's turn is doing, and the helper that keeps the computer awake, under `mjolnir/awake`: the state of a process, not a text |
 | `_holder_suite.py` | runs the writers of the item stores under a planted holder, in a planted repository |
 | `session_start.py` | sweeps what a finished session left, and reads the holder's state |
 | `_ledger_suite.py` | keeps ledgers and asserts where every record is kept, in planted repositories |

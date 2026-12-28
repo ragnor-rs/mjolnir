@@ -4354,6 +4354,16 @@ def main(argv: list[str]) -> int:
             if refused:
                 print(f"Refused: {refused} ⛔ Nothing was written.")
                 return 2
+        if args.verdict == APPROVED:
+            import _session_work  # noqa: PLC0415
+
+            open_still = _session_work.interrupted_question(holder.identity(), ".")
+            if open_still:
+                print("Refused: a lost connection cut this session off while a question was "
+                      "open, and the person has not answered it since. The automatic message "
+                      f"that went on with the work approves nothing. Put it again: {open_still} "
+                      f"({_session_work.CITATION}). ⛔ Nothing was written.")
+                return 2
         report, status = write_record(args.change, args.question, args.given, args.by, stamp,
                                       args.head, verdict=args.verdict)
         print(report)
