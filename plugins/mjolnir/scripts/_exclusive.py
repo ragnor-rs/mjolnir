@@ -217,7 +217,8 @@ def _who_holds(entry: Block, store: Path, session: str, now: float) -> str:
     line = _tickets(entry, store, now)
     ahead = [named(ticket)
              for _path, ticket in line[:_ahead(line, session, _whose(entry))]]
-    said = [f"{verb} {', '.join(f'{names.count(one)} from {one}' for one in dict.fromkeys(names))}"
+    said = [f"{verb} " + ", ".join(f"{names.count(one)} from {one}"
+                                   for one in sorted(set(names), key=names.index))
             for verb, names in (("its leases are", held), ("in line ahead are", ahead)) if names]
     return f" ({'; '.join(said)})" if said else ""
 

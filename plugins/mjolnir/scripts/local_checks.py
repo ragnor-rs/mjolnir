@@ -42,7 +42,7 @@ import sys
 import tempfile
 import time
 from types import FrameType
-from typing import IO, Callable, Iterator
+from typing import IO, Callable, Iterator, Protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -1045,7 +1045,11 @@ def a_project(where: str, checks: list[reader.Block], host: reader.Block | None 
     return root
 
 
-def queued_here(repository: str, check_that: Callable[..., None]) -> None:
+class Check(Protocol):
+    def __call__(self, name: str, ok: bool, detail: object = "", /) -> None: ...
+
+
+def queued_here(repository: str, check_that: Check) -> None:
     config = reader.load(repository)
     entry = next((one for one in exclusive.resources_here(config)
                   if one.get("shared_as") == "local-checks"), None)
