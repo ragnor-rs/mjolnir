@@ -7,6 +7,15 @@ conversation
 
 Looked up at: https://code.claude.com/docs/en/sub-agents
 
+## A check for YAML comments reads the text between the scanner's tokens and block scalar headers
+
+Applies to: finding comments in YAML, which its parser drops
+
+issue 1011: the check that the project's configuration carries no comment; a comment on a block
+scalar's header line lies inside the scalar's token, so that line is read separately
+
+Looked up at: https://raw.githubusercontent.com/adrienverge/yamllint/master/yamllint/parser.py
+
 ## A known false positive is suppressed by its exact identity, never by a pattern or a prefix
 
 issue 660: the env report's harness-set names, held as exact names in boundary.py, each joining on a

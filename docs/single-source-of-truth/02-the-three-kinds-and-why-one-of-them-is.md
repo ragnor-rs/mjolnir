@@ -33,6 +33,7 @@ renumbered every reference below, and the run stayed green.
 | 17 | `every question that can end the work cites the rule` | Every text that puts a question one of whose answers ends the work cites the rule putting it alone and first, and names its mark | the starting, restoring, implementing, filing, gating, deploying, releasing, adoption and setup roles, at each such ask | forbidding |
 | 18 | `the release suite lists every check a push starts` | Every `host.checks` entry a push starts is in this repository's `test_tiers.at_release.full_suite`, nothing else is, and an entry no push starts is named beside the list with its reason | this repository's own configuration | computed |
 | 19 | `every split document's index lists its parts` | A document split into parts lists each one, as its headings stand, at its own path | every document of `docs/` with a directory of its name | computed |
+| 20 | `the configuration carries no comment` | `.claude/mjolnir.yaml` holds no comment, except a check named as left out inside `test_tiers.at_release.full_suite`; each one found is named by its line | this repository's own configuration, the example configurations excepted | forbidding |
 
 Check 2 runs in the direction nobody checks by hand: a section added to the schema with nothing
 recording why it has that shape fails the build when it is added. It holds **every level the

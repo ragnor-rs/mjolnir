@@ -3587,8 +3587,8 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
 
     print()
     print("and into this repository's own file, which is the shape an adopter has")
-    # ⛔ The arm no fixture reproduces. A dumped configuration has no comments,
-    # its keys are sorted and its list sits at its key's column; a hand-written
+    # ⛔ The arm no fixture reproduces. A dumped configuration has its keys sorted,
+    # its list at its key's column and no list written on one line; a hand-written
     # one has the opposite of all three. This repository's own file is the only
     # instance of the second shape in reach, and the whole argument for a
     # textual insertion is that it keeps what a dump would take out.

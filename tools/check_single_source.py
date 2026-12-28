@@ -3026,7 +3026,8 @@ def _plant_a_configuration(*lines: str) -> Callable[[Tree], Tree]:
 
 
 PLANTED_LEFT_OUT = '# left out: "A planted suite": a planted reason'
-A_SUITE = ("test_tiers:", "  at_release:", "    full_suite:", '      - workflow: "A suite"')
+AN_ENTRY = '      - workflow: "A suite"'
+A_LIST = ("test_tiers:", "  at_release:", "    full_suite:")
 
 
 def _plant_a_comment_in_an_example(tree: Tree) -> Tree:
@@ -3048,12 +3049,12 @@ VIOLATIONS = [
      _plant_a_configuration("other:", "  at_release:", "    full_suite:",
                             "      " + PLANTED_LEFT_OUT, '      - workflow: "A suite"')),
     (NO_COMMENT, "the left-out form after the list has ended",
-     _plant_a_configuration(*A_SUITE, "    " + PLANTED_LEFT_OUT, "  other: true")),
+     _plant_a_configuration(*A_LIST, AN_ENTRY, "    " + PLANTED_LEFT_OUT, "  other: true")),
     (NO_COMMENT, "the left-out form below a key after the list",
-     _plant_a_configuration(*A_SUITE, "    other:", "      " + PLANTED_LEFT_OUT,
+     _plant_a_configuration(*A_LIST, AN_ENTRY, "    other:", "      " + PLANTED_LEFT_OUT,
                             "      - one")),
     (NO_COMMENT, "the left-out form at the end of an entry",
-     _plant_a_configuration(*A_SUITE[:3], A_SUITE[3] + "  " + PLANTED_LEFT_OUT)),
+     _plant_a_configuration(*A_LIST, AN_ENTRY + "  " + PLANTED_LEFT_OUT)),
     (NO_COMMENT, "a comment on a block scalar's header",
      _plant_a_configuration("one: >-  # a planted comment", "  text")),
     (NO_COMMENT, "a comment after a block scalar",
