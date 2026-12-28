@@ -650,6 +650,7 @@ open_questions:
 contract:
   scope: item
 critics: 1
+critic_areas: none
 qa_passes: 3
 goal:
   source: condition

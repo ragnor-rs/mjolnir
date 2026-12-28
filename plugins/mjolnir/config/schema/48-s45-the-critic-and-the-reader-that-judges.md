@@ -118,8 +118,8 @@ by the dispatching role. It decides nothing here, and
 [§ 49](52-s49-a-merge-a-projects-policy-admits-and-the.md#49-a-merge-a-projects-policy-admits-and-the-record-it-writes) reads it against the harness's
 own record of that agent ending, which is how a merge policy tells a critic's pass from one the
 implementing session wrote itself. `critic.py` holds the id's shape, and the digest of what the
-critic itself wrote — its use, head, criterion and findings, without the reproductions or the `agent`
-the dispatching role adds — that both sides compare.
+critic itself wrote — its use, head, criterion, areas and findings, without the reproductions or the
+`agent` the dispatching role adds — that both sides compare.
 
 ⚠️ What the format holds is the shape, never authorship, as § 44 states for the ledger. The
 findings file is plain JSON, so a reproduction written by hand with the current binding and a
@@ -154,11 +154,62 @@ Where several read one diff they are dispatched side by side, each at the same h
 same brief, and none is told what another found. Each hands back its own report, and each report is
 reproduced and tallied on its own. A finding two of them raise is fixed once.
 
+⛔ **No brief confines a critic to part of the change**, whatever the project states about areas. A
+change given two critics is meant to be read twice, and one split between them is read once.
+`critic.py briefs` holds the briefs of a round before the dispatch and names each departure: a brief
+that differs from the others, and wording that hands a critic a half or tells it to leave the rest.
+⚠️ It looks for listed wordings, so a sentence that confines a critic in other words is the
+dispatching role's to see. Each departure left in a brief is named in the review's reply.
+
+**The findings of several critics are shown together, grouped by defect, and none is dropped.** The
+dispatching role says which findings are about one defect. `critic.py together` then shows each
+group with every finding's own id and probe, a finding one critic alone raised as a group of one,
+and two that contradict each other both, each marked with the other. Nobody votes: a finding counts
+where its own probe reproduced it.
+
+### The areas several critics answer for
+
+Where a project states `critic_areas: by_change`
+([§ 46](49-s46-the-settings-a-verified-loop-reads-and.md#46-the-settings-a-verified-loop-reads-and-the-default-each-one-keeps)),
+each critic of the diff is given areas of the change to answer for. It starts with them, still reads
+the whole change, and reports whatever else it sees. An area is a piece of work with its own files
+and questions, and never a persona.
+
+| area | what it answers for | when a change needs it |
+|---|---|---|
+| `behaviour` | whether the code does what was asked and planned, and whether its tests show it | every change |
+| `texts` | whether what is written about the product and its rules is still true and stated once | a touched path is a document, or a document describes what changed |
+| `harm` | money, who may do what, what becomes public, what is deleted or cannot be undone | a touched path matches `guarded` or `irreversible` ([§ 57](60-s57-the-model-and-the-reasoning-effort-a.md#a-level-follows-what-the-change-can-break)), the project states neither list, or the code pays, publishes, deletes or changes who may do what |
+| `structure` | whether code stands where it belongs and is built as the project and the person settled | code moves between files, or a file that others use is added |
+
+- **Who reads.** The areas never add a critic: `critics` and the radius give the number, and
+  the needed areas are shared out over it. One critic alone holds all of them.
+- **What decides.** `critic.py areas` reads the paths the change touches. What a path cannot show
+  of the table's last column, the role adds with its reason. An area is never taken away by hand,
+  and a change whose paths cannot be read needs all four. The reply names each area left out, with
+  the reason.
+- **The brief** is the same for every critic, except for the one line that names its areas. It
+  carries this table, so that a name in that line has its meaning beside it.
+- **The report** states the areas its critic was given, under `areas`. One that states none, as
+  every report did before areas existed, is still read, and answers for no area.
+- ⛔ **A review does not end while an area the change needs has no report.** `critic.py covered`
+  names the area. A report read at an earlier commit of the change counts, since a finding is held
+  to its head by its probe. An area first needed after a fix is read by one critic at the new head:
+  another reading of the change, and not one more critic side by side. Where no critic can be
+  dispatched, the review stops there and names the areas.
+
+Every class of defect the review reads a diff for belongs to exactly one area, and the marker on the
+class in the reviewing role's list is the one statement of which. With `critic_areas: none`, the
+default, no critic is given an area and every brief is the same.
+
 ### What the critic's carrier holds, and what it never decides
 
 `critic.py` holds the tool list, the format, the reproduction's binding and the count. `form`
 prints the format, `agent` holds a definition's tool list, `probes` lists the probes to be read,
 `reproduce` runs them, and `tally` exits zero only where no finding counts. `figures` counts what
-the kept `diff` readings of a time range found, as numbers and by tree, and decides nothing. Whether
+the kept `diff` readings of a time range found, as numbers, by tree and by the areas a report
+states, and decides nothing. The first reading of a head is its first report, with each later one
+that states an area no earlier one did, so critics sharing out one change are read together. A first
+report that states no area is the first reading by itself. Whether
 a finding is right, and whether a probe tests what its finding claims, are the dispatching role's
 reading. The carrier holds neither.

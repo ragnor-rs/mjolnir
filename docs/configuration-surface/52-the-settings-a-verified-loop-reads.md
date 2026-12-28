@@ -28,6 +28,10 @@ is
 - **`critics` is read by the reviewing role, for the diff alone.** Its default is still one. A
   configuration that stated a larger number while the key was marked unread gets that many critics
   on each diff from the version that removed the mark.
+- **`critic_areas` is `none` until a comparison says otherwise.** The areas cost no further critic, and
+  whether critics with areas find more than critics with one brief is unmeasured: one study reports
+  that four specialists judged code no better than one judge did
+  ([2511.16708](https://arxiv.org/abs/2511.16708), as reported). #980 compares the two.
 - **The empty arm is spelled `none`, never `off`.** The configuration is YAML, and a YAML 1.1
   reader takes a bare `off` as the boolean false, which would then be refused as a value outside the
   alternation it was written from.

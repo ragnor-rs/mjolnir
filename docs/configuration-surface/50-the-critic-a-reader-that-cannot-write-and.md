@@ -50,6 +50,21 @@ a critic which proposes a fix and then grades it is grading itself. The rule is
   Every new setting defaults to the old behaviour, and the old behaviour is one delegated read.
   The section names the key without declaring it, as § The loop does for the merge setting, and
   § 46 declares it.
+- **Areas over a whole reading, and never halves**, at
+  [`schema.md § 45 → The areas several critics answer for`](../../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#the-areas-several-critics-answer-for)
+  (#979). Sessions had begun to split a change between its two critics by hand. Of the 17 changes
+  two critics read at one commit between 2026-12-25 and 2026-12-27, seven were split in halves,
+  and there both found 12 of 165 defects; on the two read with one brief, both found 12 of 29. The
+  defects were matched by eye and the changes differ in size, so the rows rank nothing. What they
+  show is that a half is read once, on the changes given two critics to be read harder. An area
+  keeps the whole reading and says who answers for what. The person decided that critics take
+  areas, that each reads the whole change, and that findings are grouped and never dropped. The
+  definition stays one, and the areas travel in the brief.
+- **A group, and not a merge**, at
+  [`schema.md § 45 → How many critics run`](../../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run).
+  Formats for the results of several analysers let a merge keep one occurrence of a repeated result.
+  Here each finding keeps its id and its probe, because the probe is what counts and two probes for
+  one defect can disagree.
 - **The carrier holds the shape and the count, and never the judgement**, at
   [`schema.md § 45 → What the critic's carrier holds`](../../plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md#what-the-critics-carrier-holds-and-what-it-never-decides).
   Whether a finding is right is a reading. What a script can hold is that the tool list reads

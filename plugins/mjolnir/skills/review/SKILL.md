@@ -154,6 +154,11 @@ change's own plan, the threads, the gate, and step 9's record. Step 5 is not swi
 is dispatched and after every push of a fix: how many critics read the diff, and at which effort, is
 there, and the review does not end short of it.
 
+⛔ Read [`references/areas.md`](references/areas.md) when `config.py --facets critic_areas` prints
+`by_change`, before the critic is dispatched, after every push of a fix and before step 9: which
+areas each critic answers for is there, and the review does not end while an area the change needs
+has no report.
+
 **4b. The diff.** ⛔ Work from [`references/diff.md`](references/diff.md) when 4a did not
 come back `skip`, which is the standing case, and read it here where step 1 did not, or the window
 was compacted since.
@@ -446,7 +451,11 @@ role writes to: the change's body, a review comment, and this reply.
 - where the project reads a change's radius, the `line` the last reading printed, and what each
   critic ran at;
 - the critic's findings as `tally` read them: how many counted, and each unreproduced or stale one
-  with why;
+  with why. Where several critics read the diff, the findings as `critic.py together` groups them,
+  none left out;
+- each departure `critic.py briefs` named that stayed in a brief, with where the words stand;
+- where the project gives critics areas, the `reply_line` that names the areas read and each one left
+  out with its reason;
 - where § 59's step ran: whether the practice note was read back or none was kept, the documents
   the design was read against, every departure found, and every rule recorded from a correction;
 - whether the kept implementation plan was read back or none was kept, and every step the change

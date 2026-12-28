@@ -818,6 +818,7 @@ verify:
 contract:
   scope: none
 critics: 1
+critic_areas: none
 qa_passes: 3
 goal:
   source: condition

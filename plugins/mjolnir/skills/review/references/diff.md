@@ -15,8 +15,18 @@ first, and each `unapplied` and `report` line goes in the reply
 ([§ 57](../../../config/schema/60-s57-the-model-and-the-reasoning-effort-a.md#what-a-role-does-with-its-level)). ⛔ How
 many critics read the diff is the project's `critics`, as `config.py --facets critics` prints it,
 unless `levels.py radius show --item <the item> --root <work-root>` exits other than 3: then
-[`radius.md`](radius.md) is read before the dispatch, and says how many and at which effort. Their
-findings are taken seriously, but a delegated pass that found nothing is not a verdict:
+[`radius.md`](radius.md) is read before the dispatch, and says how many and at which effort. Each
+brief is written to a file outside the tree, and the briefs are held before the dispatch, by
+[`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" briefs --file <a brief> [--file <the next>]… --skills-root <skills-root>
+```
+
+Exit 1 names each departure: correct the brief and hold it again. Words that stand in a text the
+brief hands over word for word, such as the item's condition, stay, and the reply names them with
+where they stand. What the file holds is what the dispatch carries. The critics' findings are taken
+seriously, but a delegated pass that found nothing is not a verdict:
 
 - **A latent defect scores as a non-defect.** Reviewing a change that *was* a gate, every
   independent scorer reproduced a real defect and every one returned the same middling confidence,
@@ -60,6 +70,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" reproduce --file <the findings
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" tally --file <the findings> --root <work-root>
 ```
 
+Where several critics read the diff, their findings are then shown together, by
+[`§ 45`](../../../config/schema/48-s45-the-critic-and-the-reader-that-judges.md#how-many-critics-run). Name
+the findings about one defect with `--same`, and those that contradict each other with `--against`,
+each as its report's place in the command and its id, `1:f2`:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" together --file <the first findings> --file <the next>… \
+  [--same 1:f1,2:f3]… [--against 1:f2,2:f4]… --root <work-root>
+```
+
 A finding `tally` counts is a finding about this change, and step 5 fixes it. A finding it reads
 unreproduced is reported as unreproduced, with why. It is never counted toward the verdict and never
 dropped silently. This role may still reproduce such a finding itself, and then it is this role's
@@ -68,7 +88,8 @@ anything is said about it.
 
 **The classes the diff is read for beyond the code's own correctness:**
 
-- **A document the change contradicts and does not update.** Where the project maintains documents
+- **A document the change contradicts and does not update.** Area: `texts`.
+  Where the project maintains documents
   that state its behaviour, a change whose behaviour no longer matches one of them is a finding
   against *this* change, and the document moves on this branch rather than in a later item. The
   test is three-way — whether the change **contradicts, extends or invalidates** what a document
@@ -95,19 +116,22 @@ anything is said about it.
   before its fix and after, never left out once raised. A change that carries several items has
   both commands run for each. One that carries none keeps no reading: the documents are read all
   the same, and each wrong one is a finding.
-- **The specification the change contradicts.** Where the project keeps a specification of its
+- **The specification the change contradicts.** Area: `texts`.
+  Where the project keeps a specification of its
   own, [`§ 62`](../../../config/schema/69-s62-the-documents-that-describe-what-a-project-does.md#62-the-documents-that-describe-what-a-project-does-kept-true-by-the-change-that-alters-them) does not cover it, and a change that contradicts, extends or invalidates it is a
   finding by the same three-way test. The role states which ref it read it at rather than
   defaulting to the tree, since the work tree answers about unreleased behaviour. The ref is
   [`§ 4.8`](../../../config/schema/07-s4-work-item-facets.md#48-grouping--what-a-set-of-items-is-planned-into)'s `ref_prefix` joined onto the grouping's own value, where the project carries a
   grouping of that kind: the role reads it there, and asks only where the facet names no prefix.
-- **A layering or boundary rule the change crosses.** These are the findings most likely to be
+- **A layering or boundary rule the change crosses.** Area: `structure`.
+  These are the findings most likely to be
   waved through, because each looks local and reads as style. The tier most likely to break on a
   review fix is the one the finding never mentioned — a type moved between packages, for one — so a
   boundary fix re-runs the checks that assert boundaries, named or not.
-- **A restated fact.** A count, a list or a derivation written in a second place is a copy of
+- **A restated fact.** Area: `texts`.
+  A count, a list or a derivation written in a second place is a copy of
   something that lives in the first, and the remedy is to delete it, never to synchronise it.
-- **A practice the design departs from**, where the project runs
+- **A practice the design departs from.** Area: `structure`. Read where the project runs
   [`§ 59`](../../../config/schema/65-s59-the-practices-a-projects-software-is.md#59-the-practices-a-projects-software-is-written-to-collected-looked-up-and-read-against)'s step. The note the implementing leg kept and the files the project states its
   practices in are read back, and the design is read against both:
 
@@ -130,7 +154,8 @@ anything is said about it.
   What each kind of departure is, what grounds no finding and what a note that was never kept
   means are that section's. An exit of 3 with no note kept is said in the reply, and the project's
   documents are then read here from `practices.py decide`.
-- **A change that departs from its own implementation plan.** The plan
+- **A change that departs from its own implementation plan.** Area: `behaviour`.
+  The plan
   [`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-design-stage-and-its-order) keeps for the item is read back,
   and the diff is read against its steps: a step the diff does not carry out, and a change the plan
   does not name, are each a finding unless the plan was kept again to say so.
@@ -142,7 +167,8 @@ anything is said about it.
   An exit of 1 with no implementation plan kept is said in the reply, never read as a plan the
   change matches. One read `stale` was kept over a branch since cut again, and is said in the reply
   as the design of another tree.
-- **A change that departs from its test plan.** The plan
+- **A change that departs from its test plan.** Area: `behaviour`.
+  The plan
   [`§ 47`](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#the-test-plan-and-the-scenarios-written-before-the-first-edit)
   keeps for the item is read back by the same command, under `tests`, and the change's tests are
   read against its lines. Each of these is a finding: a planned test the change does not carry; a
@@ -161,14 +187,15 @@ anything is said about it.
   script tells the two apart. The output goes into the critic's brief. A line the person approved is
   read as it stands now. A test plan never kept, on an item designed before it had one or one
   the person wrote by hand, is said in the reply and grounds no finding.
-- **A split of a rules file**, a change that moves text out of one over its ceiling. The merge guard
+- **A split of a rules file**, a change that moves text out of one over its ceiling. Area: `texts`.
+  The merge guard
   holds that no unit of text is lost
   ([`§ 38`](../../../config/schema/41-s38-the-documents-a-project-holds-to-a.md#a-rules-file-over-its-ceiling-and-the-split-that-brings-it-back));
   what is read here is what it cannot: whether each line naming a moved document says *when* to
   read it, so that a session meeting that condition would open it, whether a moved list kept the
   sentence that introduces it, and whether a section every session needs was moved out. The lines
   are the ones `rules_files.py check` prints.
-- **A design that brings back an option the person rejected**, where a
+- **A design that brings back an option the person rejected.** Area: `structure`. Read where a
   [§ 47 deeper round](../../../config/schema/50-s47-an-items-research-and-the-read-only.md#a-deeper-round-after-every-proposal-is-rejected)
   ran for the item. The record is read back, and a step of the implementation plan or a change
   that carries an option under `rejected` is a finding, unless `chosen_later` names it:
@@ -179,7 +206,7 @@ anything is said about it.
 
   A record that is not `kept` means no round ran, and grounds no finding.
 
-- **A comment nobody asked for**, by
+- **A comment nobody asked for.** Area: `behaviour`. Read by
   [`§ A comment in code`](../../../config/schema/03-the-loop.md#a-comment-in-code-is-written-where-somebody-asked-for-it-or-a-tool-reads-it).
   Only lines the change adds are read. The finding names the file and the line and says the comment
   is unrequested, with no word about how it is written. Before it is raised, the item, the stated
@@ -187,6 +214,11 @@ anything is said about it.
   finds the added line in the diff against the base, so it stops counting once the comment is gone.
   The fix is to remove the comment, in this change. Where a comment was asked for and is missing,
   that is the finding instead; where nobody asked, a missing comment is none.
+
+- **A harm the change lets through or causes.** Area: `harm`. The diff is read for what it does to
+  money, to who may do what, to what becomes public, and to what is deleted or cannot be undone. A
+  payment taken twice, a check that no longer refuses, a private value written where others read it,
+  and a deletion with no way back are each a finding.
 
 Where the diff adds or changes a test, it is read against the surface's discipline —
 [`§ The loop`](../../../config/schema/03-the-loop.md#what-earns-a-test-and-what-makes-its-red-believable), cited

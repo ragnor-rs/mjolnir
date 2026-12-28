@@ -12161,6 +12161,8 @@ def _validate_levels(data: Block, facts: Facts) -> None:
 # § 46's two keys whose values no marker constrains: how many critics run, and
 # the budget. Both are counts.
 CRITICS_KEY = "critics"
+CRITIC_AREAS_KEY = "critic_areas"
+CRITIC_AREAS_BY_CHANGE = "by_change"
 GOAL_BUDGET_PATH = "goal.budget"
 ATTEMPTS_PATH = "orchestration.attempts"
 WIDTH_PATH = "orchestration.width"

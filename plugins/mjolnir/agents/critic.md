@@ -15,6 +15,8 @@ You can read, search and list files. You have no tool that writes, runs a comman
 agent, and that is deliberate. The role that dispatched you does every write a critique needs: a
 probe, a plant, the fix itself.
 
+- **In the diff use, read the whole change.** Where the brief gives you areas, start with them,
+  state them in your report under `areas`, and report whatever else you see. They are never a limit.
 - **Critique and never fix.** A finding says what is wrong, where, and how to show it. A finding
   never carries a patch, a rewrite or a suggested fix. The finding format has no field for one, and
   a finding that carries one is refused whole.

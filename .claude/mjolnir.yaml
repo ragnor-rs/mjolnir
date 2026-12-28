@@ -3748,6 +3748,7 @@ documents:
         - "plugins/mjolnir/config/schema/53-s50-an-items-legs-run-as-one-pipeline-and.md"
         - "plugins/mjolnir/config/schema/56-s53-the-running-change-a-persons.md"
         - "plugins/mjolnir/config/schema/64-whether-a-project-can-adopt-this.md"
+        - "plugins/mjolnir/skills/review/references/areas.md"
         - "plugins/mjolnir/skills/review/references/diff.md"
         - "plugins/mjolnir/skills/review/references/fix-and-push.md"
         - "plugins/mjolnir/skills/review/references/item-invocation.md"
@@ -3764,6 +3765,12 @@ documents:
         - "plugins/mjolnir/skills/review/references/test-tiers.md"
         - "plugins/mjolnir/skills/review/references/threads.md"
         - "plugins/mjolnir/skills/review/references/uninspected.md"
+      derived_from: ["plugins/mjolnir/config/schema.md"]
+    - document: "plugins/mjolnir/skills/review/references/areas.md"
+      may_name:
+        - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
+        - "plugins/mjolnir/skills/review/references/diff.md"
+        - "plugins/mjolnir/skills/review/references/radius.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/diff.md"
       may_name:
@@ -3790,6 +3797,7 @@ documents:
         - "plugins/mjolnir/config/schema/69-s62-the-documents-that-describe-what-a-project-does.md"
         - "plugins/mjolnir/skills/finish/references/open-the-change.md"
         - "plugins/mjolnir/skills/implement/references/product-documents.md"
+        - "plugins/mjolnir/skills/review/references/areas.md"
         - "plugins/mjolnir/skills/review/references/diff.md"
         - "plugins/mjolnir/skills/review/references/radius.md"
         - "plugins/mjolnir/skills/implement/references/test-change.md"
@@ -3814,6 +3822,7 @@ documents:
         - "plugins/mjolnir/config/schema/34-s31-test-tiers--what-each-one-needs-before.md"
         - "plugins/mjolnir/config/schema/48-s45-the-critic-and-the-reader-that-judges.md"
         - "plugins/mjolnir/config/schema/60-s57-the-model-and-the-reasoning-effort-a.md"
+        - "plugins/mjolnir/skills/review/references/areas.md"
         - "plugins/mjolnir/skills/review/references/fix-and-push.md"
       derived_from: ["plugins/mjolnir/config/schema.md"]
     - document: "plugins/mjolnir/skills/review/references/local-checks.md"
@@ -5322,6 +5331,7 @@ open_questions:
 contract:
   scope: none
 critics: 1
+critic_areas: none
 qa_passes: 3
 goal:
   source: condition

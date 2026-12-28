@@ -2425,6 +2425,11 @@ ANSWERED_BY: dict[str, Answer] = {
         "How many reviewing agents should read each change's diff, side by side? Unstated, "
         "one. Each one more costs another whole reading (§ 45).",
     ),
+    "critic_areas": ask(
+        "Should each reviewing agent be given areas of the change to answer for, such as the "
+        "documents or what could do harm, while it still reads the whole change? Unstated, no: "
+        "each one is given the same brief (§ 45).",
+    ),
     "qa_passes": ask(
         "How many QA critic passes may refuse on one commit before the reviewing role "
         "stops and asks you whether to keep going or to carry the open findings to the "
