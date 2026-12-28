@@ -632,7 +632,7 @@ def _areas_command(chosen: str, args: argparse.Namespace) -> int:
         list(read.needed), {one: load(one) for one in _args(args, "file")},
         critic_areas.change_commits(run, base, head))
     _print({"runs": True, "holds": not missing, "missing": list[reader.Value](missing),
-            "brief_line": critic_areas.areas_line(missing) if missing else None,
+            "brief_line": critic_areas.areas_line(missing or list(read.needed)),
             "reports": reports, **answer})
     return 1 if missing else 0
 
@@ -1112,8 +1112,10 @@ def _area_cases(where: str) -> int:
                code == 1 and read["missing"] == ["harm"]
                and read["brief_line"] == critic_areas.areas_line(["harm"]), read)
     code, read = covering(code_report, texts_report, harm_report)
-    check_that("reports of the change's earlier commit count, and the full set exits 0",
-               code == 0 and read["missing"] == [], read)
+    check_that("reports of the change's earlier commit count, and the full set exits 0, with the line "
+               "one more critic would carry",
+               code == 0 and read["missing"] == []
+               and read["brief_line"] == critic_areas.areas_line(["behaviour", "texts", "harm"]), read)
     for name, path in (("read on another branch", report("other", neither, ("harm",))),
                        ("that states no area", report("silent", both, ()))):
         code, read = covering(code_report, texts_report, path)

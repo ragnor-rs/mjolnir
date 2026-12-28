@@ -38,12 +38,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/critic.py" covered --base <the base's ref
   --file <a report>… [--add <area>="<why>"]… --root <work-root> --skills-root <skills-root>
 ```
 
-- **Exit 0** ⇒ every area the change needs has a report.
+- **Exit 0** ⇒ every area the change needs has a report. The `brief_line` printed then names every
+  needed area, for a critic [`radius.md`](radius.md) still owes.
 - **Exit 1** ⇒ ⛔ the review does not end. `missing` names the areas. A critic
-  [`radius.md`](radius.md) still owes takes them; where it owes none, one critic is dispatched at the
-  new head with the `brief_line` printed. Its findings are reproduced, counted and fixed as the first
-  ones were, and the command is run again. Where no critic can be dispatched, this pass stops there
-  and the reply names the areas. An answer of `refused` alone is a wrong `--add`: correct it and run
-  the command again.
+  [`radius.md`](radius.md) still owes takes them; where it owes none, one critic is dispatched at
+  the new head with the `brief_line` printed. Its findings are reproduced, counted and fixed as
+  the first ones were, and the command is run again. Where no critic can be dispatched, the depth
+  `quick`, this pass stops there and the reply names the areas. An answer of `refused` alone is a
+  wrong `--add`: correct it and run the command again.
 - **Exit 2** ⇒ the reading was not taken: a stop that names what could not be read, never an area
   taken as read.
