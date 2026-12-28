@@ -56,7 +56,8 @@
   the change first, then the runs, the reviewing leg's record (its depth, quoted rather than
   summarised), the evidence with each held criterion, the design decisions and what the merge does
   after it, each group labelled once with its facts listed under it and a blank line between
-  groups, then the merge asked, alone.
+  groups, then the merge asked, alone. A change with no item behind it says so in the words that
+  subsection states, here and in the facts file, and names no other item in its place.
 - ⛔ **The ask fits the question tool**, which refuses a question over about 2,000 characters and
   shows the person nothing. A plain ask too long for it puts the merge, the address, the item, the
   runs and each design decision in one line, and the rest in the message before it.

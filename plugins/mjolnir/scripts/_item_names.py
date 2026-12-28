@@ -11,6 +11,11 @@ CITATION = "schema § 8 → What a reply says below the opening, and where the r
 # not bare: the person is told the title exists and was not read, never left with a number alone.
 UNREAD = "title unread"
 
+NO_ISSUE = "no issue is behind this change"
+_SAYS_NO_ISSUE = re.compile(r"(?i)\b" + r"\s+".join(NO_ISSUE.split()) + r"\b")
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|«[^»\n]*»|„[^“”\n]*[“”]|‘[^’\n]*’"
+                     r"|(?<![\w'])'[^'\n]+'(?!\w)")
+
 # The words prose puts before a work number. ⚠️ Closed lists, safe in the direction that matters: a
 # word they do not carry leaves a bare reference missed, never one invented.
 _NOUNS = r"(?:issues?|items?|PRs?|pull\s+requests?|changes?|tickets?|cards?|tasks?|branch(?:es)?)"
@@ -155,6 +160,21 @@ class Unnamed(NamedTuple):
     part: str
     change: bool
     listed: bool
+    without_issue: bool = False
+
+
+def without_issue(text: str, key: Optional[str] = None) -> list[str]:
+    prose = _QUOTED.sub(lambda quoted: " " * len(quoted.group(0)), _CODE.sub(_blanked, text))
+    seen = occurrences(text, key)
+    changes = {one.identifier for one in seen if one.change}
+    named_outside = [one for one in seen
+                     if one.identifier in changes and prose[one.end - 1] != " "]
+    found: list[str] = []
+    for said in _SAYS_NO_ISSUE.finditer(prose):
+        before = [one.identifier for one in named_outside if one.end <= said.start()]
+        if before and before[-1] not in found:
+            found.append(before[-1])
+    return found
 
 
 def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
@@ -164,12 +184,13 @@ def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
     sequence they are one number, and on one where they do not, a title tells them apart. A
     reference counts as titled where any occurrence carries a title. A change -- told from an item
     by the three forms § 8 states -- counts as named only where the text also names, titled,
-    another piece of work: the item it is for.
+    another piece of work: the item it is for, or says in § 8's words that it has none.
     """
     seen = occurrences(text, key)
     titled = {one.identifier for one in seen if one.titled}
     changes = {one.identifier for one in seen if one.change}
     listed = {one.identifier for one in seen if one.listed}
+    itemless = without_issue(text, key)
     found: list[Unnamed] = []
     order: list[str] = []
     for one in seen:
@@ -179,11 +200,12 @@ def unnamed(text: str, key: Optional[str] = None) -> list[Unnamed]:
         change = identifier in changes
         if identifier not in titled:
             part = "title"
-        elif change and not titled - {identifier}:
+        elif change and identifier not in itemless and not titled - {identifier}:
             part = "item"
         else:
             continue
-        found.append(Unnamed(identifier, part, change, identifier in listed))
+        found.append(Unnamed(identifier, part, change, identifier in listed,
+                             identifier in itemless))
     return found
 
 
@@ -211,10 +233,11 @@ def refusal(found: list[Unnamed], subject: str) -> str:
             f"what is meant ({CITATION}). Put each one's title next to it, quoted as the tracker "
             f'or host holds it -- `#7 "Its title"` -- reading it through the tracker port\'s '
             f"`read_item` or the host, or write `({UNREAD})` where it could not be read.")
-        if any(one.change for one in untitled):
+        if any(one.change and not one.without_issue for one in untitled):
             sentences.append(
                 'A change also names the item it is for: `PR #<n> "Its title", for #<m> "The '
-                "item's title\"`.")
+                "item's title\"`; or says that it has none: `PR #<n> \"Its title\", "
+                f"{NO_ISSUE}`.")
         if any(one.listed for one in untitled):
             sentences.append(
                 "Where `item N` is a position in a list rather than a tracker's item, reword it "
@@ -224,14 +247,16 @@ def refusal(found: list[Unnamed], subject: str) -> str:
         first = itemless[0].identifier
         # ⚠️ Where an untitled reference stands beside the change, it may be the item it is for:
         # the item is then present and only its title is missing, which no grammar tells apart.
-        state, repair = (("missing or untitled", "Add the item beside it, titled, or title it "
+        state, repair = (("missing or untitled", "add that item beside it, titled, or title it "
                           "where it is already named")
-                         if untitled else ("missing", "Add the item beside it, titled"))
+                         if untitled else ("missing", "add that item beside it, titled"))
         sentences.append(
             f"{subject} names a change whose title is present and whose item is {state}: "
-            f"{listed}. A change is named by its title and the item it is for ({CITATION}). "
-            f'{repair} -- `PR {_shown(first)} "Its title", for #<m> "The item\'s title"` -- and '
-            "keep the change's number and its address as they are.")
+            f"{listed}. A change is named by its title and the item it is for, or by its title and "
+            f"the words that say it has none ({CITATION}). Where an issue is behind it, {repair} -- "
+            f'`PR {_shown(first)} "Its title", for #<m> "The item\'s title"`. Where none is, say so '
+            f'after its title -- `PR {_shown(first)} "Its title", {NO_ISSUE}`. '
+            "Keep the change's number and its address as they are.")
     return " ".join(sentences)
 
 
