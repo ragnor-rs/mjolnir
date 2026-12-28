@@ -18,6 +18,7 @@ from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
@@ -867,10 +868,35 @@ def _leaves(noted: Path) -> str:
     return f"sleep {STANDS_FOR} & echo $! > '{noted}'; wait"
 
 
+def _noted(noted: Path) -> str:
+    return noted.read_text().strip() if noted.exists() else ""
+
+
+@contextlib.contextmanager
+def _bounds_of(command: str, noted: Path | None = None) -> Iterator[list[float | None]]:
+    asked: list[float | None] = []
+
+    def wait(self: subprocess.Popen[bytes], timeout: float | None = None) -> int:
+        if self.args == command:
+            asked.append(timeout)
+            until = time.monotonic() + STANDS_FOR / 2
+            while noted and not _noted(noted) and time.monotonic() < until:
+                time.sleep(0.05)
+        began = time.monotonic()
+        while (code := self.poll()) is None:
+            if timeout is not None and time.monotonic() - began >= timeout:
+                raise subprocess.TimeoutExpired(command, timeout)
+            time.sleep(0.01)
+        return code
+
+    with mock.patch("subprocess.Popen.wait", wait):
+        yield asked
+
+
 def _gone(noted: Path) -> bool:
-    written = noted.read_text().strip() if noted.exists() else ""
+    written = _noted(noted)
     if not written:
-        return True
+        return False
     until = time.monotonic() + STANDS_FOR / 2
     while time.monotonic() < until:
         try:
@@ -3595,13 +3621,14 @@ def _self_test() -> int:
         # The child outlives its shell unless the whole group is stopped, so whether it is still
         # there is what says whether it was.
         late, began = Path(tmp) / "late", time.monotonic()
-        stopped = _message(lambda: release(
-            one, "feature/t", tree, teardown=_leaves(late),
-            seconds_left=lambda: float(TEARDOWN_FLOOR_SECONDS))) or ""
+        with _bounds_of(_leaves(late), late) as bounds:
+            stopped = _message(lambda: release(
+                one, "feature/t", tree, teardown=_leaves(late),
+                seconds_left=lambda: float(TEARDOWN_FLOOR_SECONDS))) or ""
         took = time.monotonic() - began
         suite.ok("⛔ a teardown past its bound is stopped, reported, and the tree kept",
-                 "did not finish in 5s" in stopped and took < STANDS_FOR
-                 and Path(tree).exists(), f"{took:.1f}s {stopped}")
+                 "did not finish in 5s" in stopped and bounds[:1] == [TEARDOWN_FLOOR_SECONDS]
+                 and took < STANDS_FOR and Path(tree).exists(), f"{took:.1f}s {bounds} {stopped}")
         suite.ok("⛔ along with what it started", _gone(late))
         released_said = release(one, "feature/t", tree, teardown=record)
         saw = ran.read_text().split("\n")
@@ -3715,18 +3742,20 @@ def _self_test() -> int:
         # The child outlives its shell unless the whole group is stopped, so whether it is still
         # there is what says whether it was.
         noted, began = Path(tmp) / "noted", time.monotonic()
-        said = refused_with(_leaves(noted), seconds_left=lambda: 1.0)
+        with _bounds_of(_leaves(noted), noted) as bounds:
+            said = refused_with(_leaves(noted), seconds_left=lambda: 1.0)
         suite.ok("⛔ one that does not answer in time is stopped, and the tree is kept",
-                 whole() and "did not finish in 1s" in said
-                 and time.monotonic() - began < STANDS_FOR, said)
+                 whole() and "did not finish in 1s" in said and bounds[:1] == [1]
+                 and time.monotonic() - began < STANDS_FOR, f"{bounds} {said}")
         suite.ok("⛔ along with what it started", _gone(noted))
         held_limit, began = RESOURCE_UP_SECONDS, time.monotonic()
         setattr(claim, "RESOURCE_UP_SECONDS", 1)
-        said = refused_with(f"sleep {STANDS_FOR}")
+        with _bounds_of(f"sleep {STANDS_FOR}") as bounds:
+            said = refused_with(f"sleep {STANDS_FOR}")
         setattr(claim, "RESOURCE_UP_SECONDS", held_limit)
         suite.ok("⛔ the limit is the check's own where the caller states no bound",
-                 whole() and "did not finish in 1s" in said
-                 and time.monotonic() - began < STANDS_FOR, said)
+                 whole() and "did not finish in 1s" in said and bounds[:1] == [1]
+                 and time.monotonic() - began < STANDS_FOR, f"{bounds} {said}")
         # What the command can see is written down by the command.
         record = (
             f"(echo \"$MJOLNIR_TREE\"; test -d \"$MJOLNIR_TREE\" && echo standing; "
