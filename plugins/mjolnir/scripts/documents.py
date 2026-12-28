@@ -1315,9 +1315,8 @@ class Unreadable(Exception):
     """A base, a file or a command the budget needed and could not read."""
 
 
-# How the branch a change is against is derived where the run's event names
-# none. `None` in a rendered copy, which runs on a pull-request event; the
-# toolkit's own copy sets the claim carrier's derivation below the sentinel.
+# Where the base comes from when the run states none: the claim carrier's
+# derivation, set below the sentinel here and written in by `render`.
 DERIVE_BASE: Optional[Callable[[str], str]] = None
 
 # How the budget at a base is read. `None` in a rendered copy, which reads its
@@ -1339,7 +1338,8 @@ def integration(root: str) -> str:
     if DERIVE_BASE is None:
         raise Unreadable(
             "this run states no base branch (`GITHUB_BASE_REF`) and this copy carries no "
-            "derivation of one, so whether the change raises a ceiling is unread"
+            "derivation of one, so whether the change raises a ceiling is unread; run the "
+            "install step again, which writes one into the copy"
         )
     try:
         return DERIVE_BASE(root)
@@ -2335,7 +2335,7 @@ import _git_refs as git_refs  # noqa: E402 -- the one derivation of the integrat
 
 
 def _from_the_claim_carrier(root: str) -> str:
-    return git_refs.integration_branch(root, "origin")
+    return git_refs.tree_base(root, "origin")
 
 
 def _budget_from_the_configuration(root: str, base: str) -> Block | None:
@@ -2386,6 +2386,7 @@ def render(stated: Block) -> str:
             f"the vendored half states {head.count(PLACEHOLDER)} {PLACEHOLDER!r} lines "
             "where a render needs exactly one to substitute"
         )
+    head = git_refs.with_standalone_base(head)
     return head.replace(PLACEHOLDER, rendered_stated(stated), 1) + RENDER_TAIL
 
 
@@ -3515,6 +3516,41 @@ def _budget_through_git(check: Callable[[str, bool, str], None]) -> None:
                   ran.returncode == 0 and "warn  `documents.budget.baseline docs/a-document.md "
                   "tokens`" in ran.stdout,
                   f"exit {ran.returncode}: {ran.stdout[-400:]}{ran.stderr[-400:]}")
+
+            published = os.path.join(where, "published.git")
+            for args in (["init", "-q", "--bare", "-b", "main", published],
+                         ["-C", root, "remote", "add", "origin", published],
+                         ["-C", root, "push", "-q", "origin", "main"],
+                         ["-C", root, "remote", "set-head", "origin", "main"]):
+                subprocess.run(["git", *args], check=True, capture_output=True)
+            os.environ.pop("GITHUB_BASE_REF", None)
+
+            def told_nothing() -> subprocess.CompletedProcess[str]:
+                return subprocess.run([sys.executable, "-I", copy_path], cwd=where,
+                                      capture_output=True, text=True, check=False)
+
+            found_it = told_nothing()
+            check("told no base, a rendered copy finds it and prints the raise against it",
+                  found_it.returncode == 0 and "warn  `documents.budget.baseline "
+                  "docs/a-document.md tokens`" in found_it.stdout,
+                  f"exit {found_it.returncode}: {found_it.stdout[-400:]}{found_it.stderr[-400:]}")
+            stray = os.path.join(root, "docs", "a-stray.md")
+            with open(stray, "w", encoding="utf-8") as out:
+                out.write("# Declared nowhere\n")
+            subprocess.run(["git", "-C", root, "add", "docs/a-stray.md"], check=True,
+                           capture_output=True)
+            broken = told_nothing()
+            check("and is red there on a governed document no row declares",
+                  broken.returncode == 1 and "docs/a-stray.md" in broken.stdout,
+                  f"exit {broken.returncode}: {broken.stdout[-400:]}{broken.stderr[-400:]}")
+            subprocess.run(["git", "-C", root, "rm", "-qf", "docs/a-stray.md"], check=True,
+                           capture_output=True)
+            with open(copy_path, "w", encoding="utf-8") as out:
+                out.write(render({"root": ".", "facet": facet}).replace("= _derived_base", "= None"))
+            planted = told_nothing()
+            check("with its derivation taken out the same copy fails for the base alone",
+                  planted.returncode == 1 and "states no base branch" in planted.stdout,
+                  f"exit {planted.returncode}: {planted.stdout[-400:]}{planted.stderr[-400:]}")
     finally:
         if was is None:
             os.environ.pop("GITHUB_BASE_REF", None)

@@ -31,7 +31,7 @@ from _branch_names import ref_is_for_item  # noqa: E402
 from _git_refs import (  # noqa: E402
     ClaimError, LEASE, REFS_PREFIX, _local_branch, a_work_tree, base_branch, change_in, git,
     grouping_ref, host_slug, integration_branch, merged_with_commit, record_base, recorded_base,
-    refs_for_item, remote_ref_sha, remote_url,
+    refs_for_item, remote_ref_sha, remote_url, standalone_base, tree_base,
 )
 from _test_fixtures import _bare_world  # noqa: E402
 from claim import (  # noqa: E402
@@ -4446,6 +4446,34 @@ def _self_test() -> int:
             derived = str(exc)
         suite.ok("and where it cannot be derived the caller is told, not given a guess",
                  "could not be derived" in (derived or ""), str(derived))
+
+    print("\nthe base of the tree a check runs in, here and in a copy that imports nothing of ours:")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        stack = tempfile.TemporaryDirectory(dir=tmp)
+        _, one, two = _bare_world(stack)
+        written: dict[str, object] = {}
+        exec(compile("from __future__ import annotations\nimport subprocess\n"  # noqa: S102
+                     "from typing import Callable, Optional\n" + standalone_base(),
+                     "a-standalone-copy", "exec"), written)
+        derived_there = written["DERIVE_BASE"]
+
+        def read_both(root: str) -> list[object]:
+            there = derived_there(root) if callable(derived_there) else None
+            return [tree_base(root, "origin"), there]
+
+        suite.ok("with nothing recorded it is the remote's default",
+                 read_both(one) == ["main", "main"], str(read_both(one)))
+        git(one, "checkout", "--quiet", "-b", "feature/8-y")
+        record_base(one, "feature/8-y", "release/y")
+        suite.ok("a base the claim recorded is read before the default",
+                 read_both(one) == ["release/y", "release/y"], str(read_both(one)))
+        git(one, "checkout", "--quiet", "--detach")
+        suite.ok("a detached head has no record and takes the default",
+                 read_both(one) == ["main", "main"], str(read_both(one)))
+        git(two, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+        suite.ok("a clone recording no default asks the remote",
+                 read_both(two) == ["main", "main"], str(read_both(two)))
 
     print("\nliveness reads a session below the tree's own root:")
 

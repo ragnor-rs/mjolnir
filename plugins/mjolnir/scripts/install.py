@@ -873,10 +873,8 @@ FACET_GATES = (
     ),
 )
 
-# ⛔ A pull request and nothing else. The register's change arm reads the base the
-# event states, and a run with no base has no change to hold; the documents' run
-# reads one only for a stated budget, and holding a change before it lands is
-# what a gate is.
+# ⛔ A pull request and nothing else: holding a change before it lands is what a
+# gate is, and the event states the base both runs read first.
 FACET_GATE_TRIGGER = "pull_request -> *"
 
 
@@ -1276,6 +1274,12 @@ def already_registered(configuration: config.Config, entry: Block) -> bool:
     return any(
         existing == entry for existing in as_list(configuration.get("host.checks"))
     )
+
+
+def keeping_the_reason(entry: Block, standing: Block | None) -> Block:
+    if standing is None or config.NOT_LOCALLY not in standing:
+        return entry
+    return {**entry, config.NOT_LOCALLY: standing[config.NOT_LOCALLY]}
 
 
 def registered_as(configuration: config.Config, workflow: str) -> Block | None:
@@ -1696,6 +1700,7 @@ def _one(configuration: config.Config, artifact: Artifact, *, write: bool) -> Bl
     # it replaces, not something the reader should be shown beside the new entry.
     standing = artifact.standing_entry(configuration) if entry is not None else None
     if entry is not None:
+        entry = keeping_the_reason(entry, standing)
         refusal = refuses_entry(configuration, entry, replacing=standing)
         if refusal is not None:
             return _state(artifact, UNSTATABLE, path, entry=entry, because=refusal)
@@ -3213,6 +3218,63 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               left == [second], str(left))
 
     print()
+    print("a reason the project wrote on an entry this step registered is the project's")
+    with tempfile.TemporaryDirectory() as tmp:
+        everything = _a_project(tmp, title=A_TITLE_FORM, facets=dict(_A_FACET))
+        run(everything, write=True)
+        path = _file(everything)
+        reason = "a sentence the project wrote"
+        entries = {as_text(entry["workflow"]): entry
+                   for artifact in ARTIFACTS for entry in [artifact.entry(everything)] if entry}
+
+        def edited(change: Callable[[Block], None]) -> list[Block]:
+            stated = _parsed(_read(path))
+            for entry in as_blocks(as_block(stated["host"])["checks"]):
+                change(entry)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(_dumped(stated))
+            return as_blocks(_checks(config.load(tmp)))
+
+        def give_the_reason(entry: Block) -> None:
+            entry[config.NOT_LOCALLY] = reason
+
+        reasoned = edited(give_the_reason)
+        check("every entry this step registers is there with the reason on it",
+              len(entries) > 1 and {as_text(e["workflow"]) for e in reasoned} == set(entries)
+              and all(e.get(config.NOT_LOCALLY) == reason for e in reasoned), str(reasoned))
+        check("which is an entry the composed one is not equal to",
+              not any(already_registered(config.load(tmp), entry) for entry in entries.values()))
+        written_so = _read(path)
+        for ordinal in ("the next install", "the one after it"):
+            answers = _answers_of(run(config.load(tmp), write=True))
+            check(f"{ordinal} reports every artifact unchanged and leaves the file as it was",
+                  {_answer_of(answers, name) for name in answers} <= {UNCHANGED, NOT_WANTED}
+                  and _read(path) == written_so, str(answers))
+
+        for key, value in (("mirrors", "a-command-nobody-generates"), ("triggers", "push -> main")):
+            for kept in (reason, None):
+                def move(entry: Block, key: str = key, value: str = value,
+                         kept: str | None = kept) -> None:
+                    entry[key] = value
+                    entry.pop(config.NOT_LOCALLY, None)
+                    if kept is not None:
+                        entry[config.NOT_LOCALLY] = kept
+
+                edited(move)
+                run(config.load(tmp), write=True)
+                after = as_blocks(_checks(config.load(tmp)))
+                wanted_now = [entry if kept is None else {**entry, config.NOT_LOCALLY: kept}
+                              for entry in entries.values()]
+                check(f"other {key}, {'a reason' if kept else 'no reason'}: rewritten, once each",
+                      len(after) == len(wanted_now)
+                      and all(entry in after for entry in wanted_now), str(after))
+
+        edited(give_the_reason)
+        removal(config.load(tmp), write=True)
+        check("removal takes out an entry carrying a reason",
+              _checks(config.load(tmp)) == [], str(_checks(config.load(tmp))))
+
+    print()
     print("removal takes out both things installing wrote")
     with tempfile.TemporaryDirectory() as tmp:
         project = _a_project(tmp)
@@ -4319,7 +4381,7 @@ def self_test() -> int:  # noqa: C901 -- one assertion per property, read in ord
               green.stdout + green.stderr)
         bare_run = _isolated(copy)
         check("a run stating no base is refused rather than read as nothing to hold",
-              bare_run.returncode == 1 and "states no base" in bare_run.stderr,
+              bare_run.returncode == 1 and "change's own head" in bare_run.stderr,
               bare_run.stdout + bare_run.stderr)
 
     print()

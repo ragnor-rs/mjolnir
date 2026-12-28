@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import inspect
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +41,8 @@ REFS_PREFIX = "refs/heads/"
 # The variable in a local branch's configuration section that names the branch its claim was cut
 # from, where that is not the remote's default (§ 10 -> *The claim on a work item*).
 BASE_KEY = "mjolnir-base"
+
+UNDERIVED = "DERIVE_BASE: Optional[Callable[[str], str]] = None"
 
 
 class ClaimError(RuntimeError):
@@ -335,6 +339,33 @@ def base_branch(
     if recorded:
         return recorded, True
     return integration_branch(root, remote, timeout=timeout), False
+
+
+def tree_base(root: str | Path, remote: str, timeout: float | None = None) -> str:
+    named = git(root, "rev-parse", "--abbrev-ref", "HEAD", check=False, timeout=timeout)
+    branch = named.stdout.strip() if named.returncode == 0 else ""
+    return base_branch(root, remote, branch, timeout=timeout)[0]
+
+
+def standalone_base() -> str:
+    needed = (ClaimError, git, remote_url, integration_branch, recorded_base, base_branch,
+              tree_base)
+    body = "\n\n".join([
+        "from pathlib import Path",
+        f"REFS_PREFIX = {REFS_PREFIX!r}\nBASE_KEY = {BASE_KEY!r}",
+        *(inspect.getsource(part).rstrip() for part in needed),
+        'return tree_base(root, "origin")',
+    ])
+    return (f"def _derived_base(root: str) -> str:\n{textwrap.indent(body, '    ')}\n\n\n"
+            + UNDERIVED.replace("= None", "= _derived_base"))
+
+
+def with_standalone_base(vendored: str) -> str:
+    if vendored.count(UNDERIVED) != 1:
+        raise ValueError(
+            f"the vendored half states {vendored.count(UNDERIVED)} {UNDERIVED!r} lines where a "
+            "render needs exactly one to substitute")
+    return vendored.replace(UNDERIVED, standalone_base(), 1)
 
 
 def change_in(
