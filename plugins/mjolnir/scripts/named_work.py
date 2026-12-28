@@ -22,7 +22,8 @@ since a question names an item once in its text and again in a short option labe
 names it once and then by number. ⚠️ So a reference titled once and later meant as another item
 is missed; the person reading it covers that. A change is read by the three forms § 8 states, and
 a refusal names each reference under the part of its naming it misses: its title, or, for a change
-whose title is present, the item it is for.
+whose title is present, the item it is for or § 8's words that it has none. Those words are held
+against the change's body and branch, read on the host at the address the question gives.
 
 Measured on 2026-12-15 over every question this repository's sessions had put: 302 of 330 named
 work by number alone, nearly all a change offered for merge by its number with no title of its
@@ -82,17 +83,21 @@ import json
 import re
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Optional, Protocol
+from typing import TYPE_CHECKING, Optional, Protocol
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 from _item_names import (  # noqa: E402
-    CITATION, UNREAD, bare, named, occurrences, project_key, refusal, title_part, titled_text,
-    unnamed,
+    CITATION, NO_ISSUE, UNREAD, bare, misplaced, named, occurrences, project_key, refusal,
+    title_part, titled_text, unnamed, without_issue,
 )
+
+if TYPE_CHECKING:
+    from _leases import HostRun
 
 # What this carrier is, read from this file and declared nowhere else, by schema.md
 # § Whether a project can adopt this procedure at all.
@@ -300,8 +305,39 @@ def _is_the_mjolnir_bugs_own(tool_input: Mapping[str, object], root: Optional[st
         return False
 
 
+def _held_against_the_change(text: str, key: Optional[str], host: Optional[HostRun],
+                             clock: Callable[[], float]) -> tuple[list[str], list[str]]:
+    refused: list[str] = []
+    notes: list[str] = []
+    said = without_issue(text, key)
+    if not said:
+        return refused, notes
+    import _change_issue as change_issue  # noqa: PLC0415 -- the path is set at the top
+    from _leases import HOST_TIMEOUT  # noqa: PLC0415
+
+    until = clock() + HOST_TIMEOUT
+    for identifier in said:
+        pages = change_issue.pages_of(text, identifier)
+        if not pages:
+            notes.append(change_issue.unread(identifier, "the question gives no address of it that "
+                                             "this hook can read"))
+        for page in pages:
+            left = int(until - clock())
+            try:
+                found, why = (change_issue.read(page, left, key, host) if left > 0
+                              else ([], "no time was left to read it"))
+            except Exception as error:  # noqa: BLE001 -- a hook that raises would stop every question
+                found, why = [], f"{type(error).__name__} while reading it"
+            if why:
+                notes.append(change_issue.unread(identifier, why))
+            if found:
+                refused.append(change_issue.contradiction(identifier, found, "This question"))
+    return refused, notes
+
+
 def answer(payload: Mapping[str, object], key: Optional[str] = None,
-           configured: Optional[bool] = None) -> dict[str, object]:
+           configured: Optional[bool] = None, host: Optional[HostRun] = None,
+           clock: Callable[[], float] = time.monotonic) -> dict[str, object]:
     """The `PreToolUse` answer: a refusal where the question names work by number alone, where a
     declared design question carries no option rejecting every proposal, where a question declared
     able to end the work shares its call, where an option offers to file work found under the
@@ -325,11 +361,18 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
             or _is_the_announcements_own(tool_input, root)
             or _is_the_mjolnir_bugs_own(tool_input, root)):
         return {}
-    found = unnamed(question_text(tool_input), key if key is not None else project_key(root))
+    text = question_text(tool_input)
+    key = key if key is not None else project_key(root)
+    found = unnamed(text, key)
     unrejected = missing_rejection(tool_input)
     reasons: list[str] = []
     if found:
         reasons.append(refusal(found, "This question"))
+    stray = misplaced(text, "This question", key)
+    if stray:
+        reasons.append(stray)
+    contradicted, unread = _held_against_the_change(text, key, host, clock)
+    reasons.extend(contradicted)
     if unrejected:
         reasons.append(
             f"A design question carries no option rejecting every proposal: "
@@ -351,7 +394,8 @@ def answer(payload: Mapping[str, object], key: Optional[str] = None,
     if bundled:
         reasons.append(bundled)
     if not reasons:
-        return {}
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                       "additionalContext": " ".join(unread)}} if unread else {}
     return _deny(" ".join(reasons) + " Then ask the question again.")
 
 
@@ -532,6 +576,190 @@ def _hold_offer(check: Callable[[str, bool, str], None], key: str) -> None:
     ):
         said = put(_block(tool_input["tool_input"]))
         check(f"{label}: admitted", said == {}, json.dumps(said))
+
+
+def _states_no_issue(unit: str) -> bool:
+    return (f"`{NO_ISSUE}`" in unit and "merge_offer.py compose" in unit
+            and "the statement went unread" in unit)
+
+
+def _hold_no_issue(check: Callable[[str, bool, str], None], key: str) -> None:
+    import subprocess  # noqa: PLC0415
+
+    import _change_issue as change_issue  # noqa: PLC0415 -- the path is set at the top
+    from _leases import HOST_TIMEOUT  # noqa: PLC0415
+    from unittest import mock  # noqa: PLC0415
+
+    pages = f"https://{change_issue.GITHUB}/o/r/pull"
+    page = f"{pages}/108"
+    titled = f'PR #108 "Version 1" ({page})'
+    words = f"{titled}, {NO_ISSUE}"
+    module = sys.modules[__name__]
+
+    def changed(body: object = "Notes.", branch: object = "release/1.0") -> str:
+        head: dict[str, object] = {"ref": branch, "sha": "a" * 40}
+        held: dict[str, object] = {"body": body, "head": head}
+        return json.dumps(held)
+
+    def says_nothing(_text: str, _key: Optional[str] = None) -> list[str]:
+        return []
+
+    def reads_nothing(_text: str, _key: Optional[str], _host: Optional[HostRun],
+                      _clock: Callable[[], float]) -> tuple[list[str], list[str]]:
+        return [], []
+
+    def put(text: str, out: str = changed(), code: int = 0,
+            host: Optional[HostRun] = None) -> dict[str, object]:
+        return answer(_payload("Merge now", "Later", question=text), key=key, configured=True,
+                      host=host or (lambda _args, _seconds: (code, out)))
+
+    def context(said: Mapping[str, object]) -> str:
+        block = _block(said.get("hookSpecificOutput"))
+        noted = block.get("additionalContext")
+        return noted if isinstance(noted, str) and "permissionDecision" not in block else ""
+
+    print("\nA change with no issue behind it, said in the words § 8 states:")
+    grouped = f"Change:\n- {titled}\n- No issue is\n  behind this change\n\nMerge it?"
+    other = f'PR #109 "Fix the reader" ({pages}/109)'
+    two = f'{words}. {other}, for #100 "The reader fails"'
+    for label, text in (("on one line", f"{words}: merge it?"), ("laid out in groups", grouped),
+                        ("beside a change with its item titled", two),
+                        ("with another change quoted in its title",
+                         f'PR #108 "Revert PR 99" ({page}), {NO_ISSUE}')):
+        said = put(text)
+        check(f"{label}: admitted", said == {}, json.dumps(said))
+    with mock.patch.object(sys.modules["_item_names"], "without_issue", says_nothing):
+        said = put(f"{words}: merge it?")
+    check("with the reading of the words planted away the same question is refused",
+          _names_missing_item(_reason(said), "108"), json.dumps(said))
+    for label, text in (
+        ("without the words", f"{titled}: merge it?"),
+        ("the words before the change is named", f"Since {NO_ISSUE}: {titled}, merge it?"),
+        ("the words inside a quoted title", f'PR #108 "Say {NO_ISSUE}" ({page}): merge it?'),
+        ("the words in a title that wraps", f'PR #108 "Say\n{NO_ISSUE}" ({page}): merge it?'),
+        ("the words quoted within a title",
+         f'PR #108 "The form "{NO_ISSUE}" is refused" ({page}): merge it?'),
+        ("the words in a title with an apostrophe",
+         f"PR #108 'Don't say {NO_ISSUE} twice' ({page}): merge it?"),
+        ("the words in code", f"{titled}, `{NO_ISSUE}`: merge it?"),
+        ("a change named only in quotes, with none beside it", 'Merge "PR #108"?'),
+        ("the words after another titled change", f"{titled}, then {other}, {NO_ISSUE}: merge both?"),
+    ):
+        said = put(text)
+        check(f"{label}: refused for its item", _under_item(_reason(said)) == ["#108"],
+              json.dumps(said))
+    said = put(f"{words}. {other}: merge both?")
+    check("a change that says it has none is no item for the one beside it",
+          _under_item(_reason(said)) == ["#109"], json.dumps(said))
+    said = put(f'No issue is behind this change:\n- {titled}\n- follows #100 "The reader fails"')
+    check("the words before any change, beside a titled item: refused, saying where they go",
+          _refused(said) and "before it names any change" in _reason(said), json.dumps(said))
+    said = put(f'Take #100 "The reader fails", where {NO_ISSUE}?')
+    check("and in a question that names no change they are read as prose", said == {},
+          json.dumps(said))
+
+    print("\nThe words over a change that names an issue:")
+    for label, out, fragments in (
+        ("a closing reference in its body", changed("It works.\n\nCloses #12"),
+         ("`Closes #12`", 'for #12 "')),
+        ("a branch cut for an item", changed(branch="feature/12-x"), ("`feature/12-x`", "for #12")),
+        ("a branch cut for a keyed item", changed(None, "feature/KEY-7-x"), ("for KEY-7",)),
+        ("a closing reference to a keyed item", changed("Closes KEY-7"), ("`Closes KEY-7`",)),
+        ("a closing reference after code", changed("```\nx\n```\n`y`\nCloses #12"),
+         ("`Closes #12`",)),
+        ("both", changed("Fixes o/other#3", "feature/12-x"),
+         ("`Fixes o/other#3`", "`feature/12-x`", "correct its body, and rename its branch")),
+    ):
+        said = put(words, out)
+        check(f"{label}: refused, naming it", _refused(said)
+              and "no issue is behind #108, and the change names one" in _reason(said)
+              and all(one in _reason(said) for one in fragments), json.dumps(said))
+        with mock.patch.object(module, "_held_against_the_change", reads_nothing):
+            check("and admitted with the reading of the change planted away", put(words, out) == {},
+                  "refused")
+    for body in ("It quotes `Closes #12`.", "<!-- Closes #12 -->", "```\nCloses #12\n```",
+                 "~~~\nCloses #12\n~~~", "``Closes #12``", "A `span\ncloses #12` here."):
+        said = put(words, changed(body))
+        check(f"a body that closes nothing, {json.dumps(body)}: admitted", said == {},
+              json.dumps(said))
+    for branch in ("docs/2026-12-28-notes", "release/2026-12", "docs/UTF-8-names", "release/0.2.1",
+                   "main"):
+        said = put(words, changed(None, branch))
+        check(f"a branch `{branch}` and no body: admitted", said == {}, json.dumps(said))
+
+    print("\nA change with no title, and the refusal of a titled one:")
+    untitled = f"Merge PR #108 ({page})"
+    for label, text, told in (
+        ("alone", untitled, True), ("with a titled item", f'{untitled}, for #100 "An item"', True),
+        ("with the words", f"{untitled}, {NO_ISSUE}", False),
+    ):
+        reason = _reason(put(text))
+        check(f"{label}: refused for its title" + ("" if told else ", and not told to name an item"),
+              _under_title(reason) == ["#108"] and _under_item(reason) == []
+              and ("for #<m>" in reason) is told, reason)
+    both = ('`PR #108 "Its title", for #<m> "The item\'s title"`',
+            f'`PR #108 "Its title", {NO_ISSUE}`')
+
+    def shows_both(reason: str) -> bool:
+        return all(one in reason for one in both)
+
+    reason = _reason(put(f"{titled}: merge it?"))
+    check("a titled change with no item: both repairs are shown", shows_both(reason), reason)
+    check("and a planted refusal showing the first alone does not pass",
+          not shows_both(reason.replace(both[1], "")), reason)
+
+    print("\nThe words over a change that could not be read:")
+
+    def times_out(_args: list[str], seconds: int) -> tuple[int, str]:
+        raise subprocess.TimeoutExpired("gh", seconds)
+
+    def raises(_args: list[str], _seconds: int) -> tuple[int, str]:
+        raise OSError("no client")
+
+    for label, said in (
+        ("no address", put(f'PR #108 "Version 1", {NO_ISSUE}')),
+        ("a time-out", put(words, host=times_out)), ("a failed call", put(words, code=1)),
+        ("an answer that does not parse", put(words, "{")),
+        ("an answer with no branch name", put(words, changed(branch=None))),
+        ("a reader that raises", put(words, host=raises)),
+    ):
+        noted = context(said)
+        check(f"{label}: admitted, and the session is told that it went unread",
+              "#108 went unread" in noted and CITATION in noted, json.dumps(said))
+
+    calls: list[tuple[list[str], int]] = []
+    now = [0.0]
+
+    def counting(args: list[str], seconds: int) -> tuple[int, str]:
+        calls.append((args, seconds))
+        now[0] += 3
+        return 0, changed()
+
+    def timed(text: str) -> dict[str, object]:
+        return answer(_payload("Merge now", question=text), key=key, configured=True,
+                      host=counting, clock=lambda: now[0])
+
+    timed(f'{titled}, for #100 "An item"')
+    check("a question without the words reads nothing on the host", not calls, str(calls))
+    several = "\n".join(f'PR #{one} "Version {one}" (https://a-host/o/r/pull/{one}), {NO_ISSUE}'
+                        for one in (1, 2, 3))
+    noted = context(timed(several))
+    check("several reads share one time limit, and one with no time left is said to be unread",
+          [one[1] for one in calls] == [HOST_TIMEOUT, HOST_TIMEOUT - 3] and "#3 went unread" in noted
+          and "#1 went" not in noted, f"{calls} {noted}")
+    check("a host other than github.com is named to the client",
+          calls[0][0] == ["api", "--hostname", "a-host", "repos/o/r/pulls/1"], str(calls))
+    loaded: object = json.loads(CARRIER.read_text(encoding="utf-8"))
+    limits = [_block(one).get("timeout")
+              for entry in _items(_block(_block(loaded).get("hooks")).get("PreToolUse"))
+              if _block(entry).get("matcher") == QUESTION_TOOL
+              for one in _items(_block(entry).get("hooks"))]
+    check("that limit is below the one hooks.json gives this hook",
+          bool(limits) and all(isinstance(one, int) and HOST_TIMEOUT < one for one in limits),
+          str(limits))
+    check("a page is told from one whose number only opens the same way",
+          change_issue.pages_of(f"{page}9 and {page}", "108")
+          == [change_issue.Page("github.com", "o/r", "108")], "")
 
 
 def _hold_its_question(check: Callable[[str, bool, str], None], key: str) -> None:
@@ -826,6 +1054,7 @@ def self_test() -> int:
 
     _hold_filing(check, key)
     _hold_offer(check, key)
+    _hold_no_issue(check, key)
     _hold_its_question(check, key)
 
     print("\nThe naming a carrier prints:")
@@ -868,15 +1097,20 @@ def self_test() -> int:
         surface = config.read_surface(str(SURFACE))
     except OSError:
         surface = ""
-    unit = _unit(surface, ANCHOR)
+    unit = " ".join(_unit(surface, ANCHOR).split())
     check(f"the surface carries the subsection this carrier cites (#{ANCHOR})", bool(unit))
     check("and that subsection states the rule this carrier holds, naming this carrier",
           "number alone" in unit and "named_work.py" in unit, str(SURFACE))
     check("and it states the three forms that tell a change from an item",
           _states_change_forms(unit), str(SURFACE))
-    formless = surface.replace("address on the host", "page")
+    formless = unit.replace("address on the host", "page")
     check("and a planted surface missing one of the forms is not read as stating them",
-          not _states_change_forms(_unit(formless, ANCHOR)))
+          not _states_change_forms(formless))
+    check("and it states the words for a change with no issue, and what goes unread",
+          _states_no_issue(unit), str(SURFACE))
+    wordless = unit.replace(f"`{NO_ISSUE}`", "it has none")
+    check("and a planted surface without the words is not read as stating them",
+          not _states_no_issue(wordless))
     check(f"the surface carries the design question's subsection (#{DESIGN_ANCHOR})",
           bool(_unit(surface, DESIGN_ANCHOR)))
     check("and it states the rejection's mark and names this carrier as what holds it",
@@ -927,11 +1161,13 @@ def main(argv: list[str]) -> int:
         except OSError as error:
             print(f"{args.file} could not be read ({error})", file=sys.stderr)
             return 2
-        found = unnamed(text, project_key(args.root))
-        if not found:
+        key = project_key(args.root)
+        said = " ".join(one for one in (refusal(unnamed(text, key), args.file),
+                                        misplaced(text, args.file, key)) if one)
+        if not said:
             print(f"Every work reference in {args.file} is named as {CITATION} asks.")
             return 0
-        print(refusal(found, args.file))
+        print(said)
         return 1
     parser.print_help()
     return 2
