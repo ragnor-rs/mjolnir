@@ -13,7 +13,7 @@ if str(HERE) not in sys.path:
 
 import throttle  # noqa: E402
 from _leases import HOST_TIMEOUT  # noqa: E402
-from _values import Block, Value, as_blocks, as_value  # noqa: E402
+from _values import Block, Value, as_block, as_blocks, as_value  # noqa: E402
 
 if TYPE_CHECKING:
     from _leases import HostRun, HostRunIn
@@ -162,6 +162,10 @@ def _throttled(printed: str, what: str, again: str = RERUN) -> str | None:
     return throttle.refusal(what, found, again) if found is not None else None
 
 
+# How many runs one listing of a commit asks for, the most one page of the host holds.
+RUNS_PAGE = 100
+
+
 def runs_for_commit(slug: str, head: str, root: str,
                     run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
     """Every run the host made for this commit, or why they could not be read.
@@ -172,15 +176,14 @@ def runs_for_commit(slug: str, head: str, root: str,
     once it has finished. What is read is the runs themselves; a non-zero exit is
     the host not answering, which proceeds.
 
-    ⚠️ **The page is bounded and the bound errs towards proceeding**: a commit
-    with more runs than this asks for may come back without the mirroring one,
-    and the answer is then *nothing has run* rather than a refusal.
+    ⚠️ **The page is bounded**: a listing of `RUNS_PAGE` runs may be cut, so a
+    workflow missing from a full one is not established rather than not run.
     """
     runner = run if run is not None else _run_host_in
     what = "which runs exist for this commit"
     try:
         code, out = runner(
-            ["run", "list", "--repo", slug, "--commit", head, "--limit", "50",
+            ["run", "list", "--repo", slug, "--commit", head, "--limit", str(RUNS_PAGE),
              "--json", "databaseId,workflowName,status,conclusion"],
             root, ALREADY_RUN_TIMEOUT,
         )
@@ -195,6 +198,40 @@ def runs_for_commit(slug: str, head: str, root: str,
     except json.JSONDecodeError:
         return [], "the host's answer about this commit's runs did not parse"
     return as_blocks(as_value(parsed)), None
+
+
+def jobs_of_run(slug: str, ident: str, root: str,
+                run: HostRunIn | None = None) -> tuple[list[Block], str | None]:
+    """The jobs of one run with their steps, or why they could not be read."""
+    runner = run if run is not None else _run_host_in
+    what = "which jobs this commit's run executed"
+    try:
+        code, out = runner(["run", "view", ident, "--repo", slug, "--json", "jobs"],
+                           root, ALREADY_RUN_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return [], _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
+    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
+        return [], f"{type(error).__name__} while reading the jobs of the run for this commit"
+    if code != 0:
+        return [], _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
+    try:
+        parsed: object = json.loads(out or "{}")
+    except json.JSONDecodeError:
+        return [], "the host's answer about this run's jobs did not parse"
+    return as_blocks(as_block(as_value(parsed)).get("jobs")), None
+
+
+def step_ended(jobs: list[Block], step: str) -> tuple[str | None, str | None]:
+    """(how the one step of this name ended, or None — then why it answers nothing)."""
+    held = [one for job in jobs for one in as_blocks(job.get("steps")) if one.get("name") == step]
+    if len(held) != 1:
+        return None, (f"{len(held)} steps of the run are named `{step}`" if held
+                      else f"the run has no step named `{step}`")
+    ended = str(held[0].get("conclusion") or "").lower()
+    if ended in ("success", "failure", "timed_out"):
+        return ended, None
+    return None, (f"the step `{step}` was {ended}, so it did not run" if ended
+                  else f"the step `{step}` has not ended")
 
 
 def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:

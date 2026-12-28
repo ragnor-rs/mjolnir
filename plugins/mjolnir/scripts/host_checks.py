@@ -1226,6 +1226,27 @@ def self_test() -> int:
         got = conclusion(*args)
         check(f"{label} is `{expected}`", got["reading"] == expected,
               f"read {got['reading']!r} -- {got['because']}")
+    for label, facts, expected_reading in (
+        ("a check whose step passed", (1, True, True), GREEN),
+        ("a check whose step failed", (1, True, False), FAILED),
+        ("a check whose step did not run", (1, False, False), NEVER_STARTED),
+        ("a check the run has no step for", (0, None, False), NEVER_STARTED),
+        ("a check two steps carry the name of", (2, None, False), None),
+        ("a check whose steps could not be read", (None, None, False), None),
+        ("a check the host does not say the end of", (1, None, False), None),
+    ):
+        read_as = check_reading(*facts)
+        check(f"{label} is `{expected_reading or 'not established'}`",
+              read_as["reading"] == expected_reading and bool(read_as["because"]), repr(read_as))
+    green_job = conclusion(4, True)
+    unrun = group_reading([{"check": "One", "reading": GREEN},
+                           {"check": "Two", "reading": NEVER_STARTED}], green_job)
+    check("a green job over a check that did not run is not green, and names the check",
+          unrun["reading"] == NEVER_STARTED and not unrun["coverage"]
+          and "`Two`" in str(unrun["because"]), repr(unrun))
+    retired = conclusion(4, False, "a-newer-run")
+    check("and a retired run stays retired, whatever its checks did",
+          group_reading([{"check": "One", "reading": FAILED}], retired) == retired)
     check(
         "only the green reading is coverage",
         [r for r in (conclusion(4, True), conclusion(4, False), conclusion(0, False),

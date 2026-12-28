@@ -208,8 +208,10 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
                    if answer["answer"] in (host_checks.NO_ANSWER, host_checks.UNREADABLE)]
         first = (reached or records)[0]
         named_by = sorted({reader.as_text(record["workflow"]) for record in reached or records})
+        called = sorted({reader.as_text(record["check"]) for record in reached or records})
         check: reader.Block = {
-            "key": key, "workflows": [*named_by], "command": first["command"],
+            "key": key, "workflows": [*named_by], "names": [*called],
+            "command": first["command"],
             reader.COMMAND_ROOT_REF: first.get(reader.COMMAND_ROOT_REF), "runs": first["runs"],
             "answer": RUNS, "why": None,
             "not_reached": [*sorted({reader.as_text(record["workflow"]) for record, answer in answers
@@ -238,7 +240,8 @@ def planned(resolved: reader.Config, branch: str, base: str, paths: list[str]) -
         started = answer["answer"] != host_checks.OUT_OF_SCOPE
         stated = run_.get(reader.NOT_LOCALLY)
         out.append({
-            "key": _key(None, f"workflow {workflow}"), "workflows": [workflow], "command": None,
+            "key": _key(None, f"workflow {workflow}"), "workflows": [workflow],
+            "names": [workflow], "command": None,
             reader.COMMAND_ROOT_REF: None, "runs": None,
             "answer": NOT_HERE if started else NOT_STARTED,
             "why": (stated or "the project states no local command for it") if started
@@ -663,12 +666,16 @@ def _settled(kept: reader.Block) -> bool:
 def _wanted(checks: list[reader.Block], names: list[str]) -> list[reader.Block]:
     if not names:
         return checks
-    known = {reader.as_text(name) for check in checks for name in reader.as_list(check["workflows"])}
+    known = {name for check in checks for name in _answers_to(check)}
     unknown = [name for name in names if name not in known]
     if unknown:
         raise LocalCheckError(f"no check of this project is named {', '.join(unknown)}; "
                               f"`{COMMAND} plan` lists them ({CITATION}).")
-    return [check for check in checks if set(names) & set(reader.as_texts(check["workflows"]))]
+    return [check for check in checks if set(names) & _answers_to(check)]
+
+
+def _answers_to(check: reader.Block) -> set[str]:
+    return {*reader.as_texts(check.get("names")), *reader.as_texts(check.get("workflows"))}
 
 
 def run(resolved: reader.Config, root: str, names: list[str], in_a_clean_tree: bool = False,
@@ -771,7 +778,8 @@ def evaluated(resolved: reader.Config, root: str, binding: reader.Block, branch:
             kept = reader.as_block(held.get(reader.as_text(check["key"])))
             state = reader.as_text(kept.get("state")) if kept else MISSING
             out.append({**check, **kept, "state": state,
-                        "workflows": check["workflows"], "command": check["command"]})
+                        "workflows": check["workflows"], "names": check["names"],
+                        "command": check["command"]})
         else:
             out.append({**check, "state": check["answer"]})
     return {"branch": branch, "base": base, **binding, "checks": out, "record": path,
@@ -791,7 +799,7 @@ def status_of(answer: reader.Block) -> int:
 
 
 def _names(check: reader.Block) -> str:
-    return ", ".join(reader.as_texts(check.get("workflows")))
+    return ", ".join(reader.as_texts(check.get("names")) or reader.as_texts(check.get("workflows")))
 
 
 def of_the_named(answer: reader.Block, names: list[str]) -> reader.Block:
@@ -843,15 +851,56 @@ def _now(resolved: reader.Config, root: str, onto: str | None = None) -> reader.
     return read_at(resolved, root, record_store.head(root), onto or branch_of(root))
 
 
+def _on_the_host(resolved: reader.Config, root: str, name: str, base: str,
+                 host: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
+                 jobs: Callable[[str, str, str], tuple[list[reader.Block], str | None]],
+                 ) -> tuple[str, str]:
+    """How this check ended on the host at a commit, or "" and why that is not known.
+
+    A base from before the check joined a shared job has a run of the check's own name.
+    """
+    slug = str(resolved.get("host.repo") or "")
+    listed, unread = host(slug, base, root)
+    if unread is not None:
+        return "", unread
+    grouped = next((record for record in resolved.mirrors()
+                    if record[reader.STEP] == name), None)
+    if grouped is not None:
+        run_ = next((one for one in listed if one.get("workflowName") == grouped["workflow"]), None)
+        if run_ is not None:
+            found, unread = jobs(slug, str(run_.get("databaseId")), root)
+            if unread is not None:
+                return "", unread
+            ended, why = host_reads.step_ended(found, name)
+            if ended is not None:
+                return "success" if ended == "success" else "failure", ""
+            if host_reads.step_ended(found, name)[1] != f"the run has no step named `{name}`":
+                return "", str(why)
+    mine = [one for one in listed if one.get("workflowName") == name]
+    concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
+    if concluded in ("success", "failure"):
+        return concluded, ""
+    return "", (f"its run there is {concluded or 'not over'}" if mine
+                else "the host lists no run of it for that commit")
+
+
 def excuse(resolved: reader.Config, root: str, workflow: str,
            host: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
-           onto: str | None = None) -> tuple[reader.Block, int]:
+           onto: str | None = None,
+           jobs: Callable[[str, str, str], tuple[list[reader.Block], str | None]] | None = None,
+           ) -> tuple[reader.Block, int]:
     branch = onto or branch_of(root)
     binding = {**record_store.binding(root, record_store.config_digest(resolved)),
                "worktree": CLEAN}
     answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
-              if workflow in reader.as_texts(check.get("workflows"))]
+              if workflow in _answers_to(check)]
+    if len(failed) > 1:
+        raise LocalCheckError(f"`{workflow}` runs several checks that failed: "
+                              f"{'; '.join(_names(check) for check in failed)}. Name one of them "
+                              f"({CITATION}).")
+    if failed and workflow not in reader.as_texts(failed[0].get("names")):
+        workflow = reader.as_texts(failed[0].get("names"))[0]
     if not failed:
         raise LocalCheckError(f"no failure of `{workflow}` is kept for this commit ({CITATION}).")
     check = failed[0]
@@ -874,13 +923,10 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     if there.get("state") != FAILED:
         raise Unreadable(f"`{workflow}` gave no verdict at the base commit {base[:12]}: "
                          f"{there.get('why')} ({CITATION}).")
-    slug = resolved.get("host.repo")
-    listed, unread = (host or host_reads.runs_for_commit)(str(slug or ""), base, root)
-    mine = [one for one in listed if one.get("workflowName") == workflow]
-    concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
-    if unread is not None or concluded not in ("success", "failure"):
-        because = unread or (f"its run there is {concluded or 'not over'}" if mine
-                             else "the host lists no run of it for that commit")
+    concluded, because = _on_the_host(resolved, root, workflow, base,
+                                      host or host_reads.runs_for_commit,
+                                      jobs or host_reads.jobs_of_run)
+    if not concluded:
         raise Unreadable(f"`{workflow}` fails at the base commit {base[:12]} too, and what the "
                          f"code host's run of it there showed is not known: {because} ({CITATION}).")
     if concluded == "failure":
@@ -1162,6 +1208,52 @@ def self_test() -> int:
         answer, status = excuse(resolved, root, "Sound", host("success"))
         check_that("a check that passes at the base was broken by this change",
                    status == 1 and "this change broke it" in str(answer["reply"]), answer)
+
+        shared: reader.Block = {"workflow": "A group", "triggers": ON_EVERY_CHANGE, "jobs": [
+            {"job": "checks", reader.STEP: name, "mirrors": f"sh check.sh {name}"}
+            for name in ("one", "two", "three")]}
+        together = a_project(os.path.join(scratch, "together"), [shared], files={
+            "check.sh": "test $1 = two && exit 0; echo $1 is broken; exit 1\n"})
+        commit_in(together, "app/more.txt", "more\n")
+        grouped = reader.load(together)
+        both = run(grouped, together, [])
+        check_that("two failures of one group are two failures, each under its own name",
+                   states(both) == {"one": FAILED, "two": PASSED, "three": FAILED}
+                   and [line.split(",")[0] for line in report(both) if "Failed here" in line]
+                   == ["Failed here: one", "Failed here: three"], report(both))
+        check_that("one check of a group is picked by its own name, and all by the group's",
+                   [_names(one) for one in _wanted(reader.as_blocks(both["checks"]), ["three"])]
+                   == ["three"]
+                   and len(_wanted(reader.as_blocks(both["checks"]), ["A group"])) == 3)
+        check_that("a failure is not excused for a group whose failed checks are several",
+                   *refused(lambda: excuse(grouped, together, "A group", host("success")),
+                            "Name one of them"))
+
+        def of_the_group(ended: str) -> Callable[[str, str, str],
+                                                 tuple[list[reader.Block], str | None]]:
+            return lambda _slug, _run, _root: ([{"name": "checks", "steps": [
+                {"name": "one", "conclusion": ended}, {"name": "two", "conclusion": "failure"}]}],
+                None)
+
+        def in_the_group(_slug: str, _head: str, _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "A group", "databaseId": 7, "conclusion": "failure"}], None
+
+        answer, status = excuse(grouped, together, "one", in_the_group,
+                                jobs=of_the_group("failure"))
+        check_that("one red on the host at the base is read off its own step",
+                   status == 1 and "real defect" in str(answer["reply"]), answer)
+        check_that("and one skipped there excuses nothing",
+                   *refused(lambda: excuse(grouped, together, "one", in_the_group,
+                                           jobs=of_the_group("skipped")), "not known"))
+        answer, status = excuse(grouped, together, "one", in_the_group,
+                                jobs=of_the_group("success"))
+        check_that("one green there is the machine's, though its group is red",
+                   status == 0 and states(_now(grouped, together))["one"] == NOT_HERE, answer)
+        before = lambda _slug, _head, _root: (  # noqa: E731
+            [{"workflowName": "three", "conclusion": "success"}], None)
+        answer, status = excuse(grouped, together, "three", before)
+        check_that("a base from before the grouping is read by the check's own workflow",
+                   status == 0, answer)
 
         machine = a_project(os.path.join(scratch, "machine"), [
             a_check("Sound", "sh check.sh")], files={"check.sh": "echo wrong version; exit 1\n"})

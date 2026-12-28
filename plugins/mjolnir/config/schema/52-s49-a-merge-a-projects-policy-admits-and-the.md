@@ -41,7 +41,7 @@ named:
 | `bundle` | the bundle is the evidence of an item in the change's own repository that the host says the change closes, it holds at the tree's state now ([§ 48](51-s48-the-qa-reading-and-the-evidence-bundle-a.md#48-the-qa-reading-and-the-evidence-bundle-a-person-is-handed)) with no finding its QA pass carries to the merge ask or keeps answered by a decision given after the first edit, every test result the change owes has passed there ([§ 7](10-s7-carrier.md#what-a-changes-tests-have-shown-before-it-is-opened)), and the tree stands at the change's head on the host | the change's closing references, `qa.py`'s reading and `proof.py`'s |
 | `critic` | the bundle's QA pass names the critic's agent, and the harness recorded that agent ending as `mjolnir:critic`, at the pass's head, answering in its `qa` use with what the pass records | the record below |
 | `end_to_end`, read only where the project has an end-to-end suite | each criterion of the item has its scenarios passed at the change's head on the host, or a written reason for having none, by [the subsection below](#the-end-to-end-reading-and-when-a-reading-does-not-apply) | the scenarios' [record](34-s31-test-tiers--what-each-one-needs-before.md#the-end-to-end-scenarios-a-change-runs-before-it-is-opened), read through [§ 55](58-s55-an-items-criteria-tied-to-the-tests-that.md#55-an-items-criteria-tied-to-the-tests-that-exercise-them) |
-| `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, or a `performance` check the host answers, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head, and every check reported there finished and none failed | the host's checks at the head |
+| `done` | every check [§ 13](16-s13-what-counts-as-done--an-ordered-check.md#13-what-counts-as-done--an-ordered-check-list-and-who-answers-each-check)'s list stands before `merged` is `gate_green`, or a `performance` check the host answers, the change loosens no performance target ([§ 60](67-s60-the-performance-a-project-holds-a-change-to.md#a-change-that-loosens-a-target-says-so-in-the-merge-ask)), `host.checks` is not empty, every workflow it states that a change's own event starts is reported at the head with a job that passed, every check reported there finished and none failed, and each check that is [a step of a shared job](05-s2-code-host.md#several-checks-in-one-job-each-a-named-step) reads green by its own name | the host's checks at the head, and `settle`'s answer where checks share a job |
 | `threads` | no review thread on the change is unresolved | the host's review threads, read whole |
 
 ⛔ **The host's checks are read whatever `done` states.** The setting admits only what the gate has
@@ -49,6 +49,10 @@ read passing at the head, so a `done` list naming no `gate_green`, or none at al
 gate's verdict unnecessary. ⚠️ A workflow whose path filter keeps it off a change is still expected:
 a run the host did not report is unread, and the policy falls back rather than read its absence as a
 pass.
+
+⛔ **A check that did not run is not a pass**, whatever the host calls its job: a stated workflow all
+of whose jobs were skipped, or a skipped, cancelled or missing step of a green job, falls back to the
+ask, and the reason names it.
 
 ⛔ **A reading that could not be taken admits nothing**: a host that did not answer, a change that is
 not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is

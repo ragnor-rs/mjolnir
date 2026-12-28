@@ -17,10 +17,11 @@ if str(HERE) not in sys.path:
 import _merge_record as merge_record  # noqa: E402
 import config as reader  # noqa: E402
 import critic  # noqa: E402
+import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402
 from merge_policy import (  # noqa: E402
     ASK, AUTO, CRITIC_TYPE, END_TO_END, GATE_GREEN, GITHUB, HUMAN, HostRun, ItemState, MERGED,
-    MODE_KEY, QA_USE, READINGS, Reading, _item_state, critic_file, critic_ran, decide,
+    MODE_KEY, QA_USE, READINGS, Reading, Unreadable, _item_state, critic_file, critic_ran, decide,
     end_to_end_reading, ended_on, has_suite, hook, kept_answer, main, mode_of, record_answer,
     write,
 )
@@ -160,13 +161,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                     unproven: tuple[str, ...] = (), items: tuple[str, ...] = (),
                     section: str = "",
                     documents: Callable[[str], list[str]] | None = None,
-                    declined: tuple[str, ...] = (), notes: tuple[str, ...] = ()) -> reader.Block:
+                    declined: tuple[str, ...] = (), notes: tuple[str, ...] = (),
+                    settle: Callable[[str, str], reader.Block] | None = None) -> reader.Block:
             return decide(config or _a_config(), "an-owner/a-repo#7", ItemState(
                 answer if answer is not None else _held_answer(),
                 bundle if bundle is not None else _a_bundle(), tree_head, store, "repo-key",
                 tied, ties_unread, no_ledger, unproven, items, section, documents,
                 declined, notes),
-                host or _a_host(), performance_why)
+                host or _a_host(), performance_why, settle)
 
         def why(decision: reader.Block, reading: str) -> str:
             return reader.as_text(reader.as_block(
@@ -395,6 +397,75 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
         check_that("a performance check nothing read the host for falls back to the ask",
                    unasked.get("admits") is False
                    and reader.PERFORMANCE_DONE in why(unasked, "done"), why(unasked, "done"))
+
+        for ended in ("SKIPPED", "NEUTRAL"):
+            idle = decided(host=_a_host(state={"statusCheckRollup": [
+                {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
+                 "conclusion": ended}]}))
+            check_that(f"a stated workflow whose every job ended {ended} is no pass, and is named",
+                       idle.get("admits") is False and "Suite" in why(idle, "done")
+                       and "not a pass" in why(idle, "done"), why(idle, "done"))
+        partly = decided(host=_a_host(state={"statusCheckRollup": [
+            {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
+             "conclusion": "SUCCESS"},
+            {"name": "Another job", "workflowName": "Suite", "status": "COMPLETED",
+             "conclusion": "SKIPPED"}]}))
+        check_that("and one with a job that passed beside a skipped one is",
+                   partly.get("admits") is True, str(partly.get("fell_back")))
+
+        members: list[reader.Value] = [
+            {"job": "a-job", "step": name, "mirrors": [f"run-{name}"]}
+            for name in ("First check", "Second check")]
+        in_one_job = _a_config(host__checks=[{"workflow": "Suite", "jobs": members}])
+        asked: list[tuple[str, str]] = []
+
+        def with_checks(*readings: reader.Block, workflow: str = "Suite", settled: bool = True,
+                        before: list[reader.Value] | None = None) -> reader.Block:
+            def settle(head: str, number: str) -> reader.Block:
+                asked.append((head, number))
+                runs: list[reader.Value] = [
+                    *(before or []), {"workflow": workflow, "reading": host_checks.GREEN,
+                                      "checks": [*readings]}]
+                return {"settled": settled, "unanswered": "the wait ran out", "runs": runs}
+            return decided(config=in_one_job, settle=settle)
+
+        first: reader.Block = {"check": "First check", "reading": host_checks.GREEN}
+        both = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN})
+        check_that("a shared job every check of which passed is admitted, read once at the head",
+                   both.get("admits") is True and asked == [(HEAD, "7")], str(both))
+        for reason in ("not run: skipped", "not run: cancelled"):
+            unrun = with_checks(first, {"check": "Second check", "because": reason,
+                                        "reading": host_checks.NEVER_STARTED})
+            check_that(f"a green job with a check that was {reason} falls back, and is named",
+                       unrun.get("admits") is False and "`Second check`" in why(unrun, "done")
+                       and reason in why(unrun, "done")
+                       and "First check" not in why(unrun, "done"), why(unrun, "done"))
+        for name, got in (
+            ("missing from the answer", with_checks(first)),
+            ("unread", with_checks(first, {"check": "Second check", "reading": None})),
+        ):
+            check_that(f"a check that is {name} falls back, and is named",
+                       got.get("admits") is False and "`Second check`" in why(got, "done"),
+                       why(got, "done"))
+        check_that("a shared job with no run at the head falls back",
+                   "no run" in why(with_checks(first, workflow="Another"), "done"))
+        check_that("runs that have not settled fall back",
+                   "the wait ran out" in why(with_checks(first, settled=False), "done"))
+        retired = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN},
+                              before=[{"workflow": "Suite", "checks": [],
+                                       "reading": host_checks.SUPERSEDED}])
+        check_that("a run a later one replaced answers nothing",
+                   retired.get("admits") is True, str(retired.get("fell_back")))
+
+        def refused(head: str, number: str) -> reader.Block:
+            raise Unreadable("the host did not answer")
+
+        for name, got in (("the port refused", decided(config=in_one_job, settle=refused)),
+                          ("nothing read", decided(config=in_one_job))):
+            check_that(f"checks sharing a job that {name} fall back",
+                       got.get("admits") is False and "unread at the head" in why(got, "done"),
+                       why(got, "done"))
+
         based: list[str] = []
 
         def figures_say(said: str) -> reader.Block:

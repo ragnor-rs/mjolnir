@@ -50,6 +50,7 @@ if HERE not in sys.path:
 
 import config as reader  # noqa: E402 -- the one reader, never a second parser
 import critic  # noqa: E402 -- the agent id's shape and the findings digest, never a second copy
+import host_checks  # noqa: E402
 from globs import glob as glob  # noqa: E402, PLC0414
 import throttle  # noqa: E402 -- the one reading of a refusal for a rate limit
 import _merge_record as merge_record  # noqa: E402
@@ -82,7 +83,8 @@ THREAD_PAGE = 100
 # since the policy reads that host alone; another host's change falls back to the
 # ask, named, rather than read in this vocabulary.
 FINISHED = "COMPLETED"
-NOT_FAILING = ("SUCCESS", "NEUTRAL", "SKIPPED")
+PASSED = "SUCCESS"
+NOT_FAILING = (PASSED, "NEUTRAL", "SKIPPED")
 PULL_REQUEST_EVENT = "pull_request"
 QA_USE = "qa"
 CHANGE = re.compile(r"^(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<number>\d+)$")
@@ -306,8 +308,57 @@ def _expected(resolved: Reads) -> list[str]:
     return sorted(set(expected))
 
 
+def _shared(resolved: Reads) -> dict[str, list[str]]:
+    """The checks of each expected workflow whose job several share, by workflow."""
+    expected = _expected(resolved)
+    shared: dict[str, list[str]] = {}
+    for entry in reader.as_blocks(resolved.get("host.checks")):
+        workflow = reader.as_text(entry.get("workflow"))
+        steps = [reader.as_text(member.get(reader.STEP))
+                 for member in reader.as_blocks(entry.get("jobs")) if reader.STEP in member]
+        if steps and workflow in expected:
+            shared.setdefault(workflow, []).extend(steps)
+    return shared
+
+
+def _unpassed(rollup: list[reader.Block], stated: set[str]) -> list[str]:
+    """The stated workflows none of whose reported jobs passed, each skipped or neutral."""
+    ended: dict[str, set[str]] = {}
+    for entry in rollup:
+        name = reader.as_text(entry.get("workflowName")) or reader.as_text(entry.get("name"))
+        if name in stated and "context" not in entry:
+            ended.setdefault(name, set()).add(reader.as_text(entry.get("conclusion")))
+    return sorted(name for name, conclusions in ended.items() if PASSED not in conclusions)
+
+
+def shared_checks_why(shared: dict[str, list[str]], settled: reader.Block) -> str:
+    """Why the checks sharing a job do not all read green in `settle`'s answer, or nothing."""
+    if settled.get("settled") is not True:
+        return ("the checks sharing a job are unread at the head: "
+                + (reader.as_text(settled.get("unanswered")) or "the runs have not settled"))
+    wrong: list[str] = []
+    for workflow, names in sorted(shared.items()):
+        runs = [run for run in reader.as_blocks(settled.get("runs"))
+                if run.get("workflow") == workflow
+                and run.get("reading") != host_checks.SUPERSEDED]
+        if not runs:
+            wrong.append(f"`{workflow}` has no run at the head")
+        for run in runs:
+            read = {reader.as_text(check.get("check")): check
+                    for check in reader.as_blocks(run.get("checks"))}
+            for name in names:
+                check = read.get(name, {})
+                if check.get("reading") != host_checks.GREEN:
+                    wrong.append(f"`{name}` " + (reader.as_text(check.get("because"))
+                                                 or "is not reported"))
+    if not wrong:
+        return ""
+    return f"{len(wrong)} check(s) sharing a job did not pass, first {wrong[0]}"
+
+
 def done_reading(resolved: Reads, change: reader.Block,
-                 performance_why: Callable[[], str] | None = None) -> Reading:
+                 performance_why: Callable[[], str] | None = None,
+                 settle: Callable[[], reader.Block] | None = None) -> Reading:
     """Whether the host answers every `done:` check before `merged`, and the gate is green there.
 
     ⛔ The host's checks are read whatever `done` states: the policy admits only
@@ -361,6 +412,22 @@ def done_reading(resolved: Reads, change: reader.Block,
                     f"{len(pending)} check(s) not finished, first {pending[0]}" if pending else "",
                     f"{len(failing)} check(s) failed, first {failing[0]}" if failing else "",
                 ) if part)}
+    unpassed = _unpassed(rollup, {reader.as_text(entry.get("workflow")) for entry in
+                                  reader.as_blocks(resolved.get("host.checks"))})
+    if unpassed:
+        return {"admits": False,
+                "why": f"{len(unpassed)} workflow(s) `host.checks` states ran no job that passed, "
+                       f"first {unpassed[0]}, and a skipped job is not a pass"}
+    shared = _shared(resolved)
+    if shared:
+        if settle is None:
+            return {"admits": False, "why": "the checks sharing a job are unread at the head"}
+        try:
+            why = shared_checks_why(shared, settle())
+        except Unreadable as error:
+            why = f"the checks sharing a job are unread at the head: {error}"
+        if why:
+            return {"admits": False, "why": why}
     if performance_why is not None:
         why = performance_why()
         if why:
@@ -578,7 +645,8 @@ def _not_shown(held: ItemState, closes: list[str], body: str, base: str) -> str:
 
 
 def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
-           performance_why: Callable[[str], str] | None = None) -> reader.Block:
+           performance_why: Callable[[str], str] | None = None,
+           settle: Callable[[str, str], reader.Block] | None = None) -> reader.Block:
     """Every reading that applies, each one taken, and whether together they admit the change."""
     found = CHANGE.match(change.strip())
     if not found:
@@ -620,7 +688,8 @@ def decide(resolved: Reads, change: str, held: ItemState, host: HostRun,
         base = reader.as_text(state.get("baseRefName"))
         taken["done"] = done_reading(
             resolved, state,
-            None if performance_why is None else functools.partial(performance_why, base))
+            None if performance_why is None else functools.partial(performance_why, base),
+            None if settle is None else functools.partial(settle, head, number))
         taken["threads"] = threads_reading(slug, number, host)
     taken.update(without)
     fell_back = [f"{name}: {reader.as_text(taken[name].get('why'))}" for name in READINGS
@@ -926,6 +995,19 @@ def _measured(resolved: reader.Config, root: str, skills_root: str, base: str) -
         return f"the performance targets are unread: {error}"
 
 
+def _settled(skills_root: str, head: str, number: str) -> reader.Block:
+    """`settle` at the change's head, asked once through the runs port without a wait."""
+    import _ports as port  # noqa: PLC0415
+
+    try:
+        outcome = port.load(skills_root, "host.runs.kind").invoke("settle", head, number)
+    except reader.ConfigError as error:
+        raise Unreadable(str(error)) from error
+    if not outcome.performed:
+        raise Unreadable(outcome.detail)
+    return reader.as_block(reader.as_value(outcome.result))
+
+
 def main(argv: list[str], host: HostRun = run_host) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -965,7 +1047,8 @@ def main(argv: list[str], host: HostRun = run_host) -> int:
         held = _item_state(resolved, root, *[one for one in named if isinstance(one, str)])
         decision = decide(resolved, _arg(args, "change") or "", held, host,
                           functools.partial(_measured, resolved, root,
-                                            _arg(args, "skills_root") or "."))
+                                            _arg(args, "skills_root") or "."),
+                          functools.partial(_settled, _arg(args, "skills_root") or "."))
     except Unreadable as error:
         _print({"mode": AUTO, "admits": False, "unread": str(error),
                 "detail": f"nothing was written, so the merge is asked ({CITATION})."})

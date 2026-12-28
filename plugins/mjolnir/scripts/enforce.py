@@ -95,7 +95,7 @@ from _leases import (  # noqa: E402
 )
 from _host_reads import (  # noqa: E402
     ALREADY_RUN_TIMEOUT, COMMIT, READ_AGAIN, _run_host as _run_host, _run_host_in, _throttled,
-    _timed_out, change_head, host_comments, runs_for_commit,
+    _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit, step_ended,
 )
 from _merge_record import (  # noqa: E402
     APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY, POLICY_CITATION, RECORD_CITATION,
@@ -2161,7 +2161,8 @@ def _in_flight(entity: Block) -> bool:
 
 
 def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
-                        run: HostRunIn | None = None) -> tuple[str | None, str | None]:
+                        run: HostRunIn | None = None,
+                        shown: str | None = None) -> tuple[str | None, str | None]:
     """(why this run is not one to be refused on, or None — then why that is unknown).
 
     ⛔ **Where the facet names a job, the job is what this is read on**, by § 2: a
@@ -2175,6 +2176,9 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
     refused the local check on the strength of a run that executed nothing —
     ⚠️ **and a run cancelled in the queue is routine rather than exotic** on an
     account whose runners take one job at a time.
+
+    `shown` is the name the host lists the job under, where its file gives it one
+    apart from its id.
     """
     if str(found.get("conclusion") or "") in NOT_OPERATIONAL:
         return (
@@ -2189,26 +2193,12 @@ def _how_the_run_stands(found: Block, record: Block, slug: str, root: str,
     # job has started, which is the same absence rule one level down.
     if _in_flight(found) and not record.get("job"):
         return None, None
-    runner = run if run is not None else _run_host_in
-    what = "which jobs this commit's run executed"
-    try:
-        code, out = runner(
-            ["run", "view", str(found.get("databaseId")), "--repo", slug, "--json", "jobs"],
-            root, ALREADY_RUN_TIMEOUT,
-        )
-    except subprocess.TimeoutExpired:
-        return None, _timed_out(what, ALREADY_RUN_TIMEOUT, READ_AGAIN)
-    except Exception as error:  # noqa: BLE001 -- any failure is a named absence
-        return None, f"{type(error).__name__} while reading the jobs of the run for this commit"
-    if code != 0:
-        return None, _throttled(out, what, READ_AGAIN) or f"the host did not say {what}"
-    try:
-        parsed: object = json.loads(out or "{}")
-    except json.JSONDecodeError:
-        return None, "the host's answer about this run's jobs did not parse"
-    jobs = as_blocks(as_block(as_value(parsed)).get("jobs"))
+    jobs, unread = jobs_of_run(slug, str(found.get("databaseId")), root,
+                               run if run is not None else _run_host_in)
+    if unread:
+        return None, unread
     if record.get("job"):
-        mine = [j for j in jobs if j.get("name") == record["job"]]
+        mine = [j for j in jobs if j.get("name") in (record["job"], shown)]
         if not mine:
             return (
                 f"the run for this commit executed no job named `{record['job']}`, so nothing "
@@ -3045,10 +3035,18 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
     """
     mine = [r for r in runs if r.get("workflowName") == record["workflow"]]
     if not mine:
+        if len(runs) >= RUNS_PAGE:
+            return UNESTABLISHED, (
+                f"the host listed {len(runs)} runs for this commit, the most one listing holds, "
+                f"and {record['mirrored_by']} is not among them, so whether it ran is not known"
+            )
         return NO_RUN_YET, (
             f"the host has made no run of {record['mirrored_by']} for this commit"
         )
-    standing, unread = _how_the_run_stands(mine[0], record, slug, root, run=host)
+    if record.get("step"):
+        return _step_answer(mine[0], record, slug, root, config, host, probe)
+    standing, unread = _how_the_run_stands(
+        mine[0], record, slug, root, run=host, shown=_shown_job(config, record))
     if unread:
         return UNESTABLISHED, unread
     if standing:
@@ -3058,6 +3056,38 @@ def _record_answer(record: Block, runs: list[Block], slug: str, root: str, confi
         return UNESTABLISHED, why
     state = mine[0].get("conclusion") or mine[0].get("status") or "unreported"
     return ALREADY_RUN, f"{record['mirrored_by']} reports {state} for this commit"
+
+
+def _step_answer(found: Block, record: Block, slug: str, root: str, config: Reading,
+                 host: HostRunIn | None, probe: ShellRun | None) -> tuple[str, str]:
+    """`_record_answer` for a check that is a step of a shared job, read on that step alone."""
+    named = str(record["mirrored_by"])
+    if str(found.get("conclusion") or "") in NOT_OPERATIONAL:
+        return NOTHING_HAS_RUN, (
+            f"the host reports the run of {named} as {found['conclusion']} for this commit, which "
+            "is a fact about where the run was made rather than about this code")
+    jobs, unread = jobs_of_run(slug, str(found.get("databaseId")), root,
+                               host if host is not None else _run_host_in)
+    if unread:
+        return UNESTABLISHED, unread
+    ended, why = step_ended(jobs, as_text(record["step"]))
+    if ended is None and not _in_flight(found):
+        return NOTHING_HAS_RUN, f"{why}, so the run answers nothing about {named}"
+    operational, because = _operational(config, found, root, run=probe)
+    if not operational:
+        return UNESTABLISHED, because
+    return ALREADY_RUN, (f"{named} reports {ended or 'in progress'} for this commit, in run "
+                         f"{found.get('databaseId')}")
+
+
+def _shown_job(config: Reading, record: Block) -> str | None:
+    if not record.get("job") or not isinstance(config, Config):
+        return None
+    import check_host_checks  # noqa: PLC0415 -- read only where an entry names a job
+
+    return check_host_checks.shown_job_name(
+        str(config.code_root), as_text(config.get("host.kind")), as_text(record["workflow"]),
+        as_text(record["job"]))
 
 
 def _launched_locally(loaded: Reading, command: str, cwd: str) -> list[str]:

@@ -6377,6 +6377,70 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                              jobs=[{"name": "a-job", "status": "in_progress",
                                     "steps": []}])))
 
+        out.append("")
+        out.append("A check that is a step of a shared job is read on that step:")
+        shared = _a_project([{
+            "workflow": "A workflow", "triggers": "pull_request -> *", "jobs": [
+                {"job": "a-job", "step": "One check", "mirrors": "a-mirrored-command"},
+                {"job": "a-job", "step": "Another check", "mirrors": "a-second-command"}]}])
+
+        def in_a_group(ended: str | None, red: bool = False, status: str = "completed",
+                       named: str = "One check") -> str:
+            steps: list[Value] = [
+                {"name": "A setup step", "status": "completed", "conclusion": "success"},
+                {"name": named, "status": "completed", "conclusion": ended},
+                {"name": "Another check", "status": "completed",
+                 "conclusion": "failure" if red else "success"}]
+            answer = already(
+                "a-mirrored-command", project=shared,
+                runs=[_a_run(status=status, conclusion=("failure" if red else "success")
+                             if status == "completed" else None)],
+                jobs=[{"name": "A job shown otherwise", "status": status, "steps": steps}])
+            said = reason(answer) if denied(answer) else message_of(answer)
+            return f"{'refused' if denied(answer) else 'let go'}: {said}"
+
+        beside_a_red = in_a_group("success", red=True)
+        check("the refusal names the check and gives its own result, the group being red",
+              beside_a_red.startswith("refused") and "`One check`" in beside_a_red
+              and "reports success" in beside_a_red, beside_a_red[:300])
+        its_own = in_a_group("failure", red=True)
+        check("and a check that failed is refused with that result",
+              its_own.startswith("refused") and "reports failure" in its_own, its_own[:300])
+        for ended in ("skipped", "cancelled"):
+            unrun = in_a_group(ended)
+            check(f"a check that was {ended} in a green group lets the local run go on",
+                  unrun.startswith("let go") and ended in unrun, unrun[:300])
+        absent = in_a_group("success", named="A renamed check")
+        check("and so does one the run has no step for", absent.startswith("let go"), absent[:300])
+        going = in_a_group(None, status="in_progress")
+        check("a check the host is still to run is refused",
+              going.startswith("refused") and "in progress" in going, going[:300])
+
+        full = already("a-mirrored-command",
+                       runs=[_a_run(workflow=f"Run {number}") for number in range(100)])
+        check("a full listing without the workflow is not established, and is not *no run*",
+              not denied(full) and "is not known" in message_of(full), message_of(full)[:300])
+
+        with tempfile.TemporaryDirectory() as shown_in:
+            os.makedirs(os.path.join(shown_in, ".github", "workflows"))
+            with open(os.path.join(shown_in, ".github", "workflows", "a.yml"), "w",
+                      encoding="utf-8") as handle:
+                handle.write("name: A workflow\non:\n  pull_request:\njobs:\n  a-job:\n"
+                             "    name: A job shown otherwise\n    runs-on: a-runner\n")
+            import check_host_checks  # noqa: PLC0415
+
+            check("a job is looked up under the name its file shows it by",
+                  check_host_checks.shown_job_name(shown_in, "github", "A workflow", "a-job")
+                  == "A job shown otherwise"
+                  and check_host_checks.shown_job_name(shown_in, "github", "Another", "a-job")
+                  == "a-job")
+        stands = enforce._how_the_run_stands(
+            _a_run(), {"job": "a-job", "mirrored_by": "a job"}, "o/r", "/",
+            run=_a_host_making(jobs=[{"name": "A job shown otherwise", "status": "completed",
+                                      "steps": [{"name": "a-step"}]}]),
+            shown="A job shown otherwise")
+        check("and its run is found under that name", stands == (None, None), repr(stands))
+
         launching = _a_project(A_MIRRORED_RUN)
         launching.data["command_position"] = {"launchers": [
             {"command": "a-shell", "string_flags": ["-c"], "operands": "command"}]}
