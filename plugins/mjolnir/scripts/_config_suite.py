@@ -5123,8 +5123,6 @@ def self_test() -> int:
         refused_at = _refused(diagram_tree)
         check(f"{label} loads", refused_at is None, f"refused {refused_at!r}")
 
-    # § 38's `graph`, the green side of its arms: a row restricts a document, and a
-    # governed document with none is valid wherever another key names it.
     second_row = _a_document_row(document="b-document.md", derived_from=["a-document.md"])
     for label, governed_facet in (
         ("a graph carrying no row", _a_documents_of(graph=[])),
