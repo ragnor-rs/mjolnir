@@ -318,7 +318,11 @@ the asks that may come after the first edit.
   what stands is still held, and the session comes back with another proposal.
 - **The record** carries the person's words, who gave them and both texts. It is kept with the
   item's documents and as a comment on the item, read back before anything moves. Where the tracker
-  holds no comments the first is the only one, and the reading says so. ⛔ An answer whose
+  holds no comments the first is the only one, and the reading says so. A part of the comment that
+  carries what the project's [policy](06-s3-tracker-port.md#a-write-forbidden-by-policy-rather-than-by-capability)
+  bars from an item is replaced there by its digest: either text, the person's words, who gave them
+  and what the change is about alike. The comment then says that what it does not show is whole in
+  the clone's record. ⛔ An answer whose
   giver names a role, an agent, a model or the session itself is refused. An answer covers the two
   texts it was given on and no later one. A text the person kept out or rejected is not put again.
 - **A run that cannot reach a person stops at the question**, with the change named. It records no
@@ -333,10 +337,11 @@ not be taken is a refusal of its own.
 
 ⚠️ **What this does not hold.** No script tells a repair from a changed expectation, so each stated
 repair is listed with what it changed, and the reviewing role reports one that changed a step or an
-expected result. The comment shows the person's words as the session wrote them down. A scenario
-written after the code was never recorded, so there is nothing for it to differ from, which `read`
-says. The record is in the clone, and one removed by hand is started again from the plan as it then
-stands.
+expected result. The record holds the person's words as the session wrote them down, and a digest
+the comment shows in place of a text can be compared only in the clone that holds the record. A
+scenario written after the code was never recorded, so there is nothing for it to differ from,
+which `read` says. The record is in the clone, and one removed by hand is started again from the
+plan as it then stands.
 
 ### A correction to the item's own text
 
