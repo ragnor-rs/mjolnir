@@ -7,14 +7,14 @@ it`, which states it and the argument behind it. Neither is restated here.
 Usage:
     local_checks.py plan [--root R] [--skills-root S]
                         what a push of R's branch starts, and what of it runs here
-    local_checks.py run [--root R] [--skills-root S] [--check WORKFLOW]... [--in-a-clean-tree]
+    local_checks.py run [--root R] [--skills-root S] [--check CHECK]... [--in-a-clean-tree]
                         run them side by side and keep each result; one check is run on an
                         edited tree too, the whole pass on a committed one
     local_checks.py read [--root R] [--skills-root S]
                         whether the kept results let R's commit be pushed
     local_checks.py report [--root R] [--skills-root S]
                         the lines the reply and the change's own plan carry
-    local_checks.py excuse --check WORKFLOW [--root R] [--skills-root S]
+    local_checks.py excuse --check CHECK [--root R] [--skills-root S]
                         whether a check that fails here fails for the machine and not the change
     local_checks.py --self-test
 
@@ -867,11 +867,13 @@ def _on_the_host(resolved: reader.Config, root: str, name: str, base: str,
             found, unread = jobs(slug, str(run_.get("databaseId")), root)
             if unread is not None:
                 return "", unread
-            ended, why = host_reads.step_ended(found, name)
-            if ended is not None:
-                return "success" if ended == "success" else "failure", ""
-            if host_reads.step_ended(found, name)[1] != f"the run has no step named `{name}`":
-                return "", str(why)
+            steps = host_reads.steps_of(found)
+            if any(step["name"] == name for listed_steps in steps for step in listed_steps):
+                read = host_reads.step_reading(
+                    name, host_checks.checks_in(resolved, grouped["workflow"]), steps)
+                if read["reading"] in (host_checks.GREEN, host_checks.FAILED):
+                    return ("success" if read["reading"] == host_checks.GREEN else "failure"), ""
+                return "", reader.as_text(read["because"])
     mine = [one for one in listed if one.get("workflowName") == name]
     concluded = str(mine[0].get("conclusion") or "").lower() if mine else ""
     if concluded in ("success", "failure"):
@@ -891,7 +893,7 @@ def excuse(resolved: reader.Config, root: str, workflow: str,
     answer = _now(resolved, root, onto)
     failed = [check for check in in_state(answer, FAILED)
               if workflow in _answers_to(check)]
-    if len(failed) > 1:
+    if len({_names(check) for check in failed}) > 1:
         raise LocalCheckError(f"`{workflow}` runs several checks that failed: "
                               f"{'; '.join(_names(check) for check in failed)}. Name one of them "
                               f"({CITATION}).")
@@ -962,11 +964,11 @@ def main(argv: list[str]) -> int:
                                  help="the branch the push updates, where it is another one than "
                                       "the tree is on")
         if name == "run":
-            command.add_argument("--check", action="append", default=no_checks, metavar="WORKFLOW")
+            command.add_argument("--check", action="append", default=no_checks, metavar="CHECK")
             command.add_argument("--in-a-clean-tree", action="store_true")
             command.add_argument("--timeout", type=float, default=None)
         if name == "excuse":
-            command.add_argument("--check", required=True, metavar="WORKFLOW")
+            command.add_argument("--check", required=True, metavar="CHECK")
     args = parser.parse_args(argv)
     self_testing: object = args.self_test
     if self_testing:
@@ -1225,6 +1227,21 @@ def self_test() -> int:
                    *refused(lambda: excuse(grouped, together, "A group", host("success")),
                             "Name one of them"))
 
+        by_jobs: reader.Block = {"workflow": "Jobs", "triggers": ON_EVERY_CHANGE, "jobs": [
+            {"job": name, "mirrors": f"sh check.sh {name}"} for name in ("one", "three")]}
+        unnamed_jobs = a_project(os.path.join(scratch, "by-jobs"), [by_jobs], files={
+            "check.sh": "echo $1 is broken; exit 1\n"})
+        commit_in(unnamed_jobs, "app/more.txt", "more\n")
+        of_jobs = reader.load(unnamed_jobs)
+        run(of_jobs, unnamed_jobs, [])
+        def passed_there(_slug: str, _head: str,
+                         _root: str) -> tuple[list[reader.Block], str | None]:
+            return [{"workflowName": "Jobs", "conclusion": "success"}], None
+
+        excused = [excuse(of_jobs, unnamed_jobs, "Jobs", passed_there)[1] for _each in range(2)]
+        check_that("two failed jobs under one workflow's name are excused one after the other",
+                   excused == [0, 0] and not in_state(_now(of_jobs, unnamed_jobs), FAILED), excused)
+
         def of_the_group(ended: str) -> Callable[[str, str, str],
                                                  tuple[list[reader.Block], str | None]]:
             return lambda _slug, _run, _root: ([{"name": "checks", "steps": [
@@ -1424,7 +1441,7 @@ def self_test() -> int:
             a_check("Slow", "sleep 30"),
             a_check("Quick", "true")])
         commit_in(slow, "app/more.txt", "more\n")
-        timed = run(reader.load(slow), slow, [], timeout=0.5)
+        timed = run(reader.load(slow), slow, [], timeout=4)
         check_that("a check that did not finish is not passed and holds the push",
                    states(timed) == {"Slow": STARTED, "Quick": PASSED} and status_of(timed) == 3,
                    states(timed))
@@ -1450,12 +1467,14 @@ def self_test() -> int:
         check_that("a stopped pass leaves its check read as not finished",
                    states(_now(reader.load(slow), slow))["Slow"] == STARTED)
 
-        alone = os.path.join(scratch, "alone")
+        alone, met = os.path.join(scratch, "alone"), os.path.join(scratch, "met")
         crowded = a_project(os.path.join(scratch, "crowded"), [
-            a_check("Holds it", f"mkdir {alone} && sleep 0.6 && rmdir {alone}"),
-            a_check("Needs it", f"sleep 0.2; mkdir {alone} && rmdir {alone}")])
+            a_check("Holds it", f"mkdir {alone}; until [ -e {met} ]; do sleep 0.05; done; "
+                                f"rmdir {alone}"),
+            a_check("Needs it", f"until [ -e {met} ] || [ -e {alone} ]; do sleep 0.05; done; "
+                                f"mkdir {alone} && rmdir {alone} || {{ touch {met}; exit 1; }}")])
         commit_in(crowded, "app/more.txt", "more\n")
-        beside = run(reader.load(crowded), crowded, [], at_once=2)
+        beside = run(reader.load(crowded), crowded, [], at_once=2, timeout=120)
         check_that("a check red only beside another is run alone and reported as such",
                    states(beside) == {"Holds it": PASSED, "Needs it": PASSED}
                    and any("only when run alone" in line and "Needs it" in line

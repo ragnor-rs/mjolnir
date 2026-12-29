@@ -219,16 +219,50 @@ def jobs_of_run(slug: str, ident: str, root: str,
     return as_blocks(as_block(as_value(parsed)).get("jobs")), None
 
 
-def step_ended(jobs: list[Block], step: str) -> tuple[str | None, str | None]:
-    held = [one for job in jobs for one in as_blocks(job.get("steps")) if one.get("name") == step]
+def steps_of(jobs: list[Block]) -> list[list[Block]]:
+    return [[{"name": str(step.get("name") or ""),
+              "status": str(step.get("status") or "").lower(),
+              "conclusion": str(step.get("conclusion") or "").lower()}
+             for step in as_blocks(job.get("steps"))] for job in jobs]
+
+
+ENDED = {"success": True, "failure": False, "timed_out": False}
+
+
+def _steps_named(name: str, jobs: list[list[Block]]) -> list[tuple[list[Block], int]]:
+    return [(steps, position) for steps in jobs for position, step in enumerate(steps)
+            if step["name"] == name]
+
+
+def step_reading(name: str, names: list[str], jobs: list[list[Block]] | None) -> Block:
+    import host_checks  # noqa: PLC0415 -- the guard loads this module on every call
+
+    held = _steps_named(name, jobs or [])
+    if not held and (not jobs or not all(jobs)):
+        return host_checks.check_reading(
+            None, None, False, "the host states no step list for this run, so its result is not "
+            "established (§ 2)")
     if len(held) != 1:
-        return None, (f"{len(held)} steps of the run are named `{step}`" if held
-                      else f"the run has no step named `{step}`")
-    ended = str(held[0].get("conclusion") or "").lower()
-    if ended in ("success", "failure", "timed_out"):
-        return ended, None
-    return None, (f"the step `{step}` was {ended}, so it did not run" if ended
-                  else f"the step `{step}` has not ended")
+        return host_checks.check_reading(len(held), None, False)
+    steps, position = held[0]
+    concluded = steps[position]["conclusion"]
+    if concluded in ENDED:
+        return host_checks.check_reading(1, True, ENDED[str(concluded)])
+    if concluded == "cancelled":
+        return host_checks.check_reading(1, False, False, "its step was cancelled")
+    if concluded == "skipped":
+        broke = [step for step in steps[:position] if step["name"] not in names
+                 and step["conclusion"] not in ("success", "skipped")]
+        return host_checks.check_reading(
+            1, False, False,
+            f"the setup step `{broke[0]['name']}` ended as {broke[0]['conclusion'] or 'unknown'} "
+            "before it" if broke else "its step was skipped")
+    return host_checks.check_reading(1, None, False)
+
+
+def step_awaited(name: str, jobs: list[list[Block]]) -> bool:
+    held = _steps_named(name, jobs)
+    return not held or (len(held) == 1 and not held[0][0][held[0][1]]["conclusion"])
 
 
 def _run_host_in(args: list[str], root: str, timeout: int) -> tuple[int, str]:

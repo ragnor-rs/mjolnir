@@ -461,12 +461,25 @@ def _hold_the_shared_job(pushed: Callable[[], _World], check: Check,
     check("and `executed 0` on such a line establishes no check",
           [state_of(answer, name) for name in (ONE, TWO)] == ["not_established"] * 2, answer)
     one = pushed()
+    answer = one.run(shared(one), _SharedHost(
+        lines=[(ONE, "executed 3"), (TWO, "executed 0"), ("UNKNOWN STEP", "a stray line")]))
+    check("nor does a stray line hide a check's own `executed 0`",
+          state_of(answer, TWO) == "executed_nothing" and answer["holds"] is False, answer)
+    one = pushed()
     unlisted = _SharedHost()
     unlisted.listed = False
     unstarted = one.run(shared(one), unlisted)
-    check("a run the host never makes is waited for once, and every check of it is not run",
-          [state_of(unstarted, name) for name in (ONE, TWO)] in (
-              ["not_run"] * 2, ["not_established"] * 2) and unstarted["holds"] is False, unstarted)
+    after_two = unlisted.did("runs_for_ref")
+    one, alone = pushed(), _SharedHost()
+    alone.listed = False
+    only = shared(one)
+    reader.as_block(reader.as_block(only.data["test_tiers"])["at_release"])["full_suite"] = [
+        {"check": ONE}]
+    one.run(only, alone)
+    check("a run the host never makes is waited for once, and no check of it passes",
+          "passed" not in [state_of(unstarted, name) for name in (ONE, TWO)]
+          and unstarted["holds"] is False and after_two == alone.did("runs_for_ref") > 0,
+          (unstarted, after_two, alone.did("runs_for_ref")))
 
 
 def _hold_the_host(world: Made, check: Check, refuses_the_cut: Refuses) -> None:

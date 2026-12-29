@@ -1049,7 +1049,7 @@ def ended_run(this: Pass, workflow: str, head: str, listed: reader.Block,
     stated_counts = [int(found.group("count")) for line in printed.splitlines()
                      for found in [executed.EXECUTED_LINE.match(line.strip())] if found is not None]
     return Ended(run, listed.get("event"), reading == host_checks.GREEN, counted, why,
-                 stated_counts if whole and not adrift else [])
+                 [count for count in stated_counts if not adrift or not count] if whole else [])
 
 
 def _concluded(this: Pass, suite: reader.Block, scenarios: list[str], before: reader.Block,

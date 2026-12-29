@@ -236,8 +236,9 @@ while the job pays for one machine. Every reader names the check, and never the 
 
 - **A check name is used once in the whole of `checks`**, the names of the workflows included. A
   repeated one is refused, since a reply or a release list could not say which of the two it means.
-- **Every member of a job states `step` once one of them does.** A member without one would take
-  the job's result, which is red for another check's failure.
+- **Every member of an entry states `step` once one of them does**, a job with one command
+  included. A member without one would be named by the workflow, whose result is red for another
+  check's failure.
 - **`paths` beside `step` is refused.** The host filters a workflow or a job and never a step, so a
   filter written there would state a run that does not happen.
 - **A tier of [§ 31](34-s31-test-tiers--what-each-one-needs-before.md#31-test-tiers--what-each-one-needs-before-it-can-run-at-all) names no workflow that holds steps**: its count is read

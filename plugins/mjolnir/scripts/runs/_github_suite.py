@@ -1580,7 +1580,7 @@ def self_test() -> int:
         # This is the worse half of the paging defect above: a listing cut short
         # reports precondition 2 unmet for a run that exists, while a job list cut
         # short answers precondition **3** with a number that is simply wrong —
-        # the one direction `_steps` keeps `None` to avoid. ⚠️ And it is the
+        # the one direction `_executed` keeps `None` to avoid. ⚠️ And it is the
         # reachable half: a matrix expands to a job per combination, so one
         # workflow passes the cap without the repository being large.
         across = _port(_Host(_answers({**_pages(
@@ -2045,6 +2045,14 @@ def self_test() -> int:
               and named_in(unset, "failed") == []
               and all("`Set up`" in str(_member(one, "because"))
                       for one in _as_list(unset.get("not_run"))), f"answered {unset!r}")
+        queued_out = answer(_port(_Host(_settling(_listing(
+            _suite(A_RUN, A_WORKFLOW, conclusion="CANCELLED", steps=[]),
+            _suite(SECOND_RUN, SECOND_WORKFLOW)))), A_GROUP_REACHING).invoke(
+                "settle", A_COMMIT, A_CHANGE))
+        check("a group whose job never got a machine names each of its checks, and not the group",
+              the_group(queued_out) is None
+              and named_in(queued_out, "not_run") == ["One", "Two", "Three"],
+              f"answered {queued_out!r}")
         odd = in_a_group("SUCCESS", "SUCCESS", "SUCCESS", "NEUTRAL")
         check("a check whose result the host does not say is not established, and never green",
               the_group(odd) is None and named_in(odd, "not_run") == ["Three"],

@@ -1671,7 +1671,7 @@ class ReleaseList:
 
 def the_release_list(text: str) -> ReleaseList:
     read = ReleaseList()
-    inside = name = step = ""
+    inside = name = step = command = ""
     owned: list[str] = []
     started = False
     for line in text.splitlines():
@@ -1690,10 +1690,12 @@ def the_release_list(text: str) -> ReleaseList:
         if inside != "checks":
             continue
         if entry:
-            name, step, started = _named(entry, 1).strip(), "", False
+            name, step, command, started = _named(entry, 1).strip(), "", "", False
             owned = [name]
             read.checks.append(name)
             continue
+        if re.match(r"\s+- \w+:\s", line):
+            step = command = ""
         member = re.match(r"""\s+(?:- )?(step|mirrors):\s*["']?(.*?)["']?\s*$""", line)
         if name and member and _named(member, 1) == "step":
             step = _named(member, 2)
@@ -1702,13 +1704,15 @@ def the_release_list(text: str) -> ReleaseList:
                 read.checks.remove(name)
                 if started:
                     read.pushed.remove(name)
-            read.shared[name][step] = ""
+            read.shared[name][step] = command
             owned.append(step)
             read.checks.append(step)
             if started:
                 read.pushed.append(step)
-        elif name and step and member:
-            read.shared[name][step] = _named(member, 2)
+        elif name and member:
+            command = _named(member, 2)
+            if step:
+                read.shared[name][step] = command
         elif name and not started and re.search(r"""[\s"'\[]push\s*(?:\(|->)""", line):
             started = True
             read.pushed.extend(owned)
@@ -2984,11 +2988,14 @@ def _plant_a_release_suite_no_push_starts(tree: Tree) -> Tree:
 
 
 def _plant_a_shared_job(tree: Tree, *listed: str, ran: str = "python3 a_second.py",
-                        first: bool = False) -> Tree:
+                        first: bool = False, command_first: bool = False) -> Tree:
+    def member(name: str, command: str) -> str:
+        said = [f'          step: "{name}"\n', f'          mirrors: "{command}"\n']
+        return "        - job: a-job\n" + "".join(reversed(said) if command_first else said)
+
     triggers = '      triggers: ["pull_request -> *", "push -> main"]\n'
-    members = "".join(f'        - job: a-job\n          step: "{name}"\n          mirrors: "{command}"\n'
-                      for name, command in (("A first step", "python3 a_first.py"),
-                                            ("A second step", "python3 a_second.py")))
+    members = (member("A first step", "python3 a_first.py")
+               + member("A second step", "python3 a_second.py"))
     entry = [triggers, f"      jobs:\n{members}"]
     config = tree.text[OWN_CONFIG].replace(
         "  checks:\n", '  checks:\n    - workflow: "A planted group"\n'
@@ -3014,6 +3021,10 @@ def _plant_a_listed_shared_job(tree: Tree) -> Tree:
 
 def _plant_a_listed_shared_job_stating_its_start_first(tree: Tree) -> Tree:
     return _plant_a_shared_job(tree, *BOTH_STEPS, first=True)
+
+
+def _plant_a_shared_job_stating_its_commands_first(tree: Tree) -> Tree:
+    return _plant_a_shared_job(tree, *BOTH_STEPS, command_first=True)
 
 
 def _plant_a_shared_check_the_release_leaves_out(tree: Tree) -> Tree:
@@ -3183,6 +3194,8 @@ EXEMPTIONS = [
      _plant_a_listed_shared_job_stating_its_start_first),
     ("a shared job's step runs its stated command", "each step running its own command",
      _plant_a_listed_shared_job),
+    ("a shared job's step runs its stated command", "each command stated before its step",
+     _plant_a_shared_job_stating_its_commands_first),
     ("the release suite lists every check a push starts", "a check left out with its reason",
      _plant_a_check_left_out_with_its_reason),
     ("no orphan section", "a container cited through its subsection", _plant_uncited_container),

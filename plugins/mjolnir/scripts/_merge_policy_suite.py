@@ -405,12 +405,32 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             check_that(f"a stated workflow whose every job ended {ended} is no pass, and is named",
                        idle.get("admits") is False and "Suite" in why(idle, "done")
                        and "not a pass" in why(idle, "done"), why(idle, "done"))
+        partly_ran = _a_host(state={"statusCheckRollup": [
+            {"name": name, "workflowName": "Suite", "status": "COMPLETED", "conclusion": ended}
+            for name, ended in (("build", "SUCCESS"), ("test", "SKIPPED"))]})
+
+        def by_jobs(**of_test: reader.Value) -> reader.Block:
+            stated: list[reader.Value] = [{"job": "build", "mirrors": "make build"},
+                                          {"job": "test", "mirrors": "make test", **of_test}]
+            return decided(host=partly_ran, config=_a_config(
+                host__checks=[{"workflow": "Suite", "jobs": stated}]))
+
+        owed = by_jobs()
+        check_that("a stated job that was skipped beside one that passed is no pass, and is named",
+                   owed.get("admits") is False and "`test` job of `Suite`" in why(owed, "done"),
+                   why(owed, "done"))
+        watched = by_jobs(paths=["docs/**"])
+        check_that("nor is one whose stated paths the change touches",
+                   watched.get("admits") is False and "`test`" in why(watched, "done"),
+                   why(watched, "done"))
+        check_that("and one whose stated paths the change leaves alone was never owed",
+                   by_jobs(paths=["another-tree/**"]).get("admits") is True)
         partly = decided(host=_a_host(state={"statusCheckRollup": [
             {"name": "One job", "workflowName": "Suite", "status": "COMPLETED",
              "conclusion": "SUCCESS"},
             {"name": "Another job", "workflowName": "Suite", "status": "COMPLETED",
              "conclusion": "SKIPPED"}]}))
-        check_that("and one with a job that passed beside a skipped one is",
+        check_that("and one stating no jobs is a pass on a job that passed beside a skipped one",
                    partly.get("admits") is True, str(partly.get("fell_back")))
 
         members: list[reader.Value] = [
@@ -428,6 +448,14 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                                       "checks": [*readings]}]
                 return {"settled": settled, "unanswered": "the wait ran out", "runs": runs}
             return decided(config=in_one_job, settle=settle)
+
+        on_a_push = _a_config(host__checks=[{"workflow": "Suite", "triggers": ["push -> **"],
+                                             "jobs": members}])
+        unasked_checks = decided(config=on_a_push)
+        check_that("checks sharing a job that a push starts are read as well",
+                   unasked_checks.get("admits") is False
+                   and "unread at the head" in why(unasked_checks, "done"),
+                   why(unasked_checks, "done"))
 
         first: reader.Block = {"check": "First check", "reading": host_checks.GREEN}
         both = with_checks(first, {"check": "Second check", "reading": host_checks.GREEN})

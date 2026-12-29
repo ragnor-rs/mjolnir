@@ -10,7 +10,8 @@ a paid suite is `spend.py`'s, and the resources a run claims are `_exclusive.py`
 
 Checks that share one job are listed one by one, and the job's run and its log are read once for
 all of them. The suite plants a green run with one check skipped and reads that check as not run
-and the other as passed. It also plants a log line that names no step: no count is then read.
+and the other as passed. It also plants a log line that names no step: no count is then read, and a
+check whose own step printed `executed 0` is still refused.
 
 ### What this check deliberately does not hold
 

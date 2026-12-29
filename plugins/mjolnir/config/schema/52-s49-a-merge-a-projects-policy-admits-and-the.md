@@ -51,8 +51,9 @@ a run the host did not report is unread, and the policy falls back rather than r
 pass.
 
 ⛔ **A check that did not run is not a pass**, whatever the host calls its job: a stated workflow all
-of whose jobs were skipped, or a skipped, cancelled or missing step of a green job, falls back to
-the ask, and the reason names it.
+of whose jobs were skipped, a skipped job that `host.checks` states, or a skipped, cancelled or
+missing step of a green job, falls back to the ask, and the reason names it. A job whose own stated
+`paths` the change does not touch was never owed, and holds nothing.
 
 ⛔ **A reading that could not be taken admits nothing**: a host that did not answer, a change that is
 not open or is a draft, a host the carrier does not read. Each falls back to the ask, which is

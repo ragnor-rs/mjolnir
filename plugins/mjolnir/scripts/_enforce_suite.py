@@ -6385,10 +6385,11 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
                 {"job": "a-job", "step": "Another check", "mirrors": "a-second-command"}]}])
 
         def in_a_group(ended: str | None, red: bool = False, status: str = "completed",
-                       named: str = "One check") -> str:
+                       named: str = "One check", times: int = 1) -> str:
+            its_step: Block = {"name": named, "status": "completed", "conclusion": ended}
             steps: list[Value] = [
                 {"name": "A setup step", "status": "completed", "conclusion": "success"},
-                {"name": named, "status": "completed", "conclusion": ended},
+                *([its_step] * times),
                 {"name": "Another check", "status": "completed",
                  "conclusion": "failure" if red else "success"}]
             answer = already(
@@ -6410,6 +6411,13 @@ def self_test() -> int:  # noqa: PLR0915 -- one assertion per rule, read top to 
             unrun = in_a_group(unended)
             check(f"a check that was {unended} in a green group lets the local run go on",
                   unrun.startswith("let go") and unended in unrun, unrun[:300])
+            while_going = in_a_group(unended, status="in_progress")
+            check(f"and so does one already {unended} while the run goes on",
+                  while_going.startswith("let go") and unended in while_going,
+                  while_going[:300])
+        doubled = in_a_group("success", times=2)
+        check("a check two steps carry the name of is not established",
+              doubled.startswith("let go") and "2 steps" in doubled, doubled[:300])
         absent = in_a_group("success", named="A renamed check")
         check("and so does one the run has no step for", absent.startswith("let go"), absent[:300])
         going = in_a_group(None, status="in_progress")

@@ -71,7 +71,7 @@ What it implements, and the decisions that are this kind's rather than § 29's:
     of the two measured outcomes is the count rather than the list**: a listing
     cut short reports § 2's precondition 2 unmet for a run that exists, while a
     job list cut short answers precondition **3** with a number that is simply
-    wrong -- the one direction `_steps` keeps `None` to avoid. A page shorter
+    wrong -- the one direction `_executed` keeps `None` to avoid. A page shorter
     than the cap ends the walk, and a host that never ends one is a failed call.
   * ⛔ **A dispatch takes a branch or a tag and a listing takes a commit**, which
     is this host's own shape rather than an inconsistency: its dispatch endpoint
@@ -106,6 +106,7 @@ if _SCRIPTS not in sys.path:
 
 import config  # noqa: E402
 import host_checks  # noqa: E402
+import _host_reads  # noqa: E402
 import _port_contract as port  # noqa: E402
 import throttle  # noqa: E402
 
@@ -588,7 +589,7 @@ def _paged(path: str, key: str, what: str, unestablished: str) -> list[config.Va
     walk existed**: a commit the host stated 137 runs for came back as 100 with
     three keys and no count beside them, and a run of 150 jobs counted 200
     executed steps where there were 300 -- which is § 2's precondition 3 answered
-    **wrongly** rather than withheld, the one direction `_steps` reserves `None`
+    **wrongly** rather than withheld, the one direction `_executed` reserves `None`
     to avoid. ⚠️ The second is the reachable one: a matrix expands to a job per
     combination, so one workflow exceeds a page without a repository being large.
 
@@ -961,17 +962,16 @@ def conclusion(run: str, wait: str = "no", change: str = "") -> config.Block:
     jobs = _run_jobs(repo, identifier)
     steps = _executed(jobs)
     if steps is None:
-        return dict(
-            read,
-            reading=None,
-            unanswered=(
+        return dict(read, **_with_checks(workflow, jobs, {
+            "reading": None,
+            "unanswered": (
                 "the host states no step list for this run, so how many steps its "
                 "jobs executed is unestablished and § 2's precondition 3 is "
                 "unanswered. ⛔ Never read as zero steps, which is the "
                 "never-started reading and would report the queue about a run "
                 "that may have executed everything it has."
             ),
-        )
+        }))
     reading = host_checks.conclusion(
         steps,
         record.get("conclusion") == PASSED,
@@ -1091,41 +1091,14 @@ def _executed(jobs: list[list[config.Block]] | None) -> int | None:
     )
 
 
-RAN = {PASSED: True, "failure": False, "timed_out": False}
-CANCELLED = "cancelled"
-
-
-def _check_facts(name: str, names: list[str], jobs: list[list[config.Block]] | None) -> config.Block:
-    if not jobs or not all(jobs):
-        return host_checks.check_reading(
-            None, None, False, "the host states no step list for this run, so its result is not "
-            "established (§ 2)")
-    held = [(steps, position) for steps in jobs for position, step in enumerate(steps)
-            if step["name"] == name]
-    if len(held) != 1:
-        return host_checks.check_reading(len(held), None, False)
-    steps, position = held[0]
-    concluded = steps[position]["conclusion"]
-    if concluded in RAN:
-        return host_checks.check_reading(1, True, RAN[str(concluded)])
-    if concluded == CANCELLED:
-        return host_checks.check_reading(1, False, False, "its step was cancelled")
-    if concluded == SKIPPED:
-        broke = [step for step in steps[:position] if step["name"] not in names
-                 and step["conclusion"] not in (PASSED, SKIPPED)]
-        return host_checks.check_reading(
-            1, False, False,
-            f"the setup step `{broke[0]['name']}` ended as {broke[0]['conclusion'] or 'unknown'} "
-            "before it" if broke else "its step was skipped")
-    return host_checks.check_reading(1, None, False)
-
-
 def _with_checks(workflow: object, jobs: list[list[config.Block]] | None,
                  reading: config.Block) -> config.Block:
     names = host_checks.checks_in(_configuration(), workflow)
     if not names:
         return reading
-    checks = [{"check": name, **_check_facts(name, names, jobs)} for name in names]
+    checks = [{"check": name, **_host_reads.step_reading(name, names, jobs)} for name in names]
+    if reading["reading"] is None:
+        return {**reading, "checks": [*checks]}
     return {**host_checks.group_reading(checks, reading), "checks": [*checks]}
 
 
@@ -1283,15 +1256,14 @@ def _reading_of(repo: str, run: config.Block, listed: list[config.Block]) -> con
             [config.as_blocks(steps) for steps in config.as_list(listed_jobs)])
     steps = _executed(jobs)
     if steps is None:
-        return dict(
-            read,
-            reading=None,
-            unanswered=(
+        return dict(read, **_with_checks(run["workflow"], jobs, {
+            "reading": None,
+            "unanswered": (
                 "the host states no step list for this run, so how many steps its "
                 "jobs executed is unestablished and § 2's precondition 3 is "
                 "unanswered. ⛔ Never read as zero steps."
             ),
-        )
+        }))
     reading = host_checks.conclusion(steps, run["passed"] is True, _successor_in(listed, run))
     return dict(read, steps=steps, **_with_checks(run["workflow"], jobs, reading))
 

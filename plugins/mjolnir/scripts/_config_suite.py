@@ -1689,12 +1689,12 @@ def self_test() -> int:
         {"workflow": "A group", "jobs": [
             {"job": "a", STEP: "First check", "mirrors": "two"},
             {"job": "a", STEP: "Second check", "mirrors": "three"},
-            {"job": "a", STEP: "Third check", "mirrors": "four"},
-            {"job": "b", "mirrors": "five"}]}]}})
+            {"job": "a", STEP: "Third check", "mirrors": "four"}]},
+        {"workflow": "By jobs", "jobs": [{"job": "b", "mirrors": "five"}]}]}})
     check("each record names its check: its step where it states one, else its workflow",
           [(record[STEP], record["check"]) for record in grouped]
           == [(None, "A run"), ("First check", "First check"), ("Second check", "Second check"),
-              ("Third check", "Third check"), (None, "A group")],
+              ("Third check", "Third check"), (None, "By jobs")],
           f"read {[(record[STEP], record['check']) for record in grouped]!r}")
     check("and what answers for a grouped command is named by the check and its workflow",
           "`Second check`" in as_text(grouped[2]["mirrored_by"])
@@ -10064,6 +10064,9 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _with_performance(against="a-target", workflow="Checks")),
         ("a performance target measured by a workflow the host does not state",
          f"{PERFORMANCE_TARGETS}[0].workflow", _with_performance(workflow="No such run")),
+        ("a performance target measured by a workflow several checks share",
+         f"{PERFORMANCE_TARGETS}[0].workflow",
+         _with_a_shared_job(_with_performance(workflow="A planted group"))),
         ("a performance command a host run mirrors, with no workflow named",
          f"{PERFORMANCE_TARGETS}[0].workflow", _with_performance(mirrored=True)),
         ("a performance target naming a root where there is one",
@@ -10819,6 +10822,10 @@ def _planted_violations() -> list[tuple[str, str, Mutation]]:
          _a_job_list_of([
              {"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command"},
              {"job": "a-job", "mirrors": "a-second-command"}])),
+        ("a job of its own beside a shared one, stating no step", f"host.checks[0].jobs[1].{STEP}",
+         _a_job_list_of([
+             {"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command"},
+             {"job": "b-job", "mirrors": "a-second-command"}])),
         ("a path filter beside a step", "host.checks[0].jobs[0].paths",
          _a_job_list_of([{"job": "a-job", STEP: "One check", "mirrors": "a-mirrored-command",
                           "paths": ["a-tree/**"]}])),

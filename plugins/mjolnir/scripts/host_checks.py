@@ -283,6 +283,10 @@ def _within(filters: config.Value, paths: list[str]) -> str:
     return ADMITS if matched else EXCLUDES
 
 
+def filtered_out(filters: config.Value, paths: list[str]) -> bool:
+    return _within(filters, paths) == EXCLUDES
+
+
 def _fires(
     parsed: tuple[str, list[str] | None, str], event: str, ref: str, kind: str | None
 ) -> str:

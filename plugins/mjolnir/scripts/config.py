@@ -11759,6 +11759,13 @@ def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
                     f"is {workflow!r}, which no `host.checks` entry of its root names (§ 2). "
                     f"That root states {', '.join(repr(one) for one in own) or 'none'}.",
                 )
+            if workflow in _checks_by_group({**data, "host": host}):
+                raise ConfigError(
+                    f"{where}.workflow",
+                    f"is {workflow!r}, whose job several checks share (§ 2). The figure is read "
+                    "from its run's whole log and the run is red for any of them, so give the "
+                    "measurement a workflow of its own (§ 60).",
+                )
             continue
         command = _normalised_command(as_text(entry.get("command")))
         for record in mirrored_runs({**data, "host": host}):
@@ -11766,7 +11773,10 @@ def _performance_root_facet(data: Block, roots: dict[str, Block]) -> None:
                 raise ConfigError(
                     f"{where}.workflow",
                     f"is not stated, and the host run {record.get('workflow')!r} mirrors this "
-                    "command, so a local run of it is refused (§ 18). Name that workflow (§ 60).",
+                    "command, so a local run of it is refused (§ 18). "
+                    + ("Name that workflow (§ 60)." if record.get(STEP) is None else
+                       "It is a step of a shared job there, so give it a workflow of its own "
+                       "and name that (§ 60)."),
                 )
 
 
@@ -14178,8 +14188,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
             "this key nor `mirrors`. Written blank it reads as that absence while "
             "looking like a list somebody filled in.",
         )
-    shared = {job.get("job") for job in jobs
-              if isinstance(job, dict) and STEP in job and isinstance(job.get("job"), str)}
+    shared = any(isinstance(job, dict) and STEP in job for job in jobs)
     for position, job in enumerate(jobs):
         at = f"{where}.jobs[{position}]"
         if not isinstance(job, dict):
@@ -14202,7 +14211,7 @@ def _entry_commands(entry: Block, index: int, roots: dict[str, Block]) -> Iterat
                 "is required (§ 2): a job mirroring no local command is left out "
                 "of the list rather than written into it with nothing to mirror.",
             )
-        step = _step(job, at, name in shared)
+        step = _step(job, at, shared)
         yield record(
             _command(job["mirrors"], f"{at}.mirrors"),
             job.get(COMMAND_ROOT_REF),
@@ -14222,9 +14231,9 @@ def _step(job: Block, at: str, shared: bool) -> str | None:
         if shared:
             raise ConfigError(
                 f"{at}.{STEP}",
-                "is required (§ 2): another member of the same job states one, so the job is "
-                "shared by several checks and its own result is red for any of them. Name the "
-                "step that runs this command.",
+                "is required (§ 2): another member of this workflow states one, so its checks "
+                "are read by their steps, and one without a step would be named by the workflow "
+                "and read by nobody. Name the step that runs this command.",
             )
         return None
     step = job[STEP]

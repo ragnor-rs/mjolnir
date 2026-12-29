@@ -95,7 +95,8 @@ from _leases import (  # noqa: E402
 )
 from _host_reads import (  # noqa: E402
     ALREADY_RUN_TIMEOUT, COMMIT, READ_AGAIN, _run_host as _run_host, _run_host_in, _throttled,
-    _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit, step_ended,
+    _timed_out, RUNS_PAGE, change_head, host_comments, jobs_of_run, runs_for_commit,
+    step_awaited, step_reading, steps_of,
 )
 from _merge_record import (  # noqa: E402
     APPROVED, DONE_CITATION, MERGE_QUESTION, POLICY_BY, POLICY_CITATION, RECORD_CITATION,
@@ -2741,7 +2742,7 @@ def local_pass_guard(config: Configuration, command: str, cwd: str, *,
                 f"{said}\nFix what failed and commit it, then {first}run "
                 f"`{_runner_command(owner, *runs)}` in the "
                 f"background and push once it ends with 0. A failure this machine causes and the "
-                f"change does not is answered by the same command's `excuse --check <workflow>`.")
+                f"change does not is answered by the same command's `excuse --check <check>`.")
     return {}
 
 
@@ -3066,13 +3067,24 @@ def _step_answer(found: Block, record: Block, slug: str, root: str, config: Read
                                host if host is not None else _run_host_in)
     if unread:
         return UNESTABLISHED, unread
-    ended, why = step_ended(jobs, as_text(record["step"]))
-    if ended is None and not _in_flight(found):
-        return NOTHING_HAS_RUN, f"{why}, so the run answers nothing about {named}"
+    import host_checks  # noqa: PLC0415 -- read only where a mirrored call names a step
+
+    step, listed = as_text(record["step"]), steps_of(jobs)
+    names = (host_checks.checks_in(config, record["workflow"]) if isinstance(config, Config)
+             else [step])
+    ended = "in progress"
+    if not _in_flight(found) or not step_awaited(step, listed):
+        read = step_reading(step, names, listed)
+        if read["reading"] is None:
+            return UNESTABLISHED, f"{read['because']}, for {named}"
+        if read["reading"] == host_checks.NEVER_STARTED:
+            return NOTHING_HAS_RUN, (f"{read['because']}, so the run answers nothing about "
+                                     f"{named}")
+        ended = "success" if read["reading"] == host_checks.GREEN else "failure"
     operational, because = _operational(config, found, root, run=probe)
     if not operational:
         return UNESTABLISHED, because
-    return ALREADY_RUN, (f"{named} reports {ended or 'in progress'} for this commit, in run "
+    return ALREADY_RUN, (f"{named} reports {ended} for this commit, in run "
                          f"{found.get('databaseId')}")
 
 
